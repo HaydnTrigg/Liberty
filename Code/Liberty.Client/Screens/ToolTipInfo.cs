@@ -1,14 +1,12 @@
+using System;
 using Liberty.Client.Common;
-
 using Liberty.Client.Interface;
+
 namespace Liberty.Client.Screens;
 
-public class ToolTipInfo : global::System.IDisposable
+public class ToolTipInfo : IDisposable
 {
-    public ToolTipInfo()
-    {
-        Clear();
-    }
+    public ToolTipInfo() => Clear();
 
     public void Clear()
     {
@@ -23,9 +21,9 @@ public class ToolTipInfo : global::System.IDisposable
 
     public StringId TextId;
 
-    public WString Text = new();
+    public readonly WString Text = new();
 
-    public TextBlock Block = new();
+    public readonly TextBlock Block = new();
 
     public UserCommand Command;
 
@@ -35,13 +33,11 @@ public class ToolTipInfo : global::System.IDisposable
 
     public bool HasPosition;
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Block.Delete();
         Text.Delete();
     }
-
-    public void Delete() => Destruct();
 
     public void Dispose() => Delete();
 }

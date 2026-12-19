@@ -4,7 +4,6 @@ public class DamageGroupAction : ServerFuseAction
 {
     public DamageGroupAction()
     {
-        Hitpoints = 0;
         Relative = true;
     }
 

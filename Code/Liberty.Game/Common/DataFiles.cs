@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+using System.Text;
+using Liberty.Files;
+using Liberty.Files.Utf;
 
 namespace Liberty.Game.Common;
 
@@ -6,29 +9,9 @@ public static class DataFiles
 {
     public static bool Read(string? name, ref string content)
     {
-        global::Liberty.Files.FileSystems.FileSystem? data = global::Liberty.Files.FileSystems.DataFolder.Files;
-        content = "";
-        if (data == null)
-        {
-            return false;
-        }
-        var description = new global::Liberty.Files.FileSystems.OpenDescription(name);
-        nint file = data.OpenChild(description);
-        if (file == global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
-        {
-            return false;
-        }
-        uint size = data.GetSize(file, out _);
-        uint read = 0;
-        bool result = size != global::Liberty.Files.FileSystems.FileSystem.InvalidValue;
-        if (result && size > 0)
-        {
-            byte[] bytes = new byte[size];
-            result = data.Read(file, new global::System.Span<byte>(bytes, 0, (int)size), out read) && read == size;
-            content = global::System.Text.Encoding.Latin1.GetString(bytes);
-        }
-        data.CloseHandle(file);
-        return result;
+        byte[]? bytes = DataFolder.ReadAllBytes(name);
+        content = bytes != null ? Encoding.Latin1.GetString(bytes) : "";
+        return bytes != null;
     }
 
     public static List<string> ReadTextLines(string content, int size)
@@ -37,7 +20,7 @@ public static class DataFiles
         const char LineFeed = (char)0x0A;
         const char EndOfText = (char)0x1A;
 
-        global::System.Text.StringBuilder text = new global::System.Text.StringBuilder(content.Length);
+        StringBuilder text = new StringBuilder(content.Length);
         for (int index = 0; index < content.Length; index++)
         {
             char character = content[index];
@@ -69,26 +52,13 @@ public static class DataFiles
         return lines;
     }
 
-    public static void CreateFileSystem(string? path, ref global::Liberty.Files.FileSystems.FileSystem? fileSystem, string? implementation)
+    public static UtfArchive? OpenArchive(string? path)
     {
-        fileSystem = null;
-        if (!string.IsNullOrEmpty(path))
+        UtfArchive? archive = DataFolder.OpenArchive(path);
+        if (archive == null && !string.IsNullOrEmpty(path))
         {
-            var description = new global::Liberty.Files.FileSystems.OpenDescription(path, implementation);
-            global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out fileSystem);
-            if (fileSystem == null)
-            {
-                GameLog.Error($"Could not load file {path}");
-            }
+            Log.Error($"Could not load file {path}");
         }
-    }
-
-    public static void ReleaseFileSystem(ref global::Liberty.Files.FileSystems.FileSystem? fileSystem)
-    {
-        if (fileSystem != null)
-        {
-            fileSystem.Release();
-            fileSystem = null;
-        }
+        return archive;
     }
 }

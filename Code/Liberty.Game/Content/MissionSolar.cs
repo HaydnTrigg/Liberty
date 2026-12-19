@@ -6,17 +6,8 @@ public class MissionSolar
 {
     public MissionSolar()
     {
-        Id = ObjectId.None;
-        State = MissionSolarState.NotMade;
-        HasPilot = false;
         Radius = 150.0f;
-        Archetype = ArchetypeId.None;
-        System = SystemId.None;
-        Loadout = 0;
         Faction = ReputationGroupId.None;
-        Base = BaseId.None;
-        Voice = 0;
-        Visit = default;
     }
 
     public ObjectId Id;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Server.Space;
 
@@ -33,7 +34,7 @@ public abstract class SpaceObject : ReadOnlySpaceObject, IWatchable
 
     public abstract void RemoveFollowFollower(SpaceObject? follower);
 
-    public abstract void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client);
+    public abstract void FireWeapons(ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client);
 
     public abstract void JettisonCargo(ushort id, uint count, ClientId client);
 

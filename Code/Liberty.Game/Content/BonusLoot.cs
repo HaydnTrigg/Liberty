@@ -5,15 +5,6 @@ namespace Liberty.Game.Content;
 
 public class BonusLoot
 {
-    public BonusLoot()
-    {
-        Archetype = ArchetypeId.None;
-        MinCount = 0;
-        MaxCount = 0;
-        MinDifficulty = 0.0f;
-        MaxDifficulty = 0.0f;
-    }
-
     public ArchetypeId Archetype;
     public int MinCount;
     public int MaxCount;

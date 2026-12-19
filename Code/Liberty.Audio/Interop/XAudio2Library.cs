@@ -21,20 +21,20 @@ internal static unsafe partial class XAudio2Library
 
     public const int MaxAudioChannels = 64;
 
-    public static int Create(uint flags, uint processor, out XAudio2? engine)
+    public const float MinFrequencyRatio = 1.0f / 1024.0f;
+
+    public const float MaxFrequencyRatio = 4.0f;
+
+    public static XAudio2? Create()
     {
         nint created = 0;
-        int result = XAudio2Create(&created, flags, processor);
-        engine = Com.Wrap<XAudio2>(created);
-        return result;
+        return HResult.Check(XAudio2Create(&created, 0, DefaultProcessor), "XAudio2Create") ? Com.Wrap<XAudio2>(created) : null;
     }
 
-    public static int CreateReverb(out Unknown? effect)
+    public static Unknown? CreateReverb()
     {
         nint created = 0;
-        int result = CreateAudioReverb(&created);
-        effect = Com.Wrap<Unknown>(created);
-        return result;
+        return HResult.Check(CreateAudioReverb(&created), "CreateAudioReverb") ? Com.Wrap<Unknown>(created) : null;
     }
 
     [LibraryImport(Dll)]

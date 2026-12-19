@@ -7,18 +7,17 @@ public sealed class EngineGlowMaterial : StandardMaterial
 {
     public override string TypeName => "EngineGlowMaterial";
 
-    public override bool Verify(uint maxPasses, float maxDetailLevel)
+    protected override bool VerifyStates()
     {
         Material = new Material { Diffuse = new Vector4(0.0f, 0.0f, 0.0f, 1.0f), Emissive = new Vector4(0.75f, 0.7f, 0.7f, 1.0f) };
-        return base.Verify(maxPasses, maxDetailLevel);
+        return base.VerifyStates();
     }
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         base.Apply(context);
-        SetStageStates(0, MaterialStates.StageDisable);
-        SetRenderStates(MaterialStates.RenderOpaque);
+        MaterialStates.Disable(ref Pipeline.Stage(0));
+        MaterialStates.Lit(ref Pipeline.States, false);
         Pipeline.SetMaterial(Material);
-        return true;
     }
 }

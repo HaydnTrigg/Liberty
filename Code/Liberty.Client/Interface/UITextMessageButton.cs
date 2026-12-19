@@ -13,14 +13,14 @@ public class UITextMessageButton : RichTextWindow
 
     public int Message;
 
-    public RenderDisplayList Text = new();
+    public readonly RenderDisplayList Text = new();
 
-    public TextRenderAttributes Attributes = new();
+    public readonly TextRenderAttributes Attributes = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Text.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override void TurnTo(in Matrix3 orientation)
@@ -29,8 +29,8 @@ public class UITextMessageButton : RichTextWindow
         if (Object.IsValid())
         {
             Matrix3 identity = Matrix3.Identity;
-            EngineHost.Engine.SetOrientation(Object.Instance, identity);
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance?.Orientation = identity;
+            Object.Instance?.UpdateJoints();
         }
     }
 
@@ -102,7 +102,7 @@ public class UITextMessageButton : RichTextWindow
 
     public override void Draw()
     {
-        bool mouseOver = WindowManager.GetMouseOver() == this;
+        bool mouseOver = WindowManager.MouseOver == this;
         Rgba blink = InterfaceColors.Blink(InterfaceColors.Yellow);
         if (Enabled)
         {
@@ -135,10 +135,7 @@ public class UITextMessageButton : RichTextWindow
     {
         if (mouseEvent.Type == WindowEventType.Pressed && mouseEvent.Key == KeyMap.KeyButton0 && Enabled)
         {
-            if (Parent != null)
-            {
-                Parent.HandleCommand(WindowCommand.TextMessageButtonClicked, null, Message);
-            }
+            Parent?.HandleCommand(WindowCommand.TextMessageButtonClicked, null, Message);
             return true;
         }
         return false;

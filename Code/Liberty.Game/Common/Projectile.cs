@@ -4,11 +4,6 @@ public abstract class Projectile : SimpleObject
 {
     public new class CreateParameters : SimpleObject.CreateParameters
     {
-        public CreateParameters()
-        {
-            Owner = ObjectId.None;
-        }
-
         public ObjectId Owner;
     }
 
@@ -45,8 +40,6 @@ public abstract class Projectile : SimpleObject
 
     public Projectile(GameObject.Class objectClass) : base(objectClass)
     {
-        Owner = ObjectId.None;
-        OwnerSafeTime = 0.0f;
     }
 
     public virtual void Initialize(Projectile.CreateParameters parameters)

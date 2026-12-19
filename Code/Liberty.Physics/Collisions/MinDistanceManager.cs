@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Collisions;
 
@@ -10,8 +11,6 @@ internal class MinDistanceManager
 	public PhysicsEnvironment Environment;
 	public MinDistance? ExactMinDistances;
 	public MinDistance? InvalidMinDistances;
-
-	public void Delete() => Destruct();
 
 	internal struct LedgePairKey
 	{
@@ -26,10 +25,7 @@ internal class MinDistanceManager
 			return hash + 1023 * (hash >> 8);
 		}
 
-		public static int CalculateHashIndex(LedgePairKey key)
-		{
-			return HashLedgePair(key.Ledges[0], key.Ledges[1]);
-		}
+		public static int CalculateHashIndex(LedgePairKey key) => HashLedgePair(key.Ledges[0], key.Ledges[1]);
 
 		public static int CalculateHashIndex(Collision collision, LedgePairKey key)
 		{
@@ -49,11 +45,6 @@ internal class MinDistanceManager
 
 			return false;
 		}
-	}
-
-	internal sealed class CollisionList128 : VectorList<Collision>
-	{
-		public CollisionList128() : base(128, true) { }
 	}
 
 	internal struct ObjectPairComparer : IDiffHashComparer<Collision, RealObject>
@@ -82,10 +73,7 @@ internal class MinDistanceManager
 		}
 	}
 
-	internal sealed class OctreeElementList128 : VectorList<OctreeElement>
-	{
-		public OctreeElementList128() : base(128, true) { }
-	}
+	private readonly List<OctreeElement> _collidingElements = new(128);
 
 	public static void CreateExactMinDistances(RealObject firstObject, RealObject secondObject,
 		float scanRadius,
@@ -94,20 +82,20 @@ internal class MinDistanceManager
 		CompactLedge? firstRootLedge, CompactLedge? secondRootLedge,
 		ICollisionDelegator delegator)
 	{
-		PhysicsEnvironment environment = firstObject.GetEnvironment();
-		LedgeList256 firstLedges = new LedgeList256();
-		LedgeList256 secondLedges = new LedgeList256();
+		PhysicsEnvironment environment = firstObject.Environment;
+		List<CompactLedge> firstLedges = ListPool<CompactLedge>.Rent();
+		List<CompactLedge> secondLedges = ListPool<CompactLedge>.Rent();
 
 		if (firstSingleLedge == null)
 		{
 			float firstSearchRadius;
 			FloatPoint secondCenterInFirstObjectSpace = default;
-			Core secondCore = secondObject.GetCore();
-			FloatPoint secondCenter = default; secondCore.CalculatePositionAt(environment.GetCurrentTime(), ref secondCenter);
-			firstSearchRadius = secondCore.UpperLimitRadius + firstObject.GetExtraRadius() + scanRadius;
+			Core secondCore = secondObject.PhysicalCore;
+			FloatPoint secondCenter = default; secondCore.CalculatePositionAt(environment.CurrentTime, ref secondCenter);
+			firstSearchRadius = secondCore.UpperLimitRadius + firstObject.ExtraRadius + scanRadius;
 			ObjectCache firstObjectCache = firstObject.GetCacheObjectNoLock();
 			firstObjectCache.WorldFromObject.InverseTransformPoint(in secondCenter, ref secondCenterInFirstObjectSpace);
-			firstObject.GetSurfaceManager().GetAllLedgesWithinRadius(in secondCenterInFirstObjectSpace, firstSearchRadius, firstRootLedge, secondSingleLedge, firstLedges);
+			firstObject.SurfaceManager.GetAllLedgesWithinRadius(in secondCenterInFirstObjectSpace, firstSearchRadius, firstRootLedge, secondSingleLedge, firstLedges);
 		}
 		else
 		{
@@ -118,12 +106,12 @@ internal class MinDistanceManager
 		{
 			float secondSearchRadius;
 			FloatPoint firstCenterInSecondObjectSpace = default;
-			Core firstCore = firstObject.GetCore();
-			FloatPoint firstCenter = default; firstCore.CalculatePositionAt(environment.GetCurrentTime(), ref firstCenter);
-			secondSearchRadius = firstCore.UpperLimitRadius + secondObject.GetExtraRadius() + scanRadius;
+			Core firstCore = firstObject.PhysicalCore;
+			FloatPoint firstCenter = default; firstCore.CalculatePositionAt(environment.CurrentTime, ref firstCenter);
+			secondSearchRadius = firstCore.UpperLimitRadius + secondObject.ExtraRadius + scanRadius;
 			ObjectCache secondObjectCache = secondObject.GetCacheObjectNoLock();
 			secondObjectCache.WorldFromObject.InverseTransformPoint(in firstCenter, ref firstCenterInSecondObjectSpace);
-			secondObject.GetSurfaceManager().GetAllLedgesWithinRadius(in firstCenterInSecondObjectSpace, secondSearchRadius, secondRootLedge, firstSingleLedge, secondLedges);
+			secondObject.SurfaceManager.GetAllLedgesWithinRadius(in firstCenterInSecondObjectSpace, secondSearchRadius, secondRootLedge, firstSingleLedge, secondLedges);
 		}
 		else
 		{
@@ -132,26 +120,24 @@ internal class MinDistanceManager
 
 		int bufferSize = 1024;
 
-		{
-			int requiredSize = firstLedges.Count() * secondLedges.Count() + minDistances.Count() + 1;
-			requiredSize <<= 1;
-			while (bufferSize > requiredSize) bufferSize >>= 1;
-		}
-		short[] hashBuffer = new short[bufferSize];
+		int requiredSize = firstLedges.Count * secondLedges.Count + minDistances.Count + 1;
+		requiredSize <<= 1;
+		while (bufferSize > requiredSize) bufferSize >>= 1;
+		Span<short> hashBuffer = stackalloc short[bufferSize];
 
 		DiffHash<MinDistanceManager.LedgePairComparer, Collision, MinDistanceManager.LedgePairKey> diffHash =
 			new DiffHash<MinDistanceManager.LedgePairComparer, Collision, MinDistanceManager.LedgePairKey>(minDistances, hashBuffer, bufferSize, default);
-		MinDistanceManager.CollisionList128 newCollisions = new MinDistanceManager.CollisionList128();
+		List<Collision> newCollisions = ListPool<Collision>.Rent();
 
-		for (int firstLedgeIndex = firstLedges.Count() - 1; firstLedgeIndex >= 0; firstLedgeIndex--)
+		for (int firstLedgeIndex = firstLedges.Count - 1; firstLedgeIndex >= 0; firstLedgeIndex--)
 		{
-			CompactLedge firstLedge = firstLedges.ElementAt(firstLedgeIndex);
-			CompactTriangle firstTriangle = firstLedge.GetFirstTriangle();
+			CompactLedge firstLedge = firstLedges[firstLedgeIndex];
+			CompactTriangle firstTriangle = firstLedge.FirstTriangle;
 			MinDistanceManager.LedgePairKey key = default; key.Ledges[0] = firstLedge;
 
-			for (int secondLedgeIndex = secondLedges.Count() - 1; secondLedgeIndex >= 0; secondLedgeIndex--)
+			for (int secondLedgeIndex = secondLedges.Count - 1; secondLedgeIndex >= 0; secondLedgeIndex--)
 			{
-				CompactLedge secondLedge = secondLedges.ElementAt(secondLedgeIndex);
+				CompactLedge secondLedge = secondLedges[secondLedgeIndex];
 				key.Ledges[1] = secondLedge;
 
 				if (diffHash.FindAndMoveToFront(key, default) != null)
@@ -168,25 +154,24 @@ internal class MinDistanceManager
 				{
 					newMinDistance = new MinDistance(environment, delegator);
 				}
-				CompactTriangle secondTriangle = secondLedge.GetFirstTriangle();
-				newMinDistance.InitializeMinDistance(firstObject, secondObject, firstTriangle.GetFirstEdge(), secondTriangle.GetFirstEdge());
+				CompactTriangle secondTriangle = secondLedge.FirstTriangle;
+				newMinDistance.InitializeMinDistance(firstObject, secondObject, firstTriangle.FirstEdge, secondTriangle.FirstEdge);
 				newCollisions.Add(newMinDistance);
 			}
 		}
+		for (int collisionIndex = minDistances.Count - 1; collisionIndex >= diffHash.FoundCount; collisionIndex--)
 		{
-			for (int collisionIndex = minDistances.Count() - 1; collisionIndex >= diffHash.FoundCount; collisionIndex--)
-			{
-				Collision collision = minDistances.ElementAt(collisionIndex);
-				collision.Delete();
-			}
+			Collision collision = minDistances[collisionIndex];
+			collision.Delete();
 		}
+		for (int collisionIndex = newCollisions.Count - 1; collisionIndex >= 0; collisionIndex--)
 		{
-			for (int collisionIndex = newCollisions.Count() - 1; collisionIndex >= 0; collisionIndex--)
-			{
-				Collision collision = newCollisions.ElementAt(collisionIndex);
-				minDistances.Add(collision);
-			}
+			Collision collision = newCollisions[collisionIndex];
+			minDistances.Add(collision);
 		}
+		ListPool<CompactLedge>.Return(firstLedges);
+		ListPool<CompactLedge>.Return(secondLedges);
+		ListPool<Collision>.Return(newCollisions);
 	}
 
 	public void InsertExactMinDistance(MinDistance newMinDistance)
@@ -267,7 +252,7 @@ internal class MinDistanceManager
 		float uncertainty;
 		if (newMinDistance.RecalculationResult == MinDistanceRecalculationResult.Success)
 		{
-			if (newMinDistance.GetLength() > 0.0f)
+			if (newMinDistance.Length > 0.0f)
 			{
 				if (newMinDistance.IsInPhantomSet)
 				{
@@ -278,7 +263,7 @@ internal class MinDistanceManager
 
 				return;
 			}
-			uncertainty = -newMinDistance.GetLength();
+			uncertainty = -newMinDistance.Length;
 		}
 		else
 		{
@@ -286,25 +271,23 @@ internal class MinDistanceManager
 		}
 
 		bool fullCollision = false;
+		RealSynapse firstSynapse = newMinDistance.GetSynapse(0);
+		RealObject firstObject = firstSynapse.LinkedObject;
+		PhantomController? firstPhantomController = firstObject.ControllerPhantom;
+		if (firstPhantomController != null)
 		{
-			RealSynapse firstSynapse = newMinDistance.GetSynapse(0);
-			RealObject firstObject = firstSynapse.LinkedObject;
-			PhantomController? firstPhantomController = firstObject.GetControllerPhantom();
-			if (firstPhantomController != null)
+			uncertainty += PhantomController.ExitPolicyExtraRadius;
+			fullCollision = firstPhantomController.FullCollision;
+		}
+		else
+		{
+			RealSynapse secondSynapse = newMinDistance.GetSynapse(1);
+			RealObject secondObject = secondSynapse.LinkedObject;
+			PhantomController? secondPhantomController = secondObject.ControllerPhantom;
+			if (secondPhantomController != null)
 			{
-				uncertainty += firstPhantomController._exitPolicyExtraRadius;
-				fullCollision = firstPhantomController.FullCollision;
-			}
-			else
-			{
-				RealSynapse secondSynapse = newMinDistance.GetSynapse(1);
-				RealObject secondObject = secondSynapse.LinkedObject;
-				PhantomController? secondPhantomController = secondObject.GetControllerPhantom();
-				if (secondPhantomController != null)
-				{
-					uncertainty += secondPhantomController._exitPolicyExtraRadius;
-					fullCollision = secondPhantomController.FullCollision;
-				}
+				uncertainty += PhantomController.ExitPolicyExtraRadius;
+				fullCollision = secondPhantomController.FullCollision;
 			}
 		}
 		InsertLazyHullMinDistance(newMinDistance, uncertainty);
@@ -325,94 +308,80 @@ internal class MinDistanceManager
 
 	public void RecheckOctreeElement(RealObject realObject)
 	{
-		MinDistanceManager.OctreeElementList128 collidingElements = new MinDistanceManager.OctreeElementList128();
+		List<OctreeElement> collidingElements = _collidingElements;
+		collidingElements.Clear();
 
 		OctreeElement? element = realObject.OctreeEntry;
 
 		if (element == null)
 			return;
 
-		Core core = realObject.GetCore();
-		ref readonly FloatPoint objectPosition = ref core.GetPositionPsi();
+		Core core = realObject.PhysicalCore;
+		ref readonly FloatPoint objectPosition = ref core.WorldFromCoreLastPsi.Translation;
 
-		Environment._octreeManager.RemoveOctreeElement(element);
+		Environment.OctreeManager.RemoveOctreeElement(element);
 
 		element.Center.Set(in objectPosition);
 
 		float radius;
 
-		HullManager hullManager = realObject.GetHullManager();
+		HullManager hullManager = realObject.HullManager;
 
-		{
-			float collisionRange = Environment._rangeManager.GetCollisionRangeInWorld(realObject);
-			float checkRadius = collisionRange + core.UpperLimitRadius;
+		float collisionRange = Environment.RangeManager.GetCollisionRangeInWorld(realObject);
+		float checkRadius = collisionRange + core.UpperLimitRadius;
 
-			radius = Environment._octreeManager.InsertOctreeElement(element, checkRadius, checkRadius, collidingElements);
+		radius = Environment.OctreeManager.InsertOctreeElement(element, checkRadius, checkRadius, collidingElements);
 
-			float realHullTime = radius - core.UpperLimitRadius;
-			element.AddToHullManager(hullManager, realHullTime);
-		}
-
-		ICollisionFilter collisionFilter = Environment.GetCollisionFilter();
+		float realHullTime = radius - core.UpperLimitRadius;
+		element.AddToHullManager(hullManager, realHullTime);
 
 		int bufferSize = 1024;
-		{
-			int requiredSize = element.ObjectPairCollisions.Count() + collidingElements.Count() + 1;
-			requiredSize <<= 2;
-			while (bufferSize > requiredSize) bufferSize >>= 1;
-		}
-		short[] hashBuffer = new short[bufferSize];
+		int requiredSize = element.ObjectPairCollisions.Count + collidingElements.Count + 1;
+		requiredSize <<= 2;
+		while (bufferSize > requiredSize) bufferSize >>= 1;
+		Span<short> hashBuffer = stackalloc short[bufferSize];
 		DiffHash<MinDistanceManager.ObjectPairComparer, Collision, RealObject> diffHash =
 			new DiffHash<MinDistanceManager.ObjectPairComparer, Collision, RealObject>(element.ObjectPairCollisions, hashBuffer, bufferSize, realObject);
 
-		ObjectList128 newObjects = new ObjectList128();
+		List<RealObject> newObjects = ListPool<RealObject>.Rent();
 
+		for (int elementIndex = collidingElements.Count - 1; elementIndex >= 0; elementIndex--)
 		{
-			for (int elementIndex = collidingElements.Count() - 1; elementIndex >= 0; elementIndex--)
-			{
-				OctreeElement collidingElement = collidingElements.ElementAt(elementIndex);
+			OctreeElement collidingElement = collidingElements[elementIndex];
 
-				RealObject firstObject = realObject;
-				RealObject secondObject = collidingElement.RealObject;
-				if (!firstObject.GetMovementState().CanCollide() && !secondObject.GetMovementState().CanCollide())
-				{
-					continue;
-				}
-				if (firstObject.FrictionCore == secondObject.FrictionCore)
-					continue;
+			RealObject firstObject = realObject;
+			RealObject secondObject = collidingElement.RealObject;
+			if (!firstObject.Flags.ObjectMovementState.CanCollide() && !secondObject.Flags.ObjectMovementState.CanCollide())
+			{
+				continue;
+			}
+			if (firstObject.FrictionCore == secondObject.FrictionCore)
+				continue;
 
-				if (!collisionFilter.CheckObjectsForCollisionDetection(firstObject, secondObject)) continue;
-				if (diffHash.FindAndMoveToFront(secondObject, firstObject) != null)
-				{
-					continue;
-				}
-				newObjects.Add(secondObject);
-			}
-		}
-		{
-			for (int collisionIndex = element.ObjectPairCollisions.Count() - 1; collisionIndex >= diffHash.FoundCount; collisionIndex--)
+			if (!Environment.World.CheckObjectsForCollisionDetection(firstObject, secondObject)) continue;
+			if (diffHash.FindAndMoveToFront(secondObject, firstObject) != null)
 			{
-				Collision collision = element.ObjectPairCollisions.ElementAt(collisionIndex);
-				if (MinDistance.HoldsImpactMinDistance(collision))
-				{
-					MinDistance.s_deleteAfterImpact = collision;
-					continue;
-				}
-				collision.Delete();
+				continue;
 			}
+			newObjects.Add(secondObject);
 		}
+		collidingElements.Clear();
+		for (int collisionIndex = element.ObjectPairCollisions.Count - 1; collisionIndex >= diffHash.FoundCount; collisionIndex--)
 		{
-			for (int objectIndex = newObjects.Count() - 1; objectIndex >= 0; objectIndex--)
+			Collision collision = element.ObjectPairCollisions[collisionIndex];
+			if (MinDistance.HoldsImpactMinDistance(collision))
 			{
-				RealObject secondObject = newObjects.ElementAt(objectIndex);
-				for (int delegatorRootIndex = Environment.CollisionDelegatorRoots.Count() - 1; delegatorRootIndex >= 0; delegatorRootIndex--)
-				{
-					ICollisionDelegatorRoot delegatorRoot = Environment.CollisionDelegatorRoots.ElementAt(delegatorRootIndex);
-					Collision? collision = delegatorRoot.DelegateCollisionsForObject(realObject, secondObject);
-					if (collision != null) break;
-				}
+				MinDistance.s_deleteAfterImpact = collision;
+				continue;
 			}
+			collision.Delete();
 		}
+		for (int objectIndex = newObjects.Count - 1; objectIndex >= 0; objectIndex--)
+		{
+			RealObject secondObject = newObjects[objectIndex];
+			Environment.CollisionDelegatorRoot.DelegateCollisionsForObject(realObject, secondObject);
+		}
+		ListPool<RealObject>.Return(newObjects);
 	}
 
 	public void EnableCollisionDetectionForObject(RealObject realObject)
@@ -448,7 +417,7 @@ internal class MinDistanceManager
 	{
 		if (minDistance.MinListIndex != MinList.Unused)
 		{
-			TimeManager timeManager = Environment.GetTimeManager();
+			TimeManager timeManager = Environment.TimeManager;
 			timeManager.RemoveEvent(minDistance);
 			minDistance.MinListIndex = MinList.Unused;
 		}
@@ -492,8 +461,8 @@ internal class MinDistanceManager
 	{
 		RealSynapse firstSynapse = minDistance.GetSynapse(0);
 		RealSynapse secondSynapse = minDistance.GetSynapse(1);
-		firstSynapse.GetHullManager().RemoveSynapse(firstSynapse);
-		secondSynapse.GetHullManager().RemoveSynapse(secondSynapse);
+		firstSynapse.LinkedObject.HullManager.RemoveSynapse(firstSynapse);
+		secondSynapse.LinkedObject.HullManager.RemoveSynapse(secondSynapse);
 	}
 
 	public static void InsertHullMinDistance(MinDistance minDistance, float firstHullTime, float secondHullTime)
@@ -513,18 +482,18 @@ internal class MinDistanceManager
 		RealObject firstObject = minDistance.GetSynapse(0).LinkedObject;
 		RealObject secondObject = minDistance.GetSynapse(1).LinkedObject;
 
-		if (!firstObject.GetMovementState().IsMoving())
+		if (!firstObject.Flags.ObjectMovementState.IsMoving())
 		{
 			InsertHullMinDistance(minDistance, 0.0f, hullTime);
 		}
-		else if (!secondObject.GetMovementState().IsMoving())
+		else if (!secondObject.Flags.ObjectMovementState.IsMoving())
 		{
 			InsertHullMinDistance(minDistance, hullTime, 0.0f);
 		}
 		else
 		{
-			Core firstCore = firstObject.GetCore();
-			Core secondCore = secondObject.GetCore();
+			Core firstCore = firstObject.PhysicalCore;
+			Core secondCore = secondObject.PhysicalCore;
 
 			float firstSpeed = firstCore.MaxSurfaceRotationSpeed + firstCore.CurrentSpeed + NumericLimits.FloatEpsilon;
 			float secondSpeed = secondCore.MaxSurfaceRotationSpeed + secondCore.CurrentSpeed + NumericLimits.FloatEpsilon;
@@ -549,18 +518,18 @@ internal class MinDistanceManager
 		RealObject firstObject = minDistance.GetSynapse(0).LinkedObject;
 		RealObject secondObject = minDistance.GetSynapse(1).LinkedObject;
 
-		if (!firstObject.GetMovementState().IsMoving())
+		if (!firstObject.Flags.ObjectMovementState.IsMoving())
 		{
 			InsertLazyHullMinDistance(minDistance, NumericLimits.FloatEpsilon, hullTime);
 		}
-		else if (!secondObject.GetMovementState().IsMoving())
+		else if (!secondObject.Flags.ObjectMovementState.IsMoving())
 		{
 			InsertLazyHullMinDistance(minDistance, hullTime, NumericLimits.FloatEpsilon);
 		}
 		else
 		{
-			Core firstCore = firstObject.GetCore();
-			Core secondCore = secondObject.GetCore();
+			Core firstCore = firstObject.PhysicalCore;
+			Core secondCore = secondObject.PhysicalCore;
 
 			float firstSpeed = firstCore.MaxSurfaceRotationSpeed + firstCore.CurrentSpeed + NumericLimits.FloatEpsilon;
 			float secondSpeed = secondCore.MaxSurfaceRotationSpeed + secondCore.CurrentSpeed + NumericLimits.FloatEpsilon;
@@ -578,20 +547,12 @@ internal class MinDistanceManager
 		{
 			minDistance.IsInPhantomSet = true;
 			minDistance.DisableHalfspaceOptimization = true;
-			{
-				RealObject firstObject = minDistance.GetSynapse(0).GetObject();
-				{
-					PhantomController? firstPhantomController = firstObject.GetControllerPhantom();
-					if (firstPhantomController != null) firstPhantomController.MinDistanceEnteredVolume(minDistance);
-				}
-			}
-			{
-				RealObject secondObject = minDistance.GetSynapse(1).GetObject();
-				{
-					PhantomController? secondPhantomController = secondObject.GetControllerPhantom();
-					if (secondPhantomController != null) secondPhantomController.MinDistanceEnteredVolume(minDistance);
-				}
-			}
+			RealObject firstObject = minDistance.GetSynapse(0).LinkedObject;
+			PhantomController? firstPhantomController = firstObject.ControllerPhantom;
+			if (firstPhantomController != null) firstPhantomController.MinDistanceEnteredVolume(minDistance);
+			RealObject secondObject = minDistance.GetSynapse(1).LinkedObject;
+			PhantomController? secondPhantomController = secondObject.ControllerPhantom;
+			if (secondPhantomController != null) secondPhantomController.MinDistanceEnteredVolume(minDistance);
 		}
 	}
 
@@ -601,16 +562,12 @@ internal class MinDistanceManager
 		{
 			minDistance.DisableHalfspaceOptimization = false;
 			minDistance.IsInPhantomSet = false;
-			{
-				RealSynapse firstSynapse = minDistance.GetSynapse(0);
-				PhantomController? firstPhantomController = firstSynapse.GetObject().GetControllerPhantom();
-				if (firstPhantomController != null) firstPhantomController.MinDistanceLeftVolume(minDistance);
-			}
-			{
-				RealSynapse secondSynapse = minDistance.GetSynapse(1);
-				PhantomController? secondPhantomController = secondSynapse.GetObject().GetControllerPhantom();
-				if (secondPhantomController != null) secondPhantomController.MinDistanceLeftVolume(minDistance);
-			}
+			RealSynapse firstSynapse = minDistance.GetSynapse(0);
+			PhantomController? firstPhantomController = firstSynapse.LinkedObject.ControllerPhantom;
+			if (firstPhantomController != null) firstPhantomController.MinDistanceLeftVolume(minDistance);
+			RealSynapse secondSynapse = minDistance.GetSynapse(1);
+			PhantomController? secondPhantomController = secondSynapse.LinkedObject.ControllerPhantom;
+			if (secondPhantomController != null) secondPhantomController.MinDistanceLeftVolume(minDistance);
 		}
 	}
 
@@ -621,7 +578,7 @@ internal class MinDistanceManager
 		this.Environment = environment;
 	}
 
-	protected virtual void Destruct()
+	public void Delete()
 	{
 		MinDistance? minDistance, nextMinDistance;
 
@@ -655,7 +612,7 @@ internal class MinDistanceManager
 
 		if (minDistance.RecalculationResult == MinDistanceRecalculationResult.Success)
 		{
-			if (minDistance.GetLength() > 0.0f)
+			if (minDistance.Length > 0.0f)
 			{
 				if (minDistance.IsInPhantomSet)
 				{
@@ -663,25 +620,25 @@ internal class MinDistanceManager
 				}
 				return;
 			}
-			uncertainty = -minDistance.GetLength();
+			uncertainty = -minDistance.Length;
 		}
 		else
 		{
 			uncertainty = minDistance.SumExtraRadius;
 		}
 
-		RealObject firstObject = minDistance.GetSynapse(0).GetObject();
-		RealObject secondObject = minDistance.GetSynapse(1).GetObject();
+		RealObject firstObject = minDistance.GetSynapse(0).LinkedObject;
+		RealObject secondObject = minDistance.GetSynapse(1).LinkedObject;
 
-		PhantomController? firstPhantom = firstObject.GetControllerPhantom();
-		PhantomController? secondPhantom = secondObject.GetControllerPhantom();
+		PhantomController? firstPhantom = firstObject.ControllerPhantom;
+		PhantomController? secondPhantom = secondObject.ControllerPhantom;
 		if (firstPhantom != null && secondPhantom != null)
 		{
 			return;
 		}
 
 		PhantomController phantom = firstPhantom ?? secondPhantom ?? throw new InvalidOperationException("Neither object is a phantom.");
-		uncertainty += phantom._exitPolicyExtraRadius;
+		uncertainty += PhantomController.ExitPolicyExtraRadius;
 		bool fullCollision = phantom.FullCollision;
 
 		if (!minDistance.IsRecursive())

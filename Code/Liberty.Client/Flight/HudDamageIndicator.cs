@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 
@@ -24,14 +25,14 @@ public class HudDamageIndicator : WindowControl, IHudItem
         Type = "HUD_DamageIndicator";
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Instance = null;
         Right.Delete();
         Left.Delete();
         Bottom.Delete();
         Top.Delete();
-        base.Destruct();
+        base.Delete();
         ItemState.Delete();
     }
 
@@ -56,7 +57,7 @@ public class HudDamageIndicator : WindowControl, IHudItem
 
     public override void Update()
     {
-        if (Mouse.IsEnabled() && Space.GetPlayer() != null)
+        if (Mouse.IsEnabled && Space.GetPlayer() != null)
         {
             SetHidden(false);
             Active = true;
@@ -76,7 +77,7 @@ public class HudDamageIndicator : WindowControl, IHudItem
 
     public override void UpdateDisabled()
     {
-        if (Mouse.IsEnabled() && Space.GetPlayer() != null)
+        if (Mouse.IsEnabled && Space.GetPlayer() != null)
         {
             SetHidden(false);
         }
@@ -89,30 +90,22 @@ public class HudDamageIndicator : WindowControl, IHudItem
         base.UpdateDisabled();
     }
 
-    public void AddMunitionHit(in Vector position, in Vector velocity)
-    {
-        AddHit(position + velocity * -1000.0f);
-    }
+    public void AddMunitionHit(in Vector position, in Vector velocity) => AddHit(position + velocity * -1000.0f);
 
     public void AddCollision(in Vector position)
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
         {
             return;
         }
         LightSide(this, player.GetTransform().InverseRotateTranslate(position));
     }
 
-    public void AddExplosion(in Vector position)
-    {
-        AddHit(position);
-    }
+    public void AddExplosion(in Vector position) => AddHit(position);
 
     public void AddHit(in Vector position)
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
         {
             return;
         }
@@ -124,8 +117,8 @@ public class HudDamageIndicator : WindowControl, IHudItem
         nose.Translation += nose.Rotate(new Vector(0.0f, 0.0f, -radius));
         Vector local = nose.InverseRotateTranslate(position);
 
-        float z = global::System.MathF.Abs(local.Z);
-        if (z > global::System.MathF.Abs(local.X) && z > global::System.MathF.Abs(local.Y))
+        float z = MathF.Abs(local.Z);
+        if (z > MathF.Abs(local.X) && z > MathF.Abs(local.Y))
         {
             if (local.Z < 0.0f)
             {

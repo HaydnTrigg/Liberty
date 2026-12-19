@@ -6,7 +6,6 @@ public abstract class ServerLauncher : ServerEquipment
 {
     public ServerLauncher(Equip equipment, ServerEquippedObject owner) : base(equipment, owner)
     {
-        LastDamageTime = 0.0;
     }
 
     public abstract bool Fire(in Vector target);

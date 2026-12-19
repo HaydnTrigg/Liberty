@@ -111,21 +111,21 @@ public static class Pilots
             return false;
         }
 
-        ApplyBlock(record.EvadeDodge, module._evadeDodgeBlocks, ref personality.EvadeDodge);
-        ApplyBlock(record.EvadeBreak, module._evadeBreakBlocks, ref personality.EvadeBreak);
-        ApplyBlock(record.BuzzHeadToward, module._buzzHeadTowardBlocks, ref personality.BuzzHeadToward);
-        ApplyBlock(record.BuzzPassBy, module._buzzPassByBlocks, ref personality.BuzzPassBy);
-        ApplyBlock(record.Trail, module._trailBlocks, ref personality.Trail);
-        ApplyBlock(record.Strafe, module._strafeBlocks, ref personality.Strafe);
-        ApplyBlock(record.EngineKill, module._engineKillBlocks, ref personality.EngineKill);
-        ApplyBlock(record.Repair, module._repairBlocks, ref personality.Repair);
-        ApplyBlock(record.Gun, module._gunBlocks, ref personality.Gun);
-        ApplyBlock(record.Mine, module._mineBlocks, ref personality.Mine);
-        ApplyBlock(record.Missile, module._missileBlocks, ref personality.Missile);
-        ApplyBlock(record.DamageReaction, module._damageReactionBlocks, ref personality.DamageReaction);
-        ApplyBlock(record.MissileReaction, module._missileReactionBlocks, ref personality.MissileReaction);
-        ApplyBlock(record.Countermeasure, module._countermeasureBlocks, ref personality.Countermeasure);
-        ApplyBlock(record.Formation, module._formationBlocks, ref personality.Formation);
+        ApplyBlock(record.EvadeDodge, module._evadeDodgeBlocks, personality.EvadeDodge);
+        ApplyBlock(record.EvadeBreak, module._evadeBreakBlocks, personality.EvadeBreak);
+        ApplyBlock(record.BuzzHeadToward, module._buzzHeadTowardBlocks, personality.BuzzHeadToward);
+        ApplyBlock(record.BuzzPassBy, module._buzzPassByBlocks, personality.BuzzPassBy);
+        ApplyBlock(record.Trail, module._trailBlocks, personality.Trail);
+        ApplyBlock(record.Strafe, module._strafeBlocks, personality.Strafe);
+        ApplyBlock(record.EngineKill, module._engineKillBlocks, personality.EngineKill);
+        ApplyBlock(record.Repair, module._repairBlocks, personality.Repair);
+        ApplyBlock(record.Gun, module._gunBlocks, personality.Gun);
+        ApplyBlock(record.Mine, module._mineBlocks, personality.Mine);
+        ApplyBlock(record.Missile, module._missileBlocks, personality.Missile);
+        ApplyBlock(record.DamageReaction, module._damageReactionBlocks, personality.DamageReaction);
+        ApplyBlock(record.MissileReaction, module._missileReactionBlocks, personality.MissileReaction);
+        ApplyBlock(record.Countermeasure, module._countermeasureBlocks, personality.Countermeasure);
+        ApplyBlock(record.Formation, module._formationBlocks, personality.Formation);
 
         if (!record.Job.IsEmpty())
         {
@@ -160,174 +160,9 @@ public static class Pilots
 
     internal delegate void BlockReader<Block>(IniFileReader ini, Block block, ref IdString nickname);
 
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.BuzzHeadTowardUse> read, Dictionary<uint, ShipAi.Personality.BuzzHeadTowardUse> blocks)
+    internal static void LoadBlock<T>(IniFileReader ini, BlockReader<T> read, Dictionary<uint, T> blocks) where T : new()
     {
-        ShipAi.Personality.BuzzHeadTowardUse block = new ShipAi.Personality.BuzzHeadTowardUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.BuzzPassByUse> read, Dictionary<uint, ShipAi.Personality.BuzzPassByUse> blocks)
-    {
-        ShipAi.Personality.BuzzPassByUse block = new ShipAi.Personality.BuzzPassByUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.CountermeasureUse> read, Dictionary<uint, ShipAi.Personality.CountermeasureUse> blocks)
-    {
-        ShipAi.Personality.CountermeasureUse block = new ShipAi.Personality.CountermeasureUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.DamageReactionSettings> read, Dictionary<uint, ShipAi.Personality.DamageReactionSettings> blocks)
-    {
-        ShipAi.Personality.DamageReactionSettings block = new ShipAi.Personality.DamageReactionSettings();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.EngineKillUse> read, Dictionary<uint, ShipAi.Personality.EngineKillUse> blocks)
-    {
-        ShipAi.Personality.EngineKillUse block = new ShipAi.Personality.EngineKillUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.EvadeBreakUse> read, Dictionary<uint, ShipAi.Personality.EvadeBreakUse> blocks)
-    {
-        ShipAi.Personality.EvadeBreakUse block = new ShipAi.Personality.EvadeBreakUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.EvadeDodgeUse> read, Dictionary<uint, ShipAi.Personality.EvadeDodgeUse> blocks)
-    {
-        ShipAi.Personality.EvadeDodgeUse block = new ShipAi.Personality.EvadeDodgeUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.FormationUse> read, Dictionary<uint, ShipAi.Personality.FormationUse> blocks)
-    {
-        ShipAi.Personality.FormationUse block = new ShipAi.Personality.FormationUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.GunUse> read, Dictionary<uint, ShipAi.Personality.GunUse> blocks)
-    {
-        ShipAi.Personality.GunUse block = new ShipAi.Personality.GunUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.JobSettings> read, Dictionary<uint, ShipAi.Personality.JobSettings> blocks)
-    {
-        ShipAi.Personality.JobSettings block = new ShipAi.Personality.JobSettings();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.MineUse> read, Dictionary<uint, ShipAi.Personality.MineUse> blocks)
-    {
-        ShipAi.Personality.MineUse block = new ShipAi.Personality.MineUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.MissileReactionSettings> read, Dictionary<uint, ShipAi.Personality.MissileReactionSettings> blocks)
-    {
-        ShipAi.Personality.MissileReactionSettings block = new ShipAi.Personality.MissileReactionSettings();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.MissileUse> read, Dictionary<uint, ShipAi.Personality.MissileUse> blocks)
-    {
-        ShipAi.Personality.MissileUse block = new ShipAi.Personality.MissileUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.RepairUse> read, Dictionary<uint, ShipAi.Personality.RepairUse> blocks)
-    {
-        ShipAi.Personality.RepairUse block = new ShipAi.Personality.RepairUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.StrafeUse> read, Dictionary<uint, ShipAi.Personality.StrafeUse> blocks)
-    {
-        ShipAi.Personality.StrafeUse block = new ShipAi.Personality.StrafeUse();
-        IdString nickname = new IdString();
-        read(ini, block, ref nickname);
-        if (!nickname.IsEmpty())
-        {
-            blocks.TryAdd(nickname.Id, block);
-        }
-    }
-
-    internal static void LoadBlock(IniFileReader ini, BlockReader<ShipAi.Personality.TrailUse> read, Dictionary<uint, ShipAi.Personality.TrailUse> blocks)
-    {
-        ShipAi.Personality.TrailUse block = new ShipAi.Personality.TrailUse();
+        T block = new T();
         IdString nickname = new IdString();
         read(ini, block, ref nickname);
         if (!nickname.IsEmpty())
@@ -343,6 +178,26 @@ public static class Pilots
             block = parent;
         }
     }
+
+    private static readonly IniFields<PilotRecord> PilotFields = new()
+    {
+        ["evade_dodge_id"] = (record, ini) => record.EvadeDodge = ini.GetValueString(),
+        ["evade_break_id"] = (record, ini) => record.EvadeBreak = ini.GetValueString(),
+        ["buzz_head_toward_id"] = (record, ini) => record.BuzzHeadToward = ini.GetValueString(),
+        ["buzz_pass_by_id"] = (record, ini) => record.BuzzPassBy = ini.GetValueString(),
+        ["trail_id"] = (record, ini) => record.Trail = ini.GetValueString(),
+        ["strafe_id"] = (record, ini) => record.Strafe = ini.GetValueString(),
+        ["engine_kill_id"] = (record, ini) => record.EngineKill = ini.GetValueString(),
+        ["repair_id"] = (record, ini) => record.Repair = ini.GetValueString(),
+        ["gun_id"] = (record, ini) => record.Gun = ini.GetValueString(),
+        ["mine_id"] = (record, ini) => record.Mine = ini.GetValueString(),
+        ["missile_id"] = (record, ini) => record.Missile = ini.GetValueString(),
+        ["damage_reaction_id"] = (record, ini) => record.DamageReaction = ini.GetValueString(),
+        ["missile_reaction_id"] = (record, ini) => record.MissileReaction = ini.GetValueString(),
+        ["countermeasure_id"] = (record, ini) => record.Countermeasure = ini.GetValueString(),
+        ["formation_id"] = (record, ini) => record.Formation = ini.GetValueString(),
+        ["job_id"] = (record, ini) => record.Job = ini.GetValueString(),
+    };
 
     internal static void ReadPilot(IniFileReader ini)
     {
@@ -384,69 +239,9 @@ public static class Pilots
                     InheritBlock(ref record.Job, parent.Job);
                 }
             }
-            else if (ini.IsValue("evade_dodge_id"))
+            else
             {
-                record.EvadeDodge = ini.GetValueString();
-            }
-            else if (ini.IsValue("evade_break_id"))
-            {
-                record.EvadeBreak = ini.GetValueString();
-            }
-            else if (ini.IsValue("buzz_head_toward_id"))
-            {
-                record.BuzzHeadToward = ini.GetValueString();
-            }
-            else if (ini.IsValue("buzz_pass_by_id"))
-            {
-                record.BuzzPassBy = ini.GetValueString();
-            }
-            else if (ini.IsValue("trail_id"))
-            {
-                record.Trail = ini.GetValueString();
-            }
-            else if (ini.IsValue("strafe_id"))
-            {
-                record.Strafe = ini.GetValueString();
-            }
-            else if (ini.IsValue("engine_kill_id"))
-            {
-                record.EngineKill = ini.GetValueString();
-            }
-            else if (ini.IsValue("repair_id"))
-            {
-                record.Repair = ini.GetValueString();
-            }
-            else if (ini.IsValue("gun_id"))
-            {
-                record.Gun = ini.GetValueString();
-            }
-            else if (ini.IsValue("mine_id"))
-            {
-                record.Mine = ini.GetValueString();
-            }
-            else if (ini.IsValue("missile_id"))
-            {
-                record.Missile = ini.GetValueString();
-            }
-            else if (ini.IsValue("damage_reaction_id"))
-            {
-                record.DamageReaction = ini.GetValueString();
-            }
-            else if (ini.IsValue("missile_reaction_id"))
-            {
-                record.MissileReaction = ini.GetValueString();
-            }
-            else if (ini.IsValue("countermeasure_id"))
-            {
-                record.Countermeasure = ini.GetValueString();
-            }
-            else if (ini.IsValue("formation_id"))
-            {
-                record.Formation = ini.GetValueString();
-            }
-            else if (ini.IsValue("job_id"))
-            {
-                record.Job = ini.GetValueString();
+                PilotFields.Read(ini, record);
             }
         }
 
@@ -456,181 +251,9 @@ public static class Pilots
         }
     }
 
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.BuzzHeadTowardUse> blocks, ref ShipAi.Personality.BuzzHeadTowardUse block)
+    internal static void ApplyBlock<T>(in IdString nickname, Dictionary<uint, T> blocks, T block) where T : class, ICopyFrom<T>
     {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.BuzzHeadTowardUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.BuzzPassByUse> blocks, ref ShipAi.Personality.BuzzPassByUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.BuzzPassByUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.CountermeasureUse> blocks, ref ShipAi.Personality.CountermeasureUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.CountermeasureUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.DamageReactionSettings> blocks, ref ShipAi.Personality.DamageReactionSettings block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.DamageReactionSettings? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.EngineKillUse> blocks, ref ShipAi.Personality.EngineKillUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.EngineKillUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.EvadeBreakUse> blocks, ref ShipAi.Personality.EvadeBreakUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.EvadeBreakUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.EvadeDodgeUse> blocks, ref ShipAi.Personality.EvadeDodgeUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.EvadeDodgeUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.FormationUse> blocks, ref ShipAi.Personality.FormationUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.FormationUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.GunUse> blocks, ref ShipAi.Personality.GunUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.GunUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.MineUse> blocks, ref ShipAi.Personality.MineUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.MineUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.MissileReactionSettings> blocks, ref ShipAi.Personality.MissileReactionSettings block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.MissileReactionSettings? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.MissileUse> blocks, ref ShipAi.Personality.MissileUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.MissileUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.RepairUse> blocks, ref ShipAi.Personality.RepairUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.RepairUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.StrafeUse> blocks, ref ShipAi.Personality.StrafeUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.StrafeUse? found))
-        {
-            block.CopyFrom(found);
-        }
-    }
-
-    internal static void ApplyBlock(in IdString nickname, Dictionary<uint, ShipAi.Personality.TrailUse> blocks, ref ShipAi.Personality.TrailUse block)
-    {
-        if (nickname.IsEmpty())
-        {
-            return;
-        }
-        if (blocks.TryGetValue(nickname.Id, out ShipAi.Personality.TrailUse? found))
+        if (!nickname.IsEmpty() && blocks.TryGetValue(nickname.Id, out T? found))
         {
             block.CopyFrom(found);
         }

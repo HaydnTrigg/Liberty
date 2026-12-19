@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using Liberty.Files.Ini;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Docking;
@@ -147,12 +149,12 @@ public class GameSupport : ContentObject
             }
 
             case LocationExitMessage arguments:
-                ContentPlayer.Require(arguments.Client).SetRoomId(RoomId.None);
+                ContentPlayer.Require(arguments.Client).RoomId = RoomId.None;
                 break;
 
             case LocationEnterMessage arguments:
             {
-                ContentPlayer.Require(arguments.Client).SetRoomId(arguments.Location);
+                ContentPlayer.Require(arguments.Client).RoomId = arguments.Location;
                 break;
             }
 
@@ -220,7 +222,7 @@ public class GameSupport : ContentObject
         {
             return -1.0;
         }
-        return global::System.Math.Abs(first - second);
+        return Math.Abs(first - second);
     }
 
     private const int MaxPathPoints = 99;
@@ -338,7 +340,7 @@ public class GameSupport : ContentObject
                 break;
             }
 
-            global::System.Collections.Generic.List<BestPathWaypoint> points = answer.Waypoints;
+            List<BestPathWaypoint> points = answer.Waypoints;
             int firstNewPoint = points.Count;
 
             Vector last = new Vector(0.0f, 0.0f, 0.0f);
@@ -359,7 +361,7 @@ public class GameSupport : ContentObject
 
             if (points.Count > firstNewPoint && endsAtGate)
             {
-                global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(points)[^1].Object = exitGate;
+                CollectionsMarshal.AsSpan(points)[^1].Object = exitGate;
             }
 
             system.Unload();
@@ -410,8 +412,8 @@ public class GameSupport : ContentObject
 
         PlayerStats stats = new();
 
-        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(stats.Kills, player.GetShipKillTypes());
-        player.GetShipKills(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(stats.Kills));
+        CollectionsMarshal.SetCount(stats.Kills, player.GetShipKillTypes());
+        player.GetShipKills(CollectionsMarshal.AsSpan(stats.Kills));
         stats.MissionsCompleted = player.GetRmCompleted(MissionKind.Story);
         for (MissionKind missionType = MissionKind.KillShips; missionType <= MissionKind.TractorLoot; missionType++)
         {

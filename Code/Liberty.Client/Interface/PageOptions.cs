@@ -6,8 +6,6 @@ public class PageOptions : UIPage.MasterWindow
 {
     public PageOptions() : base(null)
     {
-        NextState = IntroState.None;
-        Preferences = null;
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)

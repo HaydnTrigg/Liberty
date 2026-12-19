@@ -5,6 +5,7 @@ using Liberty.Engine.Mathematics;
 using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
@@ -12,82 +13,57 @@ public sealed class WireMaterial : WireMaterialBase
 {
     public override string TypeName => "WireMaterial";
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         Pipeline.SetMaterial(Material);
-        SetRenderStates(Color.W < 0.99 ? MaterialStates.RenderUnlitAlphaBlend : MaterialStates.RenderUnlitOpaque);
-        Pipeline.SetTexture(0, 0);
-        SetStageStates(0, MaterialStates.StageDisable);
-        return true;
+        MaterialStates.Unlit(ref Pipeline.States, Color.W < 0.99);
+        Pipeline.SetTexture(0, PipelineTexture.None);
+        MaterialStates.Disable(ref Pipeline.Stage(0));
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        if (context.Vertices == null || vertexCount == 0 || indexCount == 0 || Services.Instances is not IMaterialInstances instances)
+        if (context.Vertices == null || vertexCount == 0 || indexCount == 0 || Services.Instances is not Appearance.AppearanceRenderer instances)
         {
-            return false;
+            return;
         }
 
-        if (instances.FindWireframe(context.Instance) is IWireframe wire)
+        if (instances.FindWireframe(context.Instance) is VMeshWireframe wire)
         {
             if (startVertex == 0)
             {
-                using ScopedRenderState lighting = ScopedRenderState.SetLighting(Pipeline, true);
-                using ScopedRenderState ambient = ScopedRenderState.SetAmbient(Pipeline, PackedColor);
+                using ScopedState<bool> lighting = new(ref Pipeline.States.Lighting, true);
+                using ScopedState<uint> ambient = new(ref Pipeline.States.Ambient, PackedColor);
                 wire.Draw();
             }
-            return true;
+            return;
         }
 
-        if (instances.FindMeshEdges(context.Instance) is not IMeshEdges mesh)
+        if (instances.FindMesh(context.Instance) is not IMesh mesh)
         {
-            return false;
+            return;
         }
-        if (!LockEdges(mesh, out MeshEdges? edges))
+        MeshEdges edges = NextEdges(mesh);
+        if (edges == MeshEdges.None)
         {
-            return true;
+            return;
         }
 
-        int pointIndexCount = edges.PointIndices.Length;
-        if (Pipeline.AcquireVertexBuffer(VertexFormat.Xyz | VertexFormat.Diffuse, (uint)pointIndexCount, out VertexAcquire acquire) >= GraphicsResult.Ok)
+        WireVertex[] vertices = WireVertices(edges.PointIndices.Length);
+        ReadOnlySpan<ushort> pointIndices = edges.PointIndices.Span;
+        ReadOnlySpan<Vector> points = edges.Points.Span;
+        int edgeCount = SharpEdgeCount(edges);
+        for (int edge = 0; edge < edgeCount; edge++)
         {
-            int vertexSize = MaterialVertexFormat.SizeOf(acquire.VertexFormat);
-            int colorOffset = MaterialVertexFormat.ColorOffset(acquire.VertexFormat);
-            Span<byte> memory = acquire.Data.Span[..(pointIndexCount * vertexSize)];
-            ReadOnlySpan<ushort> pointIndices = edges.PointIndices.Span;
-            ReadOnlySpan<Vector> points = edges.Points.Span;
-            int edgeCount = SharpEdgeCount(edges);
-            int written = 0;
-            for (int edge = 0; edge < edgeCount; edge++)
-            {
-                for (int end = 0; end < 2; end++)
-                {
-                    Span<byte> vertex = memory[(written * vertexSize)..];
-                    MemoryMarshal.Write(vertex, points[pointIndices[edge * 2 + end]]);
-                    BinaryPrimitives.WriteUInt32LittleEndian(vertex[colorOffset..], PackedColor);
-                    written++;
-                }
-            }
-            Pipeline.ReleaseVertexBuffer(acquire.VertexBuffer);
-            if (written > 0)
-            {
-                Pipeline.DrawVertexBuffer(PrimitiveType.LineList, acquire.VertexBuffer, acquire.Offset, (uint)written);
-            }
+            vertices[edge * 2] = new WireVertex(points[pointIndices[edge * 2]], PackedColor);
+            vertices[edge * 2 + 1] = new WireVertex(points[pointIndices[edge * 2 + 1]], PackedColor);
         }
-        return true;
+        Pipeline.Draw<WireVertex>(PrimitiveType.LineList, WireVertex.Format, vertices, (uint)(edgeCount * 2));
     }
 
-    protected override bool SetMaterialOption(int index, in MaterialOption option, in MaterialOptionValue value)
+    protected override void ColorChanged()
     {
-        bool result = base.SetMaterialOption(index, option, value);
-        if (index == 0)
-        {
-            SetColor(value);
-            Material.Ambient.X = Color.X;
-            Material.Ambient.Y = Color.Y;
-            Material.Ambient.Z = Color.Z;
-            Material.Diffuse.W = Color.W;
-        }
-        return result;
+        Material.Ambient = Material.Diffuse with { X = Color.X, Y = Color.Y, Z = Color.Z };
+        Material.Diffuse.W = Color.W;
     }
 }

@@ -6,10 +6,7 @@ internal class ObjectCacheManager
 	internal int _reuseLoopIndex;
 	internal readonly ObjectCache[] _cacheObjects;
 
-	public ObjectCache CacheObjectAt(int index)
-	{
-		return _cacheObjects[index];
-	}
+	public ObjectCache CacheObjectAt(int index) => _cacheObjects[index];
 
 	public static void InvalidCacheObject(RealObject realObject)
 	{
@@ -56,9 +53,7 @@ internal class ObjectCacheManager
 		_reuseLoopIndex = 0;
 	}
 
-	public void Delete() => Destruct();
-
-	protected virtual void Destruct()
+	public void Delete()
 	{
 		int cacheIndex;
 		for (cacheIndex = 0; cacheIndex < _cacheObjectCount; cacheIndex++)

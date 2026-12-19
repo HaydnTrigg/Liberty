@@ -2,6 +2,8 @@ using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
+using Liberty.Physics.World;
+using System.Diagnostics;
 
 namespace Liberty.Physics.Simulation;
 
@@ -11,14 +13,14 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	{
 		if (_cacheObject == null)
 		{
-			PhysicsEnvironment environment = GetEnvironment();
-			_cacheObject = environment.GetCacheObjectManager().GetCacheObject(this);
+			PhysicsEnvironment environment = Environment;
+			_cacheObject = environment.CacheObjectManager.GetCacheObject(this);
 		}
 		_cacheObject._referenceCount++;
 		if (this.Flags.ObjectMovementState.IsSimulated())
 		{
-			PhysicsEnvironment environment = GetEnvironment();
-			if (environment.GetCurrentTimeCode() > _cacheObject._validUntilTimeCode)
+			PhysicsEnvironment environment = Environment;
+			if (environment.CurrentTimeCode > _cacheObject._validUntilTimeCode)
 			{
 				_cacheObject.UpdateCacheObject();
 			}
@@ -30,13 +32,13 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	{
 		if (_cacheObject == null)
 		{
-			PhysicsEnvironment environment = GetEnvironment();
-			_cacheObject = environment.GetCacheObjectManager().GetCacheObject(this);
+			PhysicsEnvironment environment = Environment;
+			_cacheObject = environment.CacheObjectManager.GetCacheObject(this);
 		}
 		if (this.Flags.ObjectMovementState.IsSimulated())
 		{
-			PhysicsEnvironment environment = GetEnvironment();
-			if (environment.GetCurrentTimeCode() > _cacheObject._validUntilTimeCode)
+			PhysicsEnvironment environment = Environment;
+			if (environment.CurrentTimeCode > _cacheObject._validUntilTimeCode)
 			{
 				_cacheObject.UpdateCacheObject();
 			}
@@ -46,7 +48,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	public const int NoCollisionGroupStringLength = 8;
 
-	internal SurfaceManager _surfaceManager;
+	public SurfaceManager SurfaceManager;
 
 	public int SerialNumber;
 	int ISerialNumbered.SerialNumber => SerialNumber;
@@ -66,32 +68,11 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	public Core FrictionCore;
 	public Core OriginalCore;
 
-	public RealSynapse? GetFirstExactSynapse() { return _exactSynapses; }
-	public FrictionSynapse? GetFirstFrictionSynapse() { return _frictionSynapses; }
-	public HullManager GetHullManager() { return (HullManager)_hullManager; }
-
-	public SurfaceManager GetSurfaceManager() { return _surfaceManager; }
 	public OctreeElement RequiredOctreeEntry => OctreeEntry ?? throw new InvalidOperationException("The object is not in collision detection.");
-
-	public void SetMovementState(MovementType movementState) { Flags.ObjectMovementState = movementState; }
-	public float GetExtraRadius() { return ExtraRadius; }
 
 	public World.IPhysicsObjectUser? ClientData;
 
-	public Core GetCore() { return PhysicalCore; }
-	public MovementType GetMovementState() { return Flags.ObjectMovementState; }
-
-	public bool IsCollisionDetectionEnabled()
-	{
-		return Flags.CollisionDetectionEnabled;
-	}
-
-	public PhantomController? GetControllerPhantom() { return _controllerPhantom; }
-
-	public void ChangeMass(float newMass)
-	{
-		this.GetCore().SetMass(newMass);
-	}
+	public void ChangeMass(float newMass) => this.PhysicalCore.SetMass(newMass);
 
 	public void EnableCollisionDetection(bool enable)
 	{
@@ -99,7 +80,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		{
 			if (!this.Flags.CollisionDetectionEnabled)
 			{
-				GetEnvironment().GetMinDistanceManager().EnableCollisionDetectionForObject(this);
+				Environment.MinDistanceManager.EnableCollisionDetectionForObject(this);
 				this.Flags.CollisionDetectionEnabled = true;
 			}
 		}
@@ -128,11 +109,11 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		if (coreFromObject.Translation.SquaredLength() < NumericLimits.WorldResolution * NumericLimits.WorldResolution)
 		{
 			Flags.ShiftCoreFromObjectIsZero = true;
-			_shiftCoreFromObject.SetToZero();
+			ShiftCoreFromObject.SetToZero();
 		}
 		else
 		{
-			_shiftCoreFromObject.Set(in coreFromObject.Translation);
+			ShiftCoreFromObject.Set(in coreFromObject.Translation);
 			Flags.ShiftCoreFromObjectIsZero = false;
 		}
 		ref readonly TransformMatrix transform = ref objectFromCore;
@@ -156,12 +137,12 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	internal void UpdateExactMinDistanceEventsOfObject()
 	{
 		RealSynapse? synapse, nextSynapse;
-		for (synapse = this.GetFirstExactSynapse(); synapse != null; synapse = nextSynapse)
+		for (synapse = this.ExactSynapses; synapse != null; synapse = nextSynapse)
 		{
 			nextSynapse = synapse.GetNext();
 			MinDistance minDistance = synapse.GetMinDistance();
-			Core firstCore = minDistance.GetSynapse(0).GetObject().PhysicalCore;
-			Core secondCore = minDistance.GetSynapse(1).GetObject().PhysicalCore;
+			Core firstCore = minDistance.GetSynapse(0).LinkedObject.PhysicalCore;
+			Core secondCore = minDistance.GetSynapse(1).LinkedObject.PhysicalCore;
 			if (firstCore.MinDistanceEventTimestamp != secondCore.MinDistanceEventTimestamp)
 			{
 				minDistance.RecalculateMinDistance();
@@ -175,7 +156,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	public bool DisableSimulation()
 	{
-		Core core = GetCore();
+		Core core = PhysicalCore;
 		if (core.PhysicallyUnmovable)
 		{
 			return true;
@@ -187,16 +168,16 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 		if (core.MovementState < MovementType.NotSimulated)
 		{
-			for (int objectIndex = core.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+			for (int objectIndex = core.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 			{
-				RealObject realObject = core.Objects.ElementAt(objectIndex);
+				RealObject realObject = core.Objects[objectIndex];
 
 				realObject.UnlinkContactPoints(true);
 			}
 
 			core.RotationWorldFromCoreCalmReference[0].Set(in core.RotationWorldFromCoreNextPsi);
 			core.PositionWorldFromCoreCalmReference[0].Set(in core.PositionWorldFromCoreLastPsi);
-			PhysicsTime nowTime = core.Environment.GetCurrentTime();
+			PhysicsTime nowTime = core.Environment.CurrentTime;
 			const int ForcedCalmSeconds = 20;
 			PhysicsTime calmReferenceTime = nowTime - ForcedCalmSeconds;
 			core.TimeOfCalmReference[0] = calmReferenceTime;
@@ -210,7 +191,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	public void ReviveObjectForSimulation()
 	{
-		if (this.GetMovementState() == MovementType.NotSimulated)
+		if (this.Flags.ObjectMovementState == MovementType.NotSimulated)
 		{
 			this.FrictionCore.SimulationUnitOfCore.ReviveForSimulation(this.FrictionCore.Environment);
 		}
@@ -219,48 +200,43 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	protected RealObject(Cluster cluster, SurfaceManager surfaceManager, RealObjectTemplate realObjectTemplate, in FloatQuaternion worldFromObjectRotation, in FloatPoint position)
 		: base(cluster)
 	{
-		SerialNumber = GetEnvironment().GetNextSerialNumber();
+		SerialNumber = Environment.NextSerialNumber();
 
-		_exactSynapses = null;
-		_invalidSynapses = null;
-		_frictionSynapses = null;
-		_surfaceManager = surfaceManager;
+		ExactSynapses = null;
+		InvalidSynapses = null;
+		FrictionSynapses = null;
+		SurfaceManager = surfaceManager;
 		OctreeEntry = null;
 		Flags = default;
 		_rotationCoreFromObject = null;
-		_shiftCoreFromObject.SetToZero();
+		ShiftCoreFromObject.SetToZero();
 		_cacheObject = null;
-		_controllerPhantom = null;
+		ControllerPhantom = null;
 
-		NoCollisionGroupIdentifier = realObjectTemplate.GetNoCollisionGroupIdentifier();
+		NoCollisionGroupIdentifier = realObjectTemplate.NoCollisionGroupIdentifier;
 		PhysicalCore = new Core(this, in worldFromObjectRotation, in position, realObjectTemplate.PhysicallyUnmovable);
 		this.FrictionCore = PhysicalCore;
 		this.OriginalCore = PhysicalCore;
 
 		if (realObjectTemplate.PhysicallyUnmovable)
 		{
-			this.SetMovementState(MovementType.Static);
+			this.Flags.ObjectMovementState = MovementType.Static;
 		}
 		else
 		{
-			this.SetMovementState(MovementType.NotSimulated);
+			this.Flags.ObjectMovementState = MovementType.NotSimulated;
 		}
 
 		_defaultMaterial = realObjectTemplate.DefaultMaterial;
-
-		this.ClientData = realObjectTemplate.ClientData;
 	}
 
-	protected override void Destruct()
+	public override void Delete()
 	{
-		_controllerPhantom?.Delete(); _controllerPhantom = null;
-		GetHullManager().DeleteHullManager();
+		ControllerPhantom?.Delete(); ControllerPhantom = null;
+		HullManager.DeleteHullManager();
 		ClearInternalReferences();
 
-		{
-			ObjectEvent eventDeleted = new ObjectEvent { RealObject = this };
-			Environment.FireEventObjectDeleted(eventDeleted);
-		}
+		Environment.World.ObjectChanged(this, PhysicsObjectEvent.Deleted);
 
 		if (_cacheObject != null)
 		{
@@ -281,7 +257,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 		_rotationCoreFromObject = null;
 
-		base.Destruct();
+		base.Delete();
 	}
 
 	public void DeleteSilently()
@@ -294,7 +270,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	{
 		RealSynapse? synapse, nextSynapse;
 
-		for (synapse = _invalidSynapses; synapse != null; synapse = nextSynapse)
+		for (synapse = InvalidSynapses; synapse != null; synapse = nextSynapse)
 		{
 			nextSynapse = synapse.GetNext();
 
@@ -306,11 +282,11 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 				continue;
 			}
 
-			MinDistanceManager minDistanceManager = Environment.GetMinDistanceManager();
+			MinDistanceManager minDistanceManager = Environment.MinDistanceManager;
 			minDistanceManager.RemoveInvalidMinDistance(minDistance);
 			minDistanceManager.InsertExactMinDistance(minDistance);
 
-			if (minDistance.GetLength() < 0)
+			if (minDistance.Length < 0)
 			{
 				continue;
 			}
@@ -320,9 +296,9 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	internal void RecalculateExactMinDistancesOfObject()
 	{
 		RealSynapse? synapse, nextSynapse;
-		MinDistanceManager minDistanceManager = Environment.GetMinDistanceManager();
+		MinDistanceManager minDistanceManager = Environment.MinDistanceManager;
 
-		for (synapse = _exactSynapses; synapse != null; synapse = nextSynapse)
+		for (synapse = ExactSynapses; synapse != null; synapse = nextSynapse)
 		{
 			nextSynapse = synapse.GetNext();
 			MinDistance minDistance = synapse.GetMinDistance();
@@ -335,7 +311,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		MovementType savedMovementState = PhysicalCore.MovementState;
 
 		PhysicalCore.MovementState = MovementType.GetMinDistances;
-		PhysicalCore.Environment.GetMinDistanceManager().RecheckOctreeElement(this);
+		PhysicalCore.Environment.MinDistanceManager.RecheckOctreeElement(this);
 
 		this.PhysicalCore.MovementState = savedMovementState;
 	}
@@ -344,16 +320,16 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	{
 		if (this.OctreeEntry != null)
 		{
-			PhysicalCore.Environment.GetMinDistanceManager().RecheckOctreeElement(this);
+			PhysicalCore.Environment.MinDistanceManager.RecheckOctreeElement(this);
 		}
 	}
 
 	internal void UnlinkContactPoints(bool silent)
 	{
 		FrictionSynapse? frictionSynapse;
-		while ((frictionSynapse = this.GetFirstFrictionSynapse()) != null)
+		while ((frictionSynapse = this.FrictionSynapses) != null)
 		{
-			ContactPoint contactPoint = frictionSynapse.GetContactPoint();
+			ContactPoint contactPoint = frictionSynapse.ContactPoint;
 			FrictionSystem frictionSystem = contactPoint.FrictionSystem;
 			Core firstCore, secondCore;
 			firstCore = contactPoint.GetSynapse(0).OwnerObject.FrictionCore;
@@ -376,34 +352,29 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		UnlinkContactPoints(true);
 
 		RealSynapse? synapse;
-		while ((synapse = this.GetFirstExactSynapse()) != null)
+		while ((synapse = this.ExactSynapses) != null)
 		{
 			MinDistance? minDistance = synapse.GetMinDistance();
 			minDistance.Delete(); minDistance = null;
 		}
 	}
 
-	public void GetWorldFromObjectAt(ref TransformMatrix worldFromObjectOut)
-	{
-		CalculateAtMatrix(GetEnvironment().GetCurrentTime(), ref worldFromObjectOut);
-	}
+	public void GetWorldFromObjectAt(ref TransformMatrix worldFromObjectOut) => CalculateAtMatrix(Environment.CurrentTime, ref worldFromObjectOut);
 
-	public void GetWorldFromObjectRotationAt(ref FloatQuaternion worldFromObjectRotation, ref FloatPoint position)
-	{
-		CalculateAtQuaternion(GetEnvironment().GetCurrentTime(), ref worldFromObjectRotation, ref position);
-	}
+	public void GetWorldFromObjectRotationAt(ref FloatQuaternion worldFromObjectRotation, ref FloatPoint position) =>
+		CalculateAtQuaternion(Environment.CurrentTime, ref worldFromObjectRotation, ref position);
 
 	public void CalculateAtMatrix(PhysicsTime currentTime, ref TransformMatrix worldFromObjectOut)
 	{
 		FloatQuaternion worldFromObjectRotation = default;
-		Core core = GetCore();
+		Core core = PhysicalCore;
 		core.CalculateRotationAt(currentTime, ref worldFromObjectRotation);
 		core.CalculatePositionAt(currentTime, ref worldFromObjectOut.Translation);
 		worldFromObjectRotation.GetRotationMatrix(ref worldFromObjectOut);
 
 		if (!Flags.ShiftCoreFromObjectIsZero)
 		{
-			worldFromObjectOut.TransformPoint(in _shiftCoreFromObject, ref worldFromObjectOut.Translation);
+			worldFromObjectOut.TransformPoint(in ShiftCoreFromObject, ref worldFromObjectOut.Translation);
 		}
 
 		if (_rotationCoreFromObject is { } coreFromObjectRotation)
@@ -417,7 +388,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		ref FloatQuaternion worldFromObjectRotationOut,
 		ref FloatPoint positionOut)
 	{
-		Core core = this.GetCore();
+		Core core = this.PhysicalCore;
 		core.CalculateRotationAt(currentTime, ref worldFromObjectRotationOut);
 		core.CalculatePositionAt(currentTime, ref positionOut);
 
@@ -426,7 +397,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 			TransformMatrix worldFromObject = default;
 			worldFromObjectRotationOut.GetRotationMatrix(ref worldFromObject);
 			worldFromObject.Translation.Set(in positionOut);
-			worldFromObject.TransformPoint(in _shiftCoreFromObject, ref positionOut);
+			worldFromObject.TransformPoint(in ShiftCoreFromObject, ref positionOut);
 		}
 
 		if (_rotationCoreFromObject is { } coreFromObjectRotation)
@@ -442,15 +413,15 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		TransformMatrix objectFromCore = default;
 		massAxis.SetIdentity();
 
-		ObjectType objectType = GetObjectType();
+		ObjectType objectType = Type;
 
 		if (realObjectTemplate.MassCenterOverride is { } massCenterOverride)
 		{
-			massCenter.Set(in massCenterOverride.GetPosition());
+			massCenter.Set(in massCenterOverride.Translation);
 		}
 		else
 		{
-			_surfaceManager.GetMassCenter(ref massCenter);
+			SurfaceManager.GetMassCenter(ref massCenter);
 		}
 
 		massAxis.GetRotationMatrix(ref objectFromCore);
@@ -458,22 +429,22 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 		SetNewObjectFromCore(in objectFromCore);
 
-		Core core = GetCore();
+		Core core = PhysicalCore;
 
 		float radius = 0.0f, radiusDeviation = 0.0f;
 		switch (objectType)
 		{
 			case ObjectType.Polygon:
-				_surfaceManager.GetRadiusAndRadiusDeviationToGivenCenter(in massCenter, ref radius, ref radiusDeviation);
+				SurfaceManager.GetRadiusAndRadiusDeviationToGivenCenter(in massCenter, ref radius, ref radiusDeviation);
 				break;
 			case ObjectType.Ball:
 				radius = 0.0f;
 				radiusDeviation = 0.0f;
 				break;
 			default:
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 		}
-		radius += this.GetExtraRadius();
+		radius += this.ExtraRadius;
 
 		core.SetRadius(radius, radiusDeviation);
 
@@ -482,7 +453,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		{
 			mass = 1.0f;
 		}
-		ref FloatPoint rotationInertia = ref core._rotationInertia;
+		ref FloatPoint rotationInertia = ref core.RotationInertia;
 
 		if (realObjectTemplate.RotationInertiaIsFactor)
 		{
@@ -490,7 +461,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 			switch (objectType)
 			{
 				case ObjectType.Polygon:
-					_surfaceManager.GetRotationInertia(ref shapeRotationInertia);
+					SurfaceManager.GetRotationInertia(ref shapeRotationInertia);
 					break;
 				case ObjectType.Ball:
 					{
@@ -499,7 +470,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 						break;
 					}
 				default:
-					throw PhysicsLog.FatalError();
+					throw new UnreachableException();
 			}
 
 			rotationInertia.SetPairwiseProduct(in shapeRotationInertia, in realObjectTemplate.RotationInertia);
@@ -536,29 +507,26 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 		core.RecalculateDerivedValues();
 		core.TransformPsiMatricesCore(in objectFromCore);
-		SimulationEvent simulationEvent = new SimulationEvent(environment, environment.GetNextPsiTime() - environment.GetCurrentTime());
+		SimulationEvent simulationEvent = new SimulationEvent(environment, environment.TimeOfNextPsi - environment.CurrentTime);
 		core.CalculateNextPsiMatrixZeroSpeed(simulationEvent);
 	}
 
 	public void GetGeometricCenterWorldSpace(ref FloatPoint geometricCenterOut)
 	{
-		ref readonly TransformMatrix worldFromCore = ref GetCore().GetWorldFromCorePsi();
+		ref readonly TransformMatrix worldFromCore = ref PhysicalCore.WorldFromCoreLastPsi;
 		geometricCenterOut.Set(in worldFromCore.Translation);
 	}
 
-	public float GetGeometricRadius()
-	{
-		return GetCore().UpperLimitRadius;
-	}
+	public float GetGeometricRadius() => PhysicalCore.UpperLimitRadius;
 
 	public ResultCode ConvertPhantomToObject()
 	{
 		bool collisionWasEnabled = Flags.CollisionDetectionEnabled;
 		EnableCollisionDetection(false);
-		_controllerPhantom?.Delete(); _controllerPhantom = null;
-		if (GetMovementState() == MovementType.StaticPhantom)
+		ControllerPhantom?.Delete(); ControllerPhantom = null;
+		if (Flags.ObjectMovementState == MovementType.StaticPhantom)
 		{
-			SetMovementState(MovementType.Static);
+			Flags.ObjectMovementState = MovementType.Static;
 		}
 		if (collisionWasEnabled)
 		{
@@ -567,16 +535,16 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		return ResultCode.Success;
 	}
 
-	public PhantomController ConvertToPhantom(PhantomTemplate phantomTemplate)
+	public PhantomController ConvertToPhantom(bool manageIntrudingObjects, bool fullCollision)
 	{
-		_controllerPhantom?.Delete(); _controllerPhantom = null;
-		_controllerPhantom = new PhantomController(this, phantomTemplate);
-		return _controllerPhantom;
+		ControllerPhantom?.Delete(); ControllerPhantom = null;
+		ControllerPhantom = new PhantomController(this, manageIntrudingObjects, fullCollision);
+		return ControllerPhantom;
 	}
 
 	public void BeamObjectToNewPosition(in FloatQuaternion worldFromObjectRotation, in FloatPoint worldFromObjectPosition, bool optimizeForRepeatedCalls)
 	{
-		Core core = this.GetCore();
+		Core core = this.PhysicalCore;
 		FloatQuaternion worldFromCoreRotation = worldFromObjectRotation;
 		FloatPoint worldFromCorePosition = worldFromObjectPosition;
 
@@ -587,7 +555,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 			worldFromObject.Translation.Set(in worldFromObjectPosition);
 			FloatPoint inverseCoreFromObjectShift = default;
-			inverseCoreFromObjectShift.SetNegative(in _shiftCoreFromObject);
+			inverseCoreFromObjectShift.SetNegative(in ShiftCoreFromObject);
 			worldFromObject.TransformPoint(in inverseCoreFromObjectShift, ref worldFromCorePosition);
 		}
 
@@ -609,16 +577,16 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	public void AsyncAddRotationSpeedObjectCore(in FloatPoint rotationSpeed)
 	{
 		this.EnsureInSimulation();
-		Core core = this.GetCore();
+		Core core = this.PhysicalCore;
 		core.RotationSpeedChange.Add(in rotationSpeed);
 	}
 
 	public void AsyncPushObjectWorld(in FloatPoint positionWorld, in FloatPoint impulseWorld)
 	{
 		this.EnsureInSimulation();
-		Core core = this.GetCore();
+		Core core = this.PhysicalCore;
 		TransformMatrix worldFromCore = default;
-		core.CalculateAtMatrix(GetEnvironment().GetCurrentTime(), ref worldFromCore);
+		core.CalculateAtMatrix(Environment.CurrentTime, ref worldFromCore);
 
 		FloatPoint impulseCore = default;
 		FloatPoint positionCore = default;
@@ -629,9 +597,9 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	public void EnsureInSimulation()
 	{
-		if (this.GetMovementState() != MovementType.NotSimulated)
+		if (this.Flags.ObjectMovementState != MovementType.NotSimulated)
 		{
-			this.GetCore().ResetFreezeCheckValues();
+			this.PhysicalCore.ResetFreezeCheckValues();
 		}
 		else
 		{

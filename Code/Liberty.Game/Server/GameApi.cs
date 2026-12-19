@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Liberty.Engine.Scene;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
 
@@ -10,16 +14,16 @@ public static class GameApi
         public abstract void Cargo(GoodId good, ushort id);
     }
 
-    public static global::Liberty.Game.Content.ContentModule? DllLoadLibrary(string file)
+    public static ContentModule? DllLoadLibrary(string file)
     {
         string path = file.StartsWith('\\') || (file.Length > 1 && file[1] == ':') ? file :
-            global::System.IO.Path.GetFullPath(PlayerFiles.MakePath(ServerModule.Current._dllPath, file, null));
+            Path.GetFullPath(PlayerFiles.MakePath(ServerModule.Current._dllPath, file, null));
 
         if (Controllers.IsModule(path, "Content"))
         {
-            return global::Liberty.Game.Content.ContentModule.Load();
+            return ContentModule.Load();
         }
-        GameLog.Warning($"failed to load mission DLL '{path}'");
+        Log.Warning($"failed to load mission DLL '{path}'");
         return null;
     }
 
@@ -81,14 +85,15 @@ public static class GameApi
             return;
         }
 
-        int archetype = 0;
-        if (!Archetype.Load(ship.ArchetypeFile, ref archetype))
+        if (!Archetype.Load(ship.ArchetypeFile, out ArchetypeLease? archetype))
         {
             return;
         }
 
-        Hierarchy.ArchetypeHardpointPosition(archetype, name, ref position, ref orientation);
-        EngineHost.Engine.ReleaseArchetype(archetype);
+        using (archetype)
+        {
+            Hierarchy.ArchetypeHardpointPosition(archetype?.Archetype, name, ref position, ref orientation);
+        }
     }
 
     public static void GetShipId(ref ArchetypeId archetypeId, string? nickname)
@@ -250,11 +255,6 @@ public static class GameApi
         return costumeId != 0;
     }
 
-    public static global::Liberty.Files.FileSystems.FileSystem GetDataPath()
-    {
-        return global::Liberty.Files.FileSystems.DataFolder.RequiredFiles;
-    }
-
     public static void GetGameTime(ref double seconds)
     {
         seconds = GameServer.GetGameTime();
@@ -354,7 +354,7 @@ public static class GameApi
         Universe.GetFilename(ref path, universeSystem.GetFile());
         if (!ini.Open(path))
         {
-            GameLog.Error($"missing System file '{path}'");
+            Log.Error($"missing System file '{path}'");
             return;
         }
     }
@@ -366,7 +366,7 @@ public static class GameApi
         {
             return;
         }
-        string text = universeBase.GetNickname() ?? throw new global::System.InvalidOperationException("The base has no nickname.");
+        string text = universeBase.GetNickname() ?? throw new InvalidOperationException("The base has no nickname.");
         uint needed = (uint)text.Length + 1;
         if (size < needed)
         {
@@ -375,7 +375,7 @@ public static class GameApi
         nickname = text;
     }
 
-    public static void GetBases(SystemId system, global::System.Span<BaseId> bases, uint maxBases, ref uint count)
+    public static void GetBases(SystemId system, Span<BaseId> bases, uint maxBases, ref uint count)
     {
         uint found = 0;
         for (Universe.Base? @base = Universe.GetFirstBase(); @base != null; @base = Universe.GetNextBase())
@@ -449,24 +449,29 @@ public static class GameApi
 
     public static void UpdateTimers(float delta)
     {
-        global::System.Collections.Generic.LinkedListNode<ControllerTimer>[] fired = new global::System.Collections.Generic.LinkedListNode<ControllerTimer>[MaxFiredTimers];
+        LinkedListNode<ControllerTimer>[]? fired = null;
         uint count = 0;
 
-        global::System.Collections.Generic.LinkedList<ControllerTimer> timers = ServerModule.Current._timers;
-        for (global::System.Collections.Generic.LinkedListNode<ControllerTimer>? node = timers.First; node != null; node = node.Next)
+        LinkedList<ControllerTimer> timers = ServerModule.Current._timers;
+        for (LinkedListNode<ControllerTimer>? node = timers.First; node != null; node = node.Next)
         {
             node.Value.SecondsLeft -= delta;
             if (count < MaxFiredTimers && node.Value.SecondsLeft < 0.0f)
             {
+                fired ??= new LinkedListNode<ControllerTimer>[MaxFiredTimers];
                 fired[count++] = node;
                 if (count == MaxFiredTimers)
                 {
-                    GameLog.Warning($"{(uint)timers.Count:x} timers are trying to fire on the same frame.  Only 64 will fire now.  " +
+                    Log.Warning($"{(uint)timers.Count:x} timers are trying to fire on the same frame.  Only 64 will fire now.  " +
                         "The next ones will fire on the next frame.");
                 }
             }
         }
 
+        if (fired == null)
+        {
+            return;
+        }
         for (uint firedIndex = 0; firedIndex < count; firedIndex++)
         {
             Controllers.SendMessage(fired[firedIndex].Value.Controller, fired[firedIndex].Value.Expired);

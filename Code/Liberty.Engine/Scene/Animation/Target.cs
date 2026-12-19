@@ -13,9 +13,9 @@ public struct Target : IComparable<Target>, IEquatable<Target>
 
     public IAnimationEventHandler? EventHandler;
 
-    public nint UserData;
+    public EngineInstance? Instance;
 
-    public int Instance = SceneEngine.InvalidIndex;
+    internal readonly EngineInstance? LiveInstance => EngineInstance.Live(Instance);
 
     public readonly bool Equals(Target other) => Type == other.Type && Type switch
     {
@@ -26,21 +26,23 @@ public struct Target : IComparable<Target>, IEquatable<Target>
 
     public override readonly bool Equals(object? other) => other is Target target && Equals(target);
 
-    public override readonly int GetHashCode() => HashCode.Combine(Type, Type == TargetType.Event ? HandlerOrder.NumberOf(EventHandler) : Instance);
+    public override readonly int GetHashCode() => HashCode.Combine(Type, Type == TargetType.Event ? HandlerOrder.NumberOf(EventHandler) : IdOf(Instance));
 
     public readonly int CompareTo(Target other)
     {
         if (Type != other.Type)
         {
-            return Type.CompareTo(other.Type);
+            return ((int)Type).CompareTo((int)other.Type);
         }
         return Type switch
         {
-            TargetType.Joint or TargetType.Object => Instance.CompareTo(other.Instance),
+            TargetType.Joint or TargetType.Object => IdOf(Instance).CompareTo(IdOf(other.Instance)),
             TargetType.Event => HandlerOrder.NumberOf(EventHandler).CompareTo(HandlerOrder.NumberOf(other.EventHandler)),
             _ => 0,
         };
     }
+
+    private static int IdOf(EngineInstance? instance) => instance?.Id ?? -1;
 
     public static bool operator ==(Target left, Target right) => left.Equals(right);
 

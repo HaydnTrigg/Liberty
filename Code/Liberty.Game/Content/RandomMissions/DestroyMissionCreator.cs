@@ -155,7 +155,7 @@ public class DestroyMissionCreator : MissionCreator
             return;
         }
 
-        global::System.Span<uint> found = stackalloc uint[(int)MaxZones];
+        Span<uint> found = stackalloc uint[(int)MaxZones];
         uint count = 0;
         StarSystems.InZones(system.GetId(), position, TravelSpeed * range, found, MaxZones, ref count);
 
@@ -188,12 +188,12 @@ public class DestroyMissionCreator : MissionCreator
             Vector exit;
             if (startDistance < endDistance)
             {
-                distance = global::System.MathF.Sqrt(startDistance);
+                distance = MathF.Sqrt(startDistance);
                 exit = lane.End;
             }
             else
             {
-                distance = global::System.MathF.Sqrt(endDistance);
+                distance = MathF.Sqrt(endDistance);
                 exit = lane.Start;
             }
 
@@ -291,7 +291,7 @@ public class DestroyMissionCreator : MissionCreator
         MissionBoard.LoadPendingSystem(system.GetId());
 
         VectorSet<ReputationGroupId> groups = new();
-        global::System.Span<uint> found = stackalloc uint[(int)MaxZones];
+        Span<uint> found = stackalloc uint[(int)MaxZones];
         uint count = 0;
         StarSystems.InZones(system.GetId(), position, EnemyRadius, found, MaxZones, ref count);
         for (uint zoneIndex = 0; zoneIndex < count; zoneIndex++)

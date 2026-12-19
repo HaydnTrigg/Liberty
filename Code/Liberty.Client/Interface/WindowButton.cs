@@ -1,15 +1,11 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Interface;
 
 public class WindowButton : WindowObject
 {
-    public WindowButton()
-    {
-        MouseOver = false;
-        Angle = 0.0f;
-        Speed = 180.0f;
-    }
+    public WindowButton() => Speed = 180.0f;
 
     public override void TurnTo(in Matrix3 orientation)
     {
@@ -28,15 +24,9 @@ public class WindowButton : WindowObject
         Object.UpdateInstance();
     }
 
-    public override void OnMouseOver(in Vector mouse)
-    {
-        MouseOver = HitTest(mouse);
-    }
+    public override void OnMouseOver(in Vector mouse) => MouseOver = HitTest(mouse);
 
-    public override void OnMouseLeave(in Vector mouse)
-    {
-        MouseOver = false;
-    }
+    public override void OnMouseLeave(in Vector mouse) => MouseOver = false;
 
     public Transform Base = Transform.Identity;
 
@@ -48,7 +38,7 @@ public class WindowButton : WindowObject
 
     public override bool HitTest(in Vector mouse)
     {
-        global::Liberty.Engine.Cameras.ViewPane screenBounds = new();
+        ViewPane screenBounds = new();
         if (!GetScreenBounds(Object, ref screenBounds))
             return false;
 
@@ -106,15 +96,15 @@ public class WindowButton : WindowObject
             DrawOwn();
     }
 
-    internal static bool GetScreenBounds(Object3D @object, ref global::Liberty.Engine.Cameras.ViewPane bounds)
+    internal static bool GetScreenBounds(Object3D @object, ref ViewPane bounds)
     {
         if (!@object.IsValid())
             return false;
 
-        float radius;
-        Vector center;
-        EngineHost.Engine.GetInstanceBoundingSphere(@object.GetInstance(), out radius, out center);
-        center += EngineHost.Engine.GetPosition(@object.GetInstance());
+        float radius = -1.0f;
+        Vector center = default;
+        @object.Instance?.GetBoundingSphere(out radius, out center);
+        center += @object.Instance?.Position ?? default;
 
         return ScreenProjection.GetBoundingRectangle(WindowManager.Camera, center, radius, ref bounds);
     }

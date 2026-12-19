@@ -39,12 +39,7 @@ public class BuzzBehavior : Behavior
     public BuzzBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         AfterburnerDelay = 1.5f;
-        BuzzState = BuzzState.HeadToward;
-        HeadTowardStyle = HeadTowardStyle.Straight;
         PassByStyle = PassByStyle.BreakAway;
-        PassByTimer = 0.0f;
-        HeadAwayTimer = 0.0f;
-        PassByRollThrottle = 0.0f;
         EngineThrottle = 1.0f;
         TurnThrottle = 1.0f;
         HeadTowardDistance = 500.0f;
@@ -52,10 +47,10 @@ public class BuzzBehavior : Behavior
         PassByTime = 3.0f;
         HeadAwayTime = 6.0f;
         Move = new(owner, pilot, manager);
-        Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+        Move.ArrivalStyle = ArrivalStyle.KeepMoving;
         Move.SetThrustAngle(MathConstants.Pi);
         Move.SetEngineMode(MoveEngine.Main);
-        Move.SetArriveDistance(0.0f);
+        Move.ArriveDistance = 0.0f;
         Face = new(owner, pilot, manager);
         Afterburner = new(owner, pilot, manager);
         Dodge = new(owner, pilot, manager);
@@ -123,15 +118,15 @@ public class BuzzBehavior : Behavior
         TurnThrottle = head.BuzzHeadTowardTurnThrottle;
 
         Dodge.SetThrottle(EngineThrottle);
-        Dodge.SetConeAngle(head.BuzzDodgeConeAngle);
-        Dodge.SetConeAngleVariance(head.BuzzDodgeConeAngleVariancePercent);
-        Dodge.SetWaggleAxisConeAngle(head.BuzzDodgeWaggleAxisConeAngle);
-        Dodge.SetRollAngle(head.BuzzDodgeRollAngle);
+        Dodge.ConeAngle = head.BuzzDodgeConeAngle;
+        Dodge.ConeAngleVariance = head.BuzzDodgeConeAngleVariancePercent;
+        Dodge.WaggleAxisConeAngle = head.BuzzDodgeWaggleAxisConeAngle;
+        Dodge.RollAngle = head.BuzzDodgeRollAngle;
         Dodge.SetTurnThrottle(head.BuzzDodgeTurnThrottle);
         ((IDirectionPicker)Dodge).Weights = head.BuzzDodgeDirectionWeight;
         Dodge.SetRollThrottle(head.BuzzHeadTowardRollThrottle);
-        Dodge.SetRollFlip(head.BuzzHeadTowardRollFlipDirection);
-        Dodge.SetSlideThrottle(head.BuzzSlideThrottle);
+        Dodge.RollFlip = head.BuzzHeadTowardRollFlipDirection;
+        Dodge.SlideThrottle = head.BuzzSlideThrottle;
         ((IDirectionPicker)BreakAway).Weights = pass.BuzzBreakDirectionWeight;
         PassByRollThrottle = pass.BuzzPassByRollThrottle;
     }
@@ -207,7 +202,7 @@ public class BuzzBehavior : Behavior
         {
             ref readonly Matrix3 targetOrientation = ref targetInfo.GetOrientation();
             Face.FaceOrientation(targetOrientation);
-            Face.SetTolerance(MathConstants.Pi / 8);
+            Face.Tolerance = MathConstants.Pi / 8;
             Face.SetThrottle(1.0f);
             if (Face.Update(DeltaTime) == IdeaStatus.Done)
             {
@@ -273,7 +268,7 @@ public class BuzzBehavior : Behavior
                                 Afterburner.Update(DeltaTime);
                                 Dodge.SetStyle(DodgeStyle.Corkscrew);
                                 Dodge.SetIntervalTime(head.BuzzDodgeIntervalTime);
-                                Dodge.SetIntervalVariance(head.BuzzDodgeIntervalTimeVariancePercent);
+                                Dodge.IntervalVariance = head.BuzzDodgeIntervalTimeVariancePercent;
                                 Dodge.Update(DeltaTime);
                             }
                             break;
@@ -282,7 +277,7 @@ public class BuzzBehavior : Behavior
                             Afterburner.Update(DeltaTime);
                             Dodge.SetStyle(DodgeStyle.Slide);
                             Dodge.SetIntervalTime(head.BuzzSlideIntervalTime);
-                            Dodge.SetIntervalVariance(head.BuzzSlideIntervalTimeVariancePercent);
+                            Dodge.IntervalVariance = head.BuzzSlideIntervalTimeVariancePercent;
                             Dodge.Update(DeltaTime);
                             break;
 
@@ -290,7 +285,7 @@ public class BuzzBehavior : Behavior
                             Afterburner.Update(DeltaTime);
                             Dodge.SetStyle(DodgeStyle.Waggle);
                             Dodge.SetIntervalTime(head.BuzzDodgeIntervalTime);
-                            Dodge.SetIntervalVariance(head.BuzzDodgeIntervalTimeVariancePercent);
+                            Dodge.IntervalVariance = head.BuzzDodgeIntervalTimeVariancePercent;
                             Dodge.Update(DeltaTime);
                             break;
                     }
@@ -347,7 +342,7 @@ public class BuzzBehavior : Behavior
                             {
                                 Dodge.SetStyle(DodgeStyle.Corkscrew);
                                 Dodge.SetIntervalTime(head.BuzzDodgeIntervalTime);
-                                Dodge.SetIntervalVariance(head.BuzzDodgeIntervalTimeVariancePercent);
+                                Dodge.IntervalVariance = head.BuzzDodgeIntervalTimeVariancePercent;
                                 Dodge.Update(DeltaTime);
                             }
                             else
@@ -361,7 +356,7 @@ public class BuzzBehavior : Behavior
                             {
                                 Dodge.SetStyle(DodgeStyle.Slide);
                                 Dodge.SetIntervalTime(head.BuzzSlideIntervalTime);
-                                Dodge.SetIntervalVariance(head.BuzzSlideIntervalTimeVariancePercent);
+                                Dodge.IntervalVariance = head.BuzzSlideIntervalTimeVariancePercent;
                                 Dodge.Update(DeltaTime);
                             }
                             else
@@ -375,7 +370,7 @@ public class BuzzBehavior : Behavior
                             {
                                 Dodge.SetStyle(DodgeStyle.Waggle);
                                 Dodge.SetIntervalTime(head.BuzzDodgeIntervalTime);
-                                Dodge.SetIntervalVariance(head.BuzzDodgeIntervalTimeVariancePercent);
+                                Dodge.IntervalVariance = head.BuzzDodgeIntervalTimeVariancePercent;
                                 Dodge.SetDirection(targetInfo.GetCenter() - Pilot.OwnShip.GetCenter());
                                 Dodge.Update(DeltaTime);
                             }

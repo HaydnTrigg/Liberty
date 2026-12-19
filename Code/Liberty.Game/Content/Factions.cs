@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Game.Content.RandomMissions;
@@ -235,7 +236,7 @@ public static class Factions
             {
                 foreach (NpcShipArchetype archetype in archetypes)
                 {
-                    if (nearest == null || global::System.Math.Abs(level - archetype.GetLevel()) < global::System.Math.Abs(level - nearest.GetLevel()))
+                    if (nearest == null || Math.Abs(level - archetype.GetLevel()) < Math.Abs(level - nearest.GetLevel()))
                     {
                         nearest = archetype;
                     }

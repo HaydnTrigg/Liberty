@@ -56,11 +56,11 @@ public class LootBehavior : Behavior
         TractorRange = 0.0f;
 
         ushort id = SubObjectIds.None;
-        if (Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref id), 1, EquipType.Tractor) == ObjectResult.Ok)
+        if (Pilot.RequiredShip.FindEquipment(new Span<ushort>(ref id), 1, EquipType.Tractor) == ObjectResult.Ok)
         {
             HasTractor = true;
             EquipmentValue range = new EquipmentValue();
-            if (Pilot.RequiredShip.GetEquipmentValue(range, id, EquipmentValueType.Range, 0.0f) == ObjectResult.Ok)
+            if (Pilot.RequiredShip.GetEquipmentValue(ref range, id, EquipmentValueType.Range, 0.0f) == ObjectResult.Ok)
             {
                 TractorRange = (float)(range.AsFloat * 0.75);
             }
@@ -99,7 +99,7 @@ public class LootBehavior : Behavior
 
     public bool IsFree(SpaceObject candidate)
     {
-        if (candidate.RequireCommonObject<Loot>().GetUnits() <= 1)
+        if (candidate.RequireCommonObject<Loot>().Units <= 1)
         {
             ScanList? list = null;
             Pilot.Surroundings.GetScanList(ref list, ObjectTypeSet.Ships);
@@ -200,7 +200,7 @@ public class LootBehavior : Behavior
                 continue;
             }
 
-            if (lootObject.GetUnits() == 0)
+            if (lootObject.Units == 0)
             {
                 continue;
             }
@@ -241,7 +241,7 @@ public class LootBehavior : Behavior
             if (distanceSquared * FastMath.InverseSquareRoot(distanceSquared) < TractorRange)
             {
                 Move.Stop();
-                if (Pilot.Tractor.TractorIn(lootItem))
+                if (!Pilot.Tractor.TractorIn(lootItem) && !Pilot.Tractor.IsPulling())
                 {
                     Target.Clear();
                     return Result = BehaviorStatus.Finished;
@@ -256,12 +256,12 @@ public class LootBehavior : Behavior
         else
         {
             Move.SetTarget(lootItem);
-            Move.SetArriveDistance(TractorRange);
+            Move.ArriveDistance = TractorRange;
             if (Move.Update(DeltaTime) == IdeaStatus.Done)
             {
                 Move.Stop();
                 Face.FaceObject(lootItem);
-                if (Face.Update(DeltaTime) == IdeaStatus.Done && Pilot.Tractor.TractorIn(lootItem))
+                if (Face.Update(DeltaTime) == IdeaStatus.Done && !Pilot.Tractor.TractorIn(lootItem) && !Pilot.Tractor.IsPulling())
                 {
                     Target.Clear();
                     return Result = BehaviorStatus.Finished;

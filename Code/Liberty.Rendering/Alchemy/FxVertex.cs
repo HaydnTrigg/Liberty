@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
 
@@ -10,4 +11,6 @@ internal struct FxVertex
     public uint Color;
 
     public float U, V;
+
+    public const VertexFormat Format = VertexFormat.Xyz | VertexFormat.Diffuse | VertexFormat.Texture1;
 }

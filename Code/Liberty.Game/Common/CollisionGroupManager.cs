@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Game.Common;
 
@@ -18,7 +19,7 @@ public class CollisionGroupManager
     {
         if (Clear() != 0)
         {
-            GameLog.Warning("CollisionGroupManager: destroyed with collision groups still present");
+            Log.Warning("CollisionGroupManager: destroyed with collision groups still present");
         }
     }
 
@@ -86,10 +87,10 @@ public class CollisionGroupManager
         return Groups.Values[index];
     }
 
-    public ushort InstanceToSubObjectId(int instance)
+    public ushort InstanceToSubObjectId(EngineInstance? instance)
     {
         ushort id = SubObjectIds.None;
-        if (instance != -1)
+        if (instance != null)
         {
             int best = MaxGroupDepth;
             foreach (CollisionGroupInstance group in Groups.Values)
@@ -141,7 +142,7 @@ public class CollisionGroupManager
         {
             return;
         }
-        GameLog.Warning($"CollisionGroupManager: insertion failed: group {group.GetId()} already on the list");
+        Log.Warning($"CollisionGroupManager: insertion failed: group {group.GetId()} already on the list");
     }
 
     public void DestroyGroups(DamageList damage)
@@ -183,7 +184,7 @@ public class CollisionGroupManager
         {
             ushort id = Groups.Keys[index];
             CollisionGroupInstance lower = Groups.Values[index];
-            if (group.GetId() == lower.GetId() || !group.IsInstanceInGroup(lower.GetRootIndex()))
+            if (group.GetId() == lower.GetId() || !group.IsInstanceInGroup(lower.GetRootInstance()))
             {
                 index = UpperBound(id);
                 continue;
@@ -195,8 +196,8 @@ public class CollisionGroupManager
             }
             else
             {
-                GameLog.Warning($"DestroyLowerGroups({group.Name().GetString()}): Deleting UnDead lower group[{lower.Name().GetString()}].");
-                GameLog.Warning($"Dead DUMP: Inst:{lower.GetRootIndex()}	 ID:{lower.GetId()}");
+                Log.Warning($"DestroyLowerGroups({group.Name().GetString()}): Deleting UnDead lower group[{lower.Name().GetString()}].");
+                Log.Warning($"Dead DUMP: Inst:{lower.GetRootInstance()?.Id ?? -1}	 ID:{lower.GetId()}");
 
                 lower.Delete();
                 Groups.Remove(id);

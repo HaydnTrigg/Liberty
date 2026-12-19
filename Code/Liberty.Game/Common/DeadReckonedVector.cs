@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class DeadReckonedVector
@@ -21,7 +23,7 @@ public class DeadReckonedVector
         }
         float cosine = Vector.Dot(TrackedPosition, direction) / lengths;
         cosine = cosine > 1.0f ? 1.0f : cosine < -1.0f ? -1.0f : cosine;
-        return global::System.MathF.Acos(cosine);
+        return MathF.Acos(cosine);
     }
 
     public ref readonly Vector GetSample(int index)
@@ -201,11 +203,6 @@ public class DeadReckonedVector
     public Vector ProjectVelocity(double time)
     {
         return Velocity + Acceleration * (float)time;
-    }
-
-    public double GetConvergeTime()
-    {
-        return ConvergeTime;
     }
 
     public ref readonly Vector GetProjectedPosition()

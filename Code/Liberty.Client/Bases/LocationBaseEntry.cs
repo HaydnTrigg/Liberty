@@ -11,5 +11,5 @@ public class LocationBaseEntry
 
     public int ReferenceCount;
 
-    public List<LocationRoomEntry> Rooms = [];
+    public readonly List<LocationRoomEntry> Rooms = [];
 }

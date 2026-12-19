@@ -1,4 +1,9 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Players;
 
@@ -48,19 +53,19 @@ public static class PlayerFiles
 
     internal static readonly ImmutableArray<uint> s_crcTable = MakeCrcTable();
 
-    internal static uint NameChecksum(global::System.ReadOnlySpan<byte> data)
+    internal static uint NameChecksum(ReadOnlySpan<byte> data)
     {
         uint crc = 0;
         foreach (byte value in data)
         {
             crc = (crc >> 8) ^ s_crcTable[(int)((crc & 0xFF) ^ value)];
         }
-        return global::System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(crc & CrcMask);
+        return BinaryPrimitives.ReverseEndianness(crc & CrcMask);
     }
 
     internal static char ScrambleMask(string key)
     {
-        return (char)NameChecksum(global::Liberty.Game.Text.ToUtf16(key));
+        return (char)NameChecksum(Text.ToUtf16(key));
     }
 
     private const int TagSize = 4;
@@ -71,22 +76,22 @@ public static class PlayerFiles
 
     public static string MakePath(string? directory, string? name, string? extension)
     {
-        return global::System.IO.Path.Join(directory, extension != null ? name + "." + extension : name);
+        return Path.Join(directory, extension != null ? name + "." + extension : name);
     }
 
-    public static global::System.Collections.Generic.List<string> ListFolder(string? folder, string? name, string? extension, ListKind kind)
+    public static List<string> ListFolder(string? folder, string? name, string? extension, ListKind kind)
     {
-        global::System.Collections.Generic.List<string> names = new();
+        List<string> names = new();
         string search = MakePath(folder, name, extension);
-        string? directory = global::System.IO.Path.GetDirectoryName(search);
-        if (!global::System.IO.Directory.Exists(directory))
+        string? directory = Path.GetDirectoryName(search);
+        if (!Directory.Exists(directory))
         {
             return names;
         }
-        foreach (string entry in global::System.IO.Directory.EnumerateFileSystemEntries(directory, global::System.IO.Path.GetFileName(search)))
+        foreach (string entry in Directory.EnumerateFileSystemEntries(directory, Path.GetFileName(search)))
         {
-            string foundName = global::System.IO.Path.GetFileName(entry);
-            bool isFolder = global::System.IO.Directory.Exists(entry);
+            string foundName = Path.GetFileName(entry);
+            bool isFolder = Directory.Exists(entry);
             if (kind == ListKind.All || (!foundName.StartsWith('.') && isFolder == (kind == ListKind.Folders)))
             {
                 names.Add(foundName);
@@ -110,9 +115,9 @@ public static class PlayerFiles
     {
         try
         {
-            global::System.IO.File.Delete(path);
+            File.Delete(path);
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
     }
@@ -127,7 +132,7 @@ public static class PlayerFiles
     public static string EncodeName(string name)
     {
         string lower = AsciiLower(name);
-        uint checksum = NameChecksum(global::Liberty.Game.Text.ToUtf16(lower));
+        uint checksum = NameChecksum(Text.ToUtf16(lower));
         return $"{(uint)lower.Length:x2}-{checksum:x8}";
     }
 
@@ -136,16 +141,16 @@ public static class PlayerFiles
         byte[] bytes;
         try
         {
-            bytes = global::System.IO.File.ReadAllBytes(path);
+            bytes = File.ReadAllBytes(path);
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException or
-            global::System.ArgumentException or global::System.NotSupportedException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+            ArgumentException or NotSupportedException)
         {
             return null;
         }
 
-        global::System.ReadOnlySpan<byte> magic = global::System.MemoryExtensions.AsSpan(bytes, 0, global::System.Math.Min(bytes.Length, TagSize));
-        if (global::System.MemoryExtensions.SequenceEqual(magic, "FLS1"u8))
+        ReadOnlySpan<byte> magic = MemoryExtensions.AsSpan(bytes, 0, Math.Min(bytes.Length, TagSize));
+        if (MemoryExtensions.SequenceEqual(magic, "FLS1"u8))
         {
             byte[] text = bytes[TagSize..];
             for (int byteIndex = 0; byteIndex < text.Length; byteIndex++)
@@ -154,7 +159,7 @@ public static class PlayerFiles
             }
             return text;
         }
-        if (global::System.MemoryExtensions.SequenceEqual(magic, "FLSG"u8))
+        if (MemoryExtensions.SequenceEqual(magic, "FLSG"u8))
         {
             return null;
         }
@@ -194,18 +199,18 @@ public static class PlayerFiles
         byte[] bytes;
         try
         {
-            bytes = global::System.IO.File.ReadAllBytes(file);
+            bytes = File.ReadAllBytes(file);
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return null;
         }
-        return Unscramble(global::Liberty.Game.Text.FromUtf16(bytes), NameKey);
+        return Unscramble(Text.FromUtf16(bytes), NameKey);
     }
 
     public static string SaveNumber(double value)
     {
-        return global::Liberty.Files.Ini.Numbers.FormatG(value);
+        return Numbers.FormatG(value);
     }
 
     public static string TextToHex(string text)
@@ -224,12 +229,12 @@ public static class PlayerFiles
 
     public static byte[] TextModeBytes(byte[] bytes)
     {
-        int end = global::System.Array.IndexOf(bytes, EndOfFileByte);
+        int end = Array.IndexOf(bytes, EndOfFileByte);
         if (end < 0)
         {
             end = bytes.Length;
         }
-        global::System.Collections.Generic.List<byte> text = new(end);
+        List<byte> text = new(end);
         for (int byteIndex = 0; byteIndex < end; byteIndex++)
         {
             if (bytes[byteIndex] != '\r' || byteIndex + 1 >= end || bytes[byteIndex + 1] != '\n')

@@ -2,14 +2,12 @@ namespace Liberty.Client.Flight;
 
 public class MeshBuffers
 {
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
     }
 
-    public void Delete() => Destruct();
-
     public FieldVertex[] Vertices = [];
-    public uint VertexCount = 0;
+    public uint VertexCount;
     public ushort[] Indices = [];
-    public uint IndexCount = 0;
+    public uint IndexCount;
 }

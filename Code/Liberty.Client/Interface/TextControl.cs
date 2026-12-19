@@ -21,7 +21,6 @@ public class TextControl : WindowControl
     [AllowNull]
     public TextBlock Block { get => field ?? throw new InvalidOperationException("The control has no text block."); private set; }
 
-
     public StringId ToolTipIds;
 
     public Rgba Color = new();
@@ -48,7 +47,7 @@ public class TextControl : WindowControl
 
     public float TypeInterval;
 
-    public WString FullText = new();
+    public readonly WString FullText = new();
 
     public bool TopLeft;
 
@@ -76,14 +75,10 @@ public class TextControl : WindowControl
 
     public bool Captured;
 
-    public static int TypingCount = 0;
+    public static int TypingCount;
 
     public TextControl()
     {
-        Width = 0.0f;
-        Height = 0.0f;
-        Highlight = false;
-        Justification = TextAlignment.Near;
         Color = InterfaceColors.LightBlue;
         Color.A = 255;
         CutLeft = 0.0f;
@@ -111,7 +106,7 @@ public class TextControl : WindowControl
         Captured = false;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         StopTyping();
         Block.Clear();
@@ -122,7 +117,7 @@ public class TextControl : WindowControl
             WindowManager.ReleaseCapture(this);
         }
         FullText.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public void StopTyping()
@@ -245,10 +240,7 @@ public class TextControl : WindowControl
         return true;
     }
 
-    public string? GetText()
-    {
-        return Block.Text.Value;
-    }
+    public string? GetText() => Block.Text.Value;
 
     public void SetText(string? text)
     {
@@ -262,15 +254,7 @@ public class TextControl : WindowControl
         Block.SetNumber(text);
     }
 
-    public TextBlock GetBlock()
-    {
-        return Block;
-    }
-
-    public void SetBlock(TextBlock? block)
-    {
-        Block = block;
-    }
+    public void SetBlock(TextBlock? block) => Block = block;
 
     public void SetTextIds(StringId ids)
     {
@@ -286,15 +270,11 @@ public class TextControl : WindowControl
         }
     }
 
-    public void SetFont(IFont? font)
-    {
-        Block.SetFont(font);
-    }
+    public void SetFont(IFont? font) => Block.SetFont(font);
 
     public void SetFont(string? nickname)
     {
-        IFont? font = Font.FindFont(nickname);
-        if (font != null)
+        if (Font.FindFont(nickname) is { } font)
         {
             Block.SetFont(font);
         }
@@ -352,7 +332,7 @@ public class TextControl : WindowControl
                     StopTyping();
                 }
                 string typed = FullText.Value;
-                SetText(typed[..global::System.Math.Clamp(TypedChars, 0, typed.Length)]);
+                SetText(typed[..Math.Clamp(TypedChars, 0, typed.Length)]);
             }
         }
 
@@ -538,7 +518,7 @@ public class TextControl : WindowControl
     public override void SetModelOffset(Vector offset)
     {
         this.Offset = offset;
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
             Vector hardpointPosition = GetHardpointPosition();
             if (!TopLeft)
@@ -565,10 +545,7 @@ public class TextControl : WindowControl
         CustomColor = use;
     }
 
-    public override void SetSelected(bool selected)
-    {
-        Highlight = selected;
-    }
+    public override void SetSelected(bool selected) => Highlight = selected;
 
     public void TypeOut(uint milliseconds)
     {
@@ -581,10 +558,7 @@ public class TextControl : WindowControl
         TypeInterval = milliseconds * 0.001f;
     }
 
-    public override void SetClickable(bool clickable)
-    {
-        this.Clickable = clickable;
-    }
+    public override void SetClickable(bool clickable) => this.Clickable = clickable;
 
     public override void ReplaceTextIds(StringId ids)
     {
@@ -610,10 +584,7 @@ public class TextControl : WindowControl
         Block.SetSize(width, GetPosition().Z);
     }
 
-    public void SetMaxLines(uint count)
-    {
-        Block.MaxLines = count;
-    }
+    public void SetMaxLines(uint count) => Block.MaxLines = count;
 
     internal const int MaxTypedChars = 1023;
 }

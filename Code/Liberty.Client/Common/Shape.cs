@@ -1,13 +1,15 @@
+using Liberty.Graphics.Textures;
+
 namespace Liberty.Client.Common;
 
 public class Shape : LibraryTexture
 {
     public const int MaxPuffShapes = 8;
 
-    public void SetTexture(uint id)
+    public void SetTexture(TextureObject texture)
     {
-        Set(id);
-        if (Texture != 0)
+        Set(texture);
+        if (Texture != TextureObject.None)
         {
             SetRect(0.0f, 0.0f, 0.0f, 0.0f, -1.0f, -1.0f, -1.0f, -1.0f);
         }
@@ -23,11 +25,9 @@ public class Shape : LibraryTexture
 
     public void SetRect(float x, float y, float width, float height, float upperLeftX, float upperLeftY, float lowerRightX, float lowerRightY)
     {
-        global::Liberty.Graphics.Textures.TextureFrame image;
-        uint textureWidth = 0;
-        uint textureHeight = 0;
-        RenderHost.Textures.GetFrame(Texture, 0, out image);
-        RenderHost.Pipeline.GetTextureSize(image.Texture, out textureWidth, out textureHeight);
+        TextureFrame image = Texture.Frame(0);
+        uint textureWidth = image.Texture.Width;
+        uint textureHeight = image.Texture.Height;
 
         if (x <= 1.0f && y <= 1.0f)
         {

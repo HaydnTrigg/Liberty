@@ -11,7 +11,6 @@ public class AdjustHealthAction : TriggerAction
 
     public AdjustHealthAction(MissionBase mission) : base(mission)
     {
-        Amount = 0.0f;
     }
 
     public override void Read(IniFileReader ini)

@@ -1,3 +1,5 @@
+using System;
+using System.Threading;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
@@ -6,10 +8,7 @@ namespace Liberty.Client.Interface;
 
 public class IntroFocus : GameEnvironment
 {
-    public override GameEnvironmentKind GetKind()
-    {
-        return GameEnvironmentKind.Intro;
-    }
+    public override GameEnvironmentKind GetKind() => GameEnvironmentKind.Intro;
 
     public override void Init()
     {
@@ -19,10 +18,7 @@ public class IntroFocus : GameEnvironment
     {
     }
 
-    public override void RefreshView(uint width, uint height)
-    {
-        BaseSupport.RefreshView();
-    }
+    public override void RefreshView(uint width, uint height) => BaseSupport.RefreshView();
 
     public override bool Enter(bool skipArrival)
     {
@@ -101,7 +97,7 @@ public class IntroFocus : GameEnvironment
     {
         BaseId baseId = Universe.GetBaseId(name);
         Mouse.SetCursor("Arrow", true);
-        Mouse.SetEnabled(true);
+        Mouse.IsEnabled = true;
         BarMade = false;
         Sound.SetViewMode(SoundViewMode.CutScene);
         ScreenFade.SetAlpha(1.0f);
@@ -119,7 +115,7 @@ public class IntroFocus : GameEnvironment
         ScriptSequenceController.Instance.Shutdown();
         BaseId baseId = BaseId.None;
         Player.SetBase(baseId);
-        Player.SetLocation(RoomId.None);
+        Player.Location = RoomId.None;
         ScreenFade.SetAlpha(1.0f);
         ScreenFade.Fade(0.0f, (float)(1.0 / ScreenFade.Duration));
         LocationController.Instance.Offline = false;
@@ -158,7 +154,7 @@ public class IntroFocus : GameEnvironment
         switch (left)
         {
             case IntroState.Servers:
-                Intro.s_serverSelectOpen = false;
+                Intro.InServerSelect = false;
                 break;
 
             case IntroState.Options:
@@ -278,7 +274,7 @@ public class IntroFocus : GameEnvironment
             case IntroState.NewCharacter:
                 if (Intro.GetPagePilotSelect().IsDone())
                 {
-                    State = Intro.GetPagePilotSelect().GetNext();
+                    State = Intro.GetPagePilotSelect().NextState;
                 }
                 break;
 
@@ -304,7 +300,7 @@ public class IntroFocus : GameEnvironment
             step = 0.2;
         }
         float time = (float)(SceneTime + step);
-        double milliseconds = global::System.Math.Floor(time * 1000.0);
+        double milliseconds = Math.Floor(time * 1000.0);
         SceneTime = (float)(time - milliseconds * 0.001);
         ScriptSequenceController.Instance.Update(DoubleToInt(milliseconds));
         float stepSeconds = (float)step;
@@ -333,7 +329,7 @@ public class IntroFocus : GameEnvironment
             {
                 ScreenFade.Draw(LocationController.GetCamera());
             }
-            global::System.Threading.Thread.Sleep(0);
+            Thread.Sleep(0);
             DisplayManager.EndScene();
             DisplayManager.SwapBuffers();
         }
@@ -361,8 +357,7 @@ public class IntroFocus : GameEnvironment
         }
         else
         {
-            CharacterSet.CharacterInfo? autosave = LoginManager.Instance.GetAutosaveCharacter();
-            if (autosave != null)
+            if (LoginManager.Instance.GetAutosaveCharacter() is { } autosave)
             {
                 CharacterId id = autosave.Id;
                 selected = LoginManager.Instance.SelectCharacter(id);
@@ -430,7 +425,7 @@ public class IntroFocus : GameEnvironment
                         this.State = IntroState.Quit;
                     }
                 }
-                Mouse.SetEnabled(true);
+                Mouse.IsEnabled = true;
                 CloseWindow();
                 Intro.GetTypeSelect().Open();
                 OpenPage = Intro.GetTypeSelect();
@@ -483,7 +478,7 @@ public class IntroFocus : GameEnvironment
                 LoadingScreen.Show();
                 ListServer.Disconnect();
                 CloseWindow();
-                Mouse.SetEnabled(true);
+                Mouse.IsEnabled = true;
                 if (!GameMode.IsSinglePlayer())
                 {
                     Chat.ShowMessageWindow(false);
@@ -496,7 +491,7 @@ public class IntroFocus : GameEnvironment
                     if (page.Loader.Load("Interface\\intro\\PAGE_ServerSelect.page"))
                     {
                         OpenWindow(page);
-                        Intro.s_serverSelectOpen = true;
+                        Intro.InServerSelect = true;
                     }
                     else
                     {
@@ -509,7 +504,7 @@ public class IntroFocus : GameEnvironment
             case IntroState.Account:
             {
                 CloseWindow();
-                Mouse.SetEnabled(true);
+                Mouse.IsEnabled = true;
                 if (!GameMode.IsSinglePlayer())
                 {
                     Chat.ShowMessageWindow(false);
@@ -591,7 +586,7 @@ public class IntroFocus : GameEnvironment
                 CharacterSet.CharacterInfo? newGame = LoginManager.Instance.GetNewGameCharacter();
                 if (newGame == null)
                 {
-                    GameLog.Error("New game character file not found");
+                    Log.Error("New game character file not found");
                     this.State = IntroState.Menu;
                 }
                 else
@@ -606,24 +601,24 @@ public class IntroFocus : GameEnvironment
         LoadingProgress.Refresh();
     }
 
-    public IntroState State = IntroState.None;
+    public IntroState State;
 
-    public IntroState PreviousState = IntroState.None;
+    public IntroState PreviousState;
 
     public CharacterId Character = new();
 
-    public bool CharacterSet = false;
+    public bool CharacterSet;
 
-    public Image Image = new();
+    public readonly Image Image = new();
 
     public Window3D? OpenPage;
 
-    public bool BarMade = false;
+    public bool BarMade;
 
-    public bool Multiplayer = false;
+    public bool Multiplayer;
 
-    public float SceneTime = 0.0f;
+    public float SceneTime;
 
-    public IntroReturnMode EnteredMode = IntroReturnMode.None;
+    public IntroReturnMode EnteredMode;
 
 }

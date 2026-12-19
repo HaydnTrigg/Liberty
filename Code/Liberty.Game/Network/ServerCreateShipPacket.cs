@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class ServerCreateShipPacket : CreateObjectPacket
@@ -27,7 +29,7 @@ public class ServerCreateShipPacket : CreateObjectPacket
         }
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         CreateShipFlags flags = 0;
         if (UsingTradelane)
@@ -74,7 +76,7 @@ public class ServerCreateShipPacket : CreateObjectPacket
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         byte bits = 0;

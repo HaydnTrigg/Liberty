@@ -4,8 +4,6 @@ public class LaunchCompleteCondition : TriggerCondition
 {
     public LaunchCompleteCondition(MissionBase mission) : base(mission)
     {
-        FromId = ObjectId.None;
-        ShipId = ObjectId.None;
     }
 
     public string From { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";

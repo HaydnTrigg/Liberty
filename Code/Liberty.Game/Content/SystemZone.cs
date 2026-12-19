@@ -10,11 +10,7 @@ public class SystemZone
     {
         Zone = id;
         this.System = system;
-        Path = null;
         Unpopulated = true;
-        IsTradeLane = false;
-        LawfulMissions = false;
-        UnlawfulMissions = false;
         Type = VignetteZoneTypes.Open;
     }
 
@@ -39,7 +35,7 @@ public class SystemZone
         {
             if (ini.IsValue("nickname"))
             {
-                if (ini.GetValueString().IndexOf("Tradelane", global::System.StringComparison.Ordinal) != -1)
+                if (ini.GetValueString().IndexOf("Tradelane", StringComparison.Ordinal) != -1)
                 {
                     ZoneShape shape = default;
                     Zones.GetShape(Zone, ref shape);
@@ -53,7 +49,7 @@ public class SystemZone
                         }
                     }
                 }
-                else if (ini.GetValueString().IndexOf("vignette", global::System.StringComparison.Ordinal) != -1)
+                else if (ini.GetValueString().IndexOf("vignette", StringComparison.Ordinal) != -1)
                 {
                     LawfulMissions = true;
                 }
@@ -176,11 +172,6 @@ public class SystemZone
 
         start = transform.RotateTranslate(new Vector(0.0f, size.Y * 0.5f, 0.0f));
         end = transform.RotateTranslate(new Vector(0.0f, size.Y * -0.5f, 0.0f));
-    }
-
-    public void SetPath(SystemPatrolPath path)
-    {
-        this.Path = path;
     }
 
     public SystemPatrolPath? GetPath()

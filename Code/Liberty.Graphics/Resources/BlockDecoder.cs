@@ -5,9 +5,9 @@ namespace Liberty.Graphics.Resources;
 
 internal static class BlockDecoder
 {
-    public static void Decode(SurfaceFormat format, ReadOnlySpan<byte> blocks, int width, int height, Span<byte> pixels)
+    public static void Decode(PixelFormat format, ReadOnlySpan<byte> blocks, int width, int height, Span<byte> pixels)
     {
-        int blockSize = SurfaceFormats.BlockSize(format);
+        int blockSize = format.BlockSize();
         int blocksWide = Math.Max(1, (width + 3) / 4);
         int blocksHigh = Math.Max(1, (height + 3) / 4);
         uint[] colors = new uint[16];
@@ -34,9 +34,9 @@ internal static class BlockDecoder
         }
     }
 
-    private static void DecodeBlock(SurfaceFormat format, ReadOnlySpan<byte> block, uint[] colors, uint[] palette)
+    private static void DecodeBlock(PixelFormat format, ReadOnlySpan<byte> block, uint[] colors, uint[] palette)
     {
-        bool isDxt1 = format == SurfaceFormat.Dxt1;
+        bool isDxt1 = format == PixelFormat.Dxt1;
         ReadOnlySpan<byte> colorBlock = isDxt1 ? block : block[8..];
         ushort color0 = BinaryPrimitives.ReadUInt16LittleEndian(colorBlock);
         ushort color1 = BinaryPrimitives.ReadUInt16LittleEndian(colorBlock[2..]);
@@ -69,9 +69,9 @@ internal static class BlockDecoder
         }
     }
 
-    private static byte Alpha(SurfaceFormat format, ReadOnlySpan<byte> block, int pixel)
+    private static byte Alpha(PixelFormat format, ReadOnlySpan<byte> block, int pixel)
     {
-        if (format is SurfaceFormat.Dxt2 or SurfaceFormat.Dxt3)
+        if (format is PixelFormat.Dxt2 or PixelFormat.Dxt3)
         {
             int nibble = (block[pixel / 2] >> ((pixel & 1) * 4)) & 0xF;
             return (byte)(nibble * 17);

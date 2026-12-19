@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Client.Flight;
@@ -5,13 +6,9 @@ namespace Liberty.Client.Flight;
 public class SplineValues
 {
     public float[] Values = [];
-    public List<SplineSpan> Spans = [];
+    public readonly List<SplineSpan> Spans = [];
 
-    public SplineValues()
-    {
-    }
-
-    public void Set(int count, global::System.ReadOnlySpan<float> source, int stride)
+    public void Set(int count, ReadOnlySpan<float> source, int stride)
     {
         Values = new float[count];
         for (int valueIndex = 0; valueIndex < count; valueIndex++)
@@ -30,12 +27,12 @@ public class SplineValues
         }
 
         double product = count * fraction;
-        double whole = global::System.Math.Truncate(product);
+        double whole = Math.Truncate(product);
         float spanFraction = (float)(product - whole);
         return Spans[DoubleToInt(whole)].Evaluate(spanFraction);
     }
 
-    internal static void BuildSpans(global::System.ReadOnlySpan<float> values, int spanCount, List<SplineSpan> spans)
+    internal static void BuildSpans(ReadOnlySpan<float> values, int spanCount, List<SplineSpan> spans)
     {
         spans.Clear();
 

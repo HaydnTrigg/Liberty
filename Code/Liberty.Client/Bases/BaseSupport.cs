@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
-using Liberty.Client.Screens;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Client.Screens;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Bases;
 
@@ -30,7 +32,7 @@ public static class BaseSupport
         LocationController.Instance.ChangingLocation = true;
         ScriptDuration = 0;
         Player.SetBase(@base);
-        Player.SetLocation(location);
+        Player.Location = location;
         MissionBriefing.SetBase(@base);
         LightBulb.LoadTextures();
         ArchetypeClient.IniSound.LoadPersistent(SoundPersistence.Gameflow);
@@ -91,13 +93,13 @@ public static class BaseSupport
         LightBulb.ReleaseTextures();
         ArchetypeCache.Instance.Release();
         Player.SetBase(BaseId.None);
-        Player.SetLocation(RoomId.None);
+        Player.Location = RoomId.None;
     }
 
     public static GameState Frame()
     {
         double elapsed = FrameTiming.GetDelta();
-        if ((uint)FrameTiming.GetFrameCount() <= s_frozenUntilFrame)
+        if ((uint)FrameTiming.FrameCount <= s_frozenUntilFrame)
         {
             elapsed = 0.0;
         }
@@ -119,7 +121,7 @@ public static class BaseSupport
             OpenGl.Clear(color: true, depth: true);
             LocationController.Instance.DrawCurrentRoom();
             OpenGl.Clear(color: false, depth: true);
-            OpenGl.DepthFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+            OpenGl.DepthFunction(CompareFunction.LessEqual);
             WindowManager.Draw();
             if (!FrameTiming.IsSuspended())
             {
@@ -149,20 +151,13 @@ public static class BaseSupport
         return result;
     }
 
-    public static void FreezeTime()
-    {
-        s_frozenUntilFrame = (uint)(FrameTiming.GetFrameCount() + 2);
-    }
+    public static void FreezeTime() => s_frozenUntilFrame = (uint)(FrameTiming.FrameCount + 2);
 
-    public static void LaunchShip()
-    {
-        s_launchRequested = true;
-    }
+    public static void LaunchShip() => s_launchRequested = true;
 
     public static void RefreshView()
     {
-        BaseCamera? camera = LocationController.GetCamera();
-        if (camera != null)
+        if (LocationController.GetCamera() is { } camera)
         {
             Letterbox.Refresh();
             Letterbox.Update(camera, 0.0f);
@@ -178,7 +173,7 @@ public static class BaseSupport
     internal static void Update(double elapsed)
     {
         float time = (float)(s_timeRemainder + elapsed);
-        double milliseconds = global::System.Math.Floor(time * 1000.0);
+        double milliseconds = Math.Floor(time * 1000.0);
         s_timeRemainder = (float)(time - milliseconds * 0.001);
         ScriptSequenceController.Instance.Update(DoubleToInt(milliseconds));
 
@@ -198,21 +193,21 @@ public static class BaseSupport
         ScreenFade.Update(seconds);
         HotspotMouse.Update();
 
-        if (Letterbox.GetTarget() == 0.0 && Letterbox.GetAmount() == 0.0 && ScreenFade.GetTarget() == 0.0 &&
-            ScreenFade.GetAlpha() == 0.0)
+        if (Letterbox.Target == 0.0 && Letterbox.Amount == 0.0 && ScreenFade.Target == 0.0 &&
+            ScreenFade.Alpha == 0.0)
         {
             RoomObject? room = LocationController.GetRoom();
-            if (room != null && !room.IsCameraMoving() && !Mouse.IsEnabled())
+            if (room != null && !room.CameraMoving && !Mouse.IsEnabled)
             {
-                Mouse.SetEnabled(true);
+                Mouse.IsEnabled = true;
             }
         }
     }
 
-    internal static bool s_exitRequested = false;
-    internal static bool s_spaceflightRequested = false;
-    internal static bool s_launchRequested = false;
-    internal static uint s_frozenUntilFrame = 0;
-    internal static float s_timeRemainder = 0.0f;
-    public static uint ScriptDuration = 0;
+    internal static bool s_exitRequested;
+    internal static bool s_spaceflightRequested;
+    internal static bool s_launchRequested;
+    internal static uint s_frozenUntilFrame;
+    internal static float s_timeRemainder;
+    public static uint ScriptDuration;
 }

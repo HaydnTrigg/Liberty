@@ -1,10 +1,12 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Mathematics;
 
 namespace Liberty.Client.Interface;
 
 public class ScrollControl : WindowControl
 {
-    public Object3D BackMesh = new();
+    public readonly Object3D BackMesh = new();
 
     public Vector BackOffset;
 
@@ -16,7 +18,7 @@ public class ScrollControl : WindowControl
 
     public Transform BackHardpoint = Transform.Identity;
 
-    public Object3D NextButtonMesh = new();
+    public readonly Object3D NextButtonMesh = new();
 
     public Vector NextButtonOffset;
 
@@ -28,7 +30,7 @@ public class ScrollControl : WindowControl
 
     public Transform NextButtonHardpoint = Transform.Identity;
 
-    public Object3D PreviousButtonMesh = new();
+    public readonly Object3D PreviousButtonMesh = new();
 
     public Vector PreviousButtonOffset;
 
@@ -40,7 +42,7 @@ public class ScrollControl : WindowControl
 
     public Transform PreviousButtonHardpoint = Transform.Identity;
 
-    public Object3D ThumbMesh = new();
+    public readonly Object3D ThumbMesh = new();
 
     public Transform ThumbFirstTransform = Transform.Identity;
 
@@ -94,7 +96,6 @@ public class ScrollControl : WindowControl
 
     public ScrollControl()
     {
-        BackOffset = new Vector(0.0f, 0.0f, 0.0f);
         BackTransform = Transform.Identity;
         BackMouse = new WindowSize(0.0f, 0.0f, 0.0f);
         BackNoMeshRender = false;
@@ -129,7 +130,7 @@ public class ScrollControl : WindowControl
         PreviousButtonHover = false;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         BackMesh.Release();
         PreviousButtonMesh.Release();
@@ -143,7 +144,7 @@ public class ScrollControl : WindowControl
         PreviousButtonMesh.Delete();
         NextButtonMesh.Delete();
         BackMesh.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public void UpdateThumb()
@@ -192,7 +193,7 @@ public class ScrollControl : WindowControl
         float along = 0.0f;
         float length = 0.0f;
 
-        if (global::System.Math.Abs(MaxRange - ScrollPosition) < global::System.Math.Abs(MinRange - ScrollPosition))
+        if (Math.Abs(MaxRange - ScrollPosition) < Math.Abs(MinRange - ScrollPosition))
         {
             Vector first = ThumbFirstTransform * new Vector(0.0f, 0.0f, 0.0f);
             if (MeasureAlong(first, thumb, (float)screenX, (float)screenY, ref along, ref length))
@@ -269,7 +270,7 @@ public class ScrollControl : WindowControl
         if (MeasureAlong(first, last, (float)screenX, (float)screenY, ref along, ref length))
         {
             float fraction = along / length;
-            ScrollPosition = MinRange + DoubleToInt(global::System.Math.Floor(fraction * (MaxRange - MinRange) + 0.5));
+            ScrollPosition = MinRange + DoubleToInt(Math.Floor(fraction * (MaxRange - MinRange) + 0.5));
             if (ScrollPosition > MaxRange)
             {
                 ScrollPosition = MaxRange;
@@ -283,10 +284,7 @@ public class ScrollControl : WindowControl
         }
     }
 
-    public void Notify()
-    {
-        NotifyParent(ControlNotification.ScrollChanged, ScrollPosition);
-    }
+    public void Notify() => NotifyParent(ControlNotification.ScrollChanged, ScrollPosition);
 
     public void SetMesh(string file, Object3D mesh, in Transform partTransform)
     {
@@ -524,7 +522,7 @@ public class ScrollControl : WindowControl
         Rgba wire = InterfaceColors.LightBlue;
         Rgba wireHighlight = new(245, 234, 82, 255);
 
-        if (BackMesh.Instance != -1)
+        if (BackMesh.Instance != null)
         {
             if (!BackNoMeshRender)
             {
@@ -535,7 +533,7 @@ public class ScrollControl : WindowControl
             Wireframe.Draw(WindowManager.Camera, BackMesh.Instance, true, wire, true, 1.0f);
         }
 
-        if (NextButtonMesh.Instance != -1)
+        if (NextButtonMesh.Instance != null)
         {
             if (!NextButtonNoMeshRender)
             {
@@ -545,7 +543,7 @@ public class ScrollControl : WindowControl
             OpenGl.Disable(GlCapability.DepthTest);
         }
 
-        if (PreviousButtonMesh.Instance != -1)
+        if (PreviousButtonMesh.Instance != null)
         {
             if (!PreviousButtonNoMeshRender)
             {
@@ -555,7 +553,7 @@ public class ScrollControl : WindowControl
             OpenGl.Disable(GlCapability.DepthTest);
         }
 
-        if (ThumbMesh.Instance != -1)
+        if (ThumbMesh.Instance != null)
         {
             if (!ThumbNoMeshRender)
             {
@@ -601,32 +599,32 @@ public class ScrollControl : WindowControl
         }
         else if (Paging)
         {
-            if (FrameTiming.GetTotalTime() - RepeatTime > RepeatInterval)
+            if (FrameTiming.TotalTime - RepeatTime > RepeatInterval)
             {
                 Page();
-                RepeatTime = (float)FrameTiming.GetTotalTime();
+                RepeatTime = (float)FrameTiming.TotalTime;
             }
         }
         else if (NextButtonPressed)
         {
-            if (FrameTiming.GetTotalTime() - RepeatTime > RepeatInterval)
+            if (FrameTiming.TotalTime - RepeatTime > RepeatInterval)
             {
                 if (ScrollPosition < MaxRange)
                 {
                     StepForward(LineSize);
                 }
-                RepeatTime = (float)FrameTiming.GetTotalTime();
+                RepeatTime = (float)FrameTiming.TotalTime;
             }
         }
         else if (PreviousButtonPressed)
         {
-            if (FrameTiming.GetTotalTime() - RepeatTime > RepeatInterval)
+            if (FrameTiming.TotalTime - RepeatTime > RepeatInterval)
             {
                 if (ScrollPosition > MinRange)
                 {
                     StepBack(LineSize);
                 }
-                RepeatTime = (float)FrameTiming.GetTotalTime();
+                RepeatTime = (float)FrameTiming.TotalTime;
             }
         }
     }
@@ -686,7 +684,7 @@ public class ScrollControl : WindowControl
                 StepForward(LineSize);
             }
             NextButtonPressed = true;
-            RepeatTime = (float)FrameTiming.GetTotalTime();
+            RepeatTime = (float)FrameTiming.TotalTime;
         }
         else if (PreviousButtonMouse.Hit(PreviousButtonTransform, direction))
         {
@@ -696,7 +694,7 @@ public class ScrollControl : WindowControl
                 StepBack(LineSize);
             }
             PreviousButtonPressed = true;
-            RepeatTime = (float)FrameTiming.GetTotalTime();
+            RepeatTime = (float)FrameTiming.TotalTime;
         }
         else if (BackMouse.Hit(BackTransform, direction))
         {
@@ -709,7 +707,7 @@ public class ScrollControl : WindowControl
             else
             {
                 Paging = true;
-                RepeatTime = (float)FrameTiming.GetTotalTime();
+                RepeatTime = (float)FrameTiming.TotalTime;
                 SetPageDirection((uint)Mouse.Position.X, (uint)Mouse.Position.Y);
                 Page();
             }
@@ -733,21 +731,13 @@ public class ScrollControl : WindowControl
         }
     }
 
-    public override void OnMouseOver(in Vector mouse)
-    {
-        OnMouseEnter(mouse);
-    }
+    public override void OnMouseOver(in Vector mouse) => OnMouseEnter(mouse);
 
-    public override void OnMouseLeave(in Vector mouse)
-    {
-        OnMouseEnter(mouse);
-    }
+    public override void OnMouseLeave(in Vector mouse) => OnMouseEnter(mouse);
 
-    public override bool HitTest(in Vector mouse)
-    {
-        return BackMouse.Hit(BackTransform, mouse) || NextButtonMouse.Hit(NextButtonTransform, mouse) ||
+    public override bool HitTest(in Vector mouse) =>
+        BackMouse.Hit(BackTransform, mouse) || NextButtonMouse.Hit(NextButtonTransform, mouse) ||
             PreviousButtonMouse.Hit(PreviousButtonTransform, mouse) || (ThumbVisible && ThumbMouse.Hit(ThumbTransform, mouse));
-    }
 
     public override void SetModelOffset(Vector offset)
     {
@@ -790,10 +780,7 @@ public class ScrollControl : WindowControl
         UpdateThumb();
     }
 
-    public override int GetScrollPosition()
-    {
-        return ScrollPosition;
-    }
+    public override int GetScrollPosition() => ScrollPosition;
 
     public override void MoveHardpoint(in Vector delta)
     {
@@ -810,21 +797,21 @@ public class ScrollControl : WindowControl
 
     internal const double RepeatInterval = 0.3;
 
-    internal static void PlaceModel(Object3D mesh, in global::Liberty.Engine.Mathematics.Transform partTransform)
+    internal static void PlaceModel(Object3D mesh, in Transform partTransform)
     {
-        if (mesh.Instance != -1)
+        if (mesh.Instance != null)
         {
-            EngineHost.Engine.SetTransform(mesh.GetInstance(), partTransform);
-            EngineHost.Engine.UpdateInstance(mesh.GetInstance(), 0);
+            mesh.Instance?.Transform = partTransform;
+            mesh.Instance?.UpdateJoints();
         }
     }
 
     internal static void MoveModel(Object3D mesh, in Vector position)
     {
-        if (mesh.Instance != -1)
+        if (mesh.Instance != null)
         {
-            EngineHost.Engine.SetPosition(mesh.GetInstance(), position);
-            EngineHost.Engine.UpdateInstance(mesh.GetInstance(), 0);
+            mesh.Instance?.Position = position;
+            mesh.Instance?.UpdateJoints();
         }
     }
 

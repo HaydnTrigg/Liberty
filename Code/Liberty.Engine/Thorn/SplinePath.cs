@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using Liberty.Engine.Mathematics;
 using Liberty.Files.Ini;
 
@@ -24,14 +23,13 @@ public class SplinePath : IMotionPath
             return;
         }
 
-        byte[] bytes = Encoding.Latin1.GetBytes(text);
-        bool closed = IsClosed(bytes);
+        bool closed = IsClosed(text);
 
         List<Vector> points = [];
         int next = 0;
         do
         {
-            if (ParseVector(bytes, ref next, out Vector point))
+            if (ParseVector(text, ref next, out Vector point))
             {
                 points.Add(point);
             }
@@ -92,9 +90,9 @@ public class SplinePath : IMotionPath
         return true;
     }
 
-    private protected static bool IsClosed(byte[] text) => text.AsSpan().StartsWith("CLOSED"u8);
+    private protected static bool IsClosed(string text) => text.StartsWith("CLOSED", StringComparison.Ordinal);
 
-    private protected static bool ParseVector(byte[] text, ref int next, out Vector vector)
+    private protected static bool ParseVector(string text, ref int next, out Vector vector)
     {
         Span<float> values = new float[Vector.FloatCount];
         bool parsed = ParseNumbers(text, ref next, values);
@@ -102,7 +100,7 @@ public class SplinePath : IMotionPath
         return parsed;
     }
 
-    private protected static bool ParseQuaternion(byte[] text, ref int next, out Quaternion quaternion)
+    private protected static bool ParseQuaternion(string text, ref int next, out Quaternion quaternion)
     {
         Span<float> values = new float[Quaternion.FloatCount];
         bool parsed = ParseNumbers(text, ref next, values);
@@ -110,11 +108,11 @@ public class SplinePath : IMotionPath
         return parsed;
     }
 
-    private static bool ParseNumbers(byte[] text, ref int next, Span<float> values)
+    private static bool ParseNumbers(string text, ref int next, Span<float> values)
     {
         for (int valueIndex = 0; valueIndex < values.Length; valueIndex++)
         {
-            int number = text.AsSpan(next).IndexOfAny("-0123456789."u8);
+            int number = text.AsSpan(next).IndexOfAny("-0123456789.");
             if (number < 0)
             {
                 if (valueIndex == 0)
@@ -127,7 +125,7 @@ public class SplinePath : IMotionPath
 
             values[valueIndex] = (float)Numbers.ParseDouble(text.AsSpan(number));
 
-            next = number + text.AsSpan(number).IndexOfAnyExcept("-0123456789."u8) switch
+            next = number + text.AsSpan(number).IndexOfAnyExcept("-0123456789.") switch
             {
                 < 0 => text.Length - number,
                 int span => span,

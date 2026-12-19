@@ -5,21 +5,21 @@ namespace Liberty.Engine.Scene.Animation;
 
 internal sealed class PoseNode : MotionNode
 {
-    public PoseNode(SceneEngine engine, in Target target) : base(MotionNodeType.Pose)
+    public PoseNode(in Target target) : base(MotionNodeType.Pose)
     {
         switch (target.Type)
         {
             case TargetType.Joint:
-                if (engine.GetJointInfo(target.Instance) is JointInfo info)
+                if (target.Instance?.JointInfo is JointInfo info)
                 {
                     DataSize = info.StateVectorSize;
-                    engine.GetJointState(target.Instance, Data);
+                    target.Instance.GetJointState(Data);
                 }
                 break;
             case TargetType.Object:
                 DataSize = Pose.FloatCount;
-                engine.GetPosition(target.Instance).CopyTo(Data);
-                new Quaternion(engine.GetOrientation(target.Instance)).CopyTo(Data.AsSpan(Pose.OrientationOffset));
+                (target.LiveInstance?.Position ?? default).CopyTo(Data);
+                new Quaternion(target.LiveInstance?.Orientation ?? Matrix3.Identity).CopyTo(Data.AsSpan(Pose.OrientationOffset));
                 break;
             default:
                 break;

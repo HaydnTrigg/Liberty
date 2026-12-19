@@ -4,9 +4,9 @@ namespace Liberty.Game.Server.Space;
 
 public class ServerFuseDatabase : FuseDatabase
 {
-    internal global::System.Collections.Generic.SortedDictionary<uint, ServerFuse> _fuses = new();
+    internal SortedDictionary<uint, ServerFuse> _fuses = new();
 
-    public static global::System.Collections.Generic.SortedDictionary<uint, ServerFuse> GetFuses()
+    public static SortedDictionary<uint, ServerFuse> GetFuses()
     {
         return ServerModule.Current._fuseDatabase._fuses;
     }

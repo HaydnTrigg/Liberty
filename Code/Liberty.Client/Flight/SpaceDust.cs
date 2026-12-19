@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
@@ -22,7 +23,7 @@ public static class SpaceDust
         s_systemCountHigh = 0;
     }
 
-    public static void Update(Universe.StarSystem? system, global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public static void Update(Universe.StarSystem? system, IRenderCamera camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Background))
         {
@@ -42,12 +43,11 @@ public static class SpaceDust
             float strength = 1.0f;
             if (system != null)
             {
-                Universe.Zone? zone = system.FindZoneWithProperties(world.Translation, ZoneProperties.Spacedust);
-                if (zone != null)
+                if (system.FindZoneWithProperties(world.Translation, ZoneProperties.Spacedust) is { } zone)
                 {
                     if (!zone.GetSpacedust(ref dust, ref count))
                     {
-                        GameLog.Warning("zone flagged as PROP_DUST_ZONE but has no dust");
+                        Log.Warning("zone flagged as PROP_DUST_ZONE but has no dust");
                     }
                     if (count == 0)
                     {
@@ -109,13 +109,13 @@ public static class SpaceDust
     }
 
     internal static float s_detail = 1.0f;
-    internal static int s_distance = -60;
+    internal static readonly int s_distance = -60;
     internal static CacheString s_systemDust = new();
     internal static CacheString s_zoneDust = new();
-    internal static int s_systemCountHigh = 0;
-    internal static int s_systemCountLow = 0;
-    internal static int s_zoneCount = 0;
-    internal static int s_fadingCount = 0;
+    internal static int s_systemCountHigh;
+    internal static int s_systemCountLow;
+    internal static int s_zoneCount;
+    internal static int s_fadingCount;
     internal static Effect? s_systemEffect;
     internal static Effect? s_zoneEffect;
     internal static Effect? s_fadingEffect;
@@ -123,14 +123,13 @@ public static class SpaceDust
     internal static void Create(ref Effect? effect, in CacheString name)
     {
         effect = new ParticleEffect(EffectType.None);
-        EffectArchetype? archetype = EffectArchetype.Find(NicknameId.Create(name.Value));
-        if (archetype != null)
+        if (EffectArchetype.Find(NicknameId.Create(name.Value)) is { } archetype)
         {
             effect.StartEffect(archetype);
         }
         else
         {
-            GameLog.Error($"no archetype found for effect named \"{name.Value}\" in space dust");
+            Log.Error($"no archetype found for effect named \"{name.Value}\" in space dust");
         }
     }
 
@@ -164,14 +163,8 @@ public static class SpaceDust
 
     public class SpaceDustDetailOption : PerformanceOptions.CallbackClass
     {
-        public SpaceDustDetailOption() : base("space_dust_detail")
-        {
-            NameTextId = DustNameTextId;
-        }
+        public SpaceDustDetailOption() : base("space_dust_detail") => NameTextId = DustNameTextId;
 
-        public override void Apply(float setting)
-        {
-            s_detail = setting;
-        }
+        public override void Apply(float setting) => s_detail = setting;
     }
 }

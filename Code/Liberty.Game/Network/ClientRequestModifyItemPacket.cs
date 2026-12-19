@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class ClientRequestModifyItemPacket : Packet
@@ -18,7 +20,7 @@ public class ClientRequestModifyItemPacket : Packet
         Hardpoint = AnsiText(hardpoint);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         byte[] terminated = TerminatedAnsi(Hardpoint);
         if (!BeginWrite(buffer, maxSize) ||
@@ -34,7 +36,7 @@ public class ClientRequestModifyItemPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint hardpointLength = 0;

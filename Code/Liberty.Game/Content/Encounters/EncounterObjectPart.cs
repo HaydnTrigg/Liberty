@@ -5,13 +5,6 @@ namespace Liberty.Game.Content.Encounters;
 
 public class EncounterObjectPart : MissionLoot
 {
-    public EncounterObjectPart()
-    {
-        Kind = EncounterPartKind.None;
-        Goal = LootGoal.None;
-        CriticalLoot = null;
-    }
-
     public EncounterPartKind Kind;
     public LootGoal Goal;
     public VignetteCriticalLoot? CriticalLoot;

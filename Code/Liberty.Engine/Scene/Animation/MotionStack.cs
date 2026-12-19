@@ -21,5 +21,11 @@ internal sealed class MotionStack
 
     public MotionNode? Pop() => _index != 0 ? _list[--_index] : null;
 
+    public void Clear()
+    {
+        Array.Clear(_list, 0, _index);
+        _index = 0;
+    }
+
     public void Evaluate(Span<float> destination) => Pop()?.Evaluate(destination, this);
 }

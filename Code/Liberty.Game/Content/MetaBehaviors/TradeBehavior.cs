@@ -60,7 +60,6 @@ public class TradeBehavior : RouteBehavior
 
     public TradeBehavior(MetaBehaviorParameters parameters) : base(parameters)
     {
-        State = TradeState.Approaching;
         Good = parameters.Good;
         WantedGood = parameters.WantedGood;
 

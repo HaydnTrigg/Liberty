@@ -2,9 +2,9 @@ namespace Liberty.Client.Bases;
 
 public class LocationRoomState
 {
-    public MirrorDatabase<CharacterProperties> Characters = new();
+    public readonly MirrorDatabase<CharacterProperties> Characters = new();
 
-    public MirrorDatabase<ScriptBehavior> Behaviors = new();
+    public readonly MirrorDatabase<ScriptBehavior> Behaviors = new();
 
-    public MirrorDatabase<AmbientScriptProperties> Ambients = new();
+    public readonly MirrorDatabase<AmbientScriptProperties> Ambients = new();
 }

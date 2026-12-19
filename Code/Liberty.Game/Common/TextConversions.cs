@@ -49,7 +49,7 @@ public static class TextConversions
             return "";
         }
         DateTime time = DateTime.FromFileTimeUtc(fileTime);
-        CultureInfo user = global::Liberty.Platform.Platform.UserCulture;
+        CultureInfo user = Liberty.Platform.Platform.UserCulture;
         string clock = user.DateTimeFormat.ShortTimePattern.Replace('h', 'H').Replace("t", "").Trim();
         return time.ToString(user.DateTimeFormat.ShortDatePattern, user) + " " + time.ToString(clock, user);
     }

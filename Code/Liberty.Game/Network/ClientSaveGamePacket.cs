@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class ClientSaveGamePacket : Packet
@@ -18,7 +20,7 @@ public class ClientSaveGamePacket : Packet
         }
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         string terminated = Description != null ? Description + '\0' : "";
         uint length = (uint)terminated.Length;
@@ -31,7 +33,7 @@ public class ClientSaveGamePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint length = 0;

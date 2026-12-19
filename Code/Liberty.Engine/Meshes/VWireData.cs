@@ -30,7 +30,7 @@ public sealed class VWireData
 
     public static VWireData? Read(UtfEntry directory)
     {
-        byte[]? bytes = MeshFile.Read(directory, FileName);
+        byte[]? bytes = directory.ReadAll(FileName);
         return bytes == null || bytes.Length < HeaderSize || bytes.Length < HeaderSize + BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(12)) * 2
             ? null : new VWireData(bytes);
     }

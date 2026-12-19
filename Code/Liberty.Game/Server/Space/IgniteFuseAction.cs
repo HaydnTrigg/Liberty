@@ -2,11 +2,6 @@ namespace Liberty.Game.Server.Space;
 
 public class IgniteFuseAction : ServerFuseAction
 {
-    public IgniteFuseAction()
-    {
-        FuseStartTime = 0.0f;
-    }
-
     protected internal IdString Fuse = new();
     protected internal float FuseStartTime;
 

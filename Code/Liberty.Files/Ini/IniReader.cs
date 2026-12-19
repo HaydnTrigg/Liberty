@@ -1,35 +1,40 @@
 using System;
 using System.IO;
-using System.Text;
+using Liberty.Files.Text;
+using Liberty.Platform;
 
 namespace Liberty.Files.Ini;
 
-public sealed class IniReader
+public readonly record struct IniPosition(int Section, int Entry, bool AtEnd)
 {
-    private readonly IniFile _file;
+    public static IniPosition Start { get; } = new(0, -1, false);
+}
 
-    private IniReader(IniFile file)
-    {
-        _file = file;
-    }
+public class IniReader
+{
+    private IniDocument _document = IniDocument.Empty;
 
-    public const int StateSize = IniFile.StateSize;
+    public IniPosition Position { get; set; } = IniPosition.Start;
 
-    public string FileName => _file.FileName;
+    public string FileName => _document.FileName;
 
-    public bool IsEnd => _file.IsEnd;
+    public bool IsEnd => Position.AtEnd || (Position.Entry < 0 ? Section.EndsFile : Entry.EndsFile);
 
-    public string Header => FromLatin1(_file.Header);
+    public string Header => Section.Name;
 
-    public string Name => FromLatin1(_file.Name);
+    public string Name => Entry.Name;
 
-    public string Value => FromLatin1(_file.GetValue());
+    public string Value => Entry.Value;
 
-    public string Line => FromLatin1(_file.GetLine());
+    public string Line => Position.Entry < 0 ? "" : $"{Entry.Name} = {Entry.Value}";
 
-    public uint ParameterCount => _file.ParameterCount;
+    public uint ParameterCount => (uint)Entry.Values.Length;
 
-    public static IniReader? Open(string path)
+    private IniSection Section => Position.Section < _document.Sections.Count ? _document.Sections[Position.Section] : IniSection.None;
+
+    private IniEntry Entry => Position.Entry >= 0 ? Section.Entries[Position.Entry] : IniEntry.None;
+
+    public bool Open(string path)
     {
         byte[] content;
         try
@@ -38,44 +43,104 @@ public sealed class IniReader
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            return null;
+            return false;
         }
-        if (content.Length == 0)
-        {
-            return null;
-        }
-        return new IniReader(BiniFile.IsBinary(content) ? new BiniFile(content, path) : new TextIniFile(content, path));
+        return content.Length != 0 && Load(IniDocument.Parse(content, path));
     }
 
-    public static IniReader? FromText(ReadOnlySpan<byte> text) =>
-        text.Length == 0 ? null : new IniReader(new TextIniFile(text, ""));
+    public bool Open(ReadOnlySpan<byte> text) => text.Length != 0 && Load(IniDocument.ParseText(text, ""));
 
-    public void Reset() => _file.Reset();
+    public void Close() => Load(IniDocument.Empty);
 
-    public bool ReadHeader() => _file.ReadHeader();
+    public void Reset() => Position = IniPosition.Start;
 
-    public bool ReadValue() => _file.ReadValue();
+    public bool FindHeader(string? name)
+    {
+        Reset();
+        while (ReadHeader())
+        {
+            if (IsHeader(name))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
-    public bool IsEmpty(uint index) => _file.IsEmpty(index);
+    public bool IsHeader(string? name) => string.Equals(Header, name, StringComparison.OrdinalIgnoreCase);
 
-    public bool GetBool(uint index) => _file.GetBool(index);
+    public bool IsValue(string? name) => string.Equals(Name, name, StringComparison.OrdinalIgnoreCase);
 
-    public int GetInt(uint index) => _file.GetInt(index);
+    public bool ReadHeader()
+    {
+        bool found = Position.Section + 1 < _document.Sections.Count;
+        Position = found ? new IniPosition(Position.Section + 1, -1, false) : new IniPosition(_document.Sections.Count, -1, true);
+        return found;
+    }
 
-    public float GetFloat(uint index) => _file.GetFloat(index);
+    public bool ReadValue()
+    {
+        if (Position.Entry + 1 < Section.Entries.Count)
+        {
+            Position = Position with { Entry = Position.Entry + 1 };
+            return true;
+        }
+        if (Position.Section >= _document.Sections.Count - 1)
+        {
+            Position = Position with { AtEnd = true };
+        }
+        return false;
+    }
 
-    public string GetString(uint index) => FromLatin1(_file.GetString(index));
+    public bool IsEmpty(uint index) => index >= ParameterCount || _document.IsText && Entry.Values[index].Text.Length == 0;
 
-    public void GetState(Span<byte> state) => _file.GetState(state);
+    public bool GetBool(uint index)
+    {
+        IniValue value = Parameter(index);
+        if (value.Kind != IniValueKind.Field)
+        {
+            return value.Bool;
+        }
+        string text = value.Text;
+        if (AsciiCase.EqualsIgnoreCase(text, "true") || AsciiCase.EqualsIgnoreCase(text, "1"))
+        {
+            return true;
+        }
+        if (!AsciiCase.EqualsIgnoreCase(text, "false") && !AsciiCase.EqualsIgnoreCase(text, "0"))
+        {
+            Log.Error($"Invalid bool value {text} in .ini file {FileName}");
+        }
+        return false;
+    }
 
-    public void SetState(ReadOnlySpan<byte> state) => _file.SetState(state);
+    public int GetInt(uint index) => Parameter(index).Int;
 
-    public static string CommaSeparatedField(string text, uint index) =>
-        Encoding.Latin1.GetString(Numbers.CommaSeparatedField(Encoding.Latin1.GetBytes(text), index));
+    public float GetFloat(uint index) => Parameter(index).Float;
 
-    public static double ParseNumber(string text) => Numbers.ParseNumber(Encoding.Latin1.GetBytes(text));
+    public string GetString(uint index) => Parameter(index).String;
 
-    public static bool IsNumber(string text) => Numbers.IsNumber(Encoding.Latin1.GetBytes(text));
+    private bool Load(IniDocument document)
+    {
+        _document = document;
+        Reset();
+        return true;
+    }
 
-    private static string FromLatin1(Text text) => Encoding.Latin1.GetString(text.Span);
+    private IniValue Parameter(uint index)
+    {
+        IniValue[] values = Entry.Values;
+        if (index < values.Length)
+        {
+            return values[index];
+        }
+        if (_document.IsText)
+        {
+            return IniValue.EmptyField;
+        }
+        if (Position.Entry >= 0)
+        {
+            Log.Error($"header [{Header}] value {Name} missing parameter {index}");
+        }
+        return IniValue.None;
+    }
 }

@@ -96,7 +96,7 @@ public class MissionBase : Mission
         if (ContentPlayer.Find(OwnerClient) != null && (@base = RequiredOwnerPlayer.GetBase()) != null && scene.Load(rtc.File) &&
             @base.Base == scene.Base)
         {
-            if (scene.Text != StringId.None && NicknameId.IsNull(RequiredOwnerPlayer.GetMission()))
+            if (scene.Text != StringId.None && NicknameId.IsNull(RequiredOwnerPlayer.Mission))
             {
                 scene.Text = scene.MissionText;
             }
@@ -430,7 +430,7 @@ public class MissionBase : Mission
 
     public new void Save(TextWriter file)
     {
-        file.WriteLine(Invariant($"mission_accepted = {(RequiredOwnerPlayer.GetMission() == Id ? 1 : 0)}"));
+        file.WriteLine(Invariant($"mission_accepted = {(RequiredOwnerPlayer.Mission == Id ? 1 : 0)}"));
         file.WriteLine(ContentModule.Current._attackClamp ? "att_clamp = true" : "att_clamp = false");
         file.WriteLine(SpacePop.GetTradelaneAttacks() ? "tradelane_attacks = true" : "tradelane_attacks = false");
         file.WriteLine(ContentModule.Current._scanClamp ? "scan_clamp = true" : "scan_clamp = false");
@@ -845,15 +845,7 @@ public class MissionBase : Mission
         case LogoutMessage:
             ResetTriggers();
             OwnerPlayer = ContentPlayer.Find(OwnerClient);
-            if (OwnerPlayer == null)
-            {
-                Ended = true;
-                SetClient(ClientId.None);
-            }
-            else
-            {
-                base.OnMessage(message);
-            }
+            base.OnMessage(message);
             break;
 
         case BaseEnterMessage arguments:
@@ -1075,7 +1067,7 @@ public class MissionBase : Mission
         {
             NpcShip ship = created.Ship;
 
-            if (ship.GetController() == Id)
+            if (ship.Controller == Id)
             {
                 AddShip(ship);
                 SetPilotParameters(ship, false);
@@ -1100,7 +1092,7 @@ public class MissionBase : Mission
         }
 
         case AngerMessage anger:
-            if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.GetMission() == Id)
+            if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.Mission == Id)
             {
                 OnFriendlyFire(anger);
             }
@@ -1114,7 +1106,7 @@ public class MissionBase : Mission
         if (!Ended)
         {
             if (!StateLoaded && NavPath.Active &&
-                (RequiredOwnerPlayer.GetMission() == Id || NicknameId.IsNull(RequiredOwnerPlayer.GetMission())))
+                (RequiredOwnerPlayer.Mission == Id || NicknameId.IsNull(RequiredOwnerPlayer.Mission)))
             {
                 NavPath.HandleMessage(message);
             }
@@ -1277,7 +1269,7 @@ public class MissionBase : Mission
 
     public void OnAbortMission(AbortMissionMessage abort)
     {
-        if (ContentPlayer.Find(OwnerClient) != null && abort.Client == OwnerClient && RequiredOwnerPlayer.GetMission() == Id)
+        if (ContentPlayer.Find(OwnerClient) != null && abort.Client == OwnerClient && RequiredOwnerPlayer.Mission == Id)
         {
             FormattedText text = new();
 
@@ -1312,7 +1304,7 @@ public class MissionBase : Mission
                 Story.MissionEvent(MissionOwnerEvent.State, StoryState, Id);
             }
 
-            uint mission = RequiredOwnerPlayer.GetMission();
+            uint mission = RequiredOwnerPlayer.Mission;
             if (!NicknameId.IsNull(mission) && mission != Id)
             {
                 Controllers.Destroy(mission);

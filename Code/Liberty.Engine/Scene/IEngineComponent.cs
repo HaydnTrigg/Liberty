@@ -1,16 +1,26 @@
-using Liberty.Files.FileSystems;
+using Liberty.Files.Utf;
 
 namespace Liberty.Engine.Scene;
 
-public interface IEngineComponent : ISceneComponent
+public interface IEngineComponent
 {
-    void CreateArchetype(int archetype, FileSystem files);
+    void CreateArchetype(EngineArchetype archetype, UtfEntry root)
+    {
+    }
 
-    void DestroyArchetype(int archetype);
+    void DestroyArchetype(EngineArchetype archetype)
+    {
+    }
 
-    void CreateInstance(int instance, int archetype);
+    void CreateInstance(EngineInstance instance)
+    {
+    }
 
-    void DestroyInstance(int instance);
+    void DestroyInstance(EngineInstance instance)
+    {
+    }
 
-    void UpdateInstance(int instance, float seconds);
+    void UpdateInstance(EngineInstance instance, float seconds)
+    {
+    }
 }

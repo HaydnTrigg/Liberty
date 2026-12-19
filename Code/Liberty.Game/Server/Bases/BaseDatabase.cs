@@ -1,19 +1,20 @@
 using Liberty.Game.Server.Space;
 using System.Collections.Generic;
 using Liberty.Game.Server.Players;
+using System;
 
 namespace Liberty.Game.Server.Bases;
 
 public class BaseDatabase
 {
-    internal global::System.Collections.Generic.List<ServerBaseInfo> _bases = new();
-    internal global::System.Collections.Generic.SortedDictionary<BaseId, ServerBaseInfo> _baseMap = new();
-    internal global::System.Collections.Generic.SortedDictionary<RoomId, BaseRoom> _roomMap = new();
-    internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> _characterRooms = new();
-    internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> _behaviorRooms = new();
-    internal global::System.Collections.Generic.Dictionary<uint, ServerBaseInfo> _missionBases = new();
-    internal global::System.Collections.Generic.Dictionary<uint, ServerBaseInfo> _newsBases = new();
-    internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> _ambientRooms = new();
+    internal List<ServerBaseInfo> _bases = new();
+    internal SortedDictionary<BaseId, ServerBaseInfo> _baseMap = new();
+    internal SortedDictionary<RoomId, BaseRoom> _roomMap = new();
+    internal Dictionary<uint, BaseRoom> _characterRooms = new();
+    internal Dictionary<uint, BaseRoom> _behaviorRooms = new();
+    internal Dictionary<uint, ServerBaseInfo> _missionBases = new();
+    internal Dictionary<uint, ServerBaseInfo> _newsBases = new();
+    internal Dictionary<uint, BaseRoom> _ambientRooms = new();
 
     public static BaseDatabase Get()
     {
@@ -67,7 +68,7 @@ public class BaseDatabase
     {
         if (!_baseMap.TryGetValue(@base, out ServerBaseInfo? baseInfo))
         {
-            GameLog.Error($"Base {@base} is invalid");
+            Log.Error($"Base {@base} is invalid");
             return null;
         }
         return baseInfo;
@@ -77,7 +78,7 @@ public class BaseDatabase
     {
         if (!_roomMap.TryGetValue(room, out BaseRoom? location))
         {
-            GameLog.Error($"Location {room} is invalid");
+            Log.Error($"Location {room} is invalid");
             return null;
         }
         return location;
@@ -368,7 +369,7 @@ public class BaseDatabase
         ServerModule.Current._characterIds.Free(id - 1);
     }
 
-    internal static int CountCommodities(BaseData data, global::System.Func<MarketGoodInfo, bool> traded)
+    internal static int CountCommodities(BaseData data, Func<MarketGoodInfo, bool> traded)
     {
         int count = 0;
         foreach (MarketGoodInfo marketGood in data.Market.Values)
@@ -382,7 +383,7 @@ public class BaseDatabase
         return count;
     }
 
-    internal static void ListCommodities(BaseData data, global::System.Func<MarketGoodInfo, bool> traded, global::System.Span<GoodId> goods, ref int count)
+    internal static void ListCommodities(BaseData data, Func<MarketGoodInfo, bool> traded, Span<GoodId> goods, ref int count)
     {
         int capacity = count;
         int listed = 0;
@@ -401,7 +402,7 @@ public class BaseDatabase
     {
         if (!places.TryGetValue(id, out T? place))
         {
-            GameLog.Error($"Could not find {kind} {id}");
+            Log.Error($"Could not find {kind} {id}");
             return null;
         }
         return place;
@@ -411,7 +412,7 @@ public class BaseDatabase
     {
         if (!places.Remove(id))
         {
-            GameLog.Error($"Could not find {kind} {id}");
+            Log.Error($"Could not find {kind} {id}");
         }
     }
 }

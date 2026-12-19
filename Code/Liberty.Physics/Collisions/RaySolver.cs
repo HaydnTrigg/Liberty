@@ -3,7 +3,7 @@ using Liberty.Physics.Utility;
 
 namespace Liberty.Physics.Collisions;
 
-internal abstract class RaySolver : IRayHitListener
+internal abstract class RaySolver
 {
 	public const int MaxRayHits = 256;
 
@@ -19,12 +19,12 @@ internal abstract class RaySolver : IRayHitListener
 
 	public abstract void AddHitObject(RealObject realObject, CompactLedge? compactLedge, float hitDistance, ref FloatPoint hitSurfaceDirectionObjectSpace);
 
-	public RaySolver(RaySolverTemplate solverTemplate)
+	public virtual void Reset(in FloatPoint start, in FloatPoint normalizedDirection, float length)
 	{
-		this.RayDirection.Set(in solverTemplate.RayNormalizedDirection);
-		this.RayStartPoint.Set(in solverTemplate.RayStartPoint);
+		this.RayDirection.Set(in normalizedDirection);
+		this.RayStartPoint.Set(in start);
 
-		this.RayLength = solverTemplate.RayLength;
+		this.RayLength = length;
 
 		this.RayCenterPoint.Set(in this.RayStartPoint);
 		this.RayCenterPoint.AddMultiple(in this.RayDirection, this.RayLength * 0.5f);
@@ -165,9 +165,9 @@ internal abstract class RaySolver : IRayHitListener
 	{
 		ObjectCache objectCache = ball.GetCacheObjectNoLock();
 		FloatPoint centerWorldSpace = default;
-		centerWorldSpace.Set(in objectCache.WorldFromObject.GetPosition());
+		centerWorldSpace.Set(in objectCache.WorldFromObject.Translation);
 
-		float squaredSphereRadius = ball.GetRadius() * ball.GetRadius();
+		float squaredSphereRadius = ball.ExtraRadius * ball.ExtraRadius;
 		float squaredStartDistance = RayStartPoint.SquaredDistanceTo(in centerWorldSpace);
 		if (squaredStartDistance < squaredSphereRadius)
 		{
@@ -175,8 +175,7 @@ internal abstract class RaySolver : IRayHitListener
 		}
 
 		FloatPoint quadraticCoefficients = default;
-		FloatPoint startOffset = default;
-		startOffset.Subtract(in RayStartPoint, in centerWorldSpace);
+		FloatPoint startOffset = RayStartPoint - centerWorldSpace;
 
 		quadraticCoefficients.Coordinates[0] = 1.0f;
 		quadraticCoefficients.Coordinates[1] = 2.0f * startOffset.DotProduct(in RayDirection);
@@ -192,10 +191,8 @@ internal abstract class RaySolver : IRayHitListener
 			if (hitDistance < 0.0f) return;
 		}
 
-		FloatPoint surfaceHitPoint = default;
-		surfaceHitPoint.AddMultiple(in RayStartPoint, in RayDirection, hitDistance);
-		FloatPoint hitSurfaceNormal = default;
-		hitSurfaceNormal.Subtract(in surfaceHitPoint, in centerWorldSpace);
+		FloatPoint surfaceHitPoint = RayStartPoint + RayDirection * hitDistance;
+		FloatPoint hitSurfaceNormal = surfaceHitPoint - centerWorldSpace;
 		if (hitSurfaceNormal.Normalize() != ResultCode.Success)
 		{
 			hitSurfaceNormal.Set(1.0f, 0.0f, 0.0f);
@@ -206,7 +203,7 @@ internal abstract class RaySolver : IRayHitListener
 
 	public void CheckRayAgainstObject(RealObject realObject)
 	{
-		ObjectType type = realObject.GetObjectType();
+		ObjectType type = realObject.Type;
 		switch (type)
 		{
 			case ObjectType.Ball:
@@ -218,7 +215,7 @@ internal abstract class RaySolver : IRayHitListener
 			case ObjectType.Polygon:
 				{
 					Polygon polygon = realObject.ToPolygon();
-					SurfaceManager surfaceManager = polygon.GetSurfaceManager();
+					SurfaceManager surfaceManager = polygon.SurfaceManager;
 					surfaceManager.InsertAllLedgesHittingRay(this, polygon);
 					break;
 				}
@@ -236,36 +233,32 @@ internal abstract class RaySolver : IRayHitListener
 		bool rayHitsCube = this.CheckRayAgainstCube(in leftUpperFrontCorner, in rightLowerBackCorner);
 		if (!rayHitsCube) return;
 
+		int elementIndex;
+		for (elementIndex = node.Elements.Count - 1; elementIndex >= 0; --elementIndex)
 		{
-			int elementIndex;
-			for (elementIndex = node.Elements.Count() - 1; elementIndex >= 0; --elementIndex)
+			OctreeElement element = node.Elements[elementIndex];
+
+			Core core = element.RealObject.PhysicalCore;
+			FloatPoint objectCenter = default; objectCenter.Set(in core.WorldFromCoreLastPsi.Translation);
+
+			bool rayHitsSphere = CheckRayAgainstSphere(in objectCenter, core.UpperLimitRadius);
+			if (rayHitsSphere)
 			{
-				OctreeElement element = node.Elements.ElementAt(elementIndex);
-
-				Core core = element.RealObject.GetCore();
-				FloatPoint objectCenter = default; objectCenter.Set(in core.GetPositionPsi());
-
-				bool rayHitsSphere = CheckRayAgainstSphere(in objectCenter, core.UpperLimitRadius);
-				if (rayHitsSphere)
-				{
-					this.CheckRayAgainstObject(element.RealObject);
-				}
+				this.CheckRayAgainstObject(element.RealObject);
 			}
 		}
 
+		int childIndex;
+		for (childIndex = node.Children.Count - 1; childIndex >= 0; --childIndex)
 		{
-			int childIndex;
-			for (childIndex = node.Children.Count() - 1; childIndex >= 0; --childIndex)
-			{
-				OctreeNode childNode = node.Children.ElementAt(childIndex);
-				this.CheckRayAgainstNode(childNode, octreeManager);
-			}
+			OctreeNode childNode = node.Children[childIndex];
+			this.CheckRayAgainstNode(childNode, octreeManager);
 		}
 	}
 
 	public void CheckRayAgainstAllObjectsInSimulation(PhysicsEnvironment environment)
 	{
-		OctreeManager? octreeManager = environment.GetOctreeManager();
+		OctreeManager? octreeManager = environment.OctreeManager;
 		if (octreeManager == null || octreeManager._root == null) return;
 
 		OctreeNode rootNode = octreeManager._root;

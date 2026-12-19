@@ -35,11 +35,6 @@ public class LaunchBehavior : Behavior
 
     public LaunchBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        LaunchState = LaunchStep.None;
-        HalfThrottleOut = false;
-        TurnAround = false;
-        Port = 0;
-        ElapsedTime = 0.0f;
         WaitTime = 3.5f;
         FirstLegSpeedLimit = 15.0f;
         Move = new(owner, pilot, manager);
@@ -146,7 +141,7 @@ public class LaunchBehavior : Behavior
             case LaunchStep.FirstLeg:
                 if (Aligned)
                 {
-                    Move.SetArriveDistance(25.0f);
+                    Move.ArriveDistance = 25.0f;
                     Move.SetEngineMode(MoveEngine.Main);
                     LaunchState = LaunchStep.SecondLeg;
                 }
@@ -155,13 +150,13 @@ public class LaunchBehavior : Behavior
                     Face.FaceOrientation(Middle.Orientation);
                     Face.Update(DeltaTime);
                     Move.SetTargetPosition(Middle.Position);
-                    Move.SetArriveDistance(5.0f);
+                    Move.ArriveDistance = 5.0f;
                     Move.SetEngineMode(MoveEngine.Nudge);
                     Move.SetSpeedLimit(FirstLegSpeedLimit);
-                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                    Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                     if (Move.Update(DeltaTime) == IdeaStatus.Done)
                     {
-                        Move.SetArriveDistance(15.0f);
+                        Move.ArriveDistance = 15.0f;
                         LaunchState = LaunchStep.SecondLeg;
                     }
                 }
@@ -172,7 +167,7 @@ public class LaunchBehavior : Behavior
                 Face.FaceOrientation(Outer.Orientation);
                 Face.Update(DeltaTime);
                 Move.SetTargetPosition(Outer.Position);
-                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                 IdeaStatus result = Move.Update(DeltaTime);
                 Vector secondLeg = Outer.Position - Middle.Position;
                 Vector pastOuter = Pilot.OwnShip.GetCenter() - Outer.Position;
@@ -198,7 +193,7 @@ public class LaunchBehavior : Behavior
             }
 
             case LaunchStep.TurnAround:
-                Face.SetTolerance(MathConstants.Pi / 8.0f);
+                Face.Tolerance = MathConstants.Pi / 8.0f;
                 Face.FaceOrientation(Outer.Orientation);
                 if (Face.Update(DeltaTime) == IdeaStatus.Done)
                 {

@@ -9,7 +9,15 @@ public class Surroundings
     public readonly PilotState Pilot;
     public ushort Scanner;
     public List<ShipInfo> Ships = [];
+    private readonly List<Watcher<SpaceObject>> _shipWatchers = [];
+    private readonly List<Watcher<SpaceObject>> _obstacles = [];
+    private readonly List<(float Distance, ShipInfo Info, SpaceObject Ship)> _found = [];
+    private readonly Stack<ShipInfo> _spareShips = new();
+    private readonly Stack<Watcher<SpaceObject>> _spareWatchers = new();
+    private ShipInfo? _candidate;
     public bool ShipsValid;
+    private bool _obstaclesValid;
+    private int _goneCount;
     public bool ScanListHeld;
     public float MaxHitPoints;
     public float RecentDamage;
@@ -36,23 +44,84 @@ public class Surroundings
         {
             watcher.Delete();
         }
+        ForgetShips();
+        Forget(_obstacles);
+    }
+
+    private Watcher<SpaceObject> Watch(SpaceObject watched)
+    {
+        if (_spareWatchers.TryPop(out Watcher<SpaceObject>? watcher))
+        {
+            watcher.Set(watched);
+            return watcher;
+        }
+        return new Watcher<SpaceObject>(watched);
+    }
+
+    private void Unwatch(Watcher<SpaceObject> watcher)
+    {
+        watcher.Clear();
+        _spareWatchers.Push(watcher);
+    }
+
+    private void Forget(List<Watcher<SpaceObject>> watchers)
+    {
+        foreach (Watcher<SpaceObject> watcher in watchers)
+        {
+            Unwatch(watcher);
+        }
+        watchers.Clear();
+    }
+
+    private void ForgetShips()
+    {
+        Forget(_shipWatchers);
+        foreach (ShipInfo ship in Ships)
+        {
+            _spareShips.Push(ship);
+        }
+        Ships.Clear();
+    }
+
+    private void ForgetDestroyed()
+    {
+        if (_goneCount == WatchableState.GoneCount)
+        {
+            return;
+        }
+        _goneCount = WatchableState.GoneCount;
+        for (int index = Ships.Count - 1; index >= 0; index--)
+        {
+            if (_shipWatchers[index].Get() == null)
+            {
+                Unwatch(_shipWatchers[index]);
+                _shipWatchers.RemoveAt(index);
+                _spareShips.Push(Ships[index]);
+                Ships.RemoveAt(index);
+            }
+        }
+        for (int index = _obstacles.Count - 1; index >= 0; index--)
+        {
+            if (_obstacles[index].Get() == null)
+            {
+                Unwatch(_obstacles[index]);
+                _obstacles.RemoveAt(index);
+            }
+        }
     }
 
     public void Delete() => Destruct();
 
     public Surroundings(PilotState pilot)
     {
-        ScanListHeld = false;
         Pilot = pilot;
-        RecentDamage = 0.0f;
-        MaxHitPoints = 0.0f;
         DamageFade = 0.5f;
         TimeUntilMissileHit = float.MaxValue;
     }
 
     public void Initialize()
     {
-        if (Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref Scanner), 1, EquipType.Scanner) != ObjectResult.Ok)
+        if (Pilot.RequiredShip.FindEquipment(new Span<ushort>(ref Scanner), 1, EquipType.Scanner) != ObjectResult.Ok)
         {
             return;
         }
@@ -207,7 +276,7 @@ public class Surroundings
             return false;
         }
         EquipStatus status = new EquipStatus();
-        Pilot.RequiredShip.GetEquipmentStatus(status, Scanner);
+        Pilot.RequiredShip.GetEquipmentStatus(ref status, Scanner);
         if (status.Destroyed)
         {
             return false;
@@ -217,36 +286,78 @@ public class Surroundings
 
     public List<ShipInfo> GetShips()
     {
-        if (!ScanListHeld)
-        {
-            Ships.Clear();
-        }
-        if (!ShipsValid || !ScanListHeld)
+        if (!ShipsValid)
         {
             ShipsValid = true;
+            ForgetShips();
             ScanList? list = null;
             if (GetScanList(ref list, s_scanTypes))
             {
+                Vector position = Pilot.RequiredShip.GetPosition();
                 for (int entryIndex = 0; entryIndex < list.Count; entryIndex++)
                 {
                     if (list.Objects[entryIndex].Get() is SpaceObject ship)
                     {
-                        ShipInfo shipInfo = new ShipInfo(Pilot.Ship.Get(), ship);
+                        ShipInfo shipInfo;
+                        if (_spareShips.TryPop(out ShipInfo? spare))
+                        {
+                            shipInfo = spare;
+                            shipInfo.Set(Pilot.Ship.Get(), ship);
+                        }
+                        else
+                        {
+                            shipInfo = new ShipInfo(Pilot.Ship.Get(), ship);
+                        }
                         if (s_scanTypes.Contains(shipInfo.GetObjectType()))
                         {
-                            Ships.Add(shipInfo);
+                            _found.Add(((ship.GetPosition() - position).MagnitudeSquared(), shipInfo, ship));
                         }
+                        else
+                        {
+                            _spareShips.Push(shipInfo);
+                        }
+                    }
+                }
+                _found.Sort((first, second) => first.Distance.CompareTo(second.Distance));
+                foreach ((_, ShipInfo shipInfo, SpaceObject ship) in _found)
+                {
+                    Ships.Add(shipInfo);
+                    _shipWatchers.Add(Watch(ship));
+                }
+                _found.Clear();
+            }
+        }
+        ForgetDestroyed();
+        return Ships;
+    }
+
+    private List<Watcher<SpaceObject>> GetObstacles()
+    {
+        if (!_obstaclesValid)
+        {
+            _obstaclesValid = true;
+            Forget(_obstacles);
+            ScanList? list = null;
+            if (GetScanList(ref list, s_obstacleTypes))
+            {
+                for (int entryIndex = 0; entryIndex < list.Count; entryIndex++)
+                {
+                    if (list.Objects[entryIndex].Get() is SpaceObject obstacle)
+                    {
+                        _obstacles.Add(Watch(obstacle));
                     }
                 }
             }
         }
-        return Ships;
+        ForgetDestroyed();
+        return _obstacles;
     }
 
     public void Invalidate()
     {
         ShipsValid = false;
-        Ships.Clear();
+        _obstaclesValid = false;
+        ForgetShips();
     }
 
     public float GetClosestTrailingShip()
@@ -308,21 +419,15 @@ public class Surroundings
 
         SpaceObject? leader = null;
         Pilot.RequiredShip.GetFormationLeader(ref leader);
-        ScanList? list = null;
-        GetScanList(ref list, s_obstacleTypes);
-        if (list == null)
+        foreach (Watcher<SpaceObject> watcher in GetObstacles())
         {
-            return null;
-        }
-
-        for (int entryIndex = 0; entryIndex < list.Count; entryIndex++)
-        {
-            if (list.Objects[entryIndex].Get() is not SpaceObject candidate)
+            if (watcher.Get() is not SpaceObject candidate)
             {
                 continue;
             }
 
-            ShipInfo other = new ShipInfo(Pilot.Ship.Get(), candidate);
+            ShipInfo other = _candidate ??= new ShipInfo(Pilot.Ship.Get(), candidate);
+            other.Set(Pilot.Ship.Get(), candidate);
             if (!types.Contains(other.GetObjectType()))
             {
                 continue;
@@ -434,7 +539,7 @@ public class Surroundings
             {
                 float ratio = along / fromOther.Magnitude();
                 float cosine = 1.0f < ratio ? 1.0f : ratio;
-                if (global::System.MathF.Acos(cosine) <= angle)
+                if (MathF.Acos(cosine) <= angle)
                 {
                     return true;
                 }

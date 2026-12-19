@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Liberty.Files.Ini;
 
 namespace Liberty.Files.Profile;
 
@@ -9,17 +10,13 @@ public sealed class ProfileSection
     private const string ValidUnsignedCharacters = "0123456789truefalsynoxTRUEFALSYNOX+-";
     private const string ValidFloatCharacters = "0123456789eE.+-";
 
-    private readonly List<string> _lines = [];
+    public static readonly ProfileSection None = new([]);
+
+    private readonly List<string> _lines;
 
     public IReadOnlyList<string> Lines => _lines;
 
-    public ProfileSection(string? text)
-    {
-        foreach (string line in (text ?? "").Split('\n'))
-        {
-            _lines.Add(line.TrimEnd('\r'));
-        }
-    }
+    internal ProfileSection(List<string> lines) => _lines = lines;
 
     public string? GetValue(string key)
     {
@@ -48,6 +45,8 @@ public sealed class ProfileSection
         string? value = GetValue(key);
         return value == null ? defaultValue : ParseUnsigned(value);
     }
+
+    public bool GetBool(string key, bool defaultValue) => GetUnsigned(key, defaultValue ? 1u : 0u) != 0;
 
     public float GetFloat(string key, float defaultValue)
     {
@@ -96,62 +95,7 @@ public sealed class ProfileSection
         {
             return 0;
         }
-        if (value.Contains('x') || value.Contains('X'))
-        {
-            return StringToUnsigned(value, 16);
-        }
-        return unchecked((uint)ParseSignedDecimal(value));
-    }
-
-    private static uint StringToUnsigned(string text, int numberBase)
-    {
-        int index = SkipBlanks(text, 0);
-        bool negative = false;
-        if (index < text.Length && text[index] is '+' or '-')
-        {
-            negative = text[index] == '-';
-            index++;
-        }
-        if (numberBase == 16 && index + 1 < text.Length && text[index] == '0' && text[index + 1] is 'x' or 'X')
-        {
-            index += 2;
-        }
-        ulong result = 0;
-        for (; index < text.Length && int.TryParse(text[index].ToString(), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int digit) && digit < numberBase; index++)
-        {
-            result = Math.Min(result * (ulong)numberBase + (ulong)digit, uint.MaxValue + 1UL);
-        }
-        if (result > uint.MaxValue)
-        {
-            return uint.MaxValue;
-        }
-        return negative ? unchecked((uint)-(long)result) : (uint)result;
-    }
-
-    private static int ParseSignedDecimal(string text)
-    {
-        int index = SkipBlanks(text, 0);
-        bool negative = false;
-        if (index < text.Length && text[index] is '+' or '-')
-        {
-            negative = text[index] == '-';
-            index++;
-        }
-        long result = 0;
-        for (; index < text.Length && char.IsAsciiDigit(text[index]); index++)
-        {
-            result = Math.Min(result * 10 + (text[index] - '0'), int.MaxValue + 1L);
-        }
-        result = negative ? -result : result;
-        return (int)Math.Clamp(result, int.MinValue, int.MaxValue);
-    }
-
-    private static int SkipBlanks(string text, int index)
-    {
-        while (index < text.Length && (text[index] == ' ' || (text[index] >= '\t' && text[index] <= '\r')))
-        {
-            index++;
-        }
-        return index;
+        return value.Contains('x') || value.Contains('X') ?
+            Numbers.ParseClampedHexadecimal(value, allowSign: true) : unchecked((uint)Numbers.ParseClampedInt(value));
     }
 }

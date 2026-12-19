@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class CommonSetMissionLogPacket : Packet
@@ -9,7 +11,7 @@ public class CommonSetMissionLogPacket : Packet
         SetType(PacketType.SetMissionLog);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint size = HeaderSize;
         foreach (FormattedText entry in Log.Entries)
@@ -33,7 +35,7 @@ public class CommonSetMissionLogPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;

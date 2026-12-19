@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server.Space;
 
 public class ServerGun : ServerLauncher
@@ -50,7 +52,7 @@ public class ServerGun : ServerLauncher
                 }
             }
 
-            global::System.Collections.Generic.List<ushort> guns = [RequiredEquipment.GetId()];
+            List<ushort> guns = [RequiredEquipment.GetId()];
             system.GunsFired(Owner.GetId(), guns, target, client);
         }
     }

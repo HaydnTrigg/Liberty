@@ -4,7 +4,6 @@ public class SpaceEnterCondition : TriggerCondition
 {
     public SpaceEnterCondition(MissionBase mission) : base(mission)
     {
-        System = SystemId.None;
     }
 
     public SystemId System;

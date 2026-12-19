@@ -10,7 +10,7 @@ internal abstract class Collision : TimeEvent, IIndexedVectorListElement
 
 	public FixedArray2<int> IndexedVectorIndices;
 
-	public int GetIndexInList(int side) { return IndexedVectorIndices[side]; }
+	public int GetIndexInList(int side) => IndexedVectorIndices[side];
 
 	public void SetIndexInList(int oldIndex, int newIndex)
 	{
@@ -28,16 +28,11 @@ internal abstract class Collision : TimeEvent, IIndexedVectorListElement
 
 	public abstract void GetLedges(Span<CompactLedge?> ledgesOut);
 
-	public virtual void DelegatorIsGoingToBeDeletedEvent()
-	{
-		Delete();
-	}
-
-	public void Delete() => Destruct();
+	public virtual void DelegatorIsGoingToBeDeletedEvent() => Delete();
 
 	public Collision(ICollisionDelegator delegator) { Delegator = delegator; IndexedVectorIndices[0] = IndexedVectorIndices[1] = -1; }
 
-	protected virtual void Destruct()
+	public virtual void Delete()
 	{
 		if (this == MinDistance.s_currentImpactMinDistance)
 		{

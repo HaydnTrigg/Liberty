@@ -25,7 +25,6 @@ public class ImageNode : RdlNode
 
     public ImageNode()
     {
-        _image = null;
     }
 
     public ImageNode(TextRenderContext.Image? newImage)

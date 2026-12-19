@@ -20,15 +20,9 @@ internal sealed class CompactSurfaceReader
 	private readonly Dictionary<int, CompactLedgeTreeNode> _nodes = new();
 	private readonly Dictionary<int, CompactLedge> _ledges = new();
 
-	private CompactSurfaceReader(byte[] image)
-	{
-		_image = image;
-	}
+	private CompactSurfaceReader(byte[] image) => _image = image;
 
-	public static CompactSurface Read(ReadOnlySpan<byte> image)
-	{
-		return new CompactSurfaceReader(image.ToArray()).ReadSurface();
-	}
+	public static CompactSurface Read(ReadOnlySpan<byte> image) => new CompactSurfaceReader(image.ToArray()).ReadSurface();
 
 	private int ReadInt(int offset) => BinaryPrimitives.ReadInt32LittleEndian(_image.AsSpan(offset));
 	private uint ReadUint(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(_image.AsSpan(offset));
@@ -54,7 +48,7 @@ internal sealed class CompactSurfaceReader
 		FloatPoint[] points = ReadPoints(out int firstPointOffset);
 		foreach ((CompactLedgeTreeNode node, int ledgeOffset) in _nodeLedges)
 		{
-			node.SetCompactLedge(ReadLedge(ledgeOffset, points, firstPointOffset));
+			node.CompactHull = ReadLedge(ledgeOffset, points, firstPointOffset);
 		}
 		return surface;
 	}
@@ -160,7 +154,7 @@ internal sealed class CompactSurfaceReader
 		}
 		else
 		{
-			ledge.SetClientData(clientData);
+			ledge.ClientData = clientData;
 		}
 
 		for (int triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
@@ -171,22 +165,22 @@ internal sealed class CompactSurfaceReader
 			{
 				throw new InvalidDataException("compact surface: a triangle's index is not its position");
 			}
-			triangle.SetPierceIndex((int)((triangleBits >> 12) & 0xfff));
-			triangle.SetMaterialIndex((int)((triangleBits >> 24) & 0x7f));
-			triangle.SetIsVirtual((triangleBits >> 31) != 0);
+			triangle.PierceIndex = (int)((triangleBits >> 12) & 0xfff);
+			triangle.MaterialIndex = (int)((triangleBits >> 24) & 0x7f);
+			triangle.IsVirtual = (triangleBits >> 31) != 0;
 			for (int edgeIndex = 0; edgeIndex < 3; edgeIndex++)
 			{
 				CompactEdge edge = triangle.GetEdge(edgeIndex);
 				uint edgeBits = ReadUint(EdgeOffset(offset, triangleIndex, edgeIndex));
-				edge.SetStartPointIndex((int)(edgeBits & 0xffff));
-				edge.SetIsVirtual((edgeBits >> 31) != 0);
+				edge.StartPointIndex = (int)(edgeBits & 0xffff);
+				edge.IsVirtual = (edgeBits >> 31) != 0;
 
 				int edgeSlot = triangleIndex * 4 + 1 + edgeIndex + (((int)(edgeBits << 1)) >> 17);
 				int oppositeTriangle = edgeSlot >> 2;
 				int oppositeEdge = (edgeSlot & 3) - 1;
 				if (edgeSlot >= 0 && oppositeEdge >= 0 && oppositeTriangle < triangleCount)
 				{
-					edge.SetOpposite(ledge.GetTriangle(oppositeTriangle).GetEdge(oppositeEdge));
+					edge.Opposite = ledge.GetTriangle(oppositeTriangle).GetEdge(oppositeEdge);
 				}
 			}
 		}

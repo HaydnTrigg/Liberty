@@ -87,19 +87,19 @@ public interface IServer
 
     void PlayerLaunch(ObjectId ship, ClientId client);
 
-    void LaunchComplete(ObjectId from, ObjectId ship);
+    void LaunchComplete(ObjectId from, ObjectId ship, ClientId client);
 
-    void JumpInComplete(SystemId systemId, ObjectId ship);
+    void JumpInComplete(ObjectId ship, ClientId client);
 
-    void Hail(ObjectId ship, ObjectId target, SystemId system);
+    void Hail(ObjectId ship, ObjectId target, ClientId client);
 
     void UpdateObject(ObjectUpdateInfo update, ClientId client);
 
     void MunitionCollision(MunitionCollisionInfo collision, ClientId client);
 
-    void BadlandsCollision(in BadlandsCollisionInfo collision);
+    void BadlandsCollision(in BadlandsCollisionInfo collision, ClientId client);
 
-    void ObjectCollision(in ObjectCollisionInfo collision);
+    void ObjectCollision(in ObjectCollisionInfo collision, ClientId client);
 
     void RequestUseItem(in UseItemRequest request, ClientId client);
 
@@ -109,9 +109,9 @@ public interface IServer
 
     void MissionSaveB(ClientId client, StringId saveStringId);
 
-    void RequestEvent(ShipRequest type, ObjectId ship, ObjectId target, ObjectId nextRing, bool noTimeout);
+    void RequestEvent(ShipRequest type, ObjectId ship, ObjectId target, ObjectId nextRing, bool noTimeout, ClientId client);
 
-    void RequestCancel(ShipRequest type, ObjectId ship, ObjectId target);
+    void RequestCancel(ShipRequest type, ObjectId ship, ObjectId target, ClientId client);
 
     void MineAsteroid(SystemId systemId, in Vector position, ArchetypeId crateId, ArchetypeId lootId, uint count);
 
@@ -119,7 +119,7 @@ public interface IServer
 
     void RequestCreateShip(ClientId client);
 
-    void ScanCargo(ObjectId scanner, ObjectId target);
+    void ScanCargo(ObjectId scanner, ObjectId target, ClientId client);
 
     void SetManeuver(ClientId client, in SetManeuverRequest request);
 
@@ -129,7 +129,7 @@ public interface IServer
 
     void SetWeaponGroup(ClientId client, string groups);
 
-    void SetVisitedState(ClientId client, global::System.Collections.Generic.List<VisitEntry> visits);
+    void SetVisitedState(ClientId client, List<VisitEntry> visits);
 
     void RequestBestPath(ClientId client, BestPath request);
 
@@ -159,7 +159,7 @@ public interface IServer
 
     void RequestTrade(ClientId client, ClientId target);
 
-    void StopTradeRequest(ClientId client);
+    void StopTradeRequest(ClientId client, ClientId requester);
 
     void RequestDifficultyScale(float scale, ClientId client);
 

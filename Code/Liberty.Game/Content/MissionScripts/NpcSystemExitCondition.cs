@@ -19,8 +19,6 @@ public class NpcSystemExitCondition : TriggerCondition
 
     public NpcSystemExitCondition(MissionBase mission) : base(mission)
     {
-        System = SystemId.None;
-        AnySystem = false;
     }
 
     public override void Read(IniFileReader ini)

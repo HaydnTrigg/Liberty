@@ -9,8 +9,6 @@ public class ProjectileHitShipToLabelCondition : TriggerCondition
     public ProjectileHitShipToLabelCondition(MissionBase mission) : base(mission)
     {
         RequiredHits = 1;
-        SourceId = ObjectId.None;
-        HitCount = 0;
     }
 
     public IdString Label = new();

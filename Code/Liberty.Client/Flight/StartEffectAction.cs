@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
@@ -42,7 +43,7 @@ public class StartEffectAction : ClientFuseAction
     protected bool Attached;
     protected List<StartEffectAction.Attachment> Attachments = [];
     protected EffectArchetype? LoadedEffect;
-    protected EffectInstance Instance = new();
+    protected readonly EffectInstance Instance = new();
 
     internal static readonly string? s_rootHardpoint = "ROOT";
 
@@ -108,13 +109,13 @@ public class StartEffectAction : ClientFuseAction
     {
         if (!IsTriggered())
         {
-            int instanceIndex = -1;
+            EngineInstance? instanceIndex = null;
             Transform transform = Transform.Identity;
             bool found = false;
 
             if (Attachments.Count == 0)
             {
-                instanceIndex = Owner.GetIndex();
+                instanceIndex = Owner.GetInstance();
                 found = true;
             }
             else
@@ -127,15 +128,17 @@ public class StartEffectAction : ClientFuseAction
                     Attachment attachment = Attachments[attachmentIndex];
                     if (string.Equals(attachment.Hardpoint, s_rootHardpoint, StringComparison.OrdinalIgnoreCase))
                     {
-                        instanceIndex = Owner.GetIndex();
+                        instanceIndex = Owner.GetInstance();
                         transform = attachment.Offset;
                         found = true;
                     }
                     else
                     {
-                        global::Liberty.Engine.Scene.HardpointInfo placement = default;
-                        if (Hierarchy.FindHardpointInObjectSpace(Owner.GetIndex(), attachment.Hardpoint, ref instanceIndex, ref placement))
+                        HardpointInfo placement = default;
+                        EngineInstance? placementInstance = null;
+                        if (Hierarchy.FindHardpointInObjectSpace(Owner.GetInstance(), attachment.Hardpoint, ref placementInstance, ref placement))
                         {
+                            instanceIndex = placementInstance;
                             transform.Translation = placement.Orientation * attachment.Offset.Translation + placement.Point;
                             transform.Orientation = placement.Orientation * attachment.Offset.Orientation;
                             found = true;
@@ -150,13 +153,13 @@ public class StartEffectAction : ClientFuseAction
                 while (attachmentIndex != firstAttachmentIndex && !found);
             }
 
-            if (found && Attached && instanceIndex != -1)
+            if (found && Attached && instanceIndex != null)
             {
                 CreateEffectFactory.Basic.Create(Effect, Owner, instanceIndex, transform, Instance);
             }
             else if (found)
             {
-                Transform worldTransform = EngineHost.Engine.GetTransform(instanceIndex) * transform;
+                Transform worldTransform = (instanceIndex?.Transform ?? Transform.Identity) * transform;
                 CreateEffectFactory.Basic.Create(Effect, worldTransform, Owner.GetVelocity(), null);
             }
         }
@@ -179,19 +182,13 @@ public class StartEffectAction : ClientFuseAction
     public override int Load()
     {
         LoadedEffect = EffectArchetype.Find(Effect.Id);
-        if (LoadedEffect != null)
-        {
-            LoadedEffect.AddRef();
-        }
+        LoadedEffect?.AddRef();
         return base.Load();
     }
 
     public override int Unload()
     {
-        if (LoadedEffect != null)
-        {
-            LoadedEffect.Release();
-        }
+        LoadedEffect?.Release();
         return base.Unload();
     }
 }

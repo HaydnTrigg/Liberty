@@ -2,19 +2,6 @@ namespace Liberty.Game.Server;
 
 public class CreateLootItem
 {
-    public CreateLootItem()
-    {
-        Id = ObjectId.None;
-        ContentsArchetypeId = ArchetypeId.None;
-        ContentsHitPoints = 0;
-        Units = 0;
-        ArchetypeId = ArchetypeId.None;
-        HitPoints = 0;
-        Name = StringId.None;
-        Temporary = false;
-        Flagged = false;
-    }
-
     public ObjectId Id;
     public ArchetypeId ContentsArchetypeId;
     public float ContentsHitPoints;

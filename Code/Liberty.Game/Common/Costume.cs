@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Game.Common;
@@ -59,14 +60,14 @@ public struct Costume
 
     public override readonly int GetHashCode()
     {
-        return global::System.HashCode.Combine(Head, Body, LeftHand, RightHand, AccessoryCount);
+        return HashCode.Combine(Head, Body, LeftHand, RightHand, AccessoryCount);
     }
 
     public void AddAccessory(uint id)
     {
         if (AccessoryCount >= MaxAccessories)
         {
-            throw new global::System.IndexOutOfRangeException();
+            throw new IndexOutOfRangeException();
         }
         uint[] added = new uint[AccessoryCount + 1];
         Accessories.CopyTo(added);
@@ -74,11 +75,11 @@ public struct Costume
         _accessoryIds = added;
     }
 
-    public void SetAccessories(global::System.ReadOnlySpan<uint> ids)
+    public void SetAccessories(ReadOnlySpan<uint> ids)
     {
         if (ids.Length > MaxAccessories)
         {
-            throw new global::System.IndexOutOfRangeException();
+            throw new IndexOutOfRangeException();
         }
         _accessoryIds = ids.IsEmpty ? null : ids.ToArray();
     }
@@ -88,7 +89,7 @@ public struct Costume
     public uint LeftHand;
     public uint RightHand;
     private uint[]? _accessoryIds;
-    public readonly global::System.ReadOnlySpan<uint> Accessories => _accessoryIds;
+    public readonly ReadOnlySpan<uint> Accessories => _accessoryIds;
     public readonly int AccessoryCount => _accessoryIds?.Length ?? 0;
 
     public static bool IsEqual(in Costume first, in Costume second)

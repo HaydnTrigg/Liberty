@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
@@ -29,7 +30,7 @@ public class ServerMiscellaneousObjectUpdatePacket : Packet
         SetType(PacketType.MiscellaneousObjectUpdate);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         int fields = (Ship != null ? ShipField : 0) | (Player != null ? PlayerField : 0) | (Group != null ? GroupField : 0) |
             (Mission != null ? MissionField : 0) | (MessageOfTheDay != null ? MessageOfTheDayField : 0) |
@@ -79,7 +80,7 @@ public class ServerMiscellaneousObjectUpdatePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         ushort fields = 0;

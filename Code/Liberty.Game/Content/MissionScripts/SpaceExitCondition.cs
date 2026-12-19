@@ -4,7 +4,6 @@ public class SpaceExitCondition : TriggerCondition
 {
     public SpaceExitCondition(MissionBase mission) : base(mission)
     {
-        System = SystemId.None;
     }
 
     public SystemId System;

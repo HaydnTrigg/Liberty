@@ -22,8 +22,6 @@ public class SpawnShipRelativeAction : TriggerAction
 
     public SpawnShipRelativeAction(MissionBase mission) : base(mission)
     {
-        Mode = RelativePlacement.Point;
-        HasName = false;
         Angle = -1.0f;
     }
 

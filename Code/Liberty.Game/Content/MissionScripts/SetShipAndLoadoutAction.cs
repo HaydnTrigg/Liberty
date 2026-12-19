@@ -17,7 +17,6 @@ public class SetShipAndLoadoutAction : TriggerAction
 
     public SetShipAndLoadoutAction(MissionBase mission) : base(mission)
     {
-        Ship = ArchetypeId.None;
     }
 
     public override void Read(IniFileReader ini)

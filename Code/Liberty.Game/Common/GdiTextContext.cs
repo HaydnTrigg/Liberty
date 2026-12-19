@@ -1,4 +1,5 @@
 using System;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Game.Common;
 
@@ -24,44 +25,44 @@ public class GdiTextContext : TextRenderContext
 
             string path;
             string file = name;
-            if (!name.StartsWith("\\\\", global::System.StringComparison.Ordinal) && !(name.Length > 1 && name[1] == ':'))
+            if (!name.StartsWith("\\\\", StringComparison.Ordinal) && !(name.Length > 1 && name[1] == ':'))
             {
                 path = ImageRoot + name;
                 file = path;
             }
 
-            Bitmap = global::Liberty.Platform.Interop.Gdi.LoadImage(0, file, ImageBitmap, 0, 0, LoadFromFile | CreateDibSection);
+            Bitmap = Gdi.LoadBitmapFile(file);
             if (Bitmap == 0)
             {
-                GameLog.Notice($"Failed to load image from \"{file}\"");
+                Log.Notice($"Failed to load image from \"{file}\"");
                 return;
             }
 
-            nint screen = global::Liberty.Platform.Interop.Gdi.GetDC(0);
-            DeviceContext = global::Liberty.Platform.Interop.Gdi.CreateCompatibleDC(screen);
+            nint screen = Gdi.GetDC(0);
+            DeviceContext = Gdi.CreateCompatibleDC(screen);
             if (DeviceContext != 0)
             {
-                global::Liberty.Platform.Interop.Gdi.DibSection section;
-                global::Liberty.Platform.Interop.Gdi.GetObject(Bitmap, out section);
+                Gdi.DibSection section;
+                Gdi.GetObject(Bitmap, out section);
                 Width = (float)section.dsBm.bmWidth;
                 Height = (float)section.dsBm.bmHeight;
-                ReplacedObject = global::Liberty.Platform.Interop.Gdi.SelectObject(DeviceContext, Bitmap);
+                ReplacedObject = Gdi.SelectObject(DeviceContext, Bitmap);
             }
-            global::Liberty.Platform.Interop.Gdi.ReleaseDC(0, screen);
+            Gdi.ReleaseDC(0, screen);
         }
 
         protected override void Destruct()
         {
             if (DeviceContext != 0)
             {
-                global::Liberty.Platform.Interop.Gdi.SelectObject(DeviceContext, ReplacedObject);
-                global::Liberty.Platform.Interop.Gdi.DeleteDC(DeviceContext);
+                Gdi.SelectObject(DeviceContext, ReplacedObject);
+                Gdi.DeleteDC(DeviceContext);
                 DeviceContext = 0;
                 ReplacedObject = 0;
             }
             if (Bitmap != 0)
             {
-                global::Liberty.Platform.Interop.Gdi.DeleteObject(Bitmap);
+                Gdi.DeleteObject(Bitmap);
                 Bitmap = 0;
             }
             base.Destruct();
@@ -70,58 +71,26 @@ public class GdiTextContext : TextRenderContext
 
     public class GdiFont
     {
-        public global::Liberty.Platform.Interop.Gdi.Logfont Logfont;
+        public Gdi.Logfont Logfont;
         public int Height;
         public nint Font;
-        public global::Liberty.Platform.Interop.Gdi.TextMetric Metrics;
-
-        public GdiFont()
-        {
-            Font = 0;
-            Logfont = default;
-        }
+        public Gdi.TextMetric Metrics;
 
         public void Set(TextRenderContext.FontDescription description)
         {
             Height = description.Height;
-            Logfont = default;
-            Logfont.lfHeight = Height;
-            Logfont.lfWeight = description.Bold ? FontWeightBold : FontWeightNormal;
-            Logfont.lfCharSet = DefaultCharacterSet;
-            Logfont.lfOutPrecision = TrueTypePrecision;
-            Logfont.lfClipPrecision = DefaultClipPrecision;
-            Logfont.lfQuality = AntialiasedQuality;
-            Logfont.lfPitchAndFamily = DefaultPitch | AnyFontFamily;
-            Logfont.LfFaceName = description.Name ?? throw new InvalidOperationException("The font has no face name.");
-            Logfont.lfItalic = (byte)(description.Italic ? 1 : 0);
-            Logfont.lfUnderline = (byte)(description.Underline ? 1 : 0);
-            Logfont.lfStrikeOut = 0;
+            Logfont = Gdi.Logfont.Antialiased(description.Name ?? throw new InvalidOperationException("The font has no face name."), Height,
+                description.Bold, description.Italic, description.Underline);
         }
     }
 
-    private const int ImageBitmap = 0;
-    private const int LoadFromFile = 0x0010;
-    private const int CreateDibSection = 0x2000;
-    private const int FontWeightNormal = 400;
-    private const int FontWeightBold = 700;
-    private const int DefaultCharacterSet = 1;
-    private const int TrueTypePrecision = 4;
-    private const int DefaultClipPrecision = 0;
-    private const int AntialiasedQuality = 4;
-    private const int DefaultPitch = 0;
-    private const int AnyFontFamily = 0;
-    private const int AlignLeft = 0;
-    private const int AlignTop = 0;
-    private const int TransparentBackground = 1;
     private const int DropShadowColor = 0x0A0A0A;
-    private const int OpaqueText = 2;
-    private const int SourceCopy = 0x00CC0020;
     private const int RegionError = 0;
     private static int s_dropShadowX = 2;
     private static int s_dropShadowY = 2;
     private static GdiTextContext.GdiFont[] s_fonts = Arrays.New<GdiTextContext.GdiFont>(256);
     private nint _deviceContext;
-    private global::Liberty.Platform.Interop.Rect _clip;
+    private Rect _clip;
 
     internal static readonly TextRenderContext.FontDescription[] s_fontStyles =
     [
@@ -140,24 +109,18 @@ public class GdiTextContext : TextRenderContext
         public SelectedFont(nint deviceContext, nint font)
         {
             _deviceContext = deviceContext;
-            _old = global::Liberty.Platform.Interop.Gdi.SelectObject(deviceContext, font);
+            _old = Gdi.SelectObject(deviceContext, font);
         }
 
         protected virtual void Destruct()
         {
-            global::Liberty.Platform.Interop.Gdi.SelectObject(_deviceContext, _old);
+            Gdi.SelectObject(_deviceContext, _old);
         }
 
         public void Delete() => Destruct();
 
         private nint _deviceContext;
         private nint _old;
-    }
-
-    public GdiTextContext()
-    {
-        _deviceContext = 0;
-        _clip = default;
     }
 
     protected override void Destruct()
@@ -180,22 +143,22 @@ public class GdiTextContext : TextRenderContext
             font.Set(style);
             if (font.Font != 0)
             {
-                global::Liberty.Platform.Interop.Gdi.DeleteObject(font.Font);
+                Gdi.DeleteObject(font.Font);
                 font.Font = 0;
             }
             font.Logfont.lfHeight = FloatToInt(font.Height * scale);
-            font.Font = global::Liberty.Platform.Interop.Gdi.CreateFontIndirect(in font.Logfont);
+            font.Font = Gdi.CreateFontIndirect(in font.Logfont);
             if (font.Font != 0)
             {
-                nint measure = global::Liberty.Platform.Interop.Gdi.CreateCompatibleDC(0);
-                nint old = global::Liberty.Platform.Interop.Gdi.SelectObject(measure, font.Font);
-                global::Liberty.Platform.Interop.Gdi.GetTextMetrics(measure, out font.Metrics);
-                global::Liberty.Platform.Interop.Gdi.SelectObject(measure, old);
-                global::Liberty.Platform.Interop.Gdi.DeleteDC(measure);
+                nint measure = Gdi.CreateCompatibleDC(0);
+                nint old = Gdi.SelectObject(measure, font.Font);
+                Gdi.GetTextMetrics(measure, out font.Metrics);
+                Gdi.SelectObject(measure, old);
+                Gdi.DeleteDC(measure);
             }
             else
             {
-                GameLog.Notice("Failed to create font.");
+                Log.Notice("Failed to create font.");
             }
         }
     }
@@ -207,7 +170,7 @@ public class GdiTextContext : TextRenderContext
             GdiFont font = s_fonts[index * FontStyleCount + styleIndex];
             if (font.Font != 0)
             {
-                global::Liberty.Platform.Interop.Gdi.DeleteObject(font.Font);
+                Gdi.DeleteObject(font.Font);
                 font.Font = 0;
             }
         }
@@ -256,8 +219,8 @@ public class GdiTextContext : TextRenderContext
         SelectedFont selected = new SelectedFont(_deviceContext, font.Font);
         try
         {
-            global::Liberty.Platform.Interop.Gdi.Size extent;
-            if (global::Liberty.Platform.Interop.Gdi.GetTextExtentPoint32(_deviceContext, text, length, out extent))
+            Gdi.Size extent;
+            if (Gdi.GetTextExtentPoint32(_deviceContext, text, length, out extent))
             {
                 size.Height = extent.cy;
                 size.Width = extent.cx;
@@ -291,7 +254,7 @@ public class GdiTextContext : TextRenderContext
             {
                 length = text.Length;
             }
-            if (!global::Liberty.Platform.Interop.Gdi.GetTextExtentExPoint(_deviceContext, text, length, width, out fit))
+            if (!Gdi.GetTextExtentExPoint(_deviceContext, text, length, width, out fit))
             {
                 fit = 0;
             }
@@ -318,17 +281,17 @@ public class GdiTextContext : TextRenderContext
             }
             if (render)
             {
-                global::Liberty.Platform.Interop.Gdi.SetTextAlign(_deviceContext, AlignLeft | AlignTop);
-                global::Liberty.Platform.Interop.Gdi.SetBkColor(_deviceContext, 0);
-                global::Liberty.Platform.Interop.Gdi.SetBkMode(_deviceContext, TransparentBackground);
-                global::Liberty.Platform.Interop.Gdi.SetTextColor(_deviceContext, DropShadowColor);
-                global::Liberty.Platform.Interop.Gdi.ExtTextOut(_deviceContext, PositionX + OriginX + s_dropShadowX, PositionY + OriginY + s_dropShadowY, OpaqueText, text, length);
-                global::Liberty.Platform.Interop.Gdi.SetTextColor(_deviceContext, CurrentAttributes.Color);
-                global::Liberty.Platform.Interop.Gdi.ExtTextOut(_deviceContext, PositionX + OriginX, PositionY + OriginY, OpaqueText, text, length);
+                Gdi.SetTextAlign(_deviceContext, Gdi.TextAlign.TopLeft);
+                Gdi.SetBkColor(_deviceContext, 0);
+                Gdi.SetBkMode(_deviceContext, Gdi.BackgroundMode.Transparent);
+                Gdi.SetTextColor(_deviceContext, DropShadowColor);
+                Gdi.ExtTextOut(_deviceContext, PositionX + OriginX + s_dropShadowX, PositionY + OriginY + s_dropShadowY, Gdi.TextOutOptions.Opaque, text, length);
+                Gdi.SetTextColor(_deviceContext, CurrentAttributes.Color);
+                Gdi.ExtTextOut(_deviceContext, PositionX + OriginX, PositionY + OriginY, Gdi.TextOutOptions.Opaque, text, length);
             }
 
-            global::Liberty.Platform.Interop.Gdi.Size extent;
-            global::Liberty.Platform.Interop.Gdi.GetTextExtentPoint32(_deviceContext, text, length, out extent);
+            Gdi.Size extent;
+            Gdi.GetTextExtentPoint32(_deviceContext, text, length, out extent);
             PositionX += extent.cx;
         }
         finally
@@ -341,63 +304,63 @@ public class GdiTextContext : TextRenderContext
     {
         if (render)
         {
-            global::Liberty.Platform.Interop.Gdi.StretchBlt(_deviceContext, OriginX + PositionX, OriginY + PositionY, FloatToInt(RichTextLayout.s_imageScale * image.Width),
+            Gdi.StretchBlt(_deviceContext, OriginX + PositionX, OriginY + PositionY, FloatToInt(RichTextLayout.s_imageScale * image.Width),
                 FloatToInt(RichTextLayout.s_imageScale * image.Height), ((BitmapImage)image).DeviceContext, 0, 0,
-                FloatToInt(image.Width), FloatToInt(image.Height), SourceCopy);
+                FloatToInt(image.Width), FloatToInt(image.Height), Gdi.RasterOperation.SourceCopy);
         }
         PositionX = FloatToInt(PositionX + RichTextLayout.s_imageScale * image.Width);
     }
 
-    public override void SetClipRectangle(in global::Liberty.Platform.Interop.Rect rectangle)
+    public override void SetClipRectangle(in Rect rectangle)
     {
         if (_deviceContext != 0)
         {
             if (rectangle.Bottom != rectangle.Top && rectangle.Left != rectangle.Right)
             {
-                global::Liberty.Platform.Interop.Rect box = rectangle;
+                Rect box = rectangle;
                 box.Left += OriginX;
                 box.Right += OriginX;
                 box.Top += OriginY;
                 box.Bottom += OriginY;
-                nint region = global::Liberty.Platform.Interop.Gdi.CreateRectRgnIndirect(in box);
+                nint region = Gdi.CreateRectRgnIndirect(in box);
                 if (region != 0)
                 {
-                    if (global::Liberty.Platform.Interop.Gdi.SelectClipRgn(_deviceContext, region) == RegionError)
+                    if (Gdi.SelectClipRgn(_deviceContext, region) == RegionError)
                     {
-                        GameLog.Notice("Failed to select clipping region into DC");
+                        Log.Notice("Failed to select clipping region into DC");
                     }
-                    global::Liberty.Platform.Interop.Gdi.DeleteObject(region);
+                    Gdi.DeleteObject(region);
                 }
             }
             else
             {
-                global::Liberty.Platform.Interop.Gdi.SelectClipRgn(_deviceContext, 0);
+                Gdi.SelectClipRgn(_deviceContext, 0);
             }
         }
         _clip = rectangle;
     }
 
-    public override void GetClipRectangle(ref global::Liberty.Platform.Interop.Rect rectangle)
+    public override void GetClipRectangle(ref Rect rectangle)
     {
         if (_deviceContext != 0)
         {
-            nint region = global::Liberty.Platform.Interop.Gdi.CreateRectRgn(0, 0, 10, 10);
-            int result = global::Liberty.Platform.Interop.Gdi.GetClipRgn(_deviceContext, region);
+            nint region = Gdi.CreateRectRgn(0, 0, 10, 10);
+            int result = Gdi.GetClipRgn(_deviceContext, region);
             if (result == 0)
             {
                 _clip = default;
             }
             else if (result != -1)
             {
-                global::Liberty.Platform.Interop.Rect box;
-                global::Liberty.Platform.Interop.Gdi.GetRgnBox(region, out box);
+                Rect box;
+                Gdi.GetRgnBox(region, out box);
                 box.Left += -OriginX;
                 box.Right += -OriginX;
                 box.Top += -OriginY;
                 box.Bottom += -OriginY;
                 _clip = box;
             }
-            global::Liberty.Platform.Interop.Gdi.DeleteObject(region);
+            Gdi.DeleteObject(region);
         }
         rectangle = _clip;
     }

@@ -1,15 +1,7 @@
-using System;
-
 namespace Liberty.Game.Common;
 
 public class BaseWatcher
 {
-    public BaseWatcher()
-    {
-        Watched = null;
-        Next = null;
-    }
-
     protected virtual void Destruct()
     {
         Set(null);
@@ -17,11 +9,24 @@ public class BaseWatcher
 
     public void Delete() => Destruct();
 
+    public IWatchable? Watched { get; private set; }
+
+    internal int WatchIndex;
+
     public void Set(IWatchable? watchable)
     {
-        if (watchable != Watched)
+        if (watchable == Watched)
         {
-            SetPointer(watchable);
+            return;
+        }
+        if (Watched != null)
+        {
+            Watched.WatchableState.Remove(this);
+        }
+        Watched = watchable;
+        if (watchable != null)
+        {
+            watchable.WatchableState.Add(this);
         }
     }
 
@@ -30,38 +35,8 @@ public class BaseWatcher
         Set(null);
     }
 
-    public IWatchable? Watched;
-    public BaseWatcher? Next;
-
-    protected void SetPointer(IWatchable? watchable)
+    internal void Gone()
     {
-        if (Watched != null)
-        {
-            if (Watched.Watchers == this)
-            {
-                Watched.Watchers = Next;
-                Next = null;
-            }
-            else
-            {
-                BaseWatcher? link = Watched.Watchers;
-                while (link != null && link.Next != this)
-                {
-                    link = link.Next;
-                }
-                if (link == null)
-                {
-                    throw new InvalidOperationException("The watcher is not in the list of the object it watches.");
-                }
-                link.Next = Next;
-                Next = null;
-            }
-        }
-        if (watchable != null)
-        {
-            Next = watchable.Watchers;
-            watchable.Watchers = this;
-        }
-        Watched = watchable;
+        Watched = null;
     }
 }

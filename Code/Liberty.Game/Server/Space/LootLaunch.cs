@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Game.Server.Space;
@@ -6,14 +7,7 @@ public class LootLaunch
 {
     public LootLaunch()
     {
-        Id = ObjectId.None;
-        HitPoints = 0.0f;
-        ContentsHitPoints = 0.0f;
-        Units = 0;
-        FlaggedClient = ClientId.None;
-        Infocard = StringId.None;
         CanAiTractor = true;
-        Temporary = false;
     }
 
     public ObjectId Id;
@@ -24,7 +18,7 @@ public class LootLaunch
     [AllowNull]
     public Archetype.Equipment Crate
     {
-        get => _crate ?? throw new System.InvalidOperationException("The loot launch has no crate.");
+        get => _crate ?? throw new InvalidOperationException("The loot launch has no crate.");
         set => _crate = value;
     }
 
@@ -33,7 +27,7 @@ public class LootLaunch
     [AllowNull]
     public Archetype.Equipment Contents
     {
-        get => _contents ?? throw new System.InvalidOperationException("The loot launch has no contents.");
+        get => _contents ?? throw new InvalidOperationException("The loot launch has no contents.");
         set => _contents = value;
     }
 

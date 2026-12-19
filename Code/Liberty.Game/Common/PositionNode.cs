@@ -55,14 +55,6 @@ public class PositionNode : RdlNode
     private float _y;
     private float _x;
 
-    public PositionNode()
-    {
-        _relativeX = false;
-        _relativeY = false;
-        _y = 0.0f;
-        _x = 0.0f;
-    }
-
     public void SetPosition(float x, float y)
     {
         _x = x;

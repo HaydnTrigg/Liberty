@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Server.Space;
 
 public class DestroyHardpointAttachmentAction : ServerFuseAction
@@ -42,13 +44,11 @@ public class DestroyHardpointAttachmentAction : ServerFuseAction
     {
         if (!IsTriggered())
         {
-            if (string.Equals(Hardpoint, s_randomName, global::System.StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(Hardpoint, s_randomName, StringComparison.OrdinalIgnoreCase))
             {
                 EquippedObject equippedObject = RequiredOwner.CommonEquippedObject();
                 int count = 0;
-                EquipTraverser traverser = new EquipTraverser(EquipType.Attached);
-                for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null;
-                    equipment = equippedObject.EquipManager.Traverse(traverser))
+                foreach (Equip equipment in equippedObject.EquipManager.Equipment(EquipType.Attached))
                 {
                     if (!equipment.IsDestroyed())
                     {
@@ -60,9 +60,7 @@ public class DestroyHardpointAttachmentAction : ServerFuseAction
                 {
                     int pick = GameRandom.Next(count);
                     count = 0;
-                    traverser.Restart();
-                    for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null;
-                        equipment = equippedObject.EquipManager.Traverse(traverser))
+                    foreach (Equip equipment in equippedObject.EquipManager.Equipment(EquipType.Attached))
                     {
                         if (++count == pick)
                         {

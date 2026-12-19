@@ -15,8 +15,6 @@ internal class ContactPointFast : ContactPointFastStatic
 	internal float _nowFrictionPressure;
 	internal float _lastGapLength;
 
-	internal float GetGapLength() { return _lastGapLength; }
-
 	internal ContactPointBreakStatus _breakStatus;
 	internal int _hasNegativePullSince;
 	internal PhysicsTime _lastFrictionValuesRecalculationTime;

@@ -10,15 +10,15 @@ public class StarSphereModel : ObjectHandle
         {
             if (base.LoadModel(File, null))
             {
-                Vector center;
-                EngineHost.Engine.GetInstanceBoundingSphere(Instance, out _, out center);
+                Vector center = default;
+                Instance?.GetBoundingSphere(out _, out center);
                 SetPosition(center);
                 UpdateInstance();
             }
 
             if (!IsValid())
             {
-                GameLog.Error($"couldnt create starsphere {File.GetString()}");
+                Log.Error($"couldnt create starsphere {File.GetString()}");
             }
         }
     }

@@ -29,7 +29,7 @@ public class HasMissionCondition : TriggerCondition
     {
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            if (NicknameId.IsNull(Mission.RequiredOwnerPlayer.GetMission()))
+            if (NicknameId.IsNull(Mission.RequiredOwnerPlayer.Mission))
             {
                 return !ExpectsMission;
             }

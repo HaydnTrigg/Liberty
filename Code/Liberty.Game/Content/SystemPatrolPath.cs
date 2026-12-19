@@ -15,8 +15,6 @@ public class SystemPatrolPath
 
     public SystemPatrolPath(List<SystemPathLabel> labels, int first, int last, SystemInfo system)
     {
-        Loop = false;
-
         IsTradeRoute = labels[first].IsTradeRoute;
 
         int count = 0;

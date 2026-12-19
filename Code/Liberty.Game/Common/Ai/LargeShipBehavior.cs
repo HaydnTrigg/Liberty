@@ -19,8 +19,6 @@ public class LargeShipBehavior : Behavior
 
     public LargeShipBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        MoveTimer = 0.0f;
-        HoldTimer = 0.0f;
         Move = new(owner, pilot, manager);
         Face = new(owner, pilot, manager);
     }
@@ -64,7 +62,7 @@ public class LargeShipBehavior : Behavior
         if (targetInfo.GetObjectType() is ObjectType.Capital or ObjectType.Cruiser or ObjectType.Station)
         {
             Vector center = targetInfo.GetCenter();
-            Move.SetArriveDistance(TargetDistance);
+            Move.ArriveDistance = TargetDistance;
             Move.SetEngineMode(MoveEngine.Main);
             Move.SetThrottle(Throttle);
             Face.FacePosition(center);
@@ -164,7 +162,7 @@ public class LargeShipBehavior : Behavior
 
                     if (!stop)
                     {
-                        Move.SetArriveDistance(ArriveDistance);
+                        Move.ArriveDistance = ArriveDistance;
                         Move.SetEngineMode(MoveEngine.Main);
                         Move.SetThrottle(Throttle);
                         Face.FacePosition(Goal);

@@ -17,7 +17,7 @@ public class HudWaypoint : WindowControl, IHudItem
         }
     }
 
-    public Watcher<ClientGameObject> Solar = new();
+    public readonly Watcher<ClientGameObject> Solar = new();
     private ClientGameObject RequiredSolar => Solar.Get() ?? throw new InvalidOperationException("The HUD waypoint has no solar.");
     public int NextSolarNumber;
     public float Angle;
@@ -45,11 +45,11 @@ public class HudWaypoint : WindowControl, IHudItem
         Targeted = false;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Current = null;
         Solar.Delete();
-        base.Destruct();
+        base.Delete();
         ItemState.Delete();
     }
 
@@ -62,8 +62,7 @@ public class HudWaypoint : WindowControl, IHudItem
 
     public virtual void Render(float delta)
     {
-        ClientGameObject? ship = Space.GetPlayer();
-        if (ship == null)
+        if (Space.GetPlayer() is not { } ship)
         {
             return;
         }
@@ -78,10 +77,10 @@ public class HudWaypoint : WindowControl, IHudItem
                 bool exists = false;
                 if (IsPlayerWaypoint)
                 {
-                    int count = Liberty.Client.Screens.Player.GetWaypointCount();
+                    int count = Liberty.Client.Screens.Player.WaypointCount;
                     for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
                     {
-                        if (Liberty.Client.Screens.Player.RequireWaypoint(waypointIndex).Number == WaypointNumber)
+                        if (Liberty.Client.Screens.Player.GetRouteWaypoint(waypointIndex).Number == WaypointNumber)
                         {
                             exists = true;
                             break;
@@ -96,7 +95,7 @@ public class HudWaypoint : WindowControl, IHudItem
                     {
                         Vector location = default;
                         SystemId system = SystemId.None;
-                        if (Liberty.Client.Screens.Player.RequireObjective(objectiveIndex).GetLocation(ref location, ref system) && Liberty.Client.Screens.Player.GetSystem() == system &&
+                        if (Liberty.Client.Screens.Player.RequireObjective(objectiveIndex).GetLocation(ref location, ref system) && Liberty.Client.Screens.Player.System == system &&
                             (location - position).MagnitudeSquared() < 16.0f)
                         {
                             exists = true;
@@ -127,7 +126,7 @@ public class HudWaypoint : WindowControl, IHudItem
                 if (!Reached && distance < 150.0f)
                 {
                     Reached = true;
-                    Messaging.Say(ObjectiveReachedLine());
+                    Messaging.Say(ObjectiveReachedLine);
                     if (IsPlayerWaypoint)
                     {
                         for (int removedIndex = WaypointIndex; removedIndex >= 0; removedIndex--)
@@ -135,8 +134,7 @@ public class HudWaypoint : WindowControl, IHudItem
                             Liberty.Client.Screens.Player.RemoveWaypoint(removedIndex);
                         }
                         RemoveObject();
-                        PlayerWaypoint? next = Liberty.Client.Screens.Player.GetWaypoint(0);
-                        if (next != null)
+                        if (Liberty.Client.Screens.Player.GetWaypoint(0) is { } next)
                         {
                             SetWaypoint(next.Position, true, 0, next.Number);
                         }
@@ -150,13 +148,13 @@ public class HudWaypoint : WindowControl, IHudItem
         }
         else
         {
-            int count = Liberty.Client.Screens.Player.GetWaypointCount();
+            int count = Liberty.Client.Screens.Player.WaypointCount;
             for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
             {
                 PlayerWaypoint? waypoint = Liberty.Client.Screens.Player.GetWaypoint(waypointIndex);
                 if (waypoint != null && (ship.GetPosition() - waypoint.Position).Magnitude() < 300.0f)
                 {
-                    Messaging.Say(ObjectiveReachedLine());
+                    Messaging.Say(ObjectiveReachedLine);
                     for (int removedIndex = waypointIndex; removedIndex >= 0; removedIndex--)
                     {
                         Liberty.Client.Screens.Player.RemoveWaypoint(removedIndex);
@@ -171,11 +169,7 @@ public class HudWaypoint : WindowControl, IHudItem
             Angle += delta * 250.0f;
             Matrix3 orientation = new Matrix3();
             orientation.SetOrientation(0.0f, 0.0f, Angle);
-            SimpleObject? simple = SimpleObject.Cast(RequiredSolar.Link.CommonObject);
-            if (simple != null)
-            {
-                simple.SetOrientation(orientation);
-            }
+            SimpleObject.Cast(RequiredSolar.Link.CommonObject)?.SetOrientation(orientation);
         }
     }
 
@@ -229,7 +223,7 @@ public class HudWaypoint : WindowControl, IHudItem
         Solar commonSolar = @object.CommonSolar();
         commonSolar.Initialize(parameters);
         @object.OnCreated();
-        ObjectDatabase.Add(@object, false);
+        ObjectDatabase.Add(@object);
         archetype.Release();
         commonSolar.EnableCollisions(false);
 
@@ -244,14 +238,11 @@ public class HudWaypoint : WindowControl, IHudItem
         }
     }
 
-    public bool IsAt(in Vector position)
-    {
-        return Solar.Get() != null && Targeted && IsNear(RequiredSolar.GetPosition(), position);
-    }
+    public bool IsAt(in Vector position) => Solar.Get() != null && Targeted && IsNear(RequiredSolar.GetPosition(), position);
 
     public override void Update()
     {
-        if (Mouse.IsEnabled() && ClientConfig.IsOptionOn(ConfigOption.Interface) && ClientConfig.IsOptionOn(ConfigOption.Hud) &&
+        if (Mouse.IsEnabled && ClientConfig.IsOptionOn(ConfigOption.Interface) && ClientConfig.IsOptionOn(ConfigOption.Hud) &&
             Space.GetPlayer() != null)
         {
             SetHidden(false);
@@ -265,45 +256,21 @@ public class HudWaypoint : WindowControl, IHudItem
 
     public override void UpdateDisabled()
     {
-        if (Mouse.IsEnabled() && Space.GetPlayer() != null)
+        if (Mouse.IsEnabled && Space.GetPlayer() != null)
         {
             SetHidden(false);
         }
         base.UpdateDisabled();
     }
 
-    public float GetFade()
-    {
-        return Fade;
-    }
+    public ClientGameObject? GetObject() => Solar.Get();
 
-    public ClientGameObject? GetObject()
-    {
-        return Solar.Get();
-    }
-
-    public bool IsTargeted()
-    {
-        return Targeted;
-    }
-
-    internal static uint s_objectiveReachedLineId;
-    internal static bool s_objectiveReachedLineIdCreated;
-
-    internal static uint ObjectiveReachedLine()
-    {
-        if (!s_objectiveReachedLineIdCreated)
-        {
-            s_objectiveReachedLineId = NicknameId.Create("objective_reached");
-            s_objectiveReachedLineIdCreated = true;
-        }
-        return s_objectiveReachedLineId;
-    }
+    internal static readonly uint ObjectiveReachedLine = NicknameId.Create("objective_reached");
 
     internal static bool IsNear(in Vector first, in Vector second)
     {
         Vector offset = first - second;
-        return global::System.MathF.Abs(offset.X) < 2.0 && global::System.MathF.Abs(offset.Y) < 2.0 && global::System.MathF.Abs(offset.Z) < 2.0;
+        return MathF.Abs(offset.X) < 2.0 && MathF.Abs(offset.Y) < 2.0 && MathF.Abs(offset.Z) < 2.0;
     }
 
     public static void OnWaypointsCleared()

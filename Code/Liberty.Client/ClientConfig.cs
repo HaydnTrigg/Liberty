@@ -6,18 +6,18 @@ public class ClientConfig
 {
     public const int MaxMovieFiles = 3;
 
-    public DisplayMode Display = new();
-    public int[] DebugOptionValues = new int[(int)ConfigOption.Count];
+    public readonly DisplayMode Display = new();
+    public readonly int[] DebugOptionValues = new int[(int)ConfigOption.Count];
     public string IniFile = "";
     public string DataPath = "";
-    public string[] MovieFiles = Arrays.Text(MaxMovieFiles);
+    public readonly string[] MovieFiles = Arrays.Text(MaxMovieFiles);
     public string GateTunnels = "";
     public string JumpEffect = "";
     public bool RunInactive;
     public bool SkipMachineWarnings;
 
-    public static ClientConfig Current = new();
-    public static string? RegistryKey = Product.RegistryKey;
+    public static readonly ClientConfig Current = new();
+    public static readonly string? RegistryKey = Product.RegistryKey;
 
     public static void WriteCensus(CensusWriter census)
     {
@@ -47,7 +47,7 @@ public class ClientConfig
         public int DefaultValue;
     }
 
-    internal static DebugOption[] s_debugOptions =
+    internal static readonly DebugOption[] s_debugOptions =
     [
         new() { Id = ConfigOption.Outlines, Name = "[OUTLINES]", DefaultValue = 0 },
         new() { Id = ConfigOption.PhysicsWires, Name = "PHYS WIRES", DefaultValue = 0 },
@@ -130,10 +130,7 @@ public class ClientConfig
         return 0;
     }
 
-    public static bool IsOptionOn(ConfigOption option)
-    {
-        return GetOption(option) != 0;
-    }
+    public static bool IsOptionOn(ConfigOption option) => GetOption(option) != 0;
 
     public void Load(CommandLine commandLine)
     {
@@ -155,7 +152,6 @@ public class ClientConfig
         Display.PresentInterval = 1;
         Display.BufferCount = 2;
         Display.Flip = true;
-        Display.Adapter = -1;
         Display.Fullscreen = true;
 
         int movieCount = 0;
@@ -202,7 +198,7 @@ public class ClientConfig
         }
         else
         {
-            GameLog.Error($"Unable to read Liberty config file ({IniFile})");
+            Log.Error($"Unable to read Liberty config file ({IniFile})");
         }
 
         for (uint wordIndex = 0; wordIndex < commandLine.Count; wordIndex++)

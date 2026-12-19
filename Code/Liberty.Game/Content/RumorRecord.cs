@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Players;
 
@@ -20,7 +21,7 @@ public class RumorRecord : IOfferContent
         FirstStoryState = StoryState.Base0Rank;
         LastStoryState = StoryState.Base0Rank;
         ReputationLevel = OfferReputationLevel.Level0;
-        global::System.Array.Clear(Texts);
+        Array.Clear(Texts);
     }
 
     public bool Read(IniFileReader ini)

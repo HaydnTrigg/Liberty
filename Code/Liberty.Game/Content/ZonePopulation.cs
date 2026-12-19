@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Encounters;
 using Liberty.Game.Content.Space;
@@ -17,18 +18,13 @@ public class ZonePopulation
     public int MaxBattleSize;
     public float ReliefTime;
     public SystemInfo? System;
-    public SystemInfo RequiredSystem => System ?? throw new global::System.InvalidOperationException("The zone has no star system.");
+    public SystemInfo RequiredSystem => System ?? throw new InvalidOperationException("The zone has no star system.");
 
     public ZonePopulation()
     {
-        Density = 0;
         RepopulationTime = 10.0f;
-        Populated = false;
-        TradeLaneAttackWeight = 0.0f;
         PopulationAdditive = true;
-        MaxBattleSize = 0;
         ReliefTime = 15.0f;
-        System = null;
     }
 
     public void Read(IniFileReader ini, SystemInfo system, SystemZone zone)
@@ -200,11 +196,6 @@ public class ZonePopulation
             }
         }
         return spawned;
-    }
-
-    public uint GetDensity()
-    {
-        return Density;
     }
 
     public void UpdateZoneEncounters()

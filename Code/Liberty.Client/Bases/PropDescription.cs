@@ -10,7 +10,7 @@ public class PropDescription
     public string RequiredArchetype => Archetype ?? throw new InvalidOperationException("The prop has no template name.");
     public string? Name = "";
     public PetalCategory Category;
-    public Csys Csys = new();
+    public readonly Csys Csys = new();
     [AllowNull]
     public string Loadout { get => field ?? throw new InvalidOperationException("The prop has no loadout name."); set; } = "";
 

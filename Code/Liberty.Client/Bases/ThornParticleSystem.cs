@@ -1,25 +1,25 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Thorn;
+using Liberty.Rendering.Alchemy;
 
 namespace Liberty.Client.Bases;
 
 public class ThornParticleSystem : ThornComponent
 {
-    public override int GetInstance()
-    {
-        return -1;
-    }
+    public override EngineInstance? GetInstance() => null;
 
-    public AlchemyEffect Effect = new();
+    public readonly AlchemyEffect Effect = new();
 
     public VisualEffectArchetype? Archetype;
 
-    public Csys Frame = new();
+    public readonly Csys Frame = new();
 
     public float Parameter;
 
-    public ThornParticleSystem(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornParticleSystem(Csys csys, ThornScript script, ThornEntity entity) : base(csys, script, entity)
     {
-        Archetype = null;
         Frame.SetIdentity();
         Parameter = 0;
     }
@@ -27,16 +27,10 @@ public class ThornParticleSystem : ThornComponent
     public override void Stop()
     {
         StopParticleSystem();
-        if (Archetype != null)
-        {
-            Archetype.Release();
-        }
+        Archetype?.Release();
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
-    {
-        Effect.Draw(camera);
-    }
+    public override void Draw(IRenderCamera camera) => Effect.Draw(camera);
 
     public void SetEffect(string? name)
     {
@@ -47,29 +41,17 @@ public class ThornParticleSystem : ThornComponent
         }
         else
         {
-            GameLog.Error($"ThornParticleSystem: Failed to find [VisEffect] {name}.");
+            Log.Error($"ThornParticleSystem: Failed to find [VisEffect] {name}.");
         }
     }
 
-    public override void SetPosition(Vector position)
-    {
-        Frame.Position = position;
-    }
+    public override void SetPosition(Vector position) => Frame.Position = position;
 
-    public override void SetOrientation(Matrix3 orientation)
-    {
-        Frame.Orientation = orientation;
-    }
+    public override void SetOrientation(Matrix3 orientation) => Frame.Orientation = orientation;
 
-    public override void GetPosition(ref Vector position)
-    {
-        position = Frame.Position;
-    }
+    public override Vector GetPosition(Vector position) => Frame.Position;
 
-    public override void GetOrientation(ref Matrix3 orientation)
-    {
-        orientation = Frame.Orientation;
-    }
+    public override Matrix3 GetOrientation(Matrix3 orientation) => Frame.Orientation;
 
     public override bool StartParticleSystem()
     {
@@ -80,10 +62,7 @@ public class ThornParticleSystem : ThornComponent
         return true;
     }
 
-    public override void StopParticleSystem()
-    {
-        Effect.Stop();
-    }
+    public override void StopParticleSystem() => Effect.Stop();
 
     public override void UpdateParticleSystem(uint deltaTime)
     {
@@ -91,7 +70,7 @@ public class ThornParticleSystem : ThornComponent
         if (Effect.Effect != null)
         {
             Transform transform = Frame.GetTransform();
-            Effect.Effect.SetTransform(global::Liberty.Rendering.Alchemy.FxTransformSelector.Local, transform);
+            Effect.Effect.SetTransform(FxTransformSelector.Local, transform);
             Effect.Effect.UpdateTransforms();
             Effect.Effect.Update(seconds);
         }
@@ -100,14 +79,8 @@ public class ThornParticleSystem : ThornComponent
     public override void SetParticleSystemParameter(float parameter)
     {
         this.Parameter = parameter;
-        if (Effect.Effect != null)
-        {
-            Effect.Effect.SetParameter(parameter);
-        }
+        Effect.Effect?.SetParameter(parameter);
     }
 
-    public override void GetParticleSystemParameter(ref float parameter)
-    {
-        parameter = this.Parameter;
-    }
+    public override float GetParticleSystemParameter(float parameter) => this.Parameter;
 }

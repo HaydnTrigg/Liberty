@@ -7,10 +7,7 @@ public class MissionShip
 {
     public MissionShip()
     {
-        Jumper = false;
-        OriginalJumpFlag = false;
         ObjectListPriority = ShipAi.DirectivePriority.HoldFire;
-        RandomName = false;
         HitPoints = -1;
         InitialHitPoints = -1;
         Radius = 7.0f;

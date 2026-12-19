@@ -4,20 +4,12 @@ namespace Liberty.Client.Flight;
 
 public class ObjectDatabaseView : SpaceObjectDatabase
 {
-    public override SpaceObject? FindObject(ObjectId id)
-    {
-        return ObjectDatabase.FindById(id, ObjectKind.Any);
-    }
+    public override SpaceObject? FindObject(ObjectId id) => ObjectDatabase.FindById(id, ObjectKind.Any);
 
-    public override Universe.StarSystem? GetSystem()
-    {
-        return CurrentSystem.GetSystem();
-    }
+    public override Universe.StarSystem? GetSystem() => CurrentSystem.System;
 
-    public override SpatialPartition<SpaceObject>? GetSpatial(ObjectTypeSet types)
-    {
-        return types.Overlaps(ObjectTypeSet.Solars) ? ObjectDatabase.s_spatialIndex : null;
-    }
+    public override SpatialPartition<SpaceObject>? GetSpatial(ObjectTypeSet types) =>
+        types.Overlaps(ObjectTypeSet.Solars) ? ObjectDatabase.s_spatialIndex : null;
 
     public static SpaceObject? NextIn(ObjectTypeSet types, ObjectList objects, ref object? node, ref object? list)
     {

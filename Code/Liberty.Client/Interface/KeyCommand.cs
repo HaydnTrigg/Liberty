@@ -5,17 +5,7 @@ namespace Liberty.Client.Interface;
 
 public class KeyCommand
 {
-    public KeyCommand()
-    {
-        Id = UserCommand.None;
-        IdsName = StringId.None;
-        IdsInfo = StringId.None;
-    }
-
-    public bool IsValid()
-    {
-        return Id != UserCommand.None;
-    }
+    public bool IsValid() => Id != UserCommand.None;
 
     public UserCommand Id;
 
@@ -31,7 +21,7 @@ public class KeyCommand
 
     public bool IgnoresModifiers;
 
-    public List<Key> Keys = [];
+    public readonly List<Key> Keys = [];
 
     public bool Match(Key key, KeyMapState @event)
     {

@@ -1,87 +1,59 @@
 using System;
+using Liberty.Engine.Cameras;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
-public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
+public class EngineCamera : IRenderCamera
 {
     public virtual Vector Position
     {
-        get
-        {
-            return Transform.Translation;
-        }
+        get => Transform.Translation;
     }
 
     public virtual Matrix3 Orientation
     {
-        get
-        {
-            return Transform.Orientation;
-        }
+        get => Transform.Orientation;
     }
 
-    public virtual global::Liberty.Engine.Cameras.ViewPane Pane
+    public virtual ViewPane Pane
     {
-        get
-        {
-            return ScreenPane;
-        }
+        get => ScreenPane;
     }
 
     public virtual float FovX
     {
-        get
-        {
-            return HalfFovX;
-        }
+        get => HalfFovX;
     }
 
     public virtual float FovY
     {
-        get
-        {
-            return HalfFovY;
-        }
+        get => HalfFovY;
     }
 
     public virtual float ZNear
     {
-        get
-        {
-            return NearClip;
-        }
+        get => NearClip;
     }
 
     public virtual float ZFar
     {
-        get
-        {
-            return FarClip;
-        }
+        get => FarClip;
     }
 
     public virtual float Aspect
     {
-        get
-        {
-            return AspectRatio;
-        }
+        get => AspectRatio;
     }
 
     public virtual float HorizontalProjectionConstant
     {
-        get
-        {
-            return PixelsPerUnitX / NearClip;
-        }
+        get => PixelsPerUnitX / NearClip;
     }
 
     public virtual float VerticalProjectionConstant
     {
-        get
-        {
-            return PixelsPerUnitY / NearClip;
-        }
+        get => PixelsPerUnitY / NearClip;
     }
 
     public virtual Transform InverseTransform
@@ -143,35 +115,24 @@ public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
     public float NearClip;
     public float FarClip;
 
-    public global::Liberty.Engine.Cameras.ViewPane ScreenPane;
+    public ViewPane ScreenPane;
 
     public bool Cut;
 
-    public static global::Liberty.Engine.Cameras.IRenderCamera? GetCurrent()
-    {
-        return s_current;
-    }
-
-    public static void SetCurrent(global::Liberty.Engine.Cameras.IRenderCamera? camera)
-    {
-        s_current = camera;
-    }
-
-    internal static global::Liberty.Engine.Cameras.IRenderCamera? s_current;
+    public static IRenderCamera? Current { get; internal set; }
     internal const float DefaultZNear = 3.0f;
 
-    public static bool IsSphereVisible(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector position, float radius)
+    public static bool IsSphereVisible(IRenderCamera? camera, in Vector position, float radius)
     {
-        global::Liberty.Engine.Cameras.IRenderCamera drawn = Require(camera);
+        IRenderCamera drawn = Require(camera);
         Vector view = drawn.InverseTransform.RotateTranslate(position);
-        return drawn.ObjectVisibility(view, radius) >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+        return drawn.ObjectVisibility(view, radius) >= Visibility.PartiallyVisible;
     }
 
     public EngineCamera()
     {
         Transform = Transform.Identity;
         InverseOutOfDate = true;
-        Cut = false;
         AspectRatio = 4.0f / 3.0f;
         SetClip(DefaultZNear, CameraDistances.MaxZFar);
         HalfWidth = 320.0f;
@@ -179,10 +140,8 @@ public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
         SetFovX(35.0f);
     }
 
-    public virtual bool VectorToScreen(ref Vector screen, in Vector worldVector)
-    {
-        return PointToScreen(ref screen.X, ref screen.Y, ref screen.Z, worldVector);
-    }
+    public virtual bool VectorToScreen(ref Vector screen, in Vector worldVector) =>
+        PointToScreen(ref screen.X, ref screen.Y, ref screen.Z, worldVector);
 
     public virtual float ScreenToPoint(ref Vector worldVector, float screenX, float screenY)
     {
@@ -194,28 +153,25 @@ public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
         return NearClip;
     }
 
-    public virtual Vector GetVelocity()
-    {
-        return new Vector(0.0f, 0.0f, 0.0f);
-    }
+    public virtual Vector GetVelocity() => new Vector(0.0f, 0.0f, 0.0f);
 
     public virtual bool SetParameter(string? name, string? value)
     {
         if (string.Equals(name, "fovx", StringComparison.OrdinalIgnoreCase))
         {
-            SetFovX((float)(LeadingNumber.Real(value) * 0.5));
+            SetFovX((float)(Numbers.ParseDouble(value) * 0.5));
         }
         else if (string.Equals(name, "fovy", StringComparison.OrdinalIgnoreCase))
         {
-            SetFovY((float)(LeadingNumber.Real(value) * 0.5));
+            SetFovY((float)(Numbers.ParseDouble(value) * 0.5));
         }
         else if (string.Equals(name, "znear", StringComparison.OrdinalIgnoreCase))
         {
-            NearClip = (float)LeadingNumber.Real(value);
+            NearClip = (float)Numbers.ParseDouble(value);
         }
         else if (string.Equals(name, "zfar", StringComparison.OrdinalIgnoreCase))
         {
-            FarClip = (float)LeadingNumber.Real(value);
+            FarClip = (float)Numbers.ParseDouble(value);
         }
         else
         {
@@ -245,9 +201,9 @@ public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
     {
         HalfFovX = halfFovX;
 
-        float tanX = (float)global::System.Math.Tan(HalfFovX * MathConstants.DegreesToRadians);
+        float tanX = (float)Math.Tan(HalfFovX * MathConstants.DegreesToRadians);
         float tanY = tanX / AspectRatio;
-        HalfFovY = (float)(global::System.Math.Atan(tanY) * (180.0 / MathConstants.Pi));
+        HalfFovY = (float)(Math.Atan(tanY) * (180.0 / MathConstants.Pi));
 
         UpdateFrustum(tanX, tanY);
     }
@@ -256,9 +212,9 @@ public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
     {
         HalfFovY = halfFovY;
 
-        float tanY = (float)global::System.Math.Tan(HalfFovY * MathConstants.DegreesToRadians);
+        float tanY = (float)Math.Tan(HalfFovY * MathConstants.DegreesToRadians);
         float tanX = tanY * AspectRatio;
-        HalfFovX = (float)(global::System.Math.Atan(tanX) * (180.0 / MathConstants.Pi));
+        HalfFovX = (float)(Math.Atan(tanX) * (180.0 / MathConstants.Pi));
 
         UpdateFrustum(tanX, tanY);
     }
@@ -269,12 +225,9 @@ public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
         FarClip = farClip;
     }
 
-    public void SetPane(global::Liberty.Engine.Cameras.ViewPane pane)
-    {
-        SetViewport(pane);
-    }
+    public void SetPane(ViewPane pane) => SetViewport(pane);
 
-    public bool SetViewport(global::Liberty.Engine.Cameras.ViewPane pane)
+    public bool SetViewport(ViewPane pane)
     {
         ScreenPane = pane;
 
@@ -304,48 +257,48 @@ public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
         return false;
     }
 
-    public virtual global::Liberty.Engine.Cameras.Visibility ObjectVisibility(in Vector viewPosition, float radius)
+    public virtual Visibility ObjectVisibility(in Vector viewPosition, float radius)
     {
-        global::Liberty.Engine.Cameras.Visibility result = global::Liberty.Engine.Cameras.Visibility.FullyVisible;
+        Visibility result = Visibility.FullyVisible;
 
         float nearest = -viewPosition.Z - radius;
         float farthest = radius - viewPosition.Z;
         if (farthest < NearClip)
         {
-            return global::Liberty.Engine.Cameras.Visibility.NotVisible;
+            return Visibility.NotVisible;
         }
         if (nearest < NearClip)
         {
-            result = global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+            result = Visibility.PartiallyVisible;
         }
 
-        float planeDistance = global::System.MathF.Abs(viewPosition.X) * Right.X + Right.Z * viewPosition.Z;
+        float planeDistance = MathF.Abs(viewPosition.X) * Right.X + Right.Z * viewPosition.Z;
         if (planeDistance > radius)
         {
-            return global::Liberty.Engine.Cameras.Visibility.NotVisible;
+            return Visibility.NotVisible;
         }
         if (planeDistance > -radius)
         {
-            result = global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+            result = Visibility.PartiallyVisible;
         }
 
-        planeDistance = global::System.MathF.Abs(viewPosition.Y) * Top.Y + Top.Z * viewPosition.Z;
+        planeDistance = MathF.Abs(viewPosition.Y) * Top.Y + Top.Z * viewPosition.Z;
         if (planeDistance > radius)
         {
-            return global::Liberty.Engine.Cameras.Visibility.NotVisible;
+            return Visibility.NotVisible;
         }
         if (planeDistance > -radius)
         {
-            result = global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+            result = Visibility.PartiallyVisible;
         }
 
         if (nearest > FarClip)
         {
-            return global::Liberty.Engine.Cameras.Visibility.NotVisible;
+            return Visibility.NotVisible;
         }
         if (farthest > FarClip)
         {
-            result = global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+            result = Visibility.PartiallyVisible;
         }
 
         return result;

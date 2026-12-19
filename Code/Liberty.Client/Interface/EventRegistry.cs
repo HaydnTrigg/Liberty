@@ -4,11 +4,11 @@ namespace Liberty.Client.Interface;
 
 public class EventRegistry
 {
-    public Dictionary<UserCommand, List<Event.IHandler>> Handlers = [];
+    public readonly Dictionary<UserCommand, List<Event.IHandler>> Handlers = [];
 
     public Event.IHandler? CurrentHandler;
 
-    public List<Event.IHandler> HandlerStack = [];
+    public readonly List<Event.IHandler> HandlerStack = [];
 
-    public List<Event.IHandler> CancelStack = [];
+    public readonly List<Event.IHandler> CancelStack = [];
 }

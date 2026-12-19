@@ -6,8 +6,6 @@ public class DistanceCircleCondition : TriggerCondition
 {
     public DistanceCircleCondition(MissionBase mission) : base(mission)
     {
-        CircleId = ObjectId.None;
-        LastPosition = new Vector(0.0f, 0.0f, 0.0f);
     }
 
     public string Object { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";

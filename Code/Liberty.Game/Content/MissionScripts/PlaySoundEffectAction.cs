@@ -6,7 +6,6 @@ public class PlaySoundEffectAction : TriggerAction
 
     public PlaySoundEffectAction(MissionBase mission) : base(mission)
     {
-        Sound = 0;
     }
 
     public override void Read(IniFileReader ini)

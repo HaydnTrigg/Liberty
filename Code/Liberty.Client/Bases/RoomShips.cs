@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Bases;
 
@@ -28,29 +29,27 @@ public class RoomShips
         return -1;
     }
 
-    public List<RoomShip> Ships = [];
+    public readonly List<RoomShip> Ships = [];
 
-    public int Count = 0;
+    public int Count;
 
     public int Player = -1;
 
-    public static void MountInstance(int instance, Csys csys)
+    public static void MountInstance(EngineInstance instance, Csys csys)
     {
-        int engineArchetype = EngineHost.Engine.GetInstanceArchetype(instance);
-        global::Liberty.Engine.Scene.HardpointInfo hardpoint;
-        if (!EngineHost.Hardpoint.RetrieveHardpointInfo(engineArchetype, global::Liberty.Engine.Scene.PartName.FromName("HpMount"), out hardpoint))
+        HardpointInfo hardpoint;
+        if (!instance.Archetype.TryGetHardpoint(PartName.FromName("HpMount"), out hardpoint))
         {
             hardpoint.Point = new Vector(0.0f, 0.0f, 0.0f);
             hardpoint.Orientation = Matrix3.Identity;
         }
-        EngineHost.Engine.ReleaseArchetype(engineArchetype);
 
         Transform mount = new(hardpoint.Orientation, hardpoint.Point);
-        EngineHost.Engine.SetTransform(instance, csys.GetTransform() * mount.Inverse());
-        EngineHost.Engine.UpdateInstance(instance, 0.0f);
+        instance.Transform = csys.GetTransform() * mount.Inverse();
+        instance?.UpdateJoints();
     }
 
-    internal static bool s_landing = false;
+    internal static bool s_landing;
 
     public void CreateSlots(RoomObject room)
     {
@@ -70,15 +69,9 @@ public class RoomShips
         }
     }
 
-    public static void SetLanding(bool landing)
-    {
-        RoomShips.s_landing = landing;
-    }
+    public static void SetLanding(bool landing) => RoomShips.s_landing = landing;
 
-    public bool HasLandingScript()
-    {
-        return Player != -1 && Ships[Player].Place.LandingScript != null;
-    }
+    public bool HasLandingScript() => Player != -1 && Ships[Player].Place.LandingScript != null;
 
     public bool PlayLandingScript()
     {
@@ -94,7 +87,7 @@ public class RoomShips
         CreateSlots(room);
 
         Player = FindPlayerSlot();
-        if (Player != -1 && Liberty.Client.Screens.Player.GetShipArchetype() != ArchetypeId.None && RtcSlider.IsEnabled("player_ship"))
+        if (Player != -1 && Liberty.Client.Screens.Player.ShipArchetype != ArchetypeId.None && RtcSlider.IsEnabled("player_ship"))
         {
             Ships[Player].CreatePlayerShip();
         }

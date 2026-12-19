@@ -4,7 +4,6 @@ public class PreBattleSpawner : BattleShipSpawner
 {
     public PreBattleSpawner()
     {
-        EndKind = PreBattleEnd.None;
         EndValue = -1;
     }
 

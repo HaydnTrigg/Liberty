@@ -15,7 +15,6 @@ public class PopUpDialogAction : TriggerAction
     {
         Title = FormattedStringIds.IdsSpace;
         Message = FormattedStringIds.IdsSpace;
-        Buttons = default;
     }
 
     public override void Read(IniFileReader ini)

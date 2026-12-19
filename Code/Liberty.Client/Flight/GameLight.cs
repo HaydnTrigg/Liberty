@@ -1,5 +1,6 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 using Liberty.Platform;
 using static System.FormattableString;
 
@@ -9,17 +10,13 @@ public class GameLight : EngineLight
 {
     internal const int MaxNearbyLights = 16;
 
-    public GameLight() : base(LightType.Invalid)
-    {
-        ReferenceCount = 1;
-        Instance = -1;
-        Velocity = new Vector(0.0f, 0.0f, 0.0f);
-    }
+    public GameLight() : base(LightType.Invalid) => ReferenceCount = 1;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Animation.Stop();
-        base.Destruct();
+        Instance?.Destroyed -= InstanceDestroyedHandler;
+        base.Delete();
     }
 
     public override bool Enable()
@@ -47,26 +44,31 @@ public class GameLight : EngineLight
         }
     }
 
-    public void SetVelocity(in Vector velocity)
-    {
-        Velocity = velocity;
-    }
+    public void SetVelocity(in Vector velocity) => Velocity = velocity;
 
-    public void Attach(int instance, in Transform offset)
+    public void Attach(EngineInstance? instance, in Transform offset)
     {
-        Instance = instance;
+        Instance?.Destroyed -= InstanceDestroyedHandler;
+        Instance = EngineInstance.Live(instance);
+        Instance?.Destroyed += InstanceDestroyedHandler;
         Offset = offset;
-        SetTransform(EngineHost.Engine.GetTransform(Instance) * Offset);
+        SetTransform((Instance?.Transform ?? Transform.Identity) * Offset);
         Velocity = new Vector(0.0f, 0.0f, 0.0f);
     }
+
+    private Action<EngineInstance>? _instanceDestroyed;
+
+    private Action<EngineInstance> InstanceDestroyedHandler => _instanceDestroyed ??= InstanceDestroyed;
+
+    private void InstanceDestroyed(EngineInstance instance) => Instance = null;
 
     public virtual void Update(float seconds)
     {
         if (Enabled)
         {
-            if (Instance != -1)
+            if (Instance != null)
             {
-                SetTransform(EngineHost.Engine.GetTransform(Instance) * Offset);
+                SetTransform(Instance.Transform * Offset);
             }
             else
             {
@@ -115,10 +117,7 @@ public class GameLight : EngineLight
         Enable();
     }
 
-    public void AddReference()
-    {
-        ++ReferenceCount;
-    }
+    public void AddReference() => ++ReferenceCount;
 
     public int Release()
     {
@@ -130,7 +129,7 @@ public class GameLight : EngineLight
         return result;
     }
 
-    public static GameLight? Create(in Vector position, global::Liberty.Client.Common.Rgb color, float range)
+    public static GameLight? Create(in Vector position, Rgb color, float range)
     {
         GameLight? light = new GameLight();
         light.SetType(LightType.Point, true);
@@ -141,7 +140,7 @@ public class GameLight : EngineLight
         {
             light.Release();
             light = null;
-            GameLog.Warning(Invariant($"Could not load light of range {(double)range:G6}"));
+            Log.Warning(Invariant($"Could not load light of range {(double)range:G6}"));
         }
         return light;
     }
@@ -210,12 +209,9 @@ public class GameLight : EngineLight
         }
     }
 
-    public static void ClearTree()
-    {
-        s_tree.Clear();
-    }
+    public static void ClearTree() => s_tree.Clear();
 
-    public static int FindNear(global::System.Span<EngineLight?> lights, int maxCount, in Vector position, float radius, bool includeEffectLights)
+    public static int FindNear(Span<EngineLight?> lights, int maxCount, in Vector position, float radius, bool includeEffectLights)
     {
         LightTree.Entry?[] entries = new LightTree.Entry?[LightTree.Capacity];
         LightTree.Node[] found = new LightTree.Node[LightTree.Capacity + 1];
@@ -294,9 +290,9 @@ public class GameLight : EngineLight
         return result;
     }
 
-    internal static LightTree s_tree = new();
+    internal static readonly LightTree s_tree = new();
 
-    internal static int FindEntry(global::System.Span<LightTree.Entry?> list, int count, GameLight? light)
+    internal static int FindEntry(Span<LightTree.Entry?> list, int count, GameLight? light)
     {
         for (int index = 0; index < count; index++)
         {
@@ -308,11 +304,11 @@ public class GameLight : EngineLight
         return -1;
     }
 
-    public static GameLightList Lights = new();
+    public static readonly GameLightList Lights = new();
 
     public void Place(in Transform transform)
     {
-        if (Instance != -1)
+        if (Instance != null)
         {
             Offset = transform;
         }
@@ -325,8 +321,8 @@ public class GameLight : EngineLight
     public new GameLight? Next;
     public new GameLight? Previous;
     public int ReferenceCount;
-    public GameLightAnimation Animation = new();
-    public int Instance;
+    public readonly GameLightAnimation Animation = new();
+    public EngineInstance? Instance { get; private set; }
     public Transform Offset = Transform.Identity;
     public Vector Velocity;
 }

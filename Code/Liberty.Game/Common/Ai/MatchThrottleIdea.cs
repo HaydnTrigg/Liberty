@@ -146,7 +146,7 @@ public class MatchThrottleIdea : BaseIdea
                 CorrectionScale = EngineCorrectionScale;
             }
             ThrottleCorrection = 0.0f;
-            if (global::System.Math.Abs((double)closing) > CorrectionDeadZone)
+            if (Math.Abs((double)closing) > CorrectionDeadZone)
             {
                 ThrottleCorrection = closing / CorrectionScale;
                 if (speed > 0.01 && ownSpeed > speed && closing > 0.0f)
@@ -258,31 +258,6 @@ public class MatchThrottleIdea : BaseIdea
         Offset = new Vector(0.0f, 0.0f, 0.0f);
         FollowDistance = distance;
         Manager.PathfindManager.GoalPosition = target.GetPosition();
-    }
-
-    public void SetMatchCruise(bool matchCruise)
-    {
-        MatchCruise = matchCruise;
-    }
-
-    public void SetKeepThrottle(bool keepThrottle)
-    {
-        KeepThrottle = keepThrottle;
-    }
-
-    public void SetMatchNudge(bool matchNudge)
-    {
-        MatchNudge = matchNudge;
-    }
-
-    public void SetUseAfterburner(bool useAfterburner)
-    {
-        UseAfterburner = useAfterburner;
-    }
-
-    public void SetCatchUpDistance(float distance)
-    {
-        CatchUpDistance = distance;
     }
 
     public void SetThrustAngle(float angle)

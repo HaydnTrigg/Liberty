@@ -91,7 +91,7 @@ internal static class Targa
             }
         }
 
-        int stride = width * SurfaceFormats.Layout(SurfaceFormats.FromPixelFormat(format)).Bytes;
+        int stride = width * format.Layout().Bytes;
         byte[] pixels = new byte[Math.Max(0, height * stride)];
         int start = HeaderSize + header.IdLength + (indexed ? header.ColorCount * 3 : 0);
         int rowBytes = indexed ? width : stride;

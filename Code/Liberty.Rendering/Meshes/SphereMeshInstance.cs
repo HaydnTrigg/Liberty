@@ -2,13 +2,13 @@ using System;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
 
-public sealed class SphereMeshInstance : IMaterialHookUp
+public sealed class SphereMeshInstance
 {
     private const int CubeFaces = 6;
 
@@ -29,8 +29,8 @@ public sealed class SphereMeshInstance : IMaterialHookUp
     private static readonly Transform[] s_faceRotations = MakeFaceRotations();
 
     private readonly SphereMeshArchetype _archetype;
-    private readonly nint _instance;
-    private readonly IMaterial?[] _materials;
+    private readonly EngineInstance _instance;
+    private readonly MaterialBase?[] _materials;
     private readonly bool _hasAtmosphere;
     private readonly float _radius;
     private readonly SphereMeshPatch _patch = new();
@@ -39,12 +39,12 @@ public sealed class SphereMeshInstance : IMaterialHookUp
     private int _currentLevel = -1;
     private bool _dirty;
 
-    internal SphereMeshInstance(SphereMeshArchetype archetype, nint instance)
+    internal SphereMeshInstance(SphereMeshArchetype archetype, EngineInstance instance)
     {
         _archetype = archetype;
         _instance = instance;
         _radius = archetype.Data.Radius;
-        _materials = (IMaterial?[])archetype.Materials.Clone();
+        _materials = (MaterialBase?[])archetype.Materials.Clone();
         _hasAtmosphere = _materials.Length > CubeFaces;
     }
 
@@ -56,26 +56,20 @@ public sealed class SphereMeshInstance : IMaterialHookUp
         _dirty = true;
     }
 
-    public bool HookUp()
+    internal void HookUp()
     {
         _archetype.HookUp();
         Array.Copy(_archetype.Materials, _materials, Math.Min(_materials.Length, _archetype.Materials.Length));
-        return true;
     }
 
-    void IMaterialHookUp.HookUp()
-    {
-        HookUp();
-    }
-
-    internal bool Render(RenderPipeline pipeline, IEngineServices engine, IRenderCamera camera, IMaterial? material)
+    internal void Render(RenderPipeline pipeline, IRenderCamera camera, MaterialBase? material)
     {
         if (_materials.Length == 0)
         {
-            return false;
+            return;
         }
         Transform worldToView = camera.InverseTransform;
-        Transform objectToWorld = engine.GetTransform(_instance);
+        Transform objectToWorld = _instance.Transform;
         float planetRadius = _archetype.Data.Radius;
         float atmosphereRadius = _archetype.Data.AtmosphereScale * _archetype.Data.Radius;
 
@@ -98,8 +92,8 @@ public sealed class SphereMeshInstance : IMaterialHookUp
             }
         }
 
-        Span<Vector> corners = new Vector[8];
-        Span<bool> visible = new bool[8];
+        Span<Vector> corners = stackalloc Vector[8];
+        Span<bool> visible = stackalloc bool[8];
         if (nearestFace >= 0)
         {
             foreach (int corner in s_faceCorners[nearestFace])
@@ -112,20 +106,18 @@ public sealed class SphereMeshInstance : IMaterialHookUp
         float allowedSurfaceError = distance * _pixelError / (camera.ZNear * camera.HorizontalProjectionConstant);
         UpdateTessellation(allowedSurfaceError);
         VertexBufferDescription vertices = _patch.Vertices;
-        pipeline.AcquireVertices(vertices, 0, vertices.VertexCount, out VertexAcquire acquired);
         MaterialContext context = new()
         {
             Instance = _instance,
             WorldToView = worldToView,
             Vertices = vertices,
             Indices = _patch.Indices,
-            VertexBuffer = new MaterialVertexBuffer(acquired.VertexBuffer, acquired.Offset),
         };
 
         int side = 0;
         for (int face = 0; face < CubeFaces; face++)
         {
-            IMaterial? drawn = _materials[side];
+            MaterialBase? drawn = _materials[side];
             context.Material = null;
             if (material != null)
             {
@@ -135,14 +127,7 @@ public sealed class SphereMeshInstance : IMaterialHookUp
             if (IsVisible(face, nearestFace, visible))
             {
                 Transform faceToWorld = objectToWorld * s_faceRotations[face];
-                if (MaterialStates.ViewSpaceLights(pipeline))
-                {
-                    pipeline.SetModelView(worldToView * faceToWorld);
-                }
-                else
-                {
-                    pipeline.SetWorld(faceToWorld);
-                }
+                pipeline.SetObjectTransform(worldToView, faceToWorld, false);
                 context.ObjectToWorld = faceToWorld;
                 Draw(drawn, context);
             }
@@ -151,13 +136,13 @@ public sealed class SphereMeshInstance : IMaterialHookUp
 
         if (_hasAtmosphere && material == null)
         {
-            IMaterial? atmosphere = _materials[side];
+            MaterialBase? atmosphere = _materials[side];
             context.Material = null;
             if (nearestFace >= 0)
             {
                 MarkVisible(nearestFace, corners, toCamera, Horizon(inverseDistance, atmosphereRadius), visible);
             }
-            context.ComponentContext = engine;
+            context.ComponentContext = _instance;
             for (int face = 0; face < CubeFaces; face++)
             {
                 if (IsVisible(face, nearestFace, visible))
@@ -167,18 +152,15 @@ public sealed class SphereMeshInstance : IMaterialHookUp
                 }
             }
         }
-        return true;
     }
 
-    private void Draw(IMaterial? drawn, MaterialContext context)
+    private void Draw(MaterialBase? drawn, MaterialContext context)
     {
         if (drawn == null)
         {
             return;
         }
-        drawn.Apply(context);
-        drawn.Render(context, PrimitiveType.TriangleList, 0, _patch.Vertices.VertexCount, 0, _patch.Indices.Length, default);
-        drawn.Unapply(context);
+        drawn.Submit(context, PrimitiveType.TriangleList, 0, _patch.Vertices.VertexCount, 0, _patch.Indices.Length, default);
     }
 
     private void UpdateTessellation(float error)

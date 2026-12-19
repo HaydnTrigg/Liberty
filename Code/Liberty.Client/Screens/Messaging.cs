@@ -6,15 +6,9 @@ namespace Liberty.Client.Screens;
 
 public static class Messaging
 {
-    public static void Say(uint line)
-    {
-        Enqueue(line);
-    }
+    public static void Say(uint line) => Enqueue(line);
 
-    public static void SayByName(string? line)
-    {
-        Enqueue(NicknameId.Create(line));
-    }
+    public static void SayByName(string? line) => Enqueue(NicknameId.Create(line));
 
     public static void Initialize()
     {
@@ -47,7 +41,7 @@ public static class Messaging
         int count = messages.Count;
         if (count >= MessageQueueLimit)
         {
-            GameLog.Warning("NN Message inbox overflow!");
+            Log.Warning("NN Message inbox overflow!");
             return;
         }
 
@@ -70,18 +64,9 @@ public static class Messaging
 
     public class Message
     {
-        public Message(uint line)
-        {
-            this.Line = line;
-            SoundSource = null;
-        }
+        public Message(uint line) => this.Line = line;
 
-        protected virtual void Destruct()
-        {
-            Stop();
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => Stop();
 
         public void Stop()
         {
@@ -104,22 +89,15 @@ public static class Messaging
             {
                 CurrentSystem.PreloadVoiceLine(s_voiceId, Line);
             }
-            ArchetypeClient.SoundArchetype? sound = s_voice.FindLine(Line);
-            if (sound != null)
+            if (s_voice.FindLine(Line) is { } sound)
             {
                 PlayOptions soundParameters = new();
                 Sound.PlayOnce(sound, soundParameters, ref SoundSource);
-                if (SoundSource != null)
-                {
-                    SoundSource.Type = SoundClass.DuckedVoice;
-                }
+                SoundSource?.Type = SoundClass.DuckedVoice;
             }
         }
 
-        public bool Playing()
-        {
-            return SoundSource != null && !SoundSource.IsFinished();
-        }
+        public bool Playing() => SoundSource != null && !SoundSource.IsFinished();
 
         public uint Line;
         public Sound.Source? SoundSource;

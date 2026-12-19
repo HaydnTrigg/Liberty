@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Ai;
 using static System.FormattableString;
 
@@ -35,15 +36,10 @@ public class ExplosionAction : ObjectAction
     private float _elapsed;
     private float _lastElapsed;
 
-    public static ObjectAction Create(Archetype.Explosion explosion, ClientGameObject @object, in Vector position)
-    {
-        return new ExplosionAction(explosion, @object, position);
-    }
+    public static ObjectAction Create(Archetype.Explosion explosion, ClientGameObject @object, in Vector position) =>
+        new ExplosionAction(explosion, @object, position);
 
-    internal static int RandomBelow(int count)
-    {
-        return GameRandom.Next(count);
-    }
+    internal static int RandomBelow(int count) => GameRandom.Next(count);
 
     internal static DebrisType? PickDebrisType(IEnumerable<Archetype.Explosion.Debris> types)
     {
@@ -65,10 +61,9 @@ public class ExplosionAction : ObjectAction
             return DebrisType.GetDefault();
         }
 
-        DebrisType? debrisType = DebrisType.Find(picked.Type.Id);
-        if (debrisType == null)
+        if (DebrisType.Find(picked.Type.Id) is not { } debrisType)
         {
-            GameLog.Warning($"Exploding: Couldn't find debris_type[{picked.Type.GetString()}]. using default.");
+            Log.Warning($"Exploding: Couldn't find debris_type[{picked.Type.GetString()}]. using default.");
             return DebrisType.GetDefault();
         }
         return debrisType;
@@ -192,7 +187,7 @@ public class ExplosionAction : ObjectAction
     private void BreakUp()
     {
         List<GameObject> parts = [];
-        DetachParts(_object.GetIndex(), (uint)_explosion.ChildPieceCount, parts);
+        DetachParts(_object.GetInstance(), (uint)_explosion.ChildPieceCount, parts);
 
         foreach (GameObject part in parts)
         {
@@ -202,8 +197,7 @@ public class ExplosionAction : ObjectAction
                 continue;
             }
 
-            DebrisType? type = PickDebrisType(_explosion.DebrisTypes);
-            if (type == null)
+            if (PickDebrisType(_explosion.DebrisTypes) is not { } type)
             {
                 continue;
             }
@@ -234,21 +228,25 @@ public class ExplosionAction : ObjectAction
         }
     }
 
-    private void DetachParts(int index, uint maxParts, List<GameObject> parts)
+    private void DetachParts(EngineInstance? index, uint maxParts, List<GameObject> parts)
     {
-        int child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
-        if (child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (index == null)
         {
-            while (child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+            return;
+        }
+
+        EngineInstance? child = index.FirstChild;
+        if (child != null)
+        {
+            while (child != null)
             {
                 DetachParts(child, maxParts, parts);
-                child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
+                child = index.FirstChild;
             }
             return;
         }
 
-        int parent = EngineHost.Engine.GetInstanceParent(index);
-        if (parent == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (index.Parent is not { } parent)
         {
             return;
         }
@@ -256,19 +254,19 @@ public class ExplosionAction : ObjectAction
         GameObject part = Hierarchy.RequireObject(index);
         GameObject parentObject = Hierarchy.RequireObject(parent);
 
-        EngineHost.Engine.DestroyJoint(parent, index);
+        index?.Detach();
         if (part == parentObject)
         {
             if ((uint)parts.Count < maxParts)
             {
                 part = GameObject.Alloc(GameObject.Class.Object);
-                EngineHost.Engine.SetInstanceHandler(index, part);
+                index?.Handler = part;
                 part.Open(parentObject.GetArchetype());
                 parts.Add(part);
             }
             else
             {
-                EngineHost.Engine.DestroyInstance(index);
+                index?.Destroy();
             }
         }
         else if ((uint)parts.Count < maxParts)
@@ -303,7 +301,7 @@ public class ExplosionAction : ObjectAction
         int count = _explosion.InnardsDebrisObjects.Count;
         if (count <= 0)
         {
-            GameLog.Error(
+            Log.Error(
                 Invariant($"[Explosion] {_explosion.Id.GetString()} has innards_debris_num = {(double)_explosion.InnardsDebrisCount:G6}, but has no 'innards_debris_object =' entries"));
             return;
         }
@@ -322,7 +320,7 @@ public class ExplosionAction : ObjectAction
 
             GameObject debris = Debris.Create(archetype, type, position).RequireCommonObject<GameObject>();
             PhysicsSystem.SetCollisionGroup(debris, PhysicsSystem.GetCollisionGroup(_object.RequireCommonObject<GameObject>()));
-            MaterialHookups.HookUpInstance(debris.Index);
+            MaterialHookups.HookUpInstance(debris.Instance);
 
             Vector velocity = offset;
             velocity.Resize((float)(SpaceRandom.NextFraction() * (_explosion.DebrisImpulse * 2.0f)));

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Liberty.Engine.Thorn;
 
 namespace Liberty.Game.Common;
 
@@ -22,10 +23,10 @@ public static class CommonCensus
         WriteWeaponModifiersAndConstants(census);
     }
 
-    internal static IEnumerable<uint> D3dLightWords(global::Liberty.Engine.Thorn.D3DLight light)
+    internal static IEnumerable<uint> D3dLightWords(D3DLight light)
     {
         yield return (uint)light.Type;
-        foreach (global::Liberty.Engine.Thorn.D3DColorValue color in new[] { light.Diffuse, light.Specular, light.Ambient })
+        foreach (D3DColorValue color in new[] { light.Diffuse, light.Specular, light.Ambient })
         {
             yield return BitConverter.SingleToUInt32Bits(color.R);
             yield return BitConverter.SingleToUInt32Bits(color.G);
@@ -514,7 +515,7 @@ public static class CommonCensus
 
     internal class ForEachArchetypeEnumerator : Archetype.IArchetypeEnumerator
     {
-        public ForEachArchetypeEnumerator(global::System.Action<Archetype.Root> function)
+        public ForEachArchetypeEnumerator(Action<Archetype.Root> function)
         {
             this.Function = function;
         }
@@ -525,10 +526,10 @@ public static class CommonCensus
             return true;
         }
 
-        public global::System.Action<Archetype.Root> Function;
+        public Action<Archetype.Root> Function;
     }
 
-    internal static void ForEachArchetype(global::System.Action<Archetype.IArchetypeEnumerator> enumerate, global::System.Action<Archetype.Root> function)
+    internal static void ForEachArchetype(Action<Archetype.IArchetypeEnumerator> enumerate, Action<Archetype.Root> function)
     {
         CommonCensus.ForEachArchetypeEnumerator enumerator = new(function);
         enumerate(enumerator);
@@ -537,7 +538,7 @@ public static class CommonCensus
     internal struct ArchetypeKind
     {
         public string? Name;
-        public global::System.Action<Archetype.IArchetypeEnumerator> Enumerate;
+        public Action<Archetype.IArchetypeEnumerator> Enumerate;
     }
 
     internal static void WriteArchetypes(CensusWriter census)
@@ -691,7 +692,7 @@ public static class CommonCensus
     }
 
     internal static void WriteGoodMap<TKey>(CensusWriter census, string key, SortedDictionary<TKey, GoodInfo> goods)
-        where TKey : struct, global::System.IFormattable
+        where TKey : struct, IFormattable
     {
         using CensusScope scope = new(census, key);
         census.Integer("count", goods.Count);

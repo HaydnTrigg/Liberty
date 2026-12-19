@@ -13,15 +13,6 @@ public abstract class RandomEncounterParameters
 {
     public class ShipGroup
     {
-        public ShipGroup()
-        {
-            Formation = null;
-            Weight = 0.0f;
-            MinShips = 0;
-            MaxShips = 0;
-            ShipCount = 0;
-        }
-
         public Formation? Formation;
 
         public IdString Name = new();
@@ -99,21 +90,10 @@ public abstract class RandomEncounterParameters
 
     public RandomEncounterParameters()
     {
-        System = null;
-        Controller = 0;
-        Player = null;
         Faction = ReputationGroupId.None;
-        ShipsCreated = 0;
-        Encounters = 0;
-        MinEncounters = 0;
-        MaxEncounters = 0;
-        Target = ObjectId.None;
-        TargetShip = ObjectId.None;
-        LaunchObject = ObjectId.None;
         SpawnAngle = MathConstants.Pi / 2.0f;
         SpawnDistance = 2500.0f;
         EmptyRadius = 7;
-        ShipCounter = 0;
     }
 
     public void CreateShips(in Transform spawn, int count, DirectiveList directives, List<(VectorSet<uint> Value, float Weight)>? classes, List<string>? names, ShipAi.DirectivePriority priority, ObjectId launchObject)

@@ -1,55 +1,25 @@
 using System;
-using System.Numerics;
 
 namespace Liberty.Audio;
 
-internal sealed class SoundInstance : IDisposable
+internal sealed class SoundInstance(AudioSource source, SoundArchetype archetype, Voice voice) : IDisposable
 {
-    public SoundInstance(nuint id, SoundArchetype archetype, int archetypeIndex, Voice voice)
-    {
-        Id = id;
-        Archetype = archetype;
-        SourceArchetype = archetypeIndex;
-        Voice = voice;
-        Is3D = archetype.Is3D;
-        HasFrequencyControl = archetype.HasFrequencyControl;
-    }
+    public AudioSource Source { get; } = source;
 
-    public nuint Id { get; }
+    public int SourceIndex;
 
-    public SoundArchetype Archetype { get; }
+    public SoundArchetype Archetype { get; } = archetype;
 
-    public int SourceArchetype { get; set; }
+    public Voice Voice { get; } = voice;
 
-    public Voice Voice { get; }
-
-    public bool Playing { get; set; }
-
-    public bool HasFrequencyControl { get; }
-
-    public float CachedDistanceSquared;
-    public float CachedMax;
-    public float CachedMaxSquared;
-    public float CachedMin;
-    public float CachedMinSquared;
-    public Vector3 CachedPosition;
-    public Vector3 CachedSoundPan;
-
-    public bool Is3D;
+    public bool Playing;
 
     public uint StartTime;
 
     public float FrequencyRatio = 1.0f;
-    public int Volume;
-    public int Pan;
-    public bool HeadRelative;
-    public uint ConeInsideAngle = Positional.FullConeAngle;
-    public uint ConeOutsideAngle = Positional.FullConeAngle;
-    public Vector3 ConeOrientation = Vector3.UnitZ;
-    public int ConeOutsideVolume;
-    public Vector3 Velocity;
+    public float Pan;
 
-    public float ReverbMix = -1.0f;
+    public SoundEmitter Emitter = new() { MuteAtMaxDistance = archetype.MutesAtMaxDistance };
 
     public void Dispose() => Voice.Dispose();
 }

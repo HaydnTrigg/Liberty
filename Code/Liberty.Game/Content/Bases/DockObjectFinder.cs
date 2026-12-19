@@ -7,7 +7,6 @@ public class DockObjectFinder : StarSystems.SystemObjectEnumerator
     public DockObjectFinder(BaseId @base, ref Vector position)
     {
         this.Base = @base;
-        DockObject = ObjectId.None;
         this.Position = position;
     }
 

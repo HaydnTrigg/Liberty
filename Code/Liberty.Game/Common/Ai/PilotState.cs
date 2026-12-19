@@ -64,7 +64,6 @@ public class PilotState : SystemManager
         {
             OwnShip.Set(ship, ship);
         }
-        Surroundings.Invalidate();
         Targets.Update(deltaTime);
         Weapons.Update(deltaTime);
         Countermeasures.Update(deltaTime);

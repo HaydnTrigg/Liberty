@@ -32,10 +32,7 @@ public class FactionProperties : ICommReferrable
 
     public FactionProperties()
     {
-        JumpPreference = ConnectionType.Any;
-        Legality = FactionLegality.Unknown;
         Singular = true;
-        McCostume = 0;
     }
 
     public void GetFormation(uint id, ref uint formation)

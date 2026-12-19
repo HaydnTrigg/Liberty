@@ -7,11 +7,7 @@ namespace Liberty.Client.Interface;
 
 public class PageAccountSelect : UIPage.MasterWindow
 {
-    public PageAccountSelect() : base(null)
-    {
-        Description = Loader.GetPage();
-        NextState = IntroState.None;
-    }
+    public PageAccountSelect() : base(null) => Description = Loader.Page;
 
     public override void OnClose()
     {
@@ -41,17 +37,17 @@ public class PageAccountSelect : UIPage.MasterWindow
 
         Controls.AccountId.SetUseStyle(true);
         Controls.AccountId.SetIme(false);
-        Controls.AccountId.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
-        Controls.AccountId.GetPrefix().Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
-        Controls.AccountId.GetPrefix().Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
+        Controls.AccountId.Style.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
+        Controls.AccountId.Prefix.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
+        Controls.AccountId.Prefix.Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
         Controls.AccountId.SetMaxLength(MaxAccountIdLength);
-        Controls.AccountId.SetOutline(true);
+        Controls.AccountId.Outline = true;
         Controls.AccountId.SetOutlineColor(InterfaceColors.LightBlueAlpha);
         Controls.AccountId.SetVerticalAlign(RichTextAlignment.Center);
         Controls.AccountId.AddFilterCharacters(AccountKeyCharacters, AccountKeyCharacters.Length + 1);
-        Controls.AccountId.SetReplacement('-');
-        Controls.AccountId.SetCaseMode(EditCase.Upper);
-        Controls.AccountId.SetWhitelist(true);
+        Controls.AccountId.Replacement = '-';
+        Controls.AccountId.CaseMode = EditCase.Upper;
+        Controls.AccountId.Whitelist = true;
 
         Controls.Explain.Clear();
         Controls.Explain.Append(new RdlReferenceNode(ExplainText));
@@ -68,8 +64,8 @@ public class PageAccountSelect : UIPage.MasterWindow
         Time = -1.5;
         Closing = false;
         Choice = PageChoice.None;
-        Controls.Back.SetFrozen(true);
-        Controls.SelectServer.SetFrozen(true);
+        Controls.Back.Frozen = true;
+        Controls.SelectServer.Frozen = true;
         Controls.AccountId.Hide();
         Controls.Explain.Hide();
         AccountBoxPosition = Controls.AccountBox.Transform.Translation;
@@ -103,8 +99,8 @@ public class PageAccountSelect : UIPage.MasterWindow
                 Controls.AccountBox.MoveTo(AccountBoxPosition);
                 Controls.Explain.Show();
                 Controls.AccountId.Show();
-                Controls.Back.SetFrozen(false);
-                Controls.SelectServer.SetFrozen(false);
+                Controls.Back.Frozen = false;
+                Controls.SelectServer.Frozen = false;
                 SetTips(true);
                 Time = 2.0;
             }
@@ -145,8 +141,8 @@ public class PageAccountSelect : UIPage.MasterWindow
         Time = 0.0;
         Controls.Back.Enabled = false;
         Controls.SelectServer.Enabled = false;
-        Controls.Back.SetFrozen(true);
-        Controls.SelectServer.SetFrozen(true);
+        Controls.Back.Frozen = true;
+        Controls.SelectServer.Frozen = true;
         Controls.AccountId.Hide();
         Controls.Explain.Hide();
         InterfaceSound.Play(InterfaceSoundId.MotionSwish);
@@ -208,9 +204,9 @@ public class PageAccountSelect : UIPage.MasterWindow
 
     public void SetTips(bool value)
     {
-        Controls.AccountId.SetHasTip(value);
-        Controls.SelectServer.SetHasTip(value);
-        Controls.Back.SetHasTip(value);
+        Controls.AccountId.HasTip = value;
+        Controls.SelectServer.HasTip = value;
+        Controls.Back.HasTip = value;
     }
 
     public override bool Handle(UserCommand @event)
@@ -224,7 +220,7 @@ public class PageAccountSelect : UIPage.MasterWindow
         return true;
     }
 
-    public UIPage.PageLoader Loader = new();
+    public readonly UIPage.PageLoader Loader = new();
 
     public IntroState NextState;
 
@@ -253,13 +249,13 @@ public class PageAccountSelect : UIPage.MasterWindow
         public readonly Window3D AccountBox = page.RequireWindow<Window3D>("AccountBoxShort");
     }
 
-    public RenderDisplayList ExplainText = new();
+    public readonly RenderDisplayList ExplainText = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         ExplainText.Delete();
         Loader.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     private const StringId IdsAccountIdTip = (StringId)2762;

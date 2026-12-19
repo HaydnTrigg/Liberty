@@ -1,71 +1,60 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Game.Common;
 
 public static class Hierarchy
 {
-    public static int GetDepth(int ancestor, int instance)
+    public static int GetDepth(EngineInstance? ancestor, EngineInstance? instance)
     {
         int depth = 0;
-        while (instance != -1)
+        while (instance != null)
         {
             if (instance == ancestor)
             {
                 return depth;
             }
             depth++;
-            instance = EngineHost.Engine.GetInstanceParent(instance);
+            instance = instance.Parent;
         }
         return -1;
     }
 
     public static GameObject? GetRoot(GameObject @object)
     {
-        int instance = @object.GetIndex();
-        if (instance == -1)
+        EngineInstance? instance = @object.Instance;
+        if (instance == null)
         {
             return @object;
         }
-        return (GameObject?)EngineHost.Engine.GetUserObject(GetRoot(instance));
+        return instance.Root.Owner;
     }
 
-    public static GameObject RequireObject(int instance)
+    public static GameObject RequireObject(EngineInstance? instance)
     {
-        return (GameObject?)EngineHost.Engine.GetUserObject(instance) ?? throw new InvalidOperationException("The engine instance has no game object.");
+        return instance?.Owner ?? throw new InvalidOperationException("The engine instance has no game object.");
     }
 
-    public static global::Liberty.Engine.Scene.JointInfo RequireJoint(int instance)
+    public static JointInfo RequireJoint(EngineInstance? instance)
     {
-        return EngineHost.Engine.GetJointInfo(instance) ?? throw new InvalidOperationException("The engine instance has no joint.");
+        return instance?.JointInfo ?? throw new InvalidOperationException("The engine instance has no joint.");
     }
 
-    public static int GetRoot(int instance)
-    {
-        for (;;)
-        {
-            int parent = EngineHost.Engine.GetInstanceParent(instance);
-            if (parent == -1)
-            {
-                return instance;
-            }
-            instance = parent;
-        }
-    }
-
-    public static bool IsDescendant(int ancestor, int instance)
+    public static bool IsDescendant(EngineInstance? ancestor, EngineInstance? instance)
     {
         return Hierarchy.GetDepth(ancestor, instance) != -1;
     }
 
-    public static int FindChild(int parent, string? name)
+    public static EngineInstance? FindChild(EngineInstance? parent, string? name)
     {
-        int found = -1;
-        for (int child = EngineHost.Engine.GetInstanceChildNext(parent, -1, recurse: false);
-            child != -1 && found == -1;
-            child = EngineHost.Engine.GetInstanceChildNext(parent, child, recurse: false))
+        if (parent == null)
         {
-            string? partName = EngineHost.Engine.GetInstancePartName(child).Name;
+            return null;
+        }
+        foreach (EngineInstance child in parent.Children)
+        {
+            string? partName = child.PartName.Name;
             if (partName == null)
             {
                 partName = "";
@@ -74,18 +63,22 @@ public static class Hierarchy
             {
                 return child;
             }
-            found = FindChild(child, name);
+            EngineInstance? found = FindChild(child, name);
+            if (found != null)
+            {
+                return found;
+            }
         }
-        return found;
+        return null;
     }
 
-    public static bool FindHardpoint(int instance, string? name, ref int found)
+    public static bool FindHardpoint(EngineInstance? instance, string? name, ref EngineInstance? found)
     {
-        global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
+        HardpointInfo hardpoint = default;
         return FindHardpointBelow(instance, name, ref found, ref hardpoint);
     }
 
-    public static bool FindHardpointInParentSpace(int instance, string? name, ref int found, ref global::Liberty.Engine.Scene.HardpointInfo hardpoint)
+    public static bool FindHardpointInParentSpace(EngineInstance? instance, string? name, ref EngineInstance? found, ref HardpointInfo hardpoint)
     {
         if (!FindHardpointBelow(instance, name, ref found, ref hardpoint))
         {
@@ -99,38 +92,32 @@ public static class Hierarchy
         return true;
     }
 
-    public static bool FindHardpointInObjectSpace(int instance, string? name, ref int found, ref global::Liberty.Engine.Scene.HardpointInfo hardpoint)
+    public static bool FindHardpointInObjectSpace(EngineInstance? instance, string? name, ref EngineInstance? found, ref HardpointInfo hardpoint)
     {
         return FindHardpointBelow(instance, name, ref found, ref hardpoint);
     }
 
-    public static void HardpointToWorld(int instance, ref global::Liberty.Engine.Scene.HardpointInfo hardpoint)
+    public static void HardpointToWorld(EngineInstance? instance, ref HardpointInfo hardpoint)
     {
-        Transform world = EngineHost.Engine.GetTransform(instance) * new Transform(hardpoint.Orientation, hardpoint.Point);
+        Transform world = (instance?.Transform ?? Transform.Identity) * new Transform(hardpoint.Orientation, hardpoint.Point);
         hardpoint.Point = world.Translation;
         hardpoint.Orientation = world.Orientation;
     }
 
-    public static void HardpointToObject(int instance, ref global::Liberty.Engine.Scene.HardpointInfo hardpoint)
+    public static void HardpointToObject(EngineInstance? instance, ref HardpointInfo hardpoint)
     {
-        Transform local = EngineHost.Engine.GetTransform(instance).Inverse() * new Transform(hardpoint.Orientation, hardpoint.Point);
+        Transform local = (instance?.Transform ?? Transform.Identity).Inverse() * new Transform(hardpoint.Orientation, hardpoint.Point);
         hardpoint.Point = local.Translation;
         hardpoint.Orientation = local.Orientation;
     }
 
-    public static bool ArchetypeHardpointPosition(int archetype, string? name, ref Vector position, ref Matrix3 orientation)
+    public static bool ArchetypeHardpointPosition(EngineArchetype? archetype, string? name, ref Vector position, ref Matrix3 orientation)
     {
-        if (EngineHost.Engine.IsArchetypeCompound(archetype))
+        if (archetype is { IsCompound: true })
         {
-            List<int> parts = [];
-            EngineHost.Engine.EnumerateArchetypeParts(archetype, (_, child) =>
+            foreach (ArchetypePart part in archetype.Parts)
             {
-                parts.Add(child);
-                return true;
-            });
-            foreach (int part in parts)
-            {
-                if (ArchetypeHardpointPosition(part, name, ref position, ref orientation))
+                if (ArchetypeHardpointPosition(part.Archetype, name, ref position, ref orientation))
                 {
                     return true;
                 }
@@ -138,8 +125,8 @@ public static class Hierarchy
             return false;
         }
 
-        global::Liberty.Engine.Scene.HardpointInfo hardpoint;
-        if (!EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.FromName(name), out hardpoint))
+        HardpointInfo hardpoint;
+        if (archetype == null || !archetype.TryGetHardpoint(PartName.FromName(name), out hardpoint))
         {
             return false;
         }
@@ -148,56 +135,48 @@ public static class Hierarchy
         return true;
     }
 
-    public static bool ArchetypeHardpointPosition(int archetype, string? name, ref Vector position)
+    public static bool ArchetypeHardpointPosition(EngineArchetype? archetype, string? name, ref Vector position)
     {
         Matrix3 orientation = default;
         return Hierarchy.ArchetypeHardpointPosition(archetype, name, ref position, ref orientation);
     }
 
-    public static bool HardpointPosition(int instance, string? name, ref Vector position, ref Matrix3 orientation)
+    public static bool HardpointPosition(EngineInstance? instance, string? name, ref Vector position, ref Matrix3 orientation)
     {
-        int found = 0;
-        global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
-        if (!FindHardpointBelow(instance, name, ref found, ref hardpoint))
+        EngineInstance? found = null;
+        HardpointInfo hardpoint = default;
+        if (!FindHardpointBelow(instance, name, ref found, ref hardpoint) || found == null)
         {
             return false;
         }
 
-        Vector foundPosition = EngineHost.Engine.GetPosition(found);
-        Matrix3 foundOrientation = EngineHost.Engine.GetOrientation(found);
+        Vector foundPosition = found.Position;
+        Matrix3 foundOrientation = found.Orientation;
         position = foundOrientation * hardpoint.Point + foundPosition;
         orientation = foundOrientation * hardpoint.Orientation;
         return true;
     }
 
-    public static bool HardpointPosition(int instance, string? name, ref Vector position)
+    public static bool HardpointPosition(EngineInstance? instance, string? name, ref Vector position)
     {
         Matrix3 orientation = default;
         return Hierarchy.HardpointPosition(instance, name, ref position, ref orientation);
     }
 
-    internal static bool FindHardpointBelow(int instance, string? name, ref int found, ref global::Liberty.Engine.Scene.HardpointInfo hardpoint)
+    internal static bool FindHardpointBelow(EngineInstance? instance, string? name, ref EngineInstance? found, ref HardpointInfo hardpoint)
     {
-        int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
-        if (archetype == -1)
+        if (instance == null)
         {
             return false;
         }
-        global::Liberty.Engine.Scene.HardpointInfo retrieved;
-        bool result = EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.FromName(name), out retrieved);
-        if (result)
+        if (instance.Archetype.TryGetHardpoint(PartName.FromName(name), out HardpointInfo retrieved))
         {
             hardpoint = retrieved;
-        }
-        EngineHost.Engine.ReleaseArchetype(archetype);
-        if (result)
-        {
             found = instance;
             return true;
         }
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1, recurse: false);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        foreach (EngineInstance child in instance.Children)
         {
             if (FindHardpointBelow(child, name, ref found, ref hardpoint))
             {

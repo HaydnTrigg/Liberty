@@ -4,6 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
+using Liberty.Physics.World;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
@@ -23,23 +25,21 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void ClipVelocity(ref FloatPoint velocity, ref FloatPoint angularVelocity)
 	{
-		AnomalyLimits limits = this.Environment.GetAnomalyLimits();
+		AnomalyManager anomalyManager = Environment.AnomalyManager;
 		float squareRotationSpeed = angularVelocity.SquaredLength();
-		float maxRotationSpeed = limits.GetMaxAngularVelocityPerPsi() * this.Environment.GetInverseDeltaPsiTime();
+		float maxRotationSpeed = anomalyManager.MaxAngularVelocityPerPsi * Environment.InverseDeltaPsiTime;
 		float squaredMaxRotationSpeed = maxRotationSpeed * maxRotationSpeed;
 		if (squareRotationSpeed > squaredMaxRotationSpeed)
 		{
-			AnomalyManager anomalyManager = this.Environment.GetAnomalyManager();
-			anomalyManager.MaxAngularVelocityExceeded(limits, this, ref angularVelocity);
+			anomalyManager.MaxAngularVelocityExceeded(this, ref angularVelocity);
 		}
 
-		float maxSpeed = limits.GetMaxVelocity();
+		float maxSpeed = anomalyManager.MaxVelocity;
 		float squaredMaxSpeed = maxSpeed * maxSpeed;
 		float squareSpeed = velocity.SquaredLength();
 		if (squareSpeed > squaredMaxSpeed)
 		{
-			AnomalyManager anomalyManager = this.Environment.GetAnomalyManager();
-			anomalyManager.MaxVelocityExceeded(limits, ref velocity);
+			anomalyManager.MaxVelocityExceeded(ref velocity);
 		}
 	}
 
@@ -48,7 +48,7 @@ internal class Core : CoreFast, ISerialNumbered
 	public int SerialNumber;
 	int ISerialNumbered.SerialNumber => SerialNumber;
 
-	public VectorList<IController> ControllersOfCore = new VectorList<IController>();
+	public List<IController> ControllersOfCore = new List<IController>();
 	public PhysicsEnvironment Environment;
 
 	public SimulationUnit SimulationUnitOfCore;
@@ -63,43 +63,30 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public int MinDistanceEventTimestamp;
 
-	public bool FastPilingAllowed() { return FastPilingAllowedFlag; }
+	public void CalculateNextPsiMatrix(List<Core> coresNeedingNextPsiMatrix) => coresNeedingNextPsiMatrix.Add(this);
 
-	public void CalculateNextPsiMatrix(VectorList<Core> coresNeedingNextPsiMatrix)
-	{
-		coresNeedingNextPsiMatrix.Add(this);
-	}
-
-	public void EnsureCoreInSimulationDelayed() { Environment.AddReviveCore(this); }
-
-	public PhysicsEnvironment GetEnvironment() { return this.Environment; }
-
-	public ref readonly TransformMatrix GetWorldFromCorePsi() { return ref WorldFromCoreLastPsi; }
-	public ref readonly FloatPoint GetPositionPsi() { return ref WorldFromCoreLastPsi.GetPosition(); }
+	public void EnsureCoreInSimulationDelayed() => Environment.AddReviveCore(this);
 
 	public bool ReviveSimulationCore()
 	{
 		Core core = this;
 
-		for (int objectIndex = core.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (int objectIndex = core.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = core.Objects.ElementAt(objectIndex);
-			realObject.SetMovementState(MovementType.Moving);
+			RealObject realObject = core.Objects[objectIndex];
+			realObject.Flags.ObjectMovementState = MovementType.Moving;
 		}
 
 		core.InitializeCoreForSimulation();
-		SimulationEvent simulationEvent = new SimulationEvent(Environment, Environment.GetNextPsiTime() - Environment.GetCurrentTime());
+		SimulationEvent simulationEvent = new SimulationEvent(Environment, Environment.TimeOfNextPsi - Environment.CurrentTime);
 		core.CalculateNextPsiMatrixZeroSpeed(simulationEvent);
 
 		bool frictionSystemWasGrown = core.GrowFrictionSystem();
 
-		for (int objectIndex = core.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (int objectIndex = core.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = core.Objects.ElementAt(objectIndex);
-			{
-				ObjectEvent eventRevived = new ObjectEvent { RealObject = realObject };
-				core.Environment.FireEventObjectRevived(eventRevived);
-			}
+			RealObject realObject = core.Objects[objectIndex];
+			core.Environment.World.ObjectChanged(realObject, PhysicsObjectEvent.Revived);
 		}
 
 		return frictionSystemWasGrown;
@@ -107,14 +94,10 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void FireEventObjectFrozen()
 	{
-		for (int objectIndex = this.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (int objectIndex = this.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = this.Objects.ElementAt(objectIndex);
-
-			{
-				ObjectEvent eventFrozen = new ObjectEvent { RealObject = realObject };
-				this.Environment.FireEventObjectFrozen(eventFrozen);
-			}
+			RealObject realObject = this.Objects[objectIndex];
+			this.Environment.World.ObjectChanged(realObject, PhysicsObjectEvent.Frozen);
 		}
 	}
 
@@ -149,8 +132,8 @@ internal class Core : CoreFast, ISerialNumbered
 	public void GetSurfaceSpeedWorld(in FloatPoint positionWorld, ref FloatPoint speedWorldOut)
 	{
 		FloatPoint angularVelocityWorld = default;
-		GetWorldFromCorePsi().TransformVector(in this.RotationSpeed, ref angularVelocityWorld);
-		FloatPoint relativePosition = default; relativePosition.Subtract(in positionWorld, in GetPositionPsi());
+		WorldFromCoreLastPsi.TransformVector(in this.RotationSpeed, ref angularVelocityWorld);
+		FloatPoint relativePosition = positionWorld - WorldFromCoreLastPsi.Translation;
 		FloatPoint rotationalSpeed = default; rotationalSpeed.CalculateCrossProduct(in angularVelocityWorld, in relativePosition);
 		speedWorldOut.Add(in Speed, in rotationalSpeed);
 	}
@@ -188,7 +171,7 @@ internal class Core : CoreFast, ISerialNumbered
 		worstDirection.Coordinates[0] = corePoint.Coordinates[1] * corePoint.Coordinates[1] + corePoint.Coordinates[2] * corePoint.Coordinates[2];
 		worstDirection.Coordinates[1] = corePoint.Coordinates[0] * corePoint.Coordinates[0] + corePoint.Coordinates[2] * corePoint.Coordinates[2];
 		worstDirection.Coordinates[2] = corePoint.Coordinates[0] * corePoint.Coordinates[0] + corePoint.Coordinates[1] * corePoint.Coordinates[1];
-		worstDirection.SetPairwiseProduct(in worstDirection, in this.GetInverseRotationInertia());
+		worstDirection.SetPairwiseProduct(in worstDirection, in this.InverseRotationInertia);
 		float maxInverseInertia = worstDirection.Coordinates[0];
 		if (worstDirection.Coordinates[1] > maxInverseInertia)
 		{
@@ -198,7 +181,7 @@ internal class Core : CoreFast, ISerialNumbered
 		{
 			maxInverseInertia = worstDirection.Coordinates[2];
 		}
-		float inverseVirtualMass = this.GetInverseMass() + maxInverseInertia;
+		float inverseVirtualMass = this.InverseMass + maxInverseInertia;
 
 		float virtualMass = 1.0f / inverseVirtualMass;
 		return virtualMass;
@@ -207,25 +190,25 @@ internal class Core : CoreFast, ISerialNumbered
 	public void ReviveAdjacentToUnmovable()
 	{
 		int objectIndex;
-		for (objectIndex = this.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (objectIndex = this.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = this.Objects.ElementAt(objectIndex);
+			RealObject realObject = this.Objects[objectIndex];
 			FrictionSynapse? frictionSynapse, nextSynapse;
 			ContactPoint? contactPoint;
 			FrictionSystem frictionSystem;
-			frictionSynapse = realObject.GetFirstFrictionSynapse();
+			frictionSynapse = realObject.FrictionSynapses;
 			while (frictionSynapse != null)
 			{
-				nextSynapse = frictionSynapse.GetNext();
+				nextSynapse = frictionSynapse.Next;
 
-				contactPoint = frictionSynapse.GetContactPoint();
+				contactPoint = frictionSynapse.ContactPoint;
 				frictionSystem = contactPoint.FrictionSystem;
 				frictionSystem.UnionFindNecessary = true;
 				Core otherCore;
-				otherCore = contactPoint.GetSynapse(0).OwnerObject.GetCore();
+				otherCore = contactPoint.GetSynapse(0).OwnerObject.PhysicalCore;
 				if (otherCore == this)
 				{
-					otherCore = contactPoint.GetSynapse(1).OwnerObject.GetCore();
+					otherCore = contactPoint.GetSynapse(1).OwnerObject.PhysicalCore;
 				}
 				if (otherCore.PhysicallyUnmovable)
 				{
@@ -265,30 +248,30 @@ internal class Core : CoreFast, ISerialNumbered
 			objectMovementState = MovementState;
 		}
 
-		for (objectIndex = this.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (objectIndex = this.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = this.Objects.ElementAt(objectIndex);
-			realObject.SetMovementState(objectMovementState);
+			RealObject realObject = this.Objects[objectIndex];
+			realObject.Flags.ObjectMovementState = objectMovementState;
 		}
 
 		if (!this.PhysicallyUnmovable)
 		{
 			this.EnsureCoreToBeInSimulation();
 
-			for (objectIndex = this.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+			for (objectIndex = this.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 			{
-				RealObject realObject = this.Objects.ElementAt(objectIndex);
+				RealObject realObject = this.Objects[objectIndex];
 
-				FrictionSynapse? frictionSynapse = realObject.GetFirstFrictionSynapse();
+				FrictionSynapse? frictionSynapse = realObject.FrictionSynapses;
 				if (frictionSynapse == null)
 				{
 					continue;
 				}
 
-				FrictionSystem frictionSystem = frictionSynapse.GetContactPoint().FrictionSystem;
-				for (; frictionSynapse != null; frictionSynapse = frictionSynapse.GetNext())
+				FrictionSystem frictionSystem = frictionSynapse.ContactPoint.FrictionSystem;
+				for (; frictionSynapse != null; frictionSynapse = frictionSynapse.Next)
 				{
-					ContactPoint contactPoint = frictionSynapse.GetContactPoint();
+					ContactPoint contactPoint = frictionSynapse.ContactPoint;
 					FrictionSystem nextFrictionSystem = contactPoint.FrictionSystem;
 					if (nextFrictionSystem != frictionSystem)
 					{
@@ -307,21 +290,21 @@ internal class Core : CoreFast, ISerialNumbered
 
 			ReviveAdjacentToUnmovable();
 
-			for (objectIndex = this.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+			for (objectIndex = this.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 			{
-				RealObject realObject = this.Objects.ElementAt(objectIndex);
+				RealObject realObject = this.Objects[objectIndex];
 				FrictionSynapse? frictionSynapse, nextSynapse;
 				ContactPoint contactPoint;
-				frictionSynapse = realObject.GetFirstFrictionSynapse();
+				frictionSynapse = realObject.FrictionSynapses;
 				while (frictionSynapse != null)
 				{
-					nextSynapse = frictionSynapse.GetNext();
-					contactPoint = frictionSynapse.GetContactPoint();
+					nextSynapse = frictionSynapse.Next;
+					contactPoint = frictionSynapse.ContactPoint;
 					Core otherCore;
-					otherCore = contactPoint.GetSynapse(0).OwnerObject.GetCore();
+					otherCore = contactPoint.GetSynapse(0).OwnerObject.PhysicalCore;
 					if (otherCore == this)
 					{
-						otherCore = contactPoint.GetSynapse(1).OwnerObject.GetCore();
+						otherCore = contactPoint.GetSynapse(1).OwnerObject.PhysicalCore;
 					}
 
 					frictionSynapse = nextSynapse;
@@ -343,10 +326,10 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public float GetEnergyOnTest(in FloatPoint speed, in FloatPoint rotationSpeed)
 	{
-		float energy = speed.SquaredLength() * this.GetMass();
+		float energy = speed.SquaredLength() * this.Mass;
 		FloatPoint squaredRotationSpeed = default;
 		squaredRotationSpeed.SetPairwiseProduct(in rotationSpeed, in rotationSpeed);
-		energy += squaredRotationSpeed.DotProduct(in GetRotationInertia());
+		energy += squaredRotationSpeed.DotProduct(in RotationInertia);
 		return 0.5f * energy;
 	}
 
@@ -362,12 +345,10 @@ internal class Core : CoreFast, ISerialNumbered
 		{
 			float timeSinceLastPsi = currentTime - TimeOfLastPsi;
 			if (timeSinceLastPsi == 0.0f) break;
-			{
-				FloatQuaternion rotation = default;
-				rotation.SetInterpolateSmoothly(in RotationWorldFromCoreLastPsi, in RotationWorldFromCoreNextPsi, timeSinceLastPsi * InverseDeltaTime);
-				rotation.GetRotationMatrix(ref worldFromCoreOut);
-				worldFromCoreOut.Translation.AddMultiple(in PositionWorldFromCoreLastPsi, in DeltaWorldFromCorePsis, timeSinceLastPsi);
-			}
+			FloatQuaternion rotation = default;
+			rotation.SetInterpolateSmoothly(in RotationWorldFromCoreLastPsi, in RotationWorldFromCoreNextPsi, timeSinceLastPsi * InverseDeltaTime);
+			rotation.GetRotationMatrix(ref worldFromCoreOut);
+			worldFromCoreOut.Translation.AddMultiple(in PositionWorldFromCoreLastPsi, in DeltaWorldFromCorePsis, timeSinceLastPsi);
 			return;
 		}
 		worldFromCoreOut = WorldFromCoreLastPsi;
@@ -387,8 +368,7 @@ internal class Core : CoreFast, ISerialNumbered
 		{
 			float slowExtraDamping = 0.1f;
 			FloatPoint slowExtraRotationDamping = new FloatPoint(slowExtraDamping, slowExtraDamping, slowExtraDamping);
-			FloatPoint rotationDampFactor = default;
-			rotationDampFactor.Add(in core.RotationSpeedDampFactor, in slowExtraRotationDamping);
+			FloatPoint rotationDampFactor = core.RotationSpeedDampFactor + slowExtraRotationDamping;
 
 			core.DampObject(deltaTime,
 				in rotationDampFactor,
@@ -402,15 +382,12 @@ internal class Core : CoreFast, ISerialNumbered
 		}
 	}
 
-	public void AsyncCenterPushCoreMultipleWorld(in FloatPoint deltaSpeed, float factor)
-	{
-		this.SpeedChange.AddMultiple(in deltaSpeed, factor * GetInverseMass());
-	}
+	public void AsyncCenterPushCoreMultipleWorld(in FloatPoint deltaSpeed, float factor) =>
+		this.SpeedChange.AddMultiple(in deltaSpeed, factor * InverseMass);
 
 	public void DampObject(float deltaTime, in FloatPoint rotationFactor, float speedFactor)
 	{
-		FloatPoint rotationDamping = default;
-		rotationDamping.SetMultiple(in rotationFactor, deltaTime);
+		FloatPoint rotationDamping = rotationFactor * deltaTime;
 
 		float squaredLength = rotationDamping.SquaredLength();
 
@@ -442,7 +419,7 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void SetRotationInertia(in FloatPoint rotationInertia)
 	{
-		_rotationInertia.Set(in rotationInertia);
+		RotationInertia.Set(in rotationInertia);
 		this.RecalculateDerivedValues();
 	}
 
@@ -459,12 +436,12 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void AsyncRotationPushCoreMultipleWorld(in FloatPoint angularImpulseWorld, float factor)
 	{
-		ref readonly TransformMatrix worldFromCore = ref GetWorldFromCorePsi();
+		ref readonly TransformMatrix worldFromCore = ref WorldFromCoreLastPsi;
 		FloatPoint angularImpulseCore = default;
 		worldFromCore.InverseTransformVector(in angularImpulseWorld, ref angularImpulseCore);
 
 		FloatPoint angularVelocityChange = default;
-		angularVelocityChange.SetPairwiseProduct(in angularImpulseCore, in GetInverseRotationInertia());
+		angularVelocityChange.SetPairwiseProduct(in angularImpulseCore, in InverseRotationInertia);
 		RotationSpeedChange.AddMultiple(in angularVelocityChange, factor);
 	}
 
@@ -474,14 +451,14 @@ internal class Core : CoreFast, ISerialNumbered
 	{
 		FloatPoint angularImpulse = default;
 		angularImpulse.CalculateCrossProduct(in corePoint, in impulseInCore);
-		rotationOut.SetPairwiseProduct(in angularImpulse, in this.GetInverseRotationInertia());
-		speedOut.SetMultiple(in impulseInWorld, this.GetInverseMass());
+		rotationOut.SetPairwiseProduct(in angularImpulse, in this.InverseRotationInertia);
+		speedOut.SetMultiple(in impulseInWorld, this.InverseMass);
 	}
 
 	public void AsyncRotationPushCoreMultipleCore(in FloatPoint normalizedCoreAxis, float rotationImpulse)
 	{
 		FloatPoint angularVelocityChange = default;
-		angularVelocityChange.SetPairwiseProduct(in normalizedCoreAxis, in GetInverseRotationInertia());
+		angularVelocityChange.SetPairwiseProduct(in normalizedCoreAxis, in InverseRotationInertia);
 		RotationSpeedChange.AddMultiple(in angularVelocityChange, rotationImpulse);
 	}
 
@@ -507,15 +484,12 @@ internal class Core : CoreFast, ISerialNumbered
 		this.RotationAxisWorldSpace.Set(1.0f, 0.0f, 0.0f);
 	}
 
-	public void LinkObject(RealObject realObject)
-	{
-		this.Objects.Add(realObject);
-	}
+	public void LinkObject(RealObject realObject) => this.Objects.Add(realObject);
 
 	public void UnlinkObjectAndMaybeDestroy(RealObject realObject)
 	{
-		this.Objects.Remove(realObject);
-		if (this.Objects.Count() == 0)
+		this.Objects.RemoveLast(realObject);
+		if (this.Objects.Count == 0)
 		{
 			if (MovementState.IsSimulated())
 			{
@@ -542,13 +516,13 @@ internal class Core : CoreFast, ISerialNumbered
 	public void StopPhysicalMovement()
 	{
 		StopMovementWithoutCollisionRecheck();
-		PhysicsTime time = Environment.GetCurrentTime();
-		for (int objectIndex = Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		PhysicsTime time = Environment.CurrentTime;
+		for (int objectIndex = Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = this.Objects.ElementAt(objectIndex);
-			realObject.SetMovementState(MovementType.NotSimulated);
-			Environment.GetMinDistanceManager().RecheckOctreeElement(realObject);
-			HullManager hullManager = realObject.GetHullManager();
+			RealObject realObject = this.Objects[objectIndex];
+			realObject.Flags.ObjectMovementState = MovementType.NotSimulated;
+			Environment.MinDistanceManager.RecheckOctreeElement(realObject);
+			HullManager hullManager = realObject.HullManager;
 			hullManager.ExitHullForSimulation(time);
 			if (realObject._cacheObject != null)
 			{
@@ -559,28 +533,28 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void ResetFreezeCheckValues()
 	{
-		PhysicsTime time = Environment.GetCurrentTime();
-		this.TimeOfCalmReference[0] = time.GetTime();
-		this.TimeOfCalmReference[1] = time.GetTime();
+		PhysicsTime time = Environment.CurrentTime;
+		this.TimeOfCalmReference[0] = time.Time;
+		this.TimeOfCalmReference[1] = time.Time;
 	}
 
 	public void InitializeCoreForSimulation()
 	{
 		MovementState = MovementType.Moving;
 
-		PhysicsTime time = Environment.GetCurrentTime();
+		PhysicsTime time = Environment.CurrentTime;
 
-		PhysicsTime lastTime = time - Environment.GetDeltaPsiTime();
+		PhysicsTime lastTime = time - Environment.DeltaPsiTime;
 		this.TimeOfLastPsi = lastTime;
 
 		ResetFreezeCheckValues();
 
 		this.TimeOfLastPsi = time;
-		for (int objectIndex = Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (int objectIndex = Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = this.Objects.ElementAt(objectIndex);
-			realObject.SetMovementState(MovementType.Moving);
-			HullManager hullManager = realObject.GetHullManager();
+			RealObject realObject = this.Objects[objectIndex];
+			realObject.Flags.ObjectMovementState = MovementType.Moving;
+			HullManager hullManager = realObject.HullManager;
 			hullManager.InitializeHullForSimulation();
 			realObject.GetAllNearMinDistances();
 		}
@@ -591,7 +565,7 @@ internal class Core : CoreFast, ISerialNumbered
 		OldSyncInfo = new OldSyncRotation();
 		OldSyncInfo.WasPushedDuringImpactSystem = false;
 
-		PhysicsTime currentTime = Environment.GetCurrentTime();
+		PhysicsTime currentTime = Environment.CurrentTime;
 
 		OldSyncInfo.RotationSpeed.Set(in RotationSpeed);
 		OldSyncInfo.RotationWorldFromCoreNextPsi = RotationWorldFromCoreNextPsi;
@@ -619,12 +593,12 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void RecalculateDerivedValues()
 	{
-		ref FloatPoint inverseInertia = ref _inverseRotationInertia;
+		ref FloatPoint inverseInertia = ref InverseRotationInertia;
 
-		ref readonly FloatPoint rotationInertia = ref GetRotationInertia();
+		ref readonly FloatPoint rotationInertia = ref RotationInertia;
 
 		inverseInertia.Set(1.0f / rotationInertia.Coordinates[0], 1.0f / rotationInertia.Coordinates[1], 1.0f / rotationInertia.Coordinates[2]);
-		inverseInertia.HesseValue = 1.0f / GetMass();
+		inverseInertia.HesseValue = 1.0f / Mass;
 
 		FloatPoint inverseInertiaDifferences = new FloatPoint(inverseInertia.Coordinates[1] - inverseInertia.Coordinates[2],
 			inverseInertia.Coordinates[2] - inverseInertia.Coordinates[0],
@@ -648,7 +622,7 @@ internal class Core : CoreFast, ISerialNumbered
 	public void TransformPsiMatricesCore(in TransformMatrix coreTransform)
 	{
 		WorldFromCoreLastPsi.MultiplyTransform(in coreTransform, ref WorldFromCoreLastPsi);
-		PositionWorldFromCoreLastPsi.Set(in WorldFromCoreLastPsi.GetPosition());
+		PositionWorldFromCoreLastPsi.Set(in WorldFromCoreLastPsi.Translation);
 		RotationWorldFromCoreLastPsi.SetFromMatrix(in WorldFromCoreLastPsi);
 		RotationWorldFromCoreNextPsi = RotationWorldFromCoreLastPsi;
 	}
@@ -656,22 +630,21 @@ internal class Core : CoreFast, ISerialNumbered
 	[MemberNotNull(nameof(Environment), nameof(SimulationUnitOfCore))]
 	protected void Initialize(RealObject realObject)
 	{
-		FastPilingAllowedFlag = false;
+		FastPilingAllowed = false;
 		PhysicallyUnmovable = false;
 		IsInReviveList = false;
 		RotationInertiasAreEqual = false;
 		UpperLimitRadius = 0.0f;
 		MaxSurfaceDeviation = 0.0f;
-		_rotationInertia = default;
+		RotationInertia = default;
 		RotationSpeedDampFactor = default;
-		_inverseRotationInertia = default;
+		InverseRotationInertia = default;
 		SpeedDampFactor = 0.0f;
 		InverseObjectDiameter = 0.0f;
-		Objects = new ObjectList();
+		Objects = new(1);
 		FrictionInfo = default;
 		MovementState = MovementType.None;
 		TemporarilyUnmovable = false;
-		ImpactsSinceLastPsi = 0;
 		TimeOfLastPsi = default;
 		InverseDeltaTime = 0.0f;
 		RotationSpeedChange = default;
@@ -688,7 +661,7 @@ internal class Core : CoreFast, ISerialNumbered
 		AbsoluteOmega = 0.0f;
 		MaxSurfaceRotationSpeed = 0.0f;
 		SerialNumber = 0;
-		ControllersOfCore = new VectorList<IController>();
+		ControllersOfCore = new List<IController>();
 		TimeOfCalmReference = default;
 		RotationWorldFromCoreCalmReference = default;
 		PositionWorldFromCoreCalmReference = default;
@@ -696,15 +669,14 @@ internal class Core : CoreFast, ISerialNumbered
 		OldSyncInfo = null;
 		MinDistanceEventTimestamp = 0;
 
-		Objects.Reset();
 		Objects.Add(realObject);
-		Environment = realObject.GetEnvironment();
-		SerialNumber = Environment.GetNextSerialNumber();
+		Environment = realObject.Environment;
+		SerialNumber = Environment.NextSerialNumber();
 
 		SimulationUnitOfCore = new SimulationUnit();
 		SimulationUnitOfCore.AddCore(this);
-		SimulationUnitOfCore.SetUnitMovementType(MovementType.NotSimulated);
-		this.AddCoreController(Environment._standardGravityController);
+		SimulationUnitOfCore.MovementType = MovementType.NotSimulated;
+		this.AddCoreController(Environment.StandardGravityController);
 		MovementState = MovementType.NotSimulated;
 	}
 
@@ -713,7 +685,7 @@ internal class Core : CoreFast, ISerialNumbered
 		Initialize(realObject);
 		PhysicallyUnmovable = physicallyUnmovable;
 
-		Environment.GetSimulationUnitsManager().AddUnitToManager(SimulationUnitOfCore);
+		Environment.SimulationUnitsManager.AddUnitToManager(SimulationUnitOfCore);
 
 		RotationWorldFromCoreLastPsi = worldFromObjectRotation;
 		RotationWorldFromCoreLastPsi.Normalize();
@@ -727,9 +699,7 @@ internal class Core : CoreFast, ISerialNumbered
 		SetRadius(1000.0f, 1000.0f);
 	}
 
-	public void Delete() => Destruct();
-
-	protected virtual void Destruct()
+	public void Delete()
 	{
 		this.Environment.RemoveReviveCore(this);
 
@@ -745,9 +715,9 @@ internal class Core : CoreFast, ISerialNumbered
 		{
 			int controllerIndex;
 			IController controller;
-			for (controllerIndex = ControllersOfCore.Count() - 1; controllerIndex >= 0; controllerIndex--)
+			for (controllerIndex = ControllersOfCore.Count - 1; controllerIndex >= 0; controllerIndex--)
 			{
-				controller = ControllersOfCore.ElementAt(controllerIndex);
+				controller = ControllersOfCore[controllerIndex];
 				controller.CoreIsGoingToBeDeletedEvent(this);
 			}
 		}
@@ -757,62 +727,46 @@ internal class Core : CoreFast, ISerialNumbered
 		}
 	}
 
+	private bool StayedNear(int reference, in FloatQuaternion rotation, float maxTranslation, float maxRotation) =>
+		!(PositionWorldFromCoreLastPsi.SquaredDistanceTo(in PositionWorldFromCoreCalmReference[reference]) > maxTranslation * maxTranslation) &&
+		!(rotation.EstimateSquaredAngleTo(in RotationWorldFromCoreCalmReference[reference]) * UpperLimitRadius * UpperLimitRadius > maxRotation * maxRotation);
+
 	public MovementType CalculateMovementState(PhysicsTime psiTime)
 	{
-		while (true)
+		if (StayedNear(0, in RotationWorldFromCoreNextPsi, MinimalTranslationSpeedPerPsiShort, MinimalRotationSpeedPerPsiShort))
 		{
-			float squaredDistance = PositionWorldFromCoreLastPsi.SquaredDistanceTo(in PositionWorldFromCoreCalmReference[0]);
-			if (squaredDistance > MinimalTranslationSpeedPerPsiShort * MinimalTranslationSpeedPerPsiShort) break;
-
-			float squaredRotationDifference = RotationWorldFromCoreNextPsi.EstimateSquaredAngleTo(in RotationWorldFromCoreCalmReference[0]);
-			if (squaredRotationDifference * UpperLimitRadius * UpperLimitRadius > MinimalRotationSpeedPerPsiShort * MinimalRotationSpeedPerPsiShort) break;
-
-			if (psiTime - TimeOfCalmReference[0] > FreezeCheckTime)
-			{
-				return MovementType.Calm;
-			}
-			return MovementType.Slow;
+			return psiTime - TimeOfCalmReference[0] > FreezeCheckTime ? MovementType.Calm : MovementType.Slow;
 		}
 		RotationWorldFromCoreCalmReference[0].Set(in RotationWorldFromCoreNextPsi);
 		PositionWorldFromCoreCalmReference[0].Set(in PositionWorldFromCoreLastPsi);
-		this.TimeOfCalmReference[0] = psiTime.GetTime();
+		this.TimeOfCalmReference[0] = psiTime.Time;
 
-		while (true)
+		if (StayedNear(1, in RotationWorldFromCoreLastPsi, MinimalTranslationSpeedPerPsiLong, MinimalRotationSpeedPerPsiLong))
 		{
-			float squaredDistance = PositionWorldFromCoreLastPsi.SquaredDistanceTo(in PositionWorldFromCoreCalmReference[1]);
-			if (squaredDistance > MinimalTranslationSpeedPerPsiLong * MinimalTranslationSpeedPerPsiLong) break;
-
-			float squaredRotationDifference = RotationWorldFromCoreLastPsi.EstimateSquaredAngleTo(in RotationWorldFromCoreCalmReference[1]);
-			if (squaredRotationDifference * UpperLimitRadius * UpperLimitRadius > MinimalRotationSpeedPerPsiLong * MinimalRotationSpeedPerPsiLong) break;
-
-			if (psiTime - TimeOfCalmReference[1] > ForcedCalmDownTime)
-			{
-				return MovementType.Calm;
-			}
-			return MovementType.Moving;
+			return psiTime - TimeOfCalmReference[1] > ForcedCalmDownTime ? MovementType.Calm : MovementType.Moving;
 		}
 
 		RotationWorldFromCoreCalmReference[1].Set(in RotationWorldFromCoreLastPsi);
 		PositionWorldFromCoreCalmReference[1].Set(in PositionWorldFromCoreLastPsi);
-		this.TimeOfCalmReference[1] = psiTime.GetTime();
+		this.TimeOfCalmReference[1] = psiTime.Time;
 
 		return MovementType.Moving;
 	}
 
 	public void UpdateExactMinDistanceEventsOfCore()
 	{
-		this.MinDistanceEventTimestamp = Environment._minDistanceEventTimestampReference;
-		for (int objectIndex = Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		this.MinDistanceEventTimestamp = Environment.MinDistanceEventTimestampReference;
+		for (int objectIndex = Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = this.Objects.ElementAt(objectIndex);
+			RealObject realObject = this.Objects[objectIndex];
 			realObject.UpdateExactMinDistanceEventsOfObject();
 		}
 	}
 
 	public void SetMass(float newMass)
 	{
-		float factor = newMass / this.GetMass();
-		ref FloatPoint rotationInertia = ref _rotationInertia;
+		float factor = newMass / this.Mass;
+		ref FloatPoint rotationInertia = ref RotationInertia;
 		rotationInertia.Multiply(factor);
 		rotationInertia.HesseValue = newMass;
 		this.RecalculateDerivedValues();
@@ -846,15 +800,10 @@ internal class Core : CoreFast, ISerialNumbered
 		}
 	}
 
-	public FrictionInfoForCore RequireFrictionInfo(FrictionSystem frictionSystem)
-	{
-		return GetFrictionInfo(frictionSystem) ?? throw new InvalidOperationException("The core is not in the friction system.");
-	}
+	public FrictionInfoForCore RequireFrictionInfo(FrictionSystem frictionSystem) =>
+		GetFrictionInfo(frictionSystem) ?? throw new InvalidOperationException("The core is not in the friction system.");
 
-	public FrictionInfoForCore? GetMovableCoreFrictionInfo()
-	{
-		return this.FrictionInfo.MovableCoreFrictionInfo;
-	}
+	public FrictionInfoForCore? GetMovableCoreFrictionInfo() => this.FrictionInfo.MovableCoreFrictionInfo;
 
 	public void AddFrictionInfo(FrictionInfoForCore frictionInfo)
 	{
@@ -886,10 +835,7 @@ internal class Core : CoreFast, ISerialNumbered
 		}
 	}
 
-	public void DeleteFrictionInfo(FrictionInfoForCore frictionInfo)
-	{
-		UnlinkFrictionInfo(frictionInfo);
-	}
+	public void DeleteFrictionInfo(FrictionInfoForCore frictionInfo) => UnlinkFrictionInfo(frictionInfo);
 
 	public void EnsureCoreToBeInSimulation()
 	{
@@ -911,9 +857,9 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void EnsureAllCoreObjectsInSimulation()
 	{
-		for (int objectIndex = Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (int objectIndex = Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = this.Objects.ElementAt(objectIndex);
+			RealObject realObject = this.Objects[objectIndex];
 			realObject.EnsureInSimulation();
 		}
 	}
@@ -936,12 +882,12 @@ internal class Core : CoreFast, ISerialNumbered
 
 		Core startCore = this;
 		int objectIndex;
-		for (objectIndex = Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (objectIndex = Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = this.Objects.ElementAt(objectIndex);
+			RealObject realObject = this.Objects[objectIndex];
 
 			RealSynapse? synapse, nextSynapse;
-			for (synapse = realObject.GetFirstExactSynapse(); synapse != null; synapse = nextSynapse)
+			for (synapse = realObject.ExactSynapses; synapse != null; synapse = nextSynapse)
 			{
 				nextSynapse = synapse.GetNext();
 				MinDistance minDistance = synapse.GetMinDistance();
@@ -953,10 +899,10 @@ internal class Core : CoreFast, ISerialNumbered
 
 				float distance;
 
-				Core otherCore = minDistance.GetSynapse(0).GetObject().GetCore();
+				Core otherCore = minDistance.GetSynapse(0).LinkedObject.PhysicalCore;
 				if (otherCore == startCore)
 				{
-					otherCore = minDistance.GetSynapse(1).GetObject().GetCore();
+					otherCore = minDistance.GetSynapse(1).LinkedObject.PhysicalCore;
 				}
 				if (otherCore.PhysicallyUnmovable)
 				{
@@ -979,7 +925,7 @@ internal class Core : CoreFast, ISerialNumbered
 					continue;
 				}
 
-				distance = minDistance.GetLength();
+				distance = minDistance.Length;
 
 				if (distance < MinDistanceSettings.Instance.MaxDistanceForFriction)
 				{
@@ -1000,7 +946,7 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void RemoveCoreController(IController controller)
 	{
-		ControllersOfCore.Remove(controller);
+		ControllersOfCore.RemoveLast(controller);
 		this.SimulationUnitOfCore.RemoveControllerOfCore(this, controller);
 	}
 

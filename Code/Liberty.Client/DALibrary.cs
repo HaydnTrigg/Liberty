@@ -1,7 +1,12 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using Liberty.Audio;
 using Liberty.Client.Audio;
+using Liberty.Engine.Scene;
+using Liberty.Files.Profile;
+using Liberty.Graphics;
+using Liberty.Graphics.Textures;
 
 namespace Liberty.Client;
 
@@ -15,23 +20,17 @@ internal static class DALibrary
     {
         if (File.Exists("DACOM.INI"))
         {
-            return global::Liberty.Files.Profile.ProfileFile.OpenDacom("DACOM.INI");
+            return ProfileFile.OpenDacom("DACOM.INI");
         }
 
         string path = Path.Combine(AppContext.BaseDirectory, "DACOM.INI");
 
-        return global::Liberty.Files.Profile.ProfileFile.OpenDacom(path);
-    }
-
-    private static string ProfileLines(string name)
-    {
-        global::Liberty.Files.Profile.ProfileSection? section = global::Liberty.Files.Profile.ProfileFile.Dacom?.Section(name);
-        return section != null ? string.Join("\n", section.Lines) : "";
+        return ProfileFile.OpenDacom(path);
     }
 
     private static bool StartSound()
     {
-        bool started = true;
+        bool started = AudioEngine.Start(ClientMain.Muted);
 
         if (ClientSoundManager.IsAvailable)
         {
@@ -43,7 +42,7 @@ internal static class DALibrary
             }
         }
 
-        ClientStreamer.Started = global::Liberty.Audio.Streamer.Initialize(DefaultStreamerBufferTime);
+        ClientStreamer.Started = Streamer.Initialize(DefaultStreamerBufferTime);
         if (!ClientStreamer.Started)
         {
             started = false;
@@ -60,63 +59,42 @@ internal static class DALibrary
             return false;
         }
 
-        EngineHost.Start(server: false);
-
         bool result = true;
 
-        RenderHost.Start(new global::Liberty.Graphics.RenderPipeline());
-        _ = RenderHost.Meshes;
+        if (RenderPipeline.Create(ProfileFile.Dacom.Section("RenderPipeline")) is not { } pipeline)
+        {
+            ClientMain.FatalError(ClientMain.NoDirectXTextId, null);
+            return false;
+        }
+        RenderHost.Start(pipeline, new TextureLibrary(ProfileFile.Dacom.Section("TextureLibrary"),
+            ProfileFile.Dacom.Section("TextureFormatMaps"), pipeline));
         ClientSoundManager.Current = new ClientSoundManager();
-        RenderHost.Textures = new global::Liberty.Graphics.Textures.TextureLibrary(ProfileLines("TextureLibrary"), ProfileLines("TextureFormatMaps"), RenderHost.Pipeline);
-        _ = RenderHost.Animations;
-        _ = RenderHost.Batcher;
-        RenderHost.Alchemy = AlchemyEntryPoints.Create(RenderHost.FindTextures);
 
         if (!StartSound())
         {
             result = ClientMain.CriticalWarning(WarningSoundInitFailed, null);
         }
 
-        global::Liberty.Engine.Scene.SceneEngine engine = new();
+        SceneEngine engine = new();
         EngineHost.Engine = engine;
-        engine.AddComponent("Animation", new global::Liberty.Engine.Scene.Animation.AnimationComponent(engine));
-        engine.AddComponent("Hardpoint", new global::Liberty.Engine.Scene.Hardpoints(engine));
-        engine.AddComponent("Deformable", RenderHost.Deformables);
-        engine.AddComponent("RenderManager", new global::Liberty.Rendering.RenderManagerComponent(RenderHost.Renderer));
-        engine.AddComponent("FLAppearance", new global::Liberty.Rendering.AppearanceComponent(RenderHost.Appearance));
-        engine.AddComponent("VMeshWire", new global::Liberty.Rendering.VMeshWireComponent(RenderHost.Wires));
-
-        EngineHost.FindComponents();
+        engine.AddComponent(RenderHost.CreateDeformables(engine));
+        engine.AddComponent(RenderHost.Renderer);
+        engine.AddComponent(RenderHost.Wires);
 
         return result;
     }
 
     internal static void Shutdown()
     {
-        if (RenderHost.Alchemy?.Runtime.EffectLibrary != null)
-        {
-            RenderHost.Alchemy.Runtime.EffectLibrary.Shutdown();
-        }
-
-        EngineHost.Release();
-
-        RenderHost.Textures = null;
-
-        if (RenderHost.Alchemy != null)
-        {
-            RenderHost.Alchemy.Nodes.ClearNodes();
-            RenderHost.Alchemy.ReleaseVertexBuffer();
-            RenderHost.Alchemy = null;
-        }
-
         if (RenderHost.Started)
         {
-            RenderHost.Pipeline.CleanupVertexBuffers();
+            RenderHost.Alchemy.Runtime.EffectLibrary.Shutdown();
+            RenderHost.Alchemy.Nodes.ClearNodes();
         }
 
         if (ClientStreamer.Started)
         {
-            global::Liberty.Audio.Streamer.Shutdown();
+            Streamer.Shutdown();
             ClientStreamer.Started = false;
         }
 
@@ -125,13 +103,12 @@ internal static class DALibrary
             ClientSoundManager.Current.Shutdown();
             ClientSoundManager.Current = null;
         }
+        AudioEngine.Stop();
 
         if (RenderHost.Started)
         {
-            RenderHost.Pipeline.Shutdown();
+            RenderHost.Pipeline.Dispose();
             RenderHost.Stop();
         }
-
-        EngineHost.Stop();
     }
 }

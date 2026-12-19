@@ -11,7 +11,6 @@ public class CloakAction : TriggerAction
 
     public CloakAction(MissionBase mission) : base(mission)
     {
-        Cloak = false;
     }
 
     public override void Read(IniFileReader ini)

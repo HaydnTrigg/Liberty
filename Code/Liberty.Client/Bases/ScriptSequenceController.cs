@@ -1,36 +1,31 @@
+using System;
 using System.Collections.Generic;
-using Liberty.Client.Screens;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Thorn;
 
 namespace Liberty.Client.Bases;
 
 public class ScriptSequenceController : Event.IHandler
 {
-    public float GetVolume()
-    {
-        return Volume;
-    }
-
     public void SetFade(float target, float rate)
     {
         TargetVolume = target;
         FadeRate = rate;
     }
 
-    public LinkedList<ScriptSequence> Sequences = [];
+    public readonly LinkedList<ScriptSequence> Sequences = [];
 
-    public float Volume = 0.0f;
-    public float LastVolume = 0.0f;
-    public float TargetVolume = 0.0f;
+    public float Volume;
+    public float LastVolume;
+    public float TargetVolume;
 
-    public float FadeRate = 0.0f;
-    public bool VolumeChanged = false;
+    public float FadeRate;
+    public bool VolumeChanged;
 
-    public void Init()
-    {
-        ((Event.IHandler)this).Add(UserCommand.Cancel);
-    }
+    public void Init() => ((Event.IHandler)this).Add(UserCommand.Cancel);
 
     public void Shutdown()
     {
@@ -75,8 +70,7 @@ public class ScriptSequenceController : Event.IHandler
                 continue;
             }
 
-            ThornScript? script = sequence.Scripts[sequence.Current].Script;
-            if (script == null)
+            if (sequence.Scripts[sequence.Current].Script is not { } script)
             {
                 continue;
             }
@@ -90,7 +84,7 @@ public class ScriptSequenceController : Event.IHandler
         }
     }
 
-    public void Draw(RoomObject room, global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public void Draw(RoomObject room, IRenderCamera camera)
     {
         foreach (ScriptSequence? sequence in Sequences)
         {
@@ -101,7 +95,7 @@ public class ScriptSequenceController : Event.IHandler
         }
     }
 
-    public ThornComponent? Find(global::Liberty.Engine.Thorn.ThornEntityType type, string? label)
+    public ThornComponent? Find(ThornEntityType type, string? label)
     {
         foreach (ScriptSequence? sequence in Sequences)
         {
@@ -110,13 +104,11 @@ public class ScriptSequenceController : Event.IHandler
                 continue;
             }
 
-            ThornScript? script = sequence.Scripts[sequence.Current].Script;
-            if (script == null)
+            if (sequence.Scripts[sequence.Current].Script is not { } script)
             {
                 continue;
             }
-            ThornComponent? component = script.Find(type, label);
-            if (component != null)
+            if (script.Find(type, label) is { } component)
             {
                 return component;
             }
@@ -209,7 +201,7 @@ public class ScriptSequenceController : Event.IHandler
         TargetVolume = target;
         if (seconds > 0.0)
         {
-            FadeRate = (float)(global::System.Math.Abs((double)(target - Volume)) / seconds);
+            FadeRate = (float)(Math.Abs((double)(target - Volume)) / seconds);
         }
         else
         {
@@ -245,7 +237,7 @@ public class ScriptSequenceController : Event.IHandler
         return changed;
     }
 
-    public static ScriptSequenceController Instance = new ScriptSequenceController();
+    public static readonly ScriptSequenceController Instance = new ScriptSequenceController();
 
     internal const int MaxSequenceScripts = 32;
 }

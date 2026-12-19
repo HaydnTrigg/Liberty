@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Game.Common.Ai;
@@ -39,11 +40,9 @@ public class HudSteer : IHudItem
     public virtual void Render(float delta)
     {
         bool show = true;
-        Ship? ship = Ship.Cast(Space.GetPlayer());
-        if (ship != null)
+        if (Ship.Cast(Space.GetPlayer()) is { } ship)
         {
-            BehaviorManager? behavior = ship.GetBehaviorInterface();
-            if (behavior != null)
+            if (ship.GetBehaviorInterface() is { } behavior)
                 show = behavior.Port.Steerable;
             if (ship.IsUsingTradelane() || Letterbox.IsOn())
                 show = false;
@@ -65,7 +64,7 @@ public class HudSteer : IHudItem
         WindowManager.BeginDraw();
         Arrow.SetColor(InterfaceColors.LightBlueAlpha);
         Matrix3 rotation = default;
-        rotation.SetOrientation(0.0f, -angle * (180.0f / global::System.MathF.PI), 0.0f);
+        rotation.SetOrientation(0.0f, -angle * (180.0f / MathF.PI), 0.0f);
         for (float along = 0.15f; along < length; along += 0.15f)
         {
             Vector position = rotation * new Vector(0.0f, along * 0.265f, 0.0f);
@@ -82,15 +81,13 @@ public class HudSteer : IHudItem
     public float Radius;
 
     public float Range;
-    public Object3D Arrow = new();
+    public readonly Object3D Arrow = new();
 
     public HudItemState ItemState { get; } = new();
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Arrow.Delete();
         ItemState.Delete();
     }
-
-    public void Delete() => Destruct();
 }

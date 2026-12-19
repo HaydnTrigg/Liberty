@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Server.Space;
 
 public static class StarSystems
@@ -25,18 +27,13 @@ public static class StarSystems
     {
         public const int Capacity = 10;
 
-        public ConnectionEnumerator()
-        {
-            Count = 0;
-        }
-
         public SystemId[] DestinationSystems = new SystemId[Capacity];
         public ObjectId[] Gates = new ObjectId[Capacity];
         public Vector[] Position = new Vector[Capacity];
         public uint Count;
     }
 
-    public static void ScanObjects(SystemId system, global::System.Span<ObjectId> objects, uint maxObjects, in Vector position, float radius, ObjectTypeSet types, ref uint count)
+    public static void ScanObjects(SystemId system, Span<ObjectId> objects, uint maxObjects, in Vector position, float radius, ObjectTypeSet types, ref uint count)
     {
         count = 0;
         StarSystem? starSystem = ServerSpace.FindStarSystem(system);
@@ -126,7 +123,7 @@ public static class StarSystems
         return true;
     }
 
-    public static void InZones(SystemId system, in Vector position, float radius, global::System.Span<uint> zones, uint maxZones, ref uint count)
+    public static void InZones(SystemId system, in Vector position, float radius, Span<uint> zones, uint maxZones, ref uint count)
     {
         count = 0;
         if (radius < 0.0f)
@@ -153,7 +150,7 @@ public static class StarSystems
         }
     }
 
-    public static void InZones(SystemId system, in Transform eye, float fov, float nearPlane, float farPlane, global::System.Span<uint> zones, uint maxZones, ref uint count)
+    public static void InZones(SystemId system, in Transform eye, float fov, float nearPlane, float farPlane, Span<uint> zones, uint maxZones, ref uint count)
     {
         count = 0;
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);

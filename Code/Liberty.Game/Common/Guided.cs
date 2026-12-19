@@ -6,7 +6,6 @@ public class Guided : Munition
     {
         public CreateParameters()
         {
-            Target = null;
             SubTarget = SubObjectIds.None;
         }
 
@@ -27,11 +26,6 @@ public class Guided : Munition
     public Archetype.MotorData? GetMotor()
     {
         return Motor;
-    }
-
-    public ushort GetSubTarget()
-    {
-        return SubTarget;
     }
 
     public SpaceObject? GetTarget()
@@ -63,7 +57,6 @@ public class Guided : Munition
     public Guided(GameObject.Class objectClass = GameObject.Class.Guided) : base(objectClass)
     {
         SubTarget = SubObjectIds.None;
-        Motor = null;
     }
 
     protected override void Destruct()

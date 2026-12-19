@@ -44,31 +44,31 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         ShowEntry(-1);
     }
 
-    private bool _mouseShownBeforePause = false;
-    private LoadSaveMode _mode = LoadSaveMode.None;
-    private LoadSaveQuestion _question = LoadSaveQuestion.QuestionNone;
-    private bool _exitRequested = false;
+    private bool _mouseShownBeforePause;
+    private LoadSaveMode _mode;
+    private LoadSaveQuestion _question;
+    private bool _exitRequested;
     private bool _enterSaves = true;
     private bool _saveIdle = true;
-    private List<LoadSaveEntry> _entries = [];
+    private readonly List<LoadSaveEntry> _entries = [];
     private string _defaultSaveName = "";
-    private int _defaultSaveNameLength = 0;
+    private int _defaultSaveNameLength;
     private int _nextSaveNumber = 1;
     private CharacterId _overwrittenSaveId = new();
     private string _saveDescription = "";
-    private ListBox _descriptionList = new();
+    private readonly ListBox _descriptionList = new();
     private Vector _descriptionListOffset;
-    private ListBox _timeList = new();
+    private readonly ListBox _timeList = new();
     private Vector _timeListOffset;
-    private int _visibleLineCount = 0;
+    private int _visibleLineCount;
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The load and save window has no controls."); set; }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         _timeList.Delete();
         _descriptionList.Delete();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     private static readonly string[] s_informationTitleNames =
@@ -88,10 +88,10 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         _mode = RequireSetup<LoadSaveSetup>(setup).Mode;
         Controls = new ControlSet(this);
 
-        string name = "";
-        if (ResourceStrings.Load(IdsSaveGameName, ref name, 256) == 0)
+        string name = ResourceStrings.Load(IdsSaveGameName, 256);
+        if (name.Length == 0)
         {
-            GameLog.Error($"Failed to find string resource {IdsSaveGameName:d}");
+            Log.Error($"Failed to find string resource {IdsSaveGameName:d}");
         }
         _defaultSaveName = name;
         _defaultSaveNameLength = _defaultSaveName.Length;
@@ -120,7 +120,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         }
         else
         {
-            GameLog.Error($"Invalid load/save mode {(int)_mode}");
+            Log.Error($"Invalid load/save mode {(int)_mode}");
         }
         ZOrder = GeneralDialogs.DialogZOrder;
         Layer = GeneralDialogs.DialogLayer;
@@ -146,9 +146,9 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
 
     public override void Draw()
     {
-        if (!Mouse.IsEnabled())
+        if (!Mouse.IsEnabled)
         {
-            Mouse.SetEnabled(true);
+            Mouse.IsEnabled = true;
         }
         NeuroNet.FlushControls();
         base.Draw();
@@ -188,7 +188,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
                         }
                         break;
                     default:
-                        GameLog.Error($"Invalid confirmation mode {(int)_question}");
+                        Log.Error($"Invalid confirmation mode {(int)_question}");
                         break;
                 }
                 _question = LoadSaveQuestion.QuestionNone;
@@ -281,8 +281,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
                 {
                     if (Controls.MainMenu.Enabled)
                     {
-                        string text = "";
-                        ResourceStrings.Load(ResourceStrings.IdsQuitToMainMenu, ref text, 1024);
+                        string text = ResourceStrings.Load(ResourceStrings.IdsQuitToMainMenu, 1024);
                         Ask(LoadSaveQuestion.QuestionMainMenu, text, true);
                     }
                 }
@@ -301,7 +300,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
                     }
                     else
                     {
-                        GameLog.Error("Unknown button");
+                        Log.Error("Unknown button");
                     }
                 }
                 break;
@@ -366,8 +365,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         }
         if (_overwrittenSaveId.IsValid())
         {
-            string text = "";
-            ResourceStrings.Load(IdsOverwrite, ref text, 1024);
+            string text = ResourceStrings.Load(IdsOverwrite, 1024);
             Ask(LoadSaveQuestion.QuestionOverwrite, text, true);
             return;
         }
@@ -386,7 +384,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         }
         else
         {
-            GameLog.Error("No server, cannot save");
+            Log.Error("No server, cannot save");
         }
         ReloadSaveGames();
         _saveIdle = true;
@@ -398,7 +396,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         ClearLists();
         if (LoginManager.Instance.DestroyCharacter(id) != WaitResult.Received)
         {
-            GameLog.Error("Failed to delete character");
+            Log.Error("Failed to delete character");
         }
         ReloadSaveGames();
     }
@@ -429,7 +427,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         }
         else
         {
-            GameLog.Error("Failed to retrieve available save games");
+            Log.Error("Failed to retrieve available save games");
         }
 
         int highestSaveNumber = 0;
@@ -492,8 +490,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         if (index >= 0 && index < _entries.Count)
         {
             CharacterSet.CharacterInfo character = _entries[index].Character;
-            Universe.StarSystem? system = Universe.GetSystem(character.System);
-            if (system != null)
+            if (Universe.GetSystem(character.System) is { } system)
             {
                 Controls.InformationValues[LocationField].ReplaceTextIds(system.GetName());
             }
@@ -503,8 +500,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
             }
             Controls.InformationValues[CreditsField].ReplaceText(((int)character.Money).ToString(CultureInfo.InvariantCulture));
             Controls.InformationValues[RankField].ReplaceText(((int)character.Rank).ToString(CultureInfo.InvariantCulture));
-            Archetype.Ship? ship = character.ShipArchetype != ArchetypeId.None ? Archetype.GetShip(character.ShipArchetype) : null;
-            if (ship != null)
+            if ((character.ShipArchetype != ArchetypeId.None ? Archetype.GetShip(character.ShipArchetype) : null) is { } ship)
             {
                 Controls.InformationValues[ShipField].ReplaceTextIds(ship.IdsName);
             }
@@ -524,7 +520,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
             Controls.Resume.Enabled = true;
             return;
         }
-        GameLog.Error($"Invalid index {index} for savegame");
+        Log.Error($"Invalid index {index} for savegame");
     }
 
     private void Load(int index)
@@ -537,7 +533,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
             ScreenFade.FadeIn(true);
             return;
         }
-        GameLog.Error($"Invalid index {index} for savegame");
+        Log.Error($"Invalid index {index} for savegame");
     }
 
     public override void Update()
@@ -569,8 +565,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
     {
         if (WindowManager.FindByType("NN_LoadSave") == null)
         {
-            Window3D? window = WindowManager.CreateWindow("NN_LoadSave", "NN_LoadSave", null, new LoadSaveSetup(mode));
-            if (window != null)
+            if (WindowManager.CreateWindow("NN_LoadSave", "NN_LoadSave", null, new LoadSaveSetup(mode)) is { } window)
             {
                 WindowControl control = (WindowControl)window;
                 Vector position = new Vector(0.0f, 0.0f, 0.0f);
@@ -587,8 +582,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         {
             return;
         }
-        Window3D? dialog = WindowManager.CreateWindow("NN_Confirm", "NN_Confirm", parent, setup);
-        if (dialog == null)
+        if (WindowManager.CreateWindow("NN_Confirm", "NN_Confirm", parent, setup) is not { } dialog)
         {
             return;
         }
@@ -600,8 +594,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
 
     public static void ConfirmDelete(Window3D? parent, string name, string? style)
     {
-        string format = "";
-        ResourceStrings.Load(IdsAskDelete, ref format, 1024);
+        string format = ResourceStrings.Load(IdsAskDelete, 1024);
         Confirm(parent, ResourceFormat.FormatWide(format, name), style ?? "ConfirmPlayerText");
     }
 
@@ -609,12 +602,12 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
     {
         if (character.DescriptionIds != StringId.None)
         {
-            int found = ResourceStrings.Load(character.DescriptionIds, ref s_descriptionResourceText, 256);
-            if (found == 0)
+            string description = ResourceStrings.Load(character.DescriptionIds, 256);
+            if (description.Length == 0)
             {
-                GameLog.Error($"Failed to find string resource {character.DescriptionIds:d}");
+                Log.Error($"Failed to find string resource {character.DescriptionIds:d}");
             }
-            return s_descriptionResourceText;
+            return description;
         }
         return character.Description;
     }
@@ -661,8 +654,6 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
         public string Time = "";
         public string Description = "";
     }
-
-    internal static string s_descriptionResourceText = "";
 
     internal const int LocationField = 0;
     internal const int CreditsField = 1;
@@ -801,7 +792,7 @@ public class NeuroNetLoadSave : WindowControl, Event.IHandler
                 DescriptionEdit.Focus();
                 DescriptionButton = window.CreateButtonControl("LoadSave_DescripButton", "Interface\\LoadSave\\LS_bottomframe.3db",
                     null, null, null, editPosition, null, new Vector(0.27f, 0.029f, 0.0f), false, true, TipDescription, StringId.None, UserCommand.None);
-                DescriptionButton.SetNoMeshRender(true);
+                DescriptionButton.NoMeshRender = true;
                 TextControl descriptionTitle = window.CreateText("LoadSave_DescripText", "ListText", new Vector(-0.009f, 0.204f, -1.05f), null,
                     0.27f, 0.03f, StringId.None, TextAlignment.Near, StringId.None, false);
                 descriptionTitle.ReplaceTextIds(IdsDescription);

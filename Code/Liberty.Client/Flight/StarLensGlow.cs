@@ -1,19 +1,19 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
 public class StarLensGlow
 {
-    public void SetDetail(float detail)
-    {
-        DroppedDetailLevels = FloatToInt(MaxDetail * (1.0f - detail) + 0.5f);
-    }
+    public void SetDetail(float detail) => DroppedDetailLevels = FloatToInt(MaxDetail * (1.0f - detail) + 0.5f);
 
-    public StarLensGlowEntry[] Ring = Arrays.New<StarLensGlowEntry>(13);
+    public readonly StarLensGlowEntry[] Ring = Arrays.New<StarLensGlowEntry>(13);
 
-    public StarLensGlowEntry[] InnerRing = Arrays.New<StarLensGlowEntry>(12);
+    public readonly StarLensGlowEntry[] InnerRing = Arrays.New<StarLensGlowEntry>(12);
 
-    public int[] Diagonals = new int[12];
+    public readonly int[] Diagonals = new int[12];
     public Vector InnerColor;
 
     public Vector MixedColor;
@@ -40,23 +40,23 @@ public class StarLensGlow
 
     public float InteriorRayTween;
 
-    public int[] DetailFlareSizes = new int[5];
+    public readonly int[] DetailFlareSizes = new int[5];
 
-    internal static int s_ringEntries = 13;
+    internal static readonly int s_ringEntries = 13;
 
-    internal static int s_firstSegment = 0;
+    internal static int s_firstSegment;
 
-    internal static int s_segments = 12;
+    internal static readonly int s_segments = 12;
 
-    internal static bool s_drawCore = true;
+    internal static readonly bool s_drawCore = true;
 
-    internal static int s_coreEntries = 12;
+    internal static readonly int s_coreEntries = 12;
 
-    internal static bool s_drawWithoutBlending = false;
+    internal static bool s_drawWithoutBlending;
 
-    internal static PhysicsSystem.RayHit[] s_rayHits = Arrays.New<PhysicsSystem.RayHit>(6);
+    internal static readonly PhysicsSystem.RayHit[] s_rayHits = Arrays.New<PhysicsSystem.RayHit>(6);
 
-    internal static bool IsBlocked(StarEffects.Star star, in Vector start, in Vector end, global::Liberty.Engine.Cameras.IRenderCamera camera)
+    internal static bool IsBlocked(StarEffects.Star star, in Vector start, in Vector end, IRenderCamera camera)
     {
         Solar? solar = Solar.Cast((ClientGameObject?)star.SolarObject);
         GameObject? player = null;
@@ -92,7 +92,7 @@ public class StarLensGlow
         return false;
     }
 
-    internal static float HiddenAt(StarEffects.Star star, global::Liberty.Engine.Cameras.IRenderCamera camera, in Vector from, float distance, in Vector point)
+    internal static float HiddenAt(StarEffects.Star star, IRenderCamera camera, in Vector from, float distance, in Vector point)
     {
         Vector direction = default;
         camera.ScreenToPoint(ref direction, point.X, point.Y);
@@ -225,8 +225,8 @@ public class StarLensGlow
         for (int pointIndex = 1; pointIndex < 13; pointIndex++)
         {
             double angle = (pointIndex - 1) * (MathConstants.Pi / 6.0);
-            float cosine = (float)global::System.Math.Cos(angle);
-            float sine = (float)global::System.Math.Sin(angle);
+            float cosine = (float)Math.Cos(angle);
+            float sine = (float)Math.Sin(angle);
             Ring[pointIndex].X = cosine;
             Ring[pointIndex].Y = -sine;
             Ring[pointIndex].U = (float)((cosine + 1.0) * 0.5);
@@ -244,11 +244,11 @@ public class StarLensGlow
         }
     }
 
-    public void UpdateVisibility(global::Liberty.Engine.Cameras.IRenderCamera camera, StarEffects.Star star, float seconds)
+    public void UpdateVisibility(IRenderCamera camera, StarEffects.Star star, float seconds)
     {
         float rise = seconds / FadeInSeconds;
         float fall = seconds / FadeOutSeconds;
-        global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
+        ViewPane pane = camera.Pane;
         int width = pane.Right - pane.Left + 1;
         int height = pane.Bottom - pane.Top + 1;
         Vector point = star.ScreenPoint;
@@ -345,10 +345,7 @@ public class StarLensGlow
             }
         }
 
-        static float Between(float first, float second)
-        {
-            return (float)(first > second ? second * 0.7 + first * 0.3 : second * 0.3 + first * 0.7);
-        }
+        static float Between(float first, float second) => (float)(first > second ? second * 0.7 + first * 0.3 : second * 0.3 + first * 0.7);
 
         switch (Detail)
         {
@@ -432,11 +429,11 @@ public class StarLensGlow
 
         if (TextureAlpha)
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.One);
+            OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.One);
         }
         else
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
+            OpenGl.BlendFunction(BlendFactor.One, BlendFactor.One);
         }
         if (s_drawWithoutBlending)
         {

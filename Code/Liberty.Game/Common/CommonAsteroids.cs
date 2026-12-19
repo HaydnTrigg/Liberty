@@ -87,17 +87,6 @@ public static class CommonAsteroids
 
     public class AsteroidMarker
     {
-        public AsteroidMarker()
-        {
-            CubeId = 0;
-            Id = 0;
-            ObjectId = ObjectId.None;
-            Next = null;
-            Active = false;
-            Mine = false;
-            InstantKill = false;
-        }
-
         protected virtual void Destruct()
         {
             if (Next != null)
@@ -281,30 +270,10 @@ public static class CommonAsteroids
             return Rotations;
         }
 
-        public int GetCubeSize()
-        {
-            return CubeSize;
-        }
-
-        public Exclusion.AsteroidExclusionZoneManager? GetExclusionManager()
-        {
-            return ExclusionManager;
-        }
-
         public void SetCubeSize(int cubeSize)
         {
             CubeSize = cubeSize;
             CubeArrangement.CubeSize = cubeSize;
-        }
-
-        public void SetFillDistance(int distance)
-        {
-            FillDistance = distance;
-        }
-
-        public void SetEmptyFrequency(float frequency)
-        {
-            EmptyFrequency = frequency;
         }
 
         public void SetSystem(SystemId fieldSystem)
@@ -319,7 +288,8 @@ public static class CommonAsteroids
 
         public CommonAsteroids.CubeArrangement CubeArrangement = new();
         public int ReferenceCount;
-        public SortedDictionary<uint, CommonAsteroids.AsteroidCube> Cubes = [];
+        public Dictionary<uint, CommonAsteroids.AsteroidCube> Cubes = [];
+        private static readonly List<uint> s_expired = [];
         public Universe.Zone? Zone;
         public CommonAsteroids.AsteroidMarker? Changes;
         public Exclusion.AsteroidExclusionZoneManager? ExclusionManager;
@@ -332,13 +302,8 @@ public static class CommonAsteroids
 
         public AsteroidField()
         {
-            Zone = null;
             CubeSize = 250;
             FillDistance = 1000;
-            EmptyFrequency = 0.0f;
-            ReferenceCount = 0;
-            ExclusionManager = null;
-            Changes = null;
         }
 
         protected virtual void Destruct()
@@ -428,7 +393,7 @@ public static class CommonAsteroids
                             Vector rotation;
                             if (ini.IsValueEmpty(4) || ini.IsValueEmpty(5) || ini.IsValueEmpty(6))
                             {
-                                GameLog.Error("invalid rotation specified for an asteroid");
+                                Log.Error("invalid rotation specified for an asteroid");
                                 rotation = new Vector(0.0f, 0.0f, 0.0f);
                             }
                             else
@@ -474,7 +439,7 @@ public static class CommonAsteroids
                             Universe.Zone? excluded = Universe.GetZone(name);
                             if (excluded == null)
                             {
-                                GameLog.Error($"AsteroidField linked to missing Exclusion Zone ({name}) in file named ({ini.GetFileName()})");
+                                Log.Error($"AsteroidField linked to missing Exclusion Zone ({name}) in file named ({ini.FileName})");
                             }
                             else
                             {
@@ -590,7 +555,7 @@ public static class CommonAsteroids
                     }
                     else
                     {
-                        GameLog.Error($"loot zone information attached to asteroid field ({ini.GetFileName()}) that has no zone");
+                        Log.Error($"loot zone information attached to asteroid field ({ini.FileName}) that has no zone");
                     }
                 }
             }
@@ -662,7 +627,7 @@ public static class CommonAsteroids
             {
                 return false;
             }
-            float distance = (float)global::System.Math.Sqrt((double)distanceSquared);
+            float distance = (float)Math.Sqrt((double)distanceSquared);
             float edge = 0.0f;
             if (distance > 0.0001f)
             {
@@ -686,7 +651,7 @@ public static class CommonAsteroids
             {
                 return 0.0f;
             }
-            float distance = (float)global::System.Math.Sqrt((double)distanceSquared);
+            float distance = (float)Math.Sqrt((double)distanceSquared);
             float edge = 0.0f;
             if (distance > 0.0001f)
             {
@@ -702,7 +667,7 @@ public static class CommonAsteroids
 
         public void FlushChanges()
         {
-            List<uint> expired = [];
+            List<uint> expired = s_expired;
             foreach ((uint id, CommonAsteroids.AsteroidCube cube) in Cubes)
             {
                 if (cube.GetState() == CubeState.Expired)
@@ -719,6 +684,7 @@ public static class CommonAsteroids
                 Cubes[id].Delete();
                 Cubes.Remove(id);
             }
+            expired.Clear();
             Changes?.Delete();
             Changes = null;
         }
@@ -726,7 +692,7 @@ public static class CommonAsteroids
         public void PopulateAsteroids(in Vector position, in Vector direction)
         {
             Vector cube = ClosestCubePosition(position);
-            float maxDistanceSquared = (float)((GetCubeSize() * 0.99) * (GetCubeSize() * 0.99));
+            float maxDistanceSquared = (float)((CubeSize * 0.99) * (CubeSize * 0.99));
             int stepX = position.X > cube.X ? CubeSize : -CubeSize;
             int stepY = position.Y > cube.Y ? CubeSize : -CubeSize;
             int stepZ = position.Z > cube.Z ? CubeSize : -CubeSize;
@@ -841,12 +807,6 @@ public static class CommonAsteroids
         public SystemId System;
         public List<CommonAsteroids.AsteroidField> Fields = [];
         public int FindIndex;
-
-        public AsteroidSystem()
-        {
-            System = SystemId.None;
-            ReferenceCount = 0;
-        }
 
         protected virtual void Destruct()
         {
@@ -1015,8 +975,8 @@ public static class CommonAsteroids
         int indexZ = FloatToInt(s_cubeRandom.Next() / 8192.0f);
 
         float angle = rotations.X[ClampRotation(indexX)];
-        float cosine = global::System.MathF.Cos(angle);
-        float sine = global::System.MathF.Sin(angle);
+        float cosine = MathF.Cos(angle);
+        float sine = MathF.Sin(angle);
         for (int column = 0; column < 3; column++)
         {
             float previous = orientation[1, column];
@@ -1025,8 +985,8 @@ public static class CommonAsteroids
         }
 
         angle = rotations.Y[ClampRotation(indexY)];
-        cosine = global::System.MathF.Cos(angle);
-        sine = global::System.MathF.Sin(angle);
+        cosine = MathF.Cos(angle);
+        sine = MathF.Sin(angle);
         for (int column = 0; column < 3; column++)
         {
             float previous = orientation[0, column];
@@ -1035,8 +995,8 @@ public static class CommonAsteroids
         }
 
         angle = rotations.Z[ClampRotation(indexZ)];
-        cosine = global::System.MathF.Cos(angle);
-        sine = global::System.MathF.Sin(angle);
+        cosine = MathF.Cos(angle);
+        sine = MathF.Sin(angle);
         for (int column = 0; column < 3; column++)
         {
             float previous = orientation[0, column];

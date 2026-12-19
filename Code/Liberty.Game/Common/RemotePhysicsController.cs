@@ -1,6 +1,8 @@
+using Liberty.Physics.World;
+
 namespace Liberty.Game.Common;
 
-public class RemotePhysicsController : PhysicsSystem.ObjectController, IRemotePhysicsSimulation, global::Liberty.Physics.World.IPhysicsGolemUser
+public class RemotePhysicsController : PhysicsSystem.ObjectController, IRemotePhysicsSimulation, IPhysicsGolemUser
 {
     protected override void Destruct()
     {
@@ -10,7 +12,7 @@ public class RemotePhysicsController : PhysicsSystem.ObjectController, IRemotePh
 
     public RemotePhysicsSimulationState SimulationState { get; } = new();
 
-    public RemotePhysicsController(global::Liberty.Physics.World.PhysicsBody body, in global::Liberty.Physics.World.PhysicsGolemParameters parameters, in Vector position, in Vector velocity, in Quaternion orientation)
+    public RemotePhysicsController(PhysicsBody body, in PhysicsGolemParameters parameters, in Vector position, in Vector velocity, in Quaternion orientation)
         : base(body, parameters)
     {
         ApplyRemoteUpdate(position, orientation, 0.0);

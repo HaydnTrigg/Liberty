@@ -114,7 +114,7 @@ public class EncounterLootMachine : EncounterObjectMachine
                 loot.Count -= (int)tractoredMessage.Count;
                 loot.Good = tractoredMessage.Good;
                 loot.CargoId = tractoredMessage.CargoId;
-                loot.CarrierClient = ContentPlayer.RequireByShip(tractoredMessage.Ship).GetClient();
+                loot.CarrierClient = ContentPlayer.RequireByShip(tractoredMessage.Ship).Client;
                 if (loot.Count == 0)
                 {
                     EncounterLootTractoredMessage tractored = new() { Object = loot.Object, Ship = tractoredMessage.Ship };

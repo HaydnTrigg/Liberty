@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
@@ -5,13 +6,13 @@ using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
 
-public sealed class FxEffect
+public sealed class FxEffect : IDisposable
 {
     public const uint AttachmentParent = 0x8000;
 
     private const uint AttachmentNodeHash = 0xEE223B51;
 
-    private readonly record struct Entry(FxNode Node, uint PlainNode, uint Id, uint ParentId);
+    private readonly record struct Entry(FxNode Node, uint PlainNode, uint ParentId);
 
     private readonly AlchemyRenderer _renderer;
     private readonly List<Entry> _nodes = [];
@@ -26,25 +27,16 @@ public sealed class FxEffect
 
     public FxEffectArchetype Archetype { get; }
 
-    private FxNode? Find(uint id)
-    {
-        foreach (Entry entry in _nodes)
-        {
-            if (entry.Id == id)
-            {
-                return entry.Node;
-            }
-        }
-        return null;
-    }
-
     internal bool Initialize(FxNode? attachmentNode)
     {
-        uint attachmentId = AttachmentParent;
+        FxNode? attachment = null;
         _nodes.Clear();
+        FxNode[] created = new FxNode[Archetype.Nodes.Count];
+        FxNode? Find(uint id) => Archetype.IndexOf(id) is int index and >= 0 ? created[index] : null;
         int roots = 0;
-        foreach (FxNodeReference reference in Archetype.Nodes)
+        for (int referenceIndex = 0; referenceIndex < created.Length; referenceIndex++)
         {
+            FxNodeReference reference = Archetype.Nodes[referenceIndex];
             FxNode node;
             if (reference.PlainNode == 0)
             {
@@ -61,9 +53,10 @@ public sealed class FxEffect
                 node = _renderer.CreateNode();
                 if (reference.NameHash == AttachmentNodeHash)
                 {
-                    attachmentId = reference.Id;
+                    attachment = node;
                 }
             }
+            created[referenceIndex] = node;
 
             if (reference.ParentId == AttachmentParent)
             {
@@ -76,20 +69,16 @@ public sealed class FxEffect
                         position++;
                     }
                 }
-                _nodes.Insert(position, new Entry(node, reference.PlainNode, reference.Id, AttachmentParent));
+                _nodes.Insert(position, new Entry(node, reference.PlainNode, AttachmentParent));
                 roots++;
             }
             else
             {
-                _nodes.Add(new Entry(node, reference.PlainNode, reference.Id, reference.ParentId));
+                _nodes.Add(new Entry(node, reference.PlainNode, reference.ParentId));
             }
         }
 
-        _attachment = -1;
-        if (attachmentId != AttachmentParent)
-        {
-            _attachment = _nodes.FindIndex(entry => entry.Id == attachmentId);
-        }
+        _attachment = _nodes.FindIndex(entry => entry.Node == attachment);
 
         _rootCount = 0;
         foreach (Entry entry in _nodes)
@@ -100,7 +89,7 @@ public sealed class FxEffect
                 parent = Find(entry.ParentId);
                 if (parent == null)
                 {
-                    Log.Warning($"Effect {Archetype.Name}: node {entry.Id} names an unknown parent {entry.ParentId}\n");
+                    Log.Warning($"Effect {Archetype.Name}: a node names an unknown parent {entry.ParentId}\n");
                     continue;
                 }
             }
@@ -299,7 +288,7 @@ public sealed class FxEffect
         }
     }
 
-    public void Release() => ReleaseNodes();
+    public void Dispose() => ReleaseNodes();
 
     private void ReleaseNodes()
     {

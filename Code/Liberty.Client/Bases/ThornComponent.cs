@@ -1,25 +1,30 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Thorn;
 
 namespace Liberty.Client.Bases;
 
-public abstract class ThornComponent : BaseThornEntityControls
+public abstract class ThornComponent : ThornControl
 {
+    public virtual void SetAttenuation(float attenuation)
+    {
+    }
+
     public virtual void Stop()
     {
     }
 
-    public virtual void Link(global::System.Span<ThornComponent?> components, int count)
+    public virtual void Link(Span<ThornComponent?> components, int count)
     {
     }
 
-    public virtual bool GetSpeaker(string? name, ref uint voice, [NotNullWhen(true)] ref CharacterObject? character)
-    {
-        return false;
-    }
+    public virtual bool GetSpeaker(string? name, ref uint voice, [NotNullWhen(true)] ref CharacterObject? character) => false;
 
-    public abstract int GetInstance();
+    public abstract EngineInstance? GetInstance();
 
-    public virtual void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public virtual void Draw(IRenderCamera camera)
     {
     }
 
@@ -35,36 +40,28 @@ public abstract class ThornComponent : BaseThornEntityControls
     {
     }
 
-    public virtual bool IsBackground()
-    {
-        return false;
-    }
+    public virtual bool IsBackground() => false;
 
-    public Csys SceneFrame = new();
+    public readonly Csys SceneFrame = new();
 
     public readonly ThornScript Script;
 
-    public global::Liberty.Engine.Thorn.ThornEntityType Type;
+    public ThornEntityType Type;
 
     public string? Label;
 
     public bool IsReference;
 
-    public ThornComponent(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public ThornComponent(Csys csys, ThornScript script, ThornEntity entity)
     {
         this.SceneFrame.CopyFrom(csys);
         this.Script = script;
         Type = entity.EntityType;
-        HeapStrings.Copy(ref Label, entity.Label);
+        Label = entity.Label;
         IsReference = entity.IsReference;
     }
 
-    protected virtual void Destruct()
-    {
-        HeapStrings.Free(ref Label);
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Label = null;
 
     public void Connect(int childIndex, string? childHardpoint, int parentIndex, string? parentHardpoint)
     {
@@ -80,10 +77,10 @@ public abstract class ThornComponent : BaseThornEntityControls
         childHardpoints.AnalyzeInstance(childEntity.GetInstance());
         parentHardpoints.AnalyzeInstance(parentEntity.GetInstance());
 
-        if (EngineHost.Hardpoint.Connect(parentHardpoints.FindNameInstance(parentHardpoint), global::Liberty.Engine.Scene.PartName.FromName(parentHardpoint),
-                childHardpoints.FindNameInstance(childHardpoint), global::Liberty.Engine.Scene.PartName.FromName(childHardpoint)) != global::Liberty.Engine.Scene.HardpointConnectResult.Ok)
+        if (EngineHost.Engine.Hardpoints.Connect(parentHardpoints.FindNameInstance(parentHardpoint), PartName.FromName(parentHardpoint),
+                childHardpoints.FindNameInstance(childHardpoint), PartName.FromName(childHardpoint)) != HardpointConnectResult.Ok)
         {
-            GameLog.Error($"Cannot connect hardpoint {parentHardpoint} on entity {parentEntity.Label} to hardpoint {childHardpoint} on entity {childEntity.Label}");
+            Log.Error($"Cannot connect hardpoint {parentHardpoint} on entity {parentEntity.Label} to hardpoint {childHardpoint} on entity {childEntity.Label}");
         }
 
         childHardpoints.Destroy();
@@ -106,10 +103,9 @@ public abstract class ThornComponent : BaseThornEntityControls
         childHardpoints.AnalyzeInstance(childEntity.GetInstance());
         parentHardpoints.AnalyzeInstance(parentEntity.GetInstance());
 
-        if (EngineHost.Engine.DestroyJoint(parentHardpoints.FindNameInstance(parentHardpoint),
-                childHardpoints.FindNameInstance(childHardpoint)) != true)
+        if (childHardpoints.FindNameInstance(childHardpoint)?.Detach() != true)
         {
-            GameLog.Error($"Cannot disconnect hardpoint {parentHardpoint} on entity {parentEntity.Label} from hardpoint {childHardpoint} on entity {childEntity.Label}");
+            Log.Error($"Cannot disconnect hardpoint {parentHardpoint} on entity {parentEntity.Label} from hardpoint {childHardpoint} on entity {childEntity.Label}");
         }
 
         childHardpoints.Destroy();
@@ -118,8 +114,5 @@ public abstract class ThornComponent : BaseThornEntityControls
         childHardpoints.Delete();
     }
 
-    public bool Matches(global::Liberty.Engine.Thorn.ThornEntityType type, string? name)
-    {
-        return !IsReference && this.Type == type && string.CompareOrdinal(Label, name) == 0;
-    }
+    public bool Matches(ThornEntityType type, string? name) => !IsReference && this.Type == type && string.CompareOrdinal(Label, name) == 0;
 }

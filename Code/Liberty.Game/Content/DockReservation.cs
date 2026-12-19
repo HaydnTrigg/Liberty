@@ -40,11 +40,7 @@ public class DockReservation
 
     public DockReservation()
     {
-        System = SystemId.None;
-        Ship = ObjectId.None;
-        Target = ObjectId.None;
         DockPointIndex = -1;
-        AtPoint = false;
         CreationTime = GameSupport.GetGameTime();
         Scripted = false;
     }

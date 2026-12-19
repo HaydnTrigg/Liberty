@@ -6,7 +6,6 @@ public class RumorHeardCondition : TriggerCondition
 {
     public RumorHeardCondition(MissionBase mission) : base(mission)
     {
-        Location = RoomId.None;
     }
 
     public RoomId Location;

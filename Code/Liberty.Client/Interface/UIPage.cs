@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -24,10 +26,7 @@ public static class UIPage
     {
         public UIPage.ControlDescription?[]? Controls;
 
-        public void Zero()
-        {
-            Controls = null;
-        }
+        public void Zero() => Controls = null;
     }
 
     public class SizeParameters : IWindowSetup
@@ -86,21 +85,13 @@ public static class UIPage
             Page.Zero();
         }
 
-        public List<UIPage.ControlDescription> Controls = [];
+        public readonly List<UIPage.ControlDescription> Controls = [];
 
-        public UIPage.PageDescription Page = new();
+        public readonly UIPage.PageDescription Page = new();
 
-        public PageLoader()
-        {
-            Page.Zero();
-        }
+        public PageLoader() => Page.Zero();
 
-        protected virtual void Destruct()
-        {
-            Clear();
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => Clear();
 
         public bool Load(string? filename)
         {
@@ -294,7 +285,7 @@ public static class UIPage
                 SkipSpace();
                 int start = _position;
                 _position = NumberEnd(start, fraction: false);
-                return Read(start, ref value, LeadingNumber.Integer(line[start.._position]));
+                return Read(start, ref value, Numbers.ParseClampedInt(line.AsSpan(start, _position - start)));
             }
 
             public LineReader Quote()
@@ -374,11 +365,6 @@ public static class UIPage
                 return index;
             }
         }
-
-        public UIPage.PageDescription GetPage()
-        {
-            return Page;
-        }
     }
 
     public interface IUIPage
@@ -388,33 +374,23 @@ public static class UIPage
 
     public class MasterWindow : Window3D, UIPage.IUIPage, Event.IHandler
     {
-        public virtual bool Handle(UserCommand @event)
-        {
-            return false;
-        }
+        public virtual bool Handle(UserCommand @event) => false;
 
         public UIPage.PageDescription? Description;
 
         public UIPage.IUIPage? Page;
 
-        public MasterWindow(UIPage.PageDescription? pageDescription)
-        {
-            this.Description = pageDescription;
-            Page = null;
-        }
+        public MasterWindow(UIPage.PageDescription? pageDescription) => this.Description = pageDescription;
 
-        protected override void Destruct()
+        public override void Delete()
         {
             (Page as UIPage.Page)?.Delete();
             Page = null;
             Event.IHandler.Destruct(this);
-            base.Destruct();
+            base.Delete();
         }
 
-        public virtual Window3D? Find(string name)
-        {
-            return Page != null ? Page.Find(name) : null;
-        }
+        public virtual Window3D? Find(string name) => Page != null ? Page.Find(name) : null;
 
         protected T RequireWindow<T>(string name) where T : Window3D =>
             (T?)Find(name) ?? throw new InvalidOperationException($"The page has no {name} window.");
@@ -426,7 +402,7 @@ public static class UIPage
             if (Description == null)
                 return false;
 
-            global::Liberty.Engine.Cameras.IRenderCamera camera = WindowManager.GetCamera();
+            IRenderCamera camera = WindowManager.GetCamera();
             Vector topLeft = default;
             camera.ScreenToPoint(ref topLeft, 0.0f, 0.0f);
             Vector bottomRight = default;
@@ -448,7 +424,7 @@ public static class UIPage
         }
     }
 
-    internal static string?[] s_censusPages =
+    internal static readonly string?[] s_censusPages =
     {
         "Interface\\intro\\PAGE_ServerSelect.page",
         "Interface\\intro\\PAGE_AccountSelect.page",
@@ -525,17 +501,9 @@ public static class UIPage
 
     public class Page : UIPage.IUIPage
     {
-        protected virtual void Destruct()
-        {
-            Clear();
-        }
+        public virtual void Delete() => Clear();
 
-        public void Delete() => Destruct();
-
-        public virtual Window3D? Find(string name)
-        {
-            return _windows.TryGetValue(name, out Window3D? window) ? window : null;
-        }
+        public virtual Window3D? Find(string name) => _windows.TryGetValue(name, out Window3D? window) ? window : null;
 
         public bool Initialize(UIPage.PageDescription pageDescription, in Transform pageTransform, Window3D? parent)
         {
@@ -570,7 +538,7 @@ public static class UIPage
             return true;
         }
 
-        private SortedDictionary<string, Window3D> _windows = new(StringComparer.Ordinal);
+        private readonly SortedDictionary<string, Window3D> _windows = new(StringComparer.Ordinal);
     }
 
     internal static UIPage.IUIPage? CreatePage(UIPage.PageDescription pageDescription, in Transform pageTransform, Window3D? parent)

@@ -13,36 +13,12 @@ public interface IHudItem
 
     void Delete();
 
-    void SetPane()
-    {
-    }
+    bool Keep() => true;
 
-    bool Keep()
-    {
-        return true;
-    }
-
-    void Unload()
-    {
-    }
-
-    void SetTarget(SpaceObject? @object)
-    {
-        ItemState.Target.CopyFrom(@object);
-    }
+    void SetTarget(SpaceObject? @object) => ItemState.Target.CopyFrom(@object);
 
     void Render(float delta)
     {
-    }
-
-    bool KeyCommand()
-    {
-        return false;
-    }
-
-    bool KeyEvent()
-    {
-        return false;
     }
 
     void RequestToolTip()

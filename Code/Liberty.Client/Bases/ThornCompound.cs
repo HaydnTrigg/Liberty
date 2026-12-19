@@ -1,16 +1,19 @@
 using System;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Scene.Animation;
+using Liberty.Engine.Thorn;
 
 namespace Liberty.Client.Bases;
 
 public class ThornCompound : ThornComponent
 {
-    public int AddMotion(int eventId)
+    public int AddMotion(ThornMotionEvent motion)
     {
         for (int motionIndex = 0; motionIndex < MaxMotions; motionIndex++)
         {
             if (!MotionUsed[motionIndex])
             {
-                MotionEvents[motionIndex] = eventId;
+                MotionEvents[motionIndex] = motion;
                 MotionUsed[motionIndex] = true;
                 return motionIndex;
             }
@@ -20,61 +23,55 @@ public class ThornCompound : ThornComponent
 
     public void GetRootTransform(ref Transform transform)
     {
-        if (Instance == -1)
+        if (Instance == null)
         {
             return;
         }
-        Vector position = EngineHost.Engine.GetPosition(Instance);
-        Matrix3 orientation = EngineHost.Engine.GetOrientation(Instance);
+        Vector position = Instance.Position;
+        Matrix3 orientation = Instance.Orientation;
         transform.Translation = position;
         transform.Orientation = orientation;
     }
 
     public void RemoveMotion(int slot)
     {
-        EngineHost.Animation.ScriptStop(Motions[slot]);
-        EngineHost.Animation.ReleaseScriptInstance(Motions[slot]);
-        Motions[slot] = -1;
-        MotionEvents[slot] = -1;
+        Motions[slot]?.Stop();
+        Motions[slot]?.Dispose();
+        Motions[slot] = null;
+        MotionEvents[slot] = null;
         MotionUsed[slot] = false;
     }
 
-    public override int GetInstance()
-    {
-        return Instance;
-    }
+    public override EngineInstance? GetInstance() => Instance;
 
     public SupportObject? Model;
 
-    public int Instance;
+    public EngineInstance? Instance;
 
     public Liberty.Engine.Scene.Animation.ScriptSet? Scripts;
 
     public bool Owned;
 
-    public Csys Origin = new();
+    public readonly Csys Origin = new();
 
-    public Csys Frame = new();
+    public readonly Csys Frame = new();
 
-    public int[] Motions = new int[MaxMotions];
+    public readonly ScriptInstance?[] Motions = new ScriptInstance?[MaxMotions];
 
-    public int[] MotionEvents = new int[MaxMotions];
+    public readonly ThornMotionEvent?[] MotionEvents = new ThornMotionEvent?[MaxMotions];
 
-    public bool[] MotionUsed = new bool[MaxMotions];
+    public readonly bool[] MotionUsed = new bool[MaxMotions];
 
-    public HardpointSummary Hardpoints = new();
+    public readonly HardpointSummary Hardpoints = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Hardpoints.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
-    public ThornCompound(Csys csys, Csys origin, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornCompound(Csys csys, Csys origin, ThornScript script, ThornEntity entity) : base(csys, script, entity)
     {
-        Model = null;
-        Instance = -1;
-        Scripts = null;
         this.Origin.CopyFrom(origin);
         Frame.SetIdentity();
         ResetMotions();
@@ -103,7 +100,7 @@ public class ThornCompound : ThornComponent
         }
     }
 
-    public void SetInstance(int instance)
+    public void SetInstance(EngineInstance? instance)
     {
         this.Instance = instance;
         Hardpoints.Destroy();
@@ -114,39 +111,39 @@ public class ThornCompound : ThornComponent
     {
         for (int motionIndex = 0; motionIndex < MaxMotions; motionIndex++)
         {
-            Motions[motionIndex] = -1;
-            MotionEvents[motionIndex] = -1;
+            Motions[motionIndex] = null;
+            MotionEvents[motionIndex] = null;
             MotionUsed[motionIndex] = false;
         }
     }
 
-    public override bool StartMotion(global::Liberty.Engine.Thorn.ThornMotionEvent motion)
+    public override bool StartMotion(ThornMotionEvent motion)
     {
         if (Scripts != null)
         {
-            int slot = AddMotion(motion.EventId);
+            int slot = AddMotion(motion);
             if (slot == -1)
             {
                 return false;
             }
-            this.Motions[slot] = EngineHost.Animation.CreateScriptInstance(Scripts, Instance, motion.ScriptName);
-            if (this.Motions[slot] != -1)
+            this.Motions[slot] = Scripts?.CreateInstance(Instance, motion.ScriptName);
+            if (this.Motions[slot] != null)
             {
-                EngineHost.Animation.ScriptStart(this.Motions[slot], global::Liberty.Engine.Scene.Animation.AnimationOptions.FromEventFlags(motion.EventFlags), motion.StartTime, motion.TimeScale,
+                this.Motions[slot]?.Start(AnimationOptions.FromEventFlags(motion.EventFlags), motion.StartTime, motion.TimeScale,
                     motion.TransitionDuration, motion.Weight, motion.TranslationScale, null);
             }
         }
         return true;
     }
 
-    public override void StopMotion(global::Liberty.Engine.Thorn.ThornMotionEvent motion)
+    public override void StopMotion(ThornMotionEvent motion)
     {
         if (Scripts != null)
         {
             int slot = -1;
             for (int motionIndex = 0; motionIndex < MaxMotions; motionIndex++)
             {
-                if (MotionUsed[motionIndex] && MotionEvents[motionIndex] == motion.EventId)
+                if (MotionUsed[motionIndex] && MotionEvents[motionIndex] == motion)
                 {
                     slot = motionIndex;
                     break;
@@ -164,68 +161,71 @@ public class ThornCompound : ThornComponent
     {
         Frame.Position = position;
         Vector instancePosition = Frame.Position + Frame.Orientation * Origin.Position;
-        EngineHost.Engine.SetPosition(Instance, SceneFrame.TransformFromFrame(instancePosition));
-        EngineHost.Engine.UpdateInstance(Instance, 0);
+        Instance?.Position = SceneFrame.TransformFromFrame(instancePosition);
+        Instance?.UpdateJoints();
     }
 
     public override void SetOrientation(Matrix3 orientation)
     {
         Frame.Orientation = orientation;
         Matrix3 instanceOrientation = Frame.Orientation * Origin.Orientation;
-        EngineHost.Engine.SetOrientation(Instance, SceneFrame.TransformFromFrame(instanceOrientation));
-        EngineHost.Engine.UpdateInstance(Instance, 0);
+        Instance?.Orientation = SceneFrame.TransformFromFrame(instanceOrientation);
+        Instance?.UpdateJoints();
     }
 
-    public override void GetPosition(ref Vector position)
+    public override Vector GetPosition(Vector position)
     {
-        Vector instancePosition = SceneFrame.TransformToFrame(EngineHost.Engine.GetPosition(Instance));
-        Matrix3 instanceOrientation = SceneFrame.TransformToFrame(EngineHost.Engine.GetOrientation(Instance));
+        Vector instancePosition = SceneFrame.TransformToFrame(Instance?.Position ?? default);
+        Matrix3 instanceOrientation = SceneFrame.TransformToFrame(Instance?.Orientation ?? Matrix3.Identity);
         Matrix3 frameOrientation = instanceOrientation * Origin.Orientation.Transpose();
         position = instancePosition - frameOrientation * Origin.Position;
+        return position;
     }
 
-    public override void GetOrientation(ref Matrix3 orientation)
+    public override Matrix3 GetOrientation(Matrix3 orientation)
     {
-        Matrix3 instanceOrientation = SceneFrame.TransformToFrame(EngineHost.Engine.GetOrientation(Instance));
+        Matrix3 instanceOrientation = SceneFrame.TransformToFrame(Instance?.Orientation ?? Matrix3.Identity);
         orientation = instanceOrientation * Origin.Orientation.Transpose();
+        return orientation;
     }
 
-    public override void GetPartTransform(global::Liberty.Engine.Thorn.ThornTargetType targetType, string? targetPart, ref Transform transform)
+    public override Transform GetPartTransform(ThornTargetType targetType, string? targetPart, Transform transform)
     {
-        if (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Root || (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Part && (string.IsNullOrEmpty(targetPart) || string.Equals(targetPart, "root", StringComparison.OrdinalIgnoreCase))))
+        if (targetType == ThornTargetType.Root || (targetType == ThornTargetType.Part && (string.IsNullOrEmpty(targetPart) || string.Equals(targetPart, "root", StringComparison.OrdinalIgnoreCase))))
         {
             GetRootTransform(ref transform);
-            return;
+            return transform;
         }
 
-        if (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Hardpoint)
+        if (targetType == ThornTargetType.Hardpoint)
         {
             int index = Hardpoints.FindName(targetPart);
             if (index == -1)
             {
-                return;
+                return transform;
             }
 
-            int partInstance = Hardpoints.GetInstance(index);
-            global::Liberty.Engine.Scene.HardpointInfo placement = Hardpoints.GetInfo(index);
-            Vector partPosition = EngineHost.Engine.GetPosition(partInstance);
-            Matrix3 partOrientation = EngineHost.Engine.GetOrientation(partInstance);
+            EngineInstance? partInstance = Hardpoints.GetInstance(index);
+            HardpointInfo placement = Hardpoints.GetInfo(index);
+            Vector partPosition = partInstance?.Position ?? default;
+            Matrix3 partOrientation = partInstance?.Orientation ?? Matrix3.Identity;
             transform.Translation = partPosition + partOrientation * placement.Point;
             transform.Orientation = partOrientation * placement.Orientation;
-            return;
+            return transform;
         }
 
-        GameLog.Error("Thorn requested a sub_part for which the implementation is not written");
+        Log.Error("Thorn requested a sub_part for which the implementation is not written");
+        return transform;
     }
 
-    public override bool ConnectHardpoints(global::Liberty.Engine.Thorn.ThornConnectHardpointsEvent connect)
+    public override bool ConnectHardpoints(ThornConnectHardpointsEvent connect)
     {
         this.Connect(connect.EntityIndex, connect.Hardpoint, connect.TargetEntityIndex, connect.ParentHardpoint);
         Script.SetConnected(connect.EntityIndex, true);
         return true;
     }
 
-    public override void DisconnectHardpoints(global::Liberty.Engine.Thorn.ThornConnectHardpointsEvent connect)
+    public override void DisconnectHardpoints(ThornConnectHardpointsEvent connect)
     {
         Disconnect(connect.EntityIndex, connect.Hardpoint, connect.TargetEntityIndex, connect.ParentHardpoint);
         Script.SetConnected(connect.EntityIndex, false);

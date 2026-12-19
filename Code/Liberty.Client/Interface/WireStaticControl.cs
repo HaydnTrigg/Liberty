@@ -5,10 +5,7 @@ namespace Liberty.Client.Interface;
 
 public class WireStaticControl : WindowControl
 {
-    public override bool HitTest(in Vector mouse)
-    {
-        return false;
-    }
+    public override bool HitTest(in Vector mouse) => false;
 
     public Transform Center = Transform.Identity;
 
@@ -38,19 +35,7 @@ public class WireStaticControl : WindowControl
 
     public FrameSides Sides;
 
-    public WireStaticControl()
-    {
-        MouseOver = false;
-        Highlight = false;
-        Down = false;
-        White = false;
-        Selected = false;
-        BlinkOver = true;
-        ShowDisabled = false;
-        InterfaceSoundId = InterfaceSoundId.SelectItem;
-        HasColor = false;
-        Flush = false;
-    }
+    public WireStaticControl() => BlinkOver = true;
 
     public void Initialize(in Vector position, in Vector size, bool white, StringId toolTip, FrameSides? sides = null)
     {
@@ -156,10 +141,7 @@ public class WireStaticControl : WindowControl
         Center.Orientation = frameOrientation;
     }
 
-    public override void SetDrawDisabled(bool drawDisabled)
-    {
-        ShowDisabled = drawDisabled;
-    }
+    public override void SetDrawDisabled(bool drawDisabled) => ShowDisabled = drawDisabled;
 
     public override void SetCustomColor(Rgba color, bool use)
     {
@@ -167,10 +149,7 @@ public class WireStaticControl : WindowControl
         HasColor = use;
     }
 
-    public override void SetSelected(bool selected)
-    {
-        this.Selected = selected;
-    }
+    public override void SetSelected(bool selected) => this.Selected = selected;
 
     public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {

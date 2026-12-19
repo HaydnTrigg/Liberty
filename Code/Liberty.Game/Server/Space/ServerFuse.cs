@@ -4,7 +4,6 @@ public class ServerFuse : Fuse
 {
     public ServerFuse(in IdString name, float lifetime = -1.0f) : base(name, lifetime)
     {
-        DestroyRoot = false;
     }
 
     public ServerFuse() : this(new IdString(""), -1.0f)
@@ -94,7 +93,7 @@ public class ServerFuse : Fuse
 
             if (action.Read(ini))
             {
-                AddAction(action.GetTriggerTime(), action);
+                AddAction(action.TriggerTime, action);
                 if (action.ShouldRandomize())
                 {
                     Randomize = true;

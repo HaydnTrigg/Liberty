@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Immutable;
 using System.IO;
+using Liberty.Files;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Personalities;
 using Liberty.Game.Content.Players;
@@ -10,6 +13,10 @@ namespace Liberty.Game.Content;
 
 public static class ContentData
 {
+    public static readonly ImmutableArray<string> PilotFiles = ["missions\\pilots_population.ini", "missions\\pilots_story.ini"];
+
+    public static readonly ImmutableArray<string> NpcShipFiles = ["missions\\npcships.ini", "missions\\npcships_test.ini"];
+
     public static void Load()
     {
         ReadIni("audio\\voices_space_male.ini", ReadVoices);
@@ -20,10 +27,14 @@ public static class ContentData
 
         ReadIni("missions\\voice_properties.ini", VoiceProperties.Load);
         ReadIni("missions\\formations.ini", ReadFormations);
-        ReadIni("missions\\pilots_population.ini", ReadPilots);
-        ReadIni("missions\\pilots_story.ini", ReadPilots);
-        ReadIni("missions\\npcships.ini", ReadNpcShipArchetypes);
-        ReadIni("missions\\npcships_test.ini", ReadNpcShipArchetypes);
+        foreach (string file in PilotFiles)
+        {
+            ReadIni(file, ReadPilots);
+        }
+        foreach (string file in NpcShipFiles)
+        {
+            ReadIni(file, ReadNpcShipArchetypes);
+        }
         ReadIni("missions\\faction_prop.ini", FactionProperties.Load);
         ReadIni("equipment\\commodities_per_faction.ini", FactionProperties.LoadGoods);
         ReadIni("missions\\shipclasses.ini", ShipClasses.Load);
@@ -50,7 +61,7 @@ public static class ContentData
         Formation.ClearAll();
     }
 
-    private static void ReadIni(string file, global::System.Action<IniFileReader> reader)
+    private static void ReadIni(string file, Action<IniFileReader> reader)
     {
         IniFileReader ini = new();
         OpenIni(file, ini);
@@ -95,6 +106,6 @@ public static class ContentData
 
     public static bool OpenIni(string? file, IniFileReader ini)
     {
-        return ini.Open(Path.Join(GameApi.GetDataPath().GetFileName(), file));
+        return ini.Open(Path.Join(DataFolder.Root, file));
     }
 }

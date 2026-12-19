@@ -3,27 +3,20 @@ using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
 public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Event.IHandler
 {
-    public ClientGameObject? ViewObject()
-    {
-        return (ClientGameObject?)ShownObject.Get();
-    }
+    public ClientGameObject? ViewObject() => (ClientGameObject?)ShownObject.Get();
 
     protected SpaceObject RequiredShownObject => ShownObject.Get() ?? throw new InvalidOperationException("The HUD view shows no object.");
 
-    public ClientGameObject? WatchedObject()
-    {
-        return (ClientGameObject?)ItemState.Target.Get();
-    }
+    public ClientGameObject? WatchedObject() => (ClientGameObject?)ItemState.Target.Get();
 
-    public static void SetControlOffset(WindowControl control, in Vector offset)
-    {
-        control.SetModelOffset(offset);
-    }
+    public static void SetControlOffset(WindowControl control, in Vector offset) => control.SetModelOffset(offset);
 
     public void FrameShip()
     {
@@ -31,7 +24,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         {
             InstanceBox box = new();
             ref readonly Transform frame = ref RequiredShownObject.GetTransform();
-            box.Set(RequiredShownObject.GetIndex(), frame, false);
+            box.Set(RequiredShownObject.GetInstance(), frame, false);
             box.GetSphere(ref ModelCenter);
             float width = box.Max.X - box.Min.X;
             float depth = box.Max.Z - box.Min.Z;
@@ -41,10 +34,10 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public float ModelRadius;
     public Vector ModelCenter;
-    public Watcher<SpaceObject> ShownObject = new();
-    public CachedWire Wire = new();
+    public readonly Watcher<SpaceObject> ShownObject = new();
+    public readonly CachedWire Wire = new();
     public ushort PickedSubObject;
-    public GameCamera Camera = new();
+    public readonly GameCamera Camera = new();
     public bool ViewSet;
     public Vector ViewCenter;
     public float ViewHalfWidth;
@@ -70,26 +63,23 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public abstract bool Handle(UserCommand @event);
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Camera.Delete();
         Wire.Delete();
         ShownObject.Delete();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
         ItemState.Delete();
     }
 
     public HudTargetBase()
     {
-        PickedSubObject = SubObjectIds.None;
-        IsOpen = false;
-        ViewSet = false;
     }
 
     public virtual void SetObject(SpaceObject? @object)
     {
-        ClientGameObject? ship = @object != null ? ObjectDatabase.FindById(@object.GetId(), ObjectKind.Any) : null;
+        ClientGameObject? ship = @object != null ? ObjectDatabase.Find(@object, ObjectKind.Any) : null;
         if (ship != null && SimpleObject.Cast(ship.Link.CommonObject) == null)
         {
             ship = null;
@@ -106,8 +96,8 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
             FrameShip();
 
             Rgba color = Rgba.Scale(InterfaceColors.LightBlueAlpha, WireColorScale);
-            int instance = RequiredShownObject.GetIndex();
-            Dictionary<int, int> lods = [];
+            EngineInstance? instance = RequiredShownObject.GetInstance();
+            List<(EngineInstance Part, int Level)> lods = [];
             InstanceLods.Force(instance, 3, lods);
             Wire.Init(instance, Rgba.ToArgb(color));
             InstanceLods.Restore(lods);
@@ -141,8 +131,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public void MarkWireParts()
     {
-        EquippedObject? @object = EquippedObject.Cast(ViewObject());
-        if (@object == null)
+        if (EquippedObject.Cast(ViewObject()) is not { } @object)
         {
             return;
         }
@@ -151,15 +140,12 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         CollisionGroupInstance? group;
         while ((group = @object.CollisionGroupManager.Traverse(groups)) != null)
         {
-            Wire.Mark(group.GetRootIndex(), false);
+            Wire.Mark(group.GetRootInstance(), false);
         }
 
-        EquipTraverser equips = new(EquipType.Attached);
-        Equip? equipment;
-        while ((equipment = @object.EquipManager.Traverse(equips)) != null)
+        foreach (Equip equipment in @object.EquipManager.Equipment(EquipType.Attached))
         {
-            int root = ((AttachedEquip)equipment).GetRootIndex();
-            if (root != -1)
+            if (((AttachedEquip)equipment).GetRootInstance() is { } root)
             {
                 Wire.Mark(root, true);
             }
@@ -168,8 +154,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public void ShowGroupParts()
     {
-        EquippedObject? @object = EquippedObject.Cast(ViewObject());
-        if (@object == null)
+        if (EquippedObject.Cast(ViewObject()) is not { } @object)
         {
             return;
         }
@@ -189,21 +174,18 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
             {
                 color = InterfaceColors.Blink(color);
             }
-            Wire.Show(group.GetRootIndex(), false, Rgba.ToArgb(color));
+            Wire.Show(group.GetRootInstance(), false, Rgba.ToArgb(color));
         }
     }
 
     public void ShowEquipmentParts()
     {
-        EquippedObject? @object = EquippedObject.Cast(ViewObject());
-        if (@object == null)
+        if (EquippedObject.Cast(ViewObject()) is not { } @object)
         {
             return;
         }
 
-        EquipTraverser equips = new(EquipType.Attached);
-        Equip? equipment;
-        while ((equipment = @object.EquipManager.Traverse(equips)) != null)
+        foreach (Equip equipment in @object.EquipManager.Equipment(EquipType.Attached))
         {
             Rgba color = InterfaceColors.Blue;
             float damage = 1.0f - equipment.GetRelativeHealth();
@@ -214,8 +196,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
             if (LauncherEquip.Cast(equipment) != null)
             {
-                GunEquip? gun = GunEquip.Cast(equipment);
-                if (gun != null)
+                if (GunEquip.Cast(equipment) is { } gun)
                 {
                     Archetype.Gun? gunArchetype = gun.GunArchetype();
                     if (gunArchetype != null && !gunArchetype.AutoTurret)
@@ -229,8 +210,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
             {
                 color = InterfaceColors.Blink(color);
             }
-            int root = ((AttachedEquip)equipment).GetRootIndex();
-            if (root != -1)
+            if (((AttachedEquip)equipment).GetRootInstance() is { } root)
             {
                 Wire.Show(root, true, Rgba.ToArgb(color));
             }
@@ -246,8 +226,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public void LookFromTarget(float distance)
     {
-        Ship? ship = Ship.Cast(WatchedObject());
-        if (ship == null)
+        if (Ship.Cast(WatchedObject()) is not { } ship)
         {
             return;
         }
@@ -272,8 +251,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         Camera.SetTransform(view);
     }
 
-    private static float s_viewDistanceScale;
-    private static bool s_viewDistanceScaleMade;
+    private static readonly float s_viewDistanceScale = (float)(1.0 / MathF.Tan(ViewFov * MathConstants.DegreesToRadians));
 
     public void SetView(bool turned, float shift)
     {
@@ -283,10 +261,10 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         Vector bottomRight = ViewCenter;
         bottomRight.X += ViewHalfWidth;
         bottomRight.Y -= ViewHalfHeight;
-        global::Liberty.Engine.Cameras.ViewPane pane = Hud.GetScreenRect(topLeft, bottomRight);
+        ViewPane pane = Hud.GetScreenRect(topLeft, bottomRight);
 
         float width = (float)(pane.Right - pane.Left);
-        ref readonly global::Liberty.Engine.Cameras.ViewPane screen = ref WindowManager.Camera.ScreenPane;
+        ref readonly ViewPane screen = ref WindowManager.Camera.ScreenPane;
         pane.Left += FloatToInt((screen.Right - screen.Left + 1) * shift);
         pane.Right += FloatToInt((screen.Right - screen.Left + 1) * shift);
         float border = width * 0.125f;
@@ -296,11 +274,6 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         pane.Bottom -= FloatToInt(border);
         Camera.SetPane(pane);
 
-        if (!s_viewDistanceScaleMade)
-        {
-            s_viewDistanceScale = (float)(1.0 / global::System.MathF.Tan(ViewFov * MathConstants.DegreesToRadians));
-            s_viewDistanceScaleMade = true;
-        }
         Camera.SetFovX(ViewFov);
 
         if (!turned)
@@ -341,8 +314,8 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         tip.Id = PickedSubObject;
         if (count > 1)
         {
-            string name = "";
-            if (ResourceStrings.Load(ids, ref name, 64) == 0)
+            string name = ResourceStrings.Load(ids, 64);
+            if (name.Length == 0)
             {
                 name = "";
             }
@@ -358,7 +331,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public override void Draw()
     {
-        if (!Mouse.IsEnabled() || Space.GetPlayer() == null || Letterbox.IsOn())
+        if (!Mouse.IsEnabled || Space.GetPlayer() == null || Letterbox.IsOn())
         {
             return;
         }
@@ -413,8 +386,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         {
             return StringId.None;
         }
-        EquippedObject? @object = EquippedObject.Cast(ViewObject());
-        if (@object == null)
+        if (EquippedObject.Cast(ViewObject()) is not { } @object)
         {
             return StringId.None;
         }
@@ -431,12 +403,10 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         RayPick pick = new();
         pick.SetRay(Camera.Position, end);
         StringId ids = StringId.None;
-        EquipTraverser equips = new((EquipType.Attached & ~EquipType.Shield));
-        Equip? equipment;
-        while ((equipment = @object.EquipManager.Traverse(equips)) != null)
+        foreach (Equip equipment in @object.EquipManager.Equipment(EquipType.Attached & ~EquipType.Shield))
         {
             AttachedEquip attached = (AttachedEquip)equipment;
-            if (attached.IsConnected() && pick.Pick(attached.GetRootIndex(), PickDistance))
+            if (attached.IsConnected() && pick.Pick(attached.GetRootInstance(), PickDistance))
             {
                 id = equipment.GetId();
                 ids = equipment.GetArchetype().IdsName;
@@ -449,7 +419,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         CollisionGroupInstance? group;
         while ((group = @object.CollisionGroupManager.Traverse(groups)) != null)
         {
-            if (group.GetRootIndex() != -1 && pick.Pick(group.GetRootIndex(), PickDistance))
+            if (group.GetRootInstance() != null && pick.Pick(group.GetRootInstance(), PickDistance))
             {
                 id = group.GetId();
                 ids = NeuroNet.GetPartName(group.GetCollisionGroupType());
@@ -461,7 +431,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public override bool HitTest(in Vector mouse)
     {
-        if (!Mouse.IsEnabled() || Space.GetPlayer() == null || Letterbox.IsOn())
+        if (!Mouse.IsEnabled || Space.GetPlayer() == null || Letterbox.IsOn())
         {
             return false;
         }
@@ -485,8 +455,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         {
             return null;
         }
-        Ship? ship = Ship.Cast(WatchedObject());
-        if (ship == null)
+        if (Ship.Cast(WatchedObject()) is not { } ship)
         {
             return null;
         }

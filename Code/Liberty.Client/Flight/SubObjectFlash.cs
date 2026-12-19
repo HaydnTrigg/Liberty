@@ -1,5 +1,8 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
@@ -14,15 +17,10 @@ public class SubObjectFlash
     public float TriangleDepth;
     public Rgba Color = new();
 
-    internal static void FrameVertex(float x, float y)
-    {
-        OpenGl.Vertex3f(x, y, 0.0f);
-    }
+    internal static void FrameVertex(float x, float y) => OpenGl.Vertex3f(x, y, 0.0f);
 
     public SubObjectFlash()
     {
-        SubObject = SubObjectIds.None;
-        TimeLeft = 0;
         Duration = 0.6f;
         BaseSize = 16.0f;
         CornerSize = 2.5f / 11.0f;
@@ -31,10 +29,7 @@ public class SubObjectFlash
         Color = new Rgba(255, 0, 0, 255);
     }
 
-    public Rgba GetColor(float factor)
-    {
-        return Rgba.Scale(Color, factor);
-    }
+    public Rgba GetColor(float factor) => Rgba.Scale(Color, factor);
 
     public void Update(float seconds, ushort subObject)
     {
@@ -136,17 +131,17 @@ public class SubObjectFlash
         OpenGl.End();
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ref Vector position)
+    public void Draw(IRenderCamera? camera, ref Vector position)
     {
         OpenGl.Disable(GlCapability.Texture2D);
         OpenGl.Disable(GlCapability.DepthTest);
         OpenGl.OrthoCamera(camera);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
+        OpenGl.BlendFunction(BlendFactor.One, BlendFactor.InverseSourceColor);
 
         position.X = (float)DoubleToInt(position.X + 0.5);
         position.Y = (float)DoubleToInt(position.Y + 0.5);
-        float size = (float)global::System.Math.Pow(2.0, 7.0f / Duration * TimeLeft) * BaseSize;
+        float size = (float)Math.Pow(2.0, 7.0f / Duration * TimeLeft) * BaseSize;
         if (TimeLeft > 0.0f)
         {
             Rgba dimColor = GetColor(0.25f);

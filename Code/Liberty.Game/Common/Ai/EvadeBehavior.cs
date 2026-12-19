@@ -51,8 +51,8 @@ public class EvadeBehavior : Behavior
         BreakTime = 3.0f;
         ThreatAheadCosine = 0.707f;
         Dodge = new(owner, pilot, manager);
-        Dodge.SetConeAngle(MathConstants.Pi / 2);
-        Dodge.SetHoldDistance(50.0f);
+        Dodge.ConeAngle = MathConstants.Pi / 2;
+        Dodge.HoldDistance = 50.0f;
         Dodge.SetIntervalTime(6.0f);
         BreakAway = new(owner, pilot, manager);
         DodgeMissile = new(owner, pilot, manager);
@@ -228,12 +228,12 @@ public class EvadeBehavior : Behavior
                 if (DodgeMore)
                 {
                     ShipAi.Personality.EvadeDodgeUse evade = Pilot.Personality.EvadeDodge;
-                    Dodge.SetConeAngle((MathConstants.Pi / 2 < evade.EvadeDodgeConeAngle * 3.0f) ? MathConstants.Pi / 2 : evade.EvadeDodgeConeAngle * 3.0f);
-                    Dodge.SetWaggleAxisConeAngle((MathConstants.Pi / 2 < evade.EvadeDodgeWaggleAxisConeAngle * 3.0f) ? MathConstants.Pi / 2 : evade.EvadeDodgeWaggleAxisConeAngle * 3.0f);
+                    Dodge.ConeAngle = (MathConstants.Pi / 2 < evade.EvadeDodgeConeAngle * 3.0f) ? MathConstants.Pi / 2 : evade.EvadeDodgeConeAngle * 3.0f;
+                    Dodge.WaggleAxisConeAngle = (MathConstants.Pi / 2 < evade.EvadeDodgeWaggleAxisConeAngle * 3.0f) ? MathConstants.Pi / 2 : evade.EvadeDodgeWaggleAxisConeAngle * 3.0f;
                     float interval = evade.EvadeDodgeIntervalTime;
                     Dodge.SetIntervalTime(interval > 1.0f ? interval * 0.5f : interval * 2.0f);
                     Dodge.SetTurnThrottle(1.0f);
-                    Dodge.SetSlideThrottle(1.0f);
+                    Dodge.SlideThrottle = 1.0f;
                 }
                 Dodge.Update(DeltaTime);
                 if (TurnHelper.IsReachable(Pilot.OwnShip, RequiredThreat, 50.0f))
@@ -270,26 +270,26 @@ public class EvadeBehavior : Behavior
 
         ShipAi.Personality.EvadeDodgeUse evade = Pilot.Personality.EvadeDodge;
         ShipAi.Personality.EvadeBreakUse evadeBreak = Pilot.Personality.EvadeBreak;
-        Dodge.SetConeAngle(evade.EvadeDodgeConeAngle);
-        Dodge.SetConeAngleVariance(evade.EvadeDodgeConeAngleVariancePercent);
-        Dodge.SetWaggleAxisConeAngle(evade.EvadeDodgeWaggleAxisConeAngle);
-        Dodge.SetRollAngle(evade.EvadeDodgeRollAngle);
+        Dodge.ConeAngle = evade.EvadeDodgeConeAngle;
+        Dodge.ConeAngleVariance = evade.EvadeDodgeConeAngleVariancePercent;
+        Dodge.WaggleAxisConeAngle = evade.EvadeDodgeWaggleAxisConeAngle;
+        Dodge.RollAngle = evade.EvadeDodgeRollAngle;
         Dodge.SetIntervalTime(evade.EvadeDodgeIntervalTime);
-        Dodge.SetIntervalVariance(evade.EvadeDodgeIntervalTimeVariancePercent);
-        Dodge.SetHoldDistance(evade.EvadeDodgeDistance);
+        Dodge.IntervalVariance = evade.EvadeDodgeIntervalTimeVariancePercent;
+        Dodge.HoldDistance = evade.EvadeDodgeDistance;
         DodgeTime = evade.EvadeDodgeTime;
         BreakTime = evadeBreak.EvadeBreakTime;
         Dodge.SetTurnThrottle(evade.EvadeDodgeTurnThrottle);
-        Dodge.SetSlideThrottle(evade.EvadeDodgeSlideThrottle);
+        Dodge.SlideThrottle = evade.EvadeDodgeSlideThrottle;
         Dodge.SetCorkscrewTurnThrottle(evade.EvadeDodgeCorkscrewTurnThrottle);
         Dodge.SetRollThrottle(evade.EvadeDodgeCorkscrewRollThrottle);
-        Dodge.SetRollFlip(evade.EvadeDodgeCorkscrewRollFlipDirection);
+        Dodge.RollFlip = evade.EvadeDodgeCorkscrewRollFlipDirection;
         ((IDirectionPicker)Dodge).Weights = evade.EvadeDodgeDirectionWeight;
         DodgeStyle dodgeStyle = PickDodgeStyle();
         Dodge.SetStyle(dodgeStyle);
         if (dodgeStyle == DodgeStyle.Slide)
         {
-            DodgeAheadCosine = (float)(-global::System.Math.Cos(MathConstants.Pi / 3));
+            DodgeAheadCosine = (float)(-Math.Cos(MathConstants.Pi / 3));
         }
 
         float total = evadeBreak.EvadeBreakStyleWeight[(int)BreakAwayStyle.Outrun];
@@ -310,8 +310,8 @@ public class EvadeBehavior : Behavior
             breakStyle = BreakAwayStyle.Outrun;
         }
         BreakAway.SetStyle(breakStyle);
-        BreakAway.SetAttemptReverseTime(evadeBreak.EvadeBreakAttemptReverseTime);
-        BreakAway.SetReverseDistance(evadeBreak.EvadeBreakReverseDistance);
+        BreakAway.AttemptReverseTime = evadeBreak.EvadeBreakAttemptReverseTime;
+        BreakAway.ReverseDistance = evadeBreak.EvadeBreakReverseDistance;
         BreakAway.SetTurnThrottle(evadeBreak.EvadeBreakTurnThrottle);
         BreakAway.SetRollThrottle(evadeBreak.EvadeBreakRollThrottle);
         BreakAway.SetIntervalTime(evadeBreak.EvadeBreakIntervalTime);
@@ -319,7 +319,7 @@ public class EvadeBehavior : Behavior
         float spread = evadeBreak.EvadeBreakAfterburnerDelay;
         spread *= evadeBreak.EvadeBreakAfterburnerDelayVariancePercent;
         float jitter = GameRandom.NextSingle() * spread;
-        BreakAway.SetAfterburnerDelay(evadeBreak.EvadeBreakAfterburnerDelay - jitter);
+        BreakAway.AfterburnerDelay = evadeBreak.EvadeBreakAfterburnerDelay - jitter;
         if (Pilot.OwnShip.IsPlayer())
         {
             Dodge.SetDirection(-Pilot.OwnShip.GetOrientation().GetK());

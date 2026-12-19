@@ -1,23 +1,16 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Client.Bases;
 
 public class CharacterPart
 {
-    public CharacterPart()
+    public virtual void Delete()
     {
-        Instance = -1;
-        Name = null;
+        Instance = null;
         Used = false;
     }
-
-    protected virtual void Destruct()
-    {
-        Instance = -1;
-        Used = false;
-    }
-
-    public void Delete() => Destruct();
 
     public string? Name;
-    public int Instance;
+    public EngineInstance? Instance;
     public bool Used;
 }

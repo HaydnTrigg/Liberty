@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Space;
@@ -57,7 +58,7 @@ public class GcsPlayerLine : GcsCopyableLine
     public override void Send()
     {
         int count = Lines.Count;
-        global::System.Span<uint> ids = stackalloc uint[16];
+        Span<uint> ids = stackalloc uint[16];
         for (int lineIndex = 0; lineIndex < count; lineIndex++)
         {
             ids[lineIndex] = Lines[lineIndex];

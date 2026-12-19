@@ -1,11 +1,24 @@
 using System;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
+using Liberty.Physics.World;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Controllers;
 
-internal abstract class GolemController : MotionController
+internal abstract class GolemController : IIndependentController
 {
+	protected FloatPoint TargetPositionWorldSpace;
+	protected FloatQuaternion TargetRotationWorldFromCore;
+	protected FloatPoint MaxTranslationForce;
+	protected FloatPoint MaxTorque;
+	protected float ForceFactor;
+	protected float DampFactor;
+	protected float TorqueFactor;
+
+	protected RealObject ControlledObject;
+	protected Core ControlledCore;
+
 	protected PhysicsTime TimeOfPrimePosition;
 	protected FloatQuaternion PrimeOrientation;
 	protected FloatPoint PrimePositionWorldSpace;
@@ -16,42 +29,52 @@ internal abstract class GolemController : MotionController
 
 	public abstract ResultCode ResolveForProblem(GolemProblem problem);
 
-	public GolemController(RealObject realObject, GolemControllerTemplate golemTemplate) : base(realObject, golemTemplate)
-	{
+	public ControllerPriority GetControllerPriority() => ControllerPriority.Motion;
 
-		MaxDeltaPosition = golemTemplate.MaxDeltaPosition;
-		MaxDeltaOrientation = golemTemplate.MaxDeltaOrientation;
+	public GolemController(RealObject realObject, in PhysicsGolemParameters parameters)
+	{
+		TargetPositionWorldSpace.SetToZero();
+		TargetRotationWorldFromCore.SetIdentity();
+
+		MaxTranslationForce.Set(parameters.MaxForce);
+		MaxTorque.Set(parameters.MaxTorque, parameters.MaxTorque, parameters.MaxTorque);
+		ForceFactor = parameters.ForceFactor;
+		DampFactor = parameters.DampFactor;
+		TorqueFactor = parameters.TorqueFactor;
+
+		ControlledCore = realObject.PhysicalCore;
+		ControlledObject = realObject;
+		ControlledCore.AddCoreController(this);
+
+		MaxDeltaPosition = parameters.MaxDeltaPosition;
+		MaxDeltaOrientation = parameters.MaxDeltaOrientation;
 
 		PrimePositionWorldSpace.SetToZero();
 		VelocityWorldSpace.SetToZero();
 		PrimeOrientation.SetIdentity();
 	}
 
-	protected void BeamObjectToTargetPosition()
-	{
+	protected void BeamObjectToTargetPosition() =>
 		ControlledObject.BeamObjectToNewPosition(in TargetRotationWorldFromCore, in TargetPositionWorldSpace, true);
-	}
 
-	public override void DoSimulationController(SimulationEvent simulationEvent, VectorList<Core> cores)
+	public virtual void DoSimulationController(SimulationEvent simulationEvent, List<Core> cores)
 	{
-		PhysicsTime currentTime = simulationEvent.Environment.GetCurrentTime();
+		PhysicsTime currentTime = simulationEvent.Environment.CurrentTime;
 
-		{
-			float timeSincePrimePosition = currentTime - TimeOfPrimePosition;
-			TargetPositionWorldSpace.AddMultiple(in PrimePositionWorldSpace, in VelocityWorldSpace, timeSincePrimePosition);
-		}
+		float timeSincePrimePosition = currentTime - TimeOfPrimePosition;
+		TargetPositionWorldSpace.AddMultiple(in PrimePositionWorldSpace, in VelocityWorldSpace, timeSincePrimePosition);
 
 		TargetRotationWorldFromCore = PrimeOrientation;
 
-		ref readonly TransformMatrix worldFromCore = ref ControlledCore.GetWorldFromCorePsi();
-		ref readonly FloatPoint currentPositionWorldSpace = ref worldFromCore.GetPosition();
+		ref readonly TransformMatrix worldFromCore = ref ControlledCore.WorldFromCoreLastPsi;
+		ref readonly FloatPoint currentPositionWorldSpace = ref worldFromCore.Translation;
 
-		FloatPoint deltaPosition = default; deltaPosition.Subtract(in this.TargetPositionWorldSpace, in currentPositionWorldSpace);
+		FloatPoint deltaPosition = this.TargetPositionWorldSpace - currentPositionWorldSpace;
 
 		if (!ControlledObject.Flags.ShiftCoreFromObjectIsZero)
 		{
 			FloatPoint coreToObjectShiftWorldSpace = default;
-			worldFromCore.TransformVector(in ControlledObject.GetShiftCoreFromObject(), ref coreToObjectShiftWorldSpace);
+			worldFromCore.TransformVector(in ControlledObject.ShiftCoreFromObject, ref coreToObjectShiftWorldSpace);
 			deltaPosition.Subtract(in coreToObjectShiftWorldSpace);
 		}
 
@@ -68,66 +91,61 @@ internal abstract class GolemController : MotionController
 		deltaPosition.AddMultiple(in ControlledCore.Speed, -simulationEvent.DeltaTime * this.DampFactor);
 
 		float inverseDeltaTime = simulationEvent.InverseDeltaTime;
+		float squaredInverseDeltaTime = simulationEvent.InverseDeltaTime * simulationEvent.InverseDeltaTime;
+		for (int axis = 2; axis >= 0; axis--)
 		{
-			float squaredInverseDeltaTime = simulationEvent.InverseDeltaTime * simulationEvent.InverseDeltaTime;
-			for (int axis = 2; axis >= 0; axis--)
+			float axisForce = deltaPosition.Coordinates[axis] * ControlledCore.Mass * squaredInverseDeltaTime;
+			if (MathF.Abs(axisForce) < MaxTranslationForce.Coordinates[axis]) continue;
+
+			if (deltaPosition.Coordinates[axis] < 0)
 			{
-				float axisForce = deltaPosition.Coordinates[axis] * ControlledCore.GetMass() * squaredInverseDeltaTime;
-				if (MathF.Abs(axisForce) < MaxTranslationForce.Coordinates[axis]) continue;
-
-				if (deltaPosition.Coordinates[axis] < 0)
-				{
-					deltaPosition.Coordinates[axis] = -MaxTranslationForce.Coordinates[axis] * ControlledCore.GetInverseMass() * simulationEvent.DeltaTime * simulationEvent.DeltaTime;
-				}
-				else
-				{
-					deltaPosition.Coordinates[axis] = MaxTranslationForce.Coordinates[axis] * ControlledCore.GetInverseMass() * simulationEvent.DeltaTime * simulationEvent.DeltaTime;
-				}
-			}
-			ControlledCore.Speed.AddMultiple(in deltaPosition, inverseDeltaTime);
-		}
-
-		{
-			FloatQuaternion targetRotationCoreFromWorld = default; targetRotationCoreFromWorld.SetUnitInverse(in TargetRotationWorldFromCore);
-			FloatQuaternion deltaRotationCoreFromCore = default; deltaRotationCoreFromCore.SetProduct(in targetRotationCoreFromWorld, in ControlledCore.RotationWorldFromCoreNextPsi);
-
-			FloatPoint deltaAnglesCoreSpace = default;
-			deltaRotationCoreFromCore.GetAngles(ref deltaAnglesCoreSpace);
-
-			if (deltaAnglesCoreSpace.SquaredLength() > MaxDeltaOrientation * MaxDeltaOrientation)
-			{
-				ResolveForProblem(GolemProblem.BigAngle);
-				return;
-			}
-
-			if (TargetRotationWorldFromCore.DotProduct(in ControlledCore.RotationWorldFromCoreNextPsi) < 0)
-			{
-				deltaAnglesCoreSpace.Multiply(this.TorqueFactor * inverseDeltaTime);
+				deltaPosition.Coordinates[axis] = -MaxTranslationForce.Coordinates[axis] * ControlledCore.InverseMass * simulationEvent.DeltaTime * simulationEvent.DeltaTime;
 			}
 			else
 			{
-				deltaAnglesCoreSpace.Multiply(-this.TorqueFactor * inverseDeltaTime);
+				deltaPosition.Coordinates[axis] = MaxTranslationForce.Coordinates[axis] * ControlledCore.InverseMass * simulationEvent.DeltaTime * simulationEvent.DeltaTime;
 			}
-
-			FloatPoint rotationSpeedChangeCoreSpace = default;
-			rotationSpeedChangeCoreSpace.AddMultiple(in deltaAnglesCoreSpace, in ControlledCore.RotationSpeed, -this.DampFactor);
-
-			for (int axis = 2; axis >= 0; --axis)
-			{
-				float rotationForce = rotationSpeedChangeCoreSpace.Coordinates[axis] * inverseDeltaTime * ControlledCore.GetRotationInertia().Coordinates[axis];
-				if (MathF.Abs(rotationForce) < MaxTorque.Coordinates[axis]) continue;
-
-				if (rotationForce < 0)
-				{
-					rotationSpeedChangeCoreSpace.Coordinates[axis] = -MaxTorque.Coordinates[axis] * ControlledCore.GetInverseRotationInertia().Coordinates[axis] * simulationEvent.DeltaTime;
-				}
-				else
-				{
-					rotationSpeedChangeCoreSpace.Coordinates[axis] = MaxTorque.Coordinates[axis] * ControlledCore.GetInverseRotationInertia().Coordinates[axis] * simulationEvent.DeltaTime;
-				}
-			}
-			ControlledCore.RotationSpeed.Add(in rotationSpeedChangeCoreSpace);
 		}
+		ControlledCore.Speed.AddMultiple(in deltaPosition, inverseDeltaTime);
+
+		FloatQuaternion targetRotationCoreFromWorld = default; targetRotationCoreFromWorld.SetUnitInverse(in TargetRotationWorldFromCore);
+		FloatQuaternion deltaRotationCoreFromCore = default; deltaRotationCoreFromCore.SetProduct(in targetRotationCoreFromWorld, in ControlledCore.RotationWorldFromCoreNextPsi);
+
+		FloatPoint deltaAnglesCoreSpace = default;
+		deltaRotationCoreFromCore.GetAngles(ref deltaAnglesCoreSpace);
+
+		if (deltaAnglesCoreSpace.SquaredLength() > MaxDeltaOrientation * MaxDeltaOrientation)
+		{
+			ResolveForProblem(GolemProblem.BigAngle);
+			return;
+		}
+
+		if (TargetRotationWorldFromCore.DotProduct(in ControlledCore.RotationWorldFromCoreNextPsi) < 0)
+		{
+			deltaAnglesCoreSpace.Multiply(this.TorqueFactor * inverseDeltaTime);
+		}
+		else
+		{
+			deltaAnglesCoreSpace.Multiply(-this.TorqueFactor * inverseDeltaTime);
+		}
+
+		FloatPoint rotationSpeedChangeCoreSpace = deltaAnglesCoreSpace + ControlledCore.RotationSpeed * -this.DampFactor;
+
+		for (int axis = 2; axis >= 0; --axis)
+		{
+			float rotationForce = rotationSpeedChangeCoreSpace.Coordinates[axis] * inverseDeltaTime * ControlledCore.RotationInertia.Coordinates[axis];
+			if (MathF.Abs(rotationForce) < MaxTorque.Coordinates[axis]) continue;
+
+			if (rotationForce < 0)
+			{
+				rotationSpeedChangeCoreSpace.Coordinates[axis] = -MaxTorque.Coordinates[axis] * ControlledCore.InverseRotationInertia.Coordinates[axis] * simulationEvent.DeltaTime;
+			}
+			else
+			{
+				rotationSpeedChangeCoreSpace.Coordinates[axis] = MaxTorque.Coordinates[axis] * ControlledCore.InverseRotationInertia.Coordinates[axis] * simulationEvent.DeltaTime;
+			}
+		}
+		ControlledCore.RotationSpeed.Add(in rotationSpeedChangeCoreSpace);
 	}
 
 	public void SetPrimePosition(in FloatPoint position, in FloatPoint velocity, in PhysicsTime time)
@@ -135,12 +153,16 @@ internal abstract class GolemController : MotionController
 		TimeOfPrimePosition = time;
 		PrimePositionWorldSpace.Set(in position);
 		VelocityWorldSpace.Set(in velocity);
-		Environment.GetControllerManager().EnsureCoreInSimulation(ControlledCore);
+		ControlledCore.EnsureCoreInSimulationDelayed();
 	}
 
 	public void SetPrimeOrientation(in FloatQuaternion orientation)
 	{
 		PrimeOrientation = orientation;
-		Environment.GetControllerManager().EnsureCoreInSimulation(ControlledCore);
+		ControlledCore.EnsureCoreInSimulationDelayed();
 	}
+
+	public void CoreIsGoingToBeDeletedEvent(Core core) => Delete();
+
+	public void Delete() => ControlledCore.RemoveCoreController(this);
 }

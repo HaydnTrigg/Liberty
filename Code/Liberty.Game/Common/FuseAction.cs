@@ -8,8 +8,6 @@ public abstract class FuseAction
     {
         TriggerTime = -1.0f;
         TriggerTimeMax = -1.0f;
-        LoadCount = 0;
-        Triggered = false;
     }
 
     protected virtual void Destruct()
@@ -32,12 +30,7 @@ public abstract class FuseAction
         return TriggerTimeMax != -1.0f;
     }
 
-    public float GetTriggerTime()
-    {
-        return TriggerTime;
-    }
-
-    protected internal float TriggerTime;
+    public float TriggerTime { get; protected internal set; }
     protected internal float TriggerTimeMax;
     protected int LoadCount;
     protected bool Triggered;

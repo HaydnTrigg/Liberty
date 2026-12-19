@@ -19,18 +19,17 @@ internal class EdgeEdgeInput
 		FirstEdge = firstEdge;
 		SecondEdge = secondEdge;
 		ref readonly FloatPoint firstEdgeStart = ref CompactLedgeSolver.GetObjectCoordinates(FirstEdge, firstEdgeCache);
-		ref readonly FloatPoint firstEdgeEnd = ref CompactLedgeSolver.GetObjectCoordinates(FirstEdge.GetNext(), firstEdgeCache);
-		FloatPoint firstEdgeDirection = default;
-		firstEdgeDirection.Subtract(in firstEdgeEnd, in firstEdgeStart);
+		ref readonly FloatPoint firstEdgeEnd = ref CompactLedgeSolver.GetObjectCoordinates(FirstEdge.Next, firstEdgeCache);
+		FloatPoint firstEdgeDirection = firstEdgeEnd - firstEdgeStart;
 		CompactLedgeSolver.TransformDirectionToOtherSpace(in firstEdgeDirection, firstEdgeCache, secondEdgeCache, ref FirstEdgeDirectionInSecondSpace);
 		FirstEdgeCache = firstEdgeCache;
 		SecondEdgeCache = secondEdgeCache;
 
 		CompactLedgeSolver.CalculatePositionInOtherSpace(FirstEdge, firstEdgeCache, secondEdgeCache, ref FirstEdgePointsInSecondSpace[0]);
-		CompactLedgeSolver.CalculatePositionInOtherSpace(FirstEdge.GetNext(), firstEdgeCache, secondEdgeCache, ref FirstEdgePointsInSecondSpace[1]);
+		CompactLedgeSolver.CalculatePositionInOtherSpace(FirstEdge.Next, firstEdgeCache, secondEdgeCache, ref FirstEdgePointsInSecondSpace[1]);
 
 		ref readonly FloatPoint secondEdgeStart = ref CompactLedgeSolver.GetObjectCoordinates(SecondEdge, secondEdgeCache);
-		ref readonly FloatPoint secondEdgeEnd = ref CompactLedgeSolver.GetObjectCoordinates(SecondEdge.GetNext(), secondEdgeCache);
+		ref readonly FloatPoint secondEdgeEnd = ref CompactLedgeSolver.GetObjectCoordinates(SecondEdge.Next, secondEdgeCache);
 		SecondEdgePoints[0] = secondEdgeStart;
 		SecondEdgePoints[1] = secondEdgeEnd;
 		SecondEdgeDirection.Subtract(in secondEdgeEnd, in secondEdgeStart);
@@ -47,6 +46,6 @@ internal class EdgeEdgeInput
 			float secondEdgeHeight = EdgeDirectionsCrossProduct.DotProduct(in SecondEdgePoints[0]);
 			return (firstEdgeHeight - secondEdgeHeight) * (firstEdgeHeight - secondEdgeHeight) / crossProductSquaredLength;
 		}
-		return CompactLedgeSolver.CalculatePointEdgeSquaredDistance(in FirstEdgePointsInSecondSpace[0], SecondEdge.GetCompactLedge(), SecondEdge);
+		return CompactLedgeSolver.CalculatePointEdgeSquaredDistance(in FirstEdgePointsInSecondSpace[0], SecondEdge.CompactLedge, SecondEdge);
 	}
 }

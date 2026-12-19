@@ -68,7 +68,7 @@ public class MissionPlayer
         {
             return;
         }
-        if (RequiredRecord.GetMission() != Mission.Id && RequiredRecord.GetMission() != 0)
+        if (RequiredRecord.Mission != Mission.Id && RequiredRecord.Mission != 0)
         {
             return;
         }

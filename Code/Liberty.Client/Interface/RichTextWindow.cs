@@ -4,7 +4,7 @@ namespace Liberty.Client.Interface;
 
 public class RichTextWindow : BaseRichTextWindow
 {
-    public RenderDisplayList List = new();
+    public readonly RenderDisplayList List = new();
 
     public bool Wrap;
 
@@ -14,16 +14,14 @@ public class RichTextWindow : BaseRichTextWindow
         Wrap = true;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         List.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
-    public override void LayoutLines()
-    {
+    public override void LayoutLines() =>
         Game.Common.RichTextLayout.Layout(TextContext, List, PixelWidth - TextMargin * 2, Lines, TextMargin, 0, false, out TextHeight, Wrap);
-    }
 
     public void Clear()
     {
@@ -50,11 +48,6 @@ public class RichTextWindow : BaseRichTextWindow
     {
         List.Nodes.Add(new RdlEntry(node));
         Invalidate(true, true);
-    }
-
-    public void SetWrap(bool value)
-    {
-        Wrap = value;
     }
 
     public override void Update()

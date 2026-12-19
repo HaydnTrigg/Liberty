@@ -3,11 +3,15 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Liberty.Network;
+
+internal readonly record struct Hello(ushort Version, Guid Application, string Password)
+{
+    public static Hello None { get; } = new(0, Guid.Empty, "");
+}
 
 internal static class FrameCodec
 {
@@ -47,41 +51,22 @@ internal static class FrameCodec
         return ((FrameKind)header[Protocol.FrameKindOffset], body);
     }
 
-    public static uint ReadNumber(byte[] body) =>
+    public static uint ReadNumber(ReadOnlySpan<byte> body) =>
         body.Length >= sizeof(uint) ? BinaryPrimitives.ReadUInt32LittleEndian(body) : 0;
 
-    public static byte[] Hello(byte[] application, string password)
+    public static byte[] WriteHello(Hello hello) => Frame(FrameKind.Hello, Wire.Write(writer =>
     {
-        byte[] body = new byte[sizeof(ushort) + Protocol.ApplicationSize + sizeof(ushort) + password.Length * sizeof(char)];
-        BinaryPrimitives.WriteUInt16LittleEndian(body, Protocol.Version);
-        application.CopyTo(body, sizeof(ushort));
-        int offset = sizeof(ushort) + Protocol.ApplicationSize;
-        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(offset), (ushort)password.Length);
-        Encoding.Unicode.GetBytes(password, body.AsSpan(offset + sizeof(ushort)));
-        return Frame(FrameKind.Hello, body);
-    }
+        writer.Write(hello.Version);
+        writer.WriteGuid(hello.Application);
+        writer.Write(hello.Password);
+    }));
 
-    public static bool TryReadHello(byte[] body, out ushort version, out byte[] application, out string password)
+    public static Hello ReadHello(byte[] body) => Wire.Read(body, Hello.None, reader =>
     {
-        version = 0;
-        application = [];
-        password = "";
-        int offset = sizeof(ushort) + Protocol.ApplicationSize;
-        if (body.Length < offset + sizeof(ushort))
-        {
-            return false;
-        }
-        version = BinaryPrimitives.ReadUInt16LittleEndian(body);
-        application = body[sizeof(ushort)..offset];
-        int length = BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(offset));
-        offset += sizeof(ushort);
-        if (body.Length != offset + length * sizeof(char))
-        {
-            return false;
-        }
-        password = Encoding.Unicode.GetString(body, offset, length * sizeof(char));
-        return true;
-    }
+        ushort version = reader.ReadUInt16();
+        Guid application = reader.ReadGuid();
+        return new Hello(version, application, version == Protocol.Version ? reader.ReadString() : "");
+    });
 
     public static byte[] Batch(List<byte[]> messages)
     {
@@ -118,34 +103,34 @@ internal static class FrameCodec
         return Frame(FrameKind.Batch, body);
     }
 
-    public static List<byte[]> ReadBatch(byte[] body)
+    public static List<Memory<byte>> ReadBatch(byte[] body)
     {
         if (body.Length < 1)
         {
             throw new InvalidDataException("an empty batch");
         }
-        ReadOnlySpan<byte> content = (body[0] & Protocol.CompressedBatch) != 0 ? Inflate(body) : body.AsSpan(1);
+        Memory<byte> content = (body[0] & Protocol.CompressedBatch) != 0 ? Inflate(body) : body.AsMemory(1);
 
-        List<byte[]> messages = [];
+        List<Memory<byte>> messages = [];
         while (!content.IsEmpty)
         {
             if (content.Length < sizeof(uint))
             {
                 throw new InvalidDataException("a batch cut off in a message's size");
             }
-            uint size = BinaryPrimitives.ReadUInt32LittleEndian(content);
+            uint size = BinaryPrimitives.ReadUInt32LittleEndian(content.Span);
             content = content[sizeof(uint)..];
             if (size > (uint)content.Length)
             {
                 throw new InvalidDataException("a batch cut off in a message");
             }
-            messages.Add(content[..(int)size].ToArray());
+            messages.Add(content[..(int)size]);
             content = content[(int)size..];
         }
         return messages;
     }
 
-    private static byte[] Inflate(byte[] body)
+    private static Memory<byte> Inflate(byte[] body)
     {
         using MemoryStream source = new(body, 1, body.Length - 1);
         using ZLibStream decompressor = new(source, CompressionMode.Decompress);
@@ -160,6 +145,6 @@ internal static class FrameCodec
             }
             content.Write(buffer, 0, read);
         }
-        return content.ToArray();
+        return content.GetBuffer().AsMemory(0, (int)content.Length);
     }
 }

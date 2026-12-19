@@ -67,7 +67,7 @@ public sealed class VMeshData
 
     public static VMeshData? Read(UtfEntry directory)
     {
-        byte[]? bytes = MeshFile.Read(directory, FileName);
+        byte[]? bytes = directory.ReadAll(FileName);
         if (bytes == null || bytes.Length < HeaderSize)
         {
             return null;
@@ -75,7 +75,7 @@ public sealed class VMeshData
         ReadOnlySpan<byte> header = bytes;
         long size = HeaderSize + BinaryPrimitives.ReadUInt16LittleEndian(header[8..]) * (long)GroupSize +
             BinaryPrimitives.ReadUInt16LittleEndian(header[10..]) * 2L +
-            VertexSize((VertexFormat)BinaryPrimitives.ReadUInt16LittleEndian(header[12..])) * (long)BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
+            ((VertexFormat)BinaryPrimitives.ReadUInt16LittleEndian(header[12..])).Size() * (long)BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
         return bytes.Length < size ? null : new VMeshData(bytes);
     }
 
@@ -86,7 +86,7 @@ public sealed class VMeshData
         {
             return false;
         }
-        stride = VertexSize(VertexFormat);
+        stride = VertexFormat.Size();
         offset = VertexOffset + stride * startVertex + ElementOffset(VertexFormat, element);
         size = ElementSize(element);
         return true;
@@ -139,39 +139,5 @@ public sealed class VMeshData
             }
         }
         return 0;
-    }
-
-    public static int VertexSize(VertexFormat vertexFormat)
-    {
-        int size = 0;
-        if ((vertexFormat & VertexFormat.XyzB4) == VertexFormat.XyzB4)
-        {
-            size = 28;
-        }
-        else if ((vertexFormat & VertexFormat.XyzRhw) != 0)
-        {
-            size = 16;
-        }
-        else if ((vertexFormat & VertexFormat.Xyz) != 0)
-        {
-            size = 12;
-        }
-        if ((vertexFormat & VertexFormat.Normal) != 0)
-        {
-            size += 12;
-        }
-        if ((vertexFormat & VertexFormat.Diffuse) != 0)
-        {
-            size += 4;
-        }
-        if ((vertexFormat & VertexFormat.Specular) != 0)
-        {
-            size += 4;
-        }
-        for (int set = 0; set < vertexFormat.TextureSets(); set++)
-        {
-            size += vertexFormat.TextureSetSize(set) * 4;
-        }
-        return size;
     }
 }

@@ -1,29 +1,21 @@
 using System.Diagnostics;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
-internal class ControllerManager
+internal static class ControllerManager
 {
-	public PhysicsEnvironment Environment;
-
-	public ControllerManager(PhysicsEnvironment environment) { Environment = environment; }
-
-	public void EnsureCoreInSimulation(Core core)
-	{
-		core.EnsureCoreInSimulationDelayed();
-	}
-
 	public static void RemoveControllerFromEnvironment(IDependentController controller, bool silently)
 	{
-		VectorList<Core> controlledCores = controller.GetAssociatedControlledCores();
+		List<Core> controlledCores = controller.GetAssociatedControlledCores();
 
 		SimulationUnit? referenceUnit = null;
 		int coreIndex;
-		for (coreIndex = controlledCores.Count() - 1; coreIndex >= 0; coreIndex--)
+		for (coreIndex = controlledCores.Count - 1; coreIndex >= 0; coreIndex--)
 		{
-			Core core = controlledCores.ElementAt(coreIndex);
+			Core core = controlledCores[coreIndex];
 			core.RemoveCoreController(controller);
 			referenceUnit = core.SimulationUnitOfCore;
 		}
@@ -37,37 +29,27 @@ internal class ControllerManager
 		}
 	}
 
-	public void EnsureControllerInSimulation(IDependentController controller)
+	public static void EnsureControllerInSimulation(IDependentController controller)
 	{
-		VectorList<Core> controlledCores = controller.GetAssociatedControlledCores();
-		if (controlledCores.Count() > 0)
+		List<Core> controlledCores = controller.GetAssociatedControlledCores();
+		if (controlledCores.Count > 0)
 		{
-			controlledCores.ElementAt(0).SimulationUnitOfCore.EnsureInSimulation();
+			controlledCores[0].SimulationUnitOfCore.EnsureInSimulation();
 		}
 	}
 
-	public static void AddControllerToCore(IIndependentController controller, Core core)
+	public static void AnnounceControllerToEnvironment(PhysicsEnvironment environment, IDependentController controller)
 	{
-		core.AddCoreController(controller);
-	}
-
-	public static void RemoveControllerFromCore(IIndependentController controller, Core core)
-	{
-		core.RemoveCoreController(controller);
-	}
-
-	public void AnnounceControllerToEnvironment(IDependentController controller)
-	{
-		VectorList<Core> controlledCores = controller.GetAssociatedControlledCores();
+		List<Core> controlledCores = controller.GetAssociatedControlledCores();
 
 		SimulationUnit? referenceUnit = null;
 		bool didFusion = false;
 		bool anyCoreAwake = false;
 
 		int coreIndex;
-		for (coreIndex = controlledCores.Count() - 1; coreIndex >= 0; coreIndex--)
+		for (coreIndex = controlledCores.Count - 1; coreIndex >= 0; coreIndex--)
 		{
-			Core controlledCore = controlledCores.ElementAt(coreIndex);
+			Core controlledCore = controlledCores[coreIndex];
 			if (!controlledCore.PhysicallyUnmovable)
 			{
 				anyCoreAwake |= controlledCore.MovementState is not (MovementType.NotSimulated or MovementType.StaticPhantom);
@@ -100,7 +82,7 @@ internal class ControllerManager
 		if (anyCoreAwake)
 		{
 			Debug.Assert(referenceUnit != null);
-			referenceUnit.ReviveForSimulation(Environment);
+			referenceUnit.ReviveForSimulation(environment);
 		}
 	}
 }

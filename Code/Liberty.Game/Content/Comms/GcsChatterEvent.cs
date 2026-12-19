@@ -7,7 +7,6 @@ public class GcsChatterEvent : GcsEvent
     public GcsChatterEvent(SystemInfo? system, NpcShip npc) : base(system)
     {
         this.Npc = npc;
-        Topic = GcsChatterTopic.SmallTalk;
     }
 
     public override GcsEventKind GetEventType()

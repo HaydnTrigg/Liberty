@@ -1,7 +1,9 @@
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 
 public class CharacterListPacket
 {
-    public OwnerList<CharacterSet.CharacterInfo> Characters = new();
+    public List<CharacterSet.CharacterInfo> Characters = [];
     public uint FailedSaves;
 }

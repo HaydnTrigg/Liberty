@@ -14,11 +14,6 @@ public class TractorArm
         Holding,
     }
 
-    public TractorFailureCode GetErrorCode()
-    {
-        return ErrorCode;
-    }
-
     public bool IsOn()
     {
         return Mode != ArmMode.Off;
@@ -46,9 +41,6 @@ public class TractorArm
     {
         Tractor = owner;
         Mode = ArmMode.Off;
-        Reach = new Vector(0.0f, 0.0f, 0.0f);
-        HoldTimeLeft = 0.0f;
-        ErrorCode = TractorFailureCode.Ok;
     }
 
     protected virtual void Destruct()
@@ -85,7 +77,7 @@ public class TractorArm
                 float distanceSquared = stepVector.MagnitudeSquared();
                 if (distanceSquared > step * step)
                 {
-                    stepVector *= step / (float)global::System.Math.Sqrt(distanceSquared);
+                    stepVector *= step / (float)Math.Sqrt(distanceSquared);
                     Reach += stepVector;
                 }
                 else

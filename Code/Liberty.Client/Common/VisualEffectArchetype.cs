@@ -6,12 +6,7 @@ namespace Liberty.Client.Common;
 
 public class VisualEffectArchetype
 {
-    public VisualEffectArchetype()
-    {
-        EffectCrc = 0;
-        ReferenceCount = 0;
-        AlchemyLibraryId = -1;
-    }
+    public VisualEffectArchetype() => AlchemyLibraryId = -1;
 
     public void ReleaseTextures()
     {
@@ -36,13 +31,13 @@ public class VisualEffectArchetype
 
     public UniqueCacheString Alchemy = new();
 
-    public List<UniqueCacheString> Textures = [];
+    public readonly List<UniqueCacheString> Textures = [];
 
     public int ReferenceCount;
 
     public int AlchemyLibraryId;
 
-    public List<ModelLibraries> TextureLibraries = [];
+    public readonly List<ModelLibraries> TextureLibraries = [];
 
     public static void ReadSection(IniFileReader ini)
     {
@@ -67,19 +62,13 @@ public class VisualEffectArchetype
         }
     }
 
-    public static VisualEffectArchetype? Find(in CacheString nickname)
-    {
-        return VisualEffectArchetype.s_effects.GetValueOrDefault(nickname.Value);
-    }
+    public static VisualEffectArchetype? Find(in CacheString nickname) => VisualEffectArchetype.s_effects.GetValueOrDefault(nickname.Value);
 
     public static void Shutdown()
     {
-        if (RenderHost.Alchemy != null)
+        if (RenderHost.Started)
         {
             RenderHost.Alchemy.Nodes.ClearNodes();
-        }
-        if (RenderHost.Alchemy?.Runtime.EffectLibrary != null)
-        {
             RenderHost.Alchemy.Runtime.EffectLibrary.Shutdown();
         }
     }
@@ -140,7 +129,7 @@ public class VisualEffectArchetype
         census.Integer("count", BeamArchetype.s_beams.Count);
     }
 
-    internal static SortedDictionary<string, VisualEffectArchetype> s_effects = new(StringComparer.Ordinal);
+    internal static readonly SortedDictionary<string, VisualEffectArchetype> s_effects = new(StringComparer.Ordinal);
 
     public void Read(IniFileReader ini)
     {
@@ -174,7 +163,7 @@ public class VisualEffectArchetype
             }
             else
             {
-                GameLog.Error("[VisEffect]: Missing ale file name!");
+                Log.Error("[VisEffect]: Missing ale file name!");
             }
         }
 
@@ -193,15 +182,14 @@ public class VisualEffectArchetype
     {
         for (int textureIndex = 0; textureIndex < Textures.Count;)
         {
-            ModelLibraries? library = ModelLibraryRegister.Load(Textures[textureIndex], true, -1);
-            if (library != null)
+            if (ModelLibraryRegister.Load(Textures[textureIndex], true, -1) is { } library)
             {
                 TextureLibraries.Add(library);
                 textureIndex++;
             }
             else
             {
-                GameLog.Error($"[VisEffect] temp: Failed to load texture library: {Textures[textureIndex].Value}.  Removing from txm list.");
+                Log.Error($"[VisEffect] temp: Failed to load texture library: {Textures[textureIndex].Value}.  Removing from txm list.");
                 Textures.RemoveAt(textureIndex);
             }
         }

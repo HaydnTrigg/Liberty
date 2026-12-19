@@ -4,10 +4,6 @@ namespace Liberty.Game.Common;
 
 public class RenderDisplayList
 {
-    public RenderDisplayList()
-    {
-    }
-
     protected virtual void Destruct()
     {
         foreach (RdlEntry entry in Nodes)

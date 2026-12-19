@@ -2,13 +2,13 @@ namespace Liberty.Client.Interface;
 
 public class KeyMapState
 {
-    public int Key;
+    public VirtualKey Key;
 
     public KeyModifiers Modifiers;
 
-    public uint Message;
+    public bool FromKeyboard;
 
-    public long MessageParameter;
+    public char Character;
 
     public bool Down;
 
@@ -20,8 +20,8 @@ public class KeyMapState
     {
         Key = other.Key;
         Modifiers = other.Modifiers;
-        Message = other.Message;
-        MessageParameter = other.MessageParameter;
+        FromKeyboard = other.FromKeyboard;
+        Character = other.Character;
         Down = other.Down;
         Repeat = other.Repeat;
         DoubleClick = other.DoubleClick;
@@ -29,10 +29,10 @@ public class KeyMapState
 
     public void Zero()
     {
-        Key = 0;
+        Key = VirtualKey.None;
         Modifiers = default;
-        Message = 0;
-        MessageParameter = 0;
+        FromKeyboard = false;
+        Character = '\0';
         Down = false;
         Repeat = false;
         DoubleClick = false;

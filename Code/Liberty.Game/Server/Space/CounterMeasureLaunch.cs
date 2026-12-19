@@ -4,7 +4,6 @@ public class CounterMeasureLaunch
 {
     public CounterMeasureLaunch()
     {
-        OwnerId = ObjectId.None;
         LauncherId = SubObjectIds.None;
     }
 

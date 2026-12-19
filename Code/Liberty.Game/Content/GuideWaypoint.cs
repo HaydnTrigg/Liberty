@@ -5,8 +5,6 @@ public class GuideWaypoint
     public GuideWaypoint()
     {
         Kind = GuideWaypointKind.StraightFlight;
-        StartRing = ObjectId.None;
-        EndRing = ObjectId.None;
     }
 
     public GuideWaypoint(in Vector start, in Vector end)
@@ -14,8 +12,6 @@ public class GuideWaypoint
         Kind = GuideWaypointKind.StraightFlight;
         Start = start;
         End = end;
-        StartRing = ObjectId.None;
-        EndRing = ObjectId.None;
     }
 
     public GuideWaypointKind Kind;

@@ -9,15 +9,8 @@ public class KillableSolar
     public KillableSolar()
     {
         Kind = SolarKind.None;
-        DescriptionIndex = 0;
-        AllFactions = false;
-        Archetype = ArchetypeId.None;
-        Loadout = 0;
-        MinHitPoints = 0.0f;
-        MaxHitPoints = 0.0f;
         MinDifficulty = -1.0f;
         MaxDifficulty = -1.0f;
-        ZoneTypes = ZoneProperties.None;
         PilotChoices = 1;
     }
 
@@ -47,6 +40,44 @@ public class KillableSolar
 
     public int PilotChoices;
 
+    private static readonly IniFields<KillableSolar> s_solarFields = new()
+    {
+        ["nickname"] = (solar, ini) => solar.Nickname = ini.GetValueString(),
+        ["solar_type"] = (solar, ini) => Common.Archetype.FindName(SolarFormation.SolarKinds.AsSpan(), ini.GetValueString(), ref solar.Kind),
+        ["string_id"] = (solar, ini) => solar.DescriptionIndex = ini.GetValueInt(0),
+        ["faction"] = (solar, ini) => ReadFactions(ini, ref solar.AllFactions, solar.Factions),
+        ["archetype"] = (solar, ini) => solar.Archetype = ArchetypeId.FromNickname(ini.GetValueString()),
+        ["loadout"] = (solar, ini) => GameApi.GetLoadoutId(ref solar.Loadout, ini.GetValueString()),
+        ["hitpoints"] = (solar, ini) =>
+        {
+            solar.MinHitPoints = (float)ini.GetValueInt(0);
+            if (ini.IsValueEmpty(1))
+            {
+                solar.MaxHitPoints = solar.MinHitPoints;
+            }
+            else
+            {
+                solar.MaxHitPoints = (float)ini.GetValueInt(1);
+            }
+        },
+        ["difficulty"] = (solar, ini) =>
+        {
+            solar.MinDifficulty = ini.GetValueFloat(0);
+            solar.MaxDifficulty = ini.GetValueFloat(1);
+        },
+        ["only_allowed_in_zone_type"] = (solar, ini) =>
+        {
+            solar.ZoneTypes = ZoneProperties.None;
+            for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+            {
+                ZoneProperties zoneType = ZoneProperties.None;
+                Common.Archetype.FindName(s_zoneTypeNames.AsSpan(), ini.GetValueString(valueIndex), ref zoneType);
+                solar.ZoneTypes |= zoneType;
+            }
+        },
+        ["pilot_choices"] = (solar, ini) => solar.PilotChoices = ini.GetValueInt(0),
+    };
+
     public static void ReadAll(IniFileReader ini)
     {
         while (ini.ReadHeader())
@@ -59,61 +90,7 @@ public class KillableSolar
             KillableSolar solar = new();
             while (ini.ReadValue())
             {
-                if (ini.IsValue("nickname"))
-                {
-                    solar.Nickname = ini.GetValueString();
-                }
-                else if (ini.IsValue("solar_type"))
-                {
-                    Common.Archetype.FindName(SolarFormation.SolarKinds.AsSpan(), ini.GetValueString(), ref solar.Kind);
-                }
-                else if (ini.IsValue("string_id"))
-                {
-                    solar.DescriptionIndex = ini.GetValueInt(0);
-                }
-                else if (ini.IsValue("faction"))
-                {
-                    ReadFactions(ini, ref solar.AllFactions, solar.Factions);
-                }
-                else if (ini.IsValue("archetype"))
-                {
-                    solar.Archetype = ArchetypeId.FromNickname(ini.GetValueString());
-                }
-                else if (ini.IsValue("loadout"))
-                {
-                    GameApi.GetLoadoutId(ref solar.Loadout, ini.GetValueString());
-                }
-                else if (ini.IsValue("hitpoints"))
-                {
-                    solar.MinHitPoints = (float)ini.GetValueInt(0);
-                    if (ini.IsValueEmpty(1))
-                    {
-                        solar.MaxHitPoints = solar.MinHitPoints;
-                    }
-                    else
-                    {
-                        solar.MaxHitPoints = (float)ini.GetValueInt(1);
-                    }
-                }
-                else if (ini.IsValue("difficulty"))
-                {
-                    solar.MinDifficulty = ini.GetValueFloat(0);
-                    solar.MaxDifficulty = ini.GetValueFloat(1);
-                }
-                else if (ini.IsValue("only_allowed_in_zone_type"))
-                {
-                    solar.ZoneTypes = ZoneProperties.None;
-                    for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
-                    {
-                        ZoneProperties zoneType = ZoneProperties.None;
-                        Common.Archetype.FindName(s_zoneTypeNames.AsSpan(), ini.GetValueString(valueIndex), ref zoneType);
-                        solar.ZoneTypes |= zoneType;
-                    }
-                }
-                else if (ini.IsValue("pilot_choices"))
-                {
-                    solar.PilotChoices = ini.GetValueInt(0);
-                }
+                s_solarFields.Read(ini, solar);
             }
 
             if (!solar.Nickname.IsEmpty() && solar.Kind != SolarKind.None && (solar.AllFactions || solar.Factions.Count != 0) &&

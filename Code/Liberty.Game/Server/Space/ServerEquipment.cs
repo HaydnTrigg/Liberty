@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Server.Space;
@@ -7,7 +8,7 @@ public class ServerEquipment : INotify
     public Equip? Equipment;
     public readonly ServerEquippedObject Owner;
 
-    public Equip RequiredEquipment => Equipment ?? throw new System.InvalidOperationException("The server equipment lost its equipment.");
+    public Equip RequiredEquipment => Equipment ?? throw new InvalidOperationException("The server equipment lost its equipment.");
 
     public ServerEquipment(Equip equipment, ServerEquippedObject owner)
     {

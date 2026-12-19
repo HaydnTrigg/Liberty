@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Server.Space;
@@ -19,7 +20,7 @@ public class ServerShip : ServerEquippedObject
 
     public IRequestCallback? RequestCallback;
 
-    public global::System.Collections.Generic.List<EquipmentItem> Jettisoned = new();
+    public List<EquipmentItem> Jettisoned = new();
 
     public float JettisonTimer;
 
@@ -33,19 +34,6 @@ public class ServerShip : ServerEquippedObject
 
     public SubObjectIds.EquipmentIdMaker EquipmentIdMaker = new();
 
-    public ServerShip()
-    {
-        JumpGate = ObjectId.None;
-        JumpTimer = 0.0f;
-        RequestPending = false;
-        RequestCallback = null;
-        JettisonTimer = 0.0f;
-        OpenBays = 0;
-        LaunchInvulnerable = false;
-        PendingZoneDamage = 0.0f;
-        TimeInSpace = 0.0f;
-    }
-
     protected override void Destruct()
     {
         ServerSpace.RemoveJumpedShip(this);
@@ -57,7 +45,7 @@ public class ServerShip : ServerEquippedObject
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Ship);
         archetype.CreateInstance(CommonShip());
-        EngineHost.Engine.UpdateInstance(CommonShip().Index, 0.0f);
+        CommonShip().Instance?.UpdateJoints();
         CommonShip().Open(archetype);
     }
 
@@ -112,7 +100,7 @@ public class ServerShip : ServerEquippedObject
             if (fraction > ZoneDamageMinimum)
             {
                 DamageList damage = new();
-                damage.SetCause(DamageCause.Suicide);
+                damage.Cause = DamageCause.Suicide;
                 DamageRelative(fraction, damage);
                 ApplyDamageList(damage);
                 PendingZoneDamage = 0.0f;
@@ -126,7 +114,7 @@ public class ServerShip : ServerEquippedObject
         if (fraction > 1.0f)
         {
             DamageHull(CommonEquippedObject().GetHitPoints(), damage);
-            damage.SetDestroyed(true);
+            damage.Destroyed = true;
             return;
         }
 
@@ -134,8 +122,7 @@ public class ServerShip : ServerEquippedObject
 
         if (!damage.IsDestroyed())
         {
-            EquipTraverser traverser = new((EquipType.Attached & ~EquipType.Shield));
-            for (Equip? equipment = ship.EquipManager.Traverse(traverser); equipment != null; equipment = ship.EquipManager.Traverse(traverser))
+            foreach (Equip equipment in ship.EquipManager.Equipment(EquipType.Attached & ~EquipType.Shield))
             {
                 DamageEquipment(equipment, equipment.GetMaxHitPoints() * fraction, damage);
             }
@@ -266,9 +253,9 @@ public class ServerShip : ServerEquippedObject
     public void GetJettisonLaunch(ref Vector position, ref Matrix3 orientation, ref Vector velocity)
     {
         Archetype.Ship archetype = (Archetype.Ship)CommonShip().GetArchetype();
-        int surface = 0;
-        int external = 0;
-        if (Hierarchy.FindHardpoint(GetIndex(), archetype.BaySurfaceHardpoint, ref surface) && Hierarchy.FindHardpoint(GetIndex(), archetype.BayExternalHardpoint, ref external))
+        EngineInstance? surface = null;
+        EngineInstance? external = null;
+        if (Hierarchy.FindHardpoint(GetInstance(), archetype.BaySurfaceHardpoint, ref surface) && Hierarchy.FindHardpoint(GetInstance(), archetype.BayExternalHardpoint, ref external))
         {
             Hierarchy.HardpointPosition(surface, archetype.BaySurfaceHardpoint, ref position, ref orientation);
             Vector outside = default;
@@ -288,7 +275,7 @@ public class ServerShip : ServerEquippedObject
 
     public override void ApplyDamageList(DamageList damage)
     {
-        if (damage.GetCause() == DamageCause.CruiseDisruptor && CommonSimpleObject().GetOwnerPlayer() == ClientId.None)
+        if (damage.Cause == DamageCause.CruiseDisruptor && CommonSimpleObject().GetOwnerPlayer() == ClientId.None)
         {
             ToggleCruise(false, true, ClientId.None);
         }
@@ -321,7 +308,7 @@ public class ServerShip : ServerEquippedObject
             return EquipmentIdMaker.CreateEquipmentId();
         }
 
-        GameLog.Error("ServerShip.AllocateEquipmentId: Player tried to allocate id!");
+        Log.Error("ServerShip.AllocateEquipmentId: Player tried to allocate id!");
         return SubObjectIds.None;
     }
 
@@ -391,9 +378,7 @@ public class ServerShip : ServerEquippedObject
     {
         if (CommonShip().GetStrafeDirection() != direction)
         {
-            EquipTraverser traverser = new(EquipType.Engine);
-            EngineEquip? engine;
-            while ((engine = EngineEquip.Cast(CommonShip().EquipManager.Traverse(traverser))) != null)
+            foreach (EngineEquip engine in CommonShip().EquipManager.Equipment(EquipType.Engine))
             {
                 if (!engine.IsActive())
                 {
@@ -460,13 +445,13 @@ public class ServerShip : ServerEquippedObject
         message.Count = units;
         Controllers.SendToAll(message);
 
-        CargoPodEquip? container = cargo.GetContainer();
+        CargoPodEquip? container = cargo.Container;
         if (container != null)
         {
             DamageList damage = new();
-            damage.SetCause(DamageCause.Tractor);
-            damage.SetInflictorId(GetId());
-            damage.SetInflictorOwnerPlayer(CommonSimpleObject().GetOwnerPlayer());
+            damage.Cause = DamageCause.Tractor;
+            damage.InflictorId = GetId();
+            damage.InflictorOwnerPlayer = CommonSimpleObject().GetOwnerPlayer();
             DestroyEquipment(container, DamageEntry.SubObjectFate.Loot, damage);
             ApplyDamageList(damage);
             return;
@@ -503,7 +488,7 @@ public class ServerShip : ServerEquippedObject
         if (!GameMode.IsSinglePlayer() || client == ClientId.None)
         {
             Ship ship = CommonShip();
-            if (ship.GetTarget() != target || ship.GetSubTarget() != subObject)
+            if (ship.GetTarget() != target || ship.SubTarget != subObject)
             {
                 changed = true;
                 ship.SetTarget(target);
@@ -532,9 +517,7 @@ public class ServerShip : ServerEquippedObject
         bool changed = false;
         if (!GameMode.IsSinglePlayer() || client == ClientId.None)
         {
-            EquipTraverser traverser = new(EquipType.Engine);
-            EngineEquip? engine;
-            while ((engine = EngineEquip.Cast(CommonShip().EquipManager.Traverse(traverser))) != null)
+            foreach (EngineEquip engine in CommonShip().EquipManager.Equipment(EquipType.Engine))
             {
                 if (engine.IsCruiseEngaged() == active)
                 {
@@ -572,9 +555,7 @@ public class ServerShip : ServerEquippedObject
         if (!GameMode.IsSinglePlayer() || client == ClientId.None)
         {
             bool cruise = false;
-            EquipTraverser engineTraverser = new(EquipType.Engine);
-            EngineEquip? engine;
-            while ((engine = EngineEquip.Cast(CommonShip().EquipManager.Traverse(engineTraverser))) != null)
+            foreach (EngineEquip engine in CommonShip().EquipManager.Equipment(EquipType.Engine))
             {
                 cruise = cruise || engine.IsCruiseEngaged();
             }
@@ -582,9 +563,7 @@ public class ServerShip : ServerEquippedObject
             {
                 if (client == ClientId.None && active)
                 {
-                    engineTraverser = new EquipTraverser(EquipType.Engine);
-                    Equip? equippedEngine;
-                    while ((equippedEngine = CommonShip().EquipManager.Traverse(engineTraverser)) != null)
+                    foreach (Equip equippedEngine in CommonShip().EquipManager.Equipment(EquipType.Engine))
                     {
                         if (!equippedEngine.IsActive())
                         {
@@ -593,9 +572,7 @@ public class ServerShip : ServerEquippedObject
                     }
                 }
 
-                EquipTraverser traverser = new(EquipType.Thruster);
-                Equip? thruster;
-                while ((thruster = CommonShip().EquipManager.Traverse(traverser)) != null)
+                foreach (Equip thruster in CommonShip().EquipManager.Equipment(EquipType.Thruster))
                 {
                     if (thruster.IsActive() != active)
                     {

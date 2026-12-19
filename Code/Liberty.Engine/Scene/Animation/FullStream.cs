@@ -1,6 +1,5 @@
 using System;
 using Liberty.Engine.Mathematics;
-using Liberty.Files.FileSystems;
 
 namespace Liberty.Engine.Scene.Animation;
 
@@ -10,11 +9,7 @@ public sealed class FullStream : ChannelObject
     private Matrix3 _startOrientation = Matrix3.Identity;
     private Vector _startPosition;
 
-    internal FullStream(SceneEngine engine, ChannelArchetype archetype) : base(engine, archetype)
-    {
-    }
-
-    internal FullStream(SceneEngine engine, IVirtualChannel control) : base(engine, control)
+    internal FullStream(ChannelArchetype? archetype, IVirtualChannel? control) : base(archetype, control)
     {
     }
 
@@ -92,7 +87,7 @@ public sealed class FullStream : ChannelObject
 
         bool overrun = IsBackwards ? endTime < 0 : endTime > duration;
 
-        if (archetype.GetDataPair(startTime, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) != GeneralResult.Ok)
+        if (!archetype.GetDataPair(startTime, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio))
         {
             return total;
         }
@@ -120,7 +115,7 @@ public sealed class FullStream : ChannelObject
                 endTime -= duration;
             }
 
-            if (archetype.GetDataPair(endTime, out baseValue, out nextValue, out ratio) == GeneralResult.Ok)
+            if (archetype.GetDataPair(endTime, out baseValue, out nextValue, out ratio))
             {
                 Vector endOffset = Between(baseValue, nextValue, ratio);
                 endOffset *= Weight * TranslationScale;
@@ -130,7 +125,7 @@ public sealed class FullStream : ChannelObject
         }
         else
         {
-            if (archetype.GetDataPair(endTime, out baseValue, out nextValue, out ratio) == GeneralResult.Ok)
+            if (archetype.GetDataPair(endTime, out baseValue, out nextValue, out ratio))
             {
                 Vector endOffset = Between(baseValue, nextValue, ratio);
                 endOffset *= Weight * TranslationScale;
@@ -158,14 +153,14 @@ public sealed class FullStream : ChannelObject
 
         if (IsFinished)
         {
-            if (archetype.GetDataAtExtreme(!IsBackwards, out baseValue) != GeneralResult.Ok)
+            if (!archetype.GetDataAtExtreme(!IsBackwards, out baseValue))
             {
                 return;
             }
             nextValue = baseValue;
             ratio = 0;
         }
-        else if (archetype.GetDataPair(PlaybackHead, out baseValue, out nextValue, out ratio) != GeneralResult.Ok)
+        else if (!archetype.GetDataPair(PlaybackHead, out baseValue, out nextValue, out ratio))
         {
             return;
         }
@@ -197,13 +192,12 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        ChannelArchetype archetype = RequiredArchetype;
         ReadOnlySpan<float> baseValue = default;
         ReadOnlySpan<float> nextValue = default;
         float ratio = 0;
 
         if (parameters.StartTime == 0.0f || parameters.Options.NoTranslationOffset ||
-            archetype.GetDataPair(PlaybackHead, out baseValue, out nextValue, out ratio) != GeneralResult.Ok)
+            !RequiredArchetype.GetDataPair(PlaybackHead, out baseValue, out nextValue, out ratio))
         {
             if (parameters.Transform is Transform start)
             {
@@ -212,8 +206,8 @@ public sealed class FullStream : ChannelObject
             }
             else
             {
-                _startOrientation = Engine.GetOrientation(Target.Instance);
-                _startPosition = Engine.GetPosition(Target.Instance);
+                _startOrientation = Target.LiveInstance?.Orientation ?? Matrix3.Identity;
+                _startPosition = Target.LiveInstance?.Position ?? default;
             }
         }
         else
@@ -230,8 +224,8 @@ public sealed class FullStream : ChannelObject
             }
             else
             {
-                _startOrientation = Engine.GetOrientation(Target.Instance) * new Matrix3(orientationOffset).Transpose();
-                _startPosition = Engine.GetPosition(Target.Instance) - _startOrientation * positionOffset;
+                _startOrientation = (Target.LiveInstance?.Orientation ?? Matrix3.Identity) * new Matrix3(orientationOffset).Transpose();
+                _startPosition = (Target.LiveInstance?.Position ?? default) - _startOrientation * positionOffset;
             }
         }
     }
@@ -243,7 +237,7 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        if (RequiredArchetype.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) != GeneralResult.Ok)
+        if (!RequiredArchetype.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio))
         {
             return;
         }
@@ -262,7 +256,7 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        if (RequiredArchetype.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) != GeneralResult.Ok)
+        if (!RequiredArchetype.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio))
         {
             return;
         }
@@ -273,7 +267,7 @@ public sealed class FullStream : ChannelObject
         Vector positionOffset = Vector.From(frame);
         Quaternion orientationOffset = Quaternion.From(frame[Pose.OrientationOffset..]);
 
-        Matrix3 relative = orientation * Engine.GetOrientation(Target.Instance).Transpose();
+        Matrix3 relative = orientation * (Target.LiveInstance?.Orientation ?? Matrix3.Identity).Transpose();
 
         Matrix3 newStartOrientation = relative * _startOrientation;
 

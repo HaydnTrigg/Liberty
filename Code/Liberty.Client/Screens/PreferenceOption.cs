@@ -9,9 +9,6 @@ public class PreferenceOption
         DefaultPercent = -1;
         DetailFrom = -1;
         DetailTo = -1;
-        IsSlider = false;
-        GrayInGame = false;
-        NameOnly = false;
     }
 
     public StringId Ids;
@@ -44,7 +41,7 @@ public class PreferenceOption
 
     public void Read(IniFileReader ini, bool apply)
     {
-        int count = (int)ini.GetParameterCount();
+        int count = (int)ini.ParameterCount;
         Ids = (StringId)ini.GetValueInt(0);
         if (count > 1)
         {
@@ -65,11 +62,7 @@ public class PreferenceOption
 
         if (apply)
         {
-            PerformanceOptions.CallbackClass? option = PerformanceOptions.FindCallback(Ids);
-            if (option != null)
-            {
-                option.SetValue((float)(DefaultPercent * 0.01));
-            }
+            PerformanceOptions.FindCallback(Ids)?.Value = (float)(DefaultPercent * 0.01);
         }
     }
 }

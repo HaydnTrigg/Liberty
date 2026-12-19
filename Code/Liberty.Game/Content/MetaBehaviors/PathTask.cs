@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Directives;
 
@@ -11,7 +12,6 @@ public class PathTask : BehaviorTask
         Direction = parameters.Route.Patrol.PathDirection;
         TargetPointIndex = parameters.Route.Patrol.PathStart;
         EndPointIndex = parameters.Route.Patrol.PathEnd;
-        State = PathTaskState.Start;
     }
 
     public void Turn(int endPointIndex)
@@ -25,7 +25,7 @@ public class PathTask : BehaviorTask
     }
 
     public SystemPatrolPath? Path;
-    public SystemPatrolPath RequiredPath => Path ?? throw new System.InvalidOperationException("The way has no patrol path.");
+    public SystemPatrolPath RequiredPath => Path ?? throw new InvalidOperationException("The way has no patrol path.");
     public PathDirection Direction;
     public int TargetPointIndex;
     public int EndPointIndex;

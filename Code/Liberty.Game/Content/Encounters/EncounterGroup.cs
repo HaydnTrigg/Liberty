@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Directives;
@@ -41,13 +42,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
     {
         Mission = description.Mission;
         Description = new EncounterDescriptionReference(description);
-        Position = new Vector(0.0f, 0.0f, 0.0f);
         Radius = BattleEncounter.BattleRadius;
-        DefensiveSpawned = false;
-        BigShipSpawned = false;
-        FriendlySpawned = false;
-        Engaged = false;
-        FailureReason = MissionFailureReason.None;
 
         if (!GameApi.SinglePlayer())
         {
@@ -211,13 +206,13 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
         switch (rule.Audience)
         {
             case EncounterCommReceiver.Player:
-                rule.Clients.Add((player ?? throw new global::System.InvalidOperationException("The rule has no player.")).GetClient());
+                rule.Clients.Add((player ?? throw new InvalidOperationException("The rule has no player.")).Client);
                 return true;
 
             case EncounterCommReceiver.AllPlayers:
                 foreach (ContentPlayer otherPlayer in GetPlayers())
                 {
-                    rule.Clients.Add(otherPlayer.GetClient());
+                    rule.Clients.Add(otherPlayer.Client);
                 }
                 return true;
 
@@ -229,7 +224,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
                 {
                     if (otherPlayer.HasShip() && (otherPlayer.RequiredSystem.GetId() == GetSystem()) == inSystem)
                     {
-                        rule.Clients.Add(otherPlayer.GetClient());
+                        rule.Clients.Add(otherPlayer.Client);
                     }
                 }
                 return true;
@@ -247,7 +242,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
                         float distance = (otherPlayer.RequiredShip.GetPosition() - center).MagnitudeSquared();
                         if (inRange ? distance <= BattleEncounter.CommRangeSquared : distance > BattleEncounter.CommRangeSquared)
                         {
-                            rule.Clients.Add(otherPlayer.GetClient());
+                            rule.Clients.Add(otherPlayer.Client);
                         }
                     }
                 }
@@ -312,7 +307,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
 
     public int FindObjectiveIndex(EncounterObjectiveKind type)
     {
-        return Objectives.FindIndex(objective => objective.GetObjectiveKind() == type);
+        return Objectives.FindIndex(objective => objective.ObjectiveKind == type);
     }
 
     public EncounterObjective? FindObjective(EncounterObjectiveKind type)
@@ -349,7 +344,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
         {
             if (player.GetSystemId() == GetSystem())
             {
-                UpdatePlayer(player.GetClient());
+                UpdatePlayer(player.Client);
             }
         }
     }
@@ -359,7 +354,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
         List<ContentPlayer> players = new(GetPlayers());
         foreach (ContentPlayer? player in players)
         {
-            Mission.RequirePlayer(player.GetClient()).SendTemporaryObjective();
+            Mission.RequirePlayer(player.Client).SendTemporaryObjective();
         }
     }
 
@@ -496,7 +491,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
         if (objective.ObjectiveKind == EncounterObjectiveKind.ReturnLoot)
         {
             const int MaxObjects = 32;
-            global::System.Span<ObjectId> dockObjects = stackalloc ObjectId[MaxObjects];
+            Span<ObjectId> dockObjects = stackalloc ObjectId[MaxObjects];
             uint dockObjectCount = 0;
             StarSystems.ScanObjects(system.GetId(), dockObjects, MaxObjects, target, 0.0f, ObjectTypeSet.Dockable, ref dockObjectCount);
             nearestDockObject = dockObjects[0];
@@ -561,7 +556,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
             ship.IsTarget = false;
             foreach (ContentPlayer? player in GetPlayers())
             {
-                Player.MarkObject(player.GetClient(), ship.Object, false);
+                Player.MarkObject(player.Client, ship.Object, false);
             }
         }
     }
@@ -578,7 +573,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
             solar.IsTarget = false;
             foreach (ContentPlayer? player in GetPlayers())
             {
-                Player.MarkObject(player.GetClient(), solar.Object, false);
+                Player.MarkObject(player.Client, solar.Object, false);
             }
         }
     }
@@ -630,7 +625,7 @@ public abstract class EncounterGroup : TriggerGroup, IEncounterTextParameters
             {
                 EncounterObjectList objects = this.Ships.Find(ship.Role, EncounterObjectState.Alive, targetsOnly: true);
                 ((EncounterObjectsObjective)objective).SetObjects(objects, GetPlayers(), system, Position);
-                RestartObjective(objective.GetObjectiveKind());
+                RestartObjective(objective.ObjectiveKind);
             }
 
             RemoveObjective(EncounterObjectiveKind.DontKillShips);

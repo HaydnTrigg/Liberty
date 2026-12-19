@@ -7,10 +7,7 @@ public sealed class RpcLocalModule
     [AllowNull]
     public static RpcLocalModule Current { get => field ?? throw new InvalidOperationException("The local transport is not loaded."); private set; }
 
-    private RpcLocalModule()
-    {
-        Current = this;
-    }
+    private RpcLocalModule() => Current = this;
 
     public static void Load() => _ = new RpcLocalModule();
 
@@ -21,10 +18,7 @@ public sealed class RpcLocalModule
 
     internal PacketFactory? _packetFactory;
 
-    public static PacketQueue? GetConnection()
-    {
-        return RpcLocalModule.Current._queue;
-    }
+    public static PacketQueue? GetConnection() => RpcLocalModule.Current._queue;
 
     internal ServerModule? _serverModule;
     internal IServer? _server;

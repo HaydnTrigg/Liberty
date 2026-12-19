@@ -1,5 +1,6 @@
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
@@ -13,7 +14,7 @@ internal abstract class SurfaceManager
 
 	public abstract void GetAllLedgesWithinRadius(in FloatPoint observerPositionObjectSpace, float radius,
 		CompactLedge? rootLedge, CompactLedge? otherReferenceLedge,
-		BigVectorList<CompactLedge> resultingLedges);
+		List<CompactLedge> resultingLedges);
 
 	public abstract void InsertAllLedgesHittingRay(RaySolver raySolver, RealObject realObject);
 

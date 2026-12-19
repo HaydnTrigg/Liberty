@@ -218,11 +218,11 @@ public class ThrustManager
         if (Pilot.OwnShip.IsPlayer() || EngineOn != running)
         {
             ushort engine = SubObjectIds.None;
-            Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref engine), 1, EquipType.Engine);
+            Pilot.RequiredShip.FindEquipment(new Span<ushort>(ref engine), 1, EquipType.Engine);
             if (engine != SubObjectIds.None)
             {
                 EquipStatus status = new EquipStatus();
-                Pilot.RequiredShip.GetEquipmentStatus(status, engine);
+                Pilot.RequiredShip.GetEquipmentStatus(ref status, engine);
                 if (!status.Destroyed && running != status.Active)
                 {
                     Pilot.RequiredShip.ToggleItem(engine, running, ClientId.Local);
@@ -252,11 +252,6 @@ public class ThrustManager
             }
         }
         return AutoLevel;
-    }
-
-    public bool GetAutoAvoidance()
-    {
-        return AutoAvoidance;
     }
 
     public void SetAutoAvoidance(bool autoAvoidance)

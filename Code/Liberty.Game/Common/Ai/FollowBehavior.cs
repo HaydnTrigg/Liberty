@@ -110,9 +110,9 @@ public class FollowBehavior : BaseFollowerBehavior
                 {
                     speed = 1.0f;
                     updateMatch = false;
-                    Match.SetKeepThrottle(false);
+                    Match.KeepThrottle = false;
                     Match.Stop();
-                    Match.SetKeepThrottle(KeepThrottle);
+                    Match.KeepThrottle = KeepThrottle;
                 }
                 float along = TurnHelper.Project(Pilot.OwnShip.GetCenter() - followPoint, leaderOrientation.GetK()).Magnitude();
                 Vector ahead = -leaderOrientation.GetK() * (speed * LookAheadTime + Pilot.OwnShip.GetRadius() + along);

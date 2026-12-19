@@ -150,17 +150,15 @@ internal abstract class Solver3D
 		MatrixCache firstMatrixCache, MatrixCache secondMatrixCache, float? valueAtCurrentTime, ref PhysicsTime foundTime)
 	{
 		float currentValue;
+		ref TransformMatrix firstWorldFromObjectNow = ref firstMatrixCache.GetMatrixAtNow();
+		ref TransformMatrix secondWorldFromObjectNow = ref secondMatrixCache.GetMatrixAtNow();
+		if (valueAtCurrentTime is not float knownValue)
 		{
-			ref TransformMatrix firstWorldFromObject = ref firstMatrixCache.GetMatrixAtNow();
-			ref TransformMatrix secondWorldFromObject = ref secondMatrixCache.GetMatrixAtNow();
-			if (valueAtCurrentTime is not float knownValue)
-			{
-				currentValue = GetValue(ref firstWorldFromObject, ref secondWorldFromObject);
-			}
-			else
-			{
-				currentValue = knownValue;
-			}
+			currentValue = GetValue(ref firstWorldFromObjectNow, ref secondWorldFromObjectNow);
+		}
+		else
+		{
+			currentValue = knownValue;
 		}
 
 		if (currentValue > value)

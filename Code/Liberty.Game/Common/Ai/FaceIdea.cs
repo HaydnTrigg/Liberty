@@ -147,7 +147,7 @@ public class FaceIdea : BaseIdea
             ref readonly Vector center = ref Pilot.OwnShip.GetCenter();
             Vector targetDirection = TurnHelper.Normalized(TurnHelper.GetCenter(target) - center);
             Vector ahead = TurnHelper.Normalized(TurnHelper.GetCenter(target) + target.GetVelocity() - center);
-            float targetAngularSpeed = (float)global::System.Math.Acos(TurnHelper.ClampedDot(targetDirection, ahead));
+            float targetAngularSpeed = (float)Math.Acos(TurnHelper.ClampedDot(targetDirection, ahead));
             throttle = TurnHelper.GetTurnThrottle(Owner, throttle, targetOrientation, targetAngularSpeed, 0.35f, true);
         }
         else
@@ -157,7 +157,7 @@ public class FaceIdea : BaseIdea
         float throttleSquared = Vector.Dot(throttle, throttle);
         if (throttleSquared > MaxThrottle * MaxThrottle)
         {
-            throttle *= 1.0f / (float)global::System.Math.Sqrt(throttleSquared);
+            throttle *= 1.0f / (float)Math.Sqrt(throttleSquared);
             throttle = MaxThrottle * throttle;
         }
         if (HasUpDirection)
@@ -228,11 +228,6 @@ public class FaceIdea : BaseIdea
             HasUpDirection = true;
             UpDirection = upDirection;
         }
-    }
-
-    public void SetTolerance(float tolerance)
-    {
-        Tolerance = tolerance;
     }
 
     public void SetThrottle(float throttle)

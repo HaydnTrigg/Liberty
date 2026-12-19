@@ -1,6 +1,8 @@
+using Liberty.Engine.Thorn;
+
 namespace Liberty.Client.Flight;
 
-public class GameObjectGeoTransformControl : GeoTransformControl
+public class GameObjectGeoTransformControl : ThornControl
 {
     public override void SetPosition(Vector value)
     {
@@ -10,34 +12,29 @@ public class GameObjectGeoTransformControl : GeoTransformControl
     {
     }
 
-    public override void GetPosition(ref Vector value)
+    public override Vector GetPosition(Vector value)
     {
-        SpaceObject? watched = Object.Get();
-        if (watched != null)
+        if (Object.Get() is { } watched)
         {
             World.Translation = watched.GetPosition();
         }
         value = Frame.InverseRotateTranslate(World.Translation);
+        return value;
     }
 
-    public override void GetOrientation(ref Matrix3 value)
+    public override Matrix3 GetOrientation(Matrix3 value)
     {
-        SpaceObject? watched = Object.Get();
-        if (watched != null)
+        if (Object.Get() is { } watched)
         {
             World.Orientation = watched.GetOrientation();
         }
         value = Frame.Orientation.Transpose() * World.Orientation;
+        return value;
     }
 
-    public Watcher<SpaceObject> Object = new();
+    public readonly Watcher<SpaceObject> Object = new();
     public Transform Frame = Transform.Identity;
     public Transform World = Transform.Identity;
 
-    protected virtual void Destruct()
-    {
-        Object.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Object.Delete();
 }

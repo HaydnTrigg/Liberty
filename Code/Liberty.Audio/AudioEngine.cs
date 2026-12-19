@@ -1,17 +1,12 @@
 using System;
-using System.Threading;
 using Liberty.Audio.Interop;
 using Liberty.Platform;
 using Liberty.Platform.Interop;
 
 namespace Liberty.Audio;
 
-internal sealed class AudioEngine
+public sealed class AudioEngine
 {
-    private static readonly Lock s_sync = new();
-    private static AudioEngine? s_shared;
-    private static int s_references;
-
     private readonly XAudio2 _xaudio2;
     private readonly MasteringVoice _mastering;
     private XAudio2Voice? _reverb;
@@ -23,9 +18,11 @@ internal sealed class AudioEngine
         _mastering = mastering;
     }
 
-    public int OutputChannels { get; private set; }
+    internal static AudioEngine? Current { get; private set; }
 
-    public uint ChannelMask { get; private set; }
+    internal int OutputChannels { get; private set; }
+
+    internal uint ChannelMask { get; private set; }
 
     internal XAudio2Voice Master => _mastering;
 
@@ -33,37 +30,21 @@ internal sealed class AudioEngine
 
     internal ReadOnlySpan<byte> X3DInstance => _x3dInstance;
 
-    public static AudioEngine? Acquire()
+    public static bool Start(bool muted)
     {
-        lock (s_sync)
-        {
-            s_shared ??= Create();
-            if (s_shared == null)
-            {
-                return null;
-            }
-            s_references++;
-            return s_shared;
-        }
+        Current ??= Create(muted);
+        AudioStatistics.EngineRunning = Current != null;
+        return Current != null;
     }
 
-    public void Release()
+    public static void Stop()
     {
-        lock (s_sync)
-        {
-            if (s_shared != this || s_references == 0)
-            {
-                return;
-            }
-            if (--s_references == 0)
-            {
-                Stop();
-                s_shared = null;
-            }
-        }
+        Current?.Destroy();
+        Current = null;
+        AudioStatistics.EngineRunning = false;
     }
 
-    public Voice? CreateVoice(int channels, int samplesPerSecond, int bitsPerSample)
+    internal Voice? CreateVoice(int channels, int samplesPerSecond, int bitsPerSample)
     {
         if (channels is < 1 or > SourcePcm.MaxChannels)
         {
@@ -71,9 +52,8 @@ internal sealed class AudioEngine
         }
         WaveFormatEx format = WaveFormatEx.ForPcm(channels, samplesPerSecond, bitsPerSample);
         XAudio2Voice[] sends = _reverb != null ? [Master, _reverb] : [Master];
-        const float MaxFrequencyRatio = 4.0f;
-        if (!HResult.Check(_xaudio2.CreateSourceVoice(format, 0, MaxFrequencyRatio, sends, out SourceVoice? voice),
-                $"CreateSourceVoice({channels} channels, {samplesPerSecond} Hz, {bitsPerSample} bits)") || voice == null)
+        SourceVoice? voice = _xaudio2.CreateSourceVoice(format, XAudio2Library.MaxFrequencyRatio, sends);
+        if (voice == null)
         {
             return null;
         }
@@ -84,44 +64,47 @@ internal sealed class AudioEngine
         return new Voice(this, voice, channels);
     }
 
-    public bool SetReverb(EaxEnvironment environment, float volume, float decayTime, float damping)
+    internal bool SetReverb(in ReverbSettings settings)
     {
         if (_reverb == null)
         {
             return false;
         }
-        _reverb.SetEffectParameters(0, Reverb.Parameters(environment, decayTime, damping));
-        _reverb.SetVolume(Math.Clamp(volume, 0.0f, 1.0f));
+        _reverb.SetEffectParameters(0, Reverb.Parameters(settings.Environment, settings.Decay, settings.Damping));
+        _reverb.SetVolume(Math.Clamp(settings.Volume, 0.0f, 1.0f));
         return true;
     }
 
-    private static AudioEngine? Create()
+    private static AudioEngine? Create(bool muted)
     {
-        int created = XAudio2Library.Create(0, XAudio2Library.DefaultProcessor, out XAudio2? xaudio2);
-        if (!HResult.Check(created, "XAudio2Create") || xaudio2 == null)
+        XAudio2? xaudio2 = XAudio2Library.Create();
+        if (xaudio2 == null)
         {
-            xaudio2?.Dispose();
             return null;
         }
 
         int deviceChannels = AudioEndpoint.MixChannels(out uint deviceMask);
-        if (!HResult.Check(xaudio2.CreateMasteringVoice((uint)deviceChannels, XAudio2Library.DefaultSampleRate, 0,
-                XAudio2Library.GameEffectsCategory, out MasteringVoice? mastering), "CreateMasteringVoice") || mastering == null)
+        MasteringVoice? mastering = xaudio2.CreateMasteringVoice((uint)deviceChannels, XAudio2Library.DefaultSampleRate, XAudio2Library.GameEffectsCategory);
+        if (mastering == null)
         {
             xaudio2.Dispose();
             return null;
         }
 
         AudioEngine engine = new(xaudio2, mastering);
-        if (!engine.Start(deviceChannels, deviceMask))
+        if (!engine.Initialize(deviceChannels, deviceMask))
         {
-            engine.Stop();
+            engine.Destroy();
             return null;
+        }
+        if (muted)
+        {
+            mastering.SetVolume(0.0f);
         }
         return engine;
     }
 
-    private bool Start(int deviceChannels, uint deviceMask)
+    private bool Initialize(int deviceChannels, uint deviceMask)
     {
         VoiceDetails details = _mastering.GetVoiceDetails();
         OutputChannels = (int)details.InputChannels;
@@ -138,24 +121,16 @@ internal sealed class AudioEngine
             return false;
         }
 
-        if (HResult.Check(XAudio2Library.CreateReverb(out Unknown? reverbEffect), "CreateAudioReverb") && reverbEffect != null)
+        if (XAudio2Library.CreateReverb() is Unknown reverbEffect)
         {
-            if (HResult.Check(_xaudio2.CreateSubmixVoice(1, details.InputSampleRate, reverbEffect, 1, out XAudio2Voice? submix), "CreateSubmixVoice(reverb)"))
-            {
-                _reverb = submix;
-            }
+            _reverb = _xaudio2.CreateSubmixVoice(1, details.InputSampleRate, reverbEffect, 1);
             reverbEffect.Dispose();
-            SetReverb(EaxEnvironment.Generic, 0.0f, 1.0f, 1.0f);
-        }
-
-        if (SoundManager.Muted)
-        {
-            Master.SetVolume(0.0f);
+            SetReverb(ReverbSettings.EngineDefault);
         }
         return true;
     }
 
-    private void Stop()
+    private void Destroy()
     {
         _reverb?.DestroyVoice();
         _reverb = null;

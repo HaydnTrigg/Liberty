@@ -6,22 +6,13 @@ namespace Liberty.Client.Flight;
 
 public class ClientBeam : ClientMunition
 {
-    public ClientBeam() : base(ObjectKind.Beam)
-    {
-        HitEffect = null;
-    }
+    public ClientBeam() : base(ObjectKind.Beam) => HitEffect = null;
 
-    public override ObjectType GetObjectType()
-    {
-        return ObjectType.Bullet;
-    }
+    public override ObjectType GetObjectType() => ObjectType.Bullet;
 
-    public Beam CommonBeam()
-    {
-        return Beam.Cast(this) ?? throw new InvalidOperationException("The client object is linked to no beam.");
-    }
+    public Beam CommonBeam() => Beam.Cast(this) ?? throw new InvalidOperationException("The client object is linked to no beam.");
 
-    public EffectInstance Trail = new();
+    public readonly EffectInstance Trail = new();
 
     public BeamEffect? HitEffect;
 
@@ -44,15 +35,11 @@ public class ClientBeam : ClientMunition
         ((Beam)RequiredCommonObject).Open(archetype);
     }
 
-    public override bool FindCommonObject(ObjectId id)
-    {
-        return false;
-    }
+    public override bool FindCommonObject(ObjectId id) => false;
 
     public void Start(in Vector velocity, bool isPlayerShot)
     {
-        ArchetypeClient.Munition? clientMunition = (ArchetypeClient.Munition?)((Projectile)RequiredCommonObject).GetArchetype().ClientObject;
-        if (clientMunition != null)
+        if ((ArchetypeClient.Munition?)((Projectile)RequiredCommonObject).GetArchetype().ClientObject is { } clientMunition)
         {
             Matrix3 orientation;
             if (isPlayerShot)
@@ -66,8 +53,7 @@ public class ClientBeam : ClientMunition
             }
             Transform transform = new Transform(orientation, new Vector(0.0f, 0.0f, 0.0f));
 
-            EffectArchetype? effectArchetype = clientMunition.ConstantEffect.IsEmpty() ? null : EffectArchetype.Find(clientMunition.ConstantEffect.Id);
-            if (effectArchetype != null)
+            if ((clientMunition.ConstantEffect.IsEmpty() ? null : EffectArchetype.Find(clientMunition.ConstantEffect.Id)) is { } effectArchetype)
             {
                 if (effectArchetype.BeamEffect != null && effectArchetype.BeamEffect.Nickname.Value.Length != 0)
                 {
@@ -76,7 +62,7 @@ public class ClientBeam : ClientMunition
                     Trail.Effect = HitEffect;
                     Trail.Effect.AddReference();
                 }
-                Trail.Attach(this, GetIndex(), transform);
+                Trail.Attach(this, GetInstance(), transform);
                 if (Trail.Effect != null)
                 {
                     if (Trail.Effect.StartEffect(effectArchetype))
@@ -112,12 +98,13 @@ public class ClientBeam : ClientMunition
             return;
         }
 
+        RaiseCollided(other, otherSubObject);
         other.HitByMunition(collision, otherSubObject, this);
         HitObject(other, otherSubObject);
         ((Beam)RequiredCommonObject).SetVelocity(new Vector(0.0f, 0.0f, 0.0f));
         if (HitEffect != null)
         {
-            HitEffect.SetHit(true);
+            HitEffect.Hit = true;
             HitEffect.Release();
             HitEffect = null;
         }

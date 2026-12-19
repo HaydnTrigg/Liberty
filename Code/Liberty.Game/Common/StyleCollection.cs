@@ -6,10 +6,6 @@ public struct StyleCollection
 {
     public class Style : RenderDisplayList
     {
-        public Style()
-        {
-        }
-
         public void Set(TextRenderAttributes attributes)
         {
             Nodes.Clear();

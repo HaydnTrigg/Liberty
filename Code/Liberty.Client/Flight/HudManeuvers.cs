@@ -11,13 +11,13 @@ namespace Liberty.Client.Flight;
 
 public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCallback
 {
-    public ButtonControl?[] Buttons = new ButtonControl?[ButtonCount];
+    public readonly ButtonControl?[] Buttons = new ButtonControl?[ButtonCount];
 
-    public List<Maneuver> Maneuvers = [];
+    public readonly List<Maneuver> Maneuvers = [];
 
     public FormationRequestState FormationRequestState;
 
-    public Watcher<SpaceObject> FormationTarget = new();
+    public readonly Watcher<SpaceObject> FormationTarget = new();
 
     public float TrailDistance;
 
@@ -70,12 +70,12 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
         TabModel = 1;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Instance = null;
         FormationTarget.Delete();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
         ItemState.Delete();
     }
 
@@ -122,7 +122,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
     public virtual bool Handle(UserCommand @event)
     {
-        if (@event == UserCommand.ManeuverBrakeReverse && !KeyMap.GetState().Down)
+        if (@event == UserCommand.ManeuverBrakeReverse && !KeyMap.State.Down)
         {
             PlayerControls.SetBrakeReverse(false);
             return true;
@@ -130,7 +130,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
         if (NeuroNet.IsUnavailable() || Letterbox.IsOn())
         {
-            if (IsSlideKey(@event) && !KeyMap.GetState().Down)
+            if (IsSlideKey(@event) && !KeyMap.State.Down)
             {
                 PlayerControls.StrafeBurst(StrafeDirection.None);
                 return true;
@@ -138,8 +138,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
             return false;
         }
 
-        BehaviorManager? behavior = ExistingPlayerBehavior();
-        if (behavior == null)
+        if (ExistingPlayerBehavior() is not { } behavior)
             return false;
         BehaviorType current = behavior.CurrentBehavior;
 
@@ -173,7 +172,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
             case UserCommand.ManeuverSlideEvadeRight:
             case UserCommand.ManeuverSlideEvadeUp:
             case UserCommand.ManeuverSlideEvadeDown:
-                if (KeyMap.GetState().Down)
+                if (KeyMap.State.Down)
                     PlayerControls.StrafeBurst(StrafeKeyDirection(@event));
                 else if (KeyMap.IsCommandKeyDown(UserCommand.ManeuverSlideEvadeLeft))
                     PlayerControls.StrafeBurst(StrafeKeyDirection(UserCommand.ManeuverSlideEvadeLeft));
@@ -229,17 +228,17 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
                 return true;
 
             case UserCommand.ManeuverBrakeReverse:
-                PlayerControls.SetBrakeReverse(KeyMap.GetState().Down);
+                PlayerControls.SetBrakeReverse(KeyMap.State.Down);
                 return true;
 
             case UserCommand.IncreaseThrottle:
-                ThrottleRate = KeyMap.GetState().Down ? 1.0f : 0.0f;
+                ThrottleRate = KeyMap.State.Down ? 1.0f : 0.0f;
                 return true;
 
             case UserCommand.DecreaseThrottle:
                 if (PlayerControls.IsCruiseEngaged())
                     PlayerControls.SetCruise(false);
-                ThrottleRate = KeyMap.GetState().Down ? -1.0f : 0.0f;
+                ThrottleRate = KeyMap.State.Down ? -1.0f : 0.0f;
                 return true;
 
             case UserCommand.Wheel:
@@ -285,7 +284,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
     public override void UpdateDisabled()
     {
-        if (Mouse.IsEnabled() && Space.GetPlayer() != null && !Letterbox.IsOn())
+        if (Mouse.IsEnabled && Space.GetPlayer() != null && !Letterbox.IsOn())
             SetHidden(false);
         base.UpdateDisabled();
     }
@@ -301,7 +300,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
                 throttle = 0.0f;
             PlayerControls.SetThrottle(throttle);
         }
-        if (Mouse.IsEnabled() && ClientConfig.IsOptionOn(ConfigOption.Interface) && ClientConfig.IsOptionOn(ConfigOption.Hud) &&
+        if (Mouse.IsEnabled && ClientConfig.IsOptionOn(ConfigOption.Interface) && ClientConfig.IsOptionOn(ConfigOption.Hud) &&
             Space.GetPlayer() != null && !Letterbox.IsOn())
             UpdateButtons();
         else
@@ -316,8 +315,8 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
         if (PerformanceOptions.RequireCallback("autohide_maneuver_bar").Applied > 0.999)
         {
-            if (!FrameSize.Hit(AreaTransform(Frame), WindowManager.GetMousePosition()) &&
-                !TabSize.Hit(AreaTransform(Tab), WindowManager.GetMousePosition()))
+            if (!FrameSize.Hit(AreaTransform(Frame), WindowManager.MousePosition) &&
+                !TabSize.Hit(AreaTransform(Tab), WindowManager.MousePosition))
                 return;
         }
         base.Draw();
@@ -325,18 +324,16 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
     public void UpdateButtons()
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
             return;
         BehaviorManager behavior = ((Ship)player.RequiredCommonObject).RequiredBehaviorInterface;
         BehaviorType current = behavior.CurrentBehavior;
 
-        int[] order = new int[] { 0, 2, 1, 3 };
+        ReadOnlySpan<int> order = [0, 2, 1, 3];
         int shown = 0;
         foreach (int buttonIndex in order)
         {
-            ButtonControl? button = Buttons[buttonIndex];
-            if (button == null)
+            if (Buttons[buttonIndex] is not { } button)
                 continue;
             Maneuver maneuver = Maneuvers[buttonIndex];
             bool offered = (maneuver.Behavior != BehaviorType.None && maneuver.Behavior != BehaviorType.DrasticEvade) ||
@@ -350,7 +347,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
                 button.SetCustomColor(InterfaceColors.Gray, false);
                 bool lit = maneuver.Behavior == current;
                 button.SetSelected(lit);
-                if ((lit || (!NeuroNet.IsUnavailable() && button.HitTest(WindowManager.GetMousePosition()))) &&
+                if ((lit || (!NeuroNet.IsUnavailable() && button.HitTest(WindowManager.MousePosition))) &&
                     maneuver.LitIconName.Length != 0)
                 {
                     button.SetModel(maneuver.LitIconName, null);
@@ -444,8 +441,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
     public bool StartManeuver(BehaviorType maneuver, bool formationRequestAnswered)
     {
-        Ship? ship = Ship.Cast(Space.GetPlayer());
-        if (ship == null)
+        if (Ship.Cast(Space.GetPlayer()) is not { } ship)
             return false;
         BehaviorManager behavior = ship.RequiredBehaviorInterface;
         bool result = false;
@@ -470,8 +466,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
             case BehaviorType.Trail:
             {
-                SpaceObject? target = ship.GetTarget();
-                if (target == null)
+                if (ship.GetTarget() is not { } target)
                     return false;
                 ShipAi.TrailDirective operation = new ShipAi.TrailDirective();
                 operation.Target = target.GetId();
@@ -482,8 +477,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
             case BehaviorType.Strafe:
             {
-                SpaceObject? target = ship.GetTarget();
-                if (target == null)
+                if (ship.GetTarget() is not { } target)
                     return false;
                 ShipAi.StrafeDirective operation = new ShipAi.StrafeDirective();
                 operation.Target = target.GetId();
@@ -494,8 +488,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
             case BehaviorType.Face:
             {
                 ShipAi.FaceDirective operation = new ShipAi.FaceDirective();
-                SpaceObject? target = ship.GetTarget();
-                if (target != null)
+                if (ship.GetTarget() is { } target)
                 {
                     operation.Target = target.GetId();
                     operation.FaceType = FaceType.Object;
@@ -587,8 +580,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
             case BehaviorType.Dock:
             {
-                SpaceObject? target = ship.GetTarget();
-                if (target == null)
+                if (ship.GetTarget() is not { } target)
                     return false;
                 ShipAi.DockDirective operation = new ShipAi.DockDirective();
                 operation.Target = target.GetId();
@@ -602,8 +594,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
                 break;
         }
 
-        SpaceObject? shipTarget = ship.GetTarget();
-        if (shipTarget != null)
+        if (ship.GetTarget() is { } shipTarget)
         {
             SetManeuverRequest request = new SetManeuverRequest();
             request.Target = ItemState.RequiredTarget.GetId();
@@ -673,8 +664,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
         if (count == -1)
         {
             count = 0;
-            BehaviorManager? behavior = ExistingPlayerBehavior();
-            if (behavior == null)
+            if (ExistingPlayerBehavior() is not { } behavior)
                 return;
             foreach (Maneuver maneuver in Maneuvers)
             {
@@ -700,17 +690,14 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
     public bool IsLaneDisrupted()
     {
-        Ship? ship = Ship.Cast(Space.GetPlayer());
-        if (ship == null)
+        if (Ship.Cast(Space.GetPlayer()) is not { } ship)
             return false;
-        SpaceObject? target = ship.GetTarget();
-        if (target == null)
+        if (ship.GetTarget() is not { } target)
             return false;
         ObjectType type = ObjectType.None;
         if (target.QueryObjectType(ref type) != ObjectResult.Ok || type != ObjectType.TradelaneRing)
             return false;
-        EquippedObject? @object = EquippedObject.Cast(target.GetCommonObject());
-        if (@object == null)
+        if (EquippedObject.Cast(target.GetCommonObject()) is not { } @object)
             return false;
         HudObjectInfo.GetShieldPoints(@object, out _, out float strength, out _);
         return !(strength > 0.0f);
@@ -721,10 +708,6 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
         if (base.HitTest(mouse))
             return true;
         return TabSize.Hit(AreaTransform(Tab), mouse);
-    }
-
-    public void EndMouseSteering()
-    {
     }
 
     public static HudManeuvers? Instance;
@@ -782,32 +765,21 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
     {
         Transform transform = Transform.Identity;
         if (control.Object.IsValid())
-            transform = EngineHost.Engine.GetTransform(control.Object.Instance);
+            transform = control.Object.Instance?.Transform ?? Transform.Identity;
         else
             transform.Translation = control.GetPosition();
         transform.Translation += control.MouseAreaOffset;
         return transform;
     }
 
-    internal static StrafeDirection StrafeKeyDirection(UserCommand @event)
+    internal static StrafeDirection StrafeKeyDirection(UserCommand @event) => @event switch
     {
-        switch (@event)
-        {
-            case UserCommand.ManeuverSlideEvadeLeft:
-                return StrafeDirection.Left;
-            case UserCommand.ManeuverSlideEvadeRight:
-                return StrafeDirection.Right;
-            case UserCommand.ManeuverSlideEvadeUp:
-                return StrafeDirection.Up;
-            case UserCommand.ManeuverSlideEvadeDown:
-                return StrafeDirection.Down;
-            default:
-                return StrafeDirection.None;
-        }
-    }
+        UserCommand.ManeuverSlideEvadeLeft => StrafeDirection.Left,
+        UserCommand.ManeuverSlideEvadeRight => StrafeDirection.Right,
+        UserCommand.ManeuverSlideEvadeUp => StrafeDirection.Up,
+        UserCommand.ManeuverSlideEvadeDown => StrafeDirection.Down,
+        _ => StrafeDirection.None,
+    };
 
-    internal static bool IsSlideKey(UserCommand @event)
-    {
-        return StrafeKeyDirection(@event) != StrafeDirection.None;
-    }
+    internal static bool IsSlideKey(UserCommand @event) => StrafeKeyDirection(@event) != StrafeDirection.None;
 }

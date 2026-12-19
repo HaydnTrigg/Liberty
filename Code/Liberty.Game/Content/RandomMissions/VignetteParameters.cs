@@ -50,14 +50,5 @@ public class VignetteParameters
     {
         OfferGroup = ReputationGroupId.None;
         EnemyGroup = ReputationGroupId.None;
-        Reward = 0;
-        ReputationReward = 0.0f;
-        ReputationHit = 0.0f;
-        OfferBase = BaseId.None;
-        Difficulty = 0.0f;
-        Zone = 0;
-        Position = new Vector(0.0f, 0.0f, 0.0f);
-        Player = ClientId.None;
-        System = SystemId.None;
     }
 }

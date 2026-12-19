@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
-using Liberty.Client.Bases;
 using Liberty.Client.Audio;
+using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
@@ -14,12 +15,12 @@ public class ClientEngine : ClientEquip
     {
         foreach (EngineNozzle nozzle in Nozzles)
         {
-            if (nozzle.Flame.ToEffect() is { } flame)
+            if (nozzle.Flame.Effect is { } flame)
             {
                 flame.Stop();
                 nozzle.Flame.Release();
             }
-            if (nozzle.Trail.ToEffect() is { } trail)
+            if (nozzle.Trail.Effect is { } trail)
             {
                 trail.Stop();
                 nozzle.Trail.Release();
@@ -28,12 +29,9 @@ public class ClientEngine : ClientEquip
         Nozzles.Clear();
     }
 
-    public Archetype.Engine EngineArchetype()
-    {
-        return (Archetype.Engine)RequiredEquipment.GetArchetype();
-    }
+    public Archetype.Engine EngineArchetype() => (Archetype.Engine)RequiredEquipment.GetArchetype();
 
-    public List<EngineNozzle> Nozzles = [];
+    public readonly List<EngineNozzle> Nozzles = [];
 
     public float EffectThrottle;
 
@@ -86,13 +84,7 @@ public class ClientEngine : ClientEquip
         }
     }
 
-    internal static void StopSound(EngineSource? sound)
-    {
-        if (sound != null)
-        {
-            sound.Stop();
-        }
-    }
+    internal static void StopSound(EngineSource? sound) => sound?.Stop();
 
     internal static void EnsurePlaying(EngineSource? sound)
     {
@@ -131,7 +123,6 @@ public class ClientEngine : ClientEquip
         SteadyTime = 0.0f;
         CruiseTime = 0.0f;
         CharacterLoopAttenuation = 0.0f;
-        MaxSpeed = 0.0f;
         CruiseState = EngineEquip.CruiseState.Off;
         Rumble = null;
         CharacterStart = null;
@@ -142,7 +133,6 @@ public class ClientEngine : ClientEquip
         CruiseStop = null;
         CruiseDisrupt = null;
         CruiseBackfire = null;
-        DisruptEffect = null;
 
         MaxSpeed = ((Ship)this.Owner.RequiredCommonObject).GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Normal);
         if (ClientConfig.GetOption(ConfigOption.Audio) == AudioThrusterSpeed)
@@ -160,15 +150,12 @@ public class ClientEngine : ClientEquip
         CreateSounds();
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         RemoveEffects();
         ReleaseSounds();
-        if (DisruptEffect != null)
-        {
-            DisruptEffect.Release();
-        }
-        base.Destruct();
+        DisruptEffect?.Release();
+        base.Delete();
     }
 
     public override void Notify(Notification notification)
@@ -197,12 +184,12 @@ public class ClientEngine : ClientEquip
                 {
                     if (nozzle.ArchetypeGroup == destroyed.Group)
                     {
-                        if (nozzle.Flame.ToEffect() is { } flame)
+                        if (nozzle.Flame.Effect is { } flame)
                         {
                             flame.Stop();
                             nozzle.Flame.Release();
                         }
-                        if (nozzle.Trail.ToEffect() is { } trail)
+                        if (nozzle.Trail.Effect is { } trail)
                         {
                             trail.Stop();
                             nozzle.Trail.Release();
@@ -227,7 +214,7 @@ public class ClientEngine : ClientEquip
     {
         float delta = (target - EffectThrottle) * deltaTime;
         float maxDelta = deltaTime * EngineConstants.MaxDeltaFxThrottle;
-        if (global::System.MathF.Abs(delta) < maxDelta)
+        if (MathF.Abs(delta) < maxDelta)
         {
             return target;
         }
@@ -274,11 +261,11 @@ public class ClientEngine : ClientEquip
 
             foreach (EngineNozzle nozzle in Nozzles)
             {
-                if (nozzle.Flame.ToEffect() is { } flame)
+                if (nozzle.Flame.Effect is { } flame)
                 {
                     flame.SetStrength(strength < 0.0f ? 0.0f : strength);
                 }
-                if (nozzle.Trail.ToEffect() is { } trail)
+                if (nozzle.Trail.Effect is { } trail)
                 {
                     trail.SetStrength(strength < 0.0f ? 0.0f : strength);
                 }
@@ -426,10 +413,7 @@ public class ClientEngine : ClientEquip
                 StopSound(CharacterStart);
                 StopSound(CharacterLoop);
                 StopSound(EngineKill);
-                if (CruiseLoop != null)
-                {
-                    CruiseLoop.Play();
-                }
+                CruiseLoop?.Play();
                 break;
 
             default:
@@ -459,14 +443,8 @@ public class ClientEngine : ClientEquip
         else
         {
             StopSound(EngineKill);
-            if (Rumble != null)
-            {
-                Rumble.Play();
-            }
-            if (CharacterLoop != null)
-            {
-                CharacterLoop.Play();
-            }
+            Rumble?.Play();
+            CharacterLoop?.Play();
             RestartSound(CharacterStart);
         }
     }
@@ -550,7 +528,7 @@ public class ClientEngine : ClientEquip
         {
             if (exhaustNozzle.GetObjectSpaceFrame(ref offset))
             {
-                Transform world = EngineHost.Engine.GetTransform(exhaustNozzle.Hardpoint) * offset;
+                Transform world = (EngineInstance.Live(exhaustNozzle.Hardpoint)?.Transform ?? Transform.Identity) * offset;
                 Transform local = Owner.GetTransform().Inverse() * world;
                 center += local.Translation;
                 count++;
@@ -593,9 +571,9 @@ public class ClientEngine : ClientEquip
                 if (cone)
                 {
                     sound.SetConeAngles(inner, outer);
-                    sound.SetConeOutsideVolume(coneAttenuation);
+                    sound.ConeOutsideVolume = coneAttenuation;
                 }
-                sound.Attach(Owner.GetIndex(), offset);
+                sound.Attach(Owner.GetInstance(), offset);
                 sound.SetLoop(loop);
             }
             return sound;
@@ -613,25 +591,13 @@ public class ClientEngine : ClientEquip
 
         if (RequiredEngine.IsCruiseEngaged())
         {
-            if (CruiseLoop != null)
-            {
-                CruiseLoop.Play();
-            }
+            CruiseLoop?.Play();
         }
         else
         {
-            if (Rumble != null)
-            {
-                Rumble.Play();
-            }
-            if (CharacterStart != null)
-            {
-                CharacterStart.Play();
-            }
-            if (CharacterLoop != null)
-            {
-                CharacterLoop.Play();
-            }
+            Rumble?.Play();
+            CharacterStart?.Play();
+            CharacterLoop?.Play();
         }
     }
 
@@ -660,10 +626,7 @@ public class ClientEngine : ClientEquip
         foreach (EngineSource? sound in new EngineSource?[] { Rumble, CharacterStart, CharacterLoop, EngineKill, CruiseStart, CruiseLoop, CruiseStop,
             CruiseDisrupt, CruiseBackfire })
         {
-            if (sound != null)
-            {
-                sound.Attach(Owner.GetIndex(), offset);
-            }
+            sound?.Attach(Owner.GetInstance(), offset);
         }
     }
 

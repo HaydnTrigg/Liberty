@@ -15,16 +15,8 @@ public class MissionNavPath
     public MissionNavPath(Mission owner)
     {
         Owner = owner;
-        TargetPosition = new Vector(0.0f, 0.0f, 0.0f);
-        TargetId = ObjectId.None;
-        TargetRadius = 0;
         PathIds = FormattedStringIds.IdsSpace;
         ArrivalIds = FormattedStringIds.IdsSpace;
-        TargetSystem = SystemId.None;
-        Active = false;
-        PathState = MissionNavPathState.None;
-        TimerId = 0;
-        HasArrived = false;
     }
 
     public void ClearPath()

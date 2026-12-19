@@ -5,20 +5,16 @@ namespace Liberty.Client.Bases;
 
 public class LocationMarket
 {
-    public SortedDictionary<GoodId, LocationMarketGood> Goods = [];
+    public readonly SortedDictionary<GoodId, LocationMarketGood> Goods = [];
 
-    public LocationMarketGood? FindGood(GoodId good)
-    {
-        return Goods.GetValueOrDefault(good);
-    }
+    public LocationMarketGood? FindGood(GoodId good) => Goods.GetValueOrDefault(good);
 
     public void Init(float variance, BaseData? @base)
     {
         foreach (GoodInfo definition in GoodList.Get().Goods)
         {
             LocationMarketGood good = new();
-            MarketGoodInfo? entry = GetMarketGood(@base, definition.GoodId);
-            if (entry != null)
+            if (GetMarketGood(@base, definition.GoodId) is { } entry)
             {
                 good.Entry.CopyFrom(entry);
             }
@@ -63,8 +59,7 @@ public class LocationMarket
 
     public float GetPrice(GoodId good)
     {
-        LocationMarketGood? entry = FindGood(good);
-        if (entry == null)
+        if (FindGood(good) is not { } entry)
         {
             return 0.0f;
         }
@@ -82,8 +77,7 @@ public class LocationMarket
 
     public TransactionType? GetTransactionType(GoodId good)
     {
-        LocationMarketGood? entry = FindGood(good);
-        if (entry == null)
+        if (FindGood(good) is not { } entry)
         {
             return null;
         }
@@ -92,8 +86,7 @@ public class LocationMarket
 
     public float GetRequiredLevel(GoodId good)
     {
-        LocationMarketGood? entry = FindGood(good);
-        if (entry == null)
+        if (FindGood(good) is not { } entry)
         {
             return 0.0f;
         }
@@ -102,8 +95,7 @@ public class LocationMarket
 
     public float GetRequiredReputation(GoodId good)
     {
-        LocationMarketGood? entry = FindGood(good);
-        if (entry == null)
+        if (FindGood(good) is not { } entry)
         {
             return -1.0f;
         }

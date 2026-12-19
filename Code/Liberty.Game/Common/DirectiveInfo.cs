@@ -8,7 +8,6 @@ public class DirectiveInfo
 {
     public DirectiveInfo()
     {
-        Kind = DirectiveInfoKind.None;
         FireWeapons = ShipAi.DirectivePriority.HoldFire;
         Behavior = BehaviorType.None;
     }

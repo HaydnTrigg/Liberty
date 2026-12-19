@@ -1,6 +1,6 @@
 using System.Numerics;
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
@@ -10,18 +10,17 @@ public sealed class ExclusionZoneMaterial : StandardMaterial
 
     public override bool AppliesPerPrimitive => true;
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         SetStageTexture(0, Textures[0]);
-        SetStageStates(0, MaterialStates.StageModulate);
-        SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(MaterialStates.RenderAlphaBlend);
-        return true;
+        MaterialStates.Modulate(ref Pipeline.Stage(0));
+        MaterialStates.Disable(ref Pipeline.Stage(1));
+        MaterialStates.Lit(ref Pipeline.States, true);
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        using ScopedRenderState ambient = ScopedRenderState.SetAmbient(Pipeline, 0xFFFFFFFF);
+        using ScopedState<uint> ambient = new(ref Pipeline.States.Ambient, 0xFFFFFFFF);
         if (Services.Instances?.TryGetAppearanceColor(context.Instance, out AppearanceColor color) == true)
         {
             Material.Diffuse.W = color.Opacity;
@@ -29,6 +28,5 @@ public sealed class ExclusionZoneMaterial : StandardMaterial
         }
         Pipeline.SetMaterial(Material);
         Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
-        return true;
     }
 }

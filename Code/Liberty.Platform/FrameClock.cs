@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.Globalization;
 using System.Threading;
 using Liberty.Platform.Interop;
 
@@ -12,10 +11,7 @@ public static class FrameClock
         Kernel32.TimerAllAccess);
     private static long s_frameStart = Stopwatch.GetTimestamp();
 
-    public static double FixedFrameSeconds { get; } =
-        double.TryParse(Settings.GetValue("Game", "FixedFrameRate"), NumberStyles.Float, CultureInfo.InvariantCulture, out double rate) && rate > 0
-            ? 1.0 / rate
-            : 0.0;
+    public static double FixedFrameSeconds { get; } = Settings.Number("Game", "FixedFrameRate", 0) is > 0 and double rate ? 1.0 / rate : 0.0;
 
     public static double WaitFrame(double minimumSeconds)
     {

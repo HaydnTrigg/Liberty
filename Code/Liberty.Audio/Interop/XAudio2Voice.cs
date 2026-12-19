@@ -24,20 +24,19 @@ internal unsafe class XAudio2Voice(nint pointer)
         return details;
     }
 
-    public void SetEffectParameters<T>(uint effectIndex, in T parameters, uint operationSet = 0) where T : unmanaged
+    public void SetEffectParameters<T>(uint effectIndex, in T parameters) where T : unmanaged
     {
         fixed (T* values = &parameters)
         {
             ((delegate* unmanaged[Stdcall]<nint, uint, void*, uint, uint, int>)Method(SetEffectParametersSlot))(
-                Pointer, effectIndex, values, (uint)sizeof(T), operationSet);
+                Pointer, effectIndex, values, (uint)sizeof(T), 0);
         }
     }
 
-    public void SetVolume(float volume, uint operationSet = 0) =>
-        ((delegate* unmanaged[Stdcall]<nint, float, uint, int>)Method(SetVolumeSlot))(Pointer, volume, operationSet);
+    public void SetVolume(float volume) =>
+        ((delegate* unmanaged[Stdcall]<nint, float, uint, int>)Method(SetVolumeSlot))(Pointer, volume, 0);
 
-    public void SetOutputMatrix(XAudio2Voice destination, uint sourceChannels, uint destinationChannels, ReadOnlySpan<float> levels,
-        uint operationSet = 0)
+    public void SetOutputMatrix(XAudio2Voice destination, uint sourceChannels, uint destinationChannels, ReadOnlySpan<float> levels)
     {
         if (levels.Length < sourceChannels * destinationChannels)
         {
@@ -46,7 +45,7 @@ internal unsafe class XAudio2Voice(nint pointer)
         fixed (float* values = levels)
         {
             ((delegate* unmanaged[Stdcall]<nint, nint, uint, uint, float*, uint, int>)Method(SetOutputMatrixSlot))(
-                Pointer, destination.Pointer, sourceChannels, destinationChannels, values, operationSet);
+                Pointer, destination.Pointer, sourceChannels, destinationChannels, values, 0);
         }
     }
 

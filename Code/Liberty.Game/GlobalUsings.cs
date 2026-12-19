@@ -1,6 +1,7 @@
 global using Liberty.Engine.Mathematics;
 global using Liberty.Engine.Components;
 global using static Liberty.Platform.FloatConversion;
+global using Log = Liberty.Platform.Log;
 global using Liberty.Game.Common;
 global using Liberty.Game.Content;
 global using Liberty.Game.Content.Messages;

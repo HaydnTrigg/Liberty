@@ -10,10 +10,7 @@ internal class ValueHashStore<TValue>
 	protected int ElementCount;
 	protected ValueHashStoreElement<TValue>[] Elements;
 
-	protected static bool AreSameKey(object? first, object second)
-	{
-		return (first == second);
-	}
+	protected static bool AreSameKey(object? first, object second) => (first == second);
 
 	protected static int KeyToHashIndex(object key)
 	{
@@ -23,12 +20,7 @@ internal class ValueHashStore<TValue>
 
 	protected static bool IsEmpty(TValue? value) => EqualityComparer<TValue>.Default.Equals(value, default);
 
-	public void Delete() => Destruct();
-
-	protected virtual void Destruct()
-	{
-		Elements = [];
-	}
+	public void Delete() => Elements = [];
 
 	public ValueHashStore(int size)
 	{

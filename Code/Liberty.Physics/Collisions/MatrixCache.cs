@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
+using System.Diagnostics;
 
 namespace Liberty.Physics.Collisions;
 
@@ -27,7 +28,7 @@ internal class MatrixCache
 		{
 			case MatrixSource.CalculatedMatrix: return ref CalculatedMatrices[stepIndex];
 			case MatrixSource.ObjectCacheMatrix: return ref _objectCache.WorldFromObject;
-			default: throw PhysicsLog.FatalError();
+			default: throw new UnreachableException();
 		}
 	}
 
@@ -41,18 +42,15 @@ internal class MatrixCache
 		return ref GetWorldFromObject(stepIndex);
 	}
 
-	public ref TransformMatrix GetMatrixAtNow()
-	{
-		return ref GetWorldFromObject(0);
-	}
+	public ref TransformMatrix GetMatrixAtNow() => ref GetWorldFromObject(0);
 
 	[MemberNotNull(nameof(Object), nameof(Core), nameof(_objectCache))]
 	private void Initialize(ObjectCache objectCache)
 	{
 		Object = objectCache.RealObject;
-		Core = Object.GetCore();
+		Core = Object.PhysicalCore;
 		_objectCache = objectCache;
-		if (!Object.GetMovementState().IsSimulated())
+		if (!Object.Flags.ObjectMovementState.IsSimulated())
 		{
 			for (int stepIndex = Solver3D.MaxStepsPerPsi; stepIndex >= 0; stepIndex--)
 			{
@@ -69,8 +67,5 @@ internal class MatrixCache
 		}
 	}
 
-	public MatrixCache(ObjectCache objectCache)
-	{
-		Initialize(objectCache);
-	}
+	public MatrixCache(ObjectCache objectCache) => Initialize(objectCache);
 }

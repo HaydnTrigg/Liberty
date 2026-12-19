@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 
@@ -42,13 +43,13 @@ public static class MissionDifficulty
             float difficulty = high;
             if (GameRandom.Next(3) != 0)
             {
-                difficulty = (float)(global::System.Math.Pow(DifficultyStep, 2.0 * GameRandom.Next(3) + 2.0) * high);
+                difficulty = (float)(Math.Pow(DifficultyStep, 2.0 * GameRandom.Next(3) + 2.0) * high);
             }
             difficulty = Difficulty.Clamp(difficulty);
             return (float)(difficulty - RandomCurve() * (difficulty - low));
         }
 
-        double spread = global::System.Math.Pow(DifficultyStep, (double)DifficultyRange);
+        double spread = Math.Pow(DifficultyStep, (double)DifficultyRange);
         float rankDifficulty = FindRankDifficulty(player.StoryState);
         float lowest = Difficulty.Clamp((float)(rankDifficulty / spread));
         float highest = Difficulty.Clamp((float)(rankDifficulty * spread));
@@ -99,7 +100,7 @@ public static class MissionDifficulty
 
     internal static double RandomCurve()
     {
-        return global::System.Math.Cos(GameRandom.NextSingle() * (MathConstants.Pi / 2.0));
+        return Math.Cos(GameRandom.NextSingle() * (MathConstants.Pi / 2.0));
     }
 
     internal static float FindRankDifficulty(StoryState state)

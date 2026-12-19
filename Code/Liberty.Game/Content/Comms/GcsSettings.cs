@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
@@ -67,7 +68,7 @@ public static class GcsSettings
             return false;
         }
 
-        SystemInfo scene = system ?? throw new global::System.InvalidOperationException("The comm line has no system.");
+        SystemInfo scene = system ?? throw new InvalidOperationException("The comm line has no system.");
         NpcShip? ship = scene.FindNpcShip(sender);
         if (ship != null && !ship.IsSpacePop() && !module._senderKinds.Contains(kind))
         {

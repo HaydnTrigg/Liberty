@@ -1,14 +1,22 @@
+using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
+using Liberty.Network;
 
 namespace Liberty.Client.RemoteServer;
 
-public class RemoteGameServer : RemoteServerStub
+public class RemoteGameServer : ServerStub, IClientHandler
 {
-    private global::Liberty.Client.Network.SessionClient? _connection;
+    private readonly ClientSession _session = new(NetworkApplication.ApplicationId);
     private IClient? _client;
 
     internal const string AddressPrefix = "tcpip, ";
     internal const uint MaxPacketSize = 0x2800;
+
+    public static ushort SourcePort { get; set; }
+
+    public uint PingDelay => _session.PingDelay;
 
     public override bool Startup(ServerStartupInfo info)
     {
@@ -19,8 +27,6 @@ public class RemoteGameServer : RemoteServerStub
         }
 
         bool started = _client.Startup((uint)info.MaxPlayers, (uint)info.Port);
-        _connection?.Delete();
-        _connection = new RemoteConnection();
         if (started)
         {
             Factory = PacketFactory.GetOrCreate(ref RemoteServerModule.Current._packetFactory);
@@ -39,11 +45,7 @@ public class RemoteGameServer : RemoteServerStub
             _client = null;
         }
 
-        if (_connection != null)
-        {
-            _connection.Delete();
-        }
-        _connection = null;
+        _session.Dispose();
 
         if (Factory != null)
         {
@@ -55,10 +57,7 @@ public class RemoteGameServer : RemoteServerStub
     public override void Update()
     {
         RunPermission.GiveServer();
-        if (_connection != null)
-        {
-            _connection.DispatchMessages();
-        }
+        _session.Poll(this);
         RunPermission.WaitForClient();
     }
 
@@ -68,14 +67,6 @@ public class RemoteGameServer : RemoteServerStub
 
     public override void Connect(string address, string? password)
     {
-        if (_connection == null)
-        {
-            return;
-        }
-
-        global::System.Guid guid = global::Liberty.Network.NetworkApplication.ApplicationId;
-        _connection.SetGuid(guid);
-
         string text = address;
         int colon = text.LastIndexOf(':');
         if (colon == -1)
@@ -91,54 +82,56 @@ public class RemoteGameServer : RemoteServerStub
         {
             int comma = text.LastIndexOf(',', end - 1);
             int first = comma == -1 || comma < colon ? colon + 1 : comma + 1;
-            ports.Add((ushort)LeadingNumber.Integer(text.Substring(first)));
+            ports.Add((ushort)Numbers.ParseClampedInt(text.AsSpan(first)));
             end = first - 1;
         }
 
-        _connection.Connect(host, ports.ToArray(), password);
+        _session.Connect(host, ports.ToArray(), password ?? "", SourcePort);
     }
 
-    public override void Disconnect(ClientId client)
+    public override void Disconnect(ClientId client) => Disconnected();
+
+    public override void OnConnect(ClientId client)
     {
-        Disconnected();
     }
 
-    public void Disconnected()
+    public void Connected(ConnectResult result)
     {
-        if (_client != null)
+        if (result != ConnectResult.Ok)
         {
-            _client.DropClient(ClientId.None);
+            RemoteServerModule.Current._handleConnectError(result);
         }
     }
+
+    public void Disconnected() => _client?.DropClient(ClientId.None);
 
     public override void PushToServer(Packet packet)
     {
         byte[] buffer = new byte[MaxPacketSize];
         uint written = 0;
-        if (_connection != null && packet.Serialize(buffer, (uint)buffer.Length, ref written) == PacketResult.Ok)
+        if (packet.Serialize(buffer, (uint)buffer.Length, ref written) == PacketResult.Ok)
         {
-            _connection.Send(new global::System.ReadOnlySpan<byte>(buffer, 0, (int)written));
+            _session.Send(buffer[..(int)written]);
         }
     }
 
-    public void Receive(byte[] message, uint size)
+    public void Received(Memory<byte> message)
     {
         int position = 0;
-        uint left = size;
+        uint left = (uint)message.Length;
         while (left >= 2)
         {
-            ushort header = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(message, position));
+            ushort header = BinaryPrimitives.ReadUInt16LittleEndian(message.Span[position..]);
             position += 2;
             left -= 2;
 
-            Packet? packet = Factory?.CreatePacket((PacketDirection)(header >> 8), (uint)(header & 0xFF));
-            if (packet == null)
+            if (Factory?.CreatePacket((PacketDirection)(header >> 8), (uint)(header & 0xFF)) is not { } packet)
             {
                 continue;
             }
 
             uint read = 0;
-            if (packet.Deserialize(global::System.MemoryExtensions.AsMemory(message, position), left, ref read) != PacketResult.Ok)
+            if (packet.Deserialize(message[position..], left, ref read) != PacketResult.Ok)
             {
                 continue;
             }

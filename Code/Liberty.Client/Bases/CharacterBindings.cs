@@ -5,17 +5,12 @@ namespace Liberty.Client.Bases;
 
 public class CharacterBindings
 {
-    public List<CharacterBinding> Bindings = [];
+    public readonly List<CharacterBinding> Bindings = [];
 
-    public void Add(CharacterObject? character, string? name)
-    {
+    public void Add(CharacterObject? character, string? name) =>
         Bindings.Add(new CharacterBinding { Character = character, Name = name != null ? name : "" });
-    }
 
-    public CharacterObject? First()
-    {
-        return Bindings.Count != 0 ? Bindings[0].Character : null;
-    }
+    public CharacterObject? First() => Bindings.Count != 0 ? Bindings[0].Character : null;
 
     public CharacterObject? Find(string? name)
     {

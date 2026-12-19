@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -59,7 +60,7 @@ public class SetpointProperties
         }
         if (occupancyPart == null || rolePart == null || zonePart == null || segmentPart == null)
         {
-            GameLog.Error($"setpoint name {name} does not match naming convention");
+            Log.Error($"setpoint name {name} does not match naming convention");
             Valid = false;
             return;
         }
@@ -82,15 +83,15 @@ public class SetpointProperties
                 Occupancy = Occupancy.OtherPlayer;
                 break;
             default:
-                GameLog.Error($"setpoint character type {occupancyPart} (of {name}) is not pc, npc, none, or rpc");
+                Log.Error($"setpoint character type {occupancyPart} (of {name}) is not pc, npc, none, or rpc");
                 break;
         }
 
         Role = rolePart;
         if (!int.TryParse(zonePart, NumberStyles.AllowLeadingWhite | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out Zone))
         {
-            Zone = LeadingNumber.Integer(zonePart);
-            GameLog.Error($"setpoint zone number {zonePart} (of {name}) is not a number");
+            Zone = Numbers.ParseClampedInt(zonePart);
+            Log.Error($"setpoint zone number {zonePart} (of {name}) is not a number");
         }
         SetSegment(segmentPart);
 
@@ -108,7 +109,7 @@ public class SetpointProperties
             default:
                 if (!Special)
                 {
-                    GameLog.Error($"invalid posture {posturePart} in setpoint marker {name} - if this is a special relocation marker, mark it with Zs");
+                    Log.Error($"invalid posture {posturePart} in setpoint marker {name} - if this is a special relocation marker, mark it with Zs");
                 }
                 Posture = Posture.Special;
                 break;
@@ -138,7 +139,7 @@ public class SetpointProperties
                 name.Append("npc/");
                 break;
             default:
-                GameLog.Error("Invalid occupancy value for setpoint");
+                Log.Error("Invalid occupancy value for setpoint");
                 break;
         }
 
@@ -161,7 +162,7 @@ public class SetpointProperties
                 name.Append("special");
                 break;
             default:
-                GameLog.Error("Invalid posture value for setpoint");
+                Log.Error("Invalid posture value for setpoint");
                 break;
         }
         return name.ToString();

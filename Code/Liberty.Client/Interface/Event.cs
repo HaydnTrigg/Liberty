@@ -47,10 +47,7 @@ public static class Event
             }
         }
 
-        void RemoveCancel()
-        {
-            KeyMap.Registry().CancelStack.RemoveAll(handler => handler == this);
-        }
+        void RemoveCancel() => KeyMap.Registry().CancelStack.RemoveAll(handler => handler == this);
 
         void AddCancel()
         {

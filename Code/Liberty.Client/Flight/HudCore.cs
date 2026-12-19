@@ -1,8 +1,9 @@
-using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
@@ -19,10 +20,10 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
 
     public HudItemState ItemState { get; } = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
         ItemState.Delete();
     }
 
@@ -127,7 +128,7 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
                 rectangle.X1 = end;
         }
 
-        using global::Liberty.Graphics.ScopedRenderState depthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
+        using ScopedState<CompareFunction> depthFunction = new(ref RenderHost.Pipeline.States.ZFunction, CompareFunction.Always);
         QuadCache.Flush(RenderHost.Pipeline, QuadCache.CurrentGroupKey);
     }
 
@@ -135,17 +136,15 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
     {
         string buffer;
 
-        if (Space.IsLoading() || !ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.Hud) || !Mouse.IsEnabled() ||
+        if (Space.IsLoading() || !ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.Hud) || !Mouse.IsEnabled ||
             Space.GetPlayer() == null || Letterbox.IsOn())
             return;
         NumberBoxes.Draw();
         DrawModel();
 
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
             return;
-        Ship? ship = Ship.Cast(player.Link.CommonObject);
-        if (ship == null)
+        if (Ship.Cast(player.Link.CommonObject) is not { } ship)
             return;
 
         DrawBar(735.0f, PowerBarColor, ship.GetPowerRatio());

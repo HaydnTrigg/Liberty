@@ -1,6 +1,8 @@
+using Liberty.Rendering.Characters;
+
 namespace Liberty.Client.Interface;
 
-public class BodyPartDescription : global::Liberty.Rendering.Characters.DeformPartDescription
+public class BodyPartDescription : DeformPartDescription
 {
     public BodyPartDescription()
     {

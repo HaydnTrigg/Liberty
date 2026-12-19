@@ -6,6 +6,6 @@ public class BillboardRock
     public float Size;
     public float Alpha;
     public bool Shown;
-    public bool[] Flips = new bool[4];
+    public readonly bool[] Flips = new bool[4];
     public float IndexFraction;
 }

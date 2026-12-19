@@ -1,4 +1,6 @@
+using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Game.Common;
 
@@ -8,28 +10,24 @@ public class GunEquip : LauncherEquip
     {
         public JointChannel()
         {
-            Gun = null;
-            Joint = -1;
             Limited = true;
-            Target = 0.0f;
-            Current = 0.0f;
             Settled = true;
         }
 
-        public override int GetInstance()
+        public override EngineInstance? GetInstance()
         {
             return Joint;
         }
 
         public void Lose()
         {
-            if (Joint != -1)
+            if (Joint != null)
             {
                 AnimationDatabase.Remove(this);
             }
 
             Gun = null;
-            Joint = -1;
+            Joint = null;
             Limited = true;
             Target = 0.0f;
             Current = 0.0f;
@@ -38,9 +36,9 @@ public class GunEquip : LauncherEquip
 
         public bool IsAligned(float tolerance)
         {
-            if (Joint != -1)
+            if (Joint != null)
             {
-                float difference = global::System.MathF.Abs(Current - Target);
+                float difference = MathF.Abs(Current - Target);
                 if (!Limited && difference > MathConstants.Pi)
                 {
                     difference = 2.0f * MathConstants.Pi - difference;
@@ -53,7 +51,7 @@ public class GunEquip : LauncherEquip
         }
 
         public GunEquip? Gun;
-        public int Joint;
+        public EngineInstance? Joint;
         public bool Limited;
         public float Target;
         public float Current;
@@ -61,7 +59,7 @@ public class GunEquip : LauncherEquip
 
         public void SetTargetAngle(float angle)
         {
-            if (Joint != -1 && global::System.MathF.Abs(angle - Current) > AimTolerance * 0.1f)
+            if (Joint != null && MathF.Abs(angle - Current) > AimTolerance * 0.1f)
             {
                 AnimationDatabase.Add(this);
             }
@@ -70,26 +68,26 @@ public class GunEquip : LauncherEquip
 
         public void AddLimits(ref float low, ref float high)
         {
-            if (Joint != -1)
+            if (Joint != null)
             {
-                global::Liberty.Engine.Scene.JointInfo jointInfo = Hierarchy.RequireJoint(Joint);
+                JointInfo jointInfo = Hierarchy.RequireJoint(Joint);
                 low += jointInfo.Min0;
                 high += jointInfo.Max0;
             }
         }
 
-        public void Initialize(GunEquip ownerGun, int instance)
+        public void Initialize(GunEquip ownerGun, EngineInstance instance)
         {
             Gun = ownerGun;
             Joint = instance;
-            global::Liberty.Engine.Scene.JointInfo? jointInfo = EngineHost.Engine.GetJointInfo(Joint);
-            if (jointInfo != null && global::System.MathF.Abs(jointInfo.Value.Min0 - jointInfo.Value.Max0) >= MathConstants.TwoPi)
+            JointInfo? jointInfo = instance.JointInfo;
+            if (jointInfo != null && MathF.Abs(jointInfo.Value.Min0 - jointInfo.Value.Max0) >= MathConstants.TwoPi)
             {
                 Limited = false;
             }
-            if (!EngineHost.Engine.GetJointState(Joint, new global::System.Span<float>(ref Current)))
+            if (!instance.GetJointState(new Span<float>(ref Current)))
             {
-                GameLog.Error($"ID(0x{Gun.GetOwner().Id:X}) Failed to get the joint state for gun. ARCH({Gun.GetArchetype().Nickname.GetString()}) FILE({Gun.GetArchetype().ArchetypeFile.GetString()})");
+                Log.Error($"ID(0x{Gun.GetOwner().Id:X}) Failed to get the joint state for gun. ARCH({Gun.GetArchetype().Nickname.GetString()}) FILE({Gun.GetArchetype().ArchetypeFile.GetString()})");
             }
         }
 
@@ -109,7 +107,7 @@ public class GunEquip : LauncherEquip
             }
             float angle = Current;
             float step = (Gun != null ? Gun.GunArchetype().TurnRate : 0.0f) * delta;
-            if (global::System.MathF.Abs(difference) < step)
+            if (MathF.Abs(difference) < step)
             {
                 angle += difference;
             }
@@ -129,9 +127,9 @@ public class GunEquip : LauncherEquip
             {
                 angle += MathConstants.TwoPi;
             }
-            EngineHost.Engine.SetJointState(Joint, new global::System.ReadOnlySpan<float>(in angle));
-            EngineHost.Engine.GetJointState(Joint, new global::System.Span<float>(ref angle));
-            Settled = global::System.MathF.Abs(Current - angle) < 0.0001;
+            Joint?.SetJointState(new ReadOnlySpan<float>(in angle));
+            Joint?.GetJointState(new Span<float>(ref angle));
+            Settled = MathF.Abs(Current - angle) < 0.0001;
             Current = angle;
         }
     }
@@ -154,10 +152,8 @@ public class GunEquip : LauncherEquip
     public GunEquip(EquippedObject owner, ushort id, Archetype.Gun archetype, bool temporary) : base(EquipType.Gun, owner, id, archetype, temporary)
     {
         TargetSubObjectId = SubObjectIds.None;
-        TargetPoint = new Vector(0.0f, 0.0f, 0.0f);
         TargetPointAge = float.MaxValue;
         TurretFrame = Matrix3.Identity;
-        TimeOnTarget = 0.0f;
     }
 
     protected override void Destruct()
@@ -312,7 +308,7 @@ public class GunEquip : LauncherEquip
             Vector axis = Vector.Cross(RandomPoints.VectorOfLength(1.0f), launch.Velocity);
             float dispersion = GunArchetype().DispersionAngle;
             float speed = launch.Velocity.Magnitude();
-            float length = global::System.MathF.Tan(GameRandom.NextSingle() * dispersion) * speed;
+            float length = MathF.Tan(GameRandom.NextSingle() * dispersion) * speed;
             axis.Resize(length);
             launch.Velocity += axis;
             launch.Velocity.Resize(speed);
@@ -333,33 +329,33 @@ public class GunEquip : LauncherEquip
 
     public Vector GetTurretOrigin()
     {
-        if (PitchJoint.Joint != -1)
+        if (PitchJoint.Joint != null)
         {
-            Matrix3 orientation = EngineHost.Engine.GetOrientation(PitchJoint.Joint);
-            Vector position = EngineHost.Engine.GetPosition(PitchJoint.Joint);
-            global::Liberty.Engine.Scene.JointInfo pitchJointInfo = Hierarchy.RequireJoint(PitchJoint.Joint);
+            Matrix3 orientation = PitchJoint.Joint.Orientation;
+            Vector position = PitchJoint.Joint.Position;
+            JointInfo pitchJointInfo = Hierarchy.RequireJoint(PitchJoint.Joint);
             return position - orientation * pitchJointInfo.ChildPoint;
         }
-        if (YawJoint.Joint != -1)
+        if (YawJoint.Joint != null)
         {
-            return EngineHost.Engine.GetPosition(YawJoint.Joint);
+            return YawJoint.Joint.Position;
         }
-        return EngineHost.Engine.GetPosition(GetRootIndex());
+        return GetRootInstance()?.Position ?? default;
     }
 
     protected bool IsMovable()
     {
-        return PitchJoint.Joint != -1 || YawJoint.Joint != -1;
+        return PitchJoint.Joint != null || YawJoint.Joint != null;
     }
 
     protected void ComputeTurretFrame()
     {
-        int root = GetRootIndex();
-        Matrix3 parent = EngineHost.Engine.GetOrientation(GetParentConnector(false));
+        EngineInstance? root = GetRootInstance();
+        Matrix3 parent = GetParentConnector(false)?.Orientation ?? Matrix3.Identity;
 
         Vector yawAxis;
-        global::Liberty.Engine.Scene.JointInfo rootJointInfo = Hierarchy.RequireJoint(root);
-        if (YawJoint.Joint != -1)
+        JointInfo rootJointInfo = Hierarchy.RequireJoint(root);
+        if (YawJoint.Joint != null)
         {
             yawAxis = parent * rootJointInfo.Axis;
         }
@@ -369,15 +365,15 @@ public class GunEquip : LauncherEquip
         }
 
         Vector pitchAxis;
-        if (PitchJoint.Joint != -1)
+        if (PitchJoint.Joint != null)
         {
-            Matrix3 orientation = EngineHost.Engine.GetOrientation(EngineHost.Engine.GetInstanceParent(PitchJoint.Joint));
-            global::Liberty.Engine.Scene.JointInfo pitchJointInfo = Hierarchy.RequireJoint(PitchJoint.Joint);
+            Matrix3 orientation = PitchJoint.Joint.Parent?.Orientation ?? Matrix3.Identity;
+            JointInfo pitchJointInfo = Hierarchy.RequireJoint(PitchJoint.Joint);
             pitchAxis = orientation * pitchJointInfo.Axis;
         }
         else
         {
-            pitchAxis = EngineHost.Engine.GetOrientation(root) * new Vector(1.0f, 0.0f, 0.0f);
+            pitchAxis = (root?.Orientation ?? Matrix3.Identity) * new Vector(1.0f, 0.0f, 0.0f);
         }
 
         Vector crossAxis = Vector.Cross(pitchAxis, yawAxis);
@@ -387,25 +383,24 @@ public class GunEquip : LauncherEquip
 
     protected void DecomposeJointMotion(in Vector direction, ref float yaw, ref float pitch)
     {
-        Matrix3 parent = EngineHost.Engine.GetOrientation(GetParentConnector(false));
+        Matrix3 parent = GetParentConnector(false)?.Orientation ?? Matrix3.Identity;
         Matrix3 frame = parent * TurretFrame;
         Vector local = frame.Transpose() * direction;
-        yaw = global::System.MathF.Atan2(local.X, -local.Z);
-        pitch = global::System.MathF.Atan(local.Y / global::System.MathF.Sqrt(local.X * local.X + local.Z * local.Z));
+        yaw = MathF.Atan2(local.X, -local.Z);
+        pitch = MathF.Atan(local.Y / MathF.Sqrt(local.X * local.X + local.Z * local.Z));
     }
 
     protected void LocateJoints()
     {
-        int root = GetRootIndex();
-        if (Hierarchy.RequireJoint(root).Type == global::Liberty.Engine.Scene.JointType.Revolute)
+        EngineInstance root = GetRootInstance() ?? throw new InvalidOperationException("The engine instance has no joint.");
+        if (Hierarchy.RequireJoint(root).Type == JointType.Revolute)
         {
             YawJoint.Initialize(this, root);
         }
-        for (int child = EngineHost.Engine.GetInstanceChildNext(root, -1, recurse: false);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(root, child, recurse: false))
+        foreach (EngineInstance child in root.Children)
         {
-            global::Liberty.Engine.Scene.JointInfo? childJointInfo = EngineHost.Engine.GetJointInfo(child);
-            if (childJointInfo != null && childJointInfo.Value.Type == global::Liberty.Engine.Scene.JointType.Revolute)
+            JointInfo? childJointInfo = child.JointInfo;
+            if (childJointInfo != null && childJointInfo.Value.Type == JointType.Revolute)
             {
                 PitchJoint.Initialize(this, child);
             }
@@ -457,7 +452,7 @@ public class GunEquip : LauncherEquip
     {
         Vector direction = point - GetBarrelWorldPosition(0);
         direction.Normalize();
-        return Vector.Dot(GetBarrelWorldDirection(0), direction) > global::System.MathF.Cos(angle);
+        return Vector.Dot(GetBarrelWorldDirection(0), direction) > MathF.Cos(angle);
     }
 
     public bool CanSeeTargetObject(float angle)
@@ -535,7 +530,7 @@ public class GunEquip : LauncherEquip
         GameObject? shooter = null;
         if (Barrels.Count != 0)
         {
-            shooter = (GameObject?)EngineHost.Engine.GetUserObject(Barrels[0].HardpointIndex);
+            shooter = Barrels[0].Hardpoint.Owner;
         }
         if (shooter == null)
         {
@@ -594,7 +589,7 @@ public class GunEquip : LauncherEquip
         {
             return false;
         }
-        float root = global::System.MathF.Sqrt(discriminant);
+        float root = MathF.Sqrt(discriminant);
         float inverse = 1.0f / quadraticTerm;
         float timeAddingRoot = (root - linearTerm) * inverse;
         float timeSubtractingRoot = (-linearTerm - root) * inverse;

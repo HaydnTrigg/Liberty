@@ -9,7 +9,7 @@ internal class ObjectPairWatcher : Collision, ICollisionDelegator
 	private readonly ObjectPairSynapse[] _synapses = new ObjectPairSynapse[2];
 	private readonly IndexedVectorList<Collision> _minDistances = new IndexedVectorList<Collision>();
 
-	protected ObjectPairSynapse GetSynapse(int synapseIndex) { return _synapses[synapseIndex]; }
+	protected ObjectPairSynapse GetSynapse(int synapseIndex) => _synapses[synapseIndex];
 
 	public void HullLimitExceededEvent()
 	{
@@ -17,19 +17,16 @@ internal class ObjectPairWatcher : Collision, ICollisionDelegator
 		RealObject secondObject = GetSynapse(1)._realObject;
 
 		float firstRange = 0, secondRange = 0;
-		PhysicsEnvironment environment = firstObject.GetEnvironment();
-		environment.GetRangeManager().GetCollisionRangeBetweenObjects(firstObject, secondObject, ref firstRange, ref secondRange);
+		PhysicsEnvironment environment = firstObject.Environment;
+		environment.RangeManager.GetCollisionRangeBetweenObjects(firstObject, secondObject, ref firstRange, ref secondRange);
 
 		MinDistanceManager.CreateExactMinDistances(firstObject, secondObject, firstRange + secondRange, _minDistances, null, null, null, null, this);
-		PhysicsTime currentTime = environment.GetCurrentTime();
-		firstObject.GetHullManager().UpdateSynapse(GetSynapse(0), currentTime, firstRange);
-		secondObject.GetHullManager().UpdateSynapse(GetSynapse(1), currentTime, secondRange);
+		PhysicsTime currentTime = environment.CurrentTime;
+		firstObject.HullManager.UpdateSynapse(GetSynapse(0), currentTime, firstRange);
+		secondObject.HullManager.UpdateSynapse(GetSynapse(1), currentTime, secondRange);
 	}
 
-	public void HullManagerIsGoingToBeDeletedEvent()
-	{
-		Delete();
-	}
+	public void HullManagerIsGoingToBeDeletedEvent() => Delete();
 
 	public ObjectPairWatcher(ICollisionDelegator delegator, RealObject firstObject, RealObject secondObject) : base(delegator)
 	{
@@ -39,23 +36,20 @@ internal class ObjectPairWatcher : Collision, ICollisionDelegator
 		HullLimitExceededEvent();
 	}
 
-	protected override void Destruct()
+	public override void Delete()
 	{
-		for (int collisionIndex = _minDistances.Count() - 1; collisionIndex >= 0; collisionIndex--)
+		for (int collisionIndex = _minDistances.Count - 1; collisionIndex >= 0; collisionIndex--)
 		{
-			Collision collision = _minDistances.ElementAt(collisionIndex);
+			Collision collision = _minDistances[collisionIndex];
 			collision.Delete();
 		}
 		Delegator.CollisionIsGoingToBeDeletedEvent(this);
 		_synapses[1].Delete();
 		_synapses[0].Delete();
-		base.Destruct();
+		base.Delete();
 	}
 
-	public void CollisionIsGoingToBeDeletedEvent(Collision collision)
-	{
-		_minDistances.RemoveAndAllowResort(collision);
-	}
+	public void CollisionIsGoingToBeDeletedEvent(Collision collision) => _minDistances.RemoveAndAllowResort(collision);
 
 	public override void GetObjects(Span<RealObject> objectsOut)
 	{

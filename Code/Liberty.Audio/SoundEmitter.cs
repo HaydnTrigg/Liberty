@@ -11,7 +11,6 @@ internal struct SoundEmitter
     public float MinDistance;
     public float MaxDistance;
     public bool MuteAtMaxDistance;
-    public bool HeadRelative;
 
     public uint ConeInsideAngle;
 
@@ -19,5 +18,5 @@ internal struct SoundEmitter
 
     public Vector3 ConeOrientation;
 
-    public int ConeOutsideVolume;
+    public float ConeOutsideVolume;
 }

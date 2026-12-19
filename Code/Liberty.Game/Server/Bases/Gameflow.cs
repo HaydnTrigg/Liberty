@@ -59,7 +59,7 @@ public static class Gameflow
         Bodypart? part = CostumeDescriptions.Required.FindBodypart(kind, name);
         if (part == null)
         {
-            GameLog.Error($"Cannot find bodypart {name}");
+            Log.Error($"Cannot find bodypart {name}");
             return 0;
         }
         return (int)part.Id;
@@ -70,7 +70,7 @@ public static class Gameflow
         AccessoryDescription? part = CostumeDescriptions.Required.FindAccessory(name);
         if (part == null)
         {
-            GameLog.Error($"Cannot find accessory {name}");
+            Log.Error($"Cannot find accessory {name}");
             return 0;
         }
         return (int)part.Id;

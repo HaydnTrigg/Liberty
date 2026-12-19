@@ -26,10 +26,7 @@ internal class MinListEnumerator
 		return element;
 	}
 
-	public bool HasNextElement()
-	{
-		return _nextIndex != MinList.Unused;
-	}
+	public bool HasNextElement() => _nextIndex != MinList.Unused;
 
 	public ref MinListElement GetNextElementHeader()
 	{

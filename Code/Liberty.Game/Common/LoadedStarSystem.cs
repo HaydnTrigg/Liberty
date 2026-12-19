@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
@@ -8,6 +9,8 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
     {
         Id.Id = 0;
     }
+
+    private readonly SpatialPartition<Universe.Zone>.QueryResult _zoneQuery = new();
 
     protected virtual void Destruct()
     {
@@ -39,6 +42,30 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
 
     internal static LoadedStarSystem? s_systemFileOwner;
 
+    private static readonly IniFields<Universe.StarSystem.SystemObject> s_objectFields = new()
+    {
+        ["nickname"] = (@object, ini) => @object.Nickname = ini.GetValueText(),
+        ["next_ring"] = (@object, ini) => @object.NextRing = ini.GetValueText(),
+        ["prev_ring"] = (@object, ini) => @object.PreviousRing = ini.GetValueText(),
+        ["pos"] = (@object, ini) =>
+        {
+            float z = (float)ini.GetValueNumber(2);
+            float y = (float)ini.GetValueNumber(1);
+            float x = (float)ini.GetValueNumber(0);
+            @object.Position = new Vector(x, y, z);
+        },
+        ["archetype"] = (@object, ini) => @object.ArchetypeId = Archetype.GetSolarId(new IdString(ini.GetValueText())),
+        ["ids_name"] = (@object, ini) => @object.IdsName = (StringId)ini.GetValueInt(0),
+        ["ids_info"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetValueInt(0),
+        ["ids_info_card"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetValueInt(0),
+        ["infocard_ids"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetValueInt(0),
+        ["goto"] = (@object, ini) => @object.GotoSystem = SystemId.FromNickname(ini.GetIndexedValue(0)),
+        ["dock_with"] = (@object, ini) => @object.DockWith = BaseId.FromNickname(ini.GetIndexedValue(0)),
+        ["reputation"] = (@object, ini) => @object.Reputation = ini.GetIndexedValue(0),
+        ["visit"] = (@object, ini) => @object.Visit = (VisitState)ini.GetValueInt(0),
+        ["base"] = (@object, ini) => @object.BaseId = Universe.GetBaseId(ini.GetValueString()),
+    };
+
     internal static void ReadSystemObject(Universe.StarSystem.SystemObject @object, IniFileReader ini)
     {
         @object.Zero();
@@ -46,60 +73,13 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         bool star = false;
         while (ini.ReadValue())
         {
-            if (ini.IsValue("nickname"))
-            {
-                @object.Nickname = ini.GetValueText();
-            }
-            else if (ini.IsValue("next_ring"))
-            {
-                @object.NextRing = ini.GetValueText();
-            }
-            else if (ini.IsValue("prev_ring"))
-            {
-                @object.PreviousRing = ini.GetValueText();
-            }
-            else if (ini.IsValue("pos"))
-            {
-                float z = (float)ini.GetValueNumber(2);
-                float y = (float)ini.GetValueNumber(1);
-                float x = (float)ini.GetValueNumber(0);
-                @object.Position = new Vector(x, y, z);
-            }
-            else if (ini.IsValue("archetype"))
-            {
-                @object.ArchetypeId = Archetype.GetSolarId(new IdString(ini.GetValueText()));
-            }
-            else if (ini.IsValue("ids_name"))
-            {
-                @object.IdsName = (StringId)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("ids_info") || ini.IsValue("ids_info_card") || ini.IsValue("infocard_ids"))
-            {
-                @object.IdsInfo = (StringId)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("goto"))
-            {
-                @object.GotoSystem = SystemId.FromNickname(ini.GetIndexedValue(0));
-            }
-            else if (ini.IsValue("dock_with"))
-            {
-                @object.DockWith = BaseId.FromNickname(ini.GetIndexedValue(0));
-            }
-            else if (ini.IsValue("reputation"))
-            {
-                @object.Reputation = ini.GetIndexedValue(0);
-            }
-            else if (ini.IsValue("visit"))
-            {
-                @object.Visit = (VisitState)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("base"))
-            {
-                @object.BaseId = Universe.GetBaseId(ini.GetValueString());
-            }
-            else if (ini.IsValue("star"))
+            if (ini.IsValue("star"))
             {
                 star = true;
+            }
+            else
+            {
+                s_objectFields.Read(ini, @object);
             }
         }
         if (star)
@@ -233,11 +213,12 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         return zoneProperties;
     }
 
-    public Universe.Zone? SmallestZone(in Vector position, float reach, global::System.Func<Universe.Zone, bool> accept)
+    public Universe.Zone? SmallestZone(in Vector position, float reach, Func<Universe.Zone, bool> accept)
     {
         SpatialPartition<Universe.Zone> tree = MakeZoneTree();
 
-        SpatialPartition<Universe.Zone>.QueryResult found = new();
+        SpatialPartition<Universe.Zone>.QueryResult found = _zoneQuery;
+        found.Clear();
         if (tree.Query(new Geometry.Sphere(position, reach), found) == 0)
         {
             return null;

@@ -33,11 +33,11 @@ public class PacketEquipItem
 
     public static void ToEquipmentItem(EquipmentItem description, PacketEquipItem item)
     {
-        description.SetArchetypeId(item.ArchetypeId);
+        description.ArchetypeId = item.ArchetypeId;
         description.SetCount(item.Count);
-        description.SetStatus(item.Status);
-        description.SetId(item.SubObjectId);
-        description.SetEquipped(item.Equipped);
+        description.Status = item.Status;
+        description.Id = item.SubObjectId;
+        description.Equipped = item.Equipped;
         if (item.Hardpoint != null)
         {
             description.SetHardpoint(item.Hardpoint);

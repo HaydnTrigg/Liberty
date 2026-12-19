@@ -5,14 +5,6 @@ namespace Liberty.Game.Content;
 
 public class MissionLoot
 {
-    public MissionLoot()
-    {
-        Id = ObjectId.None;
-        RelativeOffset = new Vector(0.0f, 0.0f, 0.0f);
-        RelativePosition = false;
-        IsMissionLoot = false;
-    }
-
     public string Name { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Nickname); } = "";
 
     public ObjectId Id;

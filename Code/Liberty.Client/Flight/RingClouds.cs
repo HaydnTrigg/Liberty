@@ -1,9 +1,16 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
+using Liberty.Platform;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Flight;
 
 public class RingClouds
 {
+    private static PipelineVertex[] s_drawn = [];
+
     public void Unload()
     {
         if (Loaded)
@@ -20,11 +27,11 @@ public class RingClouds
     public int BuiltPuffCount;
     public int TargetShownCount;
     public int ShownCount;
-    public Shape?[] PuffShapes = new Shape?[Shape.MaxPuffShapes];
-    public float[] ShapeWeights = new float[Shape.MaxPuffShapes];
+    public readonly Shape?[] PuffShapes = new Shape?[Shape.MaxPuffShapes];
+    public readonly float[] ShapeWeights = new float[Shape.MaxPuffShapes];
     public int ShapeCount;
     public Vector UpAxis;
-    public Vector[] Colors = new Vector[2];
+    public readonly Vector[] Colors = new Vector[2];
     public Vector LightningColor;
     public float LightningGap;
     public float LightningDuration;
@@ -39,7 +46,7 @@ public class RingClouds
     public float LightRange;
     public float LightningIntensity;
     public float FogFade;
-    public float[] NearFadeDistances = new float[2];
+    public readonly float[] NearFadeDistances = new float[2];
     public bool Loaded;
     public Vector Center;
     public float Spread;
@@ -60,12 +67,7 @@ public class RingClouds
         Loaded = false;
     }
 
-    protected virtual void Destruct()
-    {
-        Unload();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Unload();
 
     public void Load(IniFileReader ini, ShapeMap shapes)
     {
@@ -122,7 +124,7 @@ public class RingClouds
                     Shape? shape = shapes.FindShape(ini.GetValueString());
                     if (shape == null)
                     {
-                        GameLog.Error($"Texture Shape ({ini.GetValueString()}) not found for [Clouds] in file ({ini.GetName()})");
+                        Log.Error($"Texture Shape ({ini.GetValueString()}) not found for [Clouds] in file ({ini.GetName()})");
                     }
                     PuffShapes[ShapeCount] = shape;
                     ShapeCount++;
@@ -183,7 +185,7 @@ public class RingClouds
                 NearFadeDistances[1] = (float)ini.GetValueNumber(1);
                 if (NearFadeDistances[1] < NearFadeDistances[0])
                 {
-                    GameLog.Warning("near_fade_distances are flipped");
+                    Log.Warning("near_fade_distances are flipped");
                     (NearFadeDistances[0], NearFadeDistances[1]) = (NearFadeDistances[1], NearFadeDistances[0]);
                 }
             }
@@ -210,7 +212,7 @@ public class RingClouds
 
         if (NearFadeDistances[0] > 0.0f)
         {
-            double tangent = global::System.Math.Tan(AsteroidBillboards.ViewAngle);
+            double tangent = Math.Tan(AsteroidBillboards.ViewAngle);
             float farthest = (float)(Spread * 0.8f / tangent - NearFadeDistances[0]);
             float reach = (float)(tangent * NearFadeDistances[0] + PuffRadius * 1.2f) * 1.25f;
             float distance;
@@ -220,7 +222,7 @@ public class RingClouds
             }
             else
             {
-                distance = global::System.MathF.Sqrt(Spread * Spread - reach * reach);
+                distance = MathF.Sqrt(Spread * Spread - reach * reach);
             }
             distance = farthest < distance ? farthest : distance;
             float edge = distance + NearFadeDistances[0] - Spread;
@@ -258,12 +260,9 @@ public class RingClouds
         }
     }
 
-    public void ReleasePuffs()
-    {
-        Puffs = [];
-    }
+    public void ReleasePuffs() => Puffs = [];
 
-    public void Update(global::Liberty.Engine.Cameras.IRenderCamera camera, float deltaTime, float fogAmount, Exclusion.NebulaExclusionZoneManager? exclusions)
+    public void Update(IRenderCamera camera, float deltaTime, float fogAmount, Exclusion.NebulaExclusionZoneManager? exclusions)
     {
         if (!Loaded)
         {
@@ -378,7 +377,7 @@ public class RingClouds
                     puff.FlashPosition = puff.Position;
                     Matrix3 look = OrientationMatrices.Look(puff.FlashPosition - camera.Position);
                     float angle = (float)(SpaceRandom.NextFraction() * (2.0f * MathConstants.Pi));
-                    puff.FlashUp = look * new Vector(global::System.MathF.Cos(angle), global::System.MathF.Sin(angle), 0.0f);
+                    puff.FlashUp = look * new Vector(MathF.Cos(angle), MathF.Sin(angle), 0.0f);
                     puff.FlashUp.Resize(5.0f);
                     SpaceRandom.NextFraction();
                 }
@@ -428,7 +427,7 @@ public class RingClouds
         }
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, Exclusion.NebulaExclusionZoneManager? exclusions)
+    public void Draw(IRenderCamera camera, Exclusion.NebulaExclusionZoneManager? exclusions)
     {
         if (((EngineCamera)camera).Cut)
         {
@@ -444,7 +443,7 @@ public class RingClouds
         Vector forward = view.Rotate(new Vector(0.0f, 0.0f, 1.0f));
         Vector side = Vector.Cross(UpAxis, forward);
         UpAxis = Vector.Cross(forward, side);
-        float inverseLength = (float)(1.0f / global::System.Math.Sqrt(UpAxis.X * UpAxis.X + UpAxis.Y * UpAxis.Y + UpAxis.Z * UpAxis.Z));
+        float inverseLength = (float)(1.0f / Math.Sqrt(UpAxis.X * UpAxis.X + UpAxis.Y * UpAxis.Y + UpAxis.Z * UpAxis.Z));
         UpAxis.X *= inverseLength;
         UpAxis.Y *= inverseLength;
         UpAxis.Z *= inverseLength;
@@ -452,57 +451,53 @@ public class RingClouds
         float fadeStart = CenterDistance * 0.8f;
         int vertexCount = BuiltPuffCount * 6;
         int writtenVertexCount = 0;
-        VertexStream positions = new VertexStream();
-        VertexStream colors = new VertexStream();
-        VertexStream uvs = new VertexStream();
-        global::Liberty.Graphics.VertexAcquire acquired = default;
-        bool locked = false;
+        if (s_drawn.Length < vertexCount)
+        {
+            s_drawn = new PipelineVertex[vertexCount];
+        }
 
         bool alphaTexture = LibraryTexture.QueryAlpha(first);
 
-        global::Liberty.Graphics.RenderPipeline pipeline = RenderHost.Pipeline;
-        RenderStateLists.Apply(pipeline, RenderStateLists.VertexColor);
-        global::Liberty.Graphics.StateValue lighting;
-        pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Lighting, out lighting);
-        pipeline.SetLighting(false);
-        global::Liberty.Graphics.StateValue cullMode;
-        pipeline.GetRenderState(global::Liberty.Graphics.RenderState.CullMode, out cullMode);
-        pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
-        pipeline.SetZEnable(true);
-        pipeline.SetZWriteEnable(false);
-        pipeline.SetAlphaBlendEnable(true);
+        RenderPipeline pipeline = RenderHost.Pipeline;
+        MaterialStates.VertexColor(ref pipeline.States);
+        bool lighting = pipeline.States.Lighting;
+        pipeline.States.Lighting = false;
+        CullMode cullMode = pipeline.States.CullMode;
+        pipeline.States.CullMode = CullMode.None;
+        pipeline.States.ZEnable = true;
+        pipeline.States.ZWriteEnable = false;
+        pipeline.States.AlphaBlendEnable = true;
         OpenGl.WorldTransform(null, Transform.Identity);
         if (alphaTexture)
         {
-            pipeline.SetSourceBlend(global::Liberty.Graphics.BlendFactor.SourceAlpha);
-            pipeline.SetDestinationBlend(global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+            pipeline.States.SourceBlend = BlendFactor.SourceAlpha;
+            pipeline.States.DestinationBlend = BlendFactor.InverseSourceAlpha;
         }
         else
         {
-            pipeline.SetSourceBlend(global::Liberty.Graphics.BlendFactor.One);
-            pipeline.SetDestinationBlend(global::Liberty.Graphics.BlendFactor.InverseSourceColor);
+            pipeline.States.SourceBlend = BlendFactor.One;
+            pipeline.States.DestinationBlend = BlendFactor.InverseSourceColor;
         }
         pipeline.SetTexture(0, first.GetPipelineHandle(0));
-        RenderStateLists.ApplyToStage(pipeline, 0, RenderStateLists.ModulateStage);
-        RenderStateLists.ApplyToStage(pipeline, 1, RenderStateLists.DisabledStage);
-        global::Liberty.Graphics.StateValue alphaReference = default;
-        pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaReference);
-        pipeline.SetAlphaReference(5);
+        MaterialStates.Modulate(ref pipeline.Stage(0));
+        MaterialStates.Disable(ref pipeline.Stage(1));
+        uint alphaReference = pipeline.States.AlphaReference;
+        pipeline.States.AlphaReference = 5;
 
         Vector upward = Matrix3.TransposeMultiply(view.Orientation, UpAxis);
         upward.Z = 0.0f;
-        inverseLength = (float)(1.0f / global::System.Math.Sqrt(upward.X * upward.X + upward.Y * upward.Y + upward.Z * upward.Z));
+        inverseLength = (float)(1.0f / Math.Sqrt(upward.X * upward.X + upward.Y * upward.Y + upward.Z * upward.Z));
         upward.X *= inverseLength;
         upward.Y *= inverseLength;
         upward.Z *= inverseLength;
         Vector right = Vector.Cross(upward, new Vector(0.0f, 0.0f, 1.0f));
-        inverseLength = (float)(1.0f / global::System.Math.Sqrt(right.X * right.X + right.Y * right.Y + right.Z * right.Z));
+        inverseLength = (float)(1.0f / Math.Sqrt(right.X * right.X + right.Y * right.Y + right.Z * right.Z));
         right.X *= inverseLength;
         right.Y *= inverseLength;
         right.Z *= inverseLength;
 
-        global::System.Span<Vector> corners = stackalloc Vector[6];
-        global::System.Span<float> textureCoordinates = stackalloc float[6 * 2];
+        Span<Vector> corners = stackalloc Vector[6];
+        Span<float> textureCoordinates = stackalloc float[6 * 2];
 
         float outerSquared = Spread * Spread;
         float innerRadius = Spread * 0.7f;
@@ -567,19 +562,7 @@ public class RingClouds
                 diffuse = VertexBatch.PackArgb(color.X * fade, color.Y * fade, color.Z * fade, 1.0f);
             }
 
-            if (!locked)
-            {
-                if (RenderHost.Pipeline.AcquireVertexBuffer(global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse | global::Liberty.Platform.VertexFormat.Texture1,
-                    (uint)vertexCount, out acquired) != global::Liberty.Graphics.GraphicsResult.Ok)
-                {
-                    break;
-                }
-                locked = true;
-                VertexStream.SetStreams(positions, colors, uvs, acquired, acquired.VertexFormat);
-            }
-
-            Shape? shape = PuffShapes[puff.Shape];
-            if (shape == null)
+            if (PuffShapes[puff.Shape] is not { } shape)
             {
                 continue;
             }
@@ -606,29 +589,19 @@ public class RingClouds
             textureCoordinates[5 * 2 + 1] = shape.V0;
             for (int cornerIndex = 0; cornerIndex < 6; cornerIndex++)
             {
-                uvs.AsFloats()[0] = textureCoordinates[cornerIndex * 2 + 0];
-                uvs.AsFloats()[1] = textureCoordinates[cornerIndex * 2 + 1];
-                uvs.Next();
-                positions.AsVector() = corners[cornerIndex];
-                positions.Next();
-                colors.AsColor() = diffuse;
-                colors.Next();
+                s_drawn[writtenVertexCount++] = new PipelineVertex(corners[cornerIndex], diffuse, textureCoordinates[cornerIndex * 2 + 0],
+                    textureCoordinates[cornerIndex * 2 + 1]);
             }
-            writtenVertexCount += 6;
         }
 
-        if (locked)
-        {
-            RenderHost.Pipeline.ReleaseVertexBuffer(acquired.VertexBuffer);
-            pipeline.DrawVertexBuffer(global::Liberty.Files.PrimitiveType.TriangleList, acquired.VertexBuffer, acquired.Offset, (uint)writtenVertexCount);
-        }
-        pipeline.SetAlphaFunction(global::Liberty.Graphics.CompareFunction.Greater);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaReference);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, lighting);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, cullMode);
-        RenderStateLists.Apply(pipeline, RenderStateLists.NoVertexColor);
-        pipeline.SetZWriteEnable(true);
-        pipeline.SetAlphaBlendEnable(false);
+        pipeline.Draw<PipelineVertex>(PrimitiveType.TriangleList, PipelineVertex.Format, s_drawn, (uint)writtenVertexCount);
+        pipeline.States.AlphaFunction = CompareFunction.Greater;
+        pipeline.States.AlphaReference = alphaReference;
+        pipeline.States.Lighting = lighting;
+        pipeline.States.CullMode = cullMode;
+        pipeline.States.ColorVertex = false;
+        pipeline.States.ZWriteEnable = true;
+        pipeline.States.AlphaBlendEnable = false;
     }
 
     public void SetIntensity(float intensity)

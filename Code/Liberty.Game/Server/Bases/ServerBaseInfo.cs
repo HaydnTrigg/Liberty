@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Server.Bases;
@@ -9,7 +10,7 @@ public class ServerBaseInfo
         return _id;
     }
 
-    public global::System.Collections.Generic.List<BaseRoom> GetRooms()
+    public List<BaseRoom> GetRooms()
     {
         return _rooms;
     }
@@ -21,10 +22,10 @@ public class ServerBaseInfo
 
     public BaseData Data;
     internal BaseId _id;
-    internal global::System.Collections.Generic.List<BaseRoom> _rooms = new();
+    internal List<BaseRoom> _rooms = new();
     internal RecordList<MissionComputerRecord> _missions = new();
     internal RecordList<NewsBroadcastRecord> _news = new();
-    internal global::System.Collections.Generic.List<ClientId> _clients = new();
+    internal List<ClientId> _clients = new();
 
     public ServerBaseInfo(BaseData data)
     {
@@ -42,7 +43,7 @@ public class ServerBaseInfo
         RoomId room = Data.StartLocation;
         if (room == RoomId.None)
         {
-            GameLog.Error($"No start room in base {Data.BaseId}");
+            Log.Error($"No start room in base {Data.BaseId}");
         }
 
         foreach (BaseRoom candidate in _rooms)
@@ -91,12 +92,12 @@ public class ServerBaseInfo
         return BaseDatabase.CountCommodities(Data, MarketGoodInfo.IsBoughtByBase);
     }
 
-    public void GetForSale(global::System.Span<GoodId> goods, ref int count)
+    public void GetForSale(Span<GoodId> goods, ref int count)
     {
         BaseDatabase.ListCommodities(Data, MarketGoodInfo.IsSoldByBase, goods, ref count);
     }
 
-    public void GetInDemand(global::System.Span<GoodId> goods, ref int count)
+    public void GetInDemand(Span<GoodId> goods, ref int count)
     {
         BaseDatabase.ListCommodities(Data, MarketGoodInfo.IsBoughtByBase, goods, ref count);
     }

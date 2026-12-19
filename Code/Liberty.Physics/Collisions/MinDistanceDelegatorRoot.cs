@@ -3,20 +3,16 @@ using Liberty.Physics.Utility;
 
 namespace Liberty.Physics.Collisions;
 
-internal class MinDistanceDelegatorRoot : ICollisionDelegatorRoot
+internal sealed class MinDistanceDelegatorRoot : ICollisionDelegator
 {
 	public void ObjectIsRemovedFromCollisionDetection(RealObject realObject)
 	{
 		OctreeElement octreeElement = realObject.RequiredOctreeEntry;
-		for (int collisionIndex = octreeElement.ObjectPairCollisions.Count() - 1; collisionIndex >= 0; collisionIndex--)
+		for (int collisionIndex = octreeElement.ObjectPairCollisions.Count - 1; collisionIndex >= 0; collisionIndex--)
 		{
-			Collision collision = octreeElement.ObjectPairCollisions.ElementAt(collisionIndex);
+			Collision collision = octreeElement.ObjectPairCollisions[collisionIndex];
 			collision.DelegatorIsGoingToBeDeletedEvent();
 		}
-	}
-
-	public void EnvironmentIsGoingToBeDeletedEvent()
-	{
 	}
 
 	public void CollisionIsGoingToBeDeletedEvent(Collision collision)
@@ -32,15 +28,15 @@ internal class MinDistanceDelegatorRoot : ICollisionDelegatorRoot
 	public Collision DelegateCollisionsForObject(RealObject baseObject, RealObject collidingObject)
 	{
 		Collision collision;
-		CompactLedge? baseLedge = baseObject.GetSurfaceManager().GetSingleConvex();
-		CompactLedge? collidingLedge = collidingObject.GetSurfaceManager().GetSingleConvex();
+		CompactLedge? baseLedge = baseObject.SurfaceManager.GetSingleConvex();
+		CompactLedge? collidingLedge = collidingObject.SurfaceManager.GetSingleConvex();
 
 		if (baseLedge != null && collidingLedge != null)
 		{
-			CompactTriangle baseTriangle = baseLedge.GetFirstTriangle();
-			CompactTriangle collidingTriangle = collidingLedge.GetFirstTriangle();
+			CompactTriangle baseTriangle = baseLedge.FirstTriangle;
+			CompactTriangle collidingTriangle = collidingLedge.FirstTriangle;
 
-			PhysicsEnvironment environment = baseObject.GetEnvironment();
+			PhysicsEnvironment environment = baseObject.Environment;
 
 			MinDistance minDistance;
 			if (!baseLedge.IsTerminal() || !collidingLedge.IsTerminal())
@@ -51,7 +47,7 @@ internal class MinDistanceDelegatorRoot : ICollisionDelegatorRoot
 			{
 				minDistance = new MinDistance(environment, this);
 			}
-			minDistance.InitializeMinDistance(baseObject, collidingObject, baseTriangle.GetFirstEdge(), collidingTriangle.GetFirstEdge());
+			minDistance.InitializeMinDistance(baseObject, collidingObject, baseTriangle.FirstEdge, collidingTriangle.FirstEdge);
 			collision = minDistance;
 		}
 		else
@@ -64,9 +60,5 @@ internal class MinDistanceDelegatorRoot : ICollisionDelegatorRoot
 		baseOctreeElement.AddObjectPairCollision(collision);
 		collidingOctreeElement.AddObjectPairCollision(collision);
 		return collision;
-	}
-
-	public MinDistanceDelegatorRoot()
-	{
 	}
 }

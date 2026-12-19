@@ -3,7 +3,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Liberty.Files;
 using Liberty.Files.Text;
+using Liberty.Files.Utf;
+using Liberty.Graphics.Textures;
 
 namespace Liberty.Client.Common;
 
@@ -45,7 +48,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
         Shape? shape = Lookup(name);
         if (shape == null)
         {
-            GameLog.Warning($"ShapeMap: unable to find shape '{name}'");
+            Log.Warning($"ShapeMap: unable to find shape '{name}'");
         }
         return shape;
     }
@@ -64,35 +67,19 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-    public static ShapeMap Effects = new();
+    public static readonly ShapeMap Effects = new();
 
-    internal static uint FindTexture(string name)
+    internal static TextureObject FindTexture(string name)
     {
-        uint id = 0;
-        if (LibraryTexture.GetTextureId(name, ref id) != global::Liberty.Graphics.GraphicsResult.Ok)
+        using TextureLease lease = LibraryTexture.Acquire(name);
+        if (lease == TextureLease.None)
         {
-            GameLog.Warning($"''\n\nmissing texture ({name})");
+            Log.Warning($"''\n\nmissing texture ({name})");
         }
-        else
-        {
-            RenderHost.Textures.ReleaseTexture(id);
-        }
-        return id;
+        return lease.Texture;
     }
 
-    internal static bool OpenFile(IniFileReader ini, string file, global::Liberty.Files.FileSystems.FileSystem? folder)
-    {
-        string path;
-        if (folder != null)
-        {
-            path = Path.Join(folder.GetFileName(), file);
-        }
-        else
-        {
-            path = file;
-        }
-        return ini.Open(path);
-    }
+    internal static bool OpenFile(IniFileReader ini, string file) => ini.Open(DataFolder.Path(file));
 
     public void Unload()
     {
@@ -103,19 +90,18 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
         Clear();
     }
 
-    public void Load(string file, global::Liberty.Files.FileSystems.FileSystem? folder)
+    public void Load(string file)
     {
         IniFileReader ini = new();
-        List<uint> libraries = [];
+        List<TextureSet> libraries = [];
 
-        uint oldLodMin = 0;
-        oldLodMin = RenderHost.Textures.GetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin);
-        RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, 0);
+        uint oldLodMin = RenderHost.Textures.LodLoadMin;
+        RenderHost.Textures.LodLoadMin = 0;
 
-        if (OpenFile(ini, file, folder))
+        if (OpenFile(ini, file))
         {
             string lastTextureFile = "";
-            uint texture = 0;
+            TextureObject texture = TextureObject.None;
             bool textureHasShapes = true;
 
             while (ini.ReadHeader())
@@ -128,7 +114,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                     {
                         if (ini.IsValue("file"))
                         {
-                            texture = 0;
+                            texture = TextureObject.None;
                             textureHasShapes = true;
                             dimShape = null;
 
@@ -137,24 +123,14 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                             {
                                 lastTextureFile = name;
 
-                                global::Liberty.Files.FileSystems.FileSystem? textureFile = null;
-                                try
+                                using UtfArchive? textureFile = DataFolder.OpenArchive(lastTextureFile);
+                                if (textureFile != null)
                                 {
-                                    global::Liberty.Files.FileSystems.OpenDescription description = new(lastTextureFile);
-                                    if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out textureFile) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
-                                    {
-                                        uint library;
-                                        RenderHost.Textures.LoadLibrary(textureFile, out library);
-                                        libraries.Add(library);
-                                    }
-                                    else
-                                    {
-                                        GameLog.Error($"\nfile not found ({lastTextureFile})");
-                                    }
+                                    libraries.Add(RenderHost.Textures.LoadLibrary(textureFile.Root));
                                 }
-                                finally
+                                else
                                 {
-                                    textureFile?.Release();
+                                    Log.Error($"\nfile not found ({lastTextureFile})");
                                 }
                             }
                         }
@@ -162,7 +138,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                         {
                             if (!textureHasShapes)
                             {
-                                GameLog.Error("\nshape definition never followed texture");
+                                Log.Error("\nshape definition never followed texture");
                             }
 
                             dimShape = null;
@@ -173,15 +149,15 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                         else if (ini.IsValue("shape_name"))
                         {
                             textureHasShapes = true;
-                            if (texture == 0)
+                            if (texture == TextureObject.None)
                             {
-                                GameLog.Error("\n'shape_name' field must be preceeded by valid 'texture_name' field");
+                                Log.Error("\n'shape_name' field must be preceeded by valid 'texture_name' field");
                                 continue;
                             }
 
                             string name = ini.GetValueString(0);
                             Shape found = this[name];
-                            if (found.Texture == 0)
+                            if (found.Texture == TextureObject.None)
                             {
                                 found.SetTexture(texture);
                                 dimShape = found;
@@ -189,49 +165,46 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                             else
                             {
                                 dimShape = null;
-                                GameLog.Error($"\nshape name ({name}) already found");
+                                Log.Error($"\nshape name ({name}) already found");
                             }
                         }
                         else if (ini.IsValue("tex_shape"))
                         {
                             dimShape = null;
-                            texture = 0;
+                            texture = TextureObject.None;
                             if (!textureHasShapes)
                             {
-                                GameLog.Error("\nshape definition never followed texture");
+                                Log.Error("\nshape definition never followed texture");
                             }
 
                             string name = ini.GetValueString(0);
-                            uint id = FindTexture(name);
-                            if (id != 0)
+                            TextureObject loaded = FindTexture(name);
+                            if (loaded != TextureObject.None)
                             {
                                 Shape found = this[name];
-                                if (found.Texture == 0)
+                                if (found.Texture == TextureObject.None)
                                 {
-                                    found.SetTexture(id);
+                                    found.SetTexture(loaded);
                                 }
                                 else
                                 {
-                                    GameLog.Error($"\nshape name ({name}) already found");
+                                    Log.Error($"\nshape name ({name}) already found");
                                 }
                             }
                         }
                         else if (ini.IsValue("dim"))
                         {
-                            if (texture == 0)
+                            if (texture == TextureObject.None)
                             {
-                                GameLog.Error("\n'dim' field must be preceeded by 'texture_name' field");
+                                Log.Error("\n'dim' field must be preceeded by 'texture_name' field");
                             }
                             else if (dimShape == null)
                             {
-                                GameLog.Error("\n'dim' field must be preceeded by 'shape_name' field");
+                                Log.Error("\n'dim' field must be preceeded by 'shape_name' field");
                             }
                             else
                             {
-                                float Value(uint valueIndex)
-                                {
-                                    return (float)(!ini.IsValueEmpty(valueIndex) ? ini.GetValueNumber(valueIndex) : -1.0);
-                                }
+                                float Value(uint valueIndex) => (float)(!ini.IsValueEmpty(valueIndex) ? ini.GetValueNumber(valueIndex) : -1.0);
                                 float lowerRightY = Value(7);
                                 float lowerRightX = Value(6);
                                 float upperLeftY = Value(5);
@@ -247,7 +220,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                         else
                         {
                             string text = $"unknown [Shape] parameter {ini.GetValueName()}";
-                            GameLog.Warning($"{text}");
+                            Log.Warning($"{text}");
                         }
                     }
                 }
@@ -309,24 +282,24 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                         }
                         else
                         {
-                            GameLog.Warning("\nunknown shape parameter");
+                            Log.Warning("\nunknown shape parameter");
                         }
                     }
 
                     if (name.Length == 0)
                     {
-                        GameLog.Error("\nno shape name was specified");
+                        Log.Error("\nno shape name was specified");
                     }
-                    else if (texture == 0)
+                    else if (texture == TextureObject.None)
                     {
-                        GameLog.Error("bad texture id");
+                        Log.Error("bad texture id");
                     }
                     else
                     {
                         Shape found = this[name];
-                        if (found.Texture != 0)
+                        if (found.Texture != TextureObject.None)
                         {
-                            GameLog.Error($"\nshape name ({name}) already found");
+                            Log.Error($"\nshape name ({name}) already found");
                         }
                         else
                         {
@@ -339,13 +312,13 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
         }
         else
         {
-            GameLog.Error($"unable to load shape file '{file}'");
+            Log.Error($"unable to load shape file '{file}'");
         }
 
-        foreach (uint library in libraries)
+        foreach (TextureSet library in libraries)
         {
-            RenderHost.Textures.FreeLibrary(library);
+            library.Dispose();
         }
-        RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, oldLodMin);
+        RenderHost.Textures.LodLoadMin = oldLodMin;
     }
 }

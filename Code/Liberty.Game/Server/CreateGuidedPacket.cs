@@ -1,6 +1,6 @@
 namespace Liberty.Game.Server;
 
-public class CreateGuidedPacket
+public class CreateGuidedPacket() : Packet(PacketType.CreateGuided)
 {
     public ObjectId Id;
     public Vector Position;
@@ -10,4 +10,16 @@ public class CreateGuidedPacket
     public ArchetypeId ArchetypeId;
     public ObjectId OwnerId;
     public ushort LauncherId;
+
+    protected override void Transfer()
+    {
+        TransferSmall(ref ArchetypeId);
+        Transfer(ref OwnerId);
+        Transfer(ref LauncherId);
+        Transfer(ref TargetId);
+        Transfer(ref TargetSubObject);
+        Transfer(ref Id);
+        Transfer(ref Position);
+        TransferPacked(ref Orientation);
+    }
 }

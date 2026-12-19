@@ -28,7 +28,6 @@ public class StrafeEngine : ISwitchableController
     public StrafeEngine(Ship owner)
     {
         Owner = owner;
-        Direction = StrafeDirection.None;
     }
 
     public virtual void EnableController()
@@ -56,13 +55,13 @@ public class StrafeEngine : ISwitchableController
         }
         Ship ship = Owner;
         float usage = ship.ShipArchetype().StrafePowerUsage * delta;
-        float power = ship.GetThrustPower();
+        float power = ship.ThrustPower;
         if (usage > power)
         {
             Direction = StrafeDirection.None;
             return;
         }
-        ship.SetThrustPower(power - usage);
+        ship.ThrustPower = power - usage;
 
         Vector force = default;
         switch (Direction)
@@ -80,7 +79,7 @@ public class StrafeEngine : ISwitchableController
                 force = -ship.GetOrientation().GetJ();
                 break;
             default:
-                GameLog.Error("No strafe direction!");
+                Log.Error("No strafe direction!");
                 return;
         }
         force *= ship.ShipArchetype().StrafeForce;

@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Common;
 
 public abstract class Graph
@@ -31,15 +33,12 @@ public abstract class Graph
             {
                 float length = High - Low;
                 double cycles = (input - Low) / length;
-                input = (float)(global::System.Math.Abs(cycles - global::System.Math.Floor(cycles)) * length);
+                input = (float)(Math.Abs(cycles - Math.Floor(cycles)) * length);
             }
             return input;
         }
 
-        public float Normalize(float input)
-        {
-            return (input - Low) / (High - Low);
-        }
+        public float Normalize(float input) => (input - Low) / (High - Low);
 
         public bool Clamp;
         public float Low;
@@ -54,8 +53,8 @@ public abstract class Graph
 
         public float Value
         {
-            readonly get => global::System.BitConverter.UInt32BitsToSingle(_bits);
-            set => _bits = global::System.BitConverter.SingleToUInt32Bits(value);
+            readonly get => BitConverter.UInt32BitsToSingle(_bits);
+            set => _bits = BitConverter.SingleToUInt32Bits(value);
         }
 
         public uint Packed
@@ -71,7 +70,7 @@ public abstract class Graph
         public uint Count;
         public Graph.Point[]? Points;
 
-        public Graph.Point[] RequiredPoints => Points ?? throw new global::System.InvalidOperationException("The curve has no points.");
+        public Graph.Point[] RequiredPoints => Points ?? throw new InvalidOperationException("The curve has no points.");
     }
 
     public abstract string GetName();

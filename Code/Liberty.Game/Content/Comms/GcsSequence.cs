@@ -7,7 +7,6 @@ public abstract class GcsSequence
 {
     public GcsSequence()
     {
-        Done = false;
     }
 
     public abstract bool IsValid();

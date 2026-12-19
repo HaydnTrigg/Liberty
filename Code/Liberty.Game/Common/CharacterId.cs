@@ -1,8 +1,10 @@
+using System;
+using System.Text;
 using Liberty.Files.Text;
 
 namespace Liberty.Game.Common;
 
-public struct CharacterId : global::System.IComparable<CharacterId>
+public struct CharacterId : IComparable<CharacterId>
 {
     public const int MaxFileNameLength = 511;
 
@@ -13,7 +15,7 @@ public struct CharacterId : global::System.IComparable<CharacterId>
 
     public CharacterId(string? name)
     {
-        string text = global::System.Text.Encoding.Latin1.GetString(global::System.Text.Encoding.Latin1.GetBytes(name ?? ""));
+        string text = Encoding.Latin1.GetString(Encoding.Latin1.GetBytes(name ?? ""));
         int end = text.IndexOf('\0');
         if (end >= 0)
         {
@@ -22,16 +24,16 @@ public struct CharacterId : global::System.IComparable<CharacterId>
         _fileName = text.Length > MaxFileNameLength ? text.Substring(0, MaxFileNameLength) : text;
     }
 
-    public static CharacterId FromBytes(global::System.ReadOnlySpan<byte> bytes)
+    public static CharacterId FromBytes(ReadOnlySpan<byte> bytes)
     {
-        return new CharacterId(global::System.Text.Encoding.Latin1.GetString(bytes));
+        return new CharacterId(Encoding.Latin1.GetString(bytes));
     }
 
     public readonly string FileName => _fileName ?? "";
 
     public readonly byte[] GetBytes()
     {
-        return global::System.Text.Encoding.Latin1.GetBytes(FileName);
+        return Encoding.Latin1.GetBytes(FileName);
     }
 
     public readonly bool IsValid()

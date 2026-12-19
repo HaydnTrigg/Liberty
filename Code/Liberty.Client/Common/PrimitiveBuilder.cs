@@ -1,15 +1,19 @@
+using System;
+using Liberty.Graphics;
+using Liberty.Platform;
+
 namespace Liberty.Client.Common;
 
 public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVertex
 {
-    public global::Liberty.Files.PrimitiveType Type;
+    public PrimitiveType Type;
     public TVertex[]? VertexBuffer;
     public uint CurrentVertex;
-    public global::Liberty.Platform.VertexFormat FvfVertexFlags;
+    public VertexFormat FvfVertexFlags;
     public ushort[]? IndexBuffer;
     public uint CurrentIndex;
 
-    protected global::Liberty.Graphics.RenderPipeline? RenderPipeline;
+    protected RenderPipeline? RenderPipeline;
     protected uint BlockSize;
     protected uint VertexCapacity;
     protected uint IndexCapacity;
@@ -23,28 +27,19 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
     protected float LastU;
     protected float LastV;
 
-    public PrimitiveBuilder(global::Liberty.Graphics.RenderPipeline? pipeline = null, uint blockSize = 128)
+    public PrimitiveBuilder(RenderPipeline? pipeline = null, uint blockSize = 128)
     {
-        Type = global::Liberty.Files.PrimitiveType.PointList;
-        VertexBuffer = null;
-        CurrentVertex = 0;
+        Type = PrimitiveType.PointList;
         FvfVertexFlags = TVertex.FvfVertexTypeFlags;
-        IndexBuffer = null;
-        CurrentIndex = 0;
 
         RenderPipeline = pipeline;
 
         BlockSize = blockSize;
-        VertexCapacity = 0;
-        IndexCapacity = 0;
-        InsertAtEnd = false;
-        QuadMode = false;
-        QuadVertexCount = 0;
         LastR = LastG = LastB = LastA = 255;
         LastU = LastV = 0.0f;
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         if (RenderPipeline != null)
         {
@@ -55,9 +50,7 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
         IndexBuffer = null;
     }
 
-    public void Delete() => Destruct();
-
-    public void SetPipeline(global::Liberty.Graphics.RenderPipeline? pipeline)
+    public void SetPipeline(RenderPipeline? pipeline)
     {
         if (RenderPipeline != null)
         {
@@ -76,7 +69,7 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
             TVertex[] grown = new TVertex[VertexCapacity + BlockSize];
             if (VertexBuffer != null)
             {
-                global::System.Array.Copy(VertexBuffer, grown, VertexCapacity);
+                Array.Copy(VertexBuffer, grown, VertexCapacity);
             }
             VertexBuffer = grown;
             VertexCapacity += BlockSize;
@@ -91,7 +84,7 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
             ushort[] grown = new ushort[IndexCapacity + grow];
             if (IndexBuffer != null)
             {
-                global::System.Array.Copy(IndexBuffer, grown, IndexCapacity);
+                Array.Copy(IndexBuffer, grown, IndexCapacity);
             }
             IndexBuffer = grown;
             IndexCapacity += grow;
@@ -116,31 +109,31 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
         switch (mode)
         {
             case PrimitiveMode.Points:
-                Type = global::Liberty.Files.PrimitiveType.PointList;
+                Type = PrimitiveType.PointList;
                 break;
             case PrimitiveMode.Lines:
-                Type = global::Liberty.Files.PrimitiveType.LineList;
+                Type = PrimitiveType.LineList;
                 break;
             case PrimitiveMode.LineLoop:
-                Type = global::Liberty.Files.PrimitiveType.LineStrip;
+                Type = PrimitiveType.LineStrip;
                 InsertAtEnd = true;
                 break;
             case PrimitiveMode.LineStrip:
-                Type = global::Liberty.Files.PrimitiveType.LineStrip;
+                Type = PrimitiveType.LineStrip;
                 break;
             case PrimitiveMode.Triangles:
-                Type = global::Liberty.Files.PrimitiveType.TriangleList;
+                Type = PrimitiveType.TriangleList;
                 break;
             case PrimitiveMode.TriangleStrip:
-                Type = global::Liberty.Files.PrimitiveType.TriangleStrip;
+                Type = PrimitiveType.TriangleStrip;
                 break;
             case PrimitiveMode.Polygon:
             case PrimitiveMode.TriangleFan:
-                Type = global::Liberty.Files.PrimitiveType.TriangleFan;
+                Type = PrimitiveType.TriangleFan;
                 break;
             case PrimitiveMode.QuadStrip:
             case PrimitiveMode.Quads:
-                Type = global::Liberty.Files.PrimitiveType.TriangleList;
+                Type = PrimitiveType.TriangleList;
                 QuadMode = true;
                 break;
             default:
@@ -213,10 +206,7 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
         return (ushort)(CurrentVertex - 1);
     }
 
-    public void Vertex2f(float x, float y)
-    {
-        Vertex3f(x, y, 0.0f);
-    }
+    public void Vertex2f(float x, float y) => Vertex3f(x, y, 0.0f);
 
     public void IndexTriangle(uint first, uint second, uint third)
     {
@@ -237,13 +227,8 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
         RequiredIndexBuffer[CurrentIndex++] = (ushort)fourth;
     }
 
-    public void EndIndexed()
-    {
-        if (RenderPipeline != null)
-        {
-            RenderPipeline.DrawIndexed<TVertex>(global::Liberty.Files.PrimitiveType.TriangleList, FvfVertexFlags, VertexBuffer, CurrentVertex, IndexBuffer, CurrentIndex);
-        }
-    }
+    public void EndIndexed() =>
+        RenderPipeline?.DrawIndexed<TVertex>(PrimitiveType.TriangleList, FvfVertexFlags, VertexBuffer, CurrentVertex, IndexBuffer, CurrentIndex);
 
     public void End()
     {
@@ -258,9 +243,6 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
             CurrentVertex++;
         }
 
-        if (RenderPipeline != null)
-        {
-            RenderPipeline.Draw<TVertex>(Type, FvfVertexFlags, VertexBuffer, CurrentVertex);
-        }
+        RenderPipeline?.Draw<TVertex>(Type, FvfVertexFlags, VertexBuffer, CurrentVertex);
     }
 }

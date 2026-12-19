@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Liberty.Game.Content.Directives;
@@ -18,17 +19,13 @@ public class TradeLaneAttackParameters : RandomEncounterParameters
     public ObjectId NextRing;
     public ObjectId TargetRing;
     public SystemZone? Zone;
-    public SystemZone RequiredZone => Zone ?? throw new System.InvalidOperationException("The attack has no zone.");
+    public SystemZone RequiredZone => Zone ?? throw new InvalidOperationException("The attack has no zone.");
 
     public TradeLaneAttackParameters()
     {
         AttackChance = 20;
         AttackChanceReadIn = 20;
         Direction = PathDirection.Forward;
-        EntryRing = ObjectId.None;
-        NextRing = ObjectId.None;
-        TargetRing = ObjectId.None;
-        Zone = null;
     }
 
     public override void Dump(TextWriter file)

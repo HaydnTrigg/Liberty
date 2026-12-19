@@ -1,15 +1,16 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
+using Liberty.Graphics;
+using Liberty.Platform;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Interface;
 
 public static class WireControls
 {
-    public static void AddScreenLine(in Vector from, in Vector end, uint color, uint edgeColor, float width)
-    {
+    public static void AddScreenLine(in Vector from, in Vector end, uint color, uint edgeColor, float width) =>
         s_screenLines.Add(from, end, color, edgeColor, width);
-    }
 
     public static void Startup()
     {
@@ -36,7 +37,7 @@ public static class WireControls
         s_screenLines.Flush();
     }
 
-    public static void ShareSides(global::System.ReadOnlySpan<WireStaticControl?> buttons, int count)
+    public static void ShareSides(ReadOnlySpan<WireStaticControl?> buttons, int count)
     {
         WireStaticControl? previous = null;
         for (int buttonIndex = 0; buttonIndex < count; buttonIndex++)
@@ -104,14 +105,13 @@ public static class WireControls
             }
         }
 
-        private global::Liberty.Graphics.RenderPipeline? _pipeline;
+        private RenderPipeline? _pipeline;
 
-        private global::Liberty.Graphics.RenderPipeline Pipeline =>
+        private RenderPipeline Pipeline =>
             _pipeline ?? throw new InvalidOperationException("The line batch is not initialized.");
 
         [AllowNull]
         private LineVertex[] Vertices { get => field ?? throw new InvalidOperationException("The line batch is not initialized."); set; }
-
 
         [AllowNull]
         private ushort[] Indices { get => field ?? throw new InvalidOperationException("The line batch is not initialized."); set; }
@@ -120,13 +120,13 @@ public static class WireControls
 
         public int Index;
 
-        public int VertexCount = 0;
+        public int VertexCount;
 
-        public int IndexCount = 0;
+        public int IndexCount;
 
         public bool Flushed = true;
 
-        public bool Ortho = false;
+        public bool Ortho;
 
         private static readonly ushort[] s_addQuadIndices = new ushort[] { 0, 1, 2, 2, 3, 1, 4, 5, 6, 6, 7, 5 };
 
@@ -145,10 +145,10 @@ public static class WireControls
             IndexCount += 12;
             VertexCount += 8;
 
-            float angle = (float)global::System.Math.Atan2(end.X - from.X, end.Y - from.Y);
+            float angle = (float)Math.Atan2(end.X - from.X, end.Y - from.Y);
             double across = angle + double.Pi / 2.0;
-            float sine = (float)global::System.Math.Sin(across);
-            float cosine = (float)global::System.Math.Cos(across);
+            float sine = (float)Math.Sin(across);
+            float cosine = (float)Math.Cos(across);
             Vector side = new(sine * width, cosine * width, 0.0f);
 
             Vertices[_nextVertex++] = new LineVertex { Position = from, Color = color };
@@ -193,7 +193,7 @@ public static class WireControls
                 OpenGl.Disable(GlCapability.CullFace);
                 OpenGl.Disable(GlCapability.Texture2D);
                 OpenGl.Enable(GlCapability.Blend);
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+                OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
             }
             else
             {
@@ -202,48 +202,23 @@ public static class WireControls
                 OpenGl.Disable(GlCapability.CullFace);
                 OpenGl.Disable(GlCapability.DepthTest);
                 OpenGl.Disable(GlCapability.Fog);
-                RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
+                RenderHost.Pipeline.States.CullMode = CullMode.None;
                 OpenGl.OrthoCamera(WindowManager.Camera);
-                RenderHost.Pipeline.SetAmbient(0xFFFFFFFF);
+                RenderHost.Pipeline.States.Ambient = 0xFFFFFFFF;
                 OpenGl.Enable(GlCapability.Blend);
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+                OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
             }
 
-            global::Liberty.Graphics.VertexBufferDescription vertexDescription = new();
-            vertexDescription.IsArrayOfStructures = true;
-            vertexDescription.Positions = vertexDescription.Positions with { Data = global::Liberty.Graphics.VertexItem.Bytes(Vertices, 0) };
-            vertexDescription.Positions = vertexDescription.Positions with { Size = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() };
-            vertexDescription.Positions = vertexDescription.Positions with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<LineVertex>() };
-            vertexDescription.Colors = vertexDescription.Colors with
+            MaterialStates.VertexColor(ref RenderHost.Pipeline.States);
             {
-                Data = global::Liberty.Graphics.VertexItem.Bytes(Vertices, global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>())
-            };
-            vertexDescription.Colors = vertexDescription.Colors with { Size = sizeof(uint) };
-            vertexDescription.Colors = vertexDescription.Colors with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<LineVertex>() };
-            vertexDescription.Format = global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse;
-            vertexDescription.VertexCount = VertexCount;
+                using ScopedState<bool> lighting = new(ref RenderHost.Pipeline.States.Lighting, false);
+                MaterialStates.Disable(ref RenderHost.Pipeline.Stage(0));
+                MaterialStates.Disable(ref RenderHost.Pipeline.Stage(1));
 
-            RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.VertexColor);
-            {
-                using global::Liberty.Graphics.ScopedRenderState lighting = global::Liberty.Graphics.ScopedRenderState.SetLighting(RenderHost.Pipeline, false);
-                RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.DisabledStage);
-                RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
+                Pipeline.DrawIndexed<LineVertex>(PrimitiveType.TriangleList,
+                    VertexFormat.Xyz | VertexFormat.Diffuse, Vertices, (uint)VertexCount, Indices, (uint)IndexCount);
 
-                uint firstVertex = 0;
-                uint firstIndex = 0;
-                if (Pipeline.CopyVertices(global::Liberty.Graphics.RenderPipeline.SpecialId, ref firstVertex, vertexDescription, 0,
-                        (uint)VertexCount) == global::Liberty.Graphics.GraphicsResult.Ok &&
-                    Pipeline.CopyIndices(global::Liberty.Graphics.RenderPipeline.SpecialId, ref firstIndex, Indices,
-                        (uint)IndexCount) == global::Liberty.Graphics.GraphicsResult.Ok &&
-                    Pipeline.SelectVertexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId) ==
-                        global::Liberty.Graphics.GraphicsResult.Ok &&
-                    Pipeline.SelectIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId, firstVertex) ==
-                        global::Liberty.Graphics.GraphicsResult.Ok)
-                {
-                    Pipeline.DrawSelected(global::Liberty.Files.PrimitiveType.TriangleList, firstIndex, (uint)IndexCount);
-                }
-
-                RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.NoVertexColor);
+                RenderHost.Pipeline.States.ColorVertex = false;
             }
             if (Ortho)
             {
@@ -252,12 +227,9 @@ public static class WireControls
         }
     }
 
-    internal static LineBatch s_lines = new();
+    internal static readonly LineBatch s_lines = new();
 
-    internal static LineBatch s_screenLines = new();
+    internal static readonly LineBatch s_screenLines = new();
 
-    internal static uint PackColor(byte alpha, byte red, byte green, byte blue)
-    {
-        return (uint)((((alpha << 8 | red) << 8 | green) << 8) | blue);
-    }
+    internal static uint PackColor(byte alpha, byte red, byte green, byte blue) => (uint)((((alpha << 8 | red) << 8 | green) << 8) | blue);
 }

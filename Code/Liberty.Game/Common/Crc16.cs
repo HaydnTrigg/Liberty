@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Liberty.Game.Common;
 
 internal static class Crc16
@@ -27,7 +29,7 @@ internal static class Crc16
     public static ushort MakeId(string name)
     {
         ushort id = 0xFFFF;
-        foreach (byte character in global::System.Text.Encoding.Latin1.GetBytes(name))
+        foreach (byte character in Encoding.Latin1.GetBytes(name))
         {
             if (character == 0)
             {

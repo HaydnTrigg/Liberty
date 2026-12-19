@@ -5,10 +5,7 @@ namespace Liberty.Client.Interface;
 
 public class RichTextWireButtonControl : WireButtonControl
 {
-    public RichTextWireButtonControl()
-    {
-        RichText = null;
-    }
+    public RichTextWireButtonControl() => RichText = null;
 
     public RichTextWindow? RichText;
 
@@ -31,7 +28,7 @@ public class RichTextWireButtonControl : WireButtonControl
         RichText.SetPosition(new Vector(Offset.X - this.Size.X, Offset.Y + this.Size.Y, Offset.Z));
         RichText.SetSize(this.Size.X * 2, this.Size.Y * 2);
         RichText.SetAutoScrollBar(false);
-        RichText.SetNoHit(true);
+        RichText.NoHit = true;
         RichText.SetVerticalAlign(RichTextAlignment.Center);
         if (infocard != StringId.None)
         {

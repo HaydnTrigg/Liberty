@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Server;
 
@@ -9,10 +11,7 @@ namespace Liberty.Client.Flight;
 
 public static class Hud
 {
-    public static void SetFile(string? name)
-    {
-        s_file = name ?? "";
-    }
+    public static void SetFile(string? name) => s_file = name ?? "";
 
     public static void Load()
     {
@@ -26,7 +25,7 @@ public static class Hud
                     while (ini.ReadValue())
                     {
                         if (ini.IsValue("shapes"))
-                            s_shapes.Load(ini.GetValueString(), global::Liberty.Files.FileSystems.DataFolder.Files);
+                            s_shapes.Load(ini.GetValueString());
                         else if (ini.IsValue("static_txm"))
                             HudReceiver.StaticTexture.Load(ini.GetValueString());
                         else if (ini.IsValue("static_blend"))
@@ -36,12 +35,12 @@ public static class Hud
                 }
 
                 IHudItem? item = null;
-                if (s_itemFactories.TryGetValue(ini.GetHeader() ?? "", out global::System.Func<IniFileReader, IHudItem>? factory))
+                if (s_itemFactories.TryGetValue(ini.Header ?? "", out Func<IniFileReader, IHudItem>? factory))
                     item = factory(ini);
 
                 if (item == null)
                 {
-                    GameLog.Warning($"HUD - unknown INI entry '{ini.GetHeader()}'");
+                    Log.Warning($"HUD - unknown INI entry '{ini.Header}'");
                 }
                 else if (item.Keep())
                 {
@@ -57,7 +56,7 @@ public static class Hud
         }
         else
         {
-            GameLog.Warning($"hud file not found '{s_file}'");
+            Log.Warning($"hud file not found '{s_file}'");
         }
 
         s_hidden = false;
@@ -71,9 +70,6 @@ public static class Hud
     public static void Unload()
     {
         HudReceiver.StaticTexture.Release();
-        for (IHudItem? current = s_firstItem; current != null; current = current.Next)
-            current.Unload();
-
         IHudItem? item = s_firstItem;
         while (item != null)
         {
@@ -92,27 +88,12 @@ public static class Hud
             item.SetTarget(@object);
     }
 
-    public static void SetPane()
-    {
-        for (IHudItem? item = s_firstItem; item != null; item = item.Next)
-            item.SetPane();
-    }
-
     public static void Render(float delta)
     {
-        RenderHost.Batcher.SetBinPriority(1, -1);
+        RenderHost.Batcher.Sorting = false;
         for (IHudItem? item = s_firstItem; item != null; item = item.Next)
             item.Render(delta);
-        RenderHost.Batcher.SetBinPriority(1, 1);
-    }
-
-    public static void KeyCommand()
-    {
-        for (IHudItem? item = s_firstItem; item != null; item = item.Next)
-        {
-            if (item.KeyCommand())
-                return;
-        }
+        RenderHost.Batcher.Sorting = true;
     }
 
     public static void TargetObject(ObjectId id, ushort subObject)
@@ -124,20 +105,7 @@ public static class Hud
         Space.HandleKeyCommand(command);
     }
 
-    public static bool KeyEvent()
-    {
-        for (IHudItem? item = s_firstItem; item != null; item = item.Next)
-        {
-            if (item.KeyEvent())
-                return true;
-        }
-        return false;
-    }
-
-    public static int GetObjectCount()
-    {
-        return HudWaypoint.Current != null && HudWaypoint.Current.GetObject() != null ? 1 : 0;
-    }
+    public static int GetObjectCount() => HudWaypoint.Current != null && HudWaypoint.Current.GetObject() != null ? 1 : 0;
 
     public static ClientGameObject GetObject(int index)
     {
@@ -146,9 +114,9 @@ public static class Hud
         throw new InvalidOperationException("The HUD shows no object at the index.");
     }
 
-    public static global::Liberty.Engine.Cameras.ViewPane GetScreenRect(in Vector topLeft, in Vector bottomRight)
+    public static ViewPane GetScreenRect(in Vector topLeft, in Vector bottomRight)
     {
-        global::Liberty.Engine.Cameras.ViewPane rect = new global::Liberty.Engine.Cameras.ViewPane();
+        ViewPane rect = new ViewPane();
         Vector screen = default;
         if (WindowManager.Camera.PointToScreen(ref screen.X, ref screen.Y, ref screen.Z, topLeft))
         {
@@ -170,10 +138,7 @@ public static class Hud
         return !s_hidden;
     }
 
-    public static bool IsHidden()
-    {
-        return !IsShown();
-    }
+    public static bool IsHidden() => !IsShown();
 
     public static void ToggleHidden()
     {
@@ -181,15 +146,9 @@ public static class Hud
         InterfaceSound.PlayOrRestart(InterfaceSoundId.ToggleMouseFlight);
     }
 
-    public static void SetButtonsShown(bool shown)
-    {
-        s_buttonsShown = shown;
-    }
+    public static void SetButtonsShown(bool shown) => s_buttonsShown = shown;
 
-    public static bool IsMouseSteering()
-    {
-        return s_steerTime >= SteerDelay;
-    }
+    public static bool IsMouseSteering() => s_steerTime >= SteerDelay;
 
     public static void UpdateMouseSteering()
     {
@@ -205,7 +164,7 @@ public static class Hud
         {
             if (!s_leftButtonPressed && !s_hidden)
                 return;
-            if (!s_steering && WindowManager.GetMouseOver() != null)
+            if (!s_steering && WindowManager.MouseOver != null)
             {
                 s_steerTime = 0.0f;
                 return;
@@ -242,28 +201,18 @@ public static class Hud
             s_steering = false;
             s_leftButtonPressed = false;
             PlayerControls.SetDirection(0.0f, 0.0f, 0.0f);
-            Ship? player = Ship.Cast(Space.GetPlayer());
-            if (player != null)
-            {
-                BehaviorManager? manager = player.GetBehaviorInterface();
-                if (manager != null && manager.CurrentBehavior == BehaviorType.DrasticEvade && HudManeuvers.Instance != null)
-                    HudManeuvers.Instance.EndMouseSteering();
-            }
         }
     }
 
-    public static void WindowMessage(uint message)
+    public static void WindowMessage(global::Liberty.Platform.WindowMessage message)
     {
-        if (message == WindowMessages.LeftButtonDown)
+        if (message == global::Liberty.Platform.WindowMessage.LeftButtonDown)
             s_leftButtonPressed = true;
     }
 
     public static InterfaceState InterfaceState => s_interfaceState;
 
-    public static void SetInterfaceState(InterfaceState state)
-    {
-        s_interfaceState = state;
-    }
+    public static void SetInterfaceState(InterfaceState state) => s_interfaceState = state;
 
     public static void UpdateInterfaceState(InterfaceState state)
     {
@@ -308,7 +257,7 @@ public static class Hud
             Unload();
     }
 
-    internal static readonly global::System.Collections.Generic.Dictionary<string, global::System.Func<IniFileReader, IHudItem>> s_itemFactories = new(global::System.StringComparer.OrdinalIgnoreCase)
+    internal static readonly Dictionary<string, Func<IniFileReader, IHudItem>> s_itemFactories = new(StringComparer.OrdinalIgnoreCase)
     {
         { "Steer", ini => new HudSteer(ini) },
         { "Button", ini => new HudButton(ini) },
@@ -326,17 +275,17 @@ public static class Hud
     internal static IHudItem? s_firstItem;
     internal static IHudItem? s_lastItem;
     internal static string s_file = "";
-    internal static ShapeMap s_shapes = new();
+    internal static readonly ShapeMap s_shapes = new();
     internal const float SteerDelay = 0.25f;
     internal const float SteerDistance = 50.0f;
     internal static InterfaceState s_interfaceState = InterfaceState.Default;
-    internal static bool s_hidden = false;
-    internal static float s_steerTime = 0.0f;
-    internal static bool s_steering = false;
-    internal static bool s_leftButtonPressed = false;
-    internal static float s_steerStartX = 0.0f;
-    internal static float s_steerStartY = 0.0f;
-    internal static bool s_buttonsShown = false;
+    internal static bool s_hidden;
+    internal static float s_steerTime;
+    internal static bool s_steering;
+    internal static bool s_leftButtonPressed;
+    internal static float s_steerStartX;
+    internal static float s_steerStartY;
+    internal static bool s_buttonsShown;
 
     internal static float MouseY()
     {

@@ -4,10 +4,7 @@ public class RadioInbox
 {
     internal const int Capacity = 16;
 
-    public RadioInbox()
-    {
-        Count = 0;
-    }
+    public RadioInbox() => Count = 0;
 
     public void Push(RadioMessage message)
     {
@@ -17,15 +14,15 @@ public class RadioInbox
         }
         else
         {
-            GameLog.Warning("inbox overflow - too many comm messages");
+            Log.Warning("inbox overflow - too many comm messages");
         }
     }
 
     public uint Count;
-    public RadioMessage[] Messages = Arrays.New<RadioMessage>(Capacity);
+    public readonly RadioMessage[] Messages = Arrays.New<RadioMessage>(Capacity);
 
-    public static RadioInbox Player = new();
-    public static RadioInbox Others = new();
+    public static readonly RadioInbox Player = new();
+    public static readonly RadioInbox Others = new();
 
     public void Pop(RadioMessage message)
     {

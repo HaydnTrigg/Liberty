@@ -33,9 +33,9 @@ public class ShipPlacementInfo
 
     public void Destroy()
     {
-        HeapStrings.Free(ref SetpointName);
-        HeapStrings.Free(ref LandingScript);
-        HeapStrings.Free(ref LaunchingScript);
+        SetpointName = null;
+        LandingScript = null;
+        LaunchingScript = null;
         Clear();
     }
 }

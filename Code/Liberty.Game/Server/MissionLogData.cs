@@ -1,9 +1,11 @@
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 
 public class MissionLogData
 {
     public MissionLogChange Change = MissionLogChange.Clear;
-    public global::System.Collections.Generic.List<FormattedText> Entries = new();
+    public List<FormattedText> Entries = new();
 
     public void CopyFrom(MissionLogData other)
     {

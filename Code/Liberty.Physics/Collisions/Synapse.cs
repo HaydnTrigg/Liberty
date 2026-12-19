@@ -21,42 +21,25 @@ internal class Synapse : HullListener
 
 	protected internal SynapsePolygonStatus Status;
 
-	protected Synapse(MinDistanceBase ownerMinDistance) { OwnerMinDistance = ownerMinDistance; }
+	protected Synapse(MinDistanceBase ownerMinDistance) => OwnerMinDistance = ownerMinDistance;
 
-	public override HullElementType GetHullElementType() { return HullElementType.Polygon; }
+	public override HullElementType GetHullElementType() => HullElementType.Polygon;
 
-	public RealObject GetObject() { return LinkedObject; }
+	public void InitializeSynapseReal(RealObject objectToLink) => _linkedObject = objectToLink;
 
-	public SynapsePolygonStatus GetStatus() { return Status; }
-
-	public CompactEdge GetEdge() { return Edge; }
-
-	public MinDistanceBase GetOwnerMinDistance() { return OwnerMinDistance; }
-
-	public void InitializeSynapseReal(RealObject objectToLink)
-	{
-		_linkedObject = objectToLink;
-	}
-
-	public CompactLedge GetLedge()
-	{
-		return Edge.GetCompactLedge();
-	}
+	public CompactLedge Ledge => Edge.CompactLedge;
 
 	public override void HullManagerIsReset(float hullTimeShift, float centerHullTimeShift)
 	{
-		MinDistance minDistance = (MinDistance)this.GetOwnerMinDistance();
+		MinDistance minDistance = (MinDistance)this.OwnerMinDistance;
 		minDistance.HullManagerIsReset(hullTimeShift, centerHullTimeShift);
 	}
 
 	public override void HullLimitExceededEvent(float hullIntrusionValue)
 	{
-		MinDistance minDistance = (MinDistance)this.GetOwnerMinDistance();
+		MinDistance minDistance = (MinDistance)this.OwnerMinDistance;
 		minDistance.MinDistanceHullLimitExceededEvent(hullIntrusionValue);
 	}
 
-	public override void HullManagerIsGoingToBeDeletedEvent()
-	{
-		this.GetOwnerMinDistance().Delete();
-	}
+	public override void HullManagerIsGoingToBeDeletedEvent() => this.OwnerMinDistance.Delete();
 }

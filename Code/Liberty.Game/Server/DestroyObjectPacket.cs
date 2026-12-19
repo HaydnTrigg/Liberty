@@ -1,13 +1,13 @@
 namespace Liberty.Game.Server;
 
-public class DestroyObjectPacket
+public class DestroyObjectPacket() : Packet(PacketType.DestroyObject)
 {
-    public DestroyObjectPacket()
-    {
-        Id = ObjectId.None;
-        Type = DestroyType.Vanish;
-    }
-
     public ObjectId Id;
-    public DestroyType Type;
+    public DestroyType Destruction;
+
+    protected override void Transfer()
+    {
+        Transfer(ref Id);
+        TransferEnum(ref Destruction);
+    }
 }

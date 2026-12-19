@@ -13,9 +13,6 @@ public class FleeBehavior : Behavior
 
     public FleeBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        Started = false;
-        FleeingWithLeader = false;
-        DestinationType = FleeDestinationType.None;
         Reason = ShipAi.IContentCallback.FleeReason.Other;
     }
 
@@ -125,7 +122,7 @@ public class FleeBehavior : Behavior
                 }
 
                 default:
-                    GameLog.Error("FleeBehavior.Update has an uninitialized flee type from the callback.");
+                    Log.Error("FleeBehavior.Update has an uninitialized flee type from the callback.");
                     break;
             }
         }
@@ -133,7 +130,7 @@ public class FleeBehavior : Behavior
         if (FleeingWithLeader)
         {
             Formation.Activate();
-            Formation.SetDeltaTime(DeltaTime);
+            Formation.DeltaTime = DeltaTime;
             Formation.Update();
         }
         else
@@ -143,12 +140,12 @@ public class FleeBehavior : Behavior
             {
                 case FleeDestinationType.Object:
                 case FleeDestinationType.Position:
-                    Manager.Goto.SetDeltaTime(DeltaTime);
+                    Manager.Goto.DeltaTime = DeltaTime;
                     result = Manager.Goto.Update();
                     break;
 
                 case FleeDestinationType.Dock:
-                    Manager.Dock.SetDeltaTime(DeltaTime);
+                    Manager.Dock.DeltaTime = DeltaTime;
                     result = Manager.Dock.Update();
                     break;
 
@@ -239,7 +236,7 @@ public class FleeBehavior : Behavior
                 break;
 
             default:
-                GameLog.Error("FleeBehavior.Notify failed because of uninitialized values.");
+                Log.Error("FleeBehavior.Notify failed because of uninitialized values.");
                 break;
         }
     }

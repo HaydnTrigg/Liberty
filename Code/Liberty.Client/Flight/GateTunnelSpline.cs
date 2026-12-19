@@ -2,19 +2,12 @@ namespace Liberty.Client.Flight;
 
 public class GateTunnelSpline : SplineValues
 {
-    public GateTunnelSpline()
-    {
-        MinValue = 0.0f;
-        MaxValue = 1.0f;
-    }
+    public GateTunnelSpline() => MaxValue = 1.0f;
 
     public float MinValue;
     public float MaxValue;
 
-    internal static float DrawValue(float min, float max)
-    {
-        return GameRandom.NextSingle(min, max);
-    }
+    internal static float DrawValue(float min, float max) => GameRandom.NextSingle(min, max);
 
     public void Init(int count, float min, float max, int zeroFirst, int zeroLast)
     {

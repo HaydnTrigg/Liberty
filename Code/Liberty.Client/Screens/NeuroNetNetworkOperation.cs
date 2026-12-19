@@ -11,14 +11,14 @@ public class NeuroNetNetworkOperation : WindowControl, Event.IHandler
         WindowManager.ModalCount++;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         WindowManager.ModalCount--;
         WindowManager.SetFocus(null);
         KeyMap.RemoveHandler(this);
         FrameTiming.Unpause();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -44,9 +44,9 @@ public class NeuroNetNetworkOperation : WindowControl, Event.IHandler
         base.Draw();
     }
 
-    public override bool OnKey(int key, in WindowKey state)
+    public override bool OnKey(VirtualKey key, in WindowKey state)
     {
-        if (!state.Down && key == VirtualKeys.Escape)
+        if (!state.Down && key == VirtualKey.Escape)
         {
             Close();
             return true;
@@ -54,10 +54,7 @@ public class NeuroNetNetworkOperation : WindowControl, Event.IHandler
         return false;
     }
 
-    public override void ShowAt(Vector offset)
-    {
-        GeneralDialogs.ShowDialogAt(this, offset);
-    }
+    public override void ShowAt(Vector offset) => GeneralDialogs.ShowDialogAt(this, offset);
 
     public virtual bool Handle(UserCommand @event)
     {

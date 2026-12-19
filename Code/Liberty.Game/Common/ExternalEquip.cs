@@ -1,3 +1,5 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Game.Common;
 
 public class ExternalEquip : Equip
@@ -8,11 +10,10 @@ public class ExternalEquip : Equip
     }
 
     protected CacheString ParentHardpointName = new();
-    protected int ParentConnector;
+    protected EngineInstance? ParentConnector;
 
     public ExternalEquip(EquipType type, EquippedObject owner, ushort id, Archetype.Equipment archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
-        ParentConnector = -1;
     }
 
     protected override void Destruct()
@@ -52,14 +53,14 @@ public class ExternalEquip : Equip
 
     public virtual bool IsConnected()
     {
-        return GetParentConnector(false) != -1;
+        return GetParentConnector(false) != null;
     }
 
     public virtual bool Connect(string hardpoint)
     {
         ParentHardpointName.Value = StringCache.Allocate(hardpoint, false);
         ParentConnector = GetParentConnector(true);
-        if (ParentConnector == -1)
+        if (ParentConnector == null)
         {
             Disconnect();
             return false;
@@ -69,7 +70,7 @@ public class ExternalEquip : Equip
 
     protected virtual void Disconnect()
     {
-        ParentConnector = -1;
+        ParentConnector = null;
     }
 
     public override void Destroy()
@@ -84,44 +85,43 @@ public class ExternalEquip : Equip
         {
             return;
         }
-        global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = default;
+        HardpointInfo hardpointInfo = default;
         if (!GetHardpointInfo(ref hardpointInfo))
         {
             return;
         }
-        Transform parent = EngineHost.Engine.GetTransform(ParentConnector);
+        Transform parent = ParentConnector?.Transform ?? Transform.Identity;
         position = parent * hardpointInfo.Point;
         orientation = parent.Orientation * hardpointInfo.Orientation;
     }
 
-    public virtual int GetParentConnector(bool find)
+    public virtual EngineInstance? GetParentConnector(bool find)
     {
         if (find)
         {
-            int connector = -1;
-            if (!Hierarchy.FindHardpoint(Owner.GetIndex(), ParentHardpointName.GetString(), ref connector))
+            EngineInstance? connector = null;
+            if (!Hierarchy.FindHardpoint(Owner.Instance, ParentHardpointName.GetString(), ref connector))
             {
-                GameLog.Warning($"ExternalEquip: Object ({Owner.EquippedArchetype().Nickname.GetString()}) missing hardpoint ({ParentHardpointName.GetString()}) for item ({archetype.Nickname.GetString()})");
+                Log.Warning($"ExternalEquip: Object ({Owner.EquippedArchetype().Nickname.GetString()}) missing hardpoint ({ParentHardpointName.GetString()}) for item ({archetype.Nickname.GetString()})");
             }
             return connector;
         }
         return ParentConnector;
     }
 
-    public virtual bool GetHardpointInfo(ref global::Liberty.Engine.Scene.HardpointInfo hardpointInfo)
+    public virtual bool GetHardpointInfo(ref HardpointInfo hardpointInfo)
     {
-        if (GetParentConnector(false) == -1)
+        EngineInstance? parent = GetParentConnector(false);
+        if (parent == null)
         {
             return false;
         }
-        int parent = EngineHost.Engine.GetInstanceArchetype(GetParentConnector(false));
-        global::Liberty.Engine.Scene.HardpointInfo retrieved;
-        bool result = EngineHost.Hardpoint.RetrieveHardpointInfo(parent, global::Liberty.Engine.Scene.PartName.FromName(ParentHardpointName.Value), out retrieved);
+        HardpointInfo retrieved;
+        bool result = parent.Archetype.TryGetHardpoint(PartName.FromName(ParentHardpointName.Value), out retrieved);
         if (result)
         {
             hardpointInfo = retrieved;
         }
-        EngineHost.Engine.ReleaseArchetype(parent);
         return result;
     }
 
@@ -140,18 +140,18 @@ public class ExternalEquip : Equip
         center = default;
         if (IsConnected())
         {
-            center = EngineHost.Engine.GetPosition(GetParentConnector(false));
+            center = GetParentConnector(false)?.Position ?? default;
         }
         return false;
     }
 
-    internal static bool IsUnderCollisionGroup(ExternalEquip equipment, EquippedObject owner, int connector, ushort group)
+    internal static bool IsUnderCollisionGroup(ExternalEquip equipment, EquippedObject owner, EngineInstance? connector, ushort group)
     {
         if (!equipment.IsConnected())
         {
             return false;
         }
-        int instance = owner.SubObjectIdToInstance(group);
-        return instance != -1 && Hierarchy.IsDescendant(instance, connector);
+        EngineInstance? instance = owner.SubObjectIdToInstance(group);
+        return instance != null && Hierarchy.IsDescendant(instance, connector);
     }
 }

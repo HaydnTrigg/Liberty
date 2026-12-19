@@ -1,8 +1,5 @@
 using System;
-using Liberty.Engine.Meshes;
-using Liberty.Files;
-using Liberty.Graphics;
-using Liberty.Rendering.Materials;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Meshes;
 
@@ -10,19 +7,13 @@ public interface IMesh
 {
     int FaceGroupCount { get; }
 
-    GraphicsResult LockFaceGroup(int faceGroup);
+    MeshFaceGroup FaceGroup(int faceGroup);
 
-    void UnlockFaceGroup();
+    int VertexCount { get; }
 
-    void GetFaceGroupPrimitiveType(out PrimitiveType primitiveType);
+    void CopyVertices(Span<byte> destination, VertexFormat vertexFormat, int start, int count);
 
-    void GetFaceGroupMaterial(out IMaterial? material);
+    int IndexCount { get; }
 
-    GraphicsResult LockFaceGroupData(bool angles);
-
-    void LockFaceGroupIndices();
-
-    void GetFaceGroupData<T>(MeshElement element, out ReadOnlySpan<T> data, out uint count) where T : unmanaged;
-
-    void GetFaceGroupIndices(MeshElement element, out ReadOnlySpan<ushort> indices, out uint count);
+    void CopyIndices(Span<ushort> destination);
 }

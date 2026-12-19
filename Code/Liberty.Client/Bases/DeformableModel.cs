@@ -1,34 +1,33 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Files;
+using Liberty.Rendering.Characters;
 
 namespace Liberty.Client.Bases;
 
 public class DeformableModel
 {
-    public global::Liberty.Rendering.Characters.DeformableObject? Deformable;
-    public int[] Lods = new int[PartCount];
-    public float[][] Distances = Arrays.Jagged<float>(PartCount, LodCount);
-    public DetailSwitchTable?[] Tables = new DetailSwitchTable?[PartCount];
+    public DeformableObject? Deformable;
+    public readonly int[] Lods = new int[PartCount];
+    public readonly float[][] Distances = Arrays.Jagged<float>(PartCount, LodCount);
+    public readonly DetailSwitchTable?[] Tables = new DetailSwitchTable?[PartCount];
 
     public void CopyFrom(DeformableModel other)
     {
         Deformable = other.Deformable;
-        global::System.Array.Copy(other.Lods, Lods, Lods.Length);
+        Array.Copy(other.Lods, Lods, Lods.Length);
         for (int partIndex = 0; partIndex < Distances.Length; partIndex++)
         {
-            global::System.Array.Copy(other.Distances[partIndex], Distances[partIndex], Distances[partIndex].Length);
+            Array.Copy(other.Distances[partIndex], Distances[partIndex], Distances[partIndex].Length);
         }
-        global::System.Array.Copy(other.Tables, Tables, Tables.Length);
+        Array.Copy(other.Tables, Tables, Tables.Length);
     }
 
     public const int PartCount = 4;
 
     public const int LodCount = 16;
 
-    public static void ReleaseShared()
-    {
-        DeformableModel.Shared().Release();
-    }
+    public static void ReleaseShared() => DeformableModel.Shared().Release();
 
     internal static DeformableModel? s_shared;
 
@@ -48,8 +47,8 @@ public class DeformableModel
             dynamicLods = 3;
         }
 
-        global::Liberty.Rendering.Characters.DeformPartDescription[] partDescriptions = Arrays.New<global::Liberty.Rendering.Characters.DeformPartDescription>(PartCount);
-        foreach (global::Liberty.Rendering.Characters.DeformPartDescription partDescription in partDescriptions)
+        DeformPartDescription[] partDescriptions = Arrays.New<DeformPartDescription>(PartCount);
+        foreach (DeformPartDescription partDescription in partDescriptions)
         {
             partDescription.MeshCount = 0;
             partDescription.Meshes = [];
@@ -59,12 +58,12 @@ public class DeformableModel
             partDescription.DynamicLodCount = uint.MaxValue;
         }
 
-        global::Liberty.Rendering.Characters.DeformPartMeshDescription[][] meshes = Arrays.Jagged<global::Liberty.Rendering.Characters.DeformPartMeshDescription>(PartCount, LodCount);
+        DeformPartMeshDescription[][] meshes = Arrays.Jagged<DeformPartMeshDescription>(PartCount, LodCount);
         for (int partIndex = 0; partIndex < PartCount; partIndex++)
         {
             for (int lodIndex = 0; lodIndex < LodCount; lodIndex++)
             {
-                meshes[partIndex][lodIndex] = new global::Liberty.Rendering.Characters.DeformPartMeshDescription();
+                meshes[partIndex][lodIndex] = new DeformPartMeshDescription();
             }
         }
         string?[] files = new string?[PartCount];
@@ -77,13 +76,12 @@ public class DeformableModel
                 continue;
             }
 
-            files[count] = GamePaths.GetFullFileName(part.GetMesh());
-            foreach (global::Liberty.Rendering.Characters.DeformPartMeshDescription mesh in meshes[count])
+            files[count] = DataFolder.FullPath(part.GetMesh());
+            foreach (DeformPartMeshDescription mesh in meshes[count])
             {
-                mesh.MeshParent = null;
                 mesh.MeshName = null;
             }
-            global::Liberty.Rendering.Characters.DeformPartDescription partDescription = partDescriptions[count];
+            DeformPartDescription partDescription = partDescriptions[count];
             partDescription.MeshCount = LodCount;
             partDescription.Meshes = meshes[count];
             partDescription.FileName = files[count];
@@ -92,7 +90,7 @@ public class DeformableModel
             count++;
         }
 
-        global::Liberty.Rendering.Characters.DeformDescription deformDescription = new global::Liberty.Rendering.Characters.DeformDescription();
+        DeformDescription deformDescription = new DeformDescription();
         deformDescription.Parts = partDescriptions;
         deformDescription.PartCount = count;
         LoadingProgress.Refresh();

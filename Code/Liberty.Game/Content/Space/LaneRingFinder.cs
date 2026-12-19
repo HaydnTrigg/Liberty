@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
@@ -190,7 +191,7 @@ public static class LaneRingFinder
             float idle = system.GetLaneIdleTime(direction, entry);
             float gap = 0.0f;
 
-            if ((!system.GetNearestLaneShip(direction, entry, start, ref gap) || global::System.Math.Abs((double)gap) > LaneShipGap) &&
+            if ((!system.GetNearestLaneShip(direction, entry, start, ref gap) || Math.Abs((double)gap) > LaneShipGap) &&
                 (!nearEnd || idle >= LaneIdleTime || idle < 0.0f))
             {
                 orientation = entryOrientation;

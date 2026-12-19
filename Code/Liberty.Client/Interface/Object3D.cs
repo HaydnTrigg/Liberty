@@ -1,29 +1,32 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Files;
+using Liberty.Files.Utf;
+using Liberty.Graphics;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Interface;
 
 public class Object3D : ObjectHandle
 {
-    public Object3D()
-    {
-        AnimationScripts = null;
-    }
+    public Object3D() => AnimationScripts = null;
 
-    public int GetInstance()
-    {
-        return Instance;
-    }
-
-    public void CreateColored(int archetype)
+    public void CreateColored(EngineArchetype? archetype)
     {
         if (!Create(archetype))
         {
             return;
         }
-        foreach (int part in CompoundInstances.SelfAndParts(Instance))
+        if (Instance is not EngineInstance root)
         {
-            EngineHost.Engine.SetUserObject(part, Color);
+            return;
+        }
+        foreach (EngineInstance part in CompoundInstances.SelfAndParts(root))
+        {
+            part.ColorSource = Color;
         }
     }
 
@@ -37,48 +40,37 @@ public class Object3D : ObjectHandle
 
     public Liberty.Engine.Scene.Animation.ScriptSet? AnimationScripts;
 
-    public ObjectColor Color = new();
+    public readonly ObjectColor Color = new();
 
     public bool Load(string? file, string? materials, bool cache)
     {
-        int archetype = EngineHost.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.FromName(file));
-        if (archetype != -1)
+        if (EngineHost.Engine.FindArchetype(PartName.FromName(file)) is { } existing)
         {
-            CreateColored(archetype);
-            EngineHost.Engine.ReleaseArchetype(archetype);
+            CreateColored(existing.Archetype);
+            existing.Dispose();
             return IsValid();
         }
 
-        global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
-        try
+        using UtfArchive? archive = DataFolder.OpenArchive(file);
+        if (archive != null)
         {
-            var openDescription = new global::Liberty.Files.FileSystems.OpenDescription(file);
-            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(openDescription, out fileSystem) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            LoadMaterials(file, materials);
+            if (Archetype.Load(file, archive.Root, out ArchetypeLease? loaded, ref AnimationScripts))
             {
-                LoadMaterials(file, materials);
-                int loaded = -1;
-                if (Archetype.Load(Require(fileSystem), ref loaded, ref AnimationScripts))
+                if (cache)
                 {
-                    archetype = loaded;
-                    if (cache)
-                    {
-                        ModelCache.Instance.Add(archetype);
-                        CreateColored(archetype);
-                    }
-                    else
-                    {
-                        CreateColored(archetype);
-                        EngineHost.Engine.ReleaseArchetype(archetype);
-                    }
+                    ModelCache.Instance.Add(loaded);
+                    CreateColored(loaded?.Archetype);
+                }
+                else
+                {
+                    CreateColored(loaded?.Archetype);
+                    loaded?.Dispose();
                 }
             }
+        }
 
-            return IsValid();
-        }
-        finally
-        {
-            fileSystem?.Release();
-        }
+        return IsValid();
     }
 
     public new void Release()
@@ -88,30 +80,30 @@ public class Object3D : ObjectHandle
             base.Unload();
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Release();
-        base.Destruct();
+        base.Delete();
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, bool zTest, float scale)
+    public void Draw(IRenderCamera camera, bool zTest, float scale)
     {
         if (zTest)
         {
-            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
-            RenderHost.Pipeline.SetZWriteEnable(false);
+            RenderHost.Pipeline.States.ZFunction = CompareFunction.LessEqual;
+            RenderHost.Pipeline.States.ZWriteEnable = false;
         }
         else
         {
-            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
-            RenderHost.Pipeline.SetZWriteEnable(true);
+            RenderHost.Pipeline.States.ZFunction = CompareFunction.Always;
+            RenderHost.Pipeline.States.ZWriteEnable = true;
         }
 
         if (scale != 1.0f)
         {
             Transform modifier = Transform.Identity;
             modifier.Orientation.Scale(scale);
-            RenderHost.Renderer.RenderInstance(camera, Instance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { LocalScale = true }, modifier,
+            RenderHost.Renderer.RenderInstance(camera, Instance, 1.0f, new RenderOptions { LocalScale = true }, modifier,
                 null);
         }
         else
@@ -120,14 +112,12 @@ public class Object3D : ObjectHandle
         }
     }
 
-    public bool GetBoundingBox(global::System.Span<float> box)
+    public bool GetBoundingBox(Span<float> box)
     {
-        if (Instance == -1)
+        if (Instance == null)
             return false;
 
-        int archetype = EngineHost.Engine.GetInstanceArchetype(Instance);
-        RenderHost.Renderer.GetBoundingBox(archetype, 1.0f, box);
-        EngineHost.Engine.ReleaseArchetype(archetype);
+        RenderHost.Renderer.GetBoundingBox(Instance.Archetype, 1.0f, box);
         return true;
     }
 }

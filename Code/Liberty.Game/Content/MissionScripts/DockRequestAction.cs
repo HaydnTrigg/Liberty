@@ -9,7 +9,6 @@ public class DockRequestAction : TriggerAction
 
     public DockRequestAction(MissionBase mission) : base(mission)
     {
-        Target = ObjectId.None;
     }
 
     public override void Read(IniFileReader ini)

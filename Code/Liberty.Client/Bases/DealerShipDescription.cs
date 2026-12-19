@@ -9,11 +9,5 @@ public class DealerShipDescription
     public float FloorHeight;
     public required EquipmentItemList Equipment;
 
-    public DealerShipDescription()
-    {
-        Position = new Vector(0.0f, 0.0f, 0.0f);
-        Orientation = Matrix3.Identity;
-        CastsShadow = false;
-        FloorHeight = 0.0f;
-    }
+    public DealerShipDescription() => Orientation = Matrix3.Identity;
 }

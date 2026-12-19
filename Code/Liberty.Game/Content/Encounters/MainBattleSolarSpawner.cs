@@ -46,7 +46,7 @@ public class MainBattleSolarSpawner : EncounterSpawner
             float distance = (otherPlayer.RequiredShip.GetPosition() - position).MagnitudeSquared();
             if (inRange ? distance <= BattleEncounter.CommRangeSquared : distance > BattleEncounter.CommRangeSquared)
             {
-                rule.Clients.Add(otherPlayer.GetClient());
+                rule.Clients.Add(otherPlayer.Client);
             }
         }
         return true;

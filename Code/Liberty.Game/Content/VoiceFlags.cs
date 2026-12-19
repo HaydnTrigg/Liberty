@@ -1,6 +1,8 @@
+using System;
+
 namespace Liberty.Game.Content;
 
-[global::System.Flags]
+[Flags]
 public enum VoiceFlags : uint
 {
     None = 0,

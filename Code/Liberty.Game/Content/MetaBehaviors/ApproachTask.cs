@@ -8,7 +8,6 @@ public class ApproachTask : BehaviorTask
 {
     public ApproachTask(NpcShip? owner, in Vector position, float radius) : base(owner)
     {
-        State = ApproachState.Start;
         this.Position = position;
         this.Radius = radius;
     }

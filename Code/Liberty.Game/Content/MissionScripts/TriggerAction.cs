@@ -73,13 +73,13 @@ public abstract class TriggerAction
             case RelativePlacement.Point:
             {
                 Vector direction = position - offset.Translation;
-                float inverseLength = (float)(1.0 / global::System.Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y +
+                float inverseLength = (float)(1.0 / Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y +
                     direction.Z * direction.Z));
                 direction.X *= inverseLength;
                 direction.Y *= inverseLength;
                 direction.Z *= inverseLength;
                 result.Translation = position -
-                    direction * (float)global::System.Math.Sqrt(PlaceDistance * PlaceDistance / direction.MagnitudeSquared());
+                    direction * (float)Math.Sqrt(PlaceDistance * PlaceDistance / direction.MagnitudeSquared());
                 break;
             }
 

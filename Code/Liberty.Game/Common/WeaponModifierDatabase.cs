@@ -9,7 +9,7 @@ public static class WeaponModifierDatabase
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(fileName))
         {
-            GameLog.Error($"Failed to open WeaponMod file {fileName}.");
+            Log.Error($"Failed to open WeaponMod file {fileName}.");
             return;
         }
 

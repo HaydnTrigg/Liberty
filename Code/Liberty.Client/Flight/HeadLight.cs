@@ -5,10 +5,7 @@ namespace Liberty.Client.Flight;
 
 public class HeadLight : GameLight
 {
-    public HeadLight(FlashLight owner)
-    {
-        this.Owner = owner;
-    }
+    public HeadLight(FlashLight owner) => this.Owner = owner;
 
     public FlashLight Owner;
 

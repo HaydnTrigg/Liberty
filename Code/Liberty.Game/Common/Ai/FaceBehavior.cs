@@ -39,7 +39,6 @@ public class FaceBehavior : Behavior
 
     public FaceBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        FaceType = FaceType.None;
         Target.Set(null);
         EngineKillFacing = false;
         EngineKillTimer = 0.0f;
@@ -114,18 +113,6 @@ public class FaceBehavior : Behavior
             }
         }
         return status;
-    }
-
-    public override EvaluateResult EvaluateForPlayer()
-    {
-        if (PlayerTrailAvailable)
-        {
-            SpaceObject? target = null;
-            Owner.GetTarget(ref target);
-            Pilot.Targets.SetTarget(target, SubObjectIds.None);
-            return EvaluateResult.Allowed;
-        }
-        return EvaluateResult.Refused;
     }
 
     public override BehaviorStatus Update()

@@ -34,8 +34,8 @@ public class CharacterPlacementInfo
 
     public void Destroy()
     {
-        HeapStrings.Free(ref Name);
-        HeapStrings.Free(ref StartScript);
+        Name = null;
+        StartScript = null;
         Clear();
     }
 

@@ -6,7 +6,6 @@ public class CargoPodEquip : AttachedEquip
 
     public CargoPodEquip(EquippedObject owner, ushort id, Archetype.CargoPod archetype, bool temporary) : base(EquipType.CargoPod, owner, id, archetype, temporary)
     {
-        Cargo = null;
         base.Activate(true);
     }
 

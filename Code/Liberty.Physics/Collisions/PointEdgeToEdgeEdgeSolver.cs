@@ -23,8 +23,7 @@ internal sealed class PointEdgeToEdgeEdgeSolver : Solver3D
 		secondWorldFromObject.TransformPoint(in solver.EdgeStartObject, ref edgeStartWorld);
 		secondWorldFromObject.TransformVector(in solver.EdgeDirectionObject, ref edgeDirectionWorld);
 
-		FloatPoint edgeStartToPoint = default;
-		edgeStartToPoint.Subtract(in pointWorld, in edgeStartWorld);
+		FloatPoint edgeStartToPoint = pointWorld - edgeStartWorld;
 
 		FloatPoint perpendicular = default;
 		perpendicular.CalculateCrossProduct(in edgeDirectionWorld, in edgeStartToPoint);

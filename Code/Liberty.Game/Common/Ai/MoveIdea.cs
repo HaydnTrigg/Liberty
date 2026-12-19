@@ -17,7 +17,6 @@ public class MoveIdea : BaseIdea
     public bool EngineKillOnTurn;
     public float MaxSpeed;
     public float MaxTurnSpeed;
-    public readonly StopIdea Stopper;
 
     protected virtual void Destruct()
     {
@@ -41,7 +40,6 @@ public class MoveIdea : BaseIdea
         Approach = new Vector(0.0f, 0.0f, 0.0f);
         MaxTurnSpeed = owner.GetAngularSpeedXY(0.0f, 1.0f);
         MaxSpeed = owner.GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Normal);
-        Stopper = new(owner, pilot, manager);
     }
 
     private SpaceObject RequiredTarget => Target.Get() ?? throw new InvalidOperationException("The move has no target.");
@@ -129,16 +127,10 @@ public class MoveIdea : BaseIdea
             case MoveEngine.Main:
                 if (close && Pilot.OwnShip.GetSpeed() > 0.1f)
                 {
-                    switch (ArrivalStyle)
+                    if (ArrivalStyle == ArrivalStyle.Brake)
                     {
-                        case ArrivalStyle.Brake:
-                            Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Engine);
-                            Pilot.Thrust.SetEngine(true);
-                            break;
-
-                        case ArrivalStyle.Coast:
-                            Stopper.Update(deltaTime);
-                            break;
+                        Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Engine);
+                        Pilot.Thrust.SetEngine(true);
                     }
                 }
                 else if (TurnHelper.GetAngle(Owner, destination) < ThrustAngle)
@@ -186,15 +178,9 @@ public class MoveIdea : BaseIdea
                 if (close && Pilot.OwnShip.GetSpeed() > 0.1)
                 {
                     Pilot.Thrust.EngageCruise(false);
-                    switch (ArrivalStyle)
+                    if (ArrivalStyle == ArrivalStyle.Brake)
                     {
-                        case ArrivalStyle.Brake:
-                            Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Cruise);
-                            break;
-
-                        case ArrivalStyle.Coast:
-                            Stopper.Update(deltaTime);
-                            break;
+                        Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Cruise);
                     }
                 }
                 else if (TurnHelper.GetAngle(Owner, destination) < ThrustAngle)
@@ -294,19 +280,9 @@ public class MoveIdea : BaseIdea
         Throttle = TurnHelper.GetProjectedThrottle(Owner, speed, thrustType);
     }
 
-    public void SetEngineKillOnTurn(bool killOnTurn)
-    {
-        EngineKillOnTurn = killOnTurn;
-    }
-
     public void SetApproach(in Vector offset)
     {
         Approach = offset;
-    }
-
-    public void SetArriveDistance(float distance)
-    {
-        ArriveDistance = distance;
     }
 
     public void SetThrustAngle(float angle)
@@ -317,11 +293,6 @@ public class MoveIdea : BaseIdea
     public void SetThrottle(float throttle)
     {
         Throttle = throttle;
-    }
-
-    public void SetArrivalStyle(ArrivalStyle arrivalStyle)
-    {
-        ArrivalStyle = arrivalStyle;
     }
 
     internal const float CruiseStopTime = 3.0f;

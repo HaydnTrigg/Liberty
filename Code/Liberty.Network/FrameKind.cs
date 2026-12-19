@@ -2,9 +2,7 @@ namespace Liberty.Network;
 
 internal enum FrameKind : byte
 {
-    None,
-
-    Hello,
+    Hello = 1,
 
     Welcome,
 

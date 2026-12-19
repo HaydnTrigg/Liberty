@@ -1,23 +1,21 @@
 using System;
-using Liberty.Game.Server;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Game.Server;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Screens;
 
 public class NeuroNetExit : WindowControl, Event.IHandler
 {
-    public NeuroNetExit()
-    {
-        _mouseShown = false;
-    }
+    public NeuroNetExit() => _mouseShown = false;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         KeyMap.RemoveHandler(this);
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override void Update()
@@ -46,13 +44,10 @@ public class NeuroNetExit : WindowControl, Event.IHandler
     private void Quit()
     {
         Close();
-        global::Liberty.Platform.Interop.User32.DestroyWindow(ClientMain.MainWindow);
+        User32.DestroyWindow(ClientMain.MainWindow);
     }
 
     private bool _mouseShown;
-
-
-
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The exit window has no controls."); set; }
 
@@ -63,11 +58,7 @@ public class NeuroNetExit : WindowControl, Event.IHandler
             NeuroNet.CloseWindow();
         }
         NavBar.ResumePendingEntry(true);
-        NeuroNetPause? pause = (NeuroNetPause?)WindowManager.Find("NN_Pause");
-        if (pause != null)
-        {
-            pause.Close();
-        }
+        ((NeuroNetPause?)WindowManager.Find("NN_Pause"))?.Close();
         Mouse.SetCursor("arrow", false);
 
         Controls = new ControlSet(this);
@@ -88,9 +79,9 @@ public class NeuroNetExit : WindowControl, Event.IHandler
 
     public override void Draw()
     {
-        if (!Mouse.IsEnabled())
+        if (!Mouse.IsEnabled)
         {
-            Mouse.SetEnabled(true);
+            Mouse.IsEnabled = true;
         }
         NeuroNet.FlushControls();
         base.Draw();
@@ -151,8 +142,7 @@ public class NeuroNetExit : WindowControl, Event.IHandler
             return;
         }
 
-        NeuroNetExit? window = (NeuroNetExit?)WindowManager.CreateWindow("NN_Exit", "NN_Exit", null, null);
-        if (window != null)
+        if ((NeuroNetExit?)WindowManager.CreateWindow("NN_Exit", "NN_Exit", null, null) is { } window)
         {
             Vector position = new Vector(0.0f, 0.0f, 0.0f);
             window.ShowAt(position);
@@ -161,7 +151,6 @@ public class NeuroNetExit : WindowControl, Event.IHandler
     }
 
     internal const StringId IdsExitQuestion = (StringId)0x726;
-
 
     internal const int YesButton = 0;
     internal const int NoButton = 1;

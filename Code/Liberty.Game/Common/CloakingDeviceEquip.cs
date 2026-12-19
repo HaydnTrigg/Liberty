@@ -8,8 +8,6 @@ public class CloakingDeviceEquip : AttachedEquip
 
     public CloakingDeviceEquip(EquippedObject owner, ushort id, Archetype.CloakingDevice archetype, bool temporary) : base(EquipType.CloakingDevice, owner, id, archetype, temporary)
     {
-        Cloaking = false;
-        Cloaked = false;
         ActivateOwn(true);
         Timer = CloakingDeviceArchetype().CloakoutTime;
     }

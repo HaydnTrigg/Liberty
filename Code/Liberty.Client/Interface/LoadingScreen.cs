@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Interface;
@@ -27,10 +28,7 @@ public static class LoadingScreen
             s_loadingScreen.Image = null;
         }
         s_loadingScreen.Image = Intro.CreateImage();
-        if (s_loadingScreen.Image != null)
-        {
-            s_loadingScreen.Image.Load(file);
-        }
+        s_loadingScreen.Image?.Load(file);
     }
 
     public static void ReleaseImage()
@@ -42,25 +40,13 @@ public static class LoadingScreen
         }
     }
 
-    public static void SetClear(bool clear)
-    {
-        s_loadingScreen.Clear = clear;
-    }
+    public static void SetClear(bool clear) => s_loadingScreen.Clear = clear;
 
-    public static void Show()
-    {
-        s_loadingScreen.Show();
-    }
+    public static void Show() => s_loadingScreen.Show();
 
-    public static void CreateBar()
-    {
-        s_loadingScreen.CreateBar();
-    }
+    public static void CreateBar() => s_loadingScreen.CreateBar();
 
-    public static void Register()
-    {
-        LoadingProgress.Register(s_loadingScreen);
-    }
+    public static void Register() => LoadingProgress.Register(s_loadingScreen);
 
     internal const StringId IdsLoading = (StringId)124;
 
@@ -68,15 +54,12 @@ public static class LoadingScreen
 
     internal const float MinFrameTime = 0.05f;
 
-    internal static bool s_showProgress = false;
+    internal static bool s_showProgress;
 
     public class ProgressBar : WindowControl
     {
         public ProgressBar()
         {
-            DeltaTime = 0.0f;
-            Text = null;
-            Model = null;
             s_showProgress = false;
             Active = false;
         }
@@ -85,10 +68,7 @@ public static class LoadingScreen
         {
         }
 
-        public void Advance(float delta)
-        {
-            DeltaTime = delta < 0.0f ? 0.0f : delta < 1.0f ? delta : 1.0f;
-        }
+        public void Advance(float delta) => DeltaTime = delta < 0.0f ? 0.0f : delta < 1.0f ? delta : 1.0f;
 
         public void DrawBar()
         {
@@ -121,7 +101,7 @@ public static class LoadingScreen
                 new Vector(0.0f, 0.0f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
             SetOffset(new Vector(0.0f, 0.0f, -1.0f));
             string buffer = Label;
-            ResourceStrings.Load(IdsLoading, ref buffer, 32);
+            buffer = ResourceStrings.Load(IdsLoading, 32);
             Label = buffer;
             if (Text != null)
             {
@@ -162,13 +142,13 @@ public static class LoadingScreen
 
         internal ProgressBar? _bar;
 
-        public long Start = 0;
+        public long Start;
 
-        public long Last = 0;
+        public long Last;
 
         public bool Clear = true;
 
-        public bool Destroyed = false;
+        public bool Destroyed;
 
         public void CreateBar()
         {
@@ -196,7 +176,7 @@ public static class LoadingScreen
                 else
                 {
                     float delta = (float)Timing.Seconds(now - Last);
-                    if (global::System.MathF.Abs(delta) > MinFrameTime)
+                    if (MathF.Abs(delta) > MinFrameTime)
                     {
                         Update(delta);
                     }
@@ -252,5 +232,5 @@ public static class LoadingScreen
         }
     }
 
-    internal static Screen s_loadingScreen = new();
+    internal static readonly Screen s_loadingScreen = new();
 }

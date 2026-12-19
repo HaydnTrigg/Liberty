@@ -379,7 +379,7 @@ public abstract class NpcDirective
         {
             return ObjectId.None;
         }
-        return system.FindObjectId(name, npc.GetController());
+        return system.FindObjectId(name, npc.Controller);
     }
 
     public static bool IsNamedObjectMissing(NpcDirectives npc, string name, ref ObjectId objectId)

@@ -17,18 +17,12 @@ public static class EffectTypes
         return type;
     }
 
-    public static EffectTypeInfo? Get(EffectType type)
-    {
-        return s_types[(int)type];
-    }
+    public static EffectTypeInfo? Get(EffectType type) => s_types[(int)type];
 
     public static EffectTypeInfo Require(EffectType type) =>
         Get(type) ?? throw new InvalidOperationException("The effect type has no settings.");
 
-    public static bool IsEnabled(EffectType type)
-    {
-        return Require(type).Priority >= EffectSystem.GetMinimumPriority();
-    }
+    public static bool IsEnabled(EffectType type) => Require(type).Priority >= EffectSystem.MinimumPriority;
 
     public static void Read(IniFileReader ini)
     {
@@ -40,7 +34,7 @@ public static class EffectTypes
                 EffectType type = FromName(ini.GetValueString());
                 if (type == EffectType.Unknown)
                 {
-                    GameLog.Warning("EffectTypes: unknown type");
+                    Log.Warning("EffectTypes: unknown type");
                 }
                 else
                 {
@@ -73,7 +67,7 @@ public static class EffectTypes
                     float radius = ini.GetValueFloat(0);
                     if (radius < 0.0f)
                     {
-                        GameLog.Error($"effect type ({effectType.Nickname}) has negative radius");
+                        Log.Error($"effect type ({effectType.Nickname}) has negative radius");
                         radius = 1.0f;
                     }
                     effectType.Radius = radius;
@@ -99,12 +93,12 @@ public static class EffectTypes
                     effectType.DrawDistanceRange[1] = ini.GetValueFloat(1);
                     if (effectType.DrawDistanceRange[1] < effectType.DrawDistanceRange[0])
                     {
-                        GameLog.Warning("pbubble ranges backwards");
+                        Log.Warning("pbubble ranges backwards");
                     }
                 }
                 else
                 {
-                    GameLog.Error($"EffectType ({effectType.Nickname}) has unknown parameter ({ini.GetName()})");
+                    Log.Error($"EffectType ({effectType.Nickname}) has unknown parameter ({ini.GetName()})");
                 }
             }
         }
@@ -132,7 +126,7 @@ public static class EffectTypes
         census.Integer("count", (int)EffectType.Unknown);
     }
 
-    internal static EffectTypeInfo[] s_types = new EffectTypeInfo[]
+    internal static readonly EffectTypeInfo[] s_types = new EffectTypeInfo[]
     {
         new() { Nickname = "EFT_NONE", Priority = 0.0f, GenericPriority = 0.0f, LodType = EffectLodType.None, Radius = 10.0f, ExistOffscreen = false, UpdateOffscreen = false, RunTime = 15.0f, DrawDistanceRange = new float[] { 100.0f, 500.0f } },
         new() { Nickname = "EFT_EXPLOSION_SMALL", Priority = 1.0f, GenericPriority = 0.5f, LodType = EffectLodType.Small, Radius = 10.0f, ExistOffscreen = false, UpdateOffscreen = false, RunTime = 15.0f, DrawDistanceRange = new float[] { 100.0f, 500.0f } },
@@ -183,5 +177,5 @@ public static class EffectTypes
         new() { Nickname = "EFT_FLASHLIGHT", Priority = 1.0f, GenericPriority = 1.0f, LodType = EffectLodType.None, Radius = -1.0f, ExistOffscreen = true, UpdateOffscreen = false, RunTime = -1.0f, DrawDistanceRange = new float[] { 100.0f, 500.0f } },
         new() { Nickname = "EFT_NUMTYPES", Priority = 0.0f, GenericPriority = 0.0f, LodType = EffectLodType.None, Radius = 10.0f, ExistOffscreen = false, UpdateOffscreen = false, RunTime = 15.0f, DrawDistanceRange = new float[] { 100.0f, 500.0f } },
     };
-    internal static string?[] s_lodTypeNames = new string?[] { "EFT_LOD_NONE", "EFT_LOD_TRAIL", "EFT_LOD_WEAPON", "EFT_LOD_SMALL", "EFT_LOD_MEDIUM", "EFT_LOD_LARGE", "EFT_LOD_SMALL_DISTANT", "EFT_LOD_NUM_TYPES" };
+    internal static readonly string?[] s_lodTypeNames = new string?[] { "EFT_LOD_NONE", "EFT_LOD_TRAIL", "EFT_LOD_WEAPON", "EFT_LOD_SMALL", "EFT_LOD_MEDIUM", "EFT_LOD_LARGE", "EFT_LOD_SMALL_DISTANT", "EFT_LOD_NUM_TYPES" };
 }

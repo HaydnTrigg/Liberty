@@ -2,6 +2,7 @@ using System;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.SurfaceManagers;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Collisions;
 
@@ -9,7 +10,7 @@ internal class SphereSolver
 {
 	public SphereSolver() {; }
 
-	public ObjectList128 IntrudingObjects = new ObjectList128();
+	public List<RealObject> IntrudingObjects = new(128);
 
 	public FloatPoint Center;
 
@@ -39,8 +40,7 @@ internal class SphereSolver
 		in FloatPoint secondCenter,
 		float secondRadius)
 	{
-		FloatPoint centerOffset = default;
-		centerOffset.Subtract(in firstCenter, in secondCenter);
+		FloatPoint centerOffset = firstCenter - secondCenter;
 
 		float squaredCenterDistance = centerOffset.SquaredLength();
 
@@ -61,8 +61,8 @@ internal class SphereSolver
 		{
 			if (currentDepth < maxDepth && !node.IsTerminal())
 			{
-				SphereAgainstLedgeTreeNode(node.LeftSon(), ref queryCenter, queryRadius, currentDepth + 1, maxDepth);
-				SphereAgainstLedgeTreeNode(node.RightSon(), ref queryCenter, queryRadius, currentDepth + 1, maxDepth);
+				SphereAgainstLedgeTreeNode(node.LeftSon, ref queryCenter, queryRadius, currentDepth + 1, maxDepth);
+				SphereAgainstLedgeTreeNode(node.RightSon, ref queryCenter, queryRadius, currentDepth + 1, maxDepth);
 			}
 			else
 			{
@@ -77,30 +77,30 @@ internal class SphereSolver
 	{
 		s_foundValidSphereNode = false;
 
-		if (realObject.GetObjectType() == ObjectType.Polygon)
+		if (realObject.Type == ObjectType.Polygon)
 		{
-			CompactSurface surface = ((PolygonSurfaceManager)realObject.GetSurfaceManager()).GetCompactSurface();
-			CompactLedgeTreeNode rootNode = surface.GetCompactLedgeTreeRoot();
+			CompactSurface surface = ((PolygonSurfaceManager)realObject.SurfaceManager).Surface;
+			CompactLedgeTreeNode rootNode = surface.LedgeTreeRoot;
 
 			SphereAgainstLedgeTreeNode(rootNode, ref queryCenter, queryRadius, 0, maxDepth);
 
 			return s_foundValidSphereNode;
 		}
-		else if (realObject.GetObjectType() == ObjectType.Ball)
+		else if (realObject.Type == ObjectType.Ball)
 		{
-			return SphereOverlapsSphere(ref queryCenter, queryRadius, in realObject.GetCore().GetPositionPsi(), realObject.GetCore().UpperLimitRadius);
+			return SphereOverlapsSphere(ref queryCenter, queryRadius, in realObject.PhysicalCore.WorldFromCoreLastPsi.Translation, realObject.PhysicalCore.UpperLimitRadius);
 		}
 
 		return false;
 	}
 
-	public void CheckSphereAgainstEnvironment(in SphereSolverTemplate sphereTemplate, PhysicsEnvironment environment)
+	public void CheckSphereAgainstEnvironment(in FloatPoint center, float radius, int maxTraversalDepth, PhysicsEnvironment environment)
 	{
-		Center.Set(in sphereTemplate.Center);
-		Radius = sphereTemplate.Radius;
-		MaxTraversalDepth = sphereTemplate.MaxTraversalDepth;
+		Center.Set(in center);
+		Radius = radius;
+		MaxTraversalDepth = maxTraversalDepth;
 
-		OctreeManager treeManager = environment.GetOctreeManager();
+		OctreeManager treeManager = environment.OctreeManager;
 
 		FloatPoint sphereHalfExtents = default, sphereBoxCenter = default;
 
@@ -120,38 +120,34 @@ internal class SphereSolver
 		nodeHalfExtents.Set(nodeSize / 2.0f, nodeSize / 2.0f, nodeSize / 2.0f);
 		nodeCenter.Set(nodeCorner.Coordinates[0] + (nodeSize / 2.0f), nodeCorner.Coordinates[1] + (nodeSize / 2.0f), nodeCorner.Coordinates[2] + (nodeSize / 2.0f));
 
+		if (AabbOverlapsAabb(ref nodeHalfExtents, ref nodeCenter, ref queryHalfExtents, ref queryBoxCenter))
 		{
-			if (AabbOverlapsAabb(ref nodeHalfExtents, ref nodeCenter, ref queryHalfExtents, ref queryBoxCenter))
+			for (int elementIndex = 0; elementIndex < node.Elements.Count; elementIndex++)
 			{
-				for (int elementIndex = 0; elementIndex < node.Elements.Count(); elementIndex++)
+				RealObject queryObject = node.Elements[elementIndex].RealObject;
+
+				ref readonly FloatPoint objectCenter = ref queryObject.PhysicalCore.WorldFromCoreLastPsi.Translation;
+				float objectRadius = queryObject.PhysicalCore.UpperLimitRadius;
+
+				if (SphereOverlapsSphere(ref Center, Radius, in objectCenter, objectRadius))
 				{
-					RealObject queryObject = node.Elements.ElementAt(elementIndex).RealObject;
+					FloatPoint queryCenterObjectSpace = default;
 
-					ref readonly FloatPoint objectCenter = ref queryObject.GetCore().GetPositionPsi();
-					float objectRadius = queryObject.GetCore().UpperLimitRadius;
+					ObjectCache objectCache = queryObject.GetCacheObject();
+					objectCache.TransformPositionToObjectCoords(in Center, ref queryCenterObjectSpace);
 
-					if (SphereOverlapsSphere(ref Center, Radius, in objectCenter, objectRadius))
+					if (SphereAgainstObject(queryObject, ref queryCenterObjectSpace, Radius, MaxTraversalDepth))
 					{
-						FloatPoint queryCenterObjectSpace = default;
-
-						ObjectCache objectCache = queryObject.GetCacheObject();
-						objectCache.TransformPositionToObjectCoords(in Center, ref queryCenterObjectSpace);
-
-						if (SphereAgainstObject(queryObject, ref queryCenterObjectSpace, Radius, MaxTraversalDepth))
-						{
-							IntrudingObjects.Add(queryObject);
-						}
-
-						objectCache.RemoveReference();
+						IntrudingObjects.Add(queryObject);
 					}
-				}
 
-				{
-					for (int childIndex = 0; childIndex < node.Children.Count(); childIndex++)
-					{
-						RecursivelyCollectIntrudingObjects(treeManager, node.Children.ElementAt(childIndex), ref queryHalfExtents, ref queryBoxCenter);
-					}
+					objectCache.RemoveReference();
 				}
+			}
+
+			for (int childIndex = 0; childIndex < node.Children.Count; childIndex++)
+			{
+				RecursivelyCollectIntrudingObjects(treeManager, node.Children[childIndex], ref queryHalfExtents, ref queryBoxCenter);
 			}
 		}
 

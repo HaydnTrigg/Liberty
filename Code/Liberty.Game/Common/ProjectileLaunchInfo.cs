@@ -4,9 +4,6 @@ public class ProjectileLaunchInfo
 {
     public ProjectileLaunchInfo()
     {
-        Position = new Vector(0.0f, 0.0f, 0.0f);
-        Velocity = new Vector(0.0f, 0.0f, 0.0f);
-        Target = null;
         TargetSubObjectId = SubObjectIds.None;
     }
 

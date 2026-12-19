@@ -1,6 +1,8 @@
+using System;
+
 namespace Liberty.Game.Server;
 
-[global::System.Flags]
+[Flags]
 public enum InterfaceState
 {
     None = 0,

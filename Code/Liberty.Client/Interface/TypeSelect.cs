@@ -63,15 +63,12 @@ public class TypeSelect : Window3D, Event.IHandler
         Active = false;
         Visible = false;
         Intro.CloseChildren(this);
-        if (VersionText != null)
-        {
-            VersionText.Delete();
-        }
+        VersionText?.Delete();
         VersionText = null;
         WindowManager.Close(this);
     }
 
-    private static bool s_handleCommandAsked = false;
+    private static bool s_handleCommandAsked;
 
     public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
@@ -172,8 +169,7 @@ public class TypeSelect : Window3D, Event.IHandler
 
         for (int buttonIndex = 0; buttonIndex < ButtonCount; buttonIndex++)
         {
-            string label = "";
-            ResourceStrings.Load(s_openLabels[buttonIndex], ref label, 64);
+            string label = ResourceStrings.Load(s_openLabels[buttonIndex], 64);
             Buttons[buttonIndex].Create(this, label, 0.25f, height, (int)s_openMessages[buttonIndex]);
         }
         for (int buttonIndex = 0; buttonIndex < ButtonCount; buttonIndex++)
@@ -186,8 +182,7 @@ public class TypeSelect : Window3D, Event.IHandler
         if (VersionText != null)
         {
             VersionText.Initialize("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, StringId.None, TextAlignment.Center, StringId.None, false);
-            string format = "";
-            ResourceStrings.Load(ResourceStrings.IdsVersionFormat, ref format, 256);
+            string format = ResourceStrings.Load(ResourceStrings.IdsVersionFormat, 256);
             string version = ResourceFormat.FormatWide(format, (int)(byte)(ClientMain.ClientVersion >> 24), (int)((ClientMain.ClientVersion >> 16) & 0xFF));
             VersionText.ReplaceText(version);
         }
@@ -206,9 +201,9 @@ public class TypeSelect : Window3D, Event.IHandler
 
     public IntroState Selection;
 
-    public TextMessageButton[] Buttons = Arrays.New<TextMessageButton>(ButtonCount);
+    public readonly TextMessageButton[] Buttons = Arrays.New<TextMessageButton>(ButtonCount);
 
-    public Window3D[] Frames = new Window3D[ButtonCount];
+    public readonly Window3D[] Frames = new Window3D[ButtonCount];
 
     public TextControl? VersionText;
 
@@ -220,14 +215,14 @@ public class TypeSelect : Window3D, Event.IHandler
 
     public int CloseFrames;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         for (int buttonIndex = ButtonCount - 1; buttonIndex >= 0; buttonIndex--)
         {
             Buttons[buttonIndex].Delete();
         }
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     private const StringId IdsOnlinePlayNotice = (StringId)0x601EB;

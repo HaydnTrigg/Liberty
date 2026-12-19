@@ -1,11 +1,13 @@
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server.Space;
 
 public static class Phantom
 {
     public class Listener : PhysicsSystem.IPhantomCallback
     {
-        public global::System.Collections.Generic.List<ObjectId> Entered = new();
-        public global::System.Collections.Generic.List<ObjectId> Left = new();
+        public List<ObjectId> Entered = new();
+        public List<ObjectId> Left = new();
         public ObjectTypeSet Types;
         public PhysicsSystem.Phantom? PhysicsHandle;
         public SystemId System;
@@ -40,7 +42,7 @@ public static class Phantom
             return;
         }
 
-        global::Liberty.Game.Server.Space.Phantom.Listener listener = new();
+        Phantom.Listener listener = new();
         PhysicsSystem.PhantomParameters parameters = new();
         parameters.Position = position;
         parameters.System = system;

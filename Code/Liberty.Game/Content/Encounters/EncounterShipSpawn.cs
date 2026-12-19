@@ -6,7 +6,6 @@ public class EncounterShipSpawn : MissionShip
 {
     public EncounterShipSpawn()
     {
-        Name = null;
         IsTarget = true;
         Role = EncounterShipRole.Defensive;
     }

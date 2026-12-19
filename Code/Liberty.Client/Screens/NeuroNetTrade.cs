@@ -4,7 +4,9 @@ using System.Text;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Screens;
 
@@ -39,13 +41,9 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
     private ControlSet? _controls;
     private ControlSet Controls => _controls ?? throw new InvalidOperationException("The trade window has no controls.");
 
-    public NeuroNetTrade()
-    {
-        OtherShipId = ObjectId.None;
-        OpenWindow = this;
-    }
+    public NeuroNetTrade() => OpenWindow = this;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (_controls != null)
         {
@@ -57,16 +55,14 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
         }
         OpenWindow = null;
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool GetHardpointTransform(string? hardpoint, ref Transform hardpointTransform)
     {
         if (Object.IsValid())
         {
-            int archetype = EngineHost.Engine.GetInstanceArchetype(Object.Instance);
-            EngineHost.Engine.ReleaseArchetype(archetype);
-            if (EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.FromName(hardpoint), out global::Liberty.Engine.Scene.HardpointInfo hardpointInfo))
+            if (Object.Instance.Archetype.TryGetHardpoint(PartName.FromName(hardpoint), out HardpointInfo hardpointInfo))
             {
                 hardpointTransform = new Transform(hardpointInfo.Orientation, hardpointInfo.Point);
                 hardpointTransform.Translation += Offset;
@@ -215,8 +211,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
                     else if (OwnShip != null && OwnShip.GetAmmoCapacityRemaining(archetypeId) > -1)
                     {
                         int offeredCount = 0;
-                        EquipmentItem? alreadyOffered = Controls.PlayerOfferList.Items.FindMatchingCargo(archetypeId, 1, 1.0f);
-                        if (alreadyOffered != null)
+                        if (Controls.PlayerOfferList.Items.FindMatchingCargo(archetypeId, 1, 1.0f) is { } alreadyOffered)
                             offeredCount = alreadyOffered.GetCount();
                         movableCount = OtherShip != null ? OtherShip.GetAmmoCapacityRemaining(archetypeId) - offeredCount :
                             RequiredPickedItem.GetCount();
@@ -256,8 +251,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
     private void DropPick(EquipmentItem? item)
     {
         TradeEquipmentList side = Require(RequiredPickedLine.Owner);
-        if (item != null)
-            item.Selected = false;
+        item?.Selected = false;
         PickedLine = null;
         PickedItem = null;
         side.Refresh();
@@ -266,8 +260,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
 
     private void UpdateCargo()
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(OtherShipId, ObjectKind.Ship);
-        if (@object != null)
+        if (ObjectDatabase.FindById(OtherShipId, ObjectKind.Ship) is { } @object)
         {
             Ship ship = ((ClientShip)@object).CommonShip();
             OtherCargo = OtherHoldSize - ship.GetCargoHoldRemaining() - Controls.OtherOfferList.CargoSpaceOccupied + Controls.PlayerOfferList.CargoSpaceOccupied;
@@ -292,7 +285,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
         {
             EquipmentItem? remainingItem = Controls.OtherOfferList.RemoveItem(item.GetId(), item.GetCount());
             UpdateCargo();
-            if (remainingItem == Controls.OtherOfferList.GetInfocardItem())
+            if (remainingItem == Controls.OtherOfferList.InfocardItem)
             {
                 ShowInfocard(Controls.OtherOfferList, false);
                 Controls.OtherOfferList.Deselect();
@@ -337,10 +330,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
         Controls.PlayerAcceptText.Color = accept ? new Rgba(0, 255, 0, 192) : new Rgba(255, 0, 0, 192);
     }
 
-    public void SetOtherMoney(uint money)
-    {
-        Controls.OtherOfferList.SetMoney((int)money);
-    }
+    public void SetOtherMoney(uint money) => Controls.OtherOfferList.SetMoney((int)money);
 
     public void ShowInfocard(TradeEquipmentList side, bool show)
     {
@@ -387,25 +377,25 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
             RequiredPickedItem.Selected = show;
     }
 
-    public override bool OnKey(int key, in WindowKey state)
+    public override bool OnKey(VirtualKey key, in WindowKey state)
     {
         bool handled = false;
         if (MiddleMode == TradeMode.Quantity && (state.Released || state.Down))
         {
-            if (key == VirtualKeys.Back)
+            if (key == VirtualKey.Back)
             {
                 if (state.Released)
                     Quantity /= 10;
                 handled = true;
             }
-            else if (key >= '0' && key <= '9')
+            else if (key >= VirtualKey.D0 && key <= VirtualKey.D9)
             {
                 handled = true;
                 if (state.Released)
                 {
                     if (!DigitTyped)
                         Quantity = 0;
-                    int amount = Quantity * 10 + key - '0';
+                    int amount = Quantity * 10 + (key - VirtualKey.D0);
                     if (amount >= Controls.QuantitySlider.MinRange && amount <= Controls.QuantitySlider.MaxRange)
                         Quantity = amount;
                 }
@@ -543,8 +533,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
                         }
                         else if (side != null && side != Controls.OtherOfferList && line.Item != PickedItem)
                         {
-                            if (PickedItem != null)
-                                PickedItem.Selected = false;
+                            PickedItem?.Selected = false;
                             PickedLine = line;
                             PickedItem = line.Item;
                             RequiredPickedItem.Selected = true;
@@ -597,10 +586,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
         return false;
     }
 
-    public virtual bool Handle(UserCommand @event)
-    {
-        return true;
-    }
+    public virtual bool Handle(UserCommand @event) => true;
 
     private sealed class ControlSet
     {
@@ -641,70 +627,70 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
         {
             Vector zero = new Vector(0.0f, 0.0f, 0.0f);
 
-            TitleFrame = window.CreateStatic(new ControlName("TitleFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_tradetitlebox.3db",
+            TitleFrame = window.CreateStatic(new ControlName("TitleFrame").Text, "Interface\\multiplayer\\trade\\TRADE_tradetitlebox.3db",
                 zero, "hp_title_frame", zero, true, true, true, false, false, false, 0);
             TitleFrame.Hide();
-            TitleArrow = window.CreateStatic(new ControlName("TitleArrow").ToString(),
+            TitleArrow = window.CreateStatic(new ControlName("TitleArrow").Text,
                 "Interface\\multiplayer\\trade\\TRADE_transactiondirection.3db", zero, "hp_title_arrow", zero, true, true,
                 false, true, false, false, 0);
-            TitleText = window.CreateText(new ControlName("TitleText").ToString(), "PageHeader", zero, "hp_title_text", 0.172f, 0.051f, IdsTradeTitle, TextAlignment.Center, StringId.None, false);
-            PlayerNameText = window.CreateText(new ControlName("PlayerName").ToString(), "TradePlayerName", zero, "hp_player_name", 0.415f, 0.039f,
+            TitleText = window.CreateText(new ControlName("TitleText").Text, "PageHeader", zero, "hp_title_text", 0.172f, 0.051f, IdsTradeTitle, TextAlignment.Center, StringId.None, false);
+            PlayerNameText = window.CreateText(new ControlName("PlayerName").Text, "TradePlayerName", zero, "hp_player_name", 0.415f, 0.039f,
                 StringId.None, TextAlignment.Center, StringId.None, false);
-            OtherNameText = window.CreateText(new ControlName("TargetName").ToString(), "TradePlayerName", zero, "hp_target_name", 0.415f, 0.039f,
+            OtherNameText = window.CreateText(new ControlName("TargetName").Text, "TradePlayerName", zero, "hp_target_name", 0.415f, 0.039f,
                 StringId.None, TextAlignment.Center, StringId.None, false);
             PlayerNameText.ReplaceText(Player.Name);
             OtherNameText.ReplaceText("Target Name");
-            PlayerAcceptText = window.CreateText(new ControlName("PlayerAcceptedText").ToString(), "SubHeader", zero, "hp_player_accepted", 0.415f,
+            PlayerAcceptText = window.CreateText(new ControlName("PlayerAcceptedText").Text, "SubHeader", zero, "hp_player_accepted", 0.415f,
                 0.029f, StringId.None, TextAlignment.Center, StringId.None, false);
-            OtherAcceptText = window.CreateText(new ControlName("TargetAcceptedText").ToString(), "SubHeader", zero, "hp_target_accepted", 0.415f,
+            OtherAcceptText = window.CreateText(new ControlName("TargetAcceptedText").Text, "SubHeader", zero, "hp_target_accepted", 0.415f,
                 0.029f, StringId.None, TextAlignment.Center, StringId.None, false);
 
-            PlayerCargoBar = window.CreateStatic(new ControlName("PlayerCargoBarFull").ToString(),
+            PlayerCargoBar = window.CreateStatic(new ControlName("PlayerCargoBarFull").Text,
                 "Interface\\multiplayer\\trade\\TRADE_cargofull.3db", zero, "hp_player_cargo_capacity", zero, true, true,
                 false, true, false, false, 0);
             PlayerCargoBar.Size.Set(PlayerCargoBar.Object);
             PlayerCargoBar.MeshColor = new Rgba(255, 0, 0, 192);
             PlayerCargoBar.WireColor = new Rgba(255, 0, 0, 192);
-            window.CreateText(new ControlName("PlayerCargoText").ToString(), "SubHeader", zero, "hp_player_cargo_text",
+            window.CreateText(new ControlName("PlayerCargoText").Text, "SubHeader", zero, "hp_player_cargo_text",
                 PlayerCargoBar.Size.X * 2.0f, 0.051f, IdsCargo, TextAlignment.Center, StringId.None, false);
-            window.CreateStatic(new ControlName("PlayerCargoBarFull").ToString(),
+            window.CreateStatic(new ControlName("PlayerCargoBarFull").Text,
                 "Interface\\multiplayer\\trade\\TRADE_cargoempty.3db", zero, "hp_player_cargo_capacity", zero, true, true,
                 false, true, false, false, 0);
             PlayerCargoBar.Hide();
-            OtherCargoBar = window.CreateStatic(new ControlName("TargetCargoBarFull").ToString(),
+            OtherCargoBar = window.CreateStatic(new ControlName("TargetCargoBarFull").Text,
                 "Interface\\multiplayer\\trade\\TRADE_cargofull.3db", zero, "hp_target_cargo_capacity", zero, true, true,
                 false, true, false, false, 0);
             OtherCargoBar.Size.Set(OtherCargoBar.Object);
             OtherCargoBar.MeshColor = new Rgba(255, 0, 0, 192);
             OtherCargoBar.WireColor = new Rgba(255, 0, 0, 192);
             OtherCargoBar.Hide();
-            window.CreateText(new ControlName("TargetCargoText").ToString(), "SubHeader", zero, "hp_traget_cargo_text",
+            window.CreateText(new ControlName("TargetCargoText").Text, "SubHeader", zero, "hp_traget_cargo_text",
                 OtherCargoBar.Size.X * 2.0f, 0.051f, IdsCargo, TextAlignment.Center, StringId.None, false);
-            window.CreateStatic(new ControlName("TargetCargoBarFull").ToString(),
+            window.CreateStatic(new ControlName("TargetCargoBarFull").Text,
                 "Interface\\multiplayer\\trade\\TRADE_cargoempty.3db", zero, "hp_target_cargo_capacity", zero, true, true,
                 false, true, false, false, 0);
 
             Transform centerListTransform = Transform.Identity;
             window.GetHardpointTransform("hp_center_inventory_list", ref centerListTransform);
             QuantityItemLine = new TradeEquipmentListLine(null, window, centerListTransform.Translation + new Vector(0.015f, -0.032f, 0.0f));
-            QuantityTitle = window.CreateText(new ControlName("QuantTitTxt").ToString(), "ItemName", zero, "hp_quantity_title", 0.415f, 0.051f,
+            QuantityTitle = window.CreateText(new ControlName("QuantTitTxt").Text, "ItemName", zero, "hp_quantity_title", 0.415f, 0.051f,
                 StringId.None, TextAlignment.Center, StringId.None, false);
-            QuantityFrame = window.CreateStatic(new ControlName("QuantFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_quantitybox.3db",
+            QuantityFrame = window.CreateStatic(new ControlName("QuantFrame").Text, "Interface\\multiplayer\\trade\\TRADE_quantitybox.3db",
                 zero, "hp_quantity_number_frame", zero, true, true, true, false, false, false, 0);
             QuantityFrame.Size.Set(QuantityFrame.Object);
-            QuantityText = window.CreateText(new ControlName("QuantText").ToString(), "ItemName", new Vector(0.0f, 0.01f, 0.0f),
+            QuantityText = window.CreateText(new ControlName("QuantText").Text, "ItemName", new Vector(0.0f, 0.01f, 0.0f),
                 "hp_quantity_number_frame", QuantityFrame.Size.X * 2.0f, QuantityFrame.Size.Y, StringId.None, TextAlignment.Center, StringId.None, false);
-            QuantityAccept = window.CreateButtonControl(new ControlName("QuantAccept").ToString(),
+            QuantityAccept = window.CreateButtonControl(new ControlName("QuantAccept").Text,
                 "interface\\multiplayer\\trade\\TRADE_executetransaction.3db",
                 "interface\\multiplayer\\trade\\TRADE_executetransaction.3db", null, null, zero, "hp_center_add_accept",
                 zero, false, false, StringId.None, StringId.None, UserCommand.None);
             QuantityAccept.Size.Set(QuantityAccept.Object);
-            QuantityReject = window.CreateButtonControl(new ControlName("QuantReject").ToString(),
+            QuantityReject = window.CreateButtonControl(new ControlName("QuantReject").Text,
                 "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
                 "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, zero, "hp_center_add_cancel",
                 zero, false, false, StringId.None, StringId.None, UserCommand.None);
             QuantityReject.Size.Set(QuantityReject.Object);
-            QuantitySlider = window.CreateScrollControl(new ControlName("QuantScrollBar").ToString(),
+            QuantitySlider = window.CreateScrollControl(new ControlName("QuantScrollBar").Text,
                 "interface\\multiplayer\\trade\\TRADE_quantityscrollbar.3db", zero, "hp_center_quantity_bar", zero, true,
                 "interface\\multiplayer\\trade\\TRADE_rightarrow.3db", zero, "hp_center_quantity_right", zero, false,
                 "interface\\multiplayer\\trade\\TRADE_leftarrow.3db", zero, "hp_center_quantity_left", zero, false,
@@ -714,55 +700,55 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
             QuantitySlider.NextButtonMouse.Set(QuantitySlider.NextButtonMesh);
             QuantitySlider.PreviousButtonMouse.Set(QuantitySlider.PreviousButtonMesh);
             QuantitySlider.ThumbMouse.Set(QuantitySlider.ThumbMesh);
-            AcceptTradeButton = window.CreateButtonControl(new ControlName("AcceptTradeFrame").ToString(),
+            AcceptTradeButton = window.CreateButtonControl(new ControlName("AcceptTradeFrame").Text,
                 "interface\\multiplayer\\trade\\TRADE_accepttradebox.3db",
                 "interface\\multiplayer\\trade\\TRADE_accepttradebox.3db", null, null, zero, "hp_center_trade_accept",
                 zero, true, false, StringId.None, StringId.None, UserCommand.None);
             AcceptTradeButton.Size.Set(AcceptTradeButton.Object);
-            AcceptTradeText = window.CreateText(new ControlName("AcceptTradeText").ToString(), "ButtonText", zero, "hp_center_trade_accept",
+            AcceptTradeText = window.CreateText(new ControlName("AcceptTradeText").Text, "ButtonText", zero, "hp_center_trade_accept",
                 AcceptTradeButton.Size.X * 2.0f, AcceptTradeButton.Size.Y * 2.0f, IdsAcceptTrade, TextAlignment.Center, StringId.None, false);
 
-            PlayerInfocardFrame = window.CreateStatic(new ControlName("PICFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_infoframe.3db",
+            PlayerInfocardFrame = window.CreateStatic(new ControlName("PICFrame").Text, "Interface\\multiplayer\\trade\\TRADE_infoframe.3db",
                 new Vector(0.002f, -0.007f, 0.0f), "hp_player_infocard_center", zero, false, true, true, false, false, false, 0);
             PlayerInfocardFrame.Hide();
-            PlayerInfocardClose = window.CreateButtonControl(new ControlName("PICClose").ToString(),
+            PlayerInfocardClose = window.CreateButtonControl(new ControlName("PICClose").Text,
                 "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
                 "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, zero, "hp_player_infocard_close",
                 zero, false, false, StringId.None, StringId.None, UserCommand.None);
             PlayerInfocardClose.Size.Set(PlayerInfocardClose.Object);
             PlayerInfocardClose.Hide();
-            PlayerInfocardModel = window.CreateShipView(new ControlName("PICModel").ToString(), new Vector(0.0f, 0.0f, 30.0f), zero,
+            PlayerInfocardModel = window.CreateShipView(new ControlName("PICModel").Text, new Vector(0.0f, 0.0f, 30.0f), zero,
                 new Vector(0.0f, 270.0f, 0.0f), new Vector(0.13f, -0.047f, 0.0f), "hp_player_infocard_model", new Rgba(0, 0, 0, 0), new Rgba(0, 0, 0, 0));
             PlayerInfocardModel.Hide();
-            PlayerInfocardTitle = window.CreateText(new ControlName("PICTitle").ToString(), "SubHeader", new Vector(0.095f, 0.0125f, 0.0f),
+            PlayerInfocardTitle = window.CreateText(new ControlName("PICTitle").Text, "SubHeader", new Vector(0.095f, 0.0125f, 0.0f),
                 "hp_player_infocard_itemname", 0.255f, 0.01f, StringId.None, TextAlignment.Near, StringId.None, false);
             PlayerInfocardTitle.Hide();
-            PlayerInfocardText = PlayerInfocardFrame.MakeChild<RichTextWindow>(new ControlName("PICInfo").ToString(), "RichTextWin");
+            PlayerInfocardText = PlayerInfocardFrame.MakeChild<RichTextWindow>(new ControlName("PICInfo").Text, "RichTextWin");
             PlayerInfocardText.SetSize(0.23f, 0.205f);
             PlayerInfocardText.SetPosition(new Vector(-0.124f, 0.0325f, 0.0f));
             PlayerInfocardText.Hide();
 
-            OtherInfocardFrame = window.CreateStatic(new ControlName("TICFrame").ToString(), "Interface\\multiplayer\\trade\\TRADE_infoframe.3db",
+            OtherInfocardFrame = window.CreateStatic(new ControlName("TICFrame").Text, "Interface\\multiplayer\\trade\\TRADE_infoframe.3db",
                 new Vector(0.01f, -0.007f, 0.0f), "hp_target_infocard_center", zero, false, true, true, false, false, false, 0);
             OtherInfocardFrame.Hide();
-            OtherInfocardClose = window.CreateButtonControl(new ControlName("TICClose").ToString(),
+            OtherInfocardClose = window.CreateButtonControl(new ControlName("TICClose").Text,
                 "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
                 "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, new Vector(0.01f, 0.0f, 0.0f),
                 "hp_target_infocard_close", zero, false, false, StringId.None, StringId.None, UserCommand.None);
             OtherInfocardClose.Size.Set(OtherInfocardClose.Object);
             OtherInfocardClose.Hide();
-            OtherInfocardModel = window.CreateShipView(new ControlName("TICModel").ToString(), new Vector(0.0f, 0.0f, 30.0f), new Vector(0.01f, 0.0f, 0.0f),
+            OtherInfocardModel = window.CreateShipView(new ControlName("TICModel").Text, new Vector(0.0f, 0.0f, 30.0f), new Vector(0.01f, 0.0f, 0.0f),
                 new Vector(0.0f, 270.0f, 0.0f), new Vector(0.13f, -0.047f, 0.0f), "hp_target_infocard_model", new Rgba(0, 0, 0, 0), new Rgba(0, 0, 0, 0));
             OtherInfocardModel.Hide();
-            OtherInfocardTitle = window.CreateText(new ControlName("TICTitle").ToString(), "SubHeader", new Vector(0.105f, 0.0125f, 0.0f),
+            OtherInfocardTitle = window.CreateText(new ControlName("TICTitle").Text, "SubHeader", new Vector(0.105f, 0.0125f, 0.0f),
                 "hp_target_infocard_itemname", 0.255f, 0.01f, StringId.None, TextAlignment.Near, StringId.None, false);
             OtherInfocardTitle.Hide();
-            OtherInfocardText = OtherInfocardFrame.MakeChild<RichTextWindow>(new ControlName("TICInfo").ToString(), "RichTextWin");
+            OtherInfocardText = OtherInfocardFrame.MakeChild<RichTextWindow>(new ControlName("TICInfo").Text, "RichTextWin");
             OtherInfocardText.SetSize(0.23f, 0.205f);
             OtherInfocardText.SetPosition(new Vector(-0.117f, 0.0325f, 0.0f));
             OtherInfocardText.Hide();
 
-            CloseButton = window.CreateButtonControl(new ControlName("TradeClose").ToString(),
+            CloseButton = window.CreateButtonControl(new ControlName("TradeClose").Text,
                 "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db",
                 "interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db", null, null, zero, "hp_tradecancel", zero,
                 false, false, StringId.None, StringId.None, UserCommand.None);
@@ -799,8 +785,8 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
     }
 
     internal static bool s_cursorShown = true;
-    internal static float s_secondsSinceCursorBlink = 0.0f;
-    internal static int s_controlCount = 0;
+    internal static float s_secondsSinceCursorBlink;
+    internal static int s_controlCount;
 
     public class ControlName
     {
@@ -808,11 +794,6 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
         {
             Text = $"{kind}-{s_controlCount:D6}";
             s_controlCount++;
-        }
-
-        public new string? ToString()
-        {
-            return Text;
         }
 
         public string Text = "";
@@ -874,7 +855,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
             }
             else
                 newText.Assign(content, (uint)lastIndex);
-            text.SetText(newText.ToString());
+            text.SetText(newText.Value);
             newText.Delete();
         }
     }
@@ -886,14 +867,14 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
         bar.CustomColors = true;
         ref readonly WindowSize size = ref bar.Size;
         float fillEdgeX = (float)(size.X * fill * 2.0 - size.X);
-        RenderHost.Pipeline.SetZEnable(true);
-        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
-        RenderHost.Pipeline.SetZWriteEnable(true);
-        Liberty.Engine.Mathematics.Transform barTransform = EngineHost.Engine.GetTransform(bar.Object.Instance);
+        RenderHost.Pipeline.States.ZEnable = true;
+        RenderHost.Pipeline.States.ZFunction = CompareFunction.Always;
+        RenderHost.Pipeline.States.ZWriteEnable = true;
+        Liberty.Engine.Mathematics.Transform barTransform = bar.Object.Instance?.Transform ?? Transform.Identity;
         OpenGl.WorldTransform(null, barTransform);
         OpenGl.Disable(GlCapability.Texture2D);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
+        OpenGl.BlendFunction(BlendFactor.One, BlendFactor.InverseSourceColor);
         OpenGl.Color4ub(0, 0, 0, 10);
         OpenGl.Begin(PrimitiveMode.Quads);
         OpenGl.Vertex3f(size.X, size.Y, 0.0f);
@@ -901,7 +882,7 @@ public class NeuroNetTrade : WindowControl, Event.IHandler
         OpenGl.Vertex3f(fillEdgeX, -size.Y, 0.0f);
         OpenGl.Vertex3f(fillEdgeX, size.Y, 0.0f);
         OpenGl.End();
-        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+        RenderHost.Pipeline.States.ZFunction = CompareFunction.LessEqual;
         RenderHost.Renderer.RenderInstance(WindowManager.Camera, bar.Object.Instance, 1.0f, default, null, null);
         OpenGl.Disable(GlCapability.Blend);
     }

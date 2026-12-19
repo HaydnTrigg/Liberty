@@ -27,7 +27,7 @@ public abstract class DeformableMesh
 
     internal virtual bool FillIndices(DeformablePart part) => false;
 
-    internal virtual bool FillVertices(SkeletonInstance skeleton, DeformablePart part, bool all) => false;
+    public virtual bool FillVertices(SkeletonInstance skeleton, DeformablePart part, bool all) => false;
 
     internal virtual bool GetBoundingSphere(out float radius, out Vector center)
     {

@@ -4,13 +4,6 @@ namespace Liberty.Game.Content.Encounters;
 
 public class EncounterCondition : GcsCopyableSequence
 {
-    public EncounterCondition()
-    {
-        Started = false;
-        Delay = 0.0f;
-        Event = EncounterCommEvent.None;
-    }
-
     public bool Started;
     public float Delay;
     public EncounterCommEvent Event;

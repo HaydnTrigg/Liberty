@@ -1,4 +1,5 @@
 using System;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Game.Common;
 
@@ -10,7 +11,7 @@ public abstract class EquipmentAttachment
 
     public void Delete() => Destruct();
 
-    public abstract int GetRootIndex();
+    public abstract EngineInstance? GetRootInstance();
 
     public abstract GameObject? GetPhysicsOwner();
 

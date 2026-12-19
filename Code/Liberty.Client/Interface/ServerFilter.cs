@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Liberty.Client.Common;
+using Liberty.Files.Ini;
 using Liberty.Game.Common;
 
 namespace Liberty.Client.Interface;
@@ -29,15 +30,7 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
         MaxPing = other.MaxPing;
     }
 
-    public ServerFilter()
-    {
-        FilterPing = false;
-        FilterLogin = false;
-        FilterVersion = false;
-        FilterPassword = false;
-        FilterLan = false;
-        MaxPing = 1000;
-    }
+    public ServerFilter() => MaxPing = 1000;
 
     public override bool Matches(ServerInfo server)
     {
@@ -74,10 +67,9 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
         {
             dialog.CaptureMouse();
 
-            int exitCode = 0;
             while (result && WindowManager.FindByType(DialogType) != null)
             {
-                if (!ClientMain.PumpMessages(ref exitCode))
+                if (!ClientMain.PumpMessages())
                 {
                     result = false;
                 }
@@ -161,28 +153,16 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
 
     public class FilterItem
     {
-        public void Focus()
-        {
-            if (EditBox != null)
-            {
-                EditBox.Focus();
-            }
-        }
+        public void Focus() => EditBox?.Focus();
 
-        public void Unfocus()
-        {
-            if (EditBox != null)
-            {
-                EditBox.Unfocus(false);
-            }
-        }
+        public void Unfocus() => EditBox?.Unfocus(false);
 
         public bool Click()
         {
             if (EditBox != null)
             {
                 EditBox.Unfocus(false);
-                if (EditBox.HitTest(WindowManager.GetMousePosition()) || Label.HitTest(WindowManager.GetMousePosition()))
+                if (EditBox.HitTest(WindowManager.MousePosition) || Label.HitTest(WindowManager.MousePosition))
                 {
                     EditBox.Focus();
                     return true;
@@ -193,9 +173,7 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
 
         public ToggleButtonControl Check { get => field ?? throw new InvalidOperationException("The row is not initialized."); private set; }
 
-
         public RichTextWindow Label { get => field ?? throw new InvalidOperationException("The row is not initialized."); private set; }
-
 
         public RichTextEditWindow? EditBox;
 
@@ -218,7 +196,7 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
             Label.SetPosition(new Vector(description.LabelX, RowHeight * 0.5f + description.Y, description.Z) + parent.Offset);
             Label.SetSize(description.HasEditBox ? LabelWidthShort : LabelWidth, RowHeight);
             Label.Tip.TextId = description.ToolTip;
-            Label.SetHasTip(true);
+            Label.HasTip = true;
             Label.SetVerticalAlign(RichTextAlignment.Center);
 
             if (description.HasEditBox)
@@ -229,11 +207,11 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
                 EditBox.SetSize(EditBoxWidth, RowHeight);
                 EditBox.SetUseStyle(true);
                 EditBox.SetIme(false);
-                EditBox.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
-                EditBox.GetPrefix().Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
-                EditBox.GetPrefix().Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
+                EditBox.Style.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
+                EditBox.Prefix.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
+                EditBox.Prefix.Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
                 EditBox.SetMaxLength(PingLength);
-                EditBox.SetOutline(true);
+                EditBox.Outline = true;
                 EditBox.SetOutlineColor(InterfaceColors.LightBlueAlpha);
                 EditBox.SetVerticalAlign(RichTextAlignment.Center);
             }
@@ -253,10 +231,7 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
             WindowManager.Destroy(this);
         }
 
-        public void Restore()
-        {
-            Require(Filter).CopyFrom(Saved);
-        }
+        public void Restore() => Require(Filter).CopyFrom(Saved);
 
         public RichTextWireButtonControl? AcceptButton;
 
@@ -264,11 +239,11 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
 
         public RichTextWindow? Title;
 
-        internal FilterItem[] _items = Arrays.New<FilterItem>(FilterCount);
+        internal readonly FilterItem[] _items = Arrays.New<FilterItem>(FilterCount);
 
         public ServerFilter? Filter;
 
-        public ServerFilter Saved = new();
+        public readonly ServerFilter Saved = new();
 
         public void Read()
         {
@@ -282,7 +257,7 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
 
                 string text = "";
                 Require(_items[0].EditBox).GetText(ref text, 16);
-                Filter.MaxPing = (uint)LeadingNumber.Integer(text);
+                Filter.MaxPing = (uint)Numbers.ParseClampedInt(text);
             }
         }
 
@@ -290,11 +265,11 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
         {
             if (Filter != null)
             {
-                _items[0].Check.SetState(!Filter.FilterPing);
-                _items[1].Check.SetState(!Filter.FilterLogin);
-                _items[2].Check.SetState(!Filter.FilterVersion);
-                _items[3].Check.SetState(!Filter.FilterPassword);
-                _items[4].Check.SetState(!Filter.FilterLan);
+                _items[0].Check.State = !Filter.FilterPing;
+                _items[1].Check.State = !Filter.FilterLogin;
+                _items[2].Check.State = !Filter.FilterVersion;
+                _items[3].Check.State = !Filter.FilterPassword;
+                _items[4].Check.State = !Filter.FilterLan;
 
                 string text = Filter.MaxPing.ToString(CultureInfo.InvariantCulture);
                 Require(_items[0].EditBox).SetText(text);
@@ -346,9 +321,9 @@ public class ServerFilter : ServerFilterBase, IWindowSetup
             return true;
         }
 
-        public override bool OnKey(int key, in WindowKey state)
+        public override bool OnKey(VirtualKey key, in WindowKey state)
         {
-            if (!state.Down && key == VirtualKeys.Escape)
+            if (!state.Down && key == VirtualKey.Escape)
             {
                 Restore();
                 Close();

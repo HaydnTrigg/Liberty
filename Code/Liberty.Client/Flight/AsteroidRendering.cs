@@ -1,59 +1,38 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Graphics;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Flight;
 
 public static class AsteroidRendering
 {
-    public static global::Liberty.Files.FileSystems.GeneralResult QueryArchetype<T>(int index, out T? result) where T : class
+    internal static bool PrepareVertexBuffer(ref PipelineVertexBuffer buffer, FieldVertex[]? vertices, int count)
     {
-        result = RenderHost.Renderer.QueryArchetype(index, typeof(T)) as T;
-        return result != null ? global::Liberty.Files.FileSystems.GeneralResult.Ok : global::Liberty.Files.FileSystems.GeneralResult.Generic;
+        if (buffer == PipelineVertexBuffer.None && vertices != null)
+        {
+            buffer = RenderHost.Pipeline.CreateVertexBuffer<FieldVertex>(FieldVertex.Format, MemoryExtensions.AsSpan(vertices, 0, count));
+        }
+        return buffer != PipelineVertexBuffer.None;
     }
 
-    internal static global::Liberty.Graphics.GraphicsResult FillVertexBuffer(global::Liberty.Graphics.VertexBufferDescription vertices,
-        ref global::Liberty.Graphics.VertexAcquire buffer)
+    internal static void Release(ref PipelineVertexBuffer buffer)
     {
-        global::Liberty.Graphics.GraphicsResult result = RenderHost.Pipeline.AcquireVertexBuffer(vertices.Format, (uint)vertices.VertexCount, out buffer);
-        if (result >= global::Liberty.Graphics.GraphicsResult.Ok)
-        {
-            vertices.Copy(buffer.Locked<byte>(vertices.VertexCount * global::Liberty.Platform.VertexFormatExtensions.Size(buffer.VertexFormat)), buffer.VertexFormat, 0,
-                vertices.VertexCount);
-            RenderHost.Pipeline.ReleaseVertexBuffer(buffer.VertexBuffer);
-        }
-        return result;
-    }
-
-    internal static void SetWorldTransform(in Transform view, in Transform world)
-    {
-        uint viewSpaceLights = 1;
-        if (RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint value) ==
-            global::Liberty.Graphics.GraphicsResult.Ok)
-        {
-            viewSpaceLights = value;
-        }
-        if (viewSpaceLights != 0)
-        {
-            Transform modelView = view * world;
-            global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, modelView);
-        }
-        else
-        {
-            global::Liberty.Rendering.PipelineExtensions.SetWorld(RenderHost.Pipeline, world);
-            global::Liberty.Rendering.PipelineExtensions.SetView(RenderHost.Pipeline, view);
-        }
+        buffer.Dispose();
+        buffer = PipelineVertexBuffer.None;
     }
 
     internal static void SetLitStates(bool translucent)
     {
         if (translucent)
         {
-            RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.LitTranslucent);
-            RenderHost.Pipeline.SetAlphaReference(5);
+            MaterialStates.Lit(ref RenderHost.Pipeline.States, true);
+            RenderHost.Pipeline.States.AlphaReference = 5;
         }
         else
         {
-            RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.LitOpaque);
-            RenderHost.Pipeline.SetAlphaReference(127);
+            MaterialStates.Lit(ref RenderHost.Pipeline.States, false);
+            RenderHost.Pipeline.States.AlphaReference = 127;
         }
     }
 }

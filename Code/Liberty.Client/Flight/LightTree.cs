@@ -26,7 +26,7 @@ public class LightTree
 
     public class Node
     {
-        public LightTree.Node?[] Children = new LightTree.Node?[4];
+        public readonly LightTree.Node?[] Children = new LightTree.Node?[4];
         public LightTree.Entry? Entries;
         public int X;
         public int Z;
@@ -109,16 +109,14 @@ public class LightTree
             {
                 if (offsetZ < radius)
                 {
-                    LightTree.Node? child = GetChild(node, 1, -1, -1);
-                    if (child != null)
+                    if (GetChild(node, 1, -1, -1) is { } child)
                     {
                         Insert(child, entry);
                     }
                 }
                 if (-offsetZ < radius)
                 {
-                    LightTree.Node? child = GetChild(node, 3, -1, 1);
-                    if (child != null)
+                    if (GetChild(node, 3, -1, 1) is { } child)
                     {
                         Insert(child, entry);
                     }
@@ -128,16 +126,14 @@ public class LightTree
             {
                 if (offsetZ < radius)
                 {
-                    LightTree.Node? child = GetChild(node, 0, 1, -1);
-                    if (child != null)
+                    if (GetChild(node, 0, 1, -1) is { } child)
                     {
                         Insert(child, entry);
                     }
                 }
                 if (-offsetZ < radius)
                 {
-                    LightTree.Node? child = GetChild(node, 2, 1, 1);
-                    if (child != null)
+                    if (GetChild(node, 2, 1, 1) is { } child)
                     {
                         Insert(child, entry);
                     }
@@ -146,8 +142,7 @@ public class LightTree
         }
         else
         {
-            LightTree.Entry? slot = FreeEntries;
-            if (slot != null)
+            if (FreeEntries is { } slot)
             {
                 FreeEntries = slot.Next;
                 slot.CopyFrom(entry);
@@ -157,7 +152,7 @@ public class LightTree
         }
     }
 
-    public int Collect(global::System.Span<LightTree.Node> found, LightTree.Node? node, LightTree.Entry area)
+    public int Collect(Span<LightTree.Node> found, LightTree.Node? node, LightTree.Entry area)
     {
         if (node == null)
         {
@@ -198,10 +193,10 @@ public class LightTree
         return count;
     }
 
-    public LightTree.Entry[] Entries = Arrays.New<LightTree.Entry>(Capacity);
+    public readonly LightTree.Entry[] Entries = Arrays.New<LightTree.Entry>(Capacity);
     public LightTree.Entry? FreeEntries;
-    public LightTree.Node[] Nodes = Arrays.New<LightTree.Node>(Capacity);
+    public readonly LightTree.Node[] Nodes = Arrays.New<LightTree.Node>(Capacity);
     public LightTree.Node? FreeNodes;
-    public LightTree.Node Root = new();
+    public readonly LightTree.Node Root = new();
     public int RootSideLength;
 }

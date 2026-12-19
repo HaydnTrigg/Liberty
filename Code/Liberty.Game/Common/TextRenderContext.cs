@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Game.Common;
 
@@ -8,7 +10,6 @@ public abstract class TextRenderContext
     public class FontDescription
     {
         public string? Name;
-
 
         public int Height;
         public bool Bold;
@@ -44,7 +45,7 @@ public abstract class TextRenderContext
         public TextRenderAttributes Attributes = new();
         public int PositionY;
         public int PositionX;
-        public global::Liberty.Platform.Interop.Rect Clip;
+        public Rect Clip;
     }
 
     public abstract int GetCellHeight();
@@ -59,9 +60,9 @@ public abstract class TextRenderContext
 
     public abstract void ExecuteImage(TextRenderContext.Image image, bool render);
 
-    public abstract void SetClipRectangle(in global::Liberty.Platform.Interop.Rect rectangle);
+    public abstract void SetClipRectangle(in Rect rectangle);
 
-    public abstract void GetClipRectangle(ref global::Liberty.Platform.Interop.Rect rectangle);
+    public abstract void GetClipRectangle(ref Rect rectangle);
 
     public abstract TextRenderContext.Image? CreateImage(string? fileName);
 
@@ -115,11 +116,6 @@ public abstract class TextRenderContext
         SetClipRectangle(state.Clip);
     }
 
-    public TextRenderAttributes GetCurrentAttributes()
-    {
-        return CurrentAttributes;
-    }
-
     public TextRenderAttributes GetDefaultAttributes()
     {
         return DefaultAttributesStack.Count == 0 ? DefaultAttributes : DefaultAttributesStack.Peek();
@@ -165,21 +161,11 @@ public abstract class TextRenderContext
         PositionX = x;
     }
 
-    public void SetOriginY(int y)
-    {
-        OriginY = y;
-    }
-
-    public void SetOriginX(int x)
-    {
-        OriginX = x;
-    }
-
     public void ResetToDefault()
     {
         if (DefaultAttributesStack.Count != 0)
         {
-            global::System.Diagnostics.Debug.Write($"size {DefaultAttributesStack.Count}\n");
+            Debug.Write($"size {DefaultAttributesStack.Count}\n");
         }
         ClearDefaultAttributes();
         CurrentAttributes.CopyFrom(GetDefaultAttributes());

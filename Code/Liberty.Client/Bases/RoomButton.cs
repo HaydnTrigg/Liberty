@@ -2,11 +2,9 @@ namespace Liberty.Client.Bases;
 
 public class RoomButton
 {
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
     }
-
-    public void Delete() => Destruct();
 
     public virtual void Activate()
     {
@@ -18,7 +16,7 @@ public class RoomButton
 
     public RoomId Location;
 
-    public HotspotBehavior Behavior = HotspotBehavior.None;
+    public HotspotBehavior Behavior;
 
     public void Set(RoomId location, HotspotBehavior behavior)
     {

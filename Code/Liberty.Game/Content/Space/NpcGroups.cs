@@ -125,7 +125,7 @@ public static class NpcGroups
 
                 SpaceObjects.GetType(target, ref type);
                 if (player != null &&
-                    (GateLocks.IsGateLocked(player.GetClient(), target) || type is ObjectType.Station or ObjectType.DockingRing))
+                    (GateLocks.IsGateLocked(player.Client, target) || type is ObjectType.Station or ObjectType.DockingRing))
                 {
                     return FormationRequestResult.LeaderDocking;
                 }
@@ -145,7 +145,7 @@ public static class NpcGroups
             return FormationRequestResult.NoFreePosition;
         }
 
-        if (player != null && leaderPlayer != null && !player.IsGroupMember(leaderPlayer.GetClient()))
+        if (player != null && leaderPlayer != null && !player.IsGroupMember(leaderPlayer.Client))
         {
             return FormationRequestResult.Refused;
         }
@@ -399,7 +399,7 @@ public static class NpcGroups
         return IsInViewCone(position, view, range, angle);
     }
 
-    public static int CountShipsInView(SystemInfo system, in Transform view, float nearRange, float range, global::System.ReadOnlySpan<uint> shipClass)
+    public static int CountShipsInView(SystemInfo system, in Transform view, float nearRange, float range, ReadOnlySpan<uint> shipClass)
     {
         float nearSquared = nearRange * nearRange;
         int count = 0;
@@ -458,6 +458,6 @@ public static class NpcGroups
         Vector forward = -view.Orientation.GetK();
         float cosine = Vector.Dot(forward, offset) / (forward.Magnitude() * offset.Magnitude());
 
-        return cosine >= global::System.Math.Cos((double)(angle * 0.5f * MathConstants.DegreesToRadians));
+        return cosine >= Math.Cos((double)(angle * 0.5f * MathConstants.DegreesToRadians));
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Liberty.Game.Common.Ai;
@@ -238,7 +239,7 @@ public class SpaceSupport : ContentObject
         if (GameApi.SinglePlayer())
         {
             ContentPlayer? player = ContentPlayer.GetFirst();
-            if (player != null && player.GetMission() != 0 && player.Ship != null && player.Ship.IsInCombat())
+            if (player != null && player.Mission != 0 && player.Ship != null && player.Ship.IsInCombat())
             {
                 return;
             }
@@ -322,7 +323,7 @@ public class SpaceSupport : ContentObject
             Affiliation = ReputationGroupId.None;
             Reputation = -1;
             IsPlayer = false;
-            global::System.Array.Clear(Attitudes);
+            Array.Clear(Attitudes);
         }
 
         public bool Valid;
@@ -396,7 +397,7 @@ public class SpaceSupport : ContentObject
 
     private static bool IsNear(ReputationObject first, ReputationObject second)
     {
-        return global::System.MathF.Sqrt((first.Position - second.Position).MagnitudeSquared()) <= AttitudeRange;
+        return MathF.Sqrt((first.Position - second.Position).MagnitudeSquared()) <= AttitudeRange;
     }
 
     private static void TakeSides(ReputationObject taker, ReputationObject enemy, ReputationObject friendObject, SystemId system)
@@ -414,7 +415,7 @@ public class SpaceSupport : ContentObject
     {
         VectorSet<ContentPlayer> players = system.GetPlayers();
         Vector position = player.RequiredShip.GetPosition();
-        global::System.Span<ObjectId> ids = stackalloc ObjectId[(int)MaxObjects];
+        Span<ObjectId> ids = stackalloc ObjectId[(int)MaxObjects];
         uint count = 0;
         StarSystems.ScanObjects(system.GetId(), ids, MaxObjects, position, AttitudeRange, s_attitudeTypes, ref count);
         ReputationObject[] objects = ContentModule.Current._reputationObjects;
@@ -514,7 +515,7 @@ public class SpaceSupport : ContentObject
 
                         float reputation = 0.0f;
                         Reputations.GetReputation(liked.Reputation, rival.Affiliation, ref reputation);
-                        bool unchanged = global::System.MathF.Abs(reputation - rival.Attitudes[likedIndex]) < AttitudeEpsilon + AttitudeEpsilon;
+                        bool unchanged = MathF.Abs(reputation - rival.Attitudes[likedIndex]) < AttitudeEpsilon + AttitudeEpsilon;
                         if (!unchanged)
                         {
                             if (observerToLiked < ReputationScale.FriendlyMaximum)
@@ -664,7 +665,7 @@ public class SpaceSupport : ContentObject
 
                 Reputations.GetAttitude(solarReputation, playerReputation, ref attitude);
                 Reputations.GetReputation(playerReputation, affiliation, ref reputation);
-                if (global::System.MathF.Abs(attitude - reputation) > 0.01)
+                if (MathF.Abs(attitude - reputation) > 0.01)
                 {
                     Reputations.SetAttitude(solarReputation, playerReputation, reputation);
                 }
@@ -679,7 +680,7 @@ public class SpaceSupport : ContentObject
         InitGcs();
     }
 
-    private static global::System.ReadOnlySpan<GcsEventKind> InitGcsMissionKinds =>
+    private static ReadOnlySpan<GcsEventKind> InitGcsMissionKinds =>
     [
         GcsEventKind.Damage, GcsEventKind.Kill, GcsEventKind.Insights,
         GcsEventKind.AllClear, GcsEventKind.NoEngagement, GcsEventKind.CombatDrift,
@@ -805,7 +806,7 @@ public class SpaceSupport : ContentObject
             {
                 ContentPlayer? player = ContentPlayer.FindByShip(request.Ship);
 
-                if (player != null && player.GetManeuver() == BehaviorType.Formation)
+                if (player != null && player.Maneuver == BehaviorType.Formation)
                 {
                     player.SetManeuver(BehaviorType.Null);
                 }
@@ -966,7 +967,7 @@ public class SpaceSupport : ContentObject
             if (player != null)
             {
                 player.SetManeuver(maneuver.Maneuver);
-                player.SetManeuverTarget(maneuver.Ship);
+                player.ManeuverTarget = maneuver.Ship;
             }
             break;
         }
@@ -1070,9 +1071,9 @@ public class SpaceSupport : ContentObject
 
         foreach (KeyValuePair<ClientId, ContentPlayer> playerEntry in ContentModule.Current._players)
         {
-            if (playerEntry.Value.GetManeuverTarget() == ship)
+            if (playerEntry.Value.ManeuverTarget == ship)
             {
-                playerEntry.Value.SetManeuverTarget(ObjectId.None);
+                playerEntry.Value.ManeuverTarget = ObjectId.None;
             }
         }
 
@@ -1080,19 +1081,11 @@ public class SpaceSupport : ContentObject
 
         if (system != null)
         {
+            system.LeaveTradeLane(ship, ObjectId.None);
             NpcDirectives? npc = system.FindShip(ship);
 
             if (npc != null)
             {
-                if (npc.InTradeLane())
-                {
-                    ObjectId ring = ObjectId.None;
-                    ObjectId lane = ObjectId.None;
-
-                    npc.GetLaneRings(ref ring, ref lane);
-                    system.LeaveTradeLane(ship, ring);
-                }
-
                 NpcShip? npcShip = npc.IsNpcShip() ? (NpcShip)npc : null;
                 bool replaced = false;
 
@@ -1327,23 +1320,23 @@ public class SpaceSupport : ContentObject
                     droppable = itemCount;
                     if (properties.WorthMultiplier != 0)
                     {
-                        droppable = DoubleToInt(global::System.Math.Floor((itemCount < excess / properties.WorthMultiplier ? itemCount : excess / properties.WorthMultiplier) + 0.5));
+                        droppable = DoubleToInt(Math.Floor((itemCount < excess / properties.WorthMultiplier ? itemCount : excess / properties.WorthMultiplier) + 0.5));
                     }
                 }
 
                 droppable = properties.MaxDrop < properties.MinDrop + droppable ? properties.MaxDrop : properties.MinDrop + droppable;
 
                 float amount = (itemCount < droppable ? itemCount : droppable) * properties.DropChance;
-                int drop = DoubleToInt(global::System.Math.Floor((double)amount));
+                int drop = DoubleToInt(Math.Floor((double)amount));
 
-                if (GameRandom.Chance((float)(amount - global::System.Math.Floor((double)amount))))
+                if (GameRandom.Chance((float)(amount - Math.Floor((double)amount))))
                 {
                     drop++;
                 }
                 count = properties.MaxDropLarge < drop ? properties.MaxDropLarge : drop;
             }
 
-            equipment.SetStatus((float)(GameRandom.Fraction() * 0.3f + 0.5));
+            equipment.Status = (float)(GameRandom.Fraction() * 0.3f + 0.5);
             equipment.SetCount(count);
         }
 
@@ -1358,7 +1351,7 @@ public class SpaceSupport : ContentObject
                 {
                     EquipmentItem equipment = new();
 
-                    equipment.SetArchetypeId(new ArchetypeId(lootType.Nickname.GetId()));
+                    equipment.ArchetypeId = new ArchetypeId(lootType.Nickname.GetId());
                     equipment.SetCount((int)GameRandom.Range(lootType.MinDrop, lootType.MaxDrop));
                     items.Add(equipment);
                 }

@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Bases;
 
 public class RoomCameraState
@@ -45,14 +47,14 @@ public class RoomCameraState
     internal static bool AreSame(RoomCameraState first, RoomCameraState second)
     {
         Vector offset = first.Position - second.Position;
-        if (global::System.MathF.Abs(offset.X) >= 1e-7f || global::System.MathF.Abs(offset.Y) >= 1e-7f || global::System.MathF.Abs(offset.Z) >= 1e-7f ||
-            global::System.MathF.Abs(first.Fov - second.Fov) >= 1e-4f || global::System.MathF.Abs(first.NearClip - second.NearClip) >= 1e-7f ||
-            global::System.MathF.Abs(first.FarClip - second.FarClip) >= 1e-7f)
+        if (MathF.Abs(offset.X) >= 1e-7f || MathF.Abs(offset.Y) >= 1e-7f || MathF.Abs(offset.Z) >= 1e-7f ||
+            MathF.Abs(first.Fov - second.Fov) >= 1e-4f || MathF.Abs(first.NearClip - second.NearClip) >= 1e-7f ||
+            MathF.Abs(first.FarClip - second.FarClip) >= 1e-7f)
         {
             return false;
         }
         Quaternion turn = first.Orientation - second.Orientation;
-        return global::System.MathF.Abs(turn.X) < 1e-5f && global::System.MathF.Abs(turn.Y) < 1e-5f && global::System.MathF.Abs(turn.Z) < 1e-5f &&
-            global::System.MathF.Abs(turn.W) < 1e-5f;
+        return MathF.Abs(turn.X) < 1e-5f && MathF.Abs(turn.Y) < 1e-5f && MathF.Abs(turn.Z) < 1e-5f &&
+            MathF.Abs(turn.W) < 1e-5f;
     }
 }

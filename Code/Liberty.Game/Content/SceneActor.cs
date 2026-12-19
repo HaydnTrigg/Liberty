@@ -5,7 +5,6 @@ public class SceneActor
 {
     public SceneActor()
     {
-        Npc = null;
         Placement = -1;
     }
 

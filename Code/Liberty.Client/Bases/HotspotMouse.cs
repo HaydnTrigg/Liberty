@@ -1,5 +1,7 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Platform;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Bases;
 
@@ -12,7 +14,7 @@ public static class HotspotMouse
         s_suspended = false;
     }
 
-    public static bool MouseButton(uint message, global::Liberty.Platform.Interop.Point point)
+    public static bool MouseButton(WindowMessage message, Point point)
     {
         if (s_suspended)
         {
@@ -23,7 +25,7 @@ public static class HotspotMouse
         {
             return false;
         }
-        if (message == WindowMessages.LeftButtonDown)
+        if (message == WindowMessage.LeftButtonDown)
         {
             s_current.Notify(HotspotMouseEvent.Click);
         }
@@ -33,14 +35,11 @@ public static class HotspotMouse
     public static void MouseLeave()
     {
         s_tracking = false;
-        if (s_current != null)
-        {
-            s_current.Notify(HotspotMouseEvent.Leave);
-        }
+        s_current?.Notify(HotspotMouseEvent.Leave);
         s_current = null;
     }
 
-    public static bool MouseMove(global::Liberty.Platform.Interop.Point point)
+    public static bool MouseMove(Point point)
     {
         if (s_suspended)
         {
@@ -58,10 +57,7 @@ public static class HotspotMouse
         }
     }
 
-    public static void ResetHotspot()
-    {
-        s_current = null;
-    }
+    public static void ResetHotspot() => s_current = null;
 
     public static void Update()
     {
@@ -71,22 +67,16 @@ public static class HotspotMouse
         }
     }
 
-    public static void Suspend()
-    {
-        s_suspended = true;
-    }
+    public static void Suspend() => s_suspended = true;
 
-    public static void Resume()
-    {
-        s_suspended = false;
-    }
+    public static void Resume() => s_suspended = false;
 
-    internal static bool s_suspended = false;
+    internal static bool s_suspended;
     internal static Hotspot? s_current;
-    internal static bool s_tracking = false;
-    internal static global::Liberty.Platform.Interop.Point s_lastPoint;
+    internal static bool s_tracking;
+    internal static Point s_lastPoint;
 
-    internal static void Track(global::Liberty.Platform.Interop.Point point)
+    internal static void Track(Point point)
     {
         s_tracking = true;
         s_lastPoint = point;
@@ -97,15 +87,9 @@ public static class HotspotMouse
             return;
         }
 
-        if (s_current != null)
-        {
-            s_current.Notify(HotspotMouseEvent.Leave);
-        }
+        s_current?.Notify(HotspotMouseEvent.Leave);
         s_current = found;
-        if (s_current != null)
-        {
-            s_current.Notify(HotspotMouseEvent.Enter);
-        }
+        s_current?.Notify(HotspotMouseEvent.Enter);
     }
 
     public class LocalHandler : Event.IHandler
@@ -118,7 +102,7 @@ public static class HotspotMouse
 
         public virtual bool Handle(UserCommand @event)
         {
-            global::Liberty.Platform.Interop.Point point = Mouse.Position;
+            Point point = Mouse.Position;
             switch (@event)
             {
                 case UserCommand.Move:
@@ -132,9 +116,9 @@ public static class HotspotMouse
                     }
 
                 case UserCommand.Button0:
-                    if (KeyMap.GetState().Down)
+                    if (KeyMap.State.Down)
                     {
-                        return MouseButton(WindowMessages.LeftButtonDown, point);
+                        return MouseButton(WindowMessage.LeftButtonDown, point);
                     }
                     break;
             }

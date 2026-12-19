@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Liberty.Files;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Server;
 using Liberty.Game.Server.Space;
@@ -214,11 +215,10 @@ public static class SystemPaths
         string folder = "";
         string file = "";
 
-        global::Liberty.Files.FileSystems.FileSystem tableFile = GameApi.GetDataPath();
         file = Path.Combine("Universe", Files[(int)ConnectionType.Any]);
-        if (tableFile.GetAttributes(file) != global::Liberty.Files.FileSystems.FileSystem.InvalidValue)
+        if (DataFolder.Exists(file))
         {
-            folder = Path.Combine(tableFile.GetFileName(), "Universe");
+            folder = Path.Combine(DataFolder.Root, "Universe");
             Load(folder);
             return;
         }

@@ -1,10 +1,12 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public static class TurnHelper
 {
     public static float ClampedDot(in Vector first, in Vector second)
     {
-        return global::System.Math.Clamp(Vector.Dot(first, second), -1.0f, 1.0f);
+        return Math.Clamp(Vector.Dot(first, second), -1.0f, 1.0f);
     }
 
     public static Vector Project(in Vector vector, in Vector onto)
@@ -32,7 +34,7 @@ public static class TurnHelper
         float discriminant = quadraticB * quadraticB - 4.0f * quadraticA * (quadraticC - touchDistance * touchDistance);
         if (discriminant >= 0.0f && quadraticA * quadraticA >= 0.01f)
         {
-            float root = global::System.MathF.Sqrt(discriminant);
+            float root = MathF.Sqrt(discriminant);
             float inverseDenominator = 1.0f / (2.0f * quadraticA);
             float plusRoot = (root - quadraticB) * inverseDenominator;
             float minusRoot = (-quadraticB - root) * inverseDenominator;
@@ -66,7 +68,7 @@ public static class TurnHelper
     public static float GetAngle(in Matrix3 orientation, in Vector target, in Vector from)
     {
         Vector direction = Normalized(target - from);
-        return global::System.MathF.Abs(global::System.MathF.Acos(ClampedDot(direction, orientation.GetK())));
+        return MathF.Abs(MathF.Acos(ClampedDot(direction, orientation.GetK())));
     }
 
     public static Matrix3 GetOrientation(in Matrix3 orientation, in Vector direction, Vector? upDirection)
@@ -81,7 +83,7 @@ public static class TurnHelper
         axisK = Normalized(axisK);
         if (upDirection is Vector upVector)
         {
-            if (global::System.MathF.Abs(ClampedDot(upVector, axisK)) < 0.999f)
+            if (MathF.Abs(ClampedDot(upVector, axisK)) < 0.999f)
             {
                 axisI = Normalized(Vector.Cross(upVector, axisK));
                 axisJ = Vector.Cross(axisK, axisI);
@@ -92,7 +94,7 @@ public static class TurnHelper
         axisJ = orientation.GetJ();
         float cosineI = ClampedDot(axisI, axisK);
         float cosineJ = ClampedDot(axisJ, axisK);
-        if (global::System.MathF.Abs(cosineJ) < 0.9999f)
+        if (MathF.Abs(cosineJ) < 0.9999f)
         {
             axisJ -= axisK * cosineJ;
             axisJ = Normalized(axisJ);
@@ -143,20 +145,20 @@ public static class TurnHelper
         Matrix3 delta = target * orientation.Transpose();
         Quaternion rotation = new Quaternion(delta);
 
-        float angle = 2.0f * global::System.MathF.Acos(global::System.Math.Clamp(rotation.W, -1.0f, 1.0f));
+        float angle = 2.0f * MathF.Acos(Math.Clamp(rotation.W, -1.0f, 1.0f));
 
-        Vector axis = new Vector(global::System.MathF.Asin(global::System.Math.Clamp(rotation.X, -1.0f, 1.0f)),
-            global::System.MathF.Asin(global::System.Math.Clamp(rotation.Y, -1.0f, 1.0f)),
-            global::System.MathF.Asin(global::System.Math.Clamp(rotation.Z, -1.0f, 1.0f)));
+        Vector axis = new Vector(MathF.Asin(Math.Clamp(rotation.X, -1.0f, 1.0f)),
+            MathF.Asin(Math.Clamp(rotation.Y, -1.0f, 1.0f)),
+            MathF.Asin(Math.Clamp(rotation.Z, -1.0f, 1.0f)));
         float lengthSquared = axis.MagnitudeSquared();
         if (lengthSquared > 1e-5f)
         {
-            axis /= global::System.MathF.Sqrt(lengthSquared);
+            axis /= MathF.Sqrt(lengthSquared);
         }
 
         Vector throttle = Matrix3.TransposeMultiply(orientation, axis);
-        float throttleX = global::System.MathF.Abs(throttle.X);
-        float throttleY = global::System.MathF.Abs(throttle.Y);
+        float throttleX = MathF.Abs(throttle.X);
+        float throttleY = MathF.Abs(throttle.Y);
         double biggest = throttleX < throttleY ? throttleY : throttleX;
         if (biggest > 0.001)
         {
@@ -164,7 +166,7 @@ public static class TurnHelper
             throttle.X *= scale;
             throttle.Y *= scale;
         }
-        if (global::System.MathF.Abs(throttle.Z) > 0.1f)
+        if (MathF.Abs(throttle.Z) > 0.1f)
         {
             throttle.Z = throttle.Z > 0.0f ? 1.0f : -1.0f;
         }
@@ -201,8 +203,8 @@ public static class TurnHelper
         Vector pitchAxis = Project(throttle, orientation.GetI());
         Vector yawAxis = Project(throttle, orientation.GetJ());
         Vector rollAxis = Project(throttle, orientation.GetK());
-        float angleK = global::System.MathF.Acos(ClampedDot(target.GetK(), orientation.GetK()));
-        float angleJ = global::System.MathF.Acos(ClampedDot(target.GetJ(), orientation.GetJ()));
+        float angleK = MathF.Acos(ClampedDot(target.GetK(), orientation.GetK()));
+        float angleJ = MathF.Acos(ClampedDot(target.GetJ(), orientation.GetJ()));
 
         float maxThrottle = 1.0f;
         Vector spin = Matrix3.TransposeMultiply(orientation, ship.GetAngularVelocity());
@@ -268,7 +270,7 @@ public static class TurnHelper
         }
         Vector axisK = Normalized(-direction);
         Vector upVector = upDirection ?? new Vector(0.0f, 1.0f, 0.0f);
-        if (global::System.MathF.Abs(ClampedDot(axisK, upVector)) < cosine)
+        if (MathF.Abs(ClampedDot(axisK, upVector)) < cosine)
         {
             Vector axisI = Normalized(Vector.Cross(upVector, axisK));
             orientation.SetI(axisI);
@@ -313,7 +315,7 @@ public static class TurnHelper
 
         Matrix3 rollTarget = target;
         ref readonly Matrix3 shipOrientation = ref ship.GetOrientation();
-        float noseUpCosine = global::System.MathF.Abs(Vector.Dot(shipOrientation.GetK(), upDirection));
+        float noseUpCosine = MathF.Abs(Vector.Dot(shipOrientation.GetK(), upDirection));
         float upright = Vector.Dot(shipOrientation.GetJ(), upDirection);
         if (!(noseUpCosine > 0.999f || (upright < 0.0f && !ship.IsPlayer())))
         {
@@ -324,16 +326,16 @@ public static class TurnHelper
             {
                 Vector levelSide = Matrix3.TransposeMultiply(shipOrientation, level.GetI());
                 float along = -ClampedDot(levelSide, Normalized(new Vector(-turn.Y, turn.X, 0.0f)));
-                roll = global::System.Math.Clamp(along * turn.Magnitude(), -1.0f, 1.0f);
+                roll = Math.Clamp(along * turn.Magnitude(), -1.0f, 1.0f);
             }
 
             float bank = 0.0f;
-            float amount = global::System.MathF.Abs(roll);
+            float amount = MathF.Abs(roll);
             if (amount > 0.01f)
             {
                 float engineThrottle = 0.0f;
                 ship.Ship.GetThrottle(ref engineThrottle);
-                float absoluteThrottle = global::System.MathF.Abs(engineThrottle);
+                float absoluteThrottle = MathF.Abs(engineThrottle);
                 engineThrottle = absoluteThrottle < 0.4f ? 0.4f : absoluteThrottle;
                 bank = ship.Ship.GetMaxBankAngle() * engineThrottle * amount;
                 if (roll < 0.0f)
@@ -341,9 +343,9 @@ public static class TurnHelper
                     bank = -bank;
                 }
             }
-            float cosine = global::System.MathF.Cos(global::System.MathF.Abs(bank));
+            float cosine = MathF.Cos(MathF.Abs(bank));
 
-            if (global::System.MathF.Abs(Vector.Dot(shipOrientation.GetK(), upDirection)) < 0.9999f && amount > 0.01f)
+            if (MathF.Abs(Vector.Dot(shipOrientation.GetK(), upDirection)) < 0.9999f && amount > 0.01f)
             {
                 Vector sideI = Normalized(Vector.Cross(upDirection, shipOrientation.GetK()));
                 float sideCosine = ClampedDot(Normalized(sideI), shipOrientation.GetI());
@@ -351,10 +353,10 @@ public static class TurnHelper
                 rollTarget.SetJ(Normalized(Vector.Cross(shipOrientation.GetK(), sideI)));
                 rollTarget.SetK(shipOrientation.GetK());
                 RollOrientation(ref rollTarget, bank);
-                float error = global::System.MathF.Acos(ClampedDot(rollTarget.GetI(), shipOrientation.GetI()));
+                float error = MathF.Acos(ClampedDot(rollTarget.GetI(), shipOrientation.GetI()));
 
                 float upSide = 0.0f;
-                if (global::System.MathF.Abs(Vector.Dot(shipOrientation.GetJ(), upDirection)) < 0.9999f)
+                if (MathF.Abs(Vector.Dot(shipOrientation.GetJ(), upDirection)) < 0.9999f)
                 {
                     upSide = Vector.Dot(Vector.Cross(shipOrientation.GetJ(), upDirection), shipOrientation.GetK());
                 }
@@ -419,7 +421,6 @@ public static class TurnHelper
 
     public static float GetBoxDistance(ShipInfo ship, SpaceObject target)
     {
-        ship.UpdateBox();
         ref readonly Transform transform = ref ship.GetTransform();
         Vector direction = target.GetPosition() - transform.Translation;
         direction.Normalize();
@@ -446,18 +447,6 @@ public static class TurnHelper
             return 0.0f;
         }
         return FastMath.Length(hit - surfacePoint);
-    }
-
-    public static void GetBoxCorners(in Transform transform, in Vector lowCorner, in Vector highCorner, global::System.Span<Vector> corners)
-    {
-        corners[0] = transform.RotateTranslate(new Vector(lowCorner.X, lowCorner.Y, lowCorner.Z));
-        corners[1] = transform.RotateTranslate(new Vector(lowCorner.X, lowCorner.Y, highCorner.Z));
-        corners[2] = transform.RotateTranslate(new Vector(lowCorner.X, highCorner.Y, lowCorner.Z));
-        corners[3] = transform.RotateTranslate(new Vector(lowCorner.X, highCorner.Y, highCorner.Z));
-        corners[4] = transform.RotateTranslate(new Vector(highCorner.X, lowCorner.Y, lowCorner.Z));
-        corners[5] = transform.RotateTranslate(new Vector(highCorner.X, lowCorner.Y, highCorner.Z));
-        corners[6] = transform.RotateTranslate(new Vector(highCorner.X, highCorner.Y, lowCorner.Z));
-        corners[7] = transform.RotateTranslate(new Vector(highCorner.X, highCorner.Y, highCorner.Z));
     }
 
     public static float GetDistance(ShipInfo ship, SpaceObject target)
@@ -806,7 +795,7 @@ public static class TurnHelper
         turn.X = -direction.Y;
         turn.Y = -direction.X;
         turn.Z = 0.0f;
-        float sensitivity = manager.GetTurnSensitivity();
+        float sensitivity = manager.TurnSensitivity;
         if (sensitivity > 0.0)
         {
             float scale = 1.0f / sensitivity;
@@ -840,8 +829,8 @@ public static class TurnHelper
 
     internal static void RollOrientation(ref Matrix3 orientation, float angle)
     {
-        float cosine = global::System.MathF.Cos(angle);
-        float sine = global::System.MathF.Sin(angle);
+        float cosine = MathF.Cos(angle);
+        float sine = MathF.Sin(angle);
         for (int row = 0; row < 3; row++)
         {
             float columnI = orientation[row, 0];

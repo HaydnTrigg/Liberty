@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class CommonChatMessagePacket : Packet
@@ -18,7 +20,7 @@ public class CommonChatMessagePacket : Packet
         {
             MessageSize = size;
             Message = new byte[size];
-            new global::System.Span<byte>(bytes, 0, (int)size).CopyTo(Message);
+            new Span<byte>(bytes, 0, (int)size).CopyTo(Message);
         }
         else
         {
@@ -27,7 +29,7 @@ public class CommonChatMessagePacket : Packet
         }
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteUInt32(MessageSize) ||
@@ -40,7 +42,7 @@ public class CommonChatMessagePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         Message = null;

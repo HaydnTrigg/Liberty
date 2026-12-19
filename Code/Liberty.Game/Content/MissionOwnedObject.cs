@@ -7,14 +7,11 @@ public class MissionOwnedObject
 {
     public MissionOwnedObject()
     {
-        Object = null;
-        FollowStage = MissionFollowStage.NotJumping;
     }
 
     public MissionOwnedObject(ControlledObject @object)
     {
         this.Object = @object;
-        FollowStage = MissionFollowStage.NotJumping;
     }
 
     public ControlledObject? Object;

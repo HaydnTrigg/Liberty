@@ -1,6 +1,5 @@
 using System;
 using Liberty.Engine.Mathematics;
-using Liberty.Files.FileSystems;
 
 namespace Liberty.Engine.Scene.Animation;
 
@@ -10,29 +9,31 @@ public class ChannelObject
 
     private readonly IVirtualChannel? _control;
     private Target _target;
-    private int _root = SceneEngine.InvalidIndex;
+    private EngineInstance? _root;
 
     private protected float PlaybackHead;
 
-    private protected readonly SceneEngine Engine;
-
-    internal ChannelObject(SceneEngine engine, ChannelArchetype archetype)
+    internal ChannelObject(ChannelArchetype? archetype, IVirtualChannel? control)
     {
-        Engine = engine;
         Archetype = archetype;
-    }
-
-    internal ChannelObject(SceneEngine engine, IVirtualChannel control)
-    {
-        Engine = engine;
         _control = control;
     }
 
-    public int Id { get; internal set; }
+    internal static ChannelObject? Create(ChannelDataType type, ChannelArchetype? archetype, IVirtualChannel? control) => type switch
+    {
+        ChannelDataType.Float => new FloatStream(archetype, control),
+        ChannelDataType.Vector => new VectorStream(archetype, control),
+        ChannelDataType.Quaternion => new QuaternionStream(archetype, control),
+        ChannelDataType.VectorAndQuaternion => new FullStream(archetype, control),
+        ChannelDataType.Event => new ChannelObject(archetype, control),
+        _ => null,
+    };
+
+    internal bool IsRegistered { get; set; }
 
     internal AnimationOptions Options { get; private set; }
 
-    internal ChannelArchetype? Archetype { get; }
+    public ChannelArchetype? Archetype { get; }
 
     private protected ChannelArchetype RequiredArchetype => Archetype ?? throw new InvalidOperationException("A virtual channel has no frames.");
 
@@ -46,9 +47,9 @@ public class ChannelObject
 
     internal bool IsFinished { get; private set; }
 
-    internal Target Target => _target;
+    public Target Target => _target;
 
-    internal int Root => _root;
+    internal EngineInstance? Root => _root;
 
     internal float CurrentTime => PlaybackHead;
 
@@ -64,7 +65,7 @@ public class ChannelObject
 
     internal void Finish() => IsFinished = true;
 
-    internal virtual bool SetTarget(in Target newTarget, int newRoot)
+    internal virtual bool SetTarget(in Target newTarget, EngineInstance? newRoot)
     {
         _target = newTarget;
         _root = newRoot;
@@ -79,7 +80,7 @@ public class ChannelObject
         if (_target.Type == TargetType.Joint)
         {
             int dataSize = 0;
-            if (Engine.GetJointInfo(_target.Instance) is JointInfo info)
+            if (_target.Instance?.JointInfo is JointInfo info)
             {
                 dataSize = info.StateVectorSize;
             }
@@ -160,107 +161,36 @@ public class ChannelObject
                 time = IsBackwards ? 0 : Archetype.Duration;
             }
 
-            if (Archetype.GetDataPair(time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) == GeneralResult.Ok)
+            if (Archetype.GetDataPair(time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio))
             {
                 InterpolateAndStore(baseValue, nextValue, ratio);
             }
         }
     }
 
-    private int DealWithEvents(float startTime, float endTime, bool includeStart, bool includeEnd, Span<AnimationEvent> events, ref uint count)
+    private int DealWithEvents(float endTime)
     {
-        int result = 0;
-        ChannelArchetype archetype = RequiredArchetype;
-        float duration = archetype.Duration;
-        uint length = (uint)events.Length;
-
-        bool reachesEnd = IsBackwards ? endTime <= 0.0 : endTime >= duration;
-
-        if (reachesEnd)
+        float duration = RequiredArchetype.Duration;
+        if (!(IsBackwards ? endTime <= 0.0 : endTime >= duration))
         {
-            float toEnd = IsBackwards ? 0.0f - startTime : duration - startTime;
-
-            uint additional = 0;
-
-            if (includeStart)
-            {
-                archetype.GetEventsAtTime(startTime, events, out additional);
-                count = Math.Min(count + additional, length);
-            }
-
-            if (toEnd != 0.0f)
-            {
-                float localEnd = startTime + toEnd;
-
-                archetype.GetEvents(startTime, localEnd, events[(int)count..], out additional);
-                count = Math.Min(count + additional, length);
-
-                if (includeEnd)
-                {
-                    archetype.GetEventsAtTime(localEnd, events[(int)count..], out additional);
-                    count = Math.Min(count + additional, length);
-                }
-            }
-
-            if (Options.Loop)
-            {
-                additional = 0;
-
-                if (IsBackwards)
-                {
-                    DealWithEvents(duration, duration + endTime, includeStart: true, includeEnd: true, events[(int)count..], ref additional);
-                }
-                else
-                {
-                    DealWithEvents(0.0f, endTime - duration, includeStart: true, includeEnd: true, events[(int)count..], ref additional);
-                }
-
-                count = Math.Min(count + additional, length);
-            }
-            else if (Options.Oscillate)
-            {
-                startTime = IsBackwards ? 0.0f : duration;
-                endTime = startTime - endTime;
-
-                TimeScale = -TimeScale;
-
-                additional = 0;
-                DealWithEvents(startTime, endTime, includeStart: false, includeEnd: true, events[(int)count..], ref additional);
-                count = Math.Min(count + additional, length);
-            }
-            else
-            {
-                PlaybackHead = IsBackwards ? 0.0f : duration;
-
-                IsFinished = true;
-                result = AnimationComplete;
-            }
-        }
-        else
-        {
-            uint additional;
-
-            if (includeStart)
-            {
-                archetype.GetEventsAtTime(startTime, events, out additional);
-                count = Math.Min(count + additional, length);
-            }
-
-            if (startTime != endTime)
-            {
-                archetype.GetEvents(startTime, endTime, events[(int)count..], out additional);
-                count = Math.Min(count + additional, length);
-
-                if (includeEnd)
-                {
-                    archetype.GetEventsAtTime(endTime, events[(int)count..], out additional);
-                    count = Math.Min(count + additional, length);
-                }
-            }
-
             PlaybackHead = endTime;
+            return 0;
         }
-        return result;
+        if (Options.Loop)
+        {
+            DealWithEvents(IsBackwards ? duration + endTime : endTime - duration);
+            return 0;
+        }
+        if (Options.Oscillate)
+        {
+            float startTime = IsBackwards ? 0.0f : duration;
+            TimeScale = -TimeScale;
+            DealWithEvents(startTime - endTime);
+            return 0;
+        }
+        PlaybackHead = IsBackwards ? 0.0f : duration;
+        IsFinished = true;
+        return AnimationComplete;
     }
 
     internal int Update(float seconds)
@@ -272,8 +202,6 @@ public class ChannelObject
             return result;
         }
 
-        float previous = PlaybackHead;
-
         PlaybackHead += seconds * TimeScale;
 
         if (_control != null)
@@ -284,16 +212,7 @@ public class ChannelObject
         ChannelArchetype archetype = RequiredArchetype;
         if (archetype.DataType == ChannelDataType.Event)
         {
-            Span<AnimationEvent> events = new AnimationEvent[EventBufferSize];
-
-            uint count = 0;
-            result = DealWithEvents(previous, PlaybackHead, includeStart: true, includeEnd: true, events, ref count);
-
-            if (count != 0 && _target.EventHandler != null)
-            {
-                _target.EventHandler.OnEvent(_target.UserData, events[..(int)count]);
-            }
-            return result;
+            return DealWithEvents(PlaybackHead);
         }
 
         float duration = archetype.Duration;
@@ -324,7 +243,7 @@ public class ChannelObject
                     loopTransform.Translation = full.Position;
                     loopTransform.Orientation = new Matrix3(full.Orientation);
 
-                    _target.EventHandler?.OnLoop(this, ref loopTransform, _target.UserData);
+                    _target.EventHandler?.OnLoop(this, ref loopTransform);
                 }
 
                 StartParameters parameters = new()
@@ -373,15 +292,13 @@ public class ChannelObject
             }
         }
 
-        if (archetype.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) == GeneralResult.Ok)
+        if (archetype.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio))
         {
             InterpolateAndStore(baseValue, nextValue, ratio);
         }
 
         return result;
     }
-
-    internal const int EventBufferSize = 64;
 
     internal virtual void InterpolateAndStore(ReadOnlySpan<float> baseValue, ReadOnlySpan<float> nextValue, float ratio)
     {

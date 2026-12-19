@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Content;
 
 public abstract class BehaviorTask
@@ -29,5 +31,5 @@ public abstract class BehaviorTask
 
     public NpcShip? Owner;
 
-    public NpcShip RequiredOwner => Owner ?? throw new global::System.InvalidOperationException("The task has no ship.");
+    public NpcShip RequiredOwner => Owner ?? throw new InvalidOperationException("The task has no ship.");
 }

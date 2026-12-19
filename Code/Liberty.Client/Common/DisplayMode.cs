@@ -1,3 +1,6 @@
+using System;
+using Liberty.Files.Ini;
+
 namespace Liberty.Client.Common;
 
 public class DisplayMode
@@ -6,17 +9,11 @@ public class DisplayMode
     {
         ColorBpp = -1;
         DepthBpp = -1;
-        StencilBpp = 0;
         PresentInterval = 1;
         BufferCount = 2;
         Flip = true;
-        Fullscreen = false;
-        Adapter = -1;
-        Height = 0;
-        Width = 0;
     }
 
-    public int Adapter;
     public uint Width;
     public uint Height;
 
@@ -43,7 +40,6 @@ public class DisplayMode
 
     public void CopyFrom(DisplayMode other)
     {
-        Adapter = other.Adapter;
         Width = other.Width;
         Height = other.Height;
         ColorBpp = other.ColorBpp;
@@ -67,7 +63,7 @@ public class DisplayMode
 
             bool positive = word[0] != '-';
             char option = word.Length > 1 ? char.ToUpperInvariant(word[1]) : '\0';
-            word = word.Substring(global::System.Math.Min(2, word.Length));
+            word = word.Substring(Math.Min(2, word.Length));
 
             switch (option)
             {
@@ -84,7 +80,7 @@ public class DisplayMode
                     break;
 
                 case 'M':
-                    switch (LeadingNumber.Integer(word))
+                    switch (Numbers.ParseClampedInt(word))
                     {
                         case 320:
                             Width = 320;

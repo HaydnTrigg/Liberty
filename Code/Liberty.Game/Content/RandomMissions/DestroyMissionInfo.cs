@@ -8,13 +8,6 @@ namespace Liberty.Game.Content.RandomMissions;
 
 public class DestroyMissionInfo : RandomMissionInfo
 {
-    public DestroyMissionInfo()
-    {
-        ObjectivePosition = new Vector(0.0f, 0.0f, 0.0f);
-        ObjectiveZone = 0;
-        RandomSeed = 0;
-    }
-
     public Vector ObjectivePosition;
 
     public uint ObjectiveZone;

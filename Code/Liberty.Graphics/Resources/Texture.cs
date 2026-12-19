@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Liberty.Graphics.Interop;
 using Liberty.Platform;
 using Liberty.Platform.Interop;
@@ -11,9 +10,8 @@ internal sealed class Texture : IDisposable
     private readonly GraphicsDevice _device;
     private ID3D11Texture2D? _texture;
     private ID3D11ShaderResourceView? _view;
-    private readonly Dictionary<int, byte[]> _lockCopies = [];
 
-    private Texture(GraphicsDevice device, SurfaceFormat format, int width, int height, int levels, bool cube, DxgiFormat gpuFormat, bool decoded)
+    private Texture(GraphicsDevice device, PixelFormat format, int width, int height, int levels, bool cube, DxgiFormat gpuFormat, bool decoded)
     {
         _device = device;
         Format = format;
@@ -27,7 +25,7 @@ internal sealed class Texture : IDisposable
 
     private ID3D11Texture2D GpuTexture => _texture ?? throw new InvalidOperationException("The texture is disposed.");
 
-    public SurfaceFormat Format { get; }
+    public PixelFormat Format { get; }
 
     public int Width { get; }
 
@@ -43,18 +41,18 @@ internal sealed class Texture : IDisposable
 
     public ID3D11ShaderResourceView? View => _view;
 
-    public static Texture? Create(GraphicsDevice device, SurfaceFormat format, int width, int height, int levels, bool cube)
+    public static Texture? Create(GraphicsDevice device, PixelFormat format, int width, int height, int levels, bool cube)
     {
-        if (width <= 0 || height <= 0 || format == SurfaceFormat.Unknown)
+        if (width <= 0 || height <= 0 || format == PixelFormat.Unknown)
         {
             return null;
         }
         int fullChain = 1 + (int)Math.Log2(Math.Max(width, height));
         levels = levels <= 0 ? fullChain : Math.Min(levels, fullChain);
 
-        DxgiFormat gpuFormat = SurfaceFormats.GpuFormat(format, device);
+        DxgiFormat gpuFormat = format.GpuFormat(device);
         bool decoded = false;
-        if (SurfaceFormats.IsCompressed(format) && (width % 4 != 0 || height % 4 != 0))
+        if (format.IsCompressed() && (width % 4 != 0 || height % 4 != 0))
         {
             Log.Once(LogSeverity.Notice, $"Texture decoded {width}x{height}",
                 $"Liberty.Graphics: a {format} texture of {width} x {height} is held decoded (Direct3D 11's blocks need multiples of 4)");
@@ -99,22 +97,34 @@ internal sealed class Texture : IDisposable
 
     public int LevelHeight(int level) => Math.Max(1, Height >> level);
 
-    private int Subresource(int face, int level) => face * Levels + level;
-
-    public void Upload(int face, int level, ReadOnlySpan<byte> pixels, int pitch)
+    public bool TrySubsurface(uint subsurface, out int face, out int level)
     {
-        _lockCopies.Remove(Subresource(face, level));
-        WriteGpu(face, level, pixels, pitch);
+        face = IsCube ? (int)subsurface : 0;
+        level = IsCube ? 0 : (int)subsurface;
+        return subsurface < (IsCube ? 6u : (uint)Levels);
     }
 
-    private void WriteGpu(int face, int level, ReadOnlySpan<byte> pixels, int pitch)
+    public void Upload(int face, int level, ReadOnlySpan<byte> pixels, int pitch) =>
+        Upload(face, level, LevelWidth(level), LevelHeight(level), null, pixels, pitch);
+
+    public bool Upload(int level, PixelRectangle area, ReadOnlySpan<byte> pixels, int pitch)
     {
-        int width = LevelWidth(level);
-        int height = LevelHeight(level);
-        uint subresource = (uint)Subresource(face, level);
-        if (SurfaceFormats.SameBytes(Format, GpuFormat) && !IsDecoded)
+        if (IsDecoded || Format == PixelFormat.P8 || Format.IsCompressed())
         {
-            _device.Context.UpdateSubresource(GpuTexture, subresource, pixels, (uint)pitch);
+            Log.Once(LogSeverity.Warning, $"Texture region {Format}", $"Liberty.Graphics: a region of a {Format} texture cannot be written");
+            return false;
+        }
+        Box box = new() { Left = (uint)area.Left, Top = (uint)area.Top, Right = (uint)area.Right, Bottom = (uint)area.Bottom, Back = 1 };
+        Upload(0, level, area.Right - area.Left, area.Bottom - area.Top, box, pixels, pitch);
+        return true;
+    }
+
+    private void Upload(int face, int level, int width, int height, Box? region, ReadOnlySpan<byte> pixels, int pitch)
+    {
+        uint subresource = (uint)(face * Levels + level);
+        if (Format.SameBytes(GpuFormat) && !IsDecoded)
+        {
+            _device.Context.UpdateSubresource(GpuTexture, subresource, pixels, (uint)pitch, region);
             return;
         }
 
@@ -125,71 +135,10 @@ internal sealed class Texture : IDisposable
         }
         else
         {
-            PixelConversion.Convert(expanded, width, height, width * 4, SurfaceFormats.Layout(SurfaceFormat.A8R8G8B8),
-                pixels, width, height, pitch, SurfaceFormats.Layout(Format), default, default);
+            PixelConversion.Convert(expanded, width, height, width * 4, PixelFormat.A8R8G8B8.Layout(),
+                pixels, width, height, pitch, Format.Layout(), default, default);
         }
-        _device.Context.UpdateSubresource<byte>(GpuTexture, subresource, expanded, (uint)width * 4);
-    }
-
-    public byte[]? Lock(int face, int level, out int pitch)
-    {
-        pitch = SurfaceFormats.RowBytes(Format, LevelWidth(level));
-        if (IsDecoded || Format == SurfaceFormat.P8)
-        {
-            Log.Once(LogSeverity.Warning, $"Texture lock {Format}", $"Liberty.Graphics: a {Format} texture cannot be locked");
-            return null;
-        }
-        int subresource = Subresource(face, level);
-        if (!_lockCopies.TryGetValue(subresource, out byte[]? copy))
-        {
-            copy = new byte[SurfaceFormats.LevelSize(Format, LevelWidth(level), LevelHeight(level))];
-            ReadGpu(face, level, copy, pitch);
-            _lockCopies[subresource] = copy;
-        }
-        return copy;
-    }
-
-    public void Unlock(int face, int level)
-    {
-        if (_lockCopies.TryGetValue(Subresource(face, level), out byte[]? copy))
-        {
-            WriteGpu(face, level, copy, SurfaceFormats.RowBytes(Format, LevelWidth(level)));
-        }
-    }
-
-    private void ReadGpu(int face, int level, byte[] copy, int pitch)
-    {
-        int width = LevelWidth(level);
-        int height = LevelHeight(level);
-        Texture2DDescription description = new()
-        {
-            Width = (uint)width,
-            Height = (uint)height,
-            MipLevels = 1,
-            ArraySize = 1,
-            Format = GpuFormat,
-            SampleDesc = new SampleDescription { Count = 1 },
-            Usage = Usage.Staging,
-            CpuAccessFlags = CpuAccessFlags.Read,
-        };
-        if (!HResult.Check(_device.Device.CreateTexture2D(description, out ID3D11Texture2D? created), "CreateTexture2D(texture read back)") || created == null)
-        {
-            return;
-        }
-        using ID3D11Texture2D staging = created;
-        _device.Context.CopySubresourceRegion(staging, 0, GpuTexture, (uint)Subresource(face, level));
-        int rows = SurfaceFormats.Rows(Format, height);
-        if (SurfaceFormats.SameBytes(Format, GpuFormat))
-        {
-            HResult.Check(_device.Context.Read(staging, 0, pitch, rows, copy), "Map(texture read back)");
-            return;
-        }
-        byte[] pixels = new byte[width * 4 * height];
-        if (HResult.Check(_device.Context.Read(staging, 0, width * 4, height, pixels), "Map(texture read back)"))
-        {
-            PixelConversion.Convert(copy, width, height, pitch, SurfaceFormats.Layout(Format),
-                pixels, width, height, width * 4, SurfaceFormats.Layout(SurfaceFormat.A8R8G8B8), default, default);
-        }
+        _device.Context.UpdateSubresource<byte>(GpuTexture, subresource, expanded, (uint)width * 4, region);
     }
 
     public void Dispose()
@@ -198,6 +147,5 @@ internal sealed class Texture : IDisposable
         _view = null;
         _texture?.Dispose();
         _texture = null;
-        _lockCopies.Clear();
     }
 }

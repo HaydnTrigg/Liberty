@@ -6,7 +6,7 @@ public class NameValue<T>
     where T : struct
 {
     public string? Name;
-    public T Value = default;
+    public T Value;
 
     public static bool Find(NameValue<T>[] table, string? key, ref T result)
     {

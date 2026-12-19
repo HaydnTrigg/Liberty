@@ -34,7 +34,7 @@ public static class Platform
         {
             User32.SetProcessDpiAwarenessContext(User32.DpiAwarenessPerMonitorV2);
             Log.MaxSeverity = LogSeverity.Trace4;
-            string? folder = UserFolders.Logs;
+            string? folder = UserFolders.Get(UserFolder.Logs);
             if (folder != null)
             {
                 Log.OpenFile(Path.Combine(folder, SpewFileName), LogSeverity.Trace4, append: false);

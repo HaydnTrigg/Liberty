@@ -1,3 +1,6 @@
+using Liberty.Engine.Scene;
+using Liberty.Platform;
+
 namespace Liberty.Game.Common;
 
 public class NonPhysicalAttachment : EquipmentAttachment
@@ -7,35 +10,24 @@ public class NonPhysicalAttachment : EquipmentAttachment
         base.Destruct();
     }
 
-    public int Instance;
+    public EngineInstance? Instance;
     public uint PartId;
     public bool InOwnerPartList;
     public bool PartShield;
 
-    public NonPhysicalAttachment()
-    {
-        Instance = -1;
-        PartId = 0;
-        InOwnerPartList = false;
-    }
-
-    public override int GetRootIndex()
+    public override EngineInstance? GetRootInstance()
     {
         return Instance;
     }
 
     public override GameObject? GetPhysicsOwner()
     {
-        if (Instance != -1)
-        {
-            return (GameObject?)EngineHost.Engine.GetUserObject(Instance);
-        }
-        return null;
+        return Instance?.Owner;
     }
 
     public override void EnableCollisions(bool enable)
     {
-        if (enable == InOwnerPartList || Instance == -1)
+        if (enable == InOwnerPartList || Instance == null)
         {
             return;
         }
@@ -64,8 +56,8 @@ public class NonPhysicalAttachment : EquipmentAttachment
     public override bool Connect(AttachedEquip equipment)
     {
         Instance = equipment.GetArchetype().CreateInstance(null);
-        EngineHost.Engine.UpdateInstance(Instance, 0.0f);
-        if (Instance == -1)
+        Instance?.UpdateJoints();
+        if (Instance == null)
         {
             return false;
         }
@@ -76,14 +68,13 @@ public class NonPhysicalAttachment : EquipmentAttachment
             return false;
         }
 
-        PartId = global::Liberty.Engine.Components.DacomCrc.Compute(equipment.GetParentHardpointName().GetString());
+        PartId = DacomCrc.Compute(equipment.GetParentHardpointName().GetString());
         GameObject owner = Hierarchy.RequireObject(equipment.GetParentConnector(false));
-        EngineHost.Engine.SetUserObject(Instance, owner);
+        Instance.Owner = owner;
         owner.Parts.Add(new GameObject.PartInstance { Part = PartId, Instance = Instance, Shield = false });
-        for (int child = EngineHost.Engine.GetInstanceChildNext(Instance, -1); child != -1;
-            child = EngineHost.Engine.GetInstanceChildNext(Instance, child))
+        foreach (EngineInstance child in Instance.Descendants)
         {
-            EngineHost.Engine.SetUserObject(child, owner);
+            child.Owner = owner;
         }
         InOwnerPartList = true;
         return true;
@@ -92,10 +83,11 @@ public class NonPhysicalAttachment : EquipmentAttachment
     public override GameObject? Disconnect(AttachedEquip equipment, bool explode)
     {
         GameObject? @object = null;
-        GameObject? owner = (GameObject?)EngineHost.Engine.GetUserObject(Instance);
-        if (owner == null)
+        EngineInstance? instance = Instance;
+        GameObject? owner = instance?.Owner;
+        if (instance == null || owner == null)
         {
-            EngineHost.Engine.DestroyInstance(Instance);
+            instance?.Destroy();
         }
         else if (explode)
         {
@@ -104,10 +96,10 @@ public class NonPhysicalAttachment : EquipmentAttachment
             {
                 owner.Parts.RemoveAt(found);
             }
-            EngineHost.Engine.DestroyJoint(EngineHost.Engine.GetInstanceParent(Instance), Instance);
+            instance?.Detach();
             @object = GameObject.Alloc(GameObject.Class.EquipmentObject);
             @object.Open(equipment.GetArchetype());
-            EngineHost.Engine.SetInstanceHandler(Instance, @object);
+            instance?.Handler = @object;
 
             PhysicsSystem.CreateParameters parameters = new();
             parameters.CollisionGroup = PhysicsSystem.CollisionGroupOf(equipment.GetOwner().Id);
@@ -137,9 +129,9 @@ public class NonPhysicalAttachment : EquipmentAttachment
         }
         else
         {
-            PhysicsSystem.DestroyPart(GetRootIndex());
+            PhysicsSystem.DestroyPart(instance);
         }
-        Instance = -1;
+        Instance = null;
         PartId = 0;
         InOwnerPartList = false;
         return @object;

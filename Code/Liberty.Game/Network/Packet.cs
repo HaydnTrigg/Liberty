@@ -1,4 +1,6 @@
+using System;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Liberty.Game.Network;
@@ -7,10 +9,180 @@ public class Packet
 {
     public Packet()
     {
-        Type = 0;
+    }
+
+    protected Packet(PacketType type)
+    {
+        Type = type;
     }
 
     public PacketType Type;
+
+    protected bool Reading { get; private set; }
+
+    protected virtual void Transfer()
+    {
+    }
+
+    protected void Transfer(ref bool value)
+    {
+        if (Reading)
+        {
+            ReadBool(ref value);
+        }
+        else
+        {
+            WriteBool(value);
+        }
+    }
+
+    protected void Transfer(ref byte value)
+    {
+        if (Reading)
+        {
+            ReadByte(ref value);
+        }
+        else
+        {
+            WriteByte(value);
+        }
+    }
+
+    protected void Transfer(ref ushort value)
+    {
+        if (Reading)
+        {
+            ReadUInt16(ref value);
+        }
+        else
+        {
+            WriteUInt16(value);
+        }
+    }
+
+    protected void Transfer(ref uint value)
+    {
+        if (Reading)
+        {
+            ReadUInt32(ref value);
+        }
+        else
+        {
+            WriteUInt32(value);
+        }
+    }
+
+    protected void Transfer(ref int value) => Transfer(ref Unsafe.As<int, uint>(ref value));
+
+    protected void Transfer(FormattedText text)
+    {
+        if (Reading)
+        {
+            ReadFormattedText(text);
+        }
+        else
+        {
+            WriteFormattedText(text);
+        }
+    }
+
+    protected void TransferTerminatedAnsi(ref string text)
+    {
+        byte[] terminated = text.Length == 0 ? [] : TerminatedAnsi(text);
+        uint length = (uint)terminated.Length;
+        Transfer(ref length);
+        if (!Reading)
+        {
+            WriteBytes(terminated, length);
+            return;
+        }
+        string? read = null;
+        ReadTerminatedAnsi(ref read, length);
+        text = read ?? "";
+    }
+
+    protected void Transfer(ref float value)
+    {
+        if (Reading)
+        {
+            ReadSingle(ref value);
+        }
+        else
+        {
+            WriteSingle(value);
+        }
+    }
+
+    protected void Transfer<T>(ref T id) where T : struct, IGameId<T>
+    {
+        if (Reading)
+        {
+            ReadId(ref id);
+        }
+        else
+        {
+            WriteId(id);
+        }
+    }
+
+    protected void TransferEnum<T>(ref T value) where T : unmanaged, Enum
+    {
+        switch (Unsafe.SizeOf<T>())
+        {
+            case 1:
+                Transfer(ref Unsafe.As<T, byte>(ref value));
+                break;
+            case 2:
+                Transfer(ref Unsafe.As<T, ushort>(ref value));
+                break;
+            default:
+                Transfer(ref Unsafe.As<T, uint>(ref value));
+                break;
+        }
+    }
+
+    protected void Transfer(ref Vector value)
+    {
+        Transfer(ref value.X);
+        Transfer(ref value.Y);
+        Transfer(ref value.Z);
+    }
+
+    protected void Transfer(ref Quaternion value)
+    {
+        Transfer(ref value.W);
+        Transfer(ref value.X);
+        Transfer(ref value.Y);
+        Transfer(ref value.Z);
+    }
+
+    protected void TransferSmall(ref ArchetypeId id)
+    {
+        ushort small = Archetype.LargeIdToSmallId(id);
+        Transfer(ref small);
+        if (Reading)
+        {
+            id = Archetype.SmallIdToLargeId(small);
+        }
+    }
+
+    protected void TransferPacked(ref Quaternion value)
+    {
+        TransferPacked(ref value.X);
+        TransferPacked(ref value.Y);
+        TransferPacked(ref value.Z);
+        TransferPacked(ref value.W);
+    }
+
+    private void TransferPacked(ref float value)
+    {
+        byte packed = (byte)PackUnit(value);
+        Transfer(ref packed);
+        if (Reading)
+        {
+            value = UnpackUnit((sbyte)packed);
+        }
+    }
 
     protected void SetType(PacketType packetType)
     {
@@ -19,7 +191,7 @@ public class Packet
 
     protected bool WriteByte(byte value)
     {
-        if (!Take(1, PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        if (!Take(1, PacketResult.WriteFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -39,7 +211,7 @@ public class Packet
 
     protected bool WriteUInt16(ushort value)
     {
-        if (!Take(sizeof(ushort), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        if (!Take(sizeof(ushort), PacketResult.WriteFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -54,7 +226,7 @@ public class Packet
 
     protected bool WriteUInt32(uint value)
     {
-        if (!Take(sizeof(uint), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        if (!Take(sizeof(uint), PacketResult.WriteFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -74,12 +246,12 @@ public class Packet
 
     protected bool WriteSingle(float value)
     {
-        return WriteUInt32(global::System.BitConverter.SingleToUInt32Bits(value));
+        return WriteUInt32(BitConverter.SingleToUInt32Bits(value));
     }
 
     protected bool WriteVector(PacketVector value)
     {
-        if (!Take(3 * sizeof(float), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        if (!Take(3 * sizeof(float), PacketResult.WriteFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -96,7 +268,7 @@ public class Packet
 
     protected bool WriteQuaternion(PacketQuaternion value)
     {
-        if (!Take(4 * sizeof(float), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        if (!Take(4 * sizeof(float), PacketResult.WriteFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -107,9 +279,9 @@ public class Packet
         return true;
     }
 
-    protected bool WriteUInt32s(global::System.ReadOnlySpan<uint> values, uint count)
+    protected bool WriteUInt32s(ReadOnlySpan<uint> values, uint count)
     {
-        if (!Take((ulong)count * sizeof(uint), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        if (!Take((ulong)count * sizeof(uint), PacketResult.WriteFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -120,9 +292,9 @@ public class Packet
         return true;
     }
 
-    protected bool WriteChars(global::System.ReadOnlySpan<char> text, uint count)
+    protected bool WriteChars(ReadOnlySpan<char> text, uint count)
     {
-        if (!Take((ulong)count * sizeof(char), PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        if (!Take((ulong)count * sizeof(char), PacketResult.WriteFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -135,7 +307,7 @@ public class Packet
 
     protected bool ReadByte(ref byte value)
     {
-        if (!Take(1, PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take(1, PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -211,7 +383,7 @@ public class Packet
 
     protected bool ReadUInt16(ref ushort value)
     {
-        if (!Take(sizeof(ushort), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take(sizeof(ushort), PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -232,7 +404,7 @@ public class Packet
 
     protected bool ReadUInt32(ref uint value)
     {
-        if (!Take(sizeof(uint), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take(sizeof(uint), PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -262,14 +434,14 @@ public class Packet
         return true;
     }
 
-    protected bool ReadEnum<T>(ref T value) where T : unmanaged, System.Enum
+    protected bool ReadEnum<T>(ref T value) where T : unmanaged, Enum
     {
         uint raw = 0;
         if (!ReadUInt32(ref raw))
         {
             return false;
         }
-        value = System.Runtime.CompilerServices.Unsafe.BitCast<uint, T>(raw);
+        value = Unsafe.BitCast<uint, T>(raw);
         return true;
     }
 
@@ -280,13 +452,13 @@ public class Packet
         {
             return false;
         }
-        value = global::System.BitConverter.UInt32BitsToSingle(raw);
+        value = BitConverter.UInt32BitsToSingle(raw);
         return true;
     }
 
     protected bool ReadVector(ref PacketVector value)
     {
-        if (!Take(3 * sizeof(float), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take(3 * sizeof(float), PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -310,7 +482,7 @@ public class Packet
 
     protected bool ReadQuaternion(ref PacketQuaternion value)
     {
-        if (!Take(4 * sizeof(float), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take(4 * sizeof(float), PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -322,9 +494,9 @@ public class Packet
         return true;
     }
 
-    protected bool ReadUInt32s(global::System.Span<uint> values, uint count)
+    protected bool ReadUInt32s(Span<uint> values, uint count)
     {
-        if (!Take((ulong)count * sizeof(uint), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take((ulong)count * sizeof(uint), PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -368,11 +540,11 @@ public class Packet
 
     protected bool ReadChars(ref string text, uint count)
     {
-        if (!Take((ulong)count * sizeof(char), PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take((ulong)count * sizeof(char), PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
-        text = global::Liberty.Game.Text.FromUtf16(bytes);
+        text = Text.FromUtf16(bytes);
         return true;
     }
 
@@ -398,11 +570,11 @@ public class Packet
     {
         uint length = 0;
         if (!ReadTextLength(ref length) ||
-            !Take(length, PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+            !Take(length, PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
-        text = global::System.Text.Encoding.Latin1.GetString(bytes);
+        text = Encoding.Latin1.GetString(bytes);
         return true;
     }
 
@@ -424,26 +596,30 @@ public class Packet
     {
         public uint Size = 0;
         public uint MaxSize = 0;
-        public global::System.Memory<byte> Buffer;
+        public Memory<byte> Buffer;
         public int Position = 0;
         public PacketResult Error = PacketResult.Ok;
     }
 
     protected Packet.BufferCursor Cursor = new();
 
-    public virtual PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public virtual PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
+        Reading = false;
         if (!BeginWrite(buffer, maxSize))
         {
             return PacketResult.WriteFailed;
         }
-        return EndWrite(ref written);
+        Transfer();
+        return Cursor.Error != PacketResult.Ok ? PacketResult.WriteFailed : EndWrite(ref written);
     }
 
-    public virtual PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public virtual PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
+        Reading = true;
         BeginRead(buffer, maxSize);
-        return EndRead(ref read);
+        Transfer();
+        return Cursor.Error != PacketResult.Ok ? Cursor.Error : EndRead(ref read);
     }
 
     private bool Claim(ulong count, PacketResult errorCode)
@@ -461,7 +637,7 @@ public class Packet
         return true;
     }
 
-    private bool Take(ulong count, PacketResult errorCode, out global::System.Span<byte> bytes)
+    private bool Take(ulong count, PacketResult errorCode, out Span<byte> bytes)
     {
         if (!Claim(count, errorCode))
         {
@@ -477,7 +653,7 @@ public class Packet
 
     private const uint MessageMask = 0xFFF;
 
-    protected bool BeginWrite(global::System.Memory<byte> buffer, uint maxSize)
+    protected bool BeginWrite(Memory<byte> buffer, uint maxSize)
     {
         Cursor = new Packet.BufferCursor();
         Cursor.Buffer = buffer;
@@ -495,9 +671,9 @@ public class Packet
         return PacketResult.Ok;
     }
 
-    protected bool WriteBytes(global::System.ReadOnlySpan<byte> data, uint count)
+    protected bool WriteBytes(ReadOnlySpan<byte> data, uint count)
     {
-        if (!Take(count, PacketResult.WriteFailed, out global::System.Span<byte> bytes))
+        if (!Take(count, PacketResult.WriteFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -516,7 +692,7 @@ public class Packet
         return WriteUInt16(length) && WriteChars(text, length);
     }
 
-    protected void BeginRead(global::System.Memory<byte> buffer, uint maxSize)
+    protected void BeginRead(Memory<byte> buffer, uint maxSize)
     {
         Cursor = new Packet.BufferCursor();
         Cursor.Buffer = buffer;
@@ -530,9 +706,9 @@ public class Packet
         return PacketResult.Ok;
     }
 
-    protected bool ReadBytes(global::System.Span<byte> data, uint count)
+    protected bool ReadBytes(Span<byte> data, uint count)
     {
-        if (!Take(count, PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take(count, PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
@@ -666,11 +842,11 @@ public class Packet
             text = null;
             return true;
         }
-        if (!Take(length, PacketResult.ReadFailed, out global::System.Span<byte> bytes))
+        if (!Take(length, PacketResult.ReadFailed, out Span<byte> bytes))
         {
             return false;
         }
-        int end = global::System.MemoryExtensions.IndexOf(bytes, (byte)0);
+        int end = MemoryExtensions.IndexOf(bytes, (byte)0);
         text = Encoding.Latin1.GetString(end >= 0 ? bytes.Slice(0, end) : bytes);
         return true;
     }

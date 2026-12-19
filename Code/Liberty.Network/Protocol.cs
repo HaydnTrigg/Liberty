@@ -1,44 +1,50 @@
 namespace Liberty.Network;
 
-internal static class Protocol
+public static class Protocol
 {
-    public const ushort Version = 1;
+    public const int DefaultServerPort = 14041;
 
-    public const int ApplicationSize = 16;
-
-    public const int FrameHeaderSize = 5;
-
-    public const int FrameKindOffset = sizeof(uint);
-
-    public const byte CompressedBatch = 1;
-
-    public const int MaxFrameSize = 1 << 20;
-
-    public const int MaxBatchContent = 512 << 10;
-
-    public const int MaxMessageSize = MaxBatchContent - sizeof(uint);
-
-    public const int CompressMinimum = 32;
+    public const int DefaultMaxPlayers = 16;
 
     public const int MaxEnumerationResponse = 1024;
 
-    public const int MaxTextLength = 259;
+    internal const ushort Version = 3;
 
-    public const ushort DefaultPort = 2302;
+    internal const int ApplicationSize = 16;
 
-    public const int SendBufferSize = 32 << 10;
+    internal const int FrameHeaderSize = 5;
 
-    public const int ConnectTimeout = 3000;
+    internal const int FrameKindOffset = sizeof(uint);
 
-    public const int HandshakeTimeout = 5000;
+    internal const byte CompressedBatch = 1;
 
-    public const int KeepAliveInterval = 1000;
+    internal const int MaxFrameSize = 1 << 20;
 
-    public const int KeepAliveCheckInterval = 250;
+    internal const int MaxBatchContent = 512 << 10;
 
-    public const int DeadTimeout = 30000;
+    internal const int MaxMessageSize = MaxBatchContent - sizeof(uint);
 
-    public const int PingInterval = 1000;
+    internal const int CompressMinimum = 32;
 
-    public const int CloseTimeout = 2000;
+    internal const int MaxTextLength = 259;
+
+    internal const ushort DefaultPort = 2302;
+
+    internal const int DiscoveryPort = 14040;
+
+    internal const int SendBufferSize = 32 << 10;
+
+    internal const int ConnectTimeout = 3000;
+
+    internal const int HandshakeTimeout = 5000;
+
+    internal const int KeepAliveInterval = 1000;
+
+    internal const int KeepAliveCheckInterval = 250;
+
+    internal const int DeadTimeout = 30000;
+
+    internal const int PingInterval = 1000;
+
+    internal const int CloseTimeout = 2000;
 }

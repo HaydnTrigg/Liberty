@@ -17,8 +17,5 @@ internal static class PhysicsRandom
 		s_seed = seed;
 	}
 
-	public static int GetSeed()
-	{
-		return s_seed;
-	}
+	public static int GetSeed() => s_seed;
 }

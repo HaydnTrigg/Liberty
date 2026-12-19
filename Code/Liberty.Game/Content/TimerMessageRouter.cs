@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Content;
@@ -33,7 +34,7 @@ public class TimerMessageRouter : MessageRouter
         {
             message.SetDeliveryOptions(0.0f, sender, receiver, state);
 
-            IMessageHandler? handler = FindHandler(message.GetReceiver());
+            IMessageHandler? handler = FindHandler(message.Receiver);
             if (handler != null)
             {
                 handler.ReceiveMessage(message);
@@ -43,7 +44,7 @@ public class TimerMessageRouter : MessageRouter
 
         float time = (float)(GameSupport.GetGameTime() + delay);
         LinkedListNode<StateMachineMessage>? firstDueLater = Messages.First;
-        while (firstDueLater != null && firstDueLater.Value.GetDeliveryTime() <= time)
+        while (firstDueLater != null && firstDueLater.Value.DeliveryTime <= time)
         {
             firstDueLater = firstDueLater.Next;
         }
@@ -69,9 +70,9 @@ public class TimerMessageRouter : MessageRouter
             return;
         }
 
-        LinkedListNode<StateMachineMessage> node = Messages.First ?? throw new System.InvalidOperationException("No message waits.");
+        LinkedListNode<StateMachineMessage> node = Messages.First ?? throw new InvalidOperationException("No message waits.");
         StateMachineMessage message = node.Value;
-        IMessageHandler? handler = FindHandler(message.GetReceiver());
+        IMessageHandler? handler = FindHandler(message.Receiver);
         if (handler != null)
         {
             handler.ReceiveMessage(message);

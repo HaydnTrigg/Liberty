@@ -16,8 +16,6 @@ public class NpcCharacter
 
     public NpcCharacter()
     {
-        Voice = 0;
-        IndividualName = StringId.None;
         Affiliation = ReputationGroupId.None;
     }
 

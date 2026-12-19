@@ -2,23 +2,21 @@ using Liberty.Physics.Collisions;
 
 namespace Liberty.Physics.Simulation;
 
-internal class FrictionManager
+internal static class FrictionManager
 {
 	public static ContactPoint? GetAssociatedContactPoint(MinDistance minDistance)
 	{
+		FrictionSynapse? synapse;
+		RealObject firstObject = minDistance.GetSynapse(0).LinkedObject;
+		RealObject secondObject = minDistance.GetSynapse(1).LinkedObject;
+		for (synapse = firstObject.FrictionSynapses; synapse != null; synapse = synapse.Next)
 		{
-			FrictionSynapse? synapse;
-			RealObject firstObject = minDistance.GetSynapse(0).GetObject();
-			RealObject secondObject = minDistance.GetSynapse(1).GetObject();
-			for (synapse = firstObject.GetFirstFrictionSynapse(); synapse != null; synapse = synapse.GetNext())
+			ContactPoint contactPoint = synapse.ContactPoint;
+			if (contactPoint.GetSynapse(0).OwnerObject == secondObject || contactPoint.GetSynapse(1).OwnerObject == secondObject)
 			{
-				ContactPoint contactPoint = synapse.GetContactPoint();
-				if (contactPoint.GetSynapse(0).GetObject() == secondObject || contactPoint.GetSynapse(1).GetObject() == secondObject)
+				if (contactPoint.IsSameAs(minDistance))
 				{
-					if (contactPoint.IsSameAs(minDistance))
-					{
-						return contactPoint;
-					}
+					return contactPoint;
 				}
 			}
 		}

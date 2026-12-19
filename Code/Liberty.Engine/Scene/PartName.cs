@@ -1,4 +1,4 @@
-using Liberty.Engine.Components;
+using Liberty.Platform;
 
 namespace Liberty.Engine.Scene;
 

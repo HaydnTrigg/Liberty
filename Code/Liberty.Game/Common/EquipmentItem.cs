@@ -35,19 +35,9 @@ public class EquipmentItem
         return Status;
     }
 
-    public bool GetTemporary()
-    {
-        return Temporary;
-    }
-
     public bool IsEquipped()
     {
         return Equipped;
-    }
-
-    public void SetTemporary(bool isTemporary)
-    {
-        Temporary = isTemporary;
     }
 
     public static readonly CacheString CargoBayHardpointName = new("BAY");
@@ -83,9 +73,7 @@ public class EquipmentItem
 
     public EquipmentItem()
     {
-        Selected = false;
         Id = SubObjectIds.None;
-        ArchetypeId = ArchetypeId.None;
         Hardpoint = CargoBayHardpointName;
         Equipped = false;
         Status = 1.0f;
@@ -94,29 +82,9 @@ public class EquipmentItem
         Owner = 0;
     }
 
-    public void SetId(ushort newId)
-    {
-        Id = newId;
-    }
-
-    public void SetArchetypeId(ArchetypeId newArchetypeId)
-    {
-        ArchetypeId = newArchetypeId;
-    }
-
     public void SetHardpoint(in CacheString newHardpoint)
     {
         Hardpoint.Value = newHardpoint.Value;
-    }
-
-    public void SetEquipped(bool isEquipped)
-    {
-        Equipped = isEquipped;
-    }
-
-    public void SetStatus(float newStatus)
-    {
-        Status = newStatus;
     }
 
     public void SetCount(int newCount)
@@ -179,7 +147,7 @@ public class EquipmentItem
             EquipmentItem? existing = null;
             while ((existing = EquipmentItem.NextOfArchetype(equipment, item.GetArchetypeId(), existing)) != null)
             {
-                if (existing.GetTemporary() == item.GetTemporary() && existing.GetOwner() == item.GetOwner() &&
+                if (existing.Temporary == item.Temporary && existing.GetOwner() == item.GetOwner() &&
                     string.Equals(existing.GetHardpoint().GetString(), item.GetHardpoint().GetString(), StringComparison.OrdinalIgnoreCase))
                 {
                     if (existing.GetStatus() < 1.0f)
@@ -191,12 +159,12 @@ public class EquipmentItem
                             if (status < 1.0f)
                             {
                                 existing.SetCount(count - 1);
-                                existing.SetStatus(status);
+                                existing.Status = status;
                             }
                             else
                             {
                                 existing.SetCount(count);
-                                existing.SetStatus(status - 1.0f);
+                                existing.Status = status - 1.0f;
                             }
                         }
                         else
@@ -207,7 +175,7 @@ public class EquipmentItem
                     else
                     {
                         existing.SetCount(existing.GetCount() + item.GetCount());
-                        existing.SetStatus(item.GetStatus());
+                        existing.Status = item.GetStatus();
                     }
                     return true;
                 }

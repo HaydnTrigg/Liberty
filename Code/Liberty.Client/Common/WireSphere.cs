@@ -1,20 +1,23 @@
+using System;
+using Liberty.Engine.Cameras;
+
 namespace Liberty.Client.Common;
 
 public static class WireSphere
 {
-    public static void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Transform transform, float radius, int segments, int rings)
+    public static void Draw(IRenderCamera? camera, in Transform transform, float radius, int segments, int rings)
     {
         ComputePoints(s_points, radius, segments, rings);
         OpenGl.WorldTransform(camera, transform);
         DrawLines(s_points, segments, rings);
     }
 
-    internal static Vector[] s_points = new Vector[MaxPoints];
+    internal static readonly Vector[] s_points = new Vector[MaxPoints];
 
-    internal static void ComputePoints(global::System.Span<Vector> points, float radius, int segments, int rings)
+    internal static void ComputePoints(Span<Vector> points, float radius, int segments, int rings)
     {
-        global::System.Span<float> cosines = stackalloc float[MaxSegments];
-        global::System.Span<float> sines = stackalloc float[MaxSegments];
+        Span<float> cosines = stackalloc float[MaxSegments];
+        Span<float> sines = stackalloc float[MaxSegments];
 
         float ringStep = MathConstants.Pi / (rings - 1);
         float segmentStep = (float)((2.0 * MathConstants.Pi) / segments);
@@ -22,8 +25,8 @@ public static class WireSphere
         float angle = 0.0f;
         for (int segment = 0; segment < segments; segment++)
         {
-            cosines[segment] = global::System.MathF.Cos(angle);
-            sines[segment] = global::System.MathF.Sin(angle);
+            cosines[segment] = MathF.Cos(angle);
+            sines[segment] = MathF.Sin(angle);
             angle += segmentStep;
         }
 
@@ -31,8 +34,8 @@ public static class WireSphere
         float latitude = 0.0f;
         for (int ring = 0; ring < rings; ring++)
         {
-            float y = global::System.MathF.Cos(latitude) * radius;
-            float ringRadius = global::System.MathF.Sin(latitude) * radius;
+            float y = MathF.Cos(latitude) * radius;
+            float ringRadius = MathF.Sin(latitude) * radius;
             for (int segment = 0; segment < segments; segment++)
             {
                 points[pointIndex].X = ringRadius * cosines[segment];
@@ -44,7 +47,7 @@ public static class WireSphere
         }
     }
 
-    internal static void DrawLines(global::System.ReadOnlySpan<Vector> points, int segments, int rings)
+    internal static void DrawLines(ReadOnlySpan<Vector> points, int segments, int rings)
     {
         OpenGl.Disable(GlCapability.Texture2D);
 

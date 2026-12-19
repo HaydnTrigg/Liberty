@@ -33,9 +33,7 @@ internal class MinDistanceBase : Collision, ISerialNumbered
 
 	public FloatPoint ContactPlane;
 
-	public Synapse GetMinDistanceSynapse(int synapseIndex) { return Synapses[synapseIndex]; }
-
-	public float GetLength() { return Length; }
+	public Synapse GetMinDistanceSynapse(int synapseIndex) => Synapses[synapseIndex];
 
 	public MinDistanceBase(ICollisionDelegator delegator) : base(delegator)
 	{
@@ -55,13 +53,13 @@ internal class MinDistanceBase : Collision, ISerialNumbered
 
 	public override void GetObjects(Span<RealObject> objectsOut)
 	{
-		objectsOut[0] = GetMinDistanceSynapse(0).GetObject();
-		objectsOut[1] = GetMinDistanceSynapse(1).GetObject();
+		objectsOut[0] = GetMinDistanceSynapse(0).LinkedObject;
+		objectsOut[1] = GetMinDistanceSynapse(1).LinkedObject;
 	}
 
 	public override void GetLedges(Span<CompactLedge?> ledgesOut)
 	{
-		ledgesOut[0] = GetMinDistanceSynapse(0).Edge.GetCompactLedge();
-		ledgesOut[1] = GetMinDistanceSynapse(1).Edge.GetCompactLedge();
+		ledgesOut[0] = GetMinDistanceSynapse(0).Edge.CompactLedge;
+		ledgesOut[1] = GetMinDistanceSynapse(1).Edge.CompactLedge;
 	}
 }

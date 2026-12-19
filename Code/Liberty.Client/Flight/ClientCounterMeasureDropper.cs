@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Screens;
 using Liberty.Game.Common.Notifications;
 
@@ -17,7 +18,7 @@ public class ClientCounterMeasureDropper : ClientLauncher
                 if (Owner.OwnerPlayer() == Player.ClientId)
                 {
                     ushort id = RequiredEquipment.GetId();
-                    Owner.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, null, Player.ClientId);
+                    Owner.FireWeapons(new ReadOnlySpan<ushort>(in id), 1, null, Player.ClientId);
                 }
                 break;
 

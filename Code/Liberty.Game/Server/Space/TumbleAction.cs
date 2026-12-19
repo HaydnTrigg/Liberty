@@ -5,11 +5,7 @@ public class TumbleAction : ServerFuseAction
     public TumbleAction()
     {
         AngularDragScale = 1.0f;
-        TurnThrottleLow = new Vector(0.0f, 0.0f, 0.0f);
         TurnThrottleHigh = new Vector(1.0f, 1.0f, 1.0f);
-        ThrottleLow = 0.0f;
-        ThrottleHigh = 0.0f;
-        EngineKill = false;
     }
 
     protected internal float AngularDragScale;
@@ -88,9 +84,7 @@ public class TumbleAction : ServerFuseAction
 
                     if (EngineKill)
                     {
-                        EquipTraverser traverser = new EquipTraverser(EquipType.Engine);
-                        Equip? engine;
-                        while ((engine = equippedObject.EquipManager.Traverse(traverser)) != null)
+                        foreach (Equip engine in equippedObject.EquipManager.Equipment(EquipType.Engine))
                         {
                             RequiredOwner.ToggleItem(engine.GetId(), false, ClientId.None);
                         }

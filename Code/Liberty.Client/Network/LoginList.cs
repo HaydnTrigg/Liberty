@@ -1,24 +1,22 @@
 using System.Collections.Generic;
 using Liberty.Client.Interface;
+using Microsoft.Win32;
 
 namespace Liberty.Client.Network;
 
 public class LoginList
 {
-    public void SetAccount(string account)
-    {
-        Login(Current).Account = account;
-    }
+    public void SetAccount(string account) => Login(Current).Account = account;
 
-    public uint Current = 0;
-    public SortedDictionary<uint, LoginInfo> Logins = new();
+    public uint Current;
+    public readonly SortedDictionary<uint, LoginInfo> Logins = new();
 
     public void Load()
     {
         Logins.Clear();
 
         RegistryKeyStack keys = new RegistryKeyStack();
-        keys.SetRoot(global::Microsoft.Win32.Registry.CurrentUser);
+        keys.SetRoot(Registry.CurrentUser);
         if (keys.Open(ClientConfig.RegistryKey) != null)
         {
             int id = 0;
@@ -49,7 +47,7 @@ public class LoginList
     public void Save()
     {
         RegistryKeyStack keys = new RegistryKeyStack();
-        keys.SetRoot(global::Microsoft.Win32.Registry.CurrentUser);
+        keys.SetRoot(Registry.CurrentUser);
         if (keys.Create(ClientConfig.RegistryKey) != null && keys.Create("MP\\Logins") != null)
         {
             int loginNumber = 1;
@@ -75,20 +73,11 @@ public class LoginList
         keys.Close();
     }
 
-    public bool Has(uint id)
-    {
-        return Logins.ContainsKey(id);
-    }
+    public bool Has(uint id) => Logins.ContainsKey(id);
 
-    public void SetTime(int time)
-    {
-        Login(Current).LastLoginTime = time;
-    }
+    public void SetTime(int time) => Login(Current).LastLoginTime = time;
 
-    public int GetTime(uint id)
-    {
-        return Logins.TryGetValue(id, out LoginInfo? login) ? login.LastLoginTime : 0;
-    }
+    public int GetTime(uint id) => Logins.TryGetValue(id, out LoginInfo? login) ? login.LastLoginTime : 0;
 
     private LoginInfo Login(uint id)
     {

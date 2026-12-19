@@ -1,56 +1,35 @@
 using System;
+using Liberty.Graphics;
+using Liberty.Graphics.Textures;
+using Liberty.Platform;
+
 namespace Liberty.Client.Common;
 
 public class LibraryTexture
 {
-    public LibraryTexture()
-    {
-        Texture = 0;
-    }
-
-    protected virtual void Destruct()
-    {
-        Release();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Release();
 
     public void Release()
     {
-        if (Texture != 0)
-        {
-            RenderHost.Textures.ReleaseTexture(Texture);
-            Texture = 0;
-        }
+        _lease.Dispose();
+        _lease = TextureLease.None;
     }
 
-    public uint GetPipelineHandle(uint frame)
-    {
-        return GetPipelineTexture(frame);
-    }
+    public PipelineTexture GetPipelineHandle(uint frame) => GetPipelineTexture(frame);
 
-    public uint Texture;
+    private TextureLease _lease = TextureLease.None;
+
+    public TextureObject Texture => _lease.Texture;
 
     public bool? HasAlpha;
 
-    internal static global::Liberty.Graphics.GraphicsResult GetTextureId(string name, ref uint id)
-    {
-        uint nameCrc = global::Liberty.Engine.Components.DacomCrc.Compute(name);
-        global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures.GetTextureIdByCrc(nameCrc, true, out uint found);
-        if (result == global::Liberty.Graphics.GraphicsResult.Ok)
-        {
-            id = found;
-        }
-        return result;
-    }
+    internal static TextureLease Acquire(string name) => RenderHost.Textures.Acquire(DacomCrc.Compute(name));
 
     public static bool QueryAlpha(LibraryTexture texture)
     {
         if (texture.HasAlpha == null)
         {
-            PixelFormatId format = new PixelFormatId();
-            RenderHost.Textures.GetTextureFormat(texture.Texture, out format.Format);
-            texture.HasAlpha = format.IsCompressed() || format.HasAlpha();
+            texture.HasAlpha = PixelFormats.HasAlpha(texture.Texture.Format);
         }
         return texture.HasAlpha.Value;
     }
@@ -58,32 +37,18 @@ public class LibraryTexture
     public void Load(string name)
     {
         Release();
-
-        if (GetTextureId(name, ref Texture) != global::Liberty.Graphics.GraphicsResult.Ok)
+        _lease = Acquire(name);
+        if (_lease == TextureLease.None)
         {
-            GameLog.Error($"texture ({name}) is not defined");
+            Log.Error($"texture ({name}) is not defined");
         }
     }
 
-    public uint GetPipelineTexture(uint frame)
-    {
-        if (Texture == 0)
-        {
-            return 0;
-        }
+    public PipelineTexture GetPipelineTexture(uint frame) => Texture.Frame(frame).Texture;
 
-        global::Liberty.Graphics.Textures.TextureFrame image;
-        RenderHost.Textures.GetFrame(Texture, frame, out image);
-        return image.Texture;
-    }
-
-    public void Set(uint id)
+    public void Set(TextureObject texture)
     {
         Release();
-        Texture = id;
-        if (Texture != 0)
-        {
-            RenderHost.Textures.AddReference(Texture, false, out _);
-        }
+        _lease = RenderHost.Textures.Acquire(texture);
     }
 }

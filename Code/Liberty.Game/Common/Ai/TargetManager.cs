@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Liberty.Game.Common.Ai;
 
-public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
+public class TargetManager
 {
     public const int MaxCandidates = 16;
 
@@ -75,7 +75,6 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         Pilot.RequiredShip.GetTarget(ref target);
         return target;
     }
-
 
     public void Initialize()
     {
@@ -236,16 +235,24 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
 
         int count = 0;
         ShipInfo[] candidates = new ShipInfo[MaxCandidates];
-        foreach (ShipInfo ship in ships)
+        for (int forcedIndex = 0; forcedIndex < ForcedTargetCount; forcedIndex++)
         {
-            for (int forcedIndex = 0; forcedIndex < ForcedTargetCount; forcedIndex++)
+            SpaceObject? forced = Pilot.Surroundings.Find(ForcedTargets[forcedIndex]);
+            if (forced != null)
             {
-                if (ship.Ship.GetId() == ForcedTargets[forcedIndex] && count < MaxCandidates)
+                if (count < MaxCandidates)
                 {
-                    candidates[count++] = ship;
+                    candidates[count++] = new ShipInfo(Pilot.Ship.Get(), forced);
                 }
             }
+            else
+            {
+                ForcedTargets[forcedIndex--] = ForcedTargets[--ForcedTargetCount];
+            }
+        }
 
+        foreach (ShipInfo ship in ships)
+        {
             if (ship.GetObjectType().IsSolar)
             {
                 float hitPoints = 1.0f;
@@ -395,10 +402,18 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         s_playerEnemyClampMaximum = maximum;
     }
 
-    public ShipInfo? PickTarget(global::System.Span<ShipInfo> candidates, int count, SpaceObject? current, ref AttackWeapons targetWeapons)
+    public ShipInfo? PickTarget(Span<ShipInfo> candidates, int count, SpaceObject? current, ref AttackWeapons targetWeapons)
     {
         int matchCount = 0;
         targetWeapons = AttackWeapons.All;
+
+        for (int candidateIndex = 0; candidateIndex < count; candidateIndex++)
+        {
+            if (IsForced(candidates[candidateIndex].GetId()))
+            {
+                return candidates[candidateIndex];
+            }
+        }
 
         int orders = CountAttackOrders(Pilot.Personality);
         ShipInfo[] matches = new ShipInfo[MaxCandidates];
@@ -439,7 +454,7 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
             {
                 if (matchCount > 1)
                 {
-                    global::System.Array.Copy(matches, matchIndex + 1, matches, matchIndex, matchCount - (matchIndex + 1));
+                    Array.Copy(matches, matchIndex + 1, matches, matchIndex, matchCount - (matchIndex + 1));
                     matchCount--;
                     matchIndex--;
                     continue;
@@ -496,6 +511,23 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
             return ShipAi.ScanResponse.Comply;
         }
         return ShipAi.ScanResponse.Refuse;
+    }
+
+    public bool IsForced(ObjectId target)
+    {
+        for (int forcedIndex = 0; forcedIndex < ForcedTargetCount; forcedIndex++)
+        {
+            if (ForcedTargets[forcedIndex] == target)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void ClearForcedTargets()
+    {
+        ForcedTargetCount = 0;
     }
 
     public bool SubmitForcedTarget(ObjectId target)

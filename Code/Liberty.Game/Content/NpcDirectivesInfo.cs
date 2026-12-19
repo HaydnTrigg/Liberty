@@ -4,17 +4,11 @@ public class NpcDirectivesInfo : NpcObjectInfo
 {
     public NpcDirectivesInfo()
     {
-        Formation = null;
         FormationPosition = unchecked((uint)-1);
         Leader = -1;
         Controller = 0;
         Priority = ShipAi.DirectivePriority.HoldFire;
         ShipArchetype = ArchetypeId.None;
-    }
-
-    public VectorSet<uint> GetMembers()
-    {
-        return Members;
     }
 
     public Formation? GetFormation()
@@ -30,11 +24,6 @@ public class NpcDirectivesInfo : NpcObjectInfo
     public int GetLeaderId()
     {
         return Leader;
-    }
-
-    public uint GetController()
-    {
-        return Controller;
     }
 
     public ShipAi.DirectivePriority GetPriority()

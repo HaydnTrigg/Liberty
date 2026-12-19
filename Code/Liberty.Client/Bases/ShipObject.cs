@@ -1,22 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using Liberty.Client.Screens;
 using Liberty.Client.Common;
+using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Bases;
 
 public class ShipObject : SupportObject
 {
-    public override bool IsAmbientLit()
-    {
-        return false;
-    }
+    public override bool IsAmbientLit() => false;
 
-    public override int GetInstance()
-    {
-        return Instance;
-    }
+    public override EngineInstance? GetInstance() => Instance;
 
     public Archetype.Ship Ship;
     public Vector Position;
@@ -24,8 +20,8 @@ public class ShipObject : SupportObject
     public string? LaunchScript;
     public bool CastsShadow;
     public EquipmentItemList EquipmentList;
-    public int Instance;
-    public ShipEquipmentModels Equipment = new();
+    public EngineInstance? Instance;
+    public readonly ShipEquipmentModels Equipment = new();
     public EngineEffect[] Engines = [];
     public EngineSound[] EngineSounds = [];
     public EngineSound[] RumbleSounds = [];
@@ -34,26 +30,24 @@ public class ShipObject : SupportObject
     public ShipObject(RoomObject? room, ShipDescription description) : base(room)
     {
         LaunchScript = null;
-        CastsShadow = false;
-        Instance = -1;
         Equipment.Initialize();
         ActiveScript = ScriptState.None;
         Init(description);
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         EquipmentList.Delete();
-        HeapStrings.Free(ref LaunchScript);
+        LaunchScript = null;
         Unload();
-        if (Instance != -1)
+        if (Instance != null)
         {
-            EngineHost.Engine.DestroyInstance(Instance);
+            Instance?.Destroy();
         }
         s_player = null;
 
         Equipment.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     [MemberNotNull(nameof(Ship), nameof(EquipmentList))]
@@ -62,17 +56,17 @@ public class ShipObject : SupportObject
         Ship = description.Ship;
         Position = description.Position;
         Orientation = description.Orientation;
-        HeapStrings.Copy(ref LaunchScript, description.LaunchScript);
+        LaunchScript = description.LaunchScript;
         CastsShadow = description.CastsShadow;
         SetFloorHeight(description.FloorHeight);
         EquipmentList = new EquipmentItemList();
         EquipmentList.CopyFrom(description.Equipment);
         ActiveScript = ScriptState.None;
         Load();
-        SetRenderType(ThornRenderType.Model);
-        SetLightGroup(3);
-        SetSortGroup(0);
-        SetRunningLights(false);
+        RenderType = ThornRenderType.Model;
+        LightGroup = 3;
+        SortGroup = 0;
+        RunningLights = false;
     }
 
     public void Unload()
@@ -103,22 +97,21 @@ public class ShipObject : SupportObject
     {
         s_player = this;
         Unload();
-        if (Instance != -1)
+        if (Instance != null)
         {
-            EngineHost.Engine.DestroyInstance(Instance);
-            Instance = -1;
+            Instance?.Destroy();
+            Instance = null;
         }
 
         ArchetypeClient.Root root = Ship.RequireClientObject<ArchetypeClient.Root>();
-        int engineArchetype = -1;
-        Instance = ModelLoader.LoadInstance(Ship.ArchetypeFile, null, root.MaterialLibraries, Materials, ref engineArchetype);
-        if (Instance != -1)
+        Instance = ModelLoader.LoadInstance(Ship.ArchetypeFile, null, root.MaterialLibraries, Materials, out EngineArchetype? engineArchetype);
+        if (Instance != null)
         {
             ApplyDamage(Instance);
             Csys csys = new Csys();
             csys.Initialize(Position, Orientation);
             RoomShips.MountInstance(Instance, csys);
-            SetEnvmap(root.EnvmapMaterial.Value.Length != 0);
+            Envmap = root.EnvmapMaterial.Value.Length != 0;
             Equipment.Load(Instance);
             if (RtcSlider.IsEnabled("ship_loadouts"))
             {
@@ -143,17 +136,17 @@ public class ShipObject : SupportObject
             RumbleSounds[hardpointIndex].Update();
             Engines[hardpointIndex].Update((float)deltaTime);
         }
-        EngineHost.Animation.UpdateInstance(Instance, (float)deltaTime);
-        EngineHost.Engine.UpdateInstance(Instance, (float)deltaTime);
+        EngineHost.Engine.Animation.UpdateInstance(Instance, (float)deltaTime);
+        Instance?.UpdateJoints();
         if (RunningLights)
         {
             Equipment.UpdateLights((float)deltaTime);
         }
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override void Draw(IRenderCamera camera)
     {
-        if (IsDrawn() && !ClientConfig.IsOptionOn(ConfigOption.LikePetal) && Instance != -1 && camera != null)
+        if (IsDrawn() && !ClientConfig.IsOptionOn(ConfigOption.LikePetal) && Instance != null && camera != null)
         {
             if (CastsShadow)
             {
@@ -163,7 +156,7 @@ public class ShipObject : SupportObject
         }
     }
 
-    public override void DrawLights(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override void DrawLights(IRenderCamera camera)
     {
         if (IsDrawn() && RunningLights)
         {
@@ -171,7 +164,7 @@ public class ShipObject : SupportObject
         }
     }
 
-    public override void DrawEffects(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override void DrawEffects(IRenderCamera camera)
     {
         if (IsDrawn() && ClientConfig.IsOptionOn(ConfigOption.Effects) && ClientConfig.IsOptionOn(ConfigOption.Particles))
         {
@@ -205,7 +198,7 @@ public class ShipObject : SupportObject
         int index = Equipment.RequiredHardpoints.FindName(hardpoint);
         if (index == -1)
         {
-            GameLog.Error($"missing hardpoint ({hardpoint.Value})");
+            Log.Error($"missing hardpoint ({hardpoint.Value})");
             return;
         }
         if (!combined)
@@ -224,7 +217,7 @@ public class ShipObject : SupportObject
         int index = Equipment.RequiredHardpoints.FindName(hardpoint);
         if (index == -1)
         {
-            GameLog.Error($"missing hardpoint ({hardpoint.Value})");
+            Log.Error($"missing hardpoint ({hardpoint.Value})");
             return;
         }
         if (result == ItemRemoval.Removed)
@@ -240,13 +233,13 @@ public class ShipObject : SupportObject
 
         ScriptSequence sequence = ScriptSequenceController.Instance.Create(RequiredOwnerRoom, false);
         sequence.AddScript(script);
-        sequence.SetBindingMethod(ScriptBinding.None);
-        sequence.UseLetterbox(true);
-        sequence.SetPlaceEntities(true);
-        sequence.SetRestoreCamera(true);
-        sequence.SetCameraPriority(1);
-        sequence.SetCallback(aborted => ScriptDone(this, aborted));
-        sequence.SetRoomProps(true);
+        sequence.BindingMethod = ScriptBinding.None;
+        sequence.UsesLetterbox = true;
+        sequence.PlaceEntities = true;
+        sequence.RestoreCamera = true;
+        sequence.CameraPriority = 1;
+        sequence.Callback = aborted => ScriptDone(this, aborted);
+        sequence.RoomProps = true;
         sequence.Start();
         ActiveScript = ScriptState.Landing;
     }
@@ -261,14 +254,14 @@ public class ShipObject : SupportObject
 
         ScriptSequence sequence = ScriptSequenceController.Instance.Create(RequiredOwnerRoom, false);
         sequence.AddScript(LaunchScript);
-        sequence.SetBindingMethod(ScriptBinding.None);
-        sequence.UseLetterbox(true);
+        sequence.BindingMethod = ScriptBinding.None;
+        sequence.UsesLetterbox = true;
         sequence.FadeOut = true;
-        sequence.SetPlaceEntities(true);
-        sequence.SetRestoreCamera(false);
-        sequence.SetCameraPriority(1);
-        sequence.SetTransition(true);
-        sequence.SetCallback(aborted => ScriptDone(this, aborted));
+        sequence.PlaceEntities = true;
+        sequence.RestoreCamera = false;
+        sequence.CameraPriority = 1;
+        sequence.Transition = true;
+        sequence.Callback = aborted => ScriptDone(this, aborted);
         sequence.Start();
 
         ActiveScript = ScriptState.Launch;
@@ -277,8 +270,7 @@ public class ShipObject : SupportObject
 
     public void StartEngines()
     {
-        EquipmentItem? engine = FindEngine(Player.GetEquipment());
-        if (engine == null)
+        if (FindEngine(Player.Equipment) is not { } engine)
         {
             return;
         }
@@ -289,7 +281,7 @@ public class ShipObject : SupportObject
             int index = Equipment.RequiredHardpoints.FindName(name);
             if (index != -1)
             {
-                global::Liberty.Engine.Scene.HardpointInfo hardpoint = Equipment.RequiredHardpoints.GetInfo(index);
+                HardpointInfo hardpoint = Equipment.RequiredHardpoints.GetInfo(index);
                 Engines[index].Start(engine.ArchetypeId, -1.0f, Equipment.RequiredHardpoints.GetInstance(index), hardpoint.Point, hardpoint.Orientation);
             }
         }
@@ -313,8 +305,7 @@ public class ShipObject : SupportObject
 
     public void StartEngineSounds()
     {
-        EquipmentItem? item = FindEngine(Player.GetEquipment());
-        if (item == null)
+        if (FindEngine(Player.Equipment) is not { } item)
         {
             return;
         }
@@ -351,10 +342,7 @@ public class ShipObject : SupportObject
         }
     }
 
-    public void Reload()
-    {
-        Load();
-    }
+    public void Reload() => Load();
 
     public void SetEquipment(EquipmentItemList list)
     {
@@ -363,24 +351,15 @@ public class ShipObject : SupportObject
         EquipmentList.CopyFrom(list);
     }
 
-    public void SetShip(ArchetypeId id)
-    {
-        Ship = Archetype.RequireShip(id);
-    }
+    public void SetShip(ArchetypeId id) => Ship = Archetype.RequireShip(id);
 
-    public HardpointSummary GetHardpoints()
-    {
-        return Equipment.RequiredHardpoints;
-    }
+    public HardpointSummary GetHardpoints() => Equipment.RequiredHardpoints;
 
-    public static ShipObject? GetPlayer()
-    {
-        return s_player;
-    }
+    public static ShipObject? GetPlayer() => s_player;
 
     public static ShipObject RequiredPlayer => s_player ?? throw new InvalidOperationException("The room has no player ship.");
 
-    public static Csys GetHardpointCsys(HardpointSummary hardpoints, string name, int instance)
+    public static Csys GetHardpointCsys(HardpointSummary hardpoints, string name, EngineInstance? instance)
     {
         Csys csys = new Csys();
         int index = hardpoints.FindName(name);
@@ -390,23 +369,26 @@ public class ShipObject : SupportObject
             return csys;
         }
 
-        int part = hardpoints.GetInstance(index);
-        global::Liberty.Engine.Scene.HardpointInfo hardpoint = hardpoints.GetInfo(index);
+        EngineInstance? part = hardpoints.GetInstance(index);
+        HardpointInfo hardpoint = hardpoints.GetInfo(index);
         Transform hardpointTransform = new Transform(hardpoint.Orientation, hardpoint.Point);
-        Transform partTransform = EngineHost.Engine.GetTransform(part);
-        Transform transform = EngineHost.Engine.GetTransform(instance);
+        Transform partTransform = part?.Transform ?? Transform.Identity;
+        Transform transform = instance?.Transform ?? Transform.Identity;
         csys.SetTransform(hardpointTransform.Inverse() * (partTransform.Inverse() * transform));
         return csys;
     }
 
-    public static void ApplyDamage(int instance)
+    public static void ApplyDamage(EngineInstance? instance)
     {
-        ArchetypeId shipId = Player.GetShipArchetype();
-        List<CollisionGroupState> groups = Player.GetCollisionGroups();
+        ArchetypeId shipId = Player.ShipArchetype;
+        List<CollisionGroupState> groups = Player.CollisionGroups;
 
         int count = 0;
-        int[] instances = [];
-        CompoundInstances.Collect(instance, ref count, ref instances);
+        EngineInstance[] instances = [];
+        if (instance is EngineInstance compound)
+        {
+            CompoundInstances.Collect(compound, ref count, ref instances);
+        }
         foreach (CollisionGroupState playerGroup in groups)
         {
             if (playerGroup.Health != 0.0f)
@@ -415,16 +397,11 @@ public class ShipObject : SupportObject
             }
             for (int partIndex = 0; partIndex < count; partIndex++)
             {
-                string? name = EngineHost.Engine.GetInstancePartName(instances[partIndex]).Name;
-                if (name == null)
-                {
-                    name = "";
-                }
+                string name = instances[partIndex].PartName.Name ?? "";
                 Archetype.CollisionGroup? group = Archetype.RequireShip(shipId).GetGroupById(playerGroup.Id);
                 if (group != null && string.Equals(name, group.Part, StringComparison.OrdinalIgnoreCase))
                 {
-                    EngineHost.Engine.DestroyInstance(instances[partIndex]);
-                    instances[partIndex] = -1;
+                    instances[partIndex]?.Destroy();
                 }
             }
         }
@@ -437,8 +414,7 @@ public class ShipObject : SupportObject
             {
                 continue;
             }
-            Archetype.CollisionGroup? group = Archetype.RequireShip(shipId).GetGroupById(playerGroup.Id);
-            if (group == null)
+            if (Archetype.RequireShip(shipId).GetGroupById(playerGroup.Id) is not { } group)
             {
                 continue;
             }
@@ -451,8 +427,8 @@ public class ShipObject : SupportObject
                     continue;
                 }
                 ArchetypeClient.Root clientArchetype = root.RequireClientObject<ArchetypeClient.Root>();
-                int child = ModelLoader.LoadInstance(root.ArchetypeFile, null, clientArchetype.MaterialLibraries, null);
-                EngineHost.Hardpoint.Connect(hardpoints.FindNameInstance(hardpoint), global::Liberty.Engine.Scene.PartName.FromName(hardpoint), child, global::Liberty.Engine.Scene.PartName.FromName("DpConnect"));
+                EngineInstance? child = ModelLoader.LoadInstance(root.ArchetypeFile, null, clientArchetype.MaterialLibraries, null);
+                EngineHost.Engine.Hardpoints.Connect(hardpoints.FindNameInstance(hardpoint), PartName.FromName(hardpoint), child, PartName.FromName("DpConnect"));
             }
         }
         hardpoints.Destroy();
@@ -482,10 +458,7 @@ public class ShipObject : SupportObject
         }
     }
 
-    internal static bool IsDrawn()
-    {
-        return ClientConfig.IsOptionOn(ConfigOption.Objects) && ClientConfig.IsOptionOn(ConfigOption.Ships);
-    }
+    internal static bool IsDrawn() => ClientConfig.IsOptionOn(ConfigOption.Objects) && ClientConfig.IsOptionOn(ConfigOption.Ships);
 
     internal static EquipmentItem? FindEngine(EquipmentItemList list)
     {

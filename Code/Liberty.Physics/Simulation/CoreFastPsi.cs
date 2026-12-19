@@ -6,7 +6,6 @@ internal class CoreFastPsi : CoreFastStatic
 {
 	public MovementType MovementState;
 	public bool TemporarilyUnmovable;
-	public short ImpactsSinceLastPsi;
 	public PhysicsTime TimeOfLastPsi;
 
 	public float InverseDeltaTime;

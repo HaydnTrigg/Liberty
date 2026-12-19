@@ -1,13 +1,11 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Game.Common;
 
 public class ExhaustNozzleInfo
 {
-    public ExhaustNozzleInfo()
-    {
-    }
-
     public ushort SubObjectId;
-    public int Hardpoint;
+    public EngineInstance? Hardpoint;
     public Matrix3 Orientation;
     public Vector Position;
 

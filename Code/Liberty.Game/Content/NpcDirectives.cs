@@ -31,11 +31,6 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         return Directives.Clone();
     }
 
-    public uint GetController()
-    {
-        return Controller;
-    }
-
     public int GetFormationPosition()
     {
         return (int)FormationPosition;
@@ -91,17 +86,13 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
 
     public NpcDirectives(NpcDirectivesInfo info) : base(info)
     {
-        InCombat = false;
-        BeingScanned = false;
-        LaneEntryRing = ObjectId.None;
-        LaneEndRing = ObjectId.None;
-        Members = new List<uint>(info.GetMembers());
+        Members = new List<uint>(info.Members);
         ShipArchetype = info.GetShipArchetype();
         FormationPosition = info.GetFormationPosition();
         Formation = info.GetFormation();
         Leader = info.GetLeaderId();
         Priority = info.GetPriority();
-        Controller = info.GetController();
+        Controller = info.Controller;
     }
 
     public uint GetCargoHoldSize()

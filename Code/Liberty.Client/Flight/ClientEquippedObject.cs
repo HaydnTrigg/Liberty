@@ -2,7 +2,11 @@ using System;
 using System.Collections.Generic;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Notifications;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Materials.Appearance;
 
 namespace Liberty.Client.Flight;
 
@@ -18,15 +22,12 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
         public ushort SubObject = SubObjectIds.None;
     }
 
-    public List<ClientEquip> ClientEquipment = [];
-    public List<ClientFuse> Fuses = [];
-    public Dictionary<ushort, ClientEquippedObject.GunTarget> GunTargets = [];
+    public readonly List<ClientEquip> ClientEquipment = [];
+    public readonly List<ClientFuse> Fuses = [];
+    public readonly Dictionary<ushort, ClientEquippedObject.GunTarget> GunTargets = [];
     public bool CloakAppearanceApplied;
 
-    public ClientEquippedObject(ObjectKind kind) : base(kind)
-    {
-        CloakAppearanceApplied = false;
-    }
+    public ClientEquippedObject(ObjectKind kind) : base(kind) => CloakAppearanceApplied = false;
 
     protected override void Destruct()
     {
@@ -60,8 +61,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
 
     public ClientEquip? GetClientEquip(ushort subObject)
     {
-        Equip? equipment = CommonEquippedObject().EquipManager.FindById(subObject);
-        if (equipment == null)
+        if (CommonEquippedObject().EquipManager.FindById(subObject) is not { } equipment)
         {
             return null;
         }
@@ -78,94 +78,63 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
     public void CreateClientEquip(uint id)
     {
         Equip equipment = CommonEquippedObject().EquipManager.RequireById((ushort)id);
-        ClientEquip? clientEquip = null;
-        switch (equipment.GetType())
+        ClientEquip? clientEquip = equipment.GetType() switch
         {
-            case EquipType.Engine:
-                clientEquip = new ClientEngine(equipment, this);
-                break;
-            case EquipType.Light:
-                clientEquip = new ClientRunningLight(equipment, this);
-                break;
-            case EquipType.Gun:
-                clientEquip = new ClientGun(equipment, this);
-                break;
-            case EquipType.MineDropper:
-                clientEquip = new ClientMineDropper(equipment, this);
-                break;
-            case EquipType.CountermeasureDropper:
-                clientEquip = new ClientCounterMeasureDropper(equipment, this);
-                break;
-            case EquipType.Tractor:
-                clientEquip = new ClientTractor(equipment, this);
-                break;
-            case EquipType.Thruster:
-                clientEquip = new ClientThruster(equipment, this);
-                break;
-            case EquipType.Shield:
-                clientEquip = new ClientShield(equipment, this);
-                break;
-            case EquipType.ShieldGenerator:
-                clientEquip = new ClientShieldGenerator(equipment, this);
-                break;
-            case EquipType.AttachedFx:
-                clientEquip = new ClientAttachedEffect(equipment, this);
-                break;
-            case EquipType.InternalFx:
-                clientEquip = new ClientInternalEffect(equipment, this);
-                break;
-            case EquipType.TradeLaneEquip:
-                clientEquip = new ClientTradeLaneEquip(equipment, this);
-                break;
-            case EquipType.CloakingDevice:
-                clientEquip = new ClientCloakingDevice(equipment, this);
-                break;
-            case EquipType.RepairDroid:
-                clientEquip = new ClientRepairDroid(equipment, this);
-                break;
-            default:
-                return;
+            EquipType.Engine => new ClientEngine(equipment, this),
+            EquipType.Light => new ClientRunningLight(equipment, this),
+            EquipType.Gun => new ClientGun(equipment, this),
+            EquipType.MineDropper => new ClientLauncher(equipment, this) { DestroyedMessage = ClientEquip.s_mineDropperDestroyed },
+            EquipType.CountermeasureDropper => new ClientCounterMeasureDropper(equipment, this),
+            EquipType.Tractor => new ClientTractor(equipment, this),
+            EquipType.Thruster => new ClientThruster(equipment, this),
+            EquipType.Shield => new ClientShield(equipment, this),
+            EquipType.ShieldGenerator => new ClientEquip(equipment, this) { DestroyedMessage = ClientEquip.s_shieldDestroyed },
+            EquipType.AttachedFx => new ClientAttachedEffect(equipment, this),
+            EquipType.InternalFx => new ClientInternalEffect(equipment, this),
+            EquipType.TradeLaneEquip => new ClientTradeLaneEquip(equipment, this),
+            EquipType.CloakingDevice => new ClientCloakingDevice(equipment, this),
+            EquipType.RepairDroid => new ClientRepairDroid(equipment, this),
+            _ => null,
+        };
+        if (clientEquip == null)
+        {
+            return;
         }
         ClientEquipment.Add(clientEquip);
     }
 
-    public override ObjectLod GetLod(global::Liberty.Engine.Cameras.IRenderCamera camera, ObjectLod? forced)
+    public override ObjectLod GetLod(IRenderCamera camera, ObjectLod? forced)
     {
         if (CommonEquippedObject().CloakPercentage >= 1.0f)
         {
-            return new ObjectLod(global::Liberty.Engine.Cameras.Visibility.NotVisible, LodLevel.NotDrawn);
+            return new ObjectLod(Visibility.NotVisible, LodLevel.NotDrawn);
         }
         return base.GetLod(camera, forced);
     }
 
-    public override void PreDraw()
-    {
-        base.PreDraw();
-    }
+    public override void PreDraw() => base.PreDraw();
 
-    public override ObjectLod Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
+    public override ObjectLod Draw(IRenderCamera camera, ObjectLod lod, MaterialBase? appearance)
     {
         float cloak = CommonEquippedObject().CloakPercentage;
         if (cloak > 0.0f)
         {
             float opacity = (float)(1.0 - cloak);
             CloakAppearanceApplied = true;
-            EngineAppearance.SetValue(GetIndex(), new global::Liberty.Rendering.Materials.Appearance.AppearanceValue(global::System.BitConverter.SingleToUInt32Bits(opacity), null));
-            EquippedObject? commonObject = EquippedObject.Cast(Link.CommonObject);
-            if (commonObject != null)
+            EngineAppearance.SetValue(GetInstance(), new AppearanceValue(BitConverter.SingleToUInt32Bits(opacity), null));
+            if (EquippedObject.Cast(Link.CommonObject) is { } commonObject)
             {
                 Archetype.EquippedObject? archetype = (Archetype.EquippedObject?)commonObject.archetype;
                 if (archetype != null && !archetype.Nomad)
                 {
-                    EngineAppearance.GetMaterial(global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial.Cloak, ref appearance);
+                    EngineAppearance.GetMaterial(AppearanceMaterial.Cloak, ref appearance);
                 }
             }
         }
         else if (CloakAppearanceApplied)
         {
             CloakAppearanceApplied = false;
-            int index = GetIndex();
-            if (index != -1)
+            if (GetInstance() is { } index)
             {
                 InstanceAppearance.Restore(index);
             }
@@ -186,12 +155,11 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
                 }
                 else if (entry.SubObjectId == SubObjectIds.Power)
                 {
-                    commonObject.SetPower(entry.Health);
+                    commonObject.Power = entry.Health;
                 }
                 else if (SubObjectIds.IsEquipmentId(entry.SubObjectId))
                 {
-                    Equip? equipment = commonObject.EquipManager.FindById(entry.SubObjectId);
-                    if (equipment != null)
+                    if (commonObject.EquipManager.FindById(entry.SubObjectId) is { } equipment)
                     {
                         if (damage.Cause == DamageCause.ShieldBattery)
                         {
@@ -223,8 +191,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
     {
         EquippedObject commonObject = CommonEquippedObject();
 
-        EquipTraverser traverser = new();
-        while (commonObject.EquipManager.Traverse(traverser) is Equip equipment)
+        foreach (Equip equipment in commonObject.EquipManager.Equipment())
         {
             if (AttachedEquip.Cast(equipment) != null && equipment.GetType() != EquipType.Shield)
             {
@@ -252,24 +219,23 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
         DebrisType? type = DebrisType.Find(debrisType.Id);
         if (type == null)
         {
-            GameLog.Warning(
+            Log.Warning(
                 $"ID(0x{GetId():X}) Exploding: Couldn't find debris_type[{debrisType.GetString()}] with archetype[{broken.GetArchetype().Nickname.GetString()}], using default.");
             type = DebrisType.GetDefault();
         }
 
         ClientGameObject debris = Debris.Create(broken, type);
-        Effects.Transfer(broken.Index, debris);
+        Effects.Transfer(broken.Instance, debris);
 
         if (explosion is IdString name && !name.IsEmpty())
         {
-            Archetype.Explosion? explosionArchetype = Archetype.GetExplosion(name);
-            if (explosionArchetype != null)
+            if (Archetype.GetExplosion(name) is { } explosionArchetype)
             {
                 debris.Actions.Add(ExplosionAction.Create(explosionArchetype, debris, GetPosition()));
             }
             else
             {
-                GameLog.Warning(
+                Log.Warning(
                     $"Couldn't find separation_explosion[{name.GetString()}], skipping.");
             }
         }
@@ -281,8 +247,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
 
         EquippedObject commonObject = CommonEquippedObject();
 
-        EquipTraverser traverser = new();
-        while (commonObject.EquipManager.Traverse(traverser) is Equip equipment)
+        foreach (Equip equipment in commonObject.EquipManager.Equipment())
         {
             CreateClientEquip(equipment.GetId());
         }
@@ -294,11 +259,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
             {
                 LightFuse(ObjectId.None, ignition.Fuse, SubObjectIds.Root, ignition.StartTime, -1.0f);
             }
-            ClientFuse? fuse = ClientFuseDatabase.Find(ignition.Fuse);
-            if (fuse != null)
-            {
-                fuse.Load();
-            }
+            ClientFuseDatabase.Find(ignition.Fuse)?.Load();
         }
 
         CollisionGroupTraverser groups = new();
@@ -311,11 +272,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
                 {
                     LightFuse(ObjectId.None, ignition.Fuse, group.Group.Id, ignition.StartTime, -1.0f);
                 }
-                ClientFuse? fuse = ClientFuseDatabase.Find(ignition.Fuse);
-                if (fuse != null)
-                {
-                    fuse.Load();
-                }
+                ClientFuseDatabase.Find(ignition.Fuse)?.Load();
             }
         }
 
@@ -385,10 +342,9 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
             }
         }
 
-        ClientFuse? prototype = ClientFuseDatabase.Find(fuse);
-        if (prototype == null)
+        if (ClientFuseDatabase.Find(fuse) is not { } prototype)
         {
-            GameLog.Warning($"Fuse({fuse.GetString()}) not found in FuseDatabase. Aborting.");
+            Log.Warning($"Fuse({fuse.GetString()}) not found in FuseDatabase. Aborting.");
             return false;
         }
 
@@ -463,8 +419,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
 
                     case ActivateMode.Alone:
                     {
-                        EquipTraverser traverser = new(equipment.GetType());
-                        while (manager.Traverse(traverser) is Equip other)
+                        foreach (Equip other in manager.Equipment(equipment.GetType()))
                         {
                             if (other != equipment)
                             {
@@ -484,8 +439,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
                     case ActivateMode.AllAlike:
                     {
                         bool active = equipment.IsActive();
-                        EquipTraverser traverser = new(equipment.GetType());
-                        while (manager.Traverse(traverser) is Equip other)
+                        foreach (Equip other in manager.Equipment(equipment.GetType()))
                         {
                             if (other.IsActive() != active)
                             {
@@ -520,7 +474,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
             }
 
             case EquipDetachedNotification detached:
-                Effects.Transfer(detached.Equip.GetRootIndex(), null);
+                Effects.Transfer(detached.Equip.GetRootInstance(), null);
                 break;
 
             case CollisionGroupDetachedNotification { Group: var group }:
@@ -531,7 +485,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
             }
 
             case CollisionGroupVanishedNotification vanished:
-                Effects.Transfer(vanished.Group.GetRootIndex(), null);
+                Effects.Transfer(vanished.Group.GetRootInstance(), null);
                 break;
 
             default:
@@ -539,12 +493,9 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
         }
     }
 
-    public override bool IsDying()
-    {
-        return IsFuseBurning();
-    }
+    public override bool IsDying() => IsFuseBurning();
 
-    public override void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
+    public override void FireWeapons(ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
     {
         ClientLauncher?[] fired = new ClientLauncher?[MaxVolley];
         uint firedCount = 0;
@@ -558,7 +509,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
                 packet.Target = aim;
             }
 
-            global::System.Action<ClientLauncher, LauncherEquip, ushort> fire = (ClientLauncher launcher, LauncherEquip launcherEquipment, ushort id) =>
+            Action<ClientLauncher, LauncherEquip, ushort> fire = (ClientLauncher launcher, LauncherEquip launcherEquipment, ushort id) =>
             {
                 bool success;
                 if (target is Vector aimPoint && !launcherEquipment.RequiredProjectile.ForceGunOrientation)
@@ -653,8 +604,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
 
         for (uint firedIndex = 0; firedIndex < firedCount; firedIndex++)
         {
-            ClientLauncher? launcher = fired[firedIndex];
-            if (launcher == null)
+            if (fired[firedIndex] is not { } launcher)
             {
                 continue;
             }
@@ -693,8 +643,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
             return ObjectResult.Invalid;
         }
 
-        Equip? equipment = CommonEquippedObject().EquipManager.FindById(tractor);
-        if (equipment == null)
+        if (CommonEquippedObject().EquipManager.FindById(tractor) is not { } equipment)
         {
             return ObjectResult.NotFound;
         }
@@ -725,8 +674,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
             return;
         }
 
-        Equip? equipment = CommonEquippedObject().EquipManager.FindById(tractor);
-        if (equipment == null)
+        if (CommonEquippedObject().EquipManager.FindById(tractor) is not { } equipment)
         {
             return;
         }
@@ -768,8 +716,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
             Equip? equipment = CommonEquippedObject().EquipManager.FindById(gun);
             if (equipment != null && !equipment.IsDestroyed())
             {
-                GunEquip? gunEquipment = GunEquip.Cast(equipment);
-                if (gunEquipment != null)
+                if (GunEquip.Cast(equipment) is { } gunEquipment)
                 {
                     set = gunEquipment.SetTarget(target != null ? SimpleObject.Cast(target.GetCommonObject()) : null,
                         subObject);
@@ -833,10 +780,9 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
         }
 
         EquippedObject commonObject = CommonEquippedObject();
-        CargoEquip? cargo = CargoEquip.Cast(commonObject.EquipManager.FindById(id));
-        if (cargo == null)
+        if (CargoEquip.Cast(commonObject.EquipManager.FindById(id)) is not { } cargo)
         {
-            GameLog.Warning("UseItem: the target item of the client's request was not found.");
+            Log.Warning("UseItem: the target item of the client's request was not found.");
             return ObjectResult.NotFound;
         }
 
@@ -851,8 +797,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
 
             case Archetype.ClassType.ShieldBattery:
             {
-                EquipTraverser traverser = new(EquipType.Shield);
-                while (commonObject.EquipManager.Traverse(traverser) is Equip shield)
+                foreach (Equip shield in commonObject.EquipManager.Equipment(EquipType.Shield))
                 {
                     if (shield.GetRelativeHealth() < 1.0f && shield.GetMaxHitPoints() > 0.0f)
                     {
@@ -883,15 +828,13 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
         ObjectResult result = base.ScanCargo(scanner, cargo);
         if (Space.IsPlayerShip(GetId()))
         {
-            ClientMain.Server.ScanCargo(GetId(), scanner.GetId());
+            ClientMain.Server.ScanCargo(GetId(), scanner.GetId(), Player.ClientId);
         }
         return result;
     }
 
-    public override void SetRemoteGunTarget(ushort gun, ObjectId target, ushort subTarget)
-    {
+    public override void SetRemoteGunTarget(ushort gun, ObjectId target, ushort subTarget) =>
         GunTargets[gun] = new ClientEquippedObject.GunTarget { Target = target, SubObject = subTarget };
-    }
 
     public void ApplyRemoteGunTarget(ushort gun)
     {
@@ -899,8 +842,7 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
         {
             return;
         }
-        ClientGameObject? targetObject = ObjectDatabase.FindById(entry.Target, ObjectKind.Any);
-        if (targetObject == null)
+        if (ObjectDatabase.FindById(entry.Target, ObjectKind.Any) is not { } targetObject)
         {
             return;
         }
@@ -918,13 +860,11 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
         }
         else
         {
-            Equip? equipment = CommonEquippedObject().EquipManager.FindById(gun);
-            if (equipment == null)
+            if (CommonEquippedObject().EquipManager.FindById(gun) is not { } equipment)
             {
                 return;
             }
-            GunEquip? gunEquipment = GunEquip.Cast(equipment);
-            if (gunEquipment == null)
+            if (GunEquip.Cast(equipment) is not { } gunEquipment)
             {
                 return;
             }
@@ -941,22 +881,16 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
 
     internal const uint MaxVolley = 10;
 
-    public EquippedObject CommonEquippedObject()
-    {
-        return EquippedObject.Cast(this) ?? throw new InvalidOperationException("The client object is linked to no equipped object.");
-    }
+    public EquippedObject CommonEquippedObject() =>
+        EquippedObject.Cast(this) ?? throw new InvalidOperationException("The client object is linked to no equipped object.");
 
-    internal static EquippedObject? GetCommonObject(ClientEquippedObject? equippedObject)
-    {
-        return EquippedObject.Cast(equippedObject);
-    }
+    internal static EquippedObject? GetCommonObject(ClientEquippedObject? equippedObject) => EquippedObject.Cast(equippedObject);
 
     internal static void LoadFuses(Archetype.FuseIgnitionList ignitions, bool load)
     {
         foreach (Archetype.FuseIgnition ignition in ignitions)
         {
-            ClientFuse? fuse = ClientFuseDatabase.Find(ignition.Fuse);
-            if (fuse != null)
+            if (ClientFuseDatabase.Find(ignition.Fuse) is { } fuse)
             {
                 if (load)
                 {
@@ -970,8 +904,5 @@ public abstract class ClientEquippedObject : ClientSimple, INotify
         }
     }
 
-    internal static bool IsLocal(ClientId client)
-    {
-        return client == ClientId.Local || client == Space.GetClientId();
-    }
+    internal static bool IsLocal(ClientId client) => client == ClientId.Local || client == Space.GetClientId();
 }

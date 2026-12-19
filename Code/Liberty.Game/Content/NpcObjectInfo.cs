@@ -20,8 +20,6 @@ public class NpcObjectInfo
 
     public NpcObjectInfo()
     {
-        Base = null;
-        System = null;
         HitPoints = -1;
     }
 

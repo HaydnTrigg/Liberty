@@ -10,7 +10,6 @@ public class Dialog
     public Dialog(uint mission)
     {
         MissionId = mission;
-        System = null;
     }
 
     public uint MissionId;

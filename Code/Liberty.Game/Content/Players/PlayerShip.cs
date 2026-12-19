@@ -14,11 +14,11 @@ public class PlayerShip : NpcDirectives
 
     public int ThreatCount;
 
+    public ContentPlayer? Owner;
+
     public PlayerShip(PlayerShipInfo info) : base(info)
     {
-        LastJumpObject = ObjectId.None;
         PeaceTime = ContentTime.NotSet;
-        ThreatCount = 0;
 
         Id = info.Ship;
 
@@ -37,7 +37,7 @@ public class PlayerShip : NpcDirectives
         ObjectType type = ObjectType.None;
         SpaceObjects.GetType(target, ref type);
 
-        ContentPlayer? player = ContentPlayer.FindByShip(GetId());
+        ContentPlayer? player = Owner;
         if (player != null && type == ObjectType.JumpHole)
         {
             player.Stats.VisitHole(target);
@@ -122,21 +122,11 @@ public class PlayerShip : NpcDirectives
         }
     }
 
-    public double GetPeaceTime()
-    {
-        return PeaceTime;
-    }
-
     public void ResetThreats()
     {
         InCombat = false;
         PeaceTime = ContentTime.NotSet;
         ThreatCount = 0;
-    }
-
-    public int GetThreatCount()
-    {
-        return ThreatCount;
     }
 
     internal const float ThreatRange = 2500.0f;

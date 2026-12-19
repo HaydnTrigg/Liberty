@@ -1,14 +1,13 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Thorn;
 
 namespace Liberty.Client.Bases;
 
 public class ThornLight : ThornComponent
 {
-    public override int GetInstance()
-    {
-        return -1;
-    }
+    public override EngineInstance? GetInstance() => null;
 
     public void OrientLight()
     {
@@ -29,9 +28,9 @@ public class ThornLight : ThornComponent
 
     public Vector Direction;
 
-    public ThornLight(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornLight(Csys csys, ThornScript script, ThornEntity entity) : base(csys, script, entity)
     {
-        global::Liberty.Engine.Thorn.ThornLightProperties properties = ((global::Liberty.Engine.Thorn.ThornLightEntity)entity).Properties;
+        ThornLightProperties properties = ((ThornLightEntity)entity).Properties;
         Csys frame = new Csys();
         frame.Initialize(entity.Position, entity.Orientation);
 
@@ -66,18 +65,16 @@ public class ThornLight : ThornComponent
         OrientLight();
     }
 
-    public override void GetPosition(ref Vector position)
+    public override Vector GetPosition(Vector position)
     {
         if (Light.Light != null)
         {
             position = Light.Light.Transform.Translation;
         }
+        return position;
     }
 
-    public override void GetOrientation(ref Matrix3 orientation)
-    {
-        orientation = this.Orientation;
-    }
+    public override Matrix3 GetOrientation(Matrix3 orientation) => this.Orientation;
 
     public override void SetOn(bool isOn)
     {
@@ -93,7 +90,7 @@ public class ThornLight : ThornComponent
         OrientLight();
     }
 
-    public override void SetLight(global::Liberty.Engine.Thorn.D3DLight light)
+    public override void SetLight(D3DLight light)
     {
         if (this.Light.Light != null)
         {
@@ -101,31 +98,25 @@ public class ThornLight : ThornComponent
         }
     }
 
-    public override void GetOn(ref bool isOn)
+    public override bool GetOn(bool isOn)
     {
         isOn = false;
         if (TableIndex != -1)
         {
             isOn = s_sceneLights.Lit[TableIndex];
         }
+        return isOn;
     }
 
-    public override void GetDirection(ref Vector direction)
-    {
-        direction = this.Direction;
-    }
+    public override Vector GetDirection(Vector direction) => this.Direction;
 
-    public override void GetLight(ref global::Liberty.Engine.Thorn.D3DLight light)
+    public override D3DLight GetLight(D3DLight light)
     {
         if (this.Light.Light != null)
         {
             light = this.Light.Light.Light;
         }
-    }
-
-    public static int GetSceneLightCount()
-    {
-        return MaxSceneLights;
+        return light;
     }
 
     public static SceneLight? GetSceneLight(int index)
@@ -155,10 +146,10 @@ public class ThornLight : ThornComponent
             return -1;
         }
 
-        public SceneLight?[] Lights = new SceneLight?[MaxSceneLights];
+        public readonly SceneLight?[] Lights = new SceneLight?[MaxSceneLights];
 
-        public bool[] Lit = new bool[MaxSceneLights];
+        public readonly bool[] Lit = new bool[MaxSceneLights];
     }
 
-    internal static SceneLightTable s_sceneLights = new();
+    internal static readonly SceneLightTable s_sceneLights = new();
 }

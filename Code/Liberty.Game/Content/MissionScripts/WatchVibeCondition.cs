@@ -20,7 +20,6 @@ public class WatchVibeCondition : TriggerCondition
 
     public WatchVibeCondition(MissionBase mission) : base(mission)
     {
-        Comparison = AttitudeComparison.AtMost;
         Object = "";
         OtherObject = "";
         ObjectId = ObjectId.None;

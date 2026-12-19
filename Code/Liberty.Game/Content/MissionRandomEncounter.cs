@@ -4,12 +4,6 @@ namespace Liberty.Game.Content;
 
 public class MissionRandomEncounter
 {
-    public MissionRandomEncounter()
-    {
-        NextGroup = 0;
-        ShipsJoined = 0;
-    }
-
     public string Name { get; set => field = NameLimits.Cut(value ?? "", NameLimits.ShortName); } = "";
 
     public bool Enabled;

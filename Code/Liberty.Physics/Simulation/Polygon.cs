@@ -7,8 +7,8 @@ internal class Polygon : RealObject
 	internal Polygon(Cluster cluster, SurfaceManager surfaceManager, RealObjectTemplate realObjectTemplate, in FloatQuaternion worldFromObjectRotation, in FloatPoint position)
 		: base(cluster, surfaceManager, realObjectTemplate, in worldFromObjectRotation, in position)
 	{
-		this.SetType(ObjectType.Polygon);
+		this.Type = ObjectType.Polygon;
 		this.ExtraRadius = realObjectTemplate.ExtraRadius;
-		this.InitializeObjectCore(cluster.GetEnvironment(), realObjectTemplate);
+		this.InitializeObjectCore(cluster.Environment, realObjectTemplate);
 	}
 }

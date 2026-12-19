@@ -5,11 +5,6 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class MissionNagList
 {
-    public MissionNagList()
-    {
-        Quiet = false;
-    }
-
     public void DeleteObjects()
     {
         foreach (MissionNag @object in Objects.Values)

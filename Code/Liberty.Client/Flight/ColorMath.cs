@@ -2,10 +2,8 @@ namespace Liberty.Client.Flight;
 
 public static class ColorMath
 {
-    public static Vector Modulate(in Vector color, in Vector modulator)
-    {
-        return new Vector(color.X * modulator.X, color.Y * modulator.Y, color.Z * modulator.Z);
-    }
+    public static Vector Modulate(in Vector color, in Vector modulator) =>
+        new Vector(color.X * modulator.X, color.Y * modulator.Y, color.Z * modulator.Z);
 
     public static void Saturate(ref Vector color)
     {

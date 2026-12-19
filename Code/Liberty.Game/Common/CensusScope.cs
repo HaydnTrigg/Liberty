@@ -1,6 +1,8 @@
+using System;
+
 namespace Liberty.Game.Common;
 
-public class CensusScope : global::System.IDisposable
+public class CensusScope : IDisposable
 {
     public CensusScope(CensusWriter census, string name)
     {

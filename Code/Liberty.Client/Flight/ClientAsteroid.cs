@@ -8,13 +8,9 @@ public static class ClientAsteroid
 {
     public class AsteroidCube
     {
-        public SortedDictionary<uint, ClientGameObject> Asteroids = [];
+        public readonly SortedDictionary<uint, ClientGameObject> Asteroids = [];
 
-        public AsteroidCube()
-        {
-        }
-
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             foreach (ClientGameObject asteroid in Asteroids.Values)
             {
@@ -22,8 +18,6 @@ public static class ClientAsteroid
             }
             Asteroids.Clear();
         }
-
-        public void Delete() => Destruct();
 
         public void Update(CommonAsteroids.AsteroidMarker marker)
         {
@@ -37,11 +31,11 @@ public static class ClientAsteroid
                     asteroid.FindCommonObject(marker.ObjectId);
                     asteroid.OnCreated();
                     asteroid.Mine = marker.InstantKill;
-                    ObjectDatabase.Add(asteroid, false);
+                    ObjectDatabase.Add(asteroid);
                 }
                 else
                 {
-                    GameLog.Warning("asteroid cube told to create asteroid that already exists");
+                    Log.Warning("asteroid cube told to create asteroid that already exists");
                 }
             }
             else if (existing != null)
@@ -51,7 +45,7 @@ public static class ClientAsteroid
             }
             else
             {
-                GameLog.Warning("asteroid cube told to delete asteroid that does not exist");
+                Log.Warning("asteroid cube told to delete asteroid that does not exist");
             }
         }
     }
@@ -91,7 +85,7 @@ public static class ClientAsteroid
                     BadlandsCollisionInfo hit = default;
                     hit.Mine = GetId();
                     hit.Object = other.GetId();
-                    ClientMain.Server.BadlandsCollision(hit);
+                    ClientMain.Server.BadlandsCollision(hit, Player.ClientId);
                 }
             }
             else
@@ -108,12 +102,12 @@ public static class ClientAsteroid
             }
             if (Explosion == null)
             {
-                GameLog.Warning("asteroid_mine told to explode but has no explosion archetype");
+                Log.Warning("asteroid_mine told to explode but has no explosion archetype");
                 return;
             }
             if (Explosion.Process != ExplosionProcess.None)
             {
-                GameLog.Warning("Explosion process for asteroid should be set to none");
+                Log.Warning("Explosion process for asteroid should be set to none");
                 return;
             }
             Actions.Add(ExplosionAction.Create(Explosion, this,
@@ -127,14 +121,9 @@ public static class ClientAsteroid
         {
             Manager = owner;
             Alive = false;
-            HasPosition = false;
-            Alpha = 0.0f;
         }
 
-        public override bool FindCommonObject(ObjectId id)
-        {
-            return false;
-        }
+        public override bool FindCommonObject(ObjectId id) => false;
 
         public void SetCollisions(bool enabled)
         {
@@ -144,19 +133,13 @@ public static class ClientAsteroid
             }
         }
 
-        public void SetStrength(float strength)
-        {
-            if (Effect.Effect != null)
-            {
-                Effect.Effect.SetStrength(strength);
-            }
-        }
+        public void SetStrength(float strength) => Effect.Effect?.SetStrength(strength);
 
         public DynamicAsteroidManager? Manager;
         public bool Alive;
         public bool HasPosition;
         public float Alpha;
-        public EffectInstance Effect = new();
+        public readonly EffectInstance Effect = new();
 
         protected override void Destruct()
         {
@@ -211,8 +194,7 @@ public static class ClientAsteroid
             {
                 return;
             }
-            Projectile? projectile = Projectile.Cast(other);
-            if (projectile == null)
+            if (Projectile.Cast(other) is not { } projectile)
             {
                 return;
             }
@@ -221,8 +203,7 @@ public static class ClientAsteroid
             {
                 return;
             }
-            Universe.Zone? lootZone = Require(Manager.CommonField).GetLootableZone(Manager.CameraPosition);
-            if (lootZone == null)
+            if (Require(Manager.CommonField).GetLootableZone(Manager.CameraPosition) is not { } lootZone)
             {
                 return;
             }
@@ -248,7 +229,7 @@ public static class ClientAsteroid
             {
                 if (Explosion.Process != ExplosionProcess.None)
                 {
-                    GameLog.Warning("Explosion process for dynamic asteroid should be set to NONE");
+                    Log.Warning("Explosion process for dynamic asteroid should be set to NONE");
                     return;
                 }
                 Actions.Add(ExplosionAction.Create(Explosion, this, point));
@@ -259,14 +240,14 @@ public static class ClientAsteroid
         {
             if (Effect.Alive())
             {
-                GameLog.Warning("dynamic asteroid effect already created");
+                Log.Warning("dynamic asteroid effect already created");
                 Effects.Remove(Effect);
             }
             ArchetypeClient.DynamicAsteroid? clientArchetype = (ArchetypeClient.DynamicAsteroid?)archetype.ClientObject;
             if (clientArchetype != null && clientArchetype.HasParticleEffect)
             {
                 Transform transform = Transform.Identity;
-                CreateEffectFactory.Basic.Create(clientArchetype.ParticleEffect, this, GetIndex(), transform, Effect);
+                CreateEffectFactory.Basic.Create(clientArchetype.ParticleEffect, this, GetInstance(), transform, Effect);
             }
         }
     }

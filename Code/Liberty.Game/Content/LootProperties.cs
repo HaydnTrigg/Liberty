@@ -3,16 +3,6 @@ namespace Liberty.Game.Content;
 
 public class LootProperties
 {
-    public LootProperties()
-    {
-        DropChance = 0;
-        MinWorth = 0;
-        WorthMultiplier = 0;
-        MinDrop = 0;
-        MaxDrop = 0;
-        MaxDropLarge = 0;
-    }
-
     public GoodId Nickname;
 
     public float DropChance;

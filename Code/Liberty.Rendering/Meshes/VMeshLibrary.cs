@@ -1,8 +1,5 @@
-using System;
 using System.Collections.Generic;
-using Liberty.Engine.Components;
 using Liberty.Engine.Meshes;
-using Liberty.Files.FileSystems;
 using Liberty.Files.Utf;
 using Liberty.Graphics;
 using Liberty.Platform;
@@ -12,38 +9,24 @@ namespace Liberty.Rendering.Meshes;
 public sealed class VMeshLibrary(RenderPipeline pipeline)
 {
     private const string DirectoryName = "VMeshLibrary";
-    private const string LodTag = ".lod";
 
     private readonly Dictionary<uint, VMeshEntry> _meshes = [];
 
-    internal RenderPipeline Pipeline { get; } = pipeline;
-
-    public IReadOnlyList<VMeshEntry>? LoadLibrary(FileSystem? files, int minimumLod) =>
-        files is UtfFileSystem utf ? LoadLibrary(utf.CurrentEntry, minimumLod) : null;
-
-    public IReadOnlyList<VMeshEntry>? LoadLibrary(UtfEntry directory, int minimumLod)
+    public VMeshSet LoadLibrary(UtfEntry? directory)
     {
-        if (MeshFile.Directory(directory, DirectoryName) is not UtfEntry library)
+        if (directory?.Directory(DirectoryName) is not UtfEntry library)
         {
-            return null;
+            return VMeshSet.None;
         }
 
-        List<VMeshEntry>? loaded = null;
+        List<VMeshEntry> loaded = [];
         VMeshBufferGroup? group = null;
-        foreach (UtfEntry entry in library.Archive.Children(library))
+        foreach (UtfEntry entry in library.Children)
         {
             string name = entry.Name;
             if (!entry.IsDirectory || name.StartsWith('.'))
             {
                 continue;
-            }
-            if (minimumLod >= 0)
-            {
-                int lod = name.IndexOf(LodTag, StringComparison.Ordinal);
-                if (lod >= 0 && CharacterAfterLodTag(name, lod) - '0' < minimumLod)
-                {
-                    continue;
-                }
             }
 
             VMeshEntry? mesh = Load(entry, name);
@@ -53,42 +36,27 @@ public sealed class VMeshLibrary(RenderPipeline pipeline)
                 continue;
             }
 
-            (loaded ??= []).Add(mesh);
-            mesh.AddReference();
-            group ??= new VMeshBufferGroup(Pipeline);
+            loaded.Add(mesh);
+            group ??= new VMeshBufferGroup(pipeline);
             if (!group.Add(mesh))
             {
                 if (group.IsEmpty)
                 {
                     group.FreeBuffers();
                 }
-                group = new VMeshBufferGroup(Pipeline);
+                group = new VMeshBufferGroup(pipeline);
                 if (!group.Add(mesh))
                 {
                     Log.Warning($"couldnt add vmesh to vmeshlibrary? {name}");
                 }
             }
-
-            mesh.Release();
         }
 
         if (group != null && group.IsEmpty)
         {
             group.FreeBuffers();
         }
-        return loaded;
-    }
-
-    public void FreeLibrary(IReadOnlyList<VMeshEntry>? library)
-    {
-        if (library == null)
-        {
-            return;
-        }
-        foreach (VMeshEntry mesh in library)
-        {
-            mesh.Release();
-        }
+        return loaded.Count != 0 ? new VMeshSet(loaded) : VMeshSet.None;
     }
 
     public VMeshEntry? Find(uint nameCrc) => _meshes.GetValueOrDefault(nameCrc);
@@ -118,7 +86,4 @@ public sealed class VMeshLibrary(RenderPipeline pipeline)
         _meshes[crc] = mesh;
         return mesh;
     }
-
-    private static char CharacterAfterLodTag(string name, int tagIndex) =>
-        tagIndex + LodTag.Length < name.Length ? name[tagIndex + LodTag.Length] : '\0';
 }

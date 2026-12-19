@@ -7,16 +7,16 @@ internal class Cluster : PhysicsObject
 	internal Cluster(PhysicsEnvironment environment) : base(environment)
 	{
 		_firstChild = null;
-		this.SetType(ObjectType.Cluster);
+		this.Type = ObjectType.Cluster;
 	}
 
-	protected override void Destruct()
+	public override void Delete()
 	{
 		while (_firstChild != null)
 		{
 			_firstChild.Delete();
 		}
-		base.Destruct();
+		base.Delete();
 	}
 
 	internal void AddObject(PhysicsObject physicsObject)

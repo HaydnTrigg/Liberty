@@ -3,6 +3,7 @@ using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
@@ -21,7 +22,7 @@ internal class FrictionSolver
 	public PhysicsEnvironment Environment;
 	public SimulationEvent CurrentSimulationEvent;
 
-	public ContactInfoList512 ContactInfos = new ContactInfoList512();
+	public List<LongTermImpactSolver> ContactInfos = new(512);
 
 	public static float GetClosingSpeedOfCore(LongTermImpactSolver info,
 		int coreIndex,
@@ -32,24 +33,24 @@ internal class FrictionSolver
 		return result;
 	}
 
-	public static float GetInverseVirtualMass(LongTermImpactSolver info) { return info.InverseVirtualMass; }
+	public static float GetInverseVirtualMass(LongTermImpactSolver info) => info.InverseVirtualMass;
 
 	public static void ApplyImpulse(LongTermImpactSolver info, float impulse)
 	{
 		Core? firstCore;
 		if ((firstCore = info.ContactCores[0]) != null)
 		{
-			FloatPoint rotationResponse = default; rotationResponse.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[0], firstCore.GetInverseRotationInertia());
+			FloatPoint rotationResponse = default; rotationResponse.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[0], firstCore.InverseRotationInertia);
 			firstCore.RotationSpeed.AddMultiple(in rotationResponse, -impulse);
-			firstCore.Speed.AddMultiple(in info.SurfaceNormal, -impulse * firstCore.GetInverseMass());
+			firstCore.Speed.AddMultiple(in info.SurfaceNormal, -impulse * firstCore.InverseMass);
 		}
 
 		Core? secondCore;
 		if ((secondCore = info.ContactCores[1]) != null)
 		{
-			FloatPoint rotationResponse = default; rotationResponse.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[1], secondCore.GetInverseRotationInertia());
+			FloatPoint rotationResponse = default; rotationResponse.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[1], secondCore.InverseRotationInertia);
 			secondCore.RotationSpeed.AddMultiple(in rotationResponse, impulse);
-			secondCore.Speed.AddMultiple(in info.SurfaceNormal, impulse * secondCore.GetInverseMass());
+			secondCore.Speed.AddMultiple(in info.SurfaceNormal, impulse * secondCore.InverseMass);
 		}
 	}
 
@@ -58,17 +59,17 @@ internal class FrictionSolver
 		Core? firstCore;
 		if ((firstCore = info.ContactCores[0]) != null)
 		{
-			FloatPoint rotationResponse = default; rotationResponse.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[0], firstCore.GetInverseRotationInertia());
+			FloatPoint rotationResponse = default; rotationResponse.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[0], firstCore.InverseRotationInertia);
 			firstCore.RotationSpeedChange.AddMultiple(in rotationResponse, -impulse);
-			firstCore.SpeedChange.AddMultiple(in info.SurfaceNormal, -impulse * firstCore.GetInverseMass());
+			firstCore.SpeedChange.AddMultiple(in info.SurfaceNormal, -impulse * firstCore.InverseMass);
 		}
 
 		Core? secondCore;
 		if ((secondCore = info.ContactCores[1]) != null)
 		{
-			FloatPoint rotationResponse = default; rotationResponse.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[1], secondCore.GetInverseRotationInertia());
+			FloatPoint rotationResponse = default; rotationResponse.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[1], secondCore.InverseRotationInertia);
 			secondCore.RotationSpeedChange.AddMultiple(in rotationResponse, impulse);
-			secondCore.SpeedChange.AddMultiple(in info.SurfaceNormal, impulse * secondCore.GetInverseMass());
+			secondCore.SpeedChange.AddMultiple(in info.SurfaceNormal, impulse * secondCore.InverseMass);
 		}
 	}
 
@@ -77,12 +78,12 @@ internal class FrictionSolver
 	{
 		Core? core = info.ContactCores[coreIndex];
 		Debug.Assert(core != null);
-		rotationChange.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[coreIndex], core.GetInverseRotationInertia());
+		rotationChange.SetPairwiseProduct(in info.ContactCrossNormalCoreSpace[coreIndex], core.InverseRotationInertia);
 		if (factor < 0.0f)
 		{
 			rotationChange.SetNegative(in rotationChange);
 		}
-		speedChange.SetMultiple(in info.SurfaceNormal, core.GetInverseMass() * factor);
+		speedChange.SetMultiple(in info.SurfaceNormal, core.InverseMass * factor);
 	}
 
 	public static float CalculateDesiredGapSpeed(float closingSpeed, float gapDifference, float speedupFactor)
@@ -100,34 +101,30 @@ internal class FrictionSolver
 		bool[] wasAlreadyTested = new bool[DistanceChangeMatrix.Columns];
 
 		bool gaussFailed = false;
+		for (int activeIndex = 0; activeIndex < activeCount; activeIndex++)
 		{
-			for (int activeIndex = 0; activeIndex < activeCount; activeIndex++)
+			int originalIndex = activeContactIndices[activeIndex];
+			LongTermImpactSolver info = ContactInfos[originalIndex];
+
+			float pushValue = pushResults[activeIndex];
+
+			float allowedNegative = MaxAdhesionGauss * Environment.GravityLength;
+
+			if (allowedNegative > pushValue * CorrectXFactor * GetInverseVirtualMass(info))
 			{
-				int originalIndex = activeContactIndices[activeIndex];
-				LongTermImpactSolver info = ContactInfos.ElementAt(originalIndex);
-
-				float pushValue = pushResults[activeIndex];
-
-				float allowedNegative = MaxAdhesionGauss * Environment._gravityLength;
-
-				if (allowedNegative > pushValue * CorrectXFactor * GetInverseVirtualMass(info))
+				gaussFailed = true;
+			}
+			wasAlreadyTested[originalIndex] = true;
+			DistanceChangeMatrix.ResultVector[originalIndex] = pushValue;
+		}
+		for (int contactIndex = 0; contactIndex < DistanceChangeMatrix.Columns; contactIndex++)
+		{
+			if (!wasAlreadyTested[contactIndex])
+			{
+				if (DistanceChangeMatrix.CheckInequalityRow(contactIndex) == ResultCode.Fault)
 				{
 					gaussFailed = true;
-				}
-				wasAlreadyTested[originalIndex] = true;
-				DistanceChangeMatrix.ResultVector[originalIndex] = pushValue;
-			}
-		}
-		{
-			for (int contactIndex = 0; contactIndex < DistanceChangeMatrix.Columns; contactIndex++)
-			{
-				if (!wasAlreadyTested[contactIndex])
-				{
-					if (DistanceChangeMatrix.CheckInequalityRow(contactIndex) == ResultCode.Fault)
-					{
-						gaussFailed = true;
-						return ResultCode.Fault;
-					}
+					return ResultCode.Fault;
 				}
 			}
 		}
@@ -271,7 +268,7 @@ internal class FrictionSolver
 	public void DoResultingPushes(FrictionSystem frictionSystem)
 	{
 		int contactIndex = 0;
-		for (ContactPoint? contactPoint = frictionSystem.GetFirstContactPoint();
+		for (ContactPoint? contactPoint = frictionSystem._firstContactPoint;
 			contactPoint != null;
 			contactIndex++, contactPoint = frictionSystem.GetNextContactPoint(contactPoint))
 		{
@@ -320,7 +317,7 @@ internal class FrictionSolver
 				}
 				if (!inactive)
 				{
-					LongTermImpactSolver info = contactPoint.GetContactInfo();
+					LongTermImpactSolver info = contactPoint.ContactInfo;
 					AsyncApplyImpulse(info, impulseNow);
 				}
 
@@ -338,11 +335,11 @@ internal class FrictionSolver
 	{
 		int nextMatrixIndex = 0;
 		int skippedCounter = 0;
-		for (ContactPoint? contactPoint = frictionSystem.GetFirstContactPoint();
+		for (ContactPoint? contactPoint = frictionSystem._firstContactPoint;
 			contactPoint != null;
 			contactPoint = frictionSystem.GetNextContactPoint(contactPoint))
 		{
-			LongTermImpactSolver info = contactPoint.GetContactInfo();
+			LongTermImpactSolver info = contactPoint.ContactInfo;
 
 			if (skippedCounter < frictionSystem._complexNotNecessaryCount)
 			{
@@ -351,9 +348,9 @@ internal class FrictionSolver
 			}
 			skippedCounter++;
 
-			info.Friction.FrictionInfos[0] = contactPoint.GetSynapse(0).GetObject().GetCore().RequireFrictionInfo(frictionSystem);
-			info.Friction.FrictionInfos[1] = contactPoint.GetSynapse(1).GetObject().GetCore().RequireFrictionInfo(frictionSystem);
-			info.Friction.GapLength = contactPoint.GetGapLength();
+			info.Friction.FrictionInfos[0] = contactPoint.GetSynapse(0).OwnerObject.PhysicalCore.RequireFrictionInfo(frictionSystem);
+			info.Friction.FrictionInfos[1] = contactPoint.GetSynapse(1).OwnerObject.PhysicalCore.RequireFrictionInfo(frictionSystem);
+			info.Friction.GapLength = contactPoint._lastGapLength;
 			info.Friction.HasNegativePullSince = contactPoint._hasNegativePullSince;
 
 			ContactInfos.Add(info);
@@ -365,16 +362,16 @@ internal class FrictionSolver
 		Core core, FrictionInfoForCore frictionInfo,
 		ref FloatPoint rotationChange, ref FloatPoint translationChange)
 	{
-		for (int springIndex = 0; springIndex < frictionInfo.FrictionSprings.ElementCount; springIndex++)
+		for (int springIndex = 0; springIndex < frictionInfo.FrictionSprings.Count; springIndex++)
 		{
-			ContactPoint contactPoint = frictionInfo.FrictionSprings.ElementAt(springIndex);
-			int row = contactPoint.GetContactInfo().IndexInFrictionSystem;
+			ContactPoint contactPoint = frictionInfo.FrictionSprings[springIndex];
+			int row = contactPoint.ContactInfo.IndexInFrictionSystem;
 			if (row < 0) continue;
 
 			int sideIndex = 1;
 			float factor;
 
-			LongTermImpactSolver info = ContactInfos.ElementAt(row);
+			LongTermImpactSolver info = ContactInfos[row];
 
 			if (info.ContactCores[0] == core)
 			{
@@ -396,29 +393,25 @@ internal class FrictionSolver
 
 	public int CalculateSolverPsi(FrictionSystem frictionSystem, int[] activeContactIndices)
 	{
+		int matrixSize = (DistanceChangeMatrix.AlignedRowLength * DistanceChangeMatrix.Columns);
+		for (int valueIndex = matrixSize - 1; valueIndex >= 0; valueIndex--)
 		{
-			int matrixSize = (DistanceChangeMatrix.AlignedRowLength * DistanceChangeMatrix.Columns);
-			for (int valueIndex = matrixSize - 1; valueIndex >= 0; valueIndex--)
-			{
-				DistanceChangeMatrix.MatrixValues[valueIndex] = 0.0f;
-			}
+			DistanceChangeMatrix.MatrixValues[valueIndex] = 0.0f;
 		}
 
 		int activeCount = 0;
-		for (int contactIndex = 0; contactIndex < ContactInfos.Count(); contactIndex++)
+		for (int contactIndex = 0; contactIndex < ContactInfos.Count; contactIndex++)
 		{
-			LongTermImpactSolver info = ContactInfos.ElementAt(contactIndex);
+			LongTermImpactSolver info = ContactInfos[contactIndex];
 			float closingSpeed = info.GetClosingSpeed();
 
 			float gapDifference = MinDistanceSettings.Instance.FrictionDistance - info.Friction.GapLength;
 			DistanceChangeMatrix.DesiredVector[contactIndex] = CalculateDesiredGapSpeed(closingSpeed, gapDifference, 1.0f);
 
+			if (info.Friction.HasNegativePullSince != 0)
 			{
-				if (info.Friction.HasNegativePullSince != 0)
-				{
-					activeContactIndices[activeCount] = contactIndex;
-					activeCount++;
-				}
+				activeContactIndices[activeCount] = contactIndex;
+				activeCount++;
 			}
 
 			Core? firstCore = info.ContactCores[0];
@@ -438,14 +431,14 @@ internal class FrictionSolver
 			}
 		}
 		int listIndex = 0;
-		for (ContactPoint? contactPoint = frictionSystem.GetFirstContactPoint();
+		for (ContactPoint? contactPoint = frictionSystem._firstContactPoint;
 			contactPoint != null;
 			listIndex++, contactPoint = frictionSystem.GetNextContactPoint(contactPoint))
 		{
-			if (contactPoint.GetContactInfo().IndexInFrictionSystem < 0) continue;
-			if (contactPoint.GetContactInfo().IndexInFrictionSystem != listIndex)
+			if (contactPoint.ContactInfo.IndexInFrictionSystem < 0) continue;
+			if (contactPoint.ContactInfo.IndexInFrictionSystem != listIndex)
 			{
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 			}
 		}
 
@@ -468,8 +461,8 @@ internal class FrictionSolver
 			reverseFactor = 1.0f;
 		}
 
-		LongTermImpactSolver firstInfo = firstContact.GetContactInfo();
-		LongTermImpactSolver secondInfo = secondContact.GetContactInfo();
+		LongTermImpactSolver firstInfo = firstContact.ContactInfo;
+		LongTermImpactSolver secondInfo = secondContact.ContactInfo;
 
 		FloatPoint firstSpringWorldSpace = default, secondSpringWorldSpace = default;
 		firstSpringWorldSpace.SetMultiple(in firstInfo.FrictionSpanVectors[0], firstContact._frictionSpanCoordinates[0]);
@@ -481,8 +474,7 @@ internal class FrictionSolver
 		ref FloatPoint firstContactPointWorldSpace = ref firstInfo.ContactPointWorldSpace;
 		ref FloatPoint secondContactPointWorldSpace = ref secondInfo.ContactPointWorldSpace;
 
-		FloatPoint connectionDirection = default;
-		connectionDirection.Subtract(in firstContactPointWorldSpace, in secondContactPointWorldSpace);
+		FloatPoint connectionDirection = firstContactPointWorldSpace - secondContactPointWorldSpace;
 
 		connectionDirection.Normalize();
 
@@ -493,8 +485,7 @@ internal class FrictionSolver
 		firstEasePart.SetMultiple(in connectionDirection, firstPartLength);
 		secondEasePart.SetMultiple(in connectionDirection, secondPartLength * reverseFactor);
 
-		FloatPoint optimalPart = default;
-		optimalPart.Add(in firstEasePart, in secondEasePart);
+		FloatPoint optimalPart = firstEasePart + secondEasePart;
 		optimalPart.Multiply(0.5f);
 
 		FloatPoint firstDifference = default, secondDifference = default;
@@ -507,7 +498,7 @@ internal class FrictionSolver
 
 	public static void EaseFrictionPair(FrictionCorePair pair)
 	{
-		int contactCount = pair.GetContactPointCount();
+		int contactCount = pair.ContactPointCount;
 		ContactPoint[] contactPoints = new ContactPoint[contactCount];
 
 		float easingFactor = 1.0f / ((float)contactCount + NumericLimits.DoubleEpsilon);
@@ -515,9 +506,9 @@ internal class FrictionSolver
 		FloatPoint[] easeDifferences = new FloatPoint[contactCount];
 
 		int firstIndex = 0;
-		for (firstIndex = pair._contactPoints.Count() - 1; firstIndex >= 0; firstIndex--)
+		for (firstIndex = pair._contactPoints.Count - 1; firstIndex >= 0; firstIndex--)
 		{
-			ContactPoint contactPoint = pair._contactPoints.ElementAt(firstIndex);
+			ContactPoint contactPoint = pair._contactPoints[firstIndex];
 			contactPoints[firstIndex] = contactPoint;
 			easeDifferences[firstIndex].SetToZero();
 		}
@@ -532,7 +523,7 @@ internal class FrictionSolver
 					ContactPoint secondContact = contactPoints[secondIndex];
 					if ((secondContact._nowFrictionPressure > NumericLimits.DoubleEpsilon) || true)
 					{
-						float normalDeviation = firstContact.GetContactInfo().SurfaceNormal.DotProduct(in secondContact.GetContactInfo().SurfaceNormal);
+						float normalDeviation = firstContact.ContactInfo.SurfaceNormal.DotProduct(in secondContact.ContactInfo.SurfaceNormal);
 
 						normalDeviation = MathF.Abs(normalDeviation) - 1.0f;
 						normalDeviation = MathF.Abs(normalDeviation);

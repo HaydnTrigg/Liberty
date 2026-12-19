@@ -59,7 +59,7 @@ public static class StringCache
     {
         if ((uint)length + 1 > StringCache.s_poolTop - StringCache.s_poolBottom)
         {
-            GameLog.Error($"StringCache overflow! ({((int)(StringCache.PoolSize / 1024))} KB)");
+            Log.Error($"StringCache overflow! ({((int)(StringCache.PoolSize / 1024))} KB)");
             return false;
         }
         return true;

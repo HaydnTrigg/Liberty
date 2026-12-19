@@ -7,28 +7,22 @@ namespace Liberty.Client.Screens;
 
 public class ChatTextInputDisplay : RichTextEditWindow
 {
-    public override void OnFocus()
-    {
-        ((Event.IHandler)this).Add(UserCommand.Pause);
-    }
+    public override void OnFocus() => ((Event.IHandler)this).Add(UserCommand.Pause);
 
-    public override void OnUnfocus()
-    {
-        ((Event.IHandler)this).Remove(UserCommand.Pause);
-    }
+    public override void OnUnfocus() => ((Event.IHandler)this).Remove(UserCommand.Pause);
 
     internal Chat.GroupMembers? _members;
     private Chat.GroupMembers Members => _members ?? throw new InvalidOperationException("The chat input has no members.");
-    public int MembersChanges = 0;
-    internal Chat.ChatImage _background = new() { Name = "ChatBackground" };
+    public int MembersChanges;
+    internal readonly Chat.ChatImage _background = new() { Name = "ChatBackground" };
     public ChatId Target = new();
-    public RenderDisplayList SystemName = new();
-    public RenderDisplayList LocalName = new();
-    public RenderDisplayList GroupName = new();
-    public RenderDisplayList ConsoleName = new();
-    public RenderDisplayList UniverseName = new();
+    public readonly RenderDisplayList SystemName = new();
+    public readonly RenderDisplayList LocalName = new();
+    public readonly RenderDisplayList GroupName = new();
+    public readonly RenderDisplayList ConsoleName = new();
+    public readonly RenderDisplayList UniverseName = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         UniverseName.Delete();
         ConsoleName.Delete();
@@ -36,7 +30,7 @@ public class ChatTextInputDisplay : RichTextEditWindow
         LocalName.Delete();
         SystemName.Delete();
         _background.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -226,8 +220,8 @@ public class ChatTextInputDisplay : RichTextEditWindow
             Chat.AppendNodes(Prefix, name);
         }
         Prefix.Nodes.Add(new RdlEntry(new TextNode("->", -1)));
-        GetStyle().Nodes.Clear();
-        GetStyle().Nodes.Add(new RdlEntry(new StyleNode(style)));
+        Style.Nodes.Clear();
+        Style.Nodes.Add(new RdlEntry(new StyleNode(style)));
     }
 
     public override void Update()
@@ -273,7 +267,7 @@ public class ChatTextInputDisplay : RichTextEditWindow
         {
             switch (state.Key)
             {
-                case VirtualKeys.Return:
+                case VirtualKey.Return:
                     if (GetLength() > 0)
                     {
                         Chat.Send(Text, Target);
@@ -282,17 +276,17 @@ public class ChatTextInputDisplay : RichTextEditWindow
                     Chat.SetInputOpen(false);
                     return true;
 
-                case VirtualKeys.Escape:
+                case VirtualKey.Escape:
                     ClearText();
                     Chat.SetInputOpen(false);
                     return true;
 
-                case VirtualKeys.Up:
+                case VirtualKey.Up:
                     PreviousTarget();
                     Rebuild();
                     return true;
 
-                case VirtualKeys.Down:
+                case VirtualKey.Down:
                     NextTarget();
                     Rebuild();
                     return true;

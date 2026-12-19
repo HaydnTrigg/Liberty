@@ -1,13 +1,14 @@
 using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Rendering.Characters;
 
 public sealed class AimDescription
 {
-    public int Root { get; set; }
+    public EngineInstance? Root { get; set; }
 
-    public int EndEffector { get; set; }
+    public EngineInstance? EndEffector { get; set; }
 
     public bool AimsAtPoint { get; init; }
 

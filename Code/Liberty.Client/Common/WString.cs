@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Client.Common;
@@ -6,33 +7,15 @@ public class WString
 {
     public WString()
     {
-        Value = null;
-        Capacity = 0;
     }
 
-    public WString(string? text)
-    {
-        Value = null;
-        Capacity = 0;
-        Assign(text);
-    }
+    public WString(string? text) => Assign(text);
 
-    protected virtual void Destruct()
-    {
-        Destroy();
-    }
+    public virtual void Delete() => Destroy();
 
-    public void Delete() => Destruct();
+    public void CopyFrom(WString other) => Assign(other.Value);
 
-    public void CopyFrom(WString other)
-    {
-        Assign(other.Value);
-    }
-
-    public void CopyFrom(string? text)
-    {
-        Assign(text);
-    }
+    public void CopyFrom(string? text) => Assign(text);
 
     public void Destroy()
     {
@@ -60,22 +43,11 @@ public class WString
     }
 
     [MemberNotNullWhen(false, nameof(Value))]
-    public bool Empty()
-    {
-        return Value == null || Value.Length == 0;
-    }
+    public bool Empty() => Value == null || Value.Length == 0;
 
-    public string RequiredText => Value ?? throw new global::System.InvalidOperationException("The string has no text.");
+    public string RequiredText => Value ?? throw new InvalidOperationException("The string has no text.");
 
-    public new string? ToString()
-    {
-        return Value;
-    }
-
-    public uint Length()
-    {
-        return Value != null ? (uint)Value.Length : 0;
-    }
+    public uint Length() => Value != null ? (uint)Value.Length : 0;
 
     public void Append(string text)
     {
@@ -88,10 +60,7 @@ public class WString
         }
     }
 
-    public void AddAssign(string text)
-    {
-        Append(text);
-    }
+    public void AddAssign(string text) => Append(text);
 
     public bool NotEqual(string? text)
     {
@@ -119,11 +88,10 @@ public class WString
 
     public static void AssignResource(WString text, StringId id)
     {
-        string buffer = "";
-        int length = ResourceStrings.Load(id, ref buffer, 4096);
-        if (length == 0)
+        string buffer = ResourceStrings.Load(id, 4096);
+        if (buffer.Length == 0)
             text.Assign("IDS?");
         else
-            text.Assign(buffer, (uint)length);
+            text.Assign(buffer, (uint)buffer.Length);
     }
 }

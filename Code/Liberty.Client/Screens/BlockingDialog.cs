@@ -12,12 +12,12 @@ public class BlockingDialog : WindowControl
         WindowManager.ModalCount++;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         WindowManager.ModalCount--;
         WindowManager.SetFocus(null);
         FrameTiming.Unpause();
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)

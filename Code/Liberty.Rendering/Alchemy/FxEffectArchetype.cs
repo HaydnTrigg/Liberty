@@ -6,6 +6,7 @@ public sealed class FxEffectArchetype
 {
     private readonly List<FxNodeReference> _nodes = [];
     private readonly List<FxAssociation> _associations = [];
+    private readonly Dictionary<uint, int> _indices = [];
     private int _highestId;
 
     public string Name { get; set; } = "";
@@ -31,12 +32,15 @@ public sealed class FxEffectArchetype
             id = (uint)++_highestId;
         }
         node.Id = id;
+        _indices.TryAdd(id, _nodes.Count);
         _nodes.Add(node);
         if ((int)id > _highestId)
         {
             _highestId = (int)id;
         }
     }
+
+    internal int IndexOf(uint id) => _indices.GetValueOrDefault(id, -1);
 
     public void AddAssociation(FxAssociation association)
     {

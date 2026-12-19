@@ -6,11 +6,6 @@ namespace Liberty.Game.Content.Players;
 
 public class ContentPlayerStats
 {
-    public ContentPlayerStats()
-    {
-        TotalTimePlayed = 0;
-    }
-
     public void VisitBase(BaseId @base)
     {
         BasesVisited.AddUnique(@base);

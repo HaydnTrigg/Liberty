@@ -1,30 +1,28 @@
+using System;
+using System.IO;
+using System.Security;
+using Liberty.Files.Ini;
+using Microsoft.Win32;
+
 namespace Liberty.Client.Interface;
 
-public class RegistryKeyStack : global::System.IDisposable
+public class RegistryKeyStack : IDisposable
 {
     public const int MaxKeys = 32;
 
-    public RegistryKeyStack()
-    {
-        Count = 0;
-    }
+    public RegistryKeyStack() => Count = 0;
 
-    protected virtual void Destruct()
-    {
-        Close();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Close();
 
     public void Dispose() => Delete();
 
-    public void SetRoot(global::Microsoft.Win32.RegistryKey? root)
+    public void SetRoot(RegistryKey? root)
     {
         Close();
         Push(root);
     }
 
-    public global::Microsoft.Win32.RegistryKey? Top()
+    public RegistryKey? Top()
     {
         if (Count > 0)
         {
@@ -33,12 +31,9 @@ public class RegistryKeyStack : global::System.IDisposable
         return null;
     }
 
-    public void Push(global::Microsoft.Win32.RegistryKey? key)
-    {
-        Keys[Count++] = key;
-    }
+    public void Push(RegistryKey? key) => Keys[Count++] = key;
 
-    public global::Microsoft.Win32.RegistryKey? Pop()
+    public RegistryKey? Pop()
     {
         if (Count > 0)
         {
@@ -63,10 +58,9 @@ public class RegistryKeyStack : global::System.IDisposable
         }
     }
 
-    public global::Microsoft.Win32.RegistryKey? Open(string? name)
+    public RegistryKey? Open(string? name)
     {
-        global::Microsoft.Win32.RegistryKey? parent = Top();
-        if (parent == null)
+        if (Top() is not { } parent)
         {
             return null;
         }
@@ -75,8 +69,7 @@ public class RegistryKeyStack : global::System.IDisposable
             return null;
         }
 
-        global::Microsoft.Win32.RegistryKey? key = parent.OpenSubKey(name ?? "");
-        if (key != null)
+        if (parent.OpenSubKey(name ?? "") is { } key)
         {
             Push(key);
             return key;
@@ -84,10 +77,9 @@ public class RegistryKeyStack : global::System.IDisposable
         return null;
     }
 
-    public global::Microsoft.Win32.RegistryKey? Create(string? name)
+    public RegistryKey? Create(string? name)
     {
-        global::Microsoft.Win32.RegistryKey? parent = Top();
-        if (parent == null)
+        if (Top() is not { } parent)
         {
             return null;
         }
@@ -96,8 +88,7 @@ public class RegistryKeyStack : global::System.IDisposable
             return null;
         }
 
-        global::Microsoft.Win32.RegistryKey? key = parent.CreateSubKey(name ?? "", writable: true);
-        if (key != null)
+        if (parent.CreateSubKey(name ?? "", writable: true) is { } key)
         {
             Push(key);
             return key;
@@ -107,8 +98,7 @@ public class RegistryKeyStack : global::System.IDisposable
 
     public bool Remove(string? name)
     {
-        global::Microsoft.Win32.RegistryKey? parent = Top();
-        if (parent == null)
+        if (Top() is not { } parent)
         {
             return false;
         }
@@ -117,8 +107,8 @@ public class RegistryKeyStack : global::System.IDisposable
             parent.DeleteSubKey(name ?? "", throwOnMissingSubKey: true);
             return true;
         }
-        catch (global::System.Exception exception) when (exception is global::System.ArgumentException or global::System.InvalidOperationException or
-            global::System.UnauthorizedAccessException or global::System.IO.IOException or global::System.Security.SecurityException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or
+            UnauthorizedAccessException or IOException or SecurityException)
         {
             return false;
         }
@@ -126,12 +116,12 @@ public class RegistryKeyStack : global::System.IDisposable
 
     public int GetStringSize(string? name)
     {
-        global::Microsoft.Win32.RegistryKey? key = Top();
+        RegistryKey? key = Top();
         if (key == null || key.GetValue(name) is not string text)
         {
             return -1;
         }
-        if (key.GetValueKind(name) != global::Microsoft.Win32.RegistryValueKind.String)
+        if (key.GetValueKind(name) != RegistryValueKind.String)
         {
             return -1;
         }
@@ -140,12 +130,12 @@ public class RegistryKeyStack : global::System.IDisposable
 
     public int GetString(string? name, ref string buffer, uint size)
     {
-        global::Microsoft.Win32.RegistryKey? key = Top();
+        RegistryKey? key = Top();
         if (key == null || key.GetValue(name) is not string text)
         {
             return -1;
         }
-        if (key.GetValueKind(name) != global::Microsoft.Win32.RegistryValueKind.String)
+        if (key.GetValueKind(name) != RegistryValueKind.String)
         {
             return -1;
         }
@@ -160,29 +150,27 @@ public class RegistryKeyStack : global::System.IDisposable
     public bool GetInt(string? name, ref int value)
     {
         const int Size = 32 - 1;
-        global::Microsoft.Win32.RegistryKey? key = Top();
-        if (key == null)
+        if (Top() is not { } key)
         {
             return false;
         }
-        object? data = key.GetValue(name, null, global::Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames);
-        if (data == null)
+        if (key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not { } data)
         {
             return false;
         }
-        global::Microsoft.Win32.RegistryValueKind type = key.GetValueKind(name);
-        if (type == global::Microsoft.Win32.RegistryValueKind.DWord)
+        RegistryValueKind type = key.GetValueKind(name);
+        if (type == RegistryValueKind.DWord)
         {
             value = (int)data;
         }
-        else if (type == global::Microsoft.Win32.RegistryValueKind.String)
+        else if (type == RegistryValueKind.String)
         {
             string text = (string)data;
             if (text.Length + 1 > Size)
             {
                 return false;
             }
-            value = LeadingNumber.Integer(text);
+            value = Numbers.ParseClampedInt(text);
         }
         else
         {
@@ -191,17 +179,11 @@ public class RegistryKeyStack : global::System.IDisposable
         return true;
     }
 
-    public void SetString(string? name, string value)
-    {
-        Top()?.SetValue(name, value, global::Microsoft.Win32.RegistryValueKind.String);
-    }
+    public void SetString(string? name, string value) => Top()?.SetValue(name, value, RegistryValueKind.String);
 
-    public void SetInt(string? name, int value)
-    {
-        Top()?.SetValue(name, value, global::Microsoft.Win32.RegistryValueKind.DWord);
-    }
+    public void SetInt(string? name, int value) => Top()?.SetValue(name, value, RegistryValueKind.DWord);
 
     public int Count;
 
-    public global::Microsoft.Win32.RegistryKey?[] Keys = new global::Microsoft.Win32.RegistryKey?[MaxKeys];
+    public readonly RegistryKey?[] Keys = new RegistryKey?[MaxKeys];
 }

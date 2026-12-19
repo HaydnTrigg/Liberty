@@ -2,76 +2,56 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
+using Liberty.Audio;
 using Liberty.Client.Audio;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Common;
 
 public static class Sound
 {
-    public class Source : global::Liberty.Client.Audio.ISoundSource
+    public class Source : AudioSource
     {
-        public virtual bool Is3D()
+        public virtual bool Is3D => false;
+
+        protected virtual Vector WorldPosition => default;
+
+        public float Attenuation =>
+            SoundArchetype == null ? 0.0f : Math.Clamp(ClassAttenuation(this) + (SoundArchetype.GetAttenuation() + Volume), Silence, 0.0f);
+
+        public float PitchShift => SoundArchetype != null && SoundArchetype.IsPitchBendable() ? Pitch : 0.0f;
+
+        public float MinDistance => SoundArchetype != null ? SoundArchetype.GetMinDistance() : 1.0f;
+
+        public float MaxDistance => SoundArchetype != null
+            ? SoundArchetype.GetMaxDistance() * PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.SoundMaxDistanceScale)
+            : float.PositiveInfinity;
+
+        public override void Describe(ref SoundSourceState state)
         {
-            return false;
+            state.Archetype = RequiredSoundArchetype.GetLoaded();
+            state.IsOn = IsOn();
+            if (state.IsOn)
+            {
+                state.StartTime = GetStartTime();
+            }
+            state.Is3D = Is3D;
+            state.IsLooping = IsLooping();
+            state.Attenuation = Attenuation;
+            state.Position = ClientSoundManager.ToAudio(WorldPosition);
+            state.MaxDistance = MaxDistance;
+            state.MinDistance = MinDistance;
+            state.Cone = SoundCone.Open;
+            state.Pan = Pan;
+            state.Pitch = PitchShift;
         }
 
-        public virtual bool GetPosition(out Vector position)
-        {
-            position = default;
-            return false;
-        }
+        public virtual bool Preload(ArchetypeClient.SoundArchetype? sound) => false;
 
-        public virtual bool GetConeAngles(out uint inside, out uint outside)
-        {
-            inside = default;
-            outside = default;
-            return false;
-        }
+        public virtual bool IsPaused() => PauseTime != 0;
 
-        public virtual bool GetConeOrientation(out Vector orientation)
-        {
-            orientation = default;
-            return false;
-        }
-
-        public virtual bool GetConeOutsideAttenuation(out float attenuation)
-        {
-            attenuation = default;
-            return false;
-        }
-
-        public virtual bool GetVelocity(out Vector velocity)
-        {
-            velocity = default;
-            return false;
-        }
-
-        public virtual bool GetReverbMix(out float mix)
-        {
-            mix = default;
-            return false;
-        }
-
-        public virtual bool GetHeadRelative(out bool headRelative)
-        {
-            headRelative = default;
-            return false;
-        }
-
-        public virtual bool Preload(ArchetypeClient.SoundArchetype? sound)
-        {
-            return false;
-        }
-
-        public virtual bool IsPaused()
-        {
-            return PauseTime != 0;
-        }
-
-        public virtual void SetLoop(bool loop)
-        {
-            Looping = loop;
-        }
+        public virtual void SetLoop(bool loop) => Looping = loop;
 
         public virtual void SetPosition(in Vector position)
         {
@@ -81,24 +61,13 @@ public static class Sound
         {
         }
 
-        public virtual void Attach(int instance, in Transform offset)
+        public virtual void Attach(EngineInstance? instance, in Transform offset)
         {
         }
 
-        public virtual int GetInstance()
-        {
-            return global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        }
+        public virtual EngineInstance? GetInstance() => null;
 
-        public virtual bool IsFadedOut()
-        {
-            return false;
-        }
-
-        public float GetPriority()
-        {
-            return Priority;
-        }
+        public virtual bool IsFadedOut() => false;
 
         public SoundClass Type;
         public uint PauseTime;
@@ -119,35 +88,25 @@ public static class Sound
 
         public Source(bool managed)
         {
-            Type = SoundClass.Effect;
             PauseTime = 0;
             Looping = false;
-            Inside = false;
             this.Managed = managed;
             Started = false;
             Timed = false;
-            Pitch = 0.0f;
             StartTime = 0;
-            SoundArchetype = null;
             Volume = 0.0f;
-            Pan = 0.0f;
             ReferenceCount = 1;
             Priority = MaxPriority;
             s_sourceCount++;
         }
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             RemoveSource(this);
             s_sourceCount--;
         }
 
-        public void Delete() => Destruct();
-
-        public virtual void AddRef()
-        {
-            ++ReferenceCount;
-        }
+        public virtual void AddRef() => ++ReferenceCount;
 
         public virtual void Release()
         {
@@ -157,6 +116,14 @@ public static class Sound
                 Delete();
             }
         }
+
+        protected override void InstanceStarted()
+        {
+            AddRef();
+            Start();
+        }
+
+        protected override void InstanceReleased() => Release();
 
         public virtual void Start()
         {
@@ -191,85 +158,9 @@ public static class Sound
         }
 
         [MemberNotNullWhen(true, nameof(Node))]
-        public virtual bool IsOn()
-        {
-            return Node != null;
-        }
+        public virtual bool IsOn() => Node != null;
 
-        public virtual bool IsLooping()
-        {
-            return Looping;
-        }
-
-        public virtual int GetArchetype()
-        {
-            return RequiredSoundArchetype.GetHandle();
-        }
-
-        public virtual bool GetAttenuation(out float attenuation)
-        {
-            if (SoundArchetype == null)
-            {
-                attenuation = 0.0f;
-                return false;
-            }
-
-            float total = ClassAttenuation(this) + (SoundArchetype.GetAttenuation() + Volume);
-            if (total > 0.0f)
-            {
-                total = 0.0f;
-            }
-            else if (total < Silence)
-            {
-                total = Silence;
-            }
-
-            attenuation = total;
-            return true;
-        }
-
-        public virtual bool GetFrequency(out float frequency)
-        {
-            if (SoundArchetype != null && SoundArchetype.IsPitchBendable() && Pitch != 0.0f)
-            {
-                frequency = Pitch;
-                return true;
-            }
-
-            frequency = 0.0f;
-            return false;
-        }
-
-        public virtual bool GetPan(out int pan)
-        {
-            pan = FloatToInt(this.Pan);
-            return true;
-        }
-
-        public virtual bool GetMinDistance(out float distance)
-        {
-            if (SoundArchetype == null)
-            {
-                distance = default;
-                return false;
-            }
-
-            distance = SoundArchetype.GetMinDistance();
-            return true;
-        }
-
-        public virtual bool GetMaxDistance(out float distance)
-        {
-            if (SoundArchetype == null)
-            {
-                distance = default;
-                return false;
-            }
-
-            float scale = PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.SoundMaxDistanceScale);
-            distance = SoundArchetype.GetMaxDistance() * scale;
-            return true;
-        }
+        public virtual bool IsLooping() => Looping;
 
         public virtual bool PlayFrom([NotNullWhen(true)] ArchetypeClient.SoundArchetype? sound, int offset)
         {
@@ -287,7 +178,7 @@ public static class Sound
                 }
 
                 Stop();
-                GameLog.Warning($"attempted to re-play active sound ({sound.GetFile()})");
+                Log.Warning($"attempted to re-play active sound ({sound.GetFile()})");
             }
 
             SoundArchetype = sound.GetLodSound();
@@ -315,10 +206,7 @@ public static class Sound
             return true;
         }
 
-        public virtual void Stop()
-        {
-            RemoveSource(this);
-        }
+        public virtual void Stop() => RemoveSource(this);
 
         public virtual void SetOffset(int offset)
         {
@@ -367,71 +255,37 @@ public static class Sound
 
         public virtual int GetLength()
         {
-            uint length = 0;
-            if (SoundArchetype == null)
+            if (SoundArchetype?.GetLoaded() is not { Destroyed: false } archetype)
             {
-                return (int)length;
+                return 0;
             }
 
-            int handle = SoundArchetype.GetHandle();
-            if (handle == -1)
-            {
-                return (int)length;
-            }
-
-            global::Liberty.Audio.SoundArchetype? archetype = ClientSoundManager.Current.GetArchetype(handle);
-            if (archetype != null)
-            {
-                length = archetype.DurationMilliseconds;
-                float frequency;
-                if (GetFrequency(out frequency))
-                {
-                    if (frequency < -MaxPitch)
-                    {
-                        frequency = -MaxPitch;
-                    }
-                    else if (frequency > MaxPitch)
-                    {
-                        frequency = MaxPitch;
-                    }
-
-                    double scale = global::System.Math.Pow(2.0, frequency * 0.01f);
-                    length = (uint)DoubleToLong(length / scale);
-                }
-            }
-
-            return (int)length;
+            return (int)archetype.Duration(PitchShift);
         }
 
         public virtual void UpdatePriority(in Vector ear)
         {
-            float total;
-            if (GetAttenuation(out total) && total <= Silence)
+            if (Attenuation <= Silence)
             {
                 Priority = MaxPriority;
                 return;
             }
 
-            if (!Is3D())
+            if (!Is3D)
             {
                 Priority = Volume <= Silence ? MaxPriority : FlatPriority;
                 return;
             }
 
-            Vector position;
-            GetPosition(out position);
-            float distanceSquared = (ear - position).MagnitudeSquared();
-
-            float maxDistance;
-            if (GetMaxDistance(out maxDistance) && maxDistance * maxDistance < distanceSquared)
+            float distanceSquared = (ear - WorldPosition).MagnitudeSquared();
+            float maxDistance = MaxDistance;
+            if (maxDistance * maxDistance < distanceSquared)
             {
                 Priority = MaxPriority;
                 return;
             }
 
-            float minDistance;
-            float distance = !GetMinDistance(out minDistance) ? 1.0f : minDistance;
-            Priority = (float)(10.0 * global::System.Math.Log10(distance * FastMath.InverseSquareRoot(distanceSquared)));
+            Priority = (float)(10.0 * Math.Log10(MinDistance * FastMath.InverseSquareRoot(distanceSquared)));
         }
 
         public virtual void SetVolume(float volume)
@@ -450,37 +304,9 @@ public static class Sound
             }
         }
 
-        public virtual void SetPan(float pan)
-        {
-            if (pan < -MaxPan)
-            {
-                this.Pan = -MaxPan;
-            }
-            else if (pan > MaxPan)
-            {
-                this.Pan = MaxPan;
-            }
-            else
-            {
-                this.Pan = pan;
-            }
-        }
+        public virtual void SetPan(float pan) => Pan = Math.Clamp(pan, -Positional.MaxPanDecibels, Positional.MaxPanDecibels);
 
-        public virtual void SetPitch(float pitch)
-        {
-            if (pitch > MaxPitch)
-            {
-                this.Pitch = MaxPitch;
-            }
-            else if (pitch < -MaxPitch)
-            {
-                this.Pitch = -MaxPitch;
-            }
-            else
-            {
-                this.Pitch = pitch;
-            }
-        }
+        public virtual void SetPitch(float pitch) => Pitch = Math.Clamp(pitch, -global::Liberty.Audio.SoundArchetype.MaxPitch, global::Liberty.Audio.SoundArchetype.MaxPitch);
 
         public virtual bool UpdateFrame(in Vector ear, float seconds)
         {
@@ -517,25 +343,35 @@ public static class Sound
             ConeOrientation = new Vector(0.0f, 0.0f, 1.0f);
             Velocity = new Vector(0.0f, 0.0f, 0.0f);
             ConeInner = 0.0f;
-            ConeOuter = OpenConeAngle;
+            ConeOuter = global::Liberty.Audio.SoundCone.FullAngle;
             ConeOutsideVolume = 0.0f;
-            Instance = -1;
         }
 
-        public override bool Is3D()
+        public override void Delete()
         {
-            return true;
+            Instance?.Destroyed -= InstanceDestroyedHandler;
+            base.Delete();
         }
 
-        public override int GetInstance()
+        public override bool Is3D => true;
+
+        protected override Vector WorldPosition => Instance != null ? Instance.Transform.RotateTranslate(Position) : Position;
+
+        public override void Describe(ref SoundSourceState state)
         {
-            return Instance;
+            base.Describe(ref state);
+            Vector velocity = Instance != null ? Instance.Owner?.GetVelocity() ?? new Vector(0.0f, 0.0f, 0.0f) : Velocity;
+            state.Velocity = ClientSoundManager.ToAudio(velocity);
+            if (HasCone())
+            {
+                state.Cone = new((uint)FloatToLong(ConeInner), (uint)FloatToLong(ConeOuter),
+                    ClientSoundManager.ToAudio(Instance != null ? Instance.Orientation * ConeOrientation : ConeOrientation), ConeOutsideVolume);
+            }
         }
 
-        public bool HasCone()
-        {
-            return ConeInner > 0.0f || ConeOuter < OpenConeAngle;
-        }
+        public override EngineInstance? GetInstance() => Instance;
+
+        public bool HasCone() => ConeInner > 0.0f || ConeOuter < global::Liberty.Audio.SoundCone.FullAngle;
 
         public Vector Position;
         public Vector ConeOrientation;
@@ -543,13 +379,13 @@ public static class Sound
         public float ConeInner;
         public float ConeOuter;
         public float ConeOutsideVolume;
-        public int Instance;
+        public EngineInstance? Instance { get; private set; }
 
         public override void SetPosition(in Vector position)
         {
-            if (Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+            if (Instance != null)
             {
-                this.Position = EngineHost.Engine.GetTransform(Instance).InverseRotateTranslate(position);
+                this.Position = Instance.Transform.InverseRotateTranslate(position);
             }
             else
             {
@@ -557,51 +393,24 @@ public static class Sound
             }
         }
 
-        public override bool GetPosition(out Vector position)
+        public override void SetVelocity(in Vector velocity) => this.Velocity = velocity;
+
+        public override void Attach(EngineInstance? instance, in Transform offset)
         {
-            if (Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
-            {
-                position = EngineHost.Engine.GetTransform(Instance).RotateTranslate(this.Position);
-            }
-            else
-            {
-                position = this.Position;
-            }
-
-            return true;
-        }
-
-        public override void SetVelocity(in Vector velocity)
-        {
-            this.Velocity = velocity;
-        }
-
-        public override bool GetVelocity(out Vector velocity)
-        {
-            if (Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
-            {
-                GameObject? @object = (GameObject?)EngineHost.Engine.GetUserObject(Instance);
-                if (@object != null)
-                {
-                    velocity = @object.GetVelocity();
-                }
-                else
-                {
-                    velocity = new Vector(0.0f, 0.0f, 0.0f);
-                }
-            }
-            else
-            {
-                velocity = this.Velocity;
-            }
-
-            return true;
-        }
-
-        public override void Attach(int instance, in Transform offset)
-        {
-            this.Instance = instance;
+            Instance?.Destroyed -= InstanceDestroyedHandler;
+            Instance = EngineInstance.Live(instance);
+            Instance?.Destroyed += InstanceDestroyedHandler;
             Position = offset.Translation;
+        }
+
+        private Action<EngineInstance>? _instanceDestroyed;
+
+        private Action<EngineInstance> InstanceDestroyedHandler => _instanceDestroyed ??= InstanceDestroyed;
+
+        private void InstanceDestroyed(EngineInstance instance)
+        {
+            Position = instance.Transform.RotateTranslate(Position);
+            Instance = null;
         }
 
         public void SetConeAngles(float inner, float outer)
@@ -610,60 +419,9 @@ public static class Sound
             ConeOuter = outer;
         }
 
-        public override bool GetConeAngles(out uint inside, out uint outside)
-        {
-            if (!HasCone())
-            {
-                inside = default;
-                outside = default;
-                return false;
-            }
-
-            inside = (uint)FloatToLong(ConeInner);
-            outside = (uint)FloatToLong(ConeOuter);
-            return true;
-        }
-
-        public void SetConeOutsideVolume(float volume)
-        {
-            ConeOutsideVolume = volume;
-        }
-
-        public override bool GetConeOutsideAttenuation(out float attenuation)
-        {
-            if (!HasCone())
-            {
-                attenuation = default;
-                return false;
-            }
-
-            attenuation = ConeOutsideVolume;
-            return true;
-        }
-
-        public override bool GetConeOrientation(out Vector orientation)
-        {
-            if (!HasCone())
-            {
-                orientation = default;
-                return false;
-            }
-
-            if (Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
-            {
-                orientation = EngineHost.Engine.GetOrientation(Instance) * ConeOrientation;
-            }
-            else
-            {
-                orientation = ConeOrientation;
-            }
-
-            return true;
-        }
-
         public override bool UpdateFrame(in Vector ear, float seconds)
         {
-            if (Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+            if (Instance == null)
             {
                 Position = Position + Velocity * seconds;
             }
@@ -677,16 +435,12 @@ public static class Sound
     {
         public StreamedSource() : base(false)
         {
-            Stream = 0;
+            Stream = null;
             FadeTarget = 0.0f;
             FadeTimeLeft = -1.0f;
-            StopWhenFaded = false;
         }
 
-        public override void SetOffset(int offset)
-        {
-            GameLog.Error("Tried to restart streaming sound");
-        }
+        public override void SetOffset(int offset) => Log.Error("Tried to restart streaming sound");
 
         public void Fade(float level, float time)
         {
@@ -694,7 +448,7 @@ public static class Sound
             FadeTimeLeft = time;
         }
 
-        public int Stream;
+        public global::Liberty.Audio.AudioStream? Stream;
         public float FadeTarget;
         public float FadeTimeLeft;
         public bool StopWhenFaded;
@@ -703,7 +457,7 @@ public static class Sound
         {
             Preload(sound);
             StartStream(sound, offset);
-            return IsOpen(Stream);
+            return Stream != null;
         }
 
         public override bool Preload(ArchetypeClient.SoundArchetype? sound)
@@ -711,10 +465,10 @@ public static class Sound
             if (ClientStreamer.Started)
             {
                 sound = Require(sound);
-                Stream = ClientStreamer.Open(sound.GetFile(), global::Liberty.Files.FileSystems.DataFolder.Files, play: false, loop: IsLooping());
-                if (!IsOpen(Stream))
+                Stream = ClientStreamer.Open(sound.GetFile(), play: false, loop: IsLooping());
+                if (Stream == null)
                 {
-                    GameLog.Warning($"Failed to start streamer sound {sound.GetFile()}");
+                    Log.Warning($"Failed to start streamer sound {sound.GetFile()}");
                     return false;
                 }
             }
@@ -724,11 +478,10 @@ public static class Sound
 
         public override void Stop()
         {
-            if (Stream != 0)
+            if (Stream != null)
             {
-                global::Liberty.Audio.Streamer.Stop(Stream);
-                global::Liberty.Audio.Streamer.Close(Stream);
-                Stream = 0;
+                Stream.Dispose();
+                Stream = null;
             }
 
             FadeTarget = 0.0f;
@@ -738,27 +491,27 @@ public static class Sound
 
         public override void Pause()
         {
-            if (this != s_music && ClientStreamer.Started && IsOpen(Stream))
+            if (this != s_music && ClientStreamer.Started && Stream != null)
             {
                 PauseTime = 1;
-                global::Liberty.Audio.Streamer.Stop(Stream);
+                Stream.Stop();
             }
         }
 
         public override void Resume()
         {
-            if (this != s_music && ClientStreamer.Started && IsOpen(Stream))
+            if (this != s_music && ClientStreamer.Started && Stream != null)
             {
-                global::Liberty.Audio.Streamer.Restart(Stream);
+                Stream.Restart();
                 PauseTime = 0;
             }
         }
 
         public override bool IsFinished()
         {
-            if (IsOpen(Stream) && !IsFadedOut())
+            if (Stream != null && !IsFadedOut())
             {
-                global::Liberty.Audio.StreamStatus status = global::Liberty.Audio.Streamer.GetStatus(Stream);
+                global::Liberty.Audio.StreamStatus status = Stream.Status;
                 if (status != global::Liberty.Audio.StreamStatus.Completed && status != global::Liberty.Audio.StreamStatus.Invalid)
                 {
                     return base.IsFinished();
@@ -777,22 +530,8 @@ public static class Sound
 
         public override void SetPan(float pan)
         {
-            this.Pan = pan < -MaxPan ? -MaxPan : (pan > MaxPan ? MaxPan : pan);
-            if (Stream != 0)
-            {
-                int streamPan = 0;
-                GetPan(out streamPan);
-                if (streamPan < -MaxPan)
-                {
-                    streamPan = -MaxPan;
-                }
-                else if (streamPan > MaxPan)
-                {
-                    streamPan = MaxPan;
-                }
-
-                global::Liberty.Audio.Streamer.SetPan(Stream, streamPan);
-            }
+            base.SetPan(pan);
+            Stream?.SetPan(Pan);
         }
 
         public override void SetLoop(bool loop)
@@ -804,16 +543,13 @@ public static class Sound
 
             if (IsOn() && loop)
             {
-                GameLog.Error($"streamed source {RequiredSoundArchetype.GetFile()} attributes changing _after_ the stream was started");
+                Log.Error($"streamed source {RequiredSoundArchetype.GetFile()} attributes changing _after_ the stream was started");
             }
 
             Looping = loop;
         }
 
-        public override bool IsFadedOut()
-        {
-            return StopWhenFaded && Volume <= FadeTarget;
-        }
+        public override bool IsFadedOut() => StopWhenFaded && Volume <= FadeTarget;
 
         public override bool UpdateFrame(in Vector ear, float seconds)
         {
@@ -835,40 +571,25 @@ public static class Sound
 
         public void StartStream(ArchetypeClient.SoundArchetype? sound, int offset)
         {
-            if (ClientStreamer.Started && IsOpen(Stream) && base.PlayFrom(sound, offset))
+            if (ClientStreamer.Started && Stream != null && base.PlayFrom(sound, offset))
             {
                 UpdateVolume();
-                global::Liberty.Audio.Streamer.Restart(Stream);
-                if (global::Liberty.Audio.Streamer.GetStatus(Stream) == global::Liberty.Audio.StreamStatus.Invalid)
+                Stream.Restart();
+                if (Stream.Status == global::Liberty.Audio.StreamStatus.Invalid)
                 {
-                    GameLog.Warning($"Bad streamer status upon starting sound {sound.GetFile()}");
+                    Log.Warning($"Bad streamer status upon starting sound {sound.GetFile()}");
                 }
             }
         }
 
         public void UpdateVolume()
         {
-            if (Stream == 0 || SoundArchetype == null)
+            if (Stream == null || SoundArchetype == null)
             {
                 return;
             }
 
-            float total = (ClassAttenuation(this) + SoundArchetype.GetAttenuation() + Volume) * HundredthsPerDecibel;
-            int streamVolume;
-            if (total < Silence * HundredthsPerDecibel)
-            {
-                streamVolume = SilentStreamVolume;
-            }
-            else if (total > 0.0f)
-            {
-                streamVolume = 0;
-            }
-            else
-            {
-                streamVolume = FloatToInt(total);
-            }
-
-            global::Liberty.Audio.Streamer.SetVolume(Stream, streamVolume);
+            Stream.SetVolume(ClassAttenuation(this) + SoundArchetype.GetAttenuation() + Volume);
         }
     }
 
@@ -893,8 +614,8 @@ public static class Sound
             return true;
         }
 
-        float levelPower = global::System.MathF.Exp(level * 0.23025851f);
-        float targetPower = global::System.MathF.Exp(target * 0.23025851f);
+        float levelPower = MathF.Exp(level * 0.23025851f);
+        float targetPower = MathF.Exp(target * 0.23025851f);
         float power = levelPower + (targetPower - levelPower) * (seconds / (timeLeft + seconds));
         if (power <= 2.51189e-10f)
         {
@@ -902,7 +623,7 @@ public static class Sound
             return true;
         }
 
-        result = (float)(10.0 * global::System.Math.Log10(power));
+        result = (float)(10.0 * Math.Log10(power));
         return true;
     }
 
@@ -910,11 +631,7 @@ public static class Sound
     {
         if (!nickname.IsEmpty())
         {
-            ArchetypeClient.SoundArchetype? sound = ArchetypeClient.IniSound.Find(nickname);
-            if (sound != null)
-            {
-                sound.AddRef();
-            }
+            ArchetypeClient.IniSound.Find(nickname)?.AddRef();
         }
     }
 
@@ -922,11 +639,7 @@ public static class Sound
     {
         if (!nickname.IsEmpty())
         {
-            ArchetypeClient.SoundArchetype? sound = ArchetypeClient.IniSound.Find(nickname);
-            if (sound != null)
-            {
-                sound.Release();
-            }
+            ArchetypeClient.IniSound.Find(nickname)?.Release();
         }
     }
 
@@ -1031,14 +744,11 @@ public static class Sound
         return count;
     }
 
-    public static void SetViewMode(SoundViewMode mode)
-    {
-        Sound.s_viewMode = mode;
-    }
+    public static void SetViewMode(SoundViewMode mode) => Sound.s_viewMode = mode;
 
-    internal static Vector s_ear = new(0.0f, 0.0f, 0.0f);
+    internal static Vector s_ear;
 
-    public static void UpdateAll(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds)
+    public static void UpdateAll(IRenderCamera? camera, float seconds)
     {
         Sound.s_activeSounds.Clear();
         FadeStep(Sound.s_duckLevel, Sound.s_duckTarget, seconds, ref Sound.s_duckTimeLeft, ref Sound.s_duckLevel);
@@ -1050,8 +760,7 @@ public static class Sound
             {
                 ClientSoundManager.Current.SetEarOrientation(camera.Orientation);
                 ClientSoundManager.Current.SetEarPosition(s_ear);
-                EngineCamera? current = (EngineCamera?)EngineCamera.GetCurrent();
-                if (current != null)
+                if ((EngineCamera?)EngineCamera.Current is { } current)
                 {
                     Vector velocity = current.GetVelocity();
                     ClientSoundManager.Current.SetEarVelocity(velocity);
@@ -1066,7 +775,7 @@ public static class Sound
         int maxSounds = (int)Sound.MaxActiveSounds;
         if (ClientConfig.IsOptionOn(ConfigOption.Audio))
         {
-            int count = PerformanceOptions.GetMaxSubmittedSounds();
+            int count = PerformanceOptions.MaxSubmittedSounds;
             maxSounds = (int)(count < (int)Sound.MaxActiveSounds ? (uint)count : Sound.MaxActiveSounds);
             if (maxSounds < Sound.MinActiveSounds)
             {
@@ -1093,25 +802,22 @@ public static class Sound
 
         if (ClientSoundManager.IsAvailable)
         {
-            ListSort.SortAsVisualCpp(CollectionsMarshal.AsSpan(Sound.s_activeSounds), (first, second) => first.GetPriority() > second.GetPriority());
+            ListSort.SortAsVisualCpp(CollectionsMarshal.AsSpan(Sound.s_activeSounds), (first, second) => first.Priority > second.Priority);
 
             if (Sound.s_activeSounds.Count > maxSounds)
             {
                 Sound.s_activeSounds.RemoveRange(maxSounds, Sound.s_activeSounds.Count - maxSounds);
             }
 
-            ISoundSource?[] active = new ISoundSource?[Sound.MaxActiveSounds];
             for (int activeIndex = 0; activeIndex < Sound.s_activeSounds.Count; activeIndex++)
             {
                 if (!Sound.s_activeSounds[activeIndex].Started)
                 {
                     Sound.s_activeSounds[activeIndex].Start();
                 }
-
-                active[activeIndex] = Sound.s_activeSounds[activeIndex];
             }
 
-            ClientSoundManager.Current.SetActiveSounds(active, (uint)Sound.s_activeSounds.Count);
+            ClientSoundManager.Current.SetActiveSounds(Sound.s_activeSounds);
             ClientSoundManager.Current.Update();
         }
 
@@ -1126,7 +832,7 @@ public static class Sound
         }
     }
 
-    public static void StopAllBut(ArchetypeClient.SoundArchetype? sound)
+    private static void StopAll()
     {
         if (Sound.s_music != null)
         {
@@ -1146,7 +852,7 @@ public static class Sound
         {
             Sound.Source source = node.Value;
             node = node.Next;
-            if (sound != source.SoundArchetype)
+            if (source.SoundArchetype != null)
             {
                 source.Stop();
             }
@@ -1165,10 +871,10 @@ public static class Sound
 
     public static void Shutdown()
     {
-        StopAllBut(null);
+        StopAll();
         if (Sound.s_sourceCount != 0)
         {
-            GameLog.Warning($"sound reference count leaks detected: {Sound.s_sourceCount} sounds");
+            Log.Warning($"sound reference count leaks detected: {Sound.s_sourceCount} sounds");
         }
     }
 
@@ -1240,8 +946,7 @@ public static class Sound
 
     public static bool Play(ArchetypeClient.SoundArchetype? sound, PlayOptions? options, [NotNullWhen(true)] ref Sound.Source? instance, bool preload)
     {
-        Sound.Source? source = StartSource(sound, options, preload);
-        if (source == null)
+        if (StartSource(sound, options, preload) is not { } source)
         {
             return false;
         }
@@ -1311,15 +1016,11 @@ public static class Sound
         return source;
     }
 
-    public static void PlayMusic(in IdString nickname, bool loop, float fadeTime)
-    {
+    public static void PlayMusic(in IdString nickname, bool loop, float fadeTime) =>
         Sound.CrossFade(ref Sound.s_music, SoundClass.Music, nickname, loop, fadeTime);
-    }
 
-    public static void PlayAmbience(in IdString nickname, bool loop, float fadeTime)
-    {
+    public static void PlayAmbience(in IdString nickname, bool loop, float fadeTime) =>
         Sound.CrossFade(ref Sound.s_ambience, SoundClass.Ambience, nickname, loop, fadeTime);
-    }
 
     public static bool GetMusic([NotNullWhen(true)] ref Sound.Source? instance)
     {
@@ -1352,15 +1053,9 @@ public static class Sound
         musicFadeTime = Sound.s_musicFadeTime;
     }
 
-    public static void FadeMusic(float level, float time)
-    {
-        Sound.FadeStream(Sound.s_music, level, time);
-    }
+    public static void FadeMusic(float level, float time) => Sound.FadeStream(Sound.s_music, level, time);
 
-    public static void FadeAmbience(float level, float time)
-    {
-        Sound.FadeStream(Sound.s_ambience, level, time);
-    }
+    public static void FadeAmbience(float level, float time) => Sound.FadeStream(Sound.s_ambience, level, time);
 
     public static void DuckBegin()
     {
@@ -1382,30 +1077,15 @@ public static class Sound
         }
     }
 
-    public static void SetMusicVolume(float volume)
-    {
-        Sound.s_musicVolume = Sound.VolumeToLevel(volume);
-    }
+    public static void SetMusicVolume(float volume) => Sound.s_musicVolume = Sound.VolumeToLevel(volume);
 
-    public static void SetAmbienceVolume(float volume)
-    {
-        Sound.s_ambienceVolume = Sound.VolumeToLevel(volume);
-    }
+    public static void SetAmbienceVolume(float volume) => Sound.s_ambienceVolume = Sound.VolumeToLevel(volume);
 
-    public static void SetEffectsVolume(float volume)
-    {
-        Sound.s_effectsVolume = Sound.VolumeToLevel(volume);
-    }
+    public static void SetEffectsVolume(float volume) => Sound.s_effectsVolume = Sound.VolumeToLevel(volume);
 
-    public static void SetInterfaceVolume(float volume)
-    {
-        Sound.s_interfaceVolume = Sound.VolumeToLevel(volume);
-    }
+    public static void SetInterfaceVolume(float volume) => Sound.s_interfaceVolume = Sound.VolumeToLevel(volume);
 
-    public static void SetVoiceVolume(float volume)
-    {
-        Sound.s_voiceVolume = Sound.VolumeToLevel(volume);
-    }
+    public static void SetVoiceVolume(float volume) => Sound.s_voiceVolume = Sound.VolumeToLevel(volume);
 
     public static void WriteConfigCensus(CensusWriter census)
     {
@@ -1427,11 +1107,6 @@ public static class Sound
     }
 
     internal const float Silence = -96.0f;
-    internal const float HundredthsPerDecibel = 100.0f;
-    internal const int SilentStreamVolume = -9999;
-    internal const int MaxPan = 10000;
-    internal const int MaxPitch = 100;
-    internal const int OpenConeAngle = 360;
     internal const float Inaudible = -1e10f;
     internal const uint MaxActiveSounds = 128;
     internal const int MinActiveSounds = 8;
@@ -1445,38 +1120,35 @@ public static class Sound
     internal static float s_duckingSpaceflightDownBy = -6.0f;
     internal static float s_duckingSpaceflightDownTime = 0.2f;
     internal static float s_duckingSpaceflightUpTime = 0.75f;
-    internal static float s_cockpitAttenuation = 0.0f;
+    internal static float s_cockpitAttenuation;
     internal static float s_duckTimeLeft = -1.0f;
-    internal static float s_duckTarget = 0.0f;
-    internal static float s_duckLevel = 0.0f;
-    internal static int s_duckCount = 0;
-    internal static SoundViewMode s_viewMode = SoundViewMode.None;
+    internal static float s_duckTarget;
+    internal static float s_duckLevel;
+    internal static int s_duckCount;
+    internal static SoundViewMode s_viewMode;
     internal static Sound.StreamedSource? s_music;
     internal static Sound.StreamedSource? s_ambience;
-    internal static int s_sourceCount = 0;
+    internal static int s_sourceCount;
     internal static float s_musicVolume;
     internal static float s_ambienceVolume;
     internal static float s_effectsVolume;
     internal static float s_interfaceVolume;
     internal static float s_voiceVolume;
-    internal static LinkedList<Sound.Source> s_sounds = [];
-    internal static List<Sound.Source> s_activeSounds = new((int)MaxActiveSounds);
+    internal static readonly LinkedList<Sound.Source> s_sounds = [];
+    internal static readonly List<Sound.Source> s_activeSounds = new((int)MaxActiveSounds);
 
     internal static float VolumeToLevel(float volume)
     {
         float level = Silence;
         if (volume > 0.0012886f)
         {
-            level = global::System.MathF.Log(volume) * 14.42695f;
+            level = MathF.Log(volume) * 14.42695f;
         }
 
         return level;
     }
 
-    internal static float ClampVolume(float volume)
-    {
-        return volume < Silence ? Silence : (volume > 0.0 ? 0.0f : volume);
-    }
+    internal static float ClampVolume(float volume) => volume < Silence ? Silence : (volume > 0.0 ? 0.0f : volume);
 
     internal static float ClassAttenuation(Sound.Source source)
     {
@@ -1619,7 +1291,7 @@ public static class Sound
             return false;
         }
 
-        if (source.SoundArchetype.GetHandle() == -1)
+        if (source.SoundArchetype.GetLoaded() == null)
         {
             return true;
         }
@@ -1627,10 +1299,5 @@ public static class Sound
         uint now = ClientSoundManager.Current.GetCurrentTimeMilliseconds();
         uint length = (uint)source.GetLength();
         return source.StartTime + length < now;
-    }
-
-    internal static bool IsOpen(int stream)
-    {
-        return stream != 0 && stream != -1;
     }
 }

@@ -6,7 +6,6 @@ public class SetTitleAction : TriggerAction
 
     public SetTitleAction(MissionBase mission) : base(mission)
     {
-        Text = StringId.None;
     }
 
     public override void Read(IniFileReader ini)

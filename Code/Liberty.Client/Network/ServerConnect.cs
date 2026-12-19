@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Network;
 
 public static class ServerConnect
@@ -7,38 +9,28 @@ public static class ServerConnect
         if (Controllers.IsModule(dll, "RPCLocal"))
         {
             RpcLocal.RpcLocalModule.Load();
-            s_server = RpcLocal.RpcLocalModule.Current._serverStub;
-            s_chatServer = RpcLocal.RpcLocalModule.Current._serverStub;
+            Server = RpcLocal.RpcLocalModule.Current._serverStub;
+            ChatServer = RpcLocal.RpcLocalModule.Current._serverStub;
             s_unloadModule = RpcLocal.RpcLocalModule.Unload;
         }
         else if (Controllers.IsModule(dll, "RemoteServer"))
         {
             RemoteServer.RemoteServerModule.Load(GameClient.Instance, ListServer.HandleConnectError);
-            s_server = RemoteServer.RemoteServerModule.Current._server;
-            s_chatServer = RemoteServer.RemoteServerModule.Current._server;
+            Server = RemoteServer.RemoteServerModule.Current._server;
+            ChatServer = RemoteServer.RemoteServerModule.Current._server;
             s_unloadModule = RemoteServer.RemoteServerModule.Unload;
         }
         else if (Controllers.IsModule(dll, "Server"))
         {
             ServerModule module = ServerModule.Load();
-            s_server = module.Server;
-            s_chatServer = module.Server;
+            Server = module.Server;
+            ChatServer = module.Server;
             s_unloadModule = module.Free;
         }
         else
         {
-            GameLog.Error($"ServerConnect.Connect: unknown server module ({dll})");
+            Log.Error($"ServerConnect.Connect: unknown server module ({dll})");
         }
-    }
-
-    public static IServer? GetServer()
-    {
-        return s_server;
-    }
-
-    public static IChatServer? GetChatServer()
-    {
-        return s_chatServer;
     }
 
     public static void Disconnect()
@@ -47,12 +39,12 @@ public static class ServerConnect
         {
             s_unloadModule();
             s_unloadModule = null;
-            s_chatServer = null;
-            s_server = null;
+            ChatServer = null;
+            Server = null;
         }
     }
 
-    internal static global::System.Action? s_unloadModule;
-    internal static IServer? s_server;
-    internal static IChatServer? s_chatServer;
+    internal static Action? s_unloadModule;
+    public static IServer? Server { get; internal set; }
+    public static IChatServer? ChatServer { get; internal set; }
 }

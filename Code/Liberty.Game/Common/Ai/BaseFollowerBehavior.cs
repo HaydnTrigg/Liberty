@@ -40,18 +40,11 @@ public abstract class BaseFollowerBehavior : Behavior
 
     public BaseFollowerBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        InLane = false;
-        LeftLane = false;
-        LeaderLeftSystem = false;
-        KeepThrottle = false;
-        Docking = false;
-        GotoActive = false;
-        CatchUp = false;
         Leader.Set(null);
         Face = new(owner, pilot, manager);
         Match = new(owner, pilot, manager);
-        Match.SetMatchNudge(true);
-        Match.SetUseAfterburner(true);
+        Match.MatchNudge = true;
+        Match.UseAfterburner = true;
         Move = new(owner, pilot, manager);
         BreakAway = new(owner, pilot, manager);
         Afterburner = new(owner, pilot, manager);
@@ -148,7 +141,7 @@ public abstract class BaseFollowerBehavior : Behavior
                     Manager.Goto.Activate();
                     GotoActive = true;
                 }
-                Manager.Goto.SetDeltaTime(DeltaTime);
+                Manager.Goto.DeltaTime = DeltaTime;
                 BehaviorStatus result = Manager.Goto.Update();
                 if (result == BehaviorStatus.Running || result == BehaviorStatus.Committed)
                 {
@@ -169,7 +162,7 @@ public abstract class BaseFollowerBehavior : Behavior
 
         if (Docking)
         {
-            Manager.Dock.SetDeltaTime(DeltaTime);
+            Manager.Dock.DeltaTime = DeltaTime;
             BehaviorStatus result = Manager.Dock.Update();
             if (result == BehaviorStatus.Running || result == BehaviorStatus.Committed)
             {

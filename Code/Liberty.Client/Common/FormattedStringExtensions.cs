@@ -24,8 +24,7 @@ public static class FormattedStringExtensions
             return 0;
         }
 
-        string format = "";
-        ResourceStrings.Load(self.StringId, ref format, 4096);
+        string format = ResourceStrings.Load(self.StringId, 4096);
 
         int formatIndex = 0;
         bool afterPercent = false;
@@ -75,8 +74,7 @@ public static class FormattedStringExtensions
                 formatIndex += 2;
             }
 
-            FormattedText.Argument? formatValue = self.FindArgument(index, (FormattedArgumentType)valueType);
-            if (formatValue == null)
+            if (self.FindArgument(index, (FormattedArgumentType)valueType) is not { } formatValue)
             {
                 continue;
             }
@@ -158,8 +156,7 @@ public static class FormattedStringExtensions
 
                 case FormattedArgumentType.Zone:
                     {
-                        Universe.Zone? zone = Universe.GetZone(value);
-                        if (zone != null)
+                        if (Universe.GetZone(value) is { } zone)
                         {
                             StringId name = zone.GetName();
                             if (variant < 0)
@@ -188,8 +185,8 @@ public static class FormattedStringExtensions
                     {
                         string text = "";
                         int written = nested.Format(ref text, end - position);
-                        global::System.MemoryExtensions.AsSpan(characters, position, written + 1).Clear();
-                        text.CopyTo(global::System.MemoryExtensions.AsSpan(characters, position));
+                        MemoryExtensions.AsSpan(characters, position, written + 1).Clear();
+                        text.CopyTo(MemoryExtensions.AsSpan(characters, position));
                         position += written;
                     }
                     break;
@@ -214,7 +211,7 @@ public static class FormattedStringExtensions
 
         if (tooLong)
         {
-            GameLog.Warning($"FormattedStringExtensions.Format: string {self.StringId:d} ({new string(characters, 0, position)}) was too long, please shorten");
+            Log.Warning($"FormattedStringExtensions.Format: string {self.StringId:d} ({new string(characters, 0, position)}) was too long, please shorten");
         }
 
         if (position >= end)

@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -82,7 +84,7 @@ public static class Reputation
             save.WriteString("nickname", group.Nickname);
             foreach ((ReputationGroupId otherId, float feeling) in group.Feelings)
             {
-                string feelingText = global::Liberty.Files.Ini.Numbers.FormatG(feeling);
+                string feelingText = Numbers.FormatG(feeling);
                 save.WriteString("rep", feelingText + ", " + (s_groups.TryGetValue(otherId, out ReputationGroup? other) ? other.Nickname : ""));
             }
         }
@@ -120,7 +122,7 @@ public static class Reputation
 
             if (count == 0)
             {
-                GameLog.Error($"FACTION: save game has corrupted reputation data for group {group.Nickname}, please re-create the savegame");
+                Log.Error($"FACTION: save game has corrupted reputation data for group {group.Nickname}, please re-create the savegame");
             }
         }
     }
@@ -459,7 +461,13 @@ public static class Reputation
 
         public void RemoveAdjustments(int vibe)
         {
-            Adjustments.RemoveAll(adjustment => adjustment.Vibe == vibe);
+            for (int index = Adjustments.Count - 1; index >= 0; index--)
+            {
+                if (Adjustments[index].Vibe == vibe)
+                {
+                    Adjustments.RemoveAt(index);
+                }
+            }
         }
 
         public Reputation.Adjustment? FindAdjustment(int vibe)
@@ -627,7 +635,7 @@ public static class Reputation
             }
         }
 
-        public static void Get(int id, ref ReputationGroupId affiliation, ref uint rank, ref byte count, global::System.Span<Reputation.Relation> relations, FormattedText firstName, FormattedText secondName, ref string? name)
+        public static void Get(int id, ref ReputationGroupId affiliation, ref uint rank, ref byte count, Span<Reputation.Relation> relations, FormattedText firstName, FormattedText secondName, ref string? name)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
@@ -649,7 +657,7 @@ public static class Reputation
             name = vibe.Name;
         }
 
-        public static void Set(int id, ReputationGroupId affiliation, uint rank, byte count, global::System.ReadOnlySpan<Reputation.Relation> relations, FormattedText firstName, FormattedText secondName, string name)
+        public static void Set(int id, ReputationGroupId affiliation, uint rank, byte count, ReadOnlySpan<Reputation.Relation> relations, FormattedText firstName, FormattedText secondName, string name)
         {
             if (id == -1)
             {

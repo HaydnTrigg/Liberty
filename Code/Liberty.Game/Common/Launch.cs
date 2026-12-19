@@ -71,12 +71,12 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
         if (BaseType == ObjectType.DockingRing)
         {
             @object.EnableCollisions(false);
-            ((EquippedObject)@object).SetControlExclusion(LaunchExclusionRing);
+            ((EquippedObject)@object).ControlExclusion = LaunchExclusionRing;
             RequiredShip.SetThrottle(0.0f);
             Base.GetLaunchPoint(ref Position, ref Orientation, DockIndex);
             Position += -Orientation.GetK() * LaunchTimes.LaunchOffset;
             Vector mount = default;
-            Hierarchy.HardpointPosition(@object.GetIndex(), "hpmount", ref mount);
+            Hierarchy.HardpointPosition(@object.Instance, "hpmount", ref mount);
             Position += @object.GetPosition() - mount;
             Direction = Orientation.GetK();
             CoastDistance = LaunchTimes.LaunchSpeed * LaunchTimes.LaunchCoastTime;
@@ -93,7 +93,7 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
             if (behavior != null)
             {
                 behavior.SetDirectiveCallback(this);
-                ((EquippedObject)@object).SetControlExclusion(LaunchExclusionDirective);
+                ((EquippedObject)@object).ControlExclusion = LaunchExclusionDirective;
                 DirectiveInfo directiveInfo = new DirectiveInfo();
                 directiveInfo.Kind = DirectiveInfoKind.Behavior;
                 directiveInfo.FireWeapons = directive.FireWeapons;
@@ -107,7 +107,7 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
     {
         if (Ship.Get() != null)
         {
-            ((EquippedObject)RequiredShip.RequiredCommonObject).SetControlExclusion(ControlExclusion.None);
+            ((EquippedObject)RequiredShip.RequiredCommonObject).ControlExclusion = ControlExclusion.None;
             RequiredShip.ReportLaunchComplete(Base.GetId());
             Done = true;
         }
@@ -142,7 +142,7 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
                     @object.BeamObject(RequiredShip.GetCenterOfMass(), turned, false);
                 }
                 @object.EnableCollisions(true);
-                ((EquippedObject)@object).SetControlExclusion(ControlExclusion.None);
+                ((EquippedObject)@object).ControlExclusion = ControlExclusion.None;
                 RequiredShip.ReportLaunchComplete(Base.GetId());
                 RequiredShip.SetThrottle(1.0f);
                 BehaviorManager? behavior = BehaviorManager.GetOrCreate(RequiredShip);

@@ -10,8 +10,7 @@ public class UIWindowObject : WindowObject
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.WindowObjectParameters? objectParameters = (UIPage.WindowObjectParameters?)setup;
-        if (objectParameters == null)
+        if ((UIPage.WindowObjectParameters?)setup is not { } objectParameters)
         {
             return false;
         }

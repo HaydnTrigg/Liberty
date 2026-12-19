@@ -1,35 +1,43 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Files;
 using Liberty.Files.Text;
 using Liberty.Game.Common;
 using Liberty.Game.Content;
+using Liberty.Graphics;
+using Liberty.Platform;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Screens;
 
 public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 {
-    public static bool BestPathFailed = false;
+    public static bool BestPathFailed;
 
-    public static bool ObjectivesChanged = false;
+    public static bool ObjectivesChanged;
 
-    private Object3D _systemViewMap = new();
+    private readonly Object3D _systemViewMap = new();
 
-    private Object3D _zoomedViewMap = new();
+    private readonly Object3D _zoomedViewMap = new();
 
-    private Object3D _universeMap = new();
+    private readonly Object3D _universeMap = new();
 
     private Vector _labelPlace;
 
     private float _zoom;
 
-    private List<NavMapObject> _objects = [];
+    private readonly List<NavMapObject> _objects = [];
 
     private bool _opened;
 
@@ -64,9 +72,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private ObjectTypeSet _shownTypes;
     private NavMapObject? _playerMarker;
 
-    private NavMapObject?[] _waypointMarks = new NavMapObject?[Player.MaxWaypoints];
+    private readonly NavMapObject?[] _waypointMarks = new NavMapObject?[Player.MaxWaypoints];
 
-    private NavMapObject?[] _objectiveMarks = new NavMapObject?[MaxObjectiveMarks];
+    private readonly NavMapObject?[] _objectiveMarks = new NavMapObject?[MaxObjectiveMarks];
 
     private NavMapView _view;
 
@@ -83,7 +91,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private float _markerRadius;
 
     private float _routeMarkHalfRadius;
-    private List<NavMapJump> _jumps = [];
+    private readonly List<NavMapJump> _jumps = [];
 
     private Vector _mapModelPosition;
 
@@ -93,18 +101,18 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private BaseId? _cachedPositionBase;
 
     private Vector _cachedBasePosition;
-    private List<NavMapLane> _lanes = [];
-    private List<NavMapRing> _rings = [];
-    private List<NavMapLabel> _labels = [];
+    private readonly List<NavMapLane> _lanes = [];
+    private readonly List<NavMapRing> _rings = [];
+    private readonly List<NavMapLabel> _labels = [];
 
     private Universe.StarSystem? _requestedSystem;
 
     private bool _layoutPending;
 
     private bool _drawn;
-    private ShapeMap _shapes = new();
+    private readonly ShapeMap _shapes = new();
 
-    private Object3D _groupMarker = new();
+    private readonly Object3D _groupMarker = new();
 
     private bool _fading;
 
@@ -117,18 +125,17 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private float _zoomTargetDown;
     private bool _popupOpen;
 
-    private Object3D[] _digitModels = Arrays.New<Object3D>(DigitCount);
+    private readonly Object3D[] _digitModels = Arrays.New<Object3D>(DigitCount);
 
     private int _hoveredRow;
 
     private int _firstRowEntry;
 
+    private readonly List<uint> _objectiveZones = [];
 
-    private List<uint> _objectiveZones = [];
+    private readonly Shape?[] _fieldShapes = new Shape?[FieldShapeCount];
 
-    private Shape?[] _fieldShapes = new Shape?[FieldShapeCount];
-
-    private List<Universe.Zone> _fieldZones = [];
+    private readonly List<Universe.Zone> _fieldZones = [];
 
     private int _cachedObjectiveHash;
 
@@ -148,10 +155,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private bool _showObjectives;
     private Shape? _waypathShape;
 
-    private Shape?[] _laneFrameShapes = new Shape?[LaneFrameCount];
+    private readonly Shape?[] _laneFrameShapes = new Shape?[LaneFrameCount];
 
-    private Object3D _legendModel = new();
-
+    private readonly Object3D _legendModel = new();
 
     private bool _markerHeld;
 
@@ -164,12 +170,11 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     private int _listedWaypointCount;
 
-    private EngineCamera _mapCamera = new();
+    private readonly EngineCamera _mapCamera = new();
     private readonly NavMapVertex[] _laneVertices = new NavMapVertex[MaxLaneVertices];
     private readonly ushort[] _laneIndices = new ushort[MaxLaneIndices];
     private int _laneVertexCount;
     private int _laneIndexCount;
-    private uint _laneVertexStart;
 
     private Vector _lanePan;
     private float _laneZoom;
@@ -179,18 +184,17 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private readonly ushort[] _fieldIndices = new ushort[MaxFieldIndices];
     private int _fieldVertexCount;
 
-    private int[] _fieldBatchStart = new int[MaxFieldBatches];
+    private readonly int[] _fieldBatchStart = new int[MaxFieldBatches];
 
-    private int[] _fieldBatchIndexCount = new int[MaxFieldBatches];
+    private readonly int[] _fieldBatchIndexCount = new int[MaxFieldBatches];
 
-    private int[] _fieldBatchTexture = new int[MaxFieldBatches];
+    private readonly int[] _fieldBatchTexture = new int[MaxFieldBatches];
     private int _fieldBatchCount;
     private int _fieldIndexCount;
 
     private float _fieldRecountTime;
 
     private int _shownFieldCount;
-    private uint _fieldVertexStart;
 
     private Vector _fieldPan;
     private float _fieldZoom;
@@ -209,31 +213,25 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private float _zoneShapeRecountTime;
 
     private int _shownZoneShapeCount;
-    private uint _zoneShapeVertexStart;
 
     private bool _isBriefingMap;
 
-    private SystemId[] _hiddenSystems = new SystemId[4];
-
+    private readonly SystemId[] _hiddenSystems = new SystemId[4];
 
     private NavMapMode _previousMode;
 
     private float _navMapScale;
 
-
-
-
     private bool _listSortedByName;
 
     private List<NavMapEntry> _entries = [];
 
-    private List<WString> _entryNames = [];
+    private readonly List<WString> _entryNames = [];
 
-    private List<WString> _entrySystemNames = [];
+    private readonly List<WString> _entrySystemNames = [];
     private bool _listBuilt;
 
     private int _firstListEntry;
-
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The navigation map has no controls."); set; }
 
@@ -241,9 +239,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     public NeuroNetNavMap()
     {
-        _labelPlace = new Vector(0.0f, 0.0f, 0.0f);
         _zoom = 1.0f;
-        _opened = false;
         _mapCorner = new Vector(-0.234f, -0.234f, 0.0f);
         _mapSize = new Vector(0.468f, 0.468f, 0.0f);
         _mapPixelCorner = new Vector(0.0f, 0.0f, 0.0f);
@@ -298,7 +294,6 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         _listedWaypointCount = -1;
         _laneVertexCount = 0;
         _laneIndexCount = 0;
-        _laneVertexStart = 0;
         _lanePan = new Vector(0.0f, 0.0f, 0.0f);
         _laneZoom = -1.0f;
         _laneSystem = SystemId.None;
@@ -308,7 +303,6 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         _fieldIndexCount = 0;
         _fieldRecountTime = RecountTime;
         _shownFieldCount = 0;
-        _fieldVertexStart = 0;
         _fieldPan = new Vector(0.0f, 0.0f, 0.0f);
         _fieldZoom = -1.0f;
         _fieldSystem = SystemId.None;
@@ -321,7 +315,6 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         _zoneShapeMode = NavMapMode.None;
         _zoneShapeRecountTime = RecountTime;
         _shownZoneShapeCount = 0;
-        _zoneShapeVertexStart = 0;
         _isBriefingMap = false;
         _previousMode = NavMapMode.Physical;
         _navMapScale = 1.0f;
@@ -329,8 +322,8 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         _listBuilt = false;
         _firstListEntry = 0;
 
-        global::System.Array.Clear(_waypointMarks);
-        global::System.Array.Clear(_objectiveMarks);
+        Array.Clear(_waypointMarks);
+        Array.Clear(_objectiveMarks);
         BestPathFailed = false;
         ObjectivesChanged = false;
 
@@ -339,27 +332,13 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             ClientMain.Server.RequestGroupPositions(Player.ClientId);
         }
 
-
-        if (s_vertexBufferPipeline == null)
-        {
-            s_vertexBufferPipeline = RenderHost.Pipeline;
-        }
-        if (s_indexBufferPipeline == null)
-        {
-            s_indexBufferPipeline = RenderHost.Pipeline;
-        }
-        if (s_drawPipeline == null)
-        {
-            s_drawPipeline = RenderHost.Pipeline;
-        }
-
         _hiddenSystems[0] = Universe.GetSystemId("St02");
         _hiddenSystems[1] = Universe.GetSystemId("St03");
         _hiddenSystems[2] = Universe.GetSystemId("St03b");
         _hiddenSystems[3] = Universe.GetSystemId("St02c");
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         _systemViewMap.Release();
         _zoomedViewMap.Release();
@@ -373,33 +352,12 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         DeleteObjects();
         _shapes.Unload();
 
-        if (s_vertexBufferPipeline != null)
-        {
-            if (s_fieldBuffer != 0)
-            {
-                s_vertexBufferPipeline.DestroyVertexBuffer(s_fieldBuffer);
-                s_fieldBuffer = 0;
-            }
-            if (s_zoneShapeBuffer != 0)
-            {
-                s_vertexBufferPipeline.DestroyVertexBuffer(s_zoneShapeBuffer);
-                s_zoneShapeBuffer = 0;
-            }
-            if (s_laneBuffer != 0)
-            {
-                s_vertexBufferPipeline.DestroyVertexBuffer(s_laneBuffer);
-                s_laneBuffer = 0;
-            }
-            s_vertexBufferPipeline = null;
-        }
-        if (s_indexBufferPipeline != null)
-        {
-            s_indexBufferPipeline = null;
-        }
-        if (s_drawPipeline != null)
-        {
-            s_drawPipeline = null;
-        }
+        s_fieldBuffer.Dispose();
+        s_fieldBuffer = PipelineVertexBuffer.None;
+        s_zoneShapeBuffer.Dispose();
+        s_zoneShapeBuffer = PipelineVertexBuffer.None;
+        s_laneBuffer.Dispose();
+        s_laneBuffer = PipelineVertexBuffer.None;
 
         for (int systemIndex = 0; systemIndex < _entrySystemNames.Count; systemIndex++)
         {
@@ -419,7 +377,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         _zoomedViewMap.Delete();
         _systemViewMap.Delete();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     private void DeleteObjects()
@@ -430,8 +388,8 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             @object.Delete();
         }
         _objects.Clear();
-        global::System.Array.Clear(_waypointMarks);
-        global::System.Array.Clear(_objectiveMarks);
+        Array.Clear(_waypointMarks);
+        Array.Clear(_objectiveMarks);
     }
 
     private void RefreshVisit(NavMapObject @object)
@@ -470,19 +428,18 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             Controls.SystemTitle.ReplaceTextIds(IdsHiddenSystem);
             return;
         }
-        string text = "";
-        ResourceStrings.Load(ShownSystem.GetName(), ref text, NeuroNet.BufferSize);
+        string text = ResourceStrings.Load(ShownSystem.GetName(), NeuroNet.BufferSize);
         text = text.ToUpperInvariant();
         Controls.SystemTitle.ReplaceText(text);
     }
 
-    private static float[] s_rowFrameY = new float[] { 0.181f, 0.046f, -0.089f };
+    private static readonly float[] s_rowFrameY = new float[] { 0.181f, 0.046f, -0.089f };
 
-    private static string[] s_legendLabelNames = new string[] { "NavMapHostileLabel", "NavMapFriendlyLabel", "NavMapNeutralLabel", "NavMapPlayerShipLabel", "NavMapMissionWaypointsLabel" };
+    private static readonly string[] s_legendLabelNames = new string[] { "NavMapHostileLabel", "NavMapFriendlyLabel", "NavMapNeutralLabel", "NavMapPlayerShipLabel", "NavMapMissionWaypointsLabel" };
 
-    private static float[] s_legendLabelY = new float[] { 0.194f, 0.09f, 0.14f, -0.047f, -0.198f };
+    private static readonly float[] s_legendLabelY = new float[] { 0.194f, 0.09f, 0.14f, -0.047f, -0.198f };
 
-    private static StringId[] s_legendLabelIds = [(StringId)0x553, (StringId)0x555, (StringId)0x556, (StringId)0x557, (StringId)0x3AF];
+    private static readonly StringId[] s_legendLabelIds = [(StringId)0x553, (StringId)0x555, (StringId)0x556, (StringId)0x557, (StringId)0x3AF];
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
@@ -524,8 +481,8 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         _zoomedViewMap.Load("Interface\\NeuroNet\\NavMap\\NewNavMap\\zoomedmap_liberty.3db", null, true);
         _universeMap.Load("Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_prettymap.3db", null, true);
 
-        EngineHost.Engine.SetPosition(_systemViewMap.Instance, _mapModelPosition);
-        Transform mapTransform = EngineHost.Engine.GetTransform(_systemViewMap.Instance);
+        _systemViewMap.Instance?.Position = _mapModelPosition;
+        Transform mapTransform = _systemViewMap.Instance?.Transform ?? Transform.Identity;
         for (int row = 0; row < 3; row++)
         {
             for (int column = 0; column < 3; column++)
@@ -533,20 +490,20 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                 mapTransform.Orientation[row, column] *= 1.5f;
             }
         }
-        EngineHost.Engine.SetTransform(_systemViewMap.Instance, mapTransform);
-        EngineHost.Engine.UpdateInstance(_systemViewMap.Instance, 0.0f);
+        _systemViewMap.Instance?.Transform = mapTransform;
+        _systemViewMap.Instance?.UpdateJoints();
 
-        EngineHost.Engine.SetPosition(_zoomedViewMap.Instance, _mapModelPosition);
-        EngineHost.Engine.UpdateInstance(_zoomedViewMap.Instance, 0.0f);
+        _zoomedViewMap.Instance?.Position = _mapModelPosition;
+        _zoomedViewMap.Instance?.UpdateJoints();
 
-        EngineHost.Engine.SetPosition(_universeMap.Instance, _mapModelPosition);
-        mapTransform = EngineHost.Engine.GetTransform(_universeMap.Instance);
+        _universeMap.Instance?.Position = _mapModelPosition;
+        mapTransform = _universeMap.Instance?.Transform ?? Transform.Identity;
         mapTransform.Orientation[0, 0] *= 1.175f;
         mapTransform.Orientation[1, 1] *= 1.5f;
-        EngineHost.Engine.SetTransform(_universeMap.Instance, mapTransform);
-        EngineHost.Engine.UpdateInstance(_universeMap.Instance, 0.0f);
+        _universeMap.Instance?.Transform = mapTransform;
+        _universeMap.Instance?.UpdateJoints();
 
-        _shapes.Load("Interface\\NeuroNet\\NavMap\\NewNavMap\\NavMapTextures.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
+        _shapes.Load("Interface\\NeuroNet\\NavMap\\NewNavMap\\NavMapTextures.ini");
         for (int shapeIndex = 0; shapeIndex < FieldShapeCount; shapeIndex++)
         {
             _fieldShapes[shapeIndex] = _shapes.FindShape(s_fieldShapeNames[shapeIndex]);
@@ -577,7 +534,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             }
             else
             {
-                _shownSystem = Universe.GetSystem(Player.GetSystem());
+                _shownSystem = Universe.GetSystem(Player.System);
             }
             _drawn = false;
             _layoutPending = true;
@@ -607,7 +564,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         if (_playerMarker != null)
         {
             _playerMarker.Pulse = -1.0f;
-            if (_view != NavMapView.Universe && ShownSystem.GetId() != Player.GetSystem())
+            if (_view != NavMapView.Universe && ShownSystem.GetId() != Player.System)
             {
                 _playerMarker.Shown = false;
             }
@@ -618,9 +575,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             string file = $"Interface\\NeuroNet\\NavMap\\NewNavMap\\waypoint{digitIndex}.3db";
             _digitModels[digitIndex].Load(file, null, true);
             _digitModels[digitIndex].SetColor(InterfaceColors.Yellow);
-            Transform digitTransform = EngineHost.Engine.GetTransform(_digitModels[digitIndex].Instance);
+            Transform digitTransform = _digitModels[digitIndex].Instance?.Transform ?? Transform.Identity;
             digitTransform.Orientation.Scale(0.6f);
-            EngineHost.Engine.SetTransform(_digitModels[digitIndex].Instance, digitTransform);
+            _digitModels[digitIndex].Instance?.Transform = digitTransform;
         }
     }
 
@@ -670,8 +627,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             {
                 continue;
             }
-            Archetype.Solar? solar = Archetype.GetSolar(systemObject.ArchetypeId);
-            if (solar == null)
+            if (Archetype.GetSolar(systemObject.ArchetypeId) is not { } solar)
             {
                 continue;
             }
@@ -775,7 +731,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             position = new Vector(0.0f, 0.0f, 0.0f);
             for (Universe.StarSystem? system = Universe.GetFirstSystem(); system != null; system = Universe.GetNextSystem())
             {
-                if (system.GetId() == Player.GetSystem())
+                if (system.GetId() == Player.System)
                 {
                     ref readonly Vector grid = ref system.GetPosition();
                     position.X = grid.X * 13333.333f - 100000.0f;
@@ -790,10 +746,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         position = Player.GetPosition();
         if (Player.IsDocked())
         {
-            Universe.Base? @base = Universe.GetBase(Player.GetBase());
-            if (@base != null)
+            if (Universe.GetBase(Player.GetBase()) is { } @base)
             {
-                position = GetBasePosition(@base.GetId(), Universe.GetSystem(Player.GetSystem()));
+                position = GetBasePosition(@base.GetId(), Universe.GetSystem(Player.System));
             }
         }
         else
@@ -801,7 +756,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             ref Matrix3 orientation = ref Player.GetOrientation();
             float forwardX = orientation.M02;
             float forwardZ = orientation.M22;
-            float length = global::System.MathF.Sqrt(forwardX * forwardX + forwardZ * forwardZ);
+            float length = MathF.Sqrt(forwardX * forwardX + forwardZ * forwardZ);
             heading = -SpaceMath.HeadingAngle(forwardX / length, forwardZ / length) * (180.0f / MathConstants.Pi);
             while (heading < 0.0f)
             {
@@ -877,7 +832,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         Transform model = Transform.Identity;
         if (Object.IsValid())
         {
-            model = EngineHost.Engine.GetTransform(Object.Instance);
+            model = Object.Instance?.Transform ?? Transform.Identity;
         }
         WindowSize box = new(0.19f, 0.28f, 0.0f);
         Transform panel = model;
@@ -1022,7 +977,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
         DrawModel();
 
-        global::System.Span<int> viewport = stackalloc int[4];
+        Span<int> viewport = stackalloc int[4];
         OpenGl.GetViewport(viewport);
         int width = FloatToInt(_mapPixelSize.X);
         int height = FloatToInt(_mapPixelSize.Y);
@@ -1080,25 +1035,25 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
         else
         {
-            Transform saved = EngineHost.Engine.GetTransform(_systemViewMap.Instance);
+            Transform saved = _systemViewMap.Instance?.Transform ?? Transform.Identity;
             Transform full = Transform.Identity;
             full.Translation.Z = MapDepth;
-            EngineHost.Engine.SetTransform(_systemViewMap.Instance, full);
-            EngineHost.Engine.UpdateInstance(_systemViewMap.Instance, 0.0f);
+            _systemViewMap.Instance?.Transform = full;
+            _systemViewMap.Instance?.UpdateJoints();
             RenderHost.Renderer.RenderInstance(_mapCamera, _systemViewMap.Instance, 1.0f, MapRenderOptions, null, null);
-            EngineHost.Engine.SetTransform(_systemViewMap.Instance, saved);
-            EngineHost.Engine.UpdateInstance(_systemViewMap.Instance, 0.0f);
+            _systemViewMap.Instance?.Transform = saved;
+            _systemViewMap.Instance?.UpdateJoints();
             if (s_mapMode == NavMapMode.Legend)
             {
-                if (_legendModel.Instance == -1)
+                if (_legendModel.Instance == null)
                 {
                     _legendModel.Load("Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_legend.3db", null, false);
-                    EngineHost.Engine.SetPosition(_legendModel.Instance, _mapModelPosition);
-                    Transform scaled = EngineHost.Engine.GetTransform(_legendModel.Instance);
+                    _legendModel.Instance?.Position = _mapModelPosition;
+                    Transform scaled = _legendModel.Instance?.Transform ?? Transform.Identity;
                     scaled.Orientation[0, 0] *= 1.175f;
                     scaled.Orientation[1, 1] *= 1.5f;
-                    EngineHost.Engine.SetTransform(_legendModel.Instance, scaled);
-                    EngineHost.Engine.UpdateInstance(_legendModel.Instance, 0.0f);
+                    _legendModel.Instance?.Transform = scaled;
+                    _legendModel.Instance?.UpdateJoints();
                 }
                 RenderHost.Renderer.RenderInstance(_mapCamera, _legendModel.Instance, 1.0f, MapRenderOptions, null, null);
             }
@@ -1217,11 +1172,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         ObjectId target = ObjectId.None;
         if (!Player.IsDocked())
         {
-            ClientGameObject? player = Space.GetPlayer();
-            if (player != null)
+            if (Space.GetPlayer() is { } player)
             {
-                SpaceObject? targeted = ((ClientShip)player).CommonShip().GetTarget();
-                if (targeted != null)
+                if (((ClientShip)player).CommonShip().GetTarget() is { } targeted)
                 {
                     target = targeted.GetId();
                 }
@@ -1245,7 +1198,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                 }
                 else if (_view == NavMapView.Zoomed)
                 {
-                    Vector modelPosition = EngineHost.Engine.GetPosition(@object.Model.Instance);
+                    Vector modelPosition = @object.Model.Instance?.Position ?? default;
                     float deltaX = modelPosition.X - _pan.X;
                     float deltaY = modelPosition.Y - _pan.Y;
                     if (deltaY * deltaY + deltaX * deltaX > 0.3f)
@@ -1267,7 +1220,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                 continue;
             }
 
-            int instance = @object.Model.Instance;
+            EngineInstance? instance = @object.Model.Instance;
             if (!_drawn || (@object.Kind != NavMapObjectKind.Waypoint && @object.Kind != NavMapObjectKind.Objective))
             {
                 RenderHost.Renderer.RenderInstance(_mapCamera, instance, 1.0f, ObjectRenderOptions, null, null);
@@ -1277,35 +1230,35 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             int number = @object.MarkNumber ?? 0;
             if (number == 0)
             {
-                Transform saved = EngineHost.Engine.GetTransform(instance);
+                Transform saved = instance?.Transform ?? Transform.Identity;
                 Transform scaled = saved;
                 scaled.Orientation.Scale(0.4f);
-                EngineHost.Engine.SetTransform(instance, scaled);
-                EngineHost.Engine.UpdateInstance(instance, 0.0f);
+                instance?.Transform = scaled;
+                instance?.UpdateJoints();
                 RenderHost.Renderer.RenderInstance(_mapCamera, instance, 1.0f, ObjectRenderOptions, null, null);
-                EngineHost.Engine.SetTransform(instance, saved);
-                EngineHost.Engine.UpdateInstance(instance, 0.0f);
+                instance?.Transform = saved;
+                instance?.UpdateJoints();
                 continue;
             }
 
             RenderHost.Renderer.RenderInstance(_mapCamera, instance, 1.0f, ObjectRenderOptions, null, null);
-            Vector position = EngineHost.Engine.GetPosition(instance);
+            Vector position = instance?.Position ?? default;
             if (number < 10)
             {
-                int digit = _digitModels[number].Instance;
-                EngineHost.Engine.SetPosition(digit, position);
-                EngineHost.Engine.UpdateInstance(digit, 0.0f);
+                EngineInstance? digit = _digitModels[number].Instance;
+                digit?.Position = position;
+                digit?.UpdateJoints();
                 RenderHost.Renderer.RenderInstance(_mapCamera, digit, 1.0f, ObjectRenderOptions, null, null);
             }
             else
             {
-                int tens = _digitModels[number / 10].Instance;
-                EngineHost.Engine.SetPosition(tens, new Vector(position.X - DigitOffset, position.Y, position.Z));
-                EngineHost.Engine.UpdateInstance(tens, 0.0f);
+                EngineInstance? tens = _digitModels[number / 10].Instance;
+                tens?.Position = new Vector(position.X - DigitOffset, position.Y, position.Z);
+                tens?.UpdateJoints();
                 RenderHost.Renderer.RenderInstance(_mapCamera, tens, 1.0f, ObjectRenderOptions, null, null);
-                int ones = _digitModels[number % 10].Instance;
-                EngineHost.Engine.SetPosition(ones, new Vector(position.X + DigitOffset, position.Y, position.Z));
-                EngineHost.Engine.UpdateInstance(ones, 0.0f);
+                EngineInstance? ones = _digitModels[number % 10].Instance;
+                ones?.Position = new Vector(position.X + DigitOffset, position.Y, position.Z);
+                ones?.UpdateJoints();
                 RenderHost.Renderer.RenderInstance(_mapCamera, ones, 1.0f, ObjectRenderOptions, null, null);
             }
         }
@@ -1317,7 +1270,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         ((IButtonMover)this).UpdateMoves();
         UpdatePanels();
 
-        bool shown = ShownSystem.GetId() != Player.GetSystem() || _view == NavMapView.Universe;
+        bool shown = ShownSystem.GetId() != Player.System || _view == NavMapView.Universe;
         if (_moving)
         {
             shown = false;
@@ -1400,8 +1353,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             Vector point = default;
             if (GetMousePoint(ref point))
             {
-                NavMapObject? @object = FindObject(point, false);
-                if (@object != null)
+                if (FindObject(point, false) is { } @object)
                 {
                     using ToolTipInfo tip = new();
                     tip.TextId = @object.NameIds;
@@ -1434,8 +1386,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                     }
                     else
                     {
-                        Universe.Zone? zone = FindZone(ShownSystem, point / _navMapScale, true, false);
-                        if (zone != null)
+                        if (FindZone(ShownSystem, point / _navMapScale, true, false) is { } zone)
                         {
                             using ToolTipInfo tip = new();
                             tip.TextId = zone.GetName();
@@ -1454,7 +1405,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         {
             if (!_moving && Mouse.LeftDown)
             {
-                if (!_dragged && global::System.Math.Abs(_dragX - Mouse.Position.X) + global::System.Math.Abs(_dragY - Mouse.Position.Y) > 4)
+                if (!_dragged && Math.Abs(_dragX - Mouse.Position.X) + Math.Abs(_dragY - Mouse.Position.Y) > 4)
                 {
                     _dragged = true;
                 }
@@ -1497,16 +1448,16 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
         Vector cornerPoint = new(s_paneOffset.X + _mapFirstCorner.X, s_paneOffset.Y + _mapThirdCorner.Y, -1.25f);
         WindowManager.Camera.PointToScreen(ref _mapPixelCorner.X, ref _mapPixelCorner.Y, ref _mapPixelCorner.Z, cornerPoint);
-        _mapPixelCorner.X = global::System.MathF.Floor(_mapPixelCorner.X);
-        _mapPixelCorner.Y = global::System.MathF.Floor(_mapPixelCorner.Y);
+        _mapPixelCorner.X = MathF.Floor(_mapPixelCorner.X);
+        _mapPixelCorner.Y = MathF.Floor(_mapPixelCorner.Y);
         cornerPoint.X = s_paneOffset.X + _mapThirdCorner.X;
         cornerPoint.Y = s_paneOffset.Y + _mapFirstCorner.Y;
         Vector end = default;
         WindowManager.Camera.PointToScreen(ref end.X, ref end.Y, ref end.Z, cornerPoint);
-        end.X = global::System.MathF.Floor(end.X);
-        end.Y = global::System.MathF.Floor(end.Y);
+        end.X = MathF.Floor(end.X);
+        end.Y = MathF.Floor(end.Y);
         _mapPixelSize = end - _mapPixelCorner;
-        global::Liberty.Engine.Cameras.ViewPane pane = new(FloatToInt(_mapPixelCorner.X), FloatToInt(_mapPixelCorner.Y),
+        ViewPane pane = new(FloatToInt(_mapPixelCorner.X), FloatToInt(_mapPixelCorner.Y),
             FloatToInt(_mapPixelSize.X + _mapPixelCorner.X), FloatToInt(_mapPixelSize.Y + _mapPixelCorner.Y));
         _mapCamera.SetClip(WindowManager.Camera.NearClip, WindowManager.Camera.FarClip);
         _mapCamera.SetFovX(WindowManager.Camera.HalfFovX);
@@ -1589,7 +1540,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                 _zoomedViewMap.SetColor(new Rgba(255, 255, 255, 255));
             }
 
-            float easedProgress = 1.0f - (global::System.MathF.Cos(_moveTime / _moveDuration * MathConstants.Pi) + 1.0f) * 0.5f;
+            float easedProgress = 1.0f - (MathF.Cos(_moveTime / _moveDuration * MathConstants.Pi) + 1.0f) * 0.5f;
             _moveProgress = easedProgress;
             if (_fading)
             {
@@ -1764,8 +1715,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
         if (control == Controls.InfoButton)
         {
-            NavMapObject? @object = FindObject(_popupSystemPoint, true);
-            if (@object != null)
+            if (FindObject(_popupSystemPoint, true) is { } @object)
             {
                 ShowInformation(@object);
             }
@@ -1810,8 +1760,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             }
             float shownScale = _navMapScale;
             _navMapScale = 1.0f;
-            Universe.StarSystem? system = Universe.GetSystem(Player.GetSystem());
-            if (system != null)
+            if (Universe.GetSystem(Player.System) is { } system)
             {
                 _navMapScale = system.GetNavMapScale();
             }
@@ -1833,7 +1782,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             NavMapObject? @object = FindObject(_popupSystemPoint, false);
             if (@object != null && @object.Kind == NavMapObjectKind.Waypoint)
             {
-                int count = Player.GetWaypointCount();
+                int count = Player.WaypointCount;
                 for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
                 {
                     if (_waypointMarks[waypointIndex] == @object)
@@ -1849,7 +1798,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                 }
             }
             ClosePopup();
-            if (Player.GetWaypointCount() == 0)
+            if (Player.WaypointCount == 0)
             {
                 _showObjectives = true;
             }
@@ -1880,7 +1829,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
         if (control == Controls.ShipButton)
         {
-            _requestedSystem = Universe.GetSystem(Player.GetSystem());
+            _requestedSystem = Universe.GetSystem(Player.System);
             return false;
         }
         if (control == Controls.BasesButton)
@@ -1920,8 +1869,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             {
                 return false;
             }
-            NavMapObject? @object = FindObject(_popupSystemPoint, false);
-            if (@object == null)
+            if (FindObject(_popupSystemPoint, false) is not { } @object)
             {
                 return false;
             }
@@ -1951,8 +1899,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             {
                 return false;
             }
-            NavMapObject? @object = FindObject(_popupSystemPoint, false);
-            if (@object == null)
+            if (FindObject(_popupSystemPoint, false) is not { } @object)
             {
                 return false;
             }
@@ -1998,8 +1945,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             {
                 case NavMapView.Universe:
                     {
-                        NavMapObject? @object = FindObject(_popupSystemPoint, false);
-                        if (@object == null)
+                        if (FindObject(_popupSystemPoint, false) is not { } @object)
                         {
                             return true;
                         }
@@ -2055,9 +2001,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                 return true;
             }
             int index = _firstRowEntry + rowIndex;
-            if (index >= 0 && index < Player.GetWaypointCount())
+            if (index >= 0 && index < Player.WaypointCount)
             {
-                _requestedSystem = Universe.GetSystem(Player.RequireWaypoint(index).SystemId);
+                _requestedSystem = Universe.GetSystem(Player.GetRouteWaypoint(index).SystemId);
             }
             return true;
         }
@@ -2163,8 +2109,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             {
                 return true;
             }
-            NavMapObject? @object = FindObject(point, false);
-            if (@object != null)
+            if (FindObject(point, false) is { } @object)
             {
                 if (@object.Kind == NavMapObjectKind.Solar)
                 {
@@ -2266,7 +2211,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         AddPlayerMarker();
         foreach (NavMapObject @object in _objects)
         {
-            if (_playerMarker != null && @object.Kind == NavMapObjectKind.Solar && @object.RequiredSystem.GetId() == Player.GetSystem())
+            if (_playerMarker != null && @object.Kind == NavMapObjectKind.Solar && @object.RequiredSystem.GetId() == Player.System)
             {
                 _playerMarker.Position = @object.Position;
                 break;
@@ -2363,7 +2308,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     private void UpdateRouteButtons()
     {
-        bool hide = Player.GetWaypointCount() == 0 || _showObjectives;
+        bool hide = Player.WaypointCount == 0 || _showObjectives;
         SetHidden([Controls.ClearWaypointsButton, Controls.ClearWaypointsText], hide);
     }
 
@@ -2429,12 +2374,12 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             if (@object.Kind == NavMapObjectKind.Waypoint)
             {
                 waypoint = true;
-                int count = Player.GetWaypointCount();
+                int count = Player.WaypointCount;
                 int last = -1;
                 int first = int.MaxValue;
                 for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
                 {
-                    int number = Player.RequireWaypoint(waypointIndex).Number;
+                    int number = Player.GetRouteWaypoint(waypointIndex).Number;
                     if (number > last)
                     {
                         last = number;
@@ -2527,7 +2472,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             {
                 selectable = false;
             }
-            if (ShownSystem.GetId() != Player.GetSystem())
+            if (ShownSystem.GetId() != Player.System)
             {
                 selectable = false;
             }
@@ -2567,8 +2512,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     private void ShowZoneInformation(in Vector point)
     {
-        Universe.Zone? zone = FindZone(ShownSystem, point / _navMapScale, false, true);
-        if (zone != null)
+        if (FindZone(ShownSystem, point / _navMapScale, false, true) is { } zone)
         {
             ShowInformationPanel(zone.GetName(), zone.GetIdsInfo(), GetZoneVisit(zone), BaseId.None);
         }
@@ -2586,7 +2530,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         string text = "";
         if (title != StringId.None)
         {
-            ResourceStrings.Load(title, ref text, NeuroNet.BufferSize);
+            text = ResourceStrings.Load(title, NeuroNet.BufferSize);
             text = text.ToUpperInvariant();
             text += "\n\n";
             RichText.Read(text, (uint)text.Length, list, false);
@@ -2776,12 +2720,12 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                 size *= 1.2f;
             }
             size *= 60.0f;
-            Transform modelTransform = EngineHost.Engine.GetTransform(@object.Model.Instance);
+            Transform modelTransform = @object.Model.Instance?.Transform ?? Transform.Identity;
             modelTransform.Orientation.SetZRotation(@object.Angle * (MathConstants.Pi / 180.0f));
             modelTransform.Orientation.Scale(size);
-            EngineHost.Engine.SetTransform(@object.Model.Instance, modelTransform);
-            EngineHost.Engine.SetPosition(@object.Model.Instance, place);
-            EngineHost.Engine.UpdateInstance(@object.Model.Instance, 0.0f);
+            @object.Model.Instance?.Transform = modelTransform;
+            @object.Model.Instance?.Position = place;
+            @object.Model.Instance?.UpdateJoints();
 
             RefreshVisit(@object);
         }
@@ -2792,19 +2736,19 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         Object3D map = which == NavMapView.Zoomed ? _zoomedViewMap : _systemViewMap;
         Vector position = which == NavMapView.Zoomed ? _zoomedViewMapPosition : _mapModelPosition;
         float size = which == NavMapView.Zoomed ? _zoom * (1.0f / ZoomedScale) : _zoom * 1.5f;
-        Transform mapTransform = EngineHost.Engine.GetTransform(map.Instance);
+        Transform mapTransform = map.Instance?.Transform ?? Transform.Identity;
         mapTransform.Orientation.M00 = size;
         mapTransform.Orientation.M11 = size;
         position += new Vector(_pan.X * _zoom, _pan.Y * _zoom, 0.0f);
         mapTransform.Translation = position;
-        EngineHost.Engine.SetTransform(map.Instance, mapTransform);
+        map.Instance?.Transform = mapTransform;
         map.SetColor(new Rgba(0xFF, 0xFF, 0xFF, (byte)FloatToInt(alpha * 255.0f)));
     }
 
     private bool UpdateRouteMarks()
     {
         bool changed = false;
-        int count = Player.GetWaypointCount();
+        int count = Player.WaypointCount;
         for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
         {
             NavMapObject? mark = _waypointMarks[waypointIndex];
@@ -2846,15 +2790,11 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
         for (int markIndex = count; markIndex < Player.MaxWaypoints; markIndex++)
         {
-            NavMapObject? unused = _waypointMarks[markIndex];
-            if (unused != null)
-            {
-                unused.Shown = false;
-            }
+            _waypointMarks[markIndex]?.Shown = false;
         }
 
         bool zonesChanged = false;
-        count = global::System.Math.Min(Player.GetObjectiveCount(), Player.MaxWaypoints);
+        count = Math.Min(Player.GetObjectiveCount(), Player.MaxWaypoints);
         int number = 1;
         for (int objectiveIndex = 0; objectiveIndex < count; objectiveIndex++)
         {
@@ -2910,20 +2850,16 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
         for (int markIndex = count; markIndex < Player.MaxWaypoints; markIndex++)
         {
-            NavMapObject? unused = _objectiveMarks[markIndex];
-            if (unused != null)
-            {
-                unused.Shown = false;
-            }
+            _objectiveMarks[markIndex]?.Shown = false;
         }
         if (zonesChanged)
         {
             CollectObjectiveZones();
         }
 
-        if (Player.GetWaypointCount() == 0 || !Player.HasMissionText())
+        if (Player.WaypointCount == 0 || !Player.HasMissionText())
         {
-            if (Player.GetWaypointCount() != 0 && _showObjectives)
+            if (Player.WaypointCount != 0 && _showObjectives)
             {
                 _showObjectives = false;
                 ListRows();
@@ -2939,9 +2875,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             ListRows();
             ShowMission();
         }
-        if (_listedWaypointCount != Player.GetWaypointCount())
+        if (_listedWaypointCount != Player.WaypointCount)
         {
-            _listedWaypointCount = Player.GetWaypointCount();
+            _listedWaypointCount = Player.WaypointCount;
             UpdateRouteButtons();
             ListRows();
             UpdateJumps();
@@ -3266,8 +3202,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private void ShowMission()
     {
         string text = "";
-        MissionObjectives? first = Player.GetObjectives();
-        if (first == null)
+        if (Player.GetObjectives() is not { } first)
         {
             SetHidden([Controls.AbortButton, Controls.AbortText], true);
             text = " ";
@@ -3293,18 +3228,14 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     private void ShowAbortQuestion()
     {
         SetHidden([Controls.AbortButton, Controls.AbortText], true);
-        MissionObjectives? first = Player.GetObjectives();
-        if (first == null)
+        if (Player.GetObjectives() is not { } first)
         {
             return;
         }
         string text = "";
         first.Title.Format(ref text, NeuroNet.BufferSize);
         text += "\n\n";
-        string buffer = "";
-        ResourceStrings.Load(GameMode.IsSinglePlayer() ? IdsAbortSingle : IdsAbortMulti, ref buffer,
-            NeuroNet.BufferSize);
-        text += buffer;
+        text += ResourceStrings.Load(GameMode.IsSinglePlayer() ? IdsAbortSingle : IdsAbortMulti, NeuroNet.BufferSize);
         Controls.MissionText.Visible = true;
         SetRichText(Controls.MissionText, text);
         SetHidden([Controls.AbortYesButton, Controls.AbortYesText, Controls.AbortNoButton, Controls.AbortNoText],
@@ -3350,7 +3281,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         int listed = 0;
         if (!_showObjectives)
         {
-            listed = Player.GetWaypointCount();
+            listed = Player.WaypointCount;
             Controls.RowScroll.SetScrollRange(0, listed - 1);
             Controls.RowScroll.Active = listed > InfoRowCount;
             if (_firstRowEntry >= listed)
@@ -3360,19 +3291,16 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             for (int waypointIndex = _firstRowEntry; waypointIndex < listed && row < InfoRowCount; waypointIndex++)
             {
                 text = "";
-                PlayerWaypoint? waypoint = Player.GetWaypoint(waypointIndex);
-                if (waypoint != null)
+                if (Player.GetWaypoint(waypointIndex) is { } waypoint)
                 {
-                    ResourceStrings.Load(IdsWaypointNumber, ref buffer, NeuroNet.BufferSize);
+                    buffer = ResourceStrings.Load(IdsWaypointNumber, NeuroNet.BufferSize);
                     text = ResourceFormat.FormatWide(buffer, waypoint.Number);
                     string square = "";
                     GetGridSquare(waypoint.Position, ref square);
-                    Universe.StarSystem? system = Universe.GetSystem(waypoint.SystemId);
-                    if (system != null)
+                    if (Universe.GetSystem(waypoint.SystemId) is { } system)
                     {
-                        ResourceStrings.Load(IdsWaypointSystem, ref buffer, NeuroNet.BufferSize);
-                        string name = "";
-                        ResourceStrings.Load(system.GetName(), ref name, 256);
+                        buffer = ResourceStrings.Load(IdsWaypointSystem, NeuroNet.BufferSize);
+                        string name = ResourceStrings.Load(system.GetName(), 256);
                         text += "\n" + ResourceFormat.FormatWide(buffer, name);
                     }
                     text += "\n" + square;
@@ -3394,8 +3322,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             int number = 1;
             for (int objectiveIndex = 0; objectiveIndex < count * 5; objectiveIndex++)
             {
-                MissionObjective? objective = Player.GetObjective(objectiveIndex);
-                if (objective == null)
+                if (Player.GetObjective(objectiveIndex) is not { } objective)
                 {
                     continue;
                 }
@@ -3418,12 +3345,12 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                 }
                 if (kind == ObjectiveKind.Step)
                 {
-                    ResourceStrings.Load(IdsObjectiveStep, ref buffer, NeuroNet.BufferSize);
+                    buffer = ResourceStrings.Load(IdsObjectiveStep, NeuroNet.BufferSize);
                     text = ResourceFormat.FormatWide(buffer, number++);
                 }
                 else
                 {
-                    ResourceStrings.Load(IdsObjective, ref text, NeuroNet.BufferSize);
+                    text = ResourceStrings.Load(IdsObjective, NeuroNet.BufferSize);
                 }
                 objective.Text.Format(ref buffer, NeuroNet.BufferSize);
                 text += buffer;
@@ -3960,7 +3887,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             {
                 continue;
             }
-            ResourceStrings.Load(system.GetName(), ref text, NeuroNet.BufferSize);
+            text = ResourceStrings.Load(system.GetName(), NeuroNet.BufferSize);
             _entrySystemNames.Add(new WString(text));
             systemIndex++;
 
@@ -3984,7 +3911,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                     continue;
                 }
                 _entries.Add(new NavMapEntry { SystemId = system.GetId(), Position = systemObject.Position, NameIndex = index++, SystemNameIndex = systemIndex });
-                ResourceStrings.Load(systemObject.IdsName, ref text, NeuroNet.BufferSize);
+                text = ResourceStrings.Load(systemObject.IdsName, NeuroNet.BufferSize);
                 _entryNames.Add(new WString(text));
             }
         }
@@ -4106,10 +4033,10 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         edge.A = 0;
         MarkRoute[] routes = new MarkRoute[]
         {
-            new() { Marks = _waypointMarks, Count = Player.GetWaypointCount(), PlayerSystemOnly = true, Width = 0.0035f },
+            new() { Marks = _waypointMarks, Count = Player.WaypointCount, PlayerSystemOnly = true, Width = 0.0035f },
             new()
             {
-                Marks = _objectiveMarks, Count = global::System.Math.Min(Player.GetObjectiveCount(), Player.MaxWaypoints),
+                Marks = _objectiveMarks, Count = Math.Min(Player.GetObjectiveCount(), Player.MaxWaypoints),
                 PlayerSystemOnly = false, Width = 0.005f
             }
         };
@@ -4126,7 +4053,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
                     {
                         continue;
                     }
-                    if (route.PlayerSystemOnly && Player.GetSystem() != ShownSystem.GetId())
+                    if (route.PlayerSystemOnly && Player.System != ShownSystem.GetId())
                     {
                         continue;
                     }
@@ -4171,23 +4098,22 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         SetOverlayStates();
         Shape? shape = _laneFrameShapes[_laneFrame];
         RenderHost.Pipeline.SetTexture(0, Require(shape).GetPipelineHandle(0));
-        RenderHost.Pipeline.SetTextureCoordinateIndex(0, 0);
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.VertexColor);
-        using global::Liberty.Graphics.ScopedRenderState lighting = global::Liberty.Graphics.ScopedRenderState.SetLighting(RenderHost.Pipeline, false);
-        uint start = 0;
-        if (!SelectMesh(ref s_laneBuffer, ref _laneVertexStart, rebuilt, _laneVertices, _laneVertexCount, _laneIndices, _laneIndexCount, true,
-            ref start))
+        RenderHost.Pipeline.Stage(0).TextureCoordinateIndex = 0;
+        MaterialStates.Modulate(ref RenderHost.Pipeline.Stage(0));
+        MaterialStates.Disable(ref RenderHost.Pipeline.Stage(1));
+        MaterialStates.VertexColor(ref RenderHost.Pipeline.States);
+        using ScopedState<bool> lighting = new(ref RenderHost.Pipeline.States.Lighting, false);
+        if (!PrepareMesh(ref s_laneBuffer, rebuilt, _laneVertices, _laneVertexCount, true))
         {
             return;
         }
-        DrawPipeline.DrawSelected(global::Liberty.Files.PrimitiveType.TriangleList, start, (uint)_laneIndexCount);
-        RenderHost.Pipeline.SetTexture(0, 0);
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.NoVertexColor);
+        RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType.TriangleList, s_laneBuffer, 0, (uint)_laneVertexCount, _laneIndices,
+            (uint)_laneIndexCount);
+        RenderHost.Pipeline.SetTexture(0, PipelineTexture.None);
+        RenderHost.Pipeline.States.ColorVertex = false;
     }
 
-    private static ushort[] s_laneQuadCorners = new ushort[] { 0, 1, 2, 2, 3, 1, 4, 5, 6, 6, 7, 5 };
+    private static readonly ushort[] s_laneQuadCorners = new ushort[] { 0, 1, 2, 2, 3, 1, 4, 5, 6, 6, 7, 5 };
 
     private bool BuildLanesMesh()
     {
@@ -4216,9 +4142,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             }
             Vector from = ToMap(frame, lane.Start);
             Vector destination = ToMap(frame, lane.End);
-            double angle = global::System.MathF.Atan2(destination.X - from.X, destination.Y - from.Y) + MathConstants.Pi / 2;
-            float sideX = (float)global::System.Math.Sin(angle) * width;
-            float sideY = (float)global::System.Math.Cos(angle) * width;
+            double angle = MathF.Atan2(destination.X - from.X, destination.Y - from.Y) + MathConstants.Pi / 2;
+            float sideX = (float)Math.Sin(angle) * width;
+            float sideY = (float)Math.Cos(angle) * width;
 
             foreach (ushort corner in s_laneQuadCorners)
             {
@@ -4258,12 +4184,10 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         OpenGl.Disable(GlCapability.DepthTest);
         OpenGl.Disable(GlCapability.CullFace);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.VertexColor);
-        using global::Liberty.Graphics.ScopedRenderState lighting = global::Liberty.Graphics.ScopedRenderState.SetLighting(RenderHost.Pipeline, false);
-        uint start = 0;
-        if (!SelectMesh(ref s_fieldBuffer, ref _fieldVertexStart, rebuilt, _fieldVertices, _fieldVertexCount, _fieldIndices,
-            _fieldIndexCount, true, ref start))
+        OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
+        MaterialStates.VertexColor(ref RenderHost.Pipeline.States);
+        using ScopedState<bool> lighting = new(ref RenderHost.Pipeline.States.Lighting, false);
+        if (!PrepareMesh(ref s_fieldBuffer, rebuilt, _fieldVertices, _fieldVertexCount, true))
         {
             return;
         }
@@ -4271,13 +4195,14 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         {
             Shape? shape = _fieldShapes[_fieldBatchTexture[batchIndex]];
             RenderHost.Pipeline.SetTexture(0, Require(shape).GetPipelineHandle(0));
-            RenderHost.Pipeline.SetTextureCoordinateIndex(0, 0);
-            RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
-            RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
-            DrawPipeline.DrawSelected(global::Liberty.Files.PrimitiveType.TriangleList, (uint)_fieldBatchStart[batchIndex] + start, (uint)_fieldBatchIndexCount[batchIndex]);
+            RenderHost.Pipeline.Stage(0).TextureCoordinateIndex = 0;
+            MaterialStates.Modulate(ref RenderHost.Pipeline.Stage(0));
+            MaterialStates.Disable(ref RenderHost.Pipeline.Stage(1));
+            RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType.TriangleList, s_fieldBuffer, 0, (uint)_fieldVertexCount,
+                MemoryExtensions.AsSpan(_fieldIndices, _fieldBatchStart[batchIndex]), (uint)_fieldBatchIndexCount[batchIndex]);
         }
-        RenderHost.Pipeline.SetTexture(0, 0);
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.NoVertexColor);
+        RenderHost.Pipeline.SetTexture(0, PipelineTexture.None);
+        RenderHost.Pipeline.States.ColorVertex = false;
     }
 
     private struct FieldTexture
@@ -4293,7 +4218,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
     }
 
-    private static FieldTexture[] s_fieldTextures = new FieldTexture[]
+    private static readonly FieldTexture[] s_fieldTextures = new FieldTexture[]
     {
         new(ZoneProperties.Rock, 0), new(ZoneProperties.Debris, 1), new(ZoneProperties.Ice, 5), new(ZoneProperties.Lava, 6), new(ZoneProperties.Nomad, 7),
         new(ZoneProperties.Crystal, 8), new(ZoneProperties.Mines, 3), new(ZoneProperties.Badlands, 4),
@@ -4340,7 +4265,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         int lastTexture = -1;
         _fieldBatchCount = 0;
         int vertex = 0;
-        global::System.Span<Vector> points = stackalloc Vector[33];
+        Span<Vector> points = stackalloc Vector[33];
         foreach (Universe.Zone zone in _fieldZones)
         {
             ZoneProperties properties = zone.GetProperties();
@@ -4494,18 +4419,17 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
         SetOverlayTransform(Matrix3.Identity, OverlayDepth);
         SetOverlayStates();
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.VertexColor);
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.DisabledStage);
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
-        using global::Liberty.Graphics.ScopedRenderState lighting = global::Liberty.Graphics.ScopedRenderState.SetLighting(RenderHost.Pipeline, false);
-        uint start = 0;
-        if (!SelectMesh(ref s_zoneShapeBuffer, ref _zoneShapeVertexStart, rebuilt, _zoneShapeVertices, _zoneShapeVertexCount, _zoneShapeIndices,
-            _zoneShapeIndexCount, false, ref start))
+        MaterialStates.VertexColor(ref RenderHost.Pipeline.States);
+        MaterialStates.Disable(ref RenderHost.Pipeline.Stage(0));
+        MaterialStates.Disable(ref RenderHost.Pipeline.Stage(1));
+        using ScopedState<bool> lighting = new(ref RenderHost.Pipeline.States.Lighting, false);
+        if (!PrepareMesh(ref s_zoneShapeBuffer, rebuilt, _zoneShapeVertices, _zoneShapeVertexCount, false))
         {
             return;
         }
-        DrawPipeline.DrawSelected(global::Liberty.Files.PrimitiveType.TriangleList, start, (uint)_zoneShapeIndexCount);
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.NoVertexColor);
+        RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType.TriangleList, s_zoneShapeBuffer, 0, (uint)_zoneShapeVertexCount,
+            _zoneShapeIndices, (uint)_zoneShapeIndexCount);
+        RenderHost.Pipeline.States.ColorVertex = false;
     }
 
     private bool IsZoneShown(Universe.Zone zone, int objectiveZoneCount)
@@ -4560,7 +4484,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         return true;
     }
 
-    private static ushort[] s_zoneShapeQuadCorners = new ushort[] { 0, 1, 2, 0, 2, 3 };
+    private static readonly ushort[] s_zoneShapeQuadCorners = new ushort[] { 0, 1, 2, 0, 2, 3 };
 
     private bool BuildZoneShapes()
     {
@@ -4600,8 +4524,8 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         _zoneShapeIndexCount = 0;
 
         MapFrame frame = GetFrame();
-        int reputation = Player.GetReputation();
-        global::System.Span<Vector> points = stackalloc Vector[38];
+        int reputation = Player.Reputation;
+        Span<Vector> points = stackalloc Vector[38];
         foreach (Universe.StarSystem.ZoneEntry entry in systemZones)
         {
             Universe.Zone zone = entry.Zone;
@@ -4786,7 +4710,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         {
             return;
         }
-        if (_groupMarker.Instance == -1)
+        if (_groupMarker.Instance == null)
         {
             _groupMarker.Load("Interface\\NeuroNet\\NavMap\\NewNavMap\\SpaceObjects\\NAV_playership.3db", null, false);
             _groupMarker.SetColor(InterfaceColors.Green);
@@ -4806,8 +4730,8 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             markerTransform.Orientation.SetZRotation(0.0f);
             markerTransform.Orientation.Scale(markerScale);
             markerTransform.Translation = position;
-            EngineHost.Engine.SetTransform(_groupMarker.Instance, markerTransform);
-            EngineHost.Engine.UpdateInstance(_groupMarker.Instance, 0.0f);
+            _groupMarker.Instance?.Transform = markerTransform;
+            _groupMarker.Instance?.UpdateJoints();
             RenderHost.Renderer.RenderInstance(_mapCamera, _groupMarker.Instance, 1.0f, ObjectRenderOptions, null, null);
         }
     }
@@ -4882,7 +4806,8 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             @object.Label = new TextBlock();
             @object.Label.SetFont(LabelFont);
             @object.Label.SetSize(1.0f, _labelPlace.Z);
-            if (ResourceStrings.Load(@object.NameIds, ref name, 128) == 0)
+            name = ResourceStrings.Load(@object.NameIds, 128);
+            if (name.Length == 0)
             {
                 name = "";
             }
@@ -4895,7 +4820,8 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             return;
         }
         @object.LabelMarked = @object.Marked;
-        if (ResourceStrings.Load(@object.NameIds, ref name, 128) == 0)
+        name = ResourceStrings.Load(@object.NameIds, 128);
+        if (name.Length == 0)
         {
             name = "";
         }
@@ -5056,16 +4982,14 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
     public static void GetGridSquare(in Vector position, ref string text)
     {
         float scale = 1.0f;
-        Universe.StarSystem? system = Universe.GetSystem(Player.GetSystem());
-        if (system != null)
+        if (Universe.GetSystem(Player.System) is { } system)
         {
             scale = system.GetNavMapScale();
         }
         float scaledZ = scale * position.Z + 2700.0f;
         float scaledX = scale * position.X;
 
-        string format = "";
-        ResourceStrings.Load(IdsGridSquare, ref format, 64);
+        string format = ResourceStrings.Load(IdsGridSquare, 64);
 
         int row = 0;
         for (float line = -99999.0f; row < GridSize && scaledZ >= line; line += 33333.0f)
@@ -5078,17 +5002,14 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
             column++;
         }
 
-        string rowText = "";
-        ResourceStrings.Load(FormattedStringIds.IdsDigits + 1 + (uint)row, ref rowText, 16);
-        string columnText = "";
-        ResourceStrings.Load(FormattedStringIds.IdsGridLetters + (uint)column, ref columnText, 16);
+        string rowText = ResourceStrings.Load(FormattedStringIds.IdsDigits + 1 + (uint)row, 16);
+        string columnText = ResourceStrings.Load(FormattedStringIds.IdsGridLetters + (uint)column, 16);
         text = ResourceFormat.FormatWide(format, rowText, columnText);
     }
 
     public static Universe.Zone? FindZone(Universe.StarSystem system, in Vector position, bool requireName, bool requireInfocard)
     {
-        SpatialPartition<Universe.Zone>? tree = system.GetZoneTree();
-        if (tree == null)
+        if (system.GetZoneTree() is not { } tree)
         {
             return null;
         }
@@ -5133,7 +5054,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         return best;
     }
 
-    internal static StringId[] s_unlistedNames = [StringId.None, (StringId)0x3FC27, (StringId)0x3FC2E, (StringId)0x3FC28, (StringId)0xEB41, (StringId)0xEB3F, (StringId)0x300EA, (StringId)0x30052, (StringId)0x3009C, (StringId)0x3009D, (StringId)0x300BF];
+    internal static readonly StringId[] s_unlistedNames = [StringId.None, (StringId)0x3FC27, (StringId)0x3FC2E, (StringId)0x3FC28, (StringId)0xEB41, (StringId)0xEB3F, (StringId)0x300EA, (StringId)0x30052, (StringId)0x3009C, (StringId)0x3009D, (StringId)0x300BF];
 
     public static bool IsListedName(StringId name)
     {
@@ -5196,10 +5117,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
     }
 
-    public static bool IsOpen()
-    {
-        return WindowManager.Find("NeuroNetNavMap") != null;
-    }
+    public static bool IsOpen() => WindowManager.Find("NeuroNetNavMap") != null;
 
     internal const float MapDepth = -0.71f;
 
@@ -5219,7 +5137,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     internal const float PanelRight = 0.421f;
 
-    internal static float[] s_rowTextY = new float[] { (float)(0.046f + 0.135f + 0.07f), (float)(0.046f + 0.07f), (float)(-0.089f + 0.07f) };
+    internal static readonly float[] s_rowTextY = new float[] { (float)(0.046f + 0.135f + 0.07f), (float)(0.046f + 0.07f), (float)(-0.089f + 0.07f) };
 
     internal const float DigitOffset = 0.008f;
 
@@ -5253,9 +5171,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     internal const StringId IdsWaypointMark = (StringId)0x219B;
 
-    internal static StringId[] s_modeTitles = [(StringId)0x53A, (StringId)0x53B, (StringId)0x53C, (StringId)0x53D, (StringId)0x550, (StringId)0x551, FormattedStringIds.IdsSpace, (StringId)0x3C8];
+    internal static readonly StringId[] s_modeTitles = [(StringId)0x53A, (StringId)0x53B, (StringId)0x53C, (StringId)0x53D, (StringId)0x550, (StringId)0x551, FormattedStringIds.IdsSpace, (StringId)0x3C8];
 
-    internal static string[] s_fieldShapeNames = new string[] { "asteroidtest", "nav_terrain_debris", "dustcloud", "nav_terrain_mines", "nav_terrain_badlands", "nav_terrain_ice", "nav_terrain_lava", "nav_terrain_nomadast", "nav_terrain_ice" };
+    internal static readonly string[] s_fieldShapeNames = new string[] { "asteroidtest", "nav_terrain_debris", "dustcloud", "nav_terrain_mines", "nav_terrain_badlands", "nav_terrain_ice", "nav_terrain_lava", "nav_terrain_nomadast", "nav_terrain_ice" };
 
     internal const string SpaceObjectsFolder = "Interface\\NeuroNet\\NavMap\\NewNavMap\\SpaceObjects\\";
 
@@ -5275,31 +5193,22 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     internal const int MaxZoneShapeIndices = 18000;
 
-    internal static readonly global::Liberty.Rendering.Meshes.RenderOptions MapRenderOptions = new() { SkipCulling = true };
+    internal static readonly RenderOptions MapRenderOptions = new() { SkipCulling = true };
 
-    internal static readonly global::Liberty.Rendering.Meshes.RenderOptions ObjectRenderOptions = MapRenderOptions with { Lod = global::Liberty.Rendering.Meshes.LodMode.Relative };
+    internal static readonly RenderOptions ObjectRenderOptions = MapRenderOptions with { Lod = LodMode.Relative };
 
     public class NavMapObject
     {
-        public NavMapObject()
-        {
-            Label = null;
-            LabelMarked = false;
-            Marked = false;
-        }
-
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             Label?.Delete();
             Model.Delete();
         }
 
-        public void Delete() => Destruct();
-
         public NavMapObjectKind Kind;
 
         public ObjectType Type;
-        public Object3D Model = new();
+        public readonly Object3D Model = new();
         public Vector Position;
         public float Radius;
 
@@ -5444,40 +5353,25 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         public Vector Size;
     }
 
-    internal static NavMapMode s_mapMode = NavMapMode.Physical;
+    internal static NavMapMode s_mapMode;
 
-    internal static NavMapReputationFilter s_reputationFilter = NavMapReputationFilter.All;
+    internal static NavMapReputationFilter s_reputationFilter;
 
     internal static bool s_labelsShown = true;
 
-    internal static global::Liberty.Graphics.RenderPipeline? s_vertexBufferPipeline;
+    internal static PipelineVertexBuffer s_fieldBuffer = PipelineVertexBuffer.None;
 
-    internal static global::Liberty.Graphics.RenderPipeline? s_indexBufferPipeline;
+    internal static PipelineVertexBuffer s_zoneShapeBuffer = PipelineVertexBuffer.None;
 
-    internal static global::Liberty.Graphics.RenderPipeline? s_drawPipeline;
+    internal static PipelineVertexBuffer s_laneBuffer = PipelineVertexBuffer.None;
 
-    private static global::Liberty.Graphics.RenderPipeline VertexBufferPipeline =>
-        s_vertexBufferPipeline ?? throw new InvalidOperationException("The navigation map has no vertex buffer pipeline.");
+    internal static SystemId s_pendingSystem;
 
-    private static global::Liberty.Graphics.RenderPipeline IndexBufferPipeline =>
-        s_indexBufferPipeline ?? throw new InvalidOperationException("The navigation map has no index buffer pipeline.");
-
-    private static global::Liberty.Graphics.RenderPipeline DrawPipeline =>
-        s_drawPipeline ?? throw new InvalidOperationException("The navigation map has no drawing pipeline.");
-
-    internal static uint s_fieldBuffer = 0;
-
-    internal static uint s_zoneShapeBuffer = 0;
-
-    internal static uint s_laneBuffer = 0;
-
-    internal static SystemId s_pendingSystem = SystemId.None;
-
-    internal static bool s_hasPendingPosition = false;
+    internal static bool s_hasPendingPosition;
 
     internal static Vector s_pendingPosition;
 
-    internal static List<GroupPosition> s_groupPositions = [];
+    internal static readonly List<GroupPosition> s_groupPositions = [];
 
     internal static VisitState GetZoneVisit(Universe.Zone zone)
     {
@@ -5486,12 +5380,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         return state | zone.GetVisit();
     }
 
-    internal static void SetTextColor(WindowControl text, in Rgba color, bool used)
-    {
-        text.SetCustomColor(color, used);
-    }
+    internal static void SetTextColor(WindowControl text, in Rgba color, bool used) => text.SetCustomColor(color, used);
 
-    internal static void SetHidden(global::System.ReadOnlySpan<WindowControl> controls, bool hidden)
+    internal static void SetHidden(ReadOnlySpan<WindowControl> controls, bool hidden)
     {
         foreach (WindowControl control in controls)
         {
@@ -5501,9 +5392,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     internal static void ScaleModel(WindowControl control, float factor)
     {
-        Liberty.Engine.Mathematics.Transform modelTransform = EngineHost.Engine.GetTransform(control.Object.Instance);
+        Liberty.Engine.Mathematics.Transform modelTransform = control.Object.Instance?.Transform ?? Transform.Identity;
         modelTransform.Orientation.Scale(factor);
-        EngineHost.Engine.SetTransform(control.Object.Instance, modelTransform);
+        control.Object.Instance?.Transform = modelTransform;
     }
 
     internal static void SetRichText(RichTextWindow window, RenderDisplayList list)
@@ -5524,7 +5415,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     internal static void RequestTip(ToolTipInfo tip)
     {
-        tip.Position = WindowManager.GetMousePosition() - new Vector(0.0f, 0.03f, 0.0f);
+        tip.Position = WindowManager.MousePosition - new Vector(0.0f, 0.03f, 0.0f);
         tip.Offset = new Vector(0.0f, 0.0f, 0.0f);
         tip.HasPosition = true;
         using ToolTipInfo current = new();
@@ -5535,16 +5426,12 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         Liberty.Client.Screens.ToolTip.RequestTip(tip);
     }
 
-    internal static string SpaceObjectFile(string model)
-    {
-        return SpaceObjectsFolder + model + ".3db";
-    }
+    internal static string SpaceObjectFile(string model) => SpaceObjectsFolder + model + ".3db";
 
     internal static bool LoadSpaceObject(NavMapObject @object, string model)
     {
         string file = SpaceObjectFile(model);
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path(file);
         if (!Path.Exists(path))
         {
             return false;
@@ -5561,14 +5448,14 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
         float deltaX = -pointX;
         float deltaZ = -pointZ;
-        float length = global::System.MathF.Sqrt(deltaX * deltaX + deltaZ * deltaZ);
+        float length = MathF.Sqrt(deltaX * deltaX + deltaZ * deltaZ);
         if (length <= 0.0f)
         {
             return 0.0f;
         }
         deltaX /= length;
         deltaZ /= length;
-        float angle = global::System.MathF.Acos(deltaX) * (180.0f / MathConstants.Pi);
+        float angle = MathF.Acos(deltaX) * (180.0f / MathConstants.Pi);
         if (deltaZ > 0.0f)
         {
             angle = 360.0f - angle;
@@ -5588,9 +5475,9 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     internal static void DrawBand(in Vector from, in Vector destination, in Rgba center, in Rgba edge, float width, bool textured)
     {
-        double angle = global::System.MathF.Atan2(destination.X - from.X, destination.Y - from.Y) + MathConstants.Pi / 2;
-        float sideX = (float)global::System.Math.Sin(angle) * width;
-        float sideY = (float)global::System.Math.Cos(angle) * width;
+        double angle = MathF.Atan2(destination.X - from.X, destination.Y - from.Y) + MathConstants.Pi / 2;
+        float sideX = (float)Math.Sin(angle) * width;
+        float sideY = (float)Math.Cos(angle) * width;
         for (int side = 0; side < 2; side++)
         {
             Vector fromEdge = from;
@@ -5640,110 +5527,70 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         }
     }
 
-    internal static bool SelectMesh(ref uint buffer, ref uint vertexStart, bool rebuilt, NavMapColorVertex[] vertices, int vertexCount, ushort[] indices, int indexCount, bool textured, ref uint start)
+    internal static bool PrepareMesh(ref PipelineVertexBuffer buffer, bool rebuilt, NavMapColorVertex[] vertices, int vertexCount, bool textured)
     {
-        if (rebuilt || VertexBufferPipeline.SelectVertexBuffer(buffer) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (rebuilt || buffer == PipelineVertexBuffer.None)
         {
-            if (buffer != 0)
-            {
-                VertexBufferPipeline.DestroyVertexBuffer(buffer);
-                buffer = 0;
-            }
-            global::Liberty.Platform.VertexFormat format = global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse;
+            buffer.Dispose();
+            VertexFormat format = VertexFormat.Xyz | VertexFormat.Diffuse;
             if (textured)
             {
-                format |= global::Liberty.Platform.VertexFormat.Texture1;
+                format |= VertexFormat.Texture1;
             }
-            if (VertexBufferPipeline.CreateVertexBuffer(format, (uint)vertexCount, dynamic: false, out buffer) != global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                return false;
-            }
-
-            global::Liberty.Graphics.VertexBufferDescription vertexDescription = new();
+            VertexBufferDescription vertexDescription = new();
             vertexDescription.IsArrayOfStructures = true;
-            vertexDescription.Positions = vertexDescription.Positions with { Data = global::Liberty.Graphics.VertexItem.Bytes(vertices, 0) };
-            vertexDescription.Positions = vertexDescription.Positions with { Size = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() };
-            vertexDescription.Positions = vertexDescription.Positions with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<NavMapColorVertex>() };
+            vertexDescription.Positions = vertexDescription.Positions with { Data = VertexItem.Bytes(vertices, 0) };
+            vertexDescription.Positions = vertexDescription.Positions with { Size = Unsafe.SizeOf<Vector>() };
+            vertexDescription.Positions = vertexDescription.Positions with { Stride = Unsafe.SizeOf<NavMapColorVertex>() };
             vertexDescription.Colors = vertexDescription.Colors with
             {
-                Data = global::Liberty.Graphics.VertexItem.Bytes(vertices, global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>())
+                Data = VertexItem.Bytes(vertices, Unsafe.SizeOf<Vector>())
             };
             vertexDescription.Colors = vertexDescription.Colors with { Size = sizeof(uint) };
-            vertexDescription.Colors = vertexDescription.Colors with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<NavMapColorVertex>() };
+            vertexDescription.Colors = vertexDescription.Colors with { Stride = Unsafe.SizeOf<NavMapColorVertex>() };
             vertexDescription.Format = format;
             vertexDescription.VertexCount = vertexCount;
-            vertexStart = 0;
-            if (VertexBufferPipeline.CopyVertices(buffer, ref vertexStart, vertexDescription, 0, (uint)vertexCount) != global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                return false;
-            }
-            if (VertexBufferPipeline.SelectVertexBuffer(buffer) != global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                return false;
-            }
+            byte[] packed = new byte[vertexCount * VertexFormatExtensions.Size(format)];
+            vertexDescription.CopyTo(packed, format, 0, vertexCount);
+            buffer = RenderHost.Pipeline.CreateVertexBuffer<byte>(format, packed);
         }
-        start = 0;
-        if (IndexBufferPipeline.CopyIndices(global::Liberty.Graphics.RenderPipeline.SpecialId, ref start, indices, (uint)indexCount) != global::Liberty.Graphics.GraphicsResult.Ok)
-        {
-            return false;
-        }
-        return IndexBufferPipeline.SelectIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId, vertexStart) == global::Liberty.Graphics.GraphicsResult.Ok;
+        return buffer != PipelineVertexBuffer.None;
     }
 
-    internal static bool SelectMesh(ref uint buffer, ref uint vertexStart, bool rebuilt, NavMapVertex[] vertices, int vertexCount, ushort[] indices, int indexCount, bool textured, ref uint start)
+    internal static bool PrepareMesh(ref PipelineVertexBuffer buffer, bool rebuilt, NavMapVertex[] vertices, int vertexCount, bool textured)
     {
-        if (rebuilt || VertexBufferPipeline.SelectVertexBuffer(buffer) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (rebuilt || buffer == PipelineVertexBuffer.None)
         {
-            if (buffer != 0)
-            {
-                VertexBufferPipeline.DestroyVertexBuffer(buffer);
-                buffer = 0;
-            }
-            global::Liberty.Platform.VertexFormat format = global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse;
+            buffer.Dispose();
+            VertexFormat format = VertexFormat.Xyz | VertexFormat.Diffuse;
             if (textured)
             {
-                format |= global::Liberty.Platform.VertexFormat.Texture1;
+                format |= VertexFormat.Texture1;
             }
-            if (VertexBufferPipeline.CreateVertexBuffer(format, (uint)vertexCount, dynamic: false, out buffer) != global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                return false;
-            }
-
-            global::Liberty.Graphics.VertexBufferDescription vertexDescription = new();
+            VertexBufferDescription vertexDescription = new();
             vertexDescription.IsArrayOfStructures = true;
-            vertexDescription.Positions = vertexDescription.Positions with { Data = global::Liberty.Graphics.VertexItem.Bytes(vertices, 0) };
-            vertexDescription.Positions = vertexDescription.Positions with { Size = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() };
-            vertexDescription.Positions = vertexDescription.Positions with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<NavMapVertex>() };
+            vertexDescription.Positions = vertexDescription.Positions with { Data = VertexItem.Bytes(vertices, 0) };
+            vertexDescription.Positions = vertexDescription.Positions with { Size = Unsafe.SizeOf<Vector>() };
+            vertexDescription.Positions = vertexDescription.Positions with { Stride = Unsafe.SizeOf<NavMapVertex>() };
             vertexDescription.Colors = vertexDescription.Colors with
             {
-                Data = global::Liberty.Graphics.VertexItem.Bytes(vertices, global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>())
+                Data = VertexItem.Bytes(vertices, Unsafe.SizeOf<Vector>())
             };
             vertexDescription.Colors = vertexDescription.Colors with { Size = sizeof(uint) };
-            vertexDescription.Colors = vertexDescription.Colors with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<NavMapVertex>() };
+            vertexDescription.Colors = vertexDescription.Colors with { Stride = Unsafe.SizeOf<NavMapVertex>() };
             vertexDescription.MapCoordinates[0] = vertexDescription.MapCoordinates[0] with
             {
-                Data = global::Liberty.Graphics.VertexItem.Bytes(vertices, global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() + sizeof(uint))
+                Data = VertexItem.Bytes(vertices, Unsafe.SizeOf<Vector>() + sizeof(uint))
             };
             vertexDescription.MapCoordinates[0] = vertexDescription.MapCoordinates[0] with { Size = 2 * sizeof(float) };
-            vertexDescription.MapCoordinates[0] = vertexDescription.MapCoordinates[0] with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<NavMapVertex>() };
+            vertexDescription.MapCoordinates[0] = vertexDescription.MapCoordinates[0] with { Stride = Unsafe.SizeOf<NavMapVertex>() };
             vertexDescription.Format = format;
             vertexDescription.VertexCount = vertexCount;
-            vertexStart = 0;
-            if (VertexBufferPipeline.CopyVertices(buffer, ref vertexStart, vertexDescription, 0, (uint)vertexCount) != global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                return false;
-            }
-            if (VertexBufferPipeline.SelectVertexBuffer(buffer) != global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                return false;
-            }
+            byte[] packed = new byte[vertexCount * VertexFormatExtensions.Size(format)];
+            vertexDescription.CopyTo(packed, format, 0, vertexCount);
+            buffer = RenderHost.Pipeline.CreateVertexBuffer<byte>(format, packed);
         }
-        start = 0;
-        if (IndexBufferPipeline.CopyIndices(global::Liberty.Graphics.RenderPipeline.SpecialId, ref start, indices, (uint)indexCount) != global::Liberty.Graphics.GraphicsResult.Ok)
-        {
-            return false;
-        }
-        return IndexBufferPipeline.SelectIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId, vertexStart) == global::Liberty.Graphics.GraphicsResult.Ok;
+        return buffer != PipelineVertexBuffer.None;
     }
 
     internal static bool FindDockingObject(Universe.StarSystem system, BaseId @base, ref Vector position)
@@ -5763,8 +5610,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
 
     internal static Vector GetBasePosition(BaseId @base, SystemId systemId)
     {
-        Universe.StarSystem? system = Universe.GetSystem(systemId);
-        if (system != null)
+        if (Universe.GetSystem(systemId) is { } system)
         {
             Vector position = default;
             if (FindDockingObject(system, @base, ref position))
@@ -5780,18 +5626,13 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    internal static bool IsNearOrigin(in Vector position)
-    {
-        return global::System.MathF.Abs(position.X) < 128.0f && global::System.MathF.Abs(position.Y) < 128.0f &&
-            global::System.MathF.Abs(position.Z) < 128.0f;
-    }
+    internal static bool IsNearOrigin(in Vector position) =>
+        MathF.Abs(position.X) < 128.0f && MathF.Abs(position.Y) < 128.0f &&
+            MathF.Abs(position.Z) < 128.0f;
 
     internal static readonly Vector s_paneOffset = new(0.005f, 0.048f, 0.0f);
 
-    internal static void RequestGroupPositions()
-    {
-        ClientMain.Server.RequestGroupPositions(Player.ClientId);
-    }
+    internal static void RequestGroupPositions() => ClientMain.Server.RequestGroupPositions(Player.ClientId);
 
     internal static float MarkerReach(float reach, bool panning, float zoom, float mapReach, float moveStartReach, float moveReachChange, float moveProgress)
     {
@@ -5804,10 +5645,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         return (endReach - from) * moveProgress + from;
     }
 
-    internal static bool IsPlayerSystem(NavMapObject @object)
-    {
-        return Player.GetSystem() == @object.RequiredSystem.GetId();
-    }
+    internal static bool IsPlayerSystem(NavMapObject @object) => Player.System == @object.RequiredSystem.GetId();
 
     internal static bool OnWaypointRoute(NavMapObject @object)
     {
@@ -5815,10 +5653,10 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         {
             return true;
         }
-        int count = Player.GetWaypointCount();
+        int count = Player.WaypointCount;
         for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
         {
-            if (Player.RequireWaypoint(waypointIndex).SystemId == @object.RequiredSystem.GetId())
+            if (Player.GetRouteWaypoint(waypointIndex).SystemId == @object.RequiredSystem.GetId())
             {
                 return true;
             }
@@ -5833,13 +5671,11 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         OpenGl.Disable(GlCapability.CullFace);
         OpenGl.Disable(GlCapability.Texture2D);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+        OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
     }
 
-    internal static void SetOverlayTransform(in Matrix3 orientation, float depth)
-    {
+    internal static void SetOverlayTransform(in Matrix3 orientation, float depth) =>
         OpenGl.WorldTransform(null, new Liberty.Engine.Mathematics.Transform(orientation, new Vector(0.0f, 0.0f, depth)));
-    }
 
     internal static Liberty.Engine.Mathematics.Transform GetZoneTransform(Universe.Zone zone, float scale)
     {
@@ -5850,19 +5686,17 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         return zoneTransform;
     }
 
-    internal static Vector CirclePoint(in Liberty.Engine.Mathematics.Transform circleTransform, float radius, float angle)
-    {
-        return circleTransform * new Vector(global::System.MathF.Sin(angle) * radius, 0.0f, global::System.MathF.Cos(angle) * radius);
-    }
+    internal static Vector CirclePoint(in Liberty.Engine.Mathematics.Transform circleTransform, float radius, float angle) =>
+        circleTransform * new Vector(MathF.Sin(angle) * radius, 0.0f, MathF.Cos(angle) * radius);
 
     internal static Vector EdgePoint(Universe.Zone zone, in Liberty.Engine.Mathematics.Transform zoneTransform, float scale, float angle)
     {
-        Vector direction = new(global::System.MathF.Sin(angle), 0.0f, global::System.MathF.Cos(angle));
+        Vector direction = new(MathF.Sin(angle), 0.0f, MathF.Cos(angle));
         direction *= zone.GetEdgeDistance(direction) * scale;
         return direction + zoneTransform.Translation;
     }
 
-    internal static void BoxCorners(in Liberty.Engine.Mathematics.Transform zoneTransform, Vector size, global::System.Span<Vector> points)
+    internal static void BoxCorners(in Liberty.Engine.Mathematics.Transform zoneTransform, Vector size, Span<Vector> points)
     {
         size *= 0.5f;
         points[0] = zoneTransform * size;
@@ -5871,7 +5705,7 @@ public class NeuroNetNavMap : WindowControl, Event.IHandler, IButtonMover
         points[3] = zoneTransform * new Vector(size.X, size.Y, -size.Z);
     }
 
-    internal static void CylinderCorners(in Liberty.Engine.Mathematics.Transform zoneTransform, in Vector size, global::System.Span<Vector> points)
+    internal static void CylinderCorners(in Liberty.Engine.Mathematics.Transform zoneTransform, in Vector size, Span<Vector> points)
     {
         points[0] = zoneTransform * new Vector(size.X, size.Y, 0.0f);
         points[1] = zoneTransform * new Vector(-size.X, size.Y, 0.0f);

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
@@ -64,7 +65,7 @@ public static class VignetteTables
         List<NpcShipArchetype> archetypes = new();
         Factions.FindNpcShipArchetypes(faction, classes, archetypes);
 
-        global::System.Span<bool> ranks = stackalloc bool[MaxRank + 1];
+        Span<bool> ranks = stackalloc bool[MaxRank + 1];
         foreach (NpcShipArchetype? archetype in archetypes)
         {
             if (archetype.Level > 0 && archetype.Level <= MaxRank)
@@ -73,7 +74,7 @@ public static class VignetteTables
             }
         }
 
-        global::System.Span<int> sizes = stackalloc int[MaxRank + 1];
+        Span<int> sizes = stackalloc int[MaxRank + 1];
         for (int rank = 1; rank <= MaxRank; rank++)
         {
             sizes[rank] = -1;
@@ -178,7 +179,7 @@ public static class VignetteTables
     public static uint GetVignetteZone(SystemInfo system, in Vector position)
     {
         const int MaxZones = 20;
-        global::System.Span<uint> zones = stackalloc uint[MaxZones];
+        Span<uint> zones = stackalloc uint[MaxZones];
         uint count = 0;
         StarSystems.InZones(system.GetId(), position, 1.0f, zones, MaxZones, ref count);
 
@@ -204,16 +205,16 @@ public static class VignetteTables
             GameApi.GetNavMapScale(system.GetId(), ref scale);
 
             float halfWidth = 133333.0f / scale;
-            zone = (uint)(DoubleToInt(global::System.Math.Floor((position.X + halfWidth) / (halfWidth * 0.25f))) * 8 +
-                DoubleToInt(global::System.Math.Floor((position.Z + halfWidth) / (halfWidth * 0.25f))) + 1);
+            zone = (uint)(DoubleToInt(Math.Floor((position.X + halfWidth) / (halfWidth * 0.25f))) * 8 +
+                DoubleToInt(Math.Floor((position.Z + halfWidth) / (halfWidth * 0.25f))) + 1);
         }
 
         return zone;
     }
 
-    internal static global::System.ReadOnlySpan<float> SinglePlayerSizeWeights => [0.0f, 0.0f, 3.0f, 9.0f, 6.0f, 2.0f, 1.0f, 1.0f, 1.0f];
+    internal static ReadOnlySpan<float> SinglePlayerSizeWeights => [0.0f, 0.0f, 3.0f, 9.0f, 6.0f, 2.0f, 1.0f, 1.0f, 1.0f];
 
-    internal static global::System.ReadOnlySpan<float> MultiplayerSizeWeights => [0.0f, 0.0f, 2.0f, 3.0f, 9.0f, 6.0f, 4.0f, 2.0f, 1.0f];
+    internal static ReadOnlySpan<float> MultiplayerSizeWeights => [0.0f, 0.0f, 2.0f, 3.0f, 9.0f, 6.0f, 4.0f, 2.0f, 1.0f];
 
     internal const int MaxRank = 25;
 }

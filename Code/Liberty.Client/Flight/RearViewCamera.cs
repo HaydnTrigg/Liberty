@@ -1,5 +1,6 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
@@ -7,23 +8,20 @@ public class RearViewCamera : HudCamera
 {
     public Vector Offset;
 
-    public RearViewCamera()
-    {
-        Offset = new Vector(0.0f, 5.0f, 20.0f);
-    }
+    public RearViewCamera() => Offset = new Vector(0.0f, 5.0f, 20.0f);
 
     public void Load(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
         {
-            GameLog.Warning($"rearview camera file not found '{file}'");
+            Log.Warning($"rearview camera file not found '{file}'");
         }
         while (ini.ReadHeader())
         {
             if (ini.IsHeader("RearView"))
             {
-                GameLog.Warning($"[RearView] is obsolete in file {file}");
+                Log.Warning($"[RearView] is obsolete in file {file}");
             }
             else if (ini.IsHeader("RearViewCamera"))
             {
@@ -41,21 +39,7 @@ public class RearViewCamera : HudCamera
         }
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
-    {
-        return base.Activate(pane);
-    }
-
-    public override void Deactivate()
-    {
-        ((Event.IHandler)this).RemoveAll();
-        base.Deactivate();
-    }
-
-    public override void FilterKeyCommand()
-    {
-        base.FilterKeyCommand();
-    }
+    public override bool Activate(ViewPane pane) => base.Activate(pane);
 
     public override void Update(float delta)
     {
@@ -69,18 +53,5 @@ public class RearViewCamera : HudCamera
             SetTransform(new Transform(orientation, place));
         }
         base.Update(delta);
-    }
-
-    public override void Render()
-    {
-        if (Target.Get() != null)
-        {
-            RenderOwn();
-            if (ClientConfig.IsOptionOn(ConfigOption.Hud))
-            {
-                OpenGl.Clear(color: false, depth: true);
-            }
-            base.Render();
-        }
     }
 }

@@ -20,8 +20,7 @@ public static class ObjectNames
     public static uint GetPilotName(SimpleObject? simple, WString name)
     {
         name.Assign("");
-        Ship? ship = Ship.Cast(simple);
-        if (ship != null)
+        if (Ship.Cast(simple) is { } ship)
         {
             name.Assign(ship.GetPilotName());
         }

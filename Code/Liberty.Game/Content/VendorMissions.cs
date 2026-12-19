@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Players;
@@ -14,7 +15,7 @@ public static class VendorMissions
         bool created = MissionBoard.CreateMissionCreator(info);
 
         MissionParameters parameters = default;
-        parameters.Client = player.GetClient();
+        parameters.Client = player.Client;
         parameters.Base = @base;
         parameters.Faction = faction;
 
@@ -49,14 +50,14 @@ public static class VendorMissions
         GetFactions(@base, player, factions);
         if (factions.Count == 0)
         {
-            Gameflow.ReportWhyMissionVendorEmpty(player.GetClient(), MissionVendorEmptyReason.NoFaction);
+            Gameflow.ReportWhyMissionVendorEmpty(player.Client, MissionVendorEmptyReason.NoFaction);
             return;
         }
 
         List<MissionCreateInfo> missions = new();
         int count = (int)GameRandom.Range(@base.Offers.MinOffers, @base.Offers.MaxOffers);
         MissionVendorEmptyReason reason = PickMissions(missions, player, @base, factions, count);
-        Gameflow.ReportWhyMissionVendorEmpty(player.GetClient(), reason);
+        Gameflow.ReportWhyMissionVendorEmpty(player.Client, reason);
 
         foreach (MissionCreateInfo mission in missions)
         {
@@ -87,7 +88,7 @@ public static class VendorMissions
         }
         if (faction == null)
         {
-            GameLog.Warning("VendorMissions: the base offers no missions");
+            Log.Warning("VendorMissions: the base offers no missions");
             return;
         }
         NpcMission mission = faction.Missions[0].value;
@@ -101,9 +102,9 @@ public static class VendorMissions
             {
                 break;
             }
-            float high = attempt < ForcedMissionTries / 4 ? mission.MaxDifficulty : global::System.Math.Max(mission.MaxDifficulty, 1.0f);
+            float high = attempt < ForcedMissionTries / 4 ? mission.MaxDifficulty : Math.Max(mission.MaxDifficulty, 1.0f);
             MissionParameters parameters = default;
-            parameters.Client = player.GetClient();
+            parameters.Client = player.Client;
             parameters.Base = @base.Base;
             parameters.Faction = faction.Faction;
             parameters.Difficulty = mission.MinDifficulty + (high - mission.MinDifficulty) * GameRandom.NextSingle();
@@ -156,7 +157,7 @@ public static class VendorMissions
     }
 
     private static BaseFaction GetFaction(BaseInfo @base, ReputationGroupId faction) =>
-        @base.FindFaction(faction) ?? throw new System.InvalidOperationException("The base has no such faction.");
+        @base.FindFaction(faction) ?? throw new InvalidOperationException("The base has no such faction.");
 
     private static MissionVendorEmptyReason PickMissions(List<MissionCreateInfo> missions, ContentPlayer player, BaseInfo @base, WeightedVector<ReputationGroupId> factions, int count)
     {
@@ -187,7 +188,7 @@ public static class VendorMissions
                 }
 
                 MissionParameters parameters = default;
-                parameters.Client = player.GetClient();
+                parameters.Client = player.Client;
                 parameters.Base = @base.Base;
                 parameters.Faction = faction;
                 parameters.Difficulty = MissionDifficulty.ForPlayer(player, mission.MinDifficulty, mission.MaxDifficulty);

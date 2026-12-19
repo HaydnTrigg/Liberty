@@ -67,8 +67,8 @@ public interface IRemotePhysicsSimulation
         self.OrientationY.AddSample(matrix.GetJ(), time);
         self.SampleCount++;
         self.BlendStartVelocity = self.PredictedVelocity;
-        self.BlendEndVelocity = self.Position.ProjectVelocity(self.Position.GetConvergeTime());
-        self.ConvergeTime = self.Position.GetConvergeTime();
+        self.BlendEndVelocity = self.Position.ProjectVelocity(self.Position.ConvergeTime);
+        self.ConvergeTime = self.Position.ConvergeTime;
         self.SimulationTime = 0.0;
     }
 

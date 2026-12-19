@@ -1,11 +1,13 @@
+using Liberty.Files;
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Common;
 
 public static class GameConstants
 {
     public static void Read(string? fileName)
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, fileName, global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path(fileName);
 
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(path))
@@ -77,7 +79,7 @@ public static class GameConstants
 
     internal sealed class IntConstant(string name, GameConstants.ConstantVariable<int> variable) : GameConstants.Constant(name)
     {
-        public override void Read(IniFileReader ini) => variable() = global::Liberty.Files.Ini.Numbers.TruncateToInt(ini.GetValueNumber(0));
+        public override void Read(IniFileReader ini) => variable() = Numbers.TruncateToInt(ini.GetValueNumber(0));
         public override void Census(CensusWriter census) => census.Integer(Name, variable());
     }
 
@@ -220,7 +222,7 @@ public static class GameConstants
                     continue;
                 }
 
-                GameLog.Warning($"Unknown Constant definition: {ini.GetLine()}");
+                Log.Warning($"Unknown Constant definition: {ini.GetLine()}");
                 continue;
             }
 

@@ -10,15 +10,15 @@ namespace Liberty.Client.Flight;
 
 public class HudContactList : WindowControl, IHudItem, Event.IHandler
 {
-    public ButtonIcon?[] Icons = new ButtonIcon?[ContactKindCount];
+    public readonly ButtonIcon?[] Icons = new ButtonIcon?[ContactKindCount];
 
     public ButtonIcon? ChatIcon;
 
-    public ButtonControl[] IconButtons = new ButtonControl[RowCount];
+    public readonly ButtonControl[] IconButtons = new ButtonControl[RowCount];
 
-    public TextControl[] RangeTexts = new TextControl[RowCount];
+    public readonly TextControl[] RangeTexts = new TextControl[RowCount];
 
-    public TextControl[] NameTexts = new TextControl[RowCount];
+    public readonly TextControl[] NameTexts = new TextControl[RowCount];
 
     public UIScroll Scroll;
 
@@ -50,28 +50,27 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
 
     public IFont? PlayerNameFont;
 
-    public TextBlock?[] ObjectNameBlocks = new TextBlock?[RowCount];
+    public readonly TextBlock?[] ObjectNameBlocks = new TextBlock?[RowCount];
 
     public float SecondsSinceNameRefresh;
 
     public HudItemState ItemState { get; } = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         foreach (ContactEntry entry in Entries)
         {
             entry.Delete();
         }
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
         ItemState.Delete();
     }
 
     public static void ShowWaypoint(int index)
     {
-        if (index < Player.GetWaypointCount())
+        if (Player.GetWaypoint(index) is { } waypoint)
         {
-            PlayerWaypoint waypoint = Player.RequireWaypoint(index);
             if (waypoint.ObjectId != ObjectId.None)
             {
                 Hud.TargetObject(waypoint.ObjectId, SubObjectIds.None);
@@ -86,8 +85,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         if (index < Player.GetObjectiveCount())
         {
             MissionObjective objective = Player.RequireObjective(index);
-            ClientGameObject? @object = objective.GetObject();
-            if (@object != null)
+            if (objective.GetObject() is { } @object)
             {
                 Hud.TargetObject(@object.GetId(), SubObjectIds.None);
                 return;
@@ -101,9 +99,8 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
 
     public static bool IsWaypointOrObjective(ObjectId id)
     {
-        if (Player.GetWaypointCount() > 0)
+        if (Player.GetWaypoint(0) is { } waypoint)
         {
-            PlayerWaypoint waypoint = Player.RequireWaypoint(0);
             if (HudWaypoint.Required.IsAt(waypoint.Position))
                 return true;
             if (waypoint.ObjectId != ObjectId.None && waypoint.ObjectId == id)
@@ -123,9 +120,9 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         return false;
     }
 
-    public static bool ObjectivesChanged = false;
+    public static bool ObjectivesChanged;
 
-    public static float DefaultScannerRange = 2500.0f;
+    public static readonly float DefaultScannerRange = 2500.0f;
 
     internal const StringId IdsFormation = (StringId)1549;
     internal const StringId IdsImportant = (StringId)1571;
@@ -137,7 +134,6 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
     internal const StringId IdsPlayerWaypoint = (StringId)1092;
     internal const StringId IdsMissionWaypoint = (StringId)1091;
     internal const int ContactKindCount = 16;
-
 
     internal const float NearRange = 14000.0f;
 
@@ -170,9 +166,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
 
     internal static void AppendResource(ref string name, StringId stringId)
     {
-        string text = "";
-        if (ResourceStrings.Load(stringId, ref text, 128) == 0)
-            text = "";
+        string text = ResourceStrings.Load(stringId, 128);
         name += text;
     }
 
@@ -225,8 +219,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         RebuildPending = false;
         ShownTargetMode = TargetWindowMode.None;
         Scanner = null;
-        ClientGameObject? player = Space.GetPlayer();
-        if (player != null)
+        if (Space.GetPlayer() is { } player)
             Scanner = (ScannerEquip?)((Ship)player.RequiredCommonObject).EquipManager.FindFirst(EquipType.Scanner);
         SmallFont = Font.FindFont("HudSmall");
         PlayerNameFont = Font.FindFont("PlayerName");
@@ -350,7 +343,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                         sender == NameTexts[row])
                     {
                         ChooseEntry(FirstRow + row);
-                        HudTarget.Required.SetMode(TargetWindowMode.Target);
+                        HudTarget.Required.Mode = TargetWindowMode.Target;
                         InterfaceSound.PlayOrRestart(InterfaceSoundId.SelectItem);
                         return true;
                     }
@@ -380,8 +373,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         int count = Entries.Count;
         if (count <= 0 || index >= count)
             return;
-        ContactEntry? chosen = GetEntry(index);
-        if (chosen == null)
+        if (GetEntry(index) is not { } chosen)
             return;
         if (chosen.Kind == ContactKind.Waypoint)
             ShowWaypoint(chosen.WaypointOrObjectiveIndex);
@@ -470,7 +462,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         {
             Vector center = default;
             float radius = @object.RequiredCommonObject.GetPhysicalRadius(ref center);
-            if (global::System.MathF.Abs((center - position).Magnitude() - radius) > maxRange)
+            if (MathF.Abs((center - position).Magnitude() - radius) > maxRange)
                 return;
         }
 
@@ -542,11 +534,9 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
             old.Delete();
         }
         Entries.Clear();
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
             return;
-        Ship? ship = Ship.Cast(player);
-        if (ship == null)
+        if (Ship.Cast(player) is not { } ship)
             return;
         Vector position = player.GetPosition();
         ContactEntry.s_listPosition = position;
@@ -556,16 +546,13 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         ObjectId objectiveId = ObjectId.None;
         if (Filter == ContactFilter.Important || Filter == ContactFilter.All)
         {
-            SpaceObject? target = ship.GetTarget();
-            if (target != null)
+            if (ship.GetTarget() is { } target)
                 ContactEntry.s_listTargetId = ((SimpleObject)target.RequiredCommonObject).GetId();
             if (Player.GetObjectiveCount() > 0)
             {
-                MissionObjective? objective = Player.GetObjective(0);
-                if (objective != null)
+                if (Player.GetObjective(0) is { } objective)
                 {
-                    ClientGameObject? @object = objective.GetObject();
-                    if (@object != null)
+                    if (objective.GetObject() is { } @object)
                         objectiveId = @object.GetId();
                 }
             }
@@ -590,18 +577,15 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                 SpaceObject? leader = ship.FormationLeader.Get();
                 if (leader != null && Ship.Cast(leader.GetCommonObject()) is { } leaderShip)
                 {
-                    AddShip(leaderShip, ObjectDatabase.FindById(leader.GetId(), ObjectKind.Ship));
+                    AddShip(leaderShip, ObjectDatabase.Find(leader, ObjectKind.Ship));
                     int count = leaderShip.FormationFollowers.Count;
                     for (int followerIndex = 0; followerIndex < count; followerIndex++)
                     {
-                        SpaceObject? follower = leaderShip.FormationFollowers[followerIndex].Get();
-                        if (follower == null)
+                        if (leaderShip.FormationFollowers[followerIndex].Get() is not { } follower)
                             continue;
-                        ClientGameObject? @object = ObjectDatabase.FindById(follower.GetId(), ObjectKind.Ship);
-                        if (@object == null)
+                        if (ObjectDatabase.Find(follower, ObjectKind.Ship) is not { } @object)
                             continue;
-                        Ship? followerShip = Ship.Cast(@object);
-                        if (followerShip != null)
+                        if (Ship.Cast(@object) is { } followerShip)
                             AddShip(followerShip, @object);
                     }
                 }
@@ -617,11 +601,9 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                         ObjectId id = Player.GetFormationShip(formationIndex);
                         if (id == ObjectId.None)
                             continue;
-                        ClientGameObject? @object = ObjectDatabase.FindById(id, ObjectKind.Ship);
-                        if (@object == null)
+                        if (ObjectDatabase.FindById(id, ObjectKind.Ship) is not { } @object)
                             continue;
-                        Ship? member = Ship.Cast(@object);
-                        if (member != null)
+                        if (Ship.Cast(@object) is { } member)
                             AddShip(member, @object);
                     }
                 }
@@ -682,7 +664,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                     {
                         Vector center = default;
                         float radius = @object.RequiredCommonObject.GetPhysicalRadius(ref center);
-                        if (global::System.MathF.Abs((center - position).Magnitude() - radius) > maxRange)
+                        if (MathF.Abs((center - position).Magnitude() - radius) > maxRange)
                             continue;
                     }
                     else if ((@object.GetPosition() - position).MagnitudeSquared() > NearRangeSquared)
@@ -697,7 +679,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                 for (ClientGameObject? @object = large.First(); @object != null; @object = large.Next())
                 {
                     EquippedObject equippedObject = (EquippedObject)@object.RequiredCommonObject;
-                    if (equippedObject.GetCloakPercentage() >= 1.0f)
+                    if (equippedObject.CloakPercentage >= 1.0f)
                         continue;
                     Solar? solar = Solar.Cast(@object);
                     if (solar != null && !solar.GetParentNickname().IsEmpty())
@@ -717,10 +699,9 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                         if (ObjectDatabase.IsLarge(@object) || @object.GetId() == objectiveId)
                             continue;
                         EquippedObject? equippedObject = EquippedObject.Cast(@object);
-                        if (equippedObject != null && equippedObject.GetCloakPercentage() >= 1.0f)
+                        if (equippedObject != null && equippedObject.CloakPercentage >= 1.0f)
                             continue;
-                        SimpleObject? simple = SimpleObject.Cast(@object);
-                        if (simple == null)
+                        if (SimpleObject.Cast(@object) is not { } simple)
                             continue;
                         Solar? solar = Solar.Cast(@object);
                         if (solar != null && !solar.GetParentNickname().IsEmpty())
@@ -732,11 +713,11 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
 
             if (Filter == ContactFilter.Important || Filter == ContactFilter.All)
             {
-                int count = Player.GetWaypointCount();
+                int count = Player.WaypointCount;
                 for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
                 {
                     PlayerWaypoint? waypoint = Player.GetWaypoint(waypointIndex);
-                    if (waypoint != null && waypoint.SystemId == Player.GetSystem())
+                    if (waypoint != null && waypoint.SystemId == Player.System)
                     {
                         Entries.Add(new ContactEntry(ContactKind.Waypoint, null, 0.0f, ObjectId.None, waypointIndex));
                         break;
@@ -745,7 +726,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                 int objectives = Player.GetObjectiveCount();
                 if (objectives > 1)
                     objectives = 1;
-                Universe.StarSystem system = Universe.RequireSystem(Player.GetSystem());
+                Universe.StarSystem system = Universe.RequireSystem(Player.System);
                 for (int objectiveIndex = 0; objectiveIndex < objectives; objectiveIndex++)
                 {
                     MissionObjective objective = Player.RequireObjective(objectiveIndex);
@@ -761,8 +742,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         bool watchedObjectGone = false;
         foreach (WatchedObject watchedObject in NeuroNet.WatchedObjects)
         {
-            ClientSimple? watched = watchedObject.Get();
-            if (watched == null)
+            if (watchedObject.Get() is not { } watched)
             {
                 watchedObjectGone = true;
                 continue;
@@ -818,8 +798,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                 ContactKind kind = GetKind(simple);
                 if (kind != ContactKind.None && simple != null)
                 {
-                    ClientGameObject? @object = ObjectDatabase.FindById(simple.GetId(), ObjectKind.Any);
-                    if (@object != null)
+                    if (ObjectDatabase.Find(simple, ObjectKind.Any) is { } @object)
                         Entries.Add(new ContactEntry(kind, @object, 0.0f, ObjectId.None, 0));
                 }
             }
@@ -865,11 +844,10 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
     {
         for (int row = 0; row < RowCount; row++)
         {
-            TextBlock? block = ObjectNameBlocks[row];
-            if (block != null)
+            if (ObjectNameBlocks[row] is { } block)
             {
                 TextControl text = NameTexts[row];
-                ObjectNameBlocks[row] = text.GetBlock();
+                ObjectNameBlocks[row] = text.Block;
                 text.SetBlock(block);
             }
         }
@@ -877,7 +855,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
 
     public override void Draw()
     {
-        if (!ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.Hud) || !Mouse.IsEnabled() ||
+        if (!ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.Hud) || !Mouse.IsEnabled ||
             Space.GetPlayer() == null || Letterbox.IsOn())
             return;
         if (ObjectivesChanged)
@@ -886,7 +864,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
             ObjectivesChanged = false;
         }
         SecondsSinceNameRefresh += (float)FrameTiming.GetDelta();
-        global::System.Array.Clear(ObjectNameBlocks);
+        Array.Clear(ObjectNameBlocks);
         ImportantButton.SetSelected(Filter == ContactFilter.Important);
         ShipsButton.SetSelected(Filter == ContactFilter.Ships);
         SolarButton.SetSelected(Filter == ContactFilter.Solars);
@@ -909,11 +887,9 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         ClientGameObject? player = Space.GetPlayer();
         if (player != null)
         {
-            Ship? ship = Ship.Cast(player);
-            if (ship != null)
+            if (Ship.Cast(player) is { } ship)
             {
-                SpaceObject? @object = ship.GetTarget();
-                if (@object != null)
+                if (ship.GetTarget() is { } @object)
                     targetId = @object.GetId();
             }
         }
@@ -941,7 +917,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                     continue;
                 }
                 if (@object != null && @object.TextValid())
-                    ObjectNameBlocks[row] = @object.GetText();
+                    ObjectNameBlocks[row] = @object.Text;
                 bool active = ContactEntry.Matches(entry, targetId, Filter != ContactFilter.All);
                 SetRowIcon(row, entry, @object);
                 Rgba color = InterfaceColors.LightBlue;
@@ -1014,26 +990,23 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
             {
                 if (entry.Kind == ContactKind.Waypoint)
                 {
-                    if (entry.WaypointOrObjectiveIndex < Player.GetWaypointCount())
+                    if (Player.GetWaypoint(entry.WaypointOrObjectiveIndex) is { } waypoint)
                     {
-                        PlayerWaypoint waypoint = Player.RequireWaypoint(entry.WaypointOrObjectiveIndex);
-                        string format = "";
-                        ResourceStrings.Load(IdsPlayerWaypoint, ref format, 64);
+                        string format = ResourceStrings.Load(IdsPlayerWaypoint, 64);
                         name = Liberty.Game.ResourceFormat.FormatWide(format, waypoint.Number);
                     }
                     else
-                        ResourceStrings.Load(ResourceStrings.IdsWaypoint, ref name, 255);
+                        name = ResourceStrings.Load(ResourceStrings.IdsWaypoint, 255);
                 }
                 else
-                    ResourceStrings.Load(IdsMissionWaypoint, ref name, 255);
+                    name = ResourceStrings.Load(IdsMissionWaypoint, 255);
                 nameFound = true;
             }
             else if (@object.TextValid() && !(refreshTradeLaneNames && entry.Kind == ContactKind.TradeLane))
-                ObjectNameBlocks[row] = @object.GetText();
+                ObjectNameBlocks[row] = @object.Text;
             else
             {
-                Ship? ship = Ship.Cast(@object);
-                if (ship != null)
+                if (Ship.Cast(@object) is { } ship)
                 {
                     SimpleObject? simple = SimpleObject.Cast(@object);
                     if (ship.Player || entry.Watched)
@@ -1094,7 +1067,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                     if (nameFound)
                     {
                         @object.SetTextValid(true);
-                        TextBlock block = @object.GetText();
+                        TextBlock block = @object.Text;
                         block.SetFont(ship.Player ? PlayerNameFont : SmallFont);
                         SetName(block, ref name);
                         ObjectNameBlocks[row] = block;
@@ -1107,8 +1080,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                         ++entryIndex;
                         continue;
                     }
-                    SimpleObject? simple = SimpleObject.Cast(@object);
-                    if (simple != null)
+                    if (SimpleObject.Cast(@object) is { } simple)
                     {
                         if (entry.Kind == ContactKind.Nomad && simple.Type.IsShip)
                         {
@@ -1126,7 +1098,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
                             else
                                 AppendResource(ref name, ObjectNames.GetNameResourceId(simple));
                             @object.SetTextValid(true);
-                            TextBlock block = @object.GetText();
+                            TextBlock block = @object.Text;
                             block.SetFont(SmallFont);
                             SetName(block, ref name);
                             ObjectNameBlocks[row] = block;
@@ -1183,7 +1155,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
     public override void UpdateDisabled()
     {
         TargetWindowMode mode = HudTarget.Required.GetMode(false);
-        if ((mode == TargetWindowMode.ContactList || mode == TargetWindowMode.Formation) && Mouse.IsEnabled() &&
+        if ((mode == TargetWindowMode.ContactList || mode == TargetWindowMode.Formation) && Mouse.IsEnabled &&
             Space.GetPlayer() != null && !Letterbox.IsOn())
             SetHidden(false);
         base.UpdateDisabled();
@@ -1203,8 +1175,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         if (count == 0)
             return false;
 
-        SpaceObject? target = ship.GetTarget();
-        if (target != null)
+        if (ship.GetTarget() is { } target)
         {
             ObjectId id = target.GetId();
             int index = 0;
@@ -1241,8 +1212,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
         if (@object == null)
             return ContactKind.None;
         ObjectType type = @object.Type;
-        Ship? ship = Ship.Cast(@object);
-        if (ship != null)
+        if (Ship.Cast(@object) is { } ship)
         {
             if (ship.Player)
             {

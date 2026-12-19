@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Content;
@@ -35,7 +36,7 @@ public static class SpaceGeometry
 
     public static void GetRandomPlacement(in Transform origin, float angle, float distance, ref Transform placement)
     {
-        Vector offset = new((float)(global::System.Math.Cos(angle) * distance), 0.0f, (float)(-(global::System.Math.Sin(angle) * distance)));
+        Vector offset = new((float)(Math.Cos(angle) * distance), 0.0f, (float)(-(Math.Sin(angle) * distance)));
         placement.Translation = origin.RotateTranslate(offset);
 
         Vector forward = placement.Translation - origin.Translation;

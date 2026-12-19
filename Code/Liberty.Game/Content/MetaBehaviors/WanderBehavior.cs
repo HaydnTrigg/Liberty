@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.Directives;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Server.Space;
@@ -132,7 +133,7 @@ public class WanderBehavior : RouteBehavior
         }
 
         RequiredOwner.CancelDirectives();
-        RequiredOwner.AddDirective(Directive ?? throw new System.InvalidOperationException("The behavior has given no directive."));
+        RequiredOwner.AddDirective(Directive ?? throw new InvalidOperationException("The behavior has given no directive."));
         RequiredOwner.RestartDirectives();
     }
 

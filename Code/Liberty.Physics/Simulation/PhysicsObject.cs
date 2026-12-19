@@ -4,20 +4,16 @@ namespace Liberty.Physics.Simulation;
 
 internal class PhysicsObject
 {
-	internal ObjectType _objectType;
+	public ObjectType Type;
 
 	internal PhysicsObject? _nextInCluster;
 	internal PhysicsObject? _previousInCluster;
 	internal Cluster? _fatherCluster;
 
-	protected void SetType(ObjectType objectType) { _objectType = objectType; }
-
 	public PhysicsEnvironment Environment;
-	public ObjectType GetObjectType() { return _objectType; }
-	public PhysicsEnvironment GetEnvironment() { return Environment; }
-	public Polygon ToPolygon() { return (Polygon)this; }
-	public RealObject ToReal() { return (RealObject)this; }
-	public Ball ToBall() { return (Ball)this; }
+	public Polygon ToPolygon() => (Polygon)this;
+	public RealObject ToReal() => (RealObject)this;
+	public Ball ToBall() => (Ball)this;
 
 	protected PhysicsObject(Cluster parentCluster)
 	{
@@ -25,22 +21,17 @@ internal class PhysicsObject
 		parentCluster.AddObject(this);
 	}
 
-	protected PhysicsObject(PhysicsEnvironment environment)
-	{
-		this.Initialize(environment);
-	}
+	protected PhysicsObject(PhysicsEnvironment environment) => this.Initialize(environment);
 
 	[MemberNotNull(nameof(Environment))]
 	private void Initialize(PhysicsEnvironment environment)
 	{
 		_nextInCluster = _previousInCluster = null; _fatherCluster = null;
 		Environment = environment;
-		this.SetType(ObjectType.None);
+		Type = ObjectType.None;
 	}
 
-	public void Delete() => Destruct();
-
-	protected virtual void Destruct()
+	public virtual void Delete()
 	{
 		if (_fatherCluster != null)
 		{

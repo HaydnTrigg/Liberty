@@ -2,7 +2,7 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Physics.World;
 
-public struct PhysicsBodyState
+internal struct PhysicsBodyState
 {
 	public Vector Position;
 	public Vector Speed;

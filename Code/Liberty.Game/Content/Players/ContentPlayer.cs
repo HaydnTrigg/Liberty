@@ -16,11 +16,6 @@ namespace Liberty.Game.Content.Players;
 
 public class ContentPlayer : ReputationInstance, IReferenceCounted
 {
-    public ClientId GetClient()
-    {
-        return Client;
-    }
-
     public bool HasShip()
     {
         return Ship != null;
@@ -87,18 +82,10 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
     public ContentPlayer(ClientId client)
     {
         this.Client = client;
-        Ship = null;
-        RoomId = RoomId.None;
-        System = null;
-        Base = null;
         CanDock = true;
         CanUseTradeLanes = true;
         ClampAttitudesTimer = ContentTime.NotSet;
-        Mission = 0;
-        StoryState = StoryState.Base0Rank;
         NextOffer = 1;
-        Maneuver = BehaviorType.Null;
-        ManeuverTarget = ObjectId.None;
 
         Player.GetReputation(client, ref Reputation);
     }
@@ -114,15 +101,14 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         NoTradeLaneAttacks = false;
     }
 
-    public void SetClampAttitudesTimer(float time)
-    {
-        ClampAttitudesTimer = time;
-    }
-
     public void SetShip(PlayerShip? ship)
     {
         this.Ship?.Delete();
         this.Ship = ship;
+        if (ship != null)
+        {
+            ship.Owner = this;
+        }
     }
 
     public ObjectId GetShipId()
@@ -176,16 +162,6 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         {
             Stats.VisitBase(@base);
         }
-    }
-
-    public RoomId GetRoomId()
-    {
-        return RoomId;
-    }
-
-    public void SetRoomId(RoomId location)
-    {
-        this.RoomId = location;
     }
 
     public Vector GetPosition()
@@ -319,11 +295,6 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return GetGroupMembers(Client);
     }
 
-    public uint GetMission()
-    {
-        return Mission;
-    }
-
     public uint GetGroupMission()
     {
         if (Mission != 0)
@@ -400,24 +371,9 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         Player.SetMissionId(Client, Mission, owner != ClientId.None ? owner : Client, announceSave, saveStrid);
     }
 
-    public BehaviorType GetManeuver()
-    {
-        return Maneuver;
-    }
-
     public void SetManeuver(BehaviorType value)
     {
         Maneuver = value;
-    }
-
-    public ObjectId GetManeuverTarget()
-    {
-        return ManeuverTarget;
-    }
-
-    public void SetManeuverTarget(ObjectId value)
-    {
-        ManeuverTarget = value;
     }
 
     public int NextOfferId()
@@ -695,7 +651,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
     {
         foreach (KeyValuePair<ClientId, ContentPlayer> player in ContentModule.Current._players)
         {
-            if (player.Value.GetMission() == mission)
+            if (player.Value.Mission == mission)
             {
                 return player.Value;
             }
@@ -782,7 +738,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return Stats.ShipTypesKilled.Count;
     }
 
-    public void GetShipKills(global::System.Span<ShipTypeKills> kills)
+    public void GetShipKills(Span<ShipTypeKills> kills)
     {
         int index = 0;
         foreach ((ArchetypeId type, int count) in Stats.ShipTypesKilled)

@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -6,22 +7,17 @@ public class Key
 {
     public Key()
     {
-        Code = 0;
-        Modifiers = default;
     }
 
-    public Key(int key, KeyModifiers modifiers)
+    public Key(VirtualKey key, KeyModifiers modifiers)
     {
         this.Code = key;
         this.Modifiers = modifiers;
     }
 
-    public bool Equal(Key other)
-    {
-        return Code == other.Code && Modifiers == other.Modifiers;
-    }
+    public bool Equal(Key other) => Code == other.Code && Modifiers == other.Modifiers;
 
-    public int Code;
+    public VirtualKey Code;
 
     public KeyModifiers Modifiers;
 
@@ -33,24 +29,24 @@ public class Key
 
     public bool Read(IniFileReader reader)
     {
-        Code = 0;
+        Code = VirtualKey.None;
         Modifiers = default;
 
         string? value = reader.GetValueString(0);
         if (value.StartsWith('"'))
         {
-            Code = value.Length > 1 ? (sbyte)value[1] : 0;
+            Code = value.Length > 1 ? (VirtualKey)(sbyte)value[1] : VirtualKey.None;
         }
         else if (value.StartsWith('0'))
         {
-            Code = unchecked((int)LeadingNumber.Hexadecimal(value));
+            Code = (VirtualKey)unchecked((int)Numbers.ParseClampedHexadecimal(value, allowSign: false));
         }
         else
         {
-            int code = LeadingNumber.Integer(value);
-            if (code < KeyMap.KeyWheel || code >= 256)
+            VirtualKey code = (VirtualKey)Numbers.ParseClampedInt(value);
+            if (code < KeyMap.KeyWheel || (int)code >= 256)
             {
-                GameLog.Error($"invalid KeyMap key value ({value})");
+                Log.Error($"invalid KeyMap key value ({value})");
                 return false;
             }
             Code = code;

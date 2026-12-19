@@ -1,21 +1,16 @@
 using System;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
 public class PickResult
 {
-    public PickResult()
-    {
-        Object = null;
-        Instance = -1;
-        Distance = 0.0f;
-    }
-
     public GameObject? Object;
-    public int Instance;
+    public EngineInstance? Instance;
     public float Distance;
 
-    public static PickResult PickScreen(global::Liberty.Engine.Cameras.IRenderCamera? camera, float x, float y, GameObject? ignore, bool skipCloaked)
+    public static PickResult PickScreen(IRenderCamera? camera, float x, float y, GameObject? ignore, bool skipCloaked)
     {
         ArgumentNullException.ThrowIfNull(camera);
         Vector direction = default;
@@ -27,7 +22,7 @@ public class PickResult
     internal const float PickRange = 10000000.0f;
     internal const int MaxHits = 8;
 
-    internal static PickResult PickRay(global::Liberty.Engine.Cameras.IRenderCamera camera, in Vector end, GameObject? ignore, bool skipCloaked)
+    internal static PickResult PickRay(IRenderCamera camera, in Vector end, GameObject? ignore, bool skipCloaked)
     {
         PickResult result = new();
         PhysicsSystem.RayHit[] hits = Arrays.New<PhysicsSystem.RayHit>(MaxHits);
@@ -57,11 +52,7 @@ public class PickResult
                 }
             }
 
-            int instance = hit.RequiredObject.PartToInstance(hit.Part);
-            if (instance == -1)
-            {
-                instance = hit.RequiredObject.Index;
-            }
+            EngineInstance? instance = hit.RequiredObject.PartToInstance(hit.Part) ?? hit.RequiredObject.Instance;
             result.Object = root;
             result.Instance = instance;
             result.Distance = (hit.Position - camera.Position).Magnitude();

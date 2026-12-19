@@ -1,11 +1,13 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
 public class StarSpineSet
 {
-    public List<StarSpine> Spines = [];
+    public readonly List<StarSpine> Spines = [];
 
     public string ShapeName = "";
 
@@ -15,7 +17,7 @@ public class StarSpineSet
 
     public float MaxRadius = 1000.0f;
 
-    internal static float s_glowValueWeight = 0.8f;
+    internal static readonly float s_glowValueWeight = 0.8f;
 
     public SectionLoadResult Load(string file, string? nickname)
     {
@@ -59,8 +61,8 @@ public class StarSpineSet
             float step = 2.0f * MathConstants.Pi / count;
             for (int spineIndex = 0; spineIndex < count; spineIndex++)
             {
-                Spines[spineIndex].X = global::System.MathF.Cos(angle);
-                Spines[spineIndex].Y = global::System.MathF.Sin(angle);
+                Spines[spineIndex].X = MathF.Cos(angle);
+                Spines[spineIndex].Y = MathF.Sin(angle);
                 angle += step;
             }
         }
@@ -75,7 +77,7 @@ public class StarSpineSet
 
     public void Draw(StarEffects.Star star, float alpha)
     {
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.One);
+        OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.One);
         if (Shape == null)
         {
             Shape = StarEffects.Star.Shapes.FindShape(ShapeName);
@@ -112,10 +114,7 @@ public class StarSpineSet
             float x = spine.X;
             float y = spine.Y;
 
-            Vector Corner(float along, float across)
-            {
-                return new Vector(point.X + along * x + across * y, point.Y + across * x - along * y, 0.0f);
-            }
+            Vector Corner(float along, float across) => new Vector(point.X + along * x + across * y, point.Y + across * x - along * y, 0.0f);
 
             Vector baseLeft = Corner(0.0f, -width);
             Vector innerLeft = Corner(inner, -width);

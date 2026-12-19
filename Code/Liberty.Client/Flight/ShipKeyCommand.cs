@@ -4,17 +4,17 @@ namespace Liberty.Client.Flight;
 
 public class ShipKeyCommand
 {
-    public UserCommand Event = UserCommand.None;
+    public UserCommand Event;
 
-    public ushort Equipment = SubObjectIds.None;
+    public ushort Equipment;
 
-    public ObjectId Target = ObjectId.None;
+    public ObjectId Target;
 
-    public ActivateMode Mode = ActivateMode.Off;
+    public ActivateMode Mode;
 
-    public ushort SubTarget = SubObjectIds.None;
+    public ushort SubTarget;
 
-    public Vector Position = new(0.0f, 0.0f, 0.0f);
+    public Vector Position;
 
     public ShipKeyCommand Clone()
     {

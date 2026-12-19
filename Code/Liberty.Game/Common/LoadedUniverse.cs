@@ -80,18 +80,38 @@ internal class LoadedUniverse
         "St01", "St02", "St03", "St02b", "St02c", "St03b", "Tut", "Ew05", "FP7_system", "Ew06",
     ];
 
+    private static readonly IniFields<LoadedStarSystem> s_systemFields = new()
+    {
+        ["nickname"] = (system, ini) =>
+        {
+            string? name = ini.GetValueText();
+            system.Id = new IdString(name);
+            system.Nickname = new CacheString(name);
+        },
+        ["strid_name"] = (system, ini) => system.IdsName = (StringId)ini.GetValueInt(0),
+        ["ids_info"] = (system, ini) => system.IdsInfo = (StringId)ini.GetValueInt(0),
+        ["visit"] = (system, ini) => system.Visit = (VisitState)ini.GetValueInt(0),
+        ["NavMapScale"] = (system, ini) => system.NavMapScale = (float)ini.GetValueNumber(0),
+        ["pos"] = (system, ini) =>
+        {
+            system.Position.X = (float)ini.GetValueNumber(0);
+            system.Position.Y = (float)ini.GetValueNumber(1);
+            system.Position.Z = (float)(ini.IsValueEmpty(2) ? 0.0 : ini.GetValueNumber(2));
+        },
+        ["real_pos"] = (system, ini) =>
+        {
+            system.Position.X = (float)ini.GetValueNumber(0);
+            system.Position.Y = (float)ini.GetValueNumber(1);
+            system.Position.Z = (float)ini.GetValueNumber(2);
+        },
+    };
+
     public void ReadSystem(IniFileReader ini)
     {
         LoadedStarSystem system = new();
         while (ini.ReadValue())
         {
-            if (ini.IsValue("nickname"))
-            {
-                string? name = ini.GetValueText();
-                system.Id = new IdString(name);
-                system.Nickname = new CacheString(name);
-            }
-            else if (((ICommReferrable)system).ReadCommIniData(ini))
+            if (((ICommReferrable)system).ReadCommIniData(ini))
             {
             }
             else if (ini.IsValue("file"))
@@ -102,36 +122,9 @@ internal class LoadedUniverse
                 Universe.GetFilename(ref path, system.File.Value);
                 ReadSystemFile(system, path);
             }
-            else if (ini.IsValue("strid_name"))
+            else
             {
-                system.IdsName = (StringId)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("ids_info"))
-            {
-                system.IdsInfo = (StringId)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("visit"))
-            {
-                system.Visit = (VisitState)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("NavMapScale"))
-            {
-                system.NavMapScale = (float)ini.GetValueNumber(0);
-            }
-            else if (ini.IsValue("links"))
-            {
-            }
-            else if (ini.IsValue("pos"))
-            {
-                system.Position.X = (float)ini.GetValueNumber(0);
-                system.Position.Y = (float)ini.GetValueNumber(1);
-                system.Position.Z = (float)(ini.IsValueEmpty(2) ? 0.0 : ini.GetValueNumber(2));
-            }
-            else if (ini.IsValue("real_pos"))
-            {
-                system.Position.X = (float)ini.GetValueNumber(0);
-                system.Position.Y = (float)ini.GetValueNumber(1);
-                system.Position.Z = (float)ini.GetValueNumber(2);
+                s_systemFields.Read(ini, system);
             }
         }
 
@@ -139,17 +132,17 @@ internal class LoadedUniverse
         {
             if (!Systems.TryAdd(system.GetId(), system))
             {
-                GameLog.Error("Failed to insert new system into system DB due to ID collision.");
+                Log.Error("Failed to insert new system into system DB due to ID collision.");
             }
         }
         else
         {
-            GameLog.Error($"Failed to insert system \"{system.Nickname.GetString()}\" into system DB due to invalid ID.");
+            Log.Error($"Failed to insert system \"{system.Nickname.GetString()}\" into system DB due to invalid ID.");
         }
 
         if (system.GetMessageIdPrefix().Length == 0 && !s_readSystemSilentSystems.Contains(system.Nickname.GetString()))
         {
-            GameLog.Error($"System \"{system.Nickname.GetString()}\" has no msg_id_prefix information, which it will need to be referred to by space GCS");
+            Log.Error($"System \"{system.Nickname.GetString()}\" has no msg_id_prefix information, which it will need to be referred to by space GCS");
         }
     }
 
@@ -297,38 +290,27 @@ internal class LoadedUniverse
         new() { Name = "terrain_dyna_02", Member = (LoadedBase @base) => ref @base.TerrainDynamic2 },
     ];
 
+    private static readonly IniFields<LoadedBase> s_baseFields = new()
+    {
+        ["nickname"] = (@base, ini) =>
+        {
+            string? name = ini.GetValueString();
+            @base.Id = new IdString(name);
+            @base.Nickname = new CacheString(name);
+        },
+        ["strid_name"] = (@base, ini) => @base.IdsName = (StringId)ini.GetValueInt(0),
+        ["file"] = (@base, ini) => @base.File = new CacheString(ini.GetValueString()),
+        ["system"] = (@base, ini) => @base.System = new IdString(ini.GetValueString()),
+        ["BGCS_base_run_by"] = (@base, ini) => @base.BaseRunBy = ini.GetValueString(),
+        ["autosave_forbidden"] = (@base, ini) => @base.AutosaveForbidden = ini.GetValueBool(0),
+    };
+
     public void ReadBase(IniFileReader ini)
     {
         LoadedBase @base = new();
         while (ini.ReadValue())
         {
-            if (ini.IsValue("nickname"))
-            {
-                string? name = ini.GetValueString();
-                @base.Id = new IdString(name);
-                @base.Nickname = new CacheString(name);
-            }
-            else if (ini.IsValue("strid_name"))
-            {
-                @base.IdsName = (StringId)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("file"))
-            {
-                @base.File = new CacheString(ini.GetValueString());
-            }
-            else if (ini.IsValue("system"))
-            {
-                @base.System = new IdString(ini.GetValueString());
-            }
-            else if (ini.IsValue("BGCS_base_run_by"))
-            {
-                @base.BaseRunBy = ini.GetValueString();
-            }
-            else if (ini.IsValue("autosave_forbidden"))
-            {
-                @base.AutosaveForbidden = ini.GetValueBool(0);
-            }
-            else
+            if (!s_baseFields.Read(ini, @base))
             {
                 foreach (ReadBaseIdValue value in s_readBaseIdValues)
                 {
@@ -345,12 +327,12 @@ internal class LoadedUniverse
         {
             if (!Bases.TryAdd(@base.GetId(), @base))
             {
-                GameLog.Error("Failed to insert new base into system DB due to ID collision.");
+                Log.Error("Failed to insert new base into system DB due to ID collision.");
             }
         }
         else
         {
-            GameLog.Error($"Failed to insert base \"{(@base.Nickname.GetString())}\" into system DB due to invalid ID.");
+            Log.Error($"Failed to insert base \"{(@base.Nickname.GetString())}\" into system DB due to invalid ID.");
         }
     }
 
@@ -362,7 +344,7 @@ internal class LoadedUniverse
         }
         if (!Systems.TryGetValue(id, out LoadedStarSystem? system))
         {
-            GameLog.Warning($"GetSystem(0X{id:X}) failed.");
+            Log.Warning($"GetSystem(0X{id:X}) failed.");
             return null;
         }
         return system;
@@ -373,7 +355,7 @@ internal class LoadedUniverse
         SystemId id = SystemId.FromNickname(name);
         if (!Systems.ContainsKey(id))
         {
-            GameLog.Warning($"GetSystemId({name}) failed.");
+            Log.Warning($"GetSystemId({name}) failed.");
             return SystemId.None;
         }
         return id;
@@ -387,7 +369,7 @@ internal class LoadedUniverse
         }
         if (!Bases.TryGetValue(id, out LoadedBase? @base))
         {
-            GameLog.Warning($"GetBase(0X{id:X}) failed.");
+            Log.Warning($"GetBase(0X{id:X}) failed.");
             return null;
         }
         return @base;
@@ -398,7 +380,7 @@ internal class LoadedUniverse
         BaseId id = BaseId.FromNickname(name);
         if (!Bases.ContainsKey(id))
         {
-            GameLog.Warning($"GetBaseId({name}) failed.");
+            Log.Warning($"GetBaseId({name}) failed.");
             return BaseId.None;
         }
         return id;

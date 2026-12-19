@@ -5,20 +5,17 @@ namespace Liberty.Client.Screens;
 
 public class NeuroNetConfirm : WindowControl, Event.IHandler
 {
-    protected override void Destruct()
+    public override void Delete()
     {
         WindowManager.ModalCount--;
         WindowManager.SetFocus(null);
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     private void Close(bool yes)
     {
-        if (Parent != null)
-        {
-            Parent.HandleCommand(yes ? WindowCommand.ConfirmAccepted : WindowCommand.ConfirmDeclined, null, 0);
-        }
+        Parent?.HandleCommand(yes ? WindowCommand.ConfirmAccepted : WindowCommand.ConfirmDeclined, null, 0);
         ReleaseMouse();
         WindowManager.Destroy(this);
     }
@@ -107,7 +104,7 @@ public class NeuroNetConfirm : WindowControl, Event.IHandler
                 }
                 else
                 {
-                    GameLog.Error("Invalid button in confirmation dialog");
+                    Log.Error("Invalid button in confirmation dialog");
                 }
                 break;
         }

@@ -1,7 +1,9 @@
+using Liberty.Rendering.Characters;
+
 namespace Liberty.Client.Interface;
 
 public class BodyPartMesh
 {
     public string Name = "";
-    public global::Liberty.Rendering.Characters.DeformPartMeshDescription Description = new();
+    public readonly DeformPartMeshDescription Description = new();
 }

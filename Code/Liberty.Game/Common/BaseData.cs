@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files;
 
 namespace Liberty.Game.Common;
 
@@ -19,21 +20,6 @@ public class BaseData
         return Market;
     }
 
-    public float GetPriceVariance()
-    {
-        return PriceVariance;
-    }
-
-    public float GetShipRepairCost()
-    {
-        return ShipRepairCost;
-    }
-
-    public RoomId GetStartLocation()
-    {
-        return StartLocation;
-    }
-
     public BaseId BaseId;
     public RoomId StartLocation;
     public float PriceVariance;
@@ -43,9 +29,6 @@ public class BaseData
 
     public BaseData()
     {
-        BaseId = BaseId.None;
-        StartLocation = RoomId.None;
-        PriceVariance = 0.0f;
         ShipRepairCost = 0.33f;
     }
 
@@ -105,13 +88,13 @@ public class BaseData
             }
             else
             {
-                GameLog.Error($"Invalid ini data in file {ini.GetFileName()}");
+                Log.Error($"Invalid ini data in file {ini.FileName}");
             }
         }
 
         if (StartLocation == RoomId.None)
         {
-            GameLog.Error($"No start room in base ini file {ini.GetFileName()}");
+            Log.Error($"No start room in base ini file {ini.FileName}");
         }
     }
 
@@ -134,7 +117,7 @@ public class BaseData
             }
             else
             {
-                GameLog.Error($"Invalid ini data in file {ini.GetName()}");
+                Log.Error($"Invalid ini data in file {ini.GetName()}");
             }
         }
 
@@ -144,7 +127,7 @@ public class BaseData
         }
         else
         {
-            GameLog.Error($"Invalid [Room] entry in ini file {ini.GetName()}, nickname or file is missing");
+            Log.Error($"Invalid [Room] entry in ini file {ini.GetName()}, nickname or file is missing");
         }
     }
 
@@ -152,13 +135,12 @@ public class BaseData
     {
         BaseId = id;
 
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path(file);
 
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(path))
         {
-            GameLog.Error($"Cannot open base .ini file {path}");
+            Log.Error($"Cannot open base .ini file {path}");
             return;
         }
 
@@ -174,7 +156,7 @@ public class BaseData
             }
             else
             {
-                GameLog.Error($"Invalid ini block in file {ini.GetFileName()}");
+                Log.Error($"Invalid ini block in file {ini.FileName}");
             }
         }
         ini.Close();

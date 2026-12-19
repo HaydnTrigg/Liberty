@@ -5,12 +5,9 @@ namespace Liberty.Client.Bases;
 
 public class CharacterPlacements
 {
-    public int Count()
-    {
-        return Placements.Count;
-    }
+    public int Count() => Placements.Count;
 
-    public List<CharacterPlacement> Placements = [];
+    public readonly List<CharacterPlacement> Placements = [];
 
     public void Init(OwnerVector<CharacterPlacementInfo> places)
     {
@@ -77,8 +74,5 @@ public class CharacterPlacements
         return null;
     }
 
-    public void Release(int index)
-    {
-        Placements[index].Character = null;
-    }
+    public void Release(int index) => Placements[index].Character = null;
 }

@@ -22,26 +22,6 @@ public class Loot : SimpleObject
 
     public Archetype.Equipment RequiredContents => Contents ?? throw new InvalidOperationException("The loot has no contents.");
 
-    public uint GetUnits()
-    {
-        return Units;
-    }
-
-    public void SetUnits(uint count)
-    {
-        Units = count;
-    }
-
-    public float GetContentsHitPoints()
-    {
-        return ContentsHitPoints;
-    }
-
-    public void SetContentsHitPoints(float hitPoints)
-    {
-        ContentsHitPoints = hitPoints;
-    }
-
     public bool CanAiTractor()
     {
         return TractorableByAi;
@@ -68,14 +48,7 @@ public class Loot : SimpleObject
 
     public Loot(GameObject.Class objectClass = GameObject.Class.Loot) : base(objectClass)
     {
-        Owner = ObjectId.None;
-        IdsName = StringId.None;
-        Contents = null;
-        Units = 0;
-        ContentsHitPoints = 0.0f;
-        OwnerSafeTime = 0.0f;
         TractorableByAi = true;
-        Temporary = false;
         Type = ObjectType.Loot;
     }
 
@@ -111,7 +84,7 @@ public class Loot : SimpleObject
         }
         else
         {
-            GameLog.Error($"Loot.InitializePhysics failed for {GetArchetype().Nickname.GetString()} (containing {RequiredContents.Nickname.GetString()}). Verify its 'DA_archetype' data! NOT ignorable.");
+            Log.Error($"Loot.InitializePhysics failed for {GetArchetype().Nickname.GetString()} (containing {RequiredContents.Nickname.GetString()}). Verify its 'DA_archetype' data! NOT ignorable.");
         }
     }
 

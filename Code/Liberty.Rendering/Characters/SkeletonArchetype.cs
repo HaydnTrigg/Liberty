@@ -1,74 +1,58 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
-using Liberty.Files.FileSystems;
+using Liberty.Files.Utf;
 
 namespace Liberty.Rendering.Characters;
 
 public sealed class SkeletonArchetype(SceneEngine engine)
 {
+    private ArchetypeLease? _root;
+
     public List<BoneArchetype> Bones { get; } = [];
 
-    public int Root { get; private set; } = SceneEngine.InvalidIndex;
+    public EngineArchetype? Root => _root?.Archetype;
 
-    public bool Load(string name, FileSystem file)
+    public bool Load(string name, UtfEntry root)
     {
-        nint search = file.FindFirst("*.3db", out FindData found);
-        if (search != FileSystem.InvalidHandle)
+        foreach (UtfEntry entry in root.Children)
         {
-            do
+            if (!entry.Name.EndsWith(".3db", StringComparison.OrdinalIgnoreCase) || entry.OpenDirectory() is not UtfEntry bone)
             {
-                if (file.CreateInstance(SceneFiles.Describe(found.Name, search), out FileSystem? boneFile) == GeneralResult.Ok && boneFile != null)
-                {
-                    bool inDirectory = boneFile.SetCurrentDirectory("DFMSkeleton");
-                    Transform boneToRoot = default;
-                    bool read = SceneFiles.ReadValue(boneFile, "Bone to root", ref boneToRoot);
-                    if (inDirectory)
-                    {
-                        file.SetCurrentDirectory("..");
-                    }
-
-                    if (read)
-                    {
-                        Bones.Add(new BoneArchetype
-                        {
-                            Archetype = engine.CreateArchetype(PartName.FromName(found.Name), boneFile),
-                            BoneToRoot = boneToRoot,
-                        });
-                    }
-                }
-                boneFile?.Release();
+                continue;
             }
-            while (file.FindNext(search, out found));
-
-            file.FindClose(search);
+            UtfEntry skeleton = bone.Directory("DFMSkeleton") ?? bone;
+            Transform boneToRoot = default;
+            if (skeleton.Read("Bone to root", ref boneToRoot))
+            {
+                Bones.Add(new BoneArchetype
+                {
+                    Lease = engine.CreateArchetype(PartName.FromName(entry.Name), skeleton),
+                    BoneToRoot = boneToRoot,
+                });
+            }
         }
 
-        FileSystem? searchPath = engine.SearchPath;
-        engine.SearchPath = file;
+        UtfEntry? searchPath = engine.SearchPath;
+        engine.SearchPath = root;
 
-        Root = engine.CreateArchetype(PartName.FromName(name), file);
+        _root = engine.CreateArchetype(PartName.FromName(name), root);
 
         engine.SearchPath = searchPath;
 
-        return Root != SceneEngine.InvalidIndex;
+        return _root != null;
     }
 
     public void Release()
     {
         foreach (BoneArchetype bone in Bones)
         {
-            if (bone.Archetype != SceneEngine.InvalidIndex)
-            {
-                engine.ReleaseArchetype(bone.Archetype);
-            }
+            bone.Lease?.Dispose();
         }
 
-        if (Root != SceneEngine.InvalidIndex)
-        {
-            engine.ReleaseArchetype(Root);
-        }
+        _root?.Dispose();
         Bones.Clear();
-        Root = SceneEngine.InvalidIndex;
+        _root = null;
     }
 }

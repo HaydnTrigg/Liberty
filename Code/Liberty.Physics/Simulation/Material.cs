@@ -1,7 +1,9 @@
 namespace Liberty.Physics.Simulation;
 
-internal abstract class Material
+internal sealed class Material(float friction, float elasticity)
 {
-	public abstract float GetFrictionFactor();
-	public abstract float GetElasticity();
+	public static readonly Material Default = new(0.5f, 0.5f);
+
+	public readonly float Friction = friction;
+	public readonly float Elasticity = elasticity;
 }

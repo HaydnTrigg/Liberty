@@ -7,11 +7,7 @@ public sealed class QuaternionStream : ChannelObject
 {
     private readonly float[] _lastResult = [1.0f, 0.0f, 0.0f, 0.0f];
 
-    internal QuaternionStream(SceneEngine engine, ChannelArchetype archetype) : base(engine, archetype)
-    {
-    }
-
-    internal QuaternionStream(SceneEngine engine, IVirtualChannel control) : base(engine, control)
+    internal QuaternionStream(ChannelArchetype? archetype, IVirtualChannel? control) : base(archetype, control)
     {
     }
 

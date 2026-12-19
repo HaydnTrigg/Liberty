@@ -1,7 +1,15 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using Liberty.Files.Ini;
+using Liberty.Files.Text;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Space;
+using Liberty.Platform;
 
 namespace Liberty.Game.Server.Players;
 
@@ -35,11 +43,6 @@ public class PlayerData
     public Costume GetCostume()
     {
         return BaseCostume;
-    }
-
-    public float GetDamageScale()
-    {
-        return DamageScale;
     }
 
     public string AccountName = "";
@@ -158,7 +161,7 @@ public class PlayerData
                 }
                 else if (ini.IsValue("ship_archetype"))
                 {
-                    data.ShipArchetype = new ArchetypeId(LeadingNumber.Unsigned(ini.GetValueString()));
+                    data.ShipArchetype = new ArchetypeId(Numbers.ParseClampedUnsigned(ini.GetValueString()));
                     if (data.ShipArchetype == ArchetypeId.None)
                     {
                         data.ShipArchetype = Archetype.GetShipId(new IdString(ini.GetValueString()));
@@ -175,7 +178,7 @@ public class PlayerData
                     data.System = Universe.GetSystemId(ini.GetValueString());
                     if (data.System == SystemId.None)
                     {
-                        GameLog.Error($"game ({ini.GetFileName()}) has invalid system name ({ini.GetValueString()}) in player file ({path})");
+                        Log.Error($"game ({ini.FileName}) has invalid system name ({ini.GetValueString()}) in player file ({path})");
                     }
                 }
                 else if (ini.IsValue("base"))
@@ -183,7 +186,7 @@ public class PlayerData
                     data.Base = Universe.GetBaseId(ini.GetValueString());
                     if (data.Base == BaseId.None)
                     {
-                        GameLog.Error($"game ({ini.GetFileName()}) has invalid base name ({ini.GetValueString()}) in player file ({path})");
+                        Log.Error($"game ({ini.FileName}) has invalid base name ({ini.GetValueString()}) in player file ({path})");
                     }
                 }
                 else if (ini.IsValue("last_base"))
@@ -191,7 +194,7 @@ public class PlayerData
                     data.LastBase = Universe.GetBaseId(ini.GetValueString());
                     if (data.LastBase == BaseId.None)
                     {
-                        GameLog.Error($"game ({ini.GetFileName()}) has invalid last_base name ({ini.GetValueString()}) in player file ({path})");
+                        Log.Error($"game ({ini.FileName}) has invalid last_base name ({ini.GetValueString()}) in player file ({path})");
                     }
                 }
                 else if (ini.IsValue("location"))
@@ -263,7 +266,7 @@ public class PlayerData
                     {
                         Loadout.ReadEquipLine(ini, list.Equip[^1]);
                     }
-                    list.Equip[^1].SetId(data.EquipmentIdMaker.CreateEquipmentId());
+                    list.Equip[^1].Id = data.EquipmentIdMaker.CreateEquipmentId();
                 }
                 else if (ini.IsValue("collision_group"))
                 {
@@ -312,7 +315,7 @@ public class PlayerData
 
     public FormattedText ReadFormattedText(IniFileReader ini, ref int index, int depth = 0)
     {
-        int valueCount = (int)ini.GetParameterCount();
+        int valueCount = (int)ini.ParameterCount;
         StringId stringId = (StringId)ini.GetValueInt((uint)index++);
         int count = ini.GetValueInt((uint)index++);
 
@@ -381,7 +384,7 @@ public class PlayerData
         CacheString name = new CacheString(ini.GetValueString(0));
         if (shipArchetype == ArchetypeId.None)
         {
-            GameLog.Warning($"collision_group {((string)name)} specified BEFORE ship. Skipping.");
+            Log.Warning($"collision_group {((string)name)} specified BEFORE ship. Skipping.");
             return;
         }
 
@@ -389,11 +392,11 @@ public class PlayerData
         Archetype.CollisionGroup? group = ship != null ? ship.GetGroupByName(name) : null;
         if (group == null)
         {
-            GameLog.Warning($"collision_group({((string)name)}) not found on ship({(ship != null ? ship.Nickname.GetString() : "")}). Skipping.");
+            Log.Warning($"collision_group({((string)name)}) not found on ship({(ship != null ? ship.Nickname.GetString() : "")}). Skipping.");
             return;
         }
 
-        foreach (ref CollisionGroupState groupDescription in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
+        foreach (ref CollisionGroupState groupDescription in CollectionsMarshal.AsSpan(groups))
         {
             if (groupDescription.Id == group.Id)
             {
@@ -407,7 +410,7 @@ public class PlayerData
     {
         foreach (EquipmentItem item in list.Equip)
         {
-            if (!all && item.GetTemporary())
+            if (!all && item.Temporary)
             {
                 continue;
             }
@@ -421,8 +424,8 @@ public class PlayerData
             if (!item.IsEquipped())
             {
                 string status = item.GetStatus() == 1.0f ? "" : PlayerFiles.SaveNumber(item.GetStatus());
-                line = global::System.FormattableString.Invariant(
-                    $"{equipment.GetId()}, {item.GetCount()}, , {status}, {(item.GetTemporary() ? 1 : 0)}");
+                line = FormattableString.Invariant(
+                    $"{equipment.GetId()}, {item.GetCount()}, , {status}, {(item.Temporary ? 1 : 0)}");
                 writer.WriteString(cargoKey, line);
             }
             else
@@ -442,7 +445,7 @@ public class PlayerData
 
     internal static void WriteCollisionGroups(SaveGameWriter writer, Archetype.Ship? ship, List<CollisionGroupState> groups, string? key, bool damaged)
     {
-        foreach (ref CollisionGroupState groupDescription in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
+        foreach (ref CollisionGroupState groupDescription in CollectionsMarshal.AsSpan(groups))
         {
             if (damaged && groupDescription.Health >= 1.0f)
             {
@@ -507,7 +510,7 @@ public class PlayerData
         using SaveGameWriter? writer = SaveGameWriter.Open(target);
         if (writer == null)
         {
-            GameLog.Warning($"Failed to open {target} for writing");
+            Log.Warning($"Failed to open {target} for writing");
             return false;
         }
         ServerModule.Current._lastSaveFile = target;
@@ -523,9 +526,9 @@ public class PlayerData
         }
         writer.WriteLine(null);
 
-        global::System.DateTime now = global::System.DateTime.Now;
-        now = now.AddTicks(-(now.Ticks % global::System.TimeSpan.TicksPerMillisecond));
-        ulong fileTime = (ulong)global::System.DateTime.SpecifyKind(now, global::System.DateTimeKind.Utc).ToFileTimeUtc();
+        DateTime now = DateTime.Now;
+        now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond));
+        ulong fileTime = (ulong)DateTime.SpecifyKind(now, DateTimeKind.Utc).ToFileTimeUtc();
         writer.WriteString("tstamp", $"{(uint)(fileTime >> 32)},{(uint)fileTime}");
 
         Reputation.Relation[] relations = new Reputation.Relation[Reputation.GroupCount() + 1];
@@ -679,7 +682,7 @@ public class PlayerData
 
         if (writer.Failed())
         {
-            GameLog.Warning($"Error writing {target}");
+            Log.Warning($"Error writing {target}");
             writer.Close();
             PlayerFiles.DeleteFile(target);
             return false;
@@ -692,9 +695,9 @@ public class PlayerData
             PlayerFiles.DeleteFile(path);
             try
             {
-                global::System.IO.File.Move(temporaryPath, path);
+                File.Move(temporaryPath, path);
             }
-            catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
             }
 
@@ -754,7 +757,7 @@ public class PlayerData
                 return;
             }
 
-            string text = global::System.DateTime.Now.ToString("MM'/'dd'/'yy HH':'mm':'ss", global::System.Globalization.CultureInfo.InvariantCulture);
+            string text = DateTime.Now.ToString("MM'/'dd'/'yy HH':'mm':'ss", CultureInfo.InvariantCulture);
             WriteSave(current.FileName, text, StringId.None);
             return;
         }
@@ -784,9 +787,9 @@ public class PlayerData
         {
             try
             {
-                global::System.IO.File.Copy(ServerModule.Current._lastSaveFile, PlayerFiles.MakePath(PlayerFiles.GetAccountPath(AccountName), PlayerFiles.AutosaveName, PlayerFiles.FileExtension), overwrite: true);
+                File.Copy(ServerModule.Current._lastSaveFile, PlayerFiles.MakePath(PlayerFiles.GetAccountPath(AccountName), PlayerFiles.AutosaveName, PlayerFiles.FileExtension), overwrite: true);
             }
-            catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
             }
         }
@@ -813,7 +816,7 @@ public class PlayerData
             {
                 string candidate = $"Save{(int)number:x4}";
                 string path = PlayerFiles.MakePath(directory, candidate, PlayerFiles.FileExtension);
-                if (!global::System.IO.Path.Exists(path) && global::System.IO.Directory.Exists(global::System.IO.Path.GetDirectoryName(path)))
+                if (!Path.Exists(path) && Directory.Exists(Path.GetDirectoryName(path)))
                 {
                     file = candidate;
                     break;
@@ -1077,7 +1080,7 @@ public class PlayerData
         string accountText = Narrow(AccountName);
         string? reasonText = s_cheatReasons[(int)reason];
 
-        GameLog.Write(Liberty.Platform.LogSeverity.Error, $"LOG: Possible cheating detected ({reasonText}) by {name} ({accountText})!");
+        Log.Write(LogSeverity.Error, $"LOG: Possible cheating detected ({reasonText}) by {name} ({accountText})!");
 
         RenderDisplayList displayList = new RenderDisplayList();
         displayList.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Universe)));
@@ -1091,14 +1094,14 @@ public class PlayerData
             ServerModule.Current.Server.SubmitChat(new ChatId(), size, cheatChat, ChatId.Universe, null);
         }
 
-        global::System.DateTime time = global::System.DateTime.Now;
+        DateTime time = DateTime.Now;
         try
         {
-            global::System.IO.File.AppendAllText(PlayerFiles.MakePath(PlayerFiles.GetAccountsPath(), "cheaters.log", null),
+            File.AppendAllText(PlayerFiles.MakePath(PlayerFiles.GetAccountsPath(), "cheaters.log", null),
                 $"{time.Month}/{time.Day}/{time.Year} {time.Hour:D2}:{time.Minute:D2}:{time.Second:D2} Possible cheating detected ({reasonText}) by {name}({accountText})\r\n",
-                global::System.Text.Encoding.Latin1);
+                Encoding.Latin1);
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
     }
@@ -1139,7 +1142,7 @@ public class PlayerData
         "Ship capacity exceeded",
     ];
 
-    internal static global::System.ReadOnlySpan<HardpointType> ShieldClasses =>
+    internal static ReadOnlySpan<HardpointType> ShieldClasses =>
     [
         HardpointType.FighterShieldSpecial10, HardpointType.EliteShieldSpecial10, HardpointType.FreighterShieldSpecial10,
         HardpointType.FighterShieldSpecial9, HardpointType.EliteShieldSpecial9, HardpointType.FreighterShieldSpecial9,
@@ -1154,7 +1157,7 @@ public class PlayerData
         HardpointType.None
     ];
 
-    internal static global::System.ReadOnlySpan<HardpointType> GunClasses =>
+    internal static ReadOnlySpan<HardpointType> GunClasses =>
     [
         HardpointType.GunSpecial10, HardpointType.TurretSpecial10,
         HardpointType.GunSpecial9, HardpointType.TurretSpecial9,
@@ -1169,7 +1172,7 @@ public class PlayerData
         HardpointType.None
     ];
 
-    internal static HardpointType GetBestHardpointType(Archetype.Ship ship, global::System.ReadOnlySpan<HardpointType> types)
+    internal static HardpointType GetBestHardpointType(Archetype.Ship ship, ReadOnlySpan<HardpointType> types)
     {
         for (int typeIndex = 0; types[typeIndex] != HardpointType.None; typeIndex++)
         {
@@ -1181,7 +1184,7 @@ public class PlayerData
         return HardpointType.None;
     }
 
-    internal static int GetHardpointTypeIndex(global::System.ReadOnlySpan<HardpointType> types, HardpointType type)
+    internal static int GetHardpointTypeIndex(ReadOnlySpan<HardpointType> types, HardpointType type)
     {
         int typeIndex = 0;
         while (types[typeIndex] != type && types[typeIndex] != HardpointType.None)
@@ -1230,34 +1233,8 @@ public class PlayerData
 
     public PlayerData()
     {
-        ShipArchetype = ArchetypeId.None;
-        RelativeHealth = 0.0f;
-        Rank = 0;
-        MoneyNeededToNextRank = 0;
         ReputationId = -1;
-        Money = 0;
-        Worth = 0;
-        ShipArchetypeWhenLanding = ArchetypeId.None;
-        SkipAutosave = false;
-        FailedSaveCount = 0;
-        Client = ClientId.None;
-        CheatReported = false;
-        InterfaceState = default;
         DamageScale = 1.0f;
-        TradeOffer = null;
-        TradePartner = ClientId.None;
-        System = SystemId.None;
-        Ship = ObjectId.None;
-        CreatedShip = ObjectId.None;
-        Base = BaseId.None;
-        LastBase = BaseId.None;
-        EnteredBase = BaseId.None;
-        Location = RoomId.None;
-        Account = null;
-        Group = null;
-        MissionId = 0;
-        MissionSetBy = ClientId.None;
-        LaunchBase = BaseId.None;
         AccountName = "";
         Position = default;
         Orientation = Matrix3.Identity;
@@ -1355,7 +1332,7 @@ public class PlayerData
         AccountName = accountId.Length > MaximumAccountNameLength ? accountId[..MaximumAccountNameLength] : accountId;
 
         LoginResponseCode result = LoginResponseCode.NoFolder;
-        if (global::System.IO.Path.Exists(accountPath))
+        if (Path.Exists(accountPath))
         {
             string restartFile = SaveFileName(PlayerFiles.RestartName);
             bool restart = false;
@@ -1364,7 +1341,7 @@ public class PlayerData
                 if (LoadCharacter(accountPath, file))
                 {
                     result = LoginResponseCode.Accepted;
-                    if (!restart && global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(file, restartFile))
+                    if (!restart && AsciiLowerCaseComparer.Instance.Equals(file, restartFile))
                     {
                         restart = true;
                     }
@@ -1414,7 +1391,7 @@ public class PlayerData
             return true;
         }
 
-        GameLog.Warning($"Failed to load saved game {path}");
+        Log.Warning($"Failed to load saved game {path}");
         Characters.Remove(id);
         return false;
     }
@@ -1474,24 +1451,8 @@ public class PlayerData
             character.CommCostume = data.CommCostume;
             character.BaseCostume = data.BaseCostume;
 
-            MetaNode<CharacterSet.CharacterInfo>? previous = null;
-            MetaNode<CharacterSet.CharacterInfo>? node = null;
-            while (packet.Characters.Traverse(ref node))
-            {
-                if (IsListedBefore(character, node.RequiredData))
-                {
-                    break;
-                }
-                previous = node;
-            }
-            if (node != null)
-            {
-                packet.Characters.InsertAfter(previous, character);
-            }
-            else
-            {
-                packet.Characters.Append(character);
-            }
+            int before = packet.Characters.FindIndex(listed => IsListedBefore(character, listed));
+            packet.Characters.Insert(before < 0 ? packet.Characters.Count : before, character);
         }
 
         packet.FailedSaves = FailedSaveCount;
@@ -1675,7 +1636,7 @@ public class PlayerData
         Reputation.Vibe.SetClientId(ReputationId, clientId);
         FormattedText empty = new FormattedText();
         Reputation.Vibe.Set(ReputationId, data.Affiliation, (uint)data.Rank, (byte)data.Relations.Count,
-            global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(data.Relations), empty, empty, data.Name);
+            CollectionsMarshal.AsSpan(data.Relations), empty, empty, data.Name);
 
         CommCostume = data.CommCostume;
         Voice = data.Voice;
@@ -1732,7 +1693,7 @@ public class PlayerData
         using SaveGameWriter? writer = SaveGameWriter.Open(path);
         if (writer != null)
         {
-            string templatePath = global::System.IO.Path.Join(global::System.IO.Path.GetDirectoryName(global::System.Environment.ProcessPath),
+            string templatePath = Path.Join(Path.GetDirectoryName(Environment.ProcessPath),
                 GameMode.IsSinglePlayer() ? "NewCharacter.fl" : "MPNewCharacter.fl");
 
             byte[]? templateText = PlayerFiles.ReadSaveGame(templatePath);
@@ -1744,11 +1705,11 @@ public class PlayerData
                 {
                     while (ini.ReadHeader())
                     {
-                        writer.WriteHeader(ini.GetHeader());
+                        writer.WriteHeader(ini.Header);
                         while (ini.ReadValue())
                         {
                             string? key = ini.GetValueName();
-                            if (string.Equals(key, "%%Package%%", global::System.StringComparison.OrdinalIgnoreCase))
+                            if (string.Equals(key, "%%Package%%", StringComparison.OrdinalIgnoreCase))
                             {
                                 writer.WriteString("ship_archetype", package.Ship);
                                 Loadout.Map? loadout = Loadout.Get(Loadout.GetId(package.Loadout));
@@ -1769,14 +1730,14 @@ public class PlayerData
                                     }
                                     else
                                     {
-                                        writer.WriteString("cargo", global::System.FormattableString.Invariant($"{equipment.GetId()}, {item.GetCount()}"));
+                                        writer.WriteString("cargo", FormattableString.Invariant($"{equipment.GetId()}, {item.GetCount()}"));
                                     }
                                 }
                                 continue;
                             }
 
                             string values = "";
-                            uint count = ini.GetParameterCount();
+                            uint count = ini.ParameterCount;
                             for (uint parameterIndex = 0; parameterIndex < count; parameterIndex++)
                             {
                                 if (parameterIndex != 0)
@@ -1788,33 +1749,33 @@ public class PlayerData
                                 string replaced = "";
                                 if (value != null && value.StartsWith('%'))
                                 {
-                                    if (string.Equals(value, "%%Name%%", global::System.StringComparison.OrdinalIgnoreCase))
+                                    if (string.Equals(value, "%%Name%%", StringComparison.OrdinalIgnoreCase))
                                     {
                                         replaced = PlayerFiles.TextToHex(name);
                                         value = replaced;
                                     }
-                                    else if (string.Equals(value, "%%Faction%%", global::System.StringComparison.OrdinalIgnoreCase))
+                                    else if (string.Equals(value, "%%Faction%%", StringComparison.OrdinalIgnoreCase))
                                     {
                                         value = faction.ReputationGroup;
                                     }
-                                    else if (string.Equals(value, "%%Money%%", global::System.StringComparison.OrdinalIgnoreCase))
+                                    else if (string.Equals(value, "%%Money%%", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        replaced = package.Money.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+                                        replaced = package.Money.ToString(CultureInfo.InvariantCulture);
                                         value = replaced;
                                     }
-                                    else if (string.Equals(value, "%%Base_Costume%%", global::System.StringComparison.OrdinalIgnoreCase))
+                                    else if (string.Equals(value, "%%Base_Costume%%", StringComparison.OrdinalIgnoreCase))
                                     {
                                         value = pilot.BaseCostume;
                                     }
-                                    else if (string.Equals(value, "%%Comm_Costume%%", global::System.StringComparison.OrdinalIgnoreCase))
+                                    else if (string.Equals(value, "%%Comm_Costume%%", StringComparison.OrdinalIgnoreCase))
                                     {
                                         value = pilot.CommCostume;
                                     }
-                                    else if (string.Equals(value, "%%Voice%%", global::System.StringComparison.OrdinalIgnoreCase))
+                                    else if (string.Equals(value, "%%Voice%%", StringComparison.OrdinalIgnoreCase))
                                     {
                                         value = pilot.Voice;
                                     }
-                                    else if (string.Equals(value, "%%Home_System%%", global::System.StringComparison.OrdinalIgnoreCase))
+                                    else if (string.Equals(value, "%%Home_System%%", StringComparison.OrdinalIgnoreCase))
                                     {
                                         Universe.Base? home = Universe.GetBase(@base.Id);
                                         if (home != null)
@@ -1826,7 +1787,7 @@ public class PlayerData
                                             }
                                         }
                                     }
-                                    else if (string.Equals(value, "%%Home_Base%%", global::System.StringComparison.OrdinalIgnoreCase))
+                                    else if (string.Equals(value, "%%Home_Base%%", StringComparison.OrdinalIgnoreCase))
                                     {
                                         value = @base.Nickname;
                                     }
@@ -1859,7 +1820,7 @@ public class PlayerData
     {
         if (!GameMode.IsMultiplayerServer())
         {
-            GameLog.Error("ReloadShipData is not valid in single player");
+            Log.Error("ReloadShipData is not valid in single player");
         }
 
         Base = LastBase;
@@ -1930,7 +1891,7 @@ public class PlayerData
                 }
                 else
                 {
-                    GameLog.Error($"Error retrieving ship type {archetypeId}");
+                    Log.Error($"Error retrieving ship type {archetypeId}");
                 }
             }
         }
@@ -1964,11 +1925,6 @@ public class PlayerData
         return ref Orientation;
     }
 
-    public EquipmentItemList GetEquipmentDescriptionList()
-    {
-        return EquipmentDescriptionList;
-    }
-
     public void SetEquipment(EquipmentItemList list)
     {
         if (!HasCharacter())
@@ -1981,7 +1937,7 @@ public class PlayerData
         {
             if (item.GetId() == SubObjectIds.None)
             {
-                item.SetId(EquipmentIdMaker.CreateEquipmentId());
+                item.Id = EquipmentIdMaker.CreateEquipmentId();
             }
         }
 
@@ -2004,7 +1960,7 @@ public class PlayerData
 
     public void SetGroupHealth(ushort id, float health)
     {
-        foreach (ref CollisionGroupState group in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(CollisionGroups))
+        foreach (ref CollisionGroupState group in CollectionsMarshal.AsSpan(CollisionGroups))
         {
             if (group.Id == id)
             {
@@ -2026,13 +1982,13 @@ public class PlayerData
         ushort id = stack != null ? stack.GetId() : EquipmentIdMaker.CreateEquipmentId();
 
         EquipmentItem item = new EquipmentItem();
-        item.SetArchetypeId(archetypeId);
-        item.SetId(id);
+        item.ArchetypeId = archetypeId;
+        item.Id = id;
         item.SetHardpoint(hardpoint);
         item.SetCount(count);
-        item.SetStatus(status);
-        item.SetEquipped(equipped);
-        item.SetTemporary(mission);
+        item.Status = status;
+        item.Equipped = equipped;
+        item.Temporary = mission;
         bool combined = EquipmentDescriptionList.AddEquipmentItem(item, combine);
 
         if (notify)
@@ -2053,15 +2009,15 @@ public class PlayerData
         EquipmentItem? item = EquipmentDescriptionList.FindEquipmentItem(id);
         if (item == null)
         {
-            GameLog.Error(global::System.FormattableString.Invariant(
+            Log.Error(FormattableString.Invariant(
                 $"PlayerData.ModifyItem: CLI({Client}) ID(0x{id:X}) NEW_STATUS({status:F6}). Couldn't find item, expect strange inventory behavior"));
             return;
         }
 
         item.SetHardpoint(hardpoint);
         item.SetCount(count);
-        item.SetStatus(status);
-        item.SetEquipped(equipped);
+        item.Status = status;
+        item.Equipped = equipped;
         Controllers.SendToAll(new PlayerChangedMessage { Client = Client });
     }
 
@@ -2094,7 +2050,7 @@ public class PlayerData
         }
         else
         {
-            GameLog.Warning("Tried to remove cargo player doesn't have!");
+            Log.Warning("Tried to remove cargo player doesn't have!");
         }
     }
 
@@ -2221,11 +2177,6 @@ public class PlayerData
         ServerModule.Current.Client.SendSetVisitedState(recipient, visits);
     }
 
-    public void SetWeaponGroups(string groups)
-    {
-        WeaponGroups = groups;
-    }
-
     public void SetMissionLog(MissionLogData log)
     {
         if (log.Change == MissionLogChange.Clear)
@@ -2311,6 +2262,6 @@ public class PlayerData
 
     internal static bool IsSaveFile(string? file, string? name)
     {
-        return global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(SaveFileName(name), file);
+        return AsciiLowerCaseComparer.Instance.Equals(SaveFileName(name), file);
     }
 }

@@ -1,8 +1,10 @@
+using Liberty.Platform;
+
 namespace Liberty.Client.Common;
 
 public interface IPrimitiveVertex
 {
-    static abstract global::Liberty.Platform.VertexFormat FvfVertexTypeFlags { get; }
+    static abstract VertexFormat FvfVertexTypeFlags { get; }
 
     Vector Position { get; set; }
 

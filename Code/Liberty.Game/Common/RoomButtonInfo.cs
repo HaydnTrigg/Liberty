@@ -41,14 +41,14 @@ public class RoomButtonInfo
 
     public void Destroy()
     {
-        HeapStrings.Free(ref Name);
-        HeapStrings.Free(ref RoomSwitch);
-        HeapStrings.Free(ref VirtualRoom);
-        HeapStrings.Free(ref SetVirtualRoom);
+        Name = null;
+        RoomSwitch = null;
+        VirtualRoom = null;
+        SetVirtualRoom = null;
         for (int transitionIndex = 0; transitionIndex < StateTransitions.Length; transitionIndex++)
         {
             ref string? transition = ref StateTransitions[transitionIndex];
-            HeapStrings.Free(ref transition);
+            transition = null;
         }
         Clear();
     }

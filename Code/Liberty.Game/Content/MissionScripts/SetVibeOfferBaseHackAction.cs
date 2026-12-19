@@ -10,7 +10,6 @@ public class SetVibeOfferBaseHackAction : TriggerAction
 
     public SetVibeOfferBaseHackAction(MissionBase mission) : base(mission)
     {
-        Base = ObjectId.None;
     }
 
     public override void Read(IniFileReader ini)

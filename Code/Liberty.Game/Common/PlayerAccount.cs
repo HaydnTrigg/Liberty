@@ -1,15 +1,14 @@
+using System;
+using System.Diagnostics;
+using System.Text;
+using Microsoft.Win32;
+
 namespace Liberty.Game.Common;
 
 public class PlayerAccount
 {
     public MD5Hash? AccountName;
     public MD5Hash? AccountNameSignature;
-
-    public PlayerAccount()
-    {
-        AccountName = null;
-        AccountNameSignature = null;
-    }
 
     protected void TossHashes()
     {
@@ -32,7 +31,7 @@ public class PlayerAccount
         AccountName = new MD5Hash();
         AccountNameSignature = new MD5Hash();
 
-        global::Microsoft.Win32.RegistryKey? key = global::Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RegistryKeyName);
+        RegistryKey? key = Registry.CurrentUser.OpenSubKey(RegistryKeyName);
         if (key == null)
         {
             return false;
@@ -116,10 +115,10 @@ public class PlayerAccount
         machineHash.ComputeValue();
 
         string rawKey = machineHash.AsString();
-        global::System.Diagnostics.Debug.Write($"Raw key: {rawKey}\n");
+        Debug.Write($"Raw key: {rawKey}\n");
 
         MD5Hash checkHash = new();
-        global::System.Diagnostics.Debug.Write($"Raw key length: {rawKey.Length}\n");
+        Debug.Write($"Raw key length: {rawKey.Length}\n");
         AddString(checkHash, rawKey);
         checkHash.ComputeValue();
 
@@ -127,38 +126,38 @@ public class PlayerAccount
         key += "-";
 
         string hash = checkHash.AsString();
-        global::System.Diagnostics.Debug.Write($"Verify hash: {hash}\n");
+        Debug.Write($"Verify hash: {hash}\n");
         key += hash.Substring(hash.Length - KeyCheckLength);
         return true;
     }
 
     public static bool SetTextKey(ref string key)
     {
-        global::System.Diagnostics.Debug.Write($"Key length: {KeyTextLength}\n");
+        Debug.Write($"Key length: {KeyTextLength}\n");
         if (!IsKeyValid(key))
         {
             return false;
         }
 
-        global::Microsoft.Win32.RegistryKey? registryKey = global::Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RegistryKeyName, writable: true);
+        RegistryKey? registryKey = Registry.CurrentUser.CreateSubKey(RegistryKeyName, writable: true);
         if (registryKey == null)
         {
             return false;
         }
 
-        registryKey.SetValue("InstallKey", key, global::Microsoft.Win32.RegistryValueKind.String);
+        registryKey.SetValue("InstallKey", key, RegistryValueKind.String);
 
         MD5Hash name = new();
         AddString(name, key);
         name.ComputeValue();
         string nameString = name.AsString();
-        registryKey.SetValue("MPAccountName", nameString, global::Microsoft.Win32.RegistryValueKind.String);
+        registryKey.SetValue("MPAccountName", nameString, RegistryValueKind.String);
 
         MD5Hash signature = new();
         AddString(signature, nameString);
         signature.ComputeValue();
         string signatureString = signature.AsString();
-        registryKey.SetValue("MPAccountNameSig", signatureString, global::Microsoft.Win32.RegistryValueKind.String);
+        registryKey.SetValue("MPAccountNameSig", signatureString, RegistryValueKind.String);
 
         registryKey.Dispose();
         return true;
@@ -187,20 +186,20 @@ public class PlayerAccount
         return check[^PlayerAccount.KeyCheckLength..] == key[(PlayerAccount.KeyTextLength + 1)..];
     }
 
-    internal static string? QueryString(global::Microsoft.Win32.RegistryKey key, string name, int size)
+    internal static string? QueryString(RegistryKey key, string name, int size)
     {
         return key.GetValue(name) is string text && text.Length < size ? text : null;
     }
 
     internal static void AddString(MD5Hash hash, string text)
     {
-        hash.AddData(global::System.Text.Encoding.Latin1.GetBytes(text));
+        hash.AddData(Encoding.Latin1.GetBytes(text));
     }
 
     internal static bool AddMachineData(MD5Hash hash)
     {
-        global::Microsoft.Win32.RegistryKey? key9x = global::Microsoft.Win32.Registry.LocalMachine.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\");
-        global::Microsoft.Win32.RegistryKey? keyNT = global::Microsoft.Win32.Registry.LocalMachine.OpenSubKey("Software\\Microsoft\\Windows NT\\CurrentVersion\\");
+        RegistryKey? key9x = Registry.LocalMachine.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\");
+        RegistryKey? keyNT = Registry.LocalMachine.OpenSubKey("Software\\Microsoft\\Windows NT\\CurrentVersion\\");
 
         byte[] productId = new byte[0x400];
         uint size = (uint)productId.Length;
@@ -227,12 +226,12 @@ public class PlayerAccount
         }
         if (!found)
         {
-            global::System.Guid.NewGuid().ToByteArray().CopyTo(productId, 0);
+            Guid.NewGuid().ToByteArray().CopyTo(productId, 0);
             size = 16;
         }
-        hash.AddData(global::System.MemoryExtensions.AsSpan(productId, 0, (int)size));
+        hash.AddData(MemoryExtensions.AsSpan(productId, 0, (int)size));
 
-        PlayerAccount.AddString(hash, global::System.Environment.UserName);
+        PlayerAccount.AddString(hash, Environment.UserName);
         return true;
     }
 }

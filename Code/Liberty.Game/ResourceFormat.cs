@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Liberty.Game;
@@ -194,7 +195,7 @@ public static class ResourceFormat
                     {
                         object? argument = Argument(arguments, ref argumentIndex);
                         ulong value = argument is null ? 0 : IsInteger(argument) ? (ulong)Integer(argument, 64, signed: false) :
-                            (ulong)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(argument);
+                            (ulong)RuntimeHelpers.GetHashCode(argument);
                         body = Digits(value, 16, true, IntPtr.Size * 2);
                         specification.Precision = -1;
                         break;

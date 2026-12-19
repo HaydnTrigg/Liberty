@@ -1,12 +1,10 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class BinaryRdlReader : RdlReader
 {
-    public BinaryRdlReader()
-    {
-    }
-
-    public override bool ReadBuffer(RenderDisplayList list, global::System.ReadOnlySpan<byte> buffer, uint size)
+    public override bool ReadBuffer(RenderDisplayList list, ReadOnlySpan<byte> buffer, uint size)
     {
         const uint ChunkSize = BinaryRdlFormat.Chunk.ChunkSize;
         bool result = true;
@@ -94,7 +92,7 @@ public class BinaryRdlReader : RdlReader
         return result;
     }
 
-    public override void ExtractTextFromBuffer(ref string text, uint maxLength, global::System.ReadOnlySpan<byte> buffer, uint size)
+    public override void ExtractTextFromBuffer(ref string text, uint maxLength, ReadOnlySpan<byte> buffer, uint size)
     {
         const uint ChunkSize = BinaryRdlFormat.Chunk.ChunkSize;
         uint count = 0;
@@ -125,7 +123,7 @@ public class BinaryRdlReader : RdlReader
                             {
                                 length = maxLength - count - 1;
                             }
-                            global::System.MemoryExtensions.AsSpan(source, 0, (int)length).CopyTo(global::System.MemoryExtensions.AsSpan(output, (int)count));
+                            MemoryExtensions.AsSpan(source, 0, (int)length).CopyTo(MemoryExtensions.AsSpan(output, (int)count));
                             count += length;
                         }
                         break;

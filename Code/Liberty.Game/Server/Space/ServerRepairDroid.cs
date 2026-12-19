@@ -4,7 +4,6 @@ public class ServerRepairDroid : ServerEquipment
 {
     public ServerRepairDroid(Equip equipment, ServerEquippedObject owner) : base(equipment, owner)
     {
-        TimeSinceRepair = 0.0f;
         RepairTarget = SubObjectIds.None;
     }
 
@@ -51,9 +50,9 @@ public class ServerRepairDroid : ServerEquipment
         }
 
         DamageList damage = new DamageList();
-        damage.SetCause(DamageCause.Repair);
-        damage.SetInflictorId(Owner.GetId());
-        damage.SetInflictorOwnerPlayer(Owner.CommonSimpleObject().GetOwnerPlayer());
+        damage.Cause = DamageCause.Repair;
+        damage.InflictorId = Owner.GetId();
+        damage.InflictorOwnerPlayer = Owner.CommonSimpleObject().GetOwnerPlayer();
 
         float repair = droid.RepairDroidArchetype().RepairRate * TimeSinceRepair;
         float left = droid.GetHitPoints() - repair;
@@ -80,8 +79,7 @@ public class ServerRepairDroid : ServerEquipment
         ushort part = SubObjectIds.None;
         EquippedObject? equippedObject = RequiredEquipment.GetOwner();
 
-        EquipTraverser traverser = new EquipTraverser();
-        for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null; equipment = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equipment in equippedObject.EquipManager.Equipment())
         {
             if (AttachedEquip.Cast(equipment) != null && equipment.GetType() != EquipType.Shield)
             {

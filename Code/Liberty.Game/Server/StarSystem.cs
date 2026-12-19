@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
 using Liberty.Game.Common.Ai;
+using System;
+using System.Runtime.InteropServices;
 
 namespace Liberty.Game.Server;
 
@@ -35,9 +38,9 @@ public class StarSystem : SpaceObjectDatabase
 
     private Universe.StarSystem? _system;
 
-    public Universe.StarSystem System => _system ?? throw new global::System.InvalidOperationException("The star system is linked to no universe system.");
-    public global::System.Collections.Generic.List<Observer> Observers = new();
-    public global::System.Collections.Generic.List<StarSystem.PendingDock> PendingDocks = new();
+    public Universe.StarSystem System => _system ?? throw new InvalidOperationException("The star system is linked to no universe system.");
+    public List<Observer> Observers = new();
+    public List<StarSystem.PendingDock> PendingDocks = new();
     public SpatialPartition<SpaceObject>? SolarPartition;
     public ObjectList Ships = new();
     public ObjectList Loot = new();
@@ -47,22 +50,12 @@ public class StarSystem : SpaceObjectDatabase
     public ObjectList Mines = new();
     public ObjectList CounterMeasures = new();
     public ObjectList Asteroids = new();
-    public ObjectList Active = new();
-    public ObjectList Dead = new();
+    public List<ServerObject> Active = [];
+    public List<ServerObject> Dead = [];
     public bool Started;
 
     protected virtual void Destruct()
     {
-        Dead.Delete();
-        Active.Delete();
-        Asteroids.Delete();
-        CounterMeasures.Delete();
-        Mines.Delete();
-        Bullets.Delete();
-        Guided.Delete();
-        Solars.Delete();
-        Loot.Delete();
-        Ships.Delete();
         foreach (var entry in PendingDocks)
         {
             entry.Delete();
@@ -74,12 +67,6 @@ public class StarSystem : SpaceObjectDatabase
     }
 
     public void Delete() => Destruct();
-
-    public StarSystem()
-    {
-        SolarPartition = null;
-        Started = false;
-    }
 
     public SystemId GetId()
     {
@@ -134,13 +121,12 @@ public class StarSystem : SpaceObjectDatabase
         if (SolarPartition != null)
         {
             List<SpatialPartition<SpaceObject>.Entry> entries = new();
-            MetaNode<ServerObject>? node = null;
-            while (Solars.Traverse(ref node))
+            for (int listIndex = 0; listIndex < Solars.Count; listIndex++)
             {
-                ServerObject @object = node.RequiredData;
+                ServerObject @object = Solars[listIndex];
                 entries.Add(new SpatialPartition<SpaceObject>.Entry(@object, @object.GetPosition(), @object.CommonSimpleObject().GetRadius()));
             }
-            SolarPartition.Build(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(entries), (uint)entries.Count);
+            SolarPartition.Build(CollectionsMarshal.AsSpan(entries), (uint)entries.Count);
         }
 
         Started = true;
@@ -164,22 +150,19 @@ public class StarSystem : SpaceObjectDatabase
     public void CreateSolars()
     {
         int count = 0;
-        for (GameObject? @object = GameObject.FindFirst(GameObject.Class.Solar); @object != null; @object = GameObject.FindNext())
+        foreach (GameObject @object in GameObject.ClassList(GameObject.Class.Solar))
         {
-            @object.AddReference();
-
             ServerSolar solar = new ServerSolar();
             solar.AttachCommonObject((Solar)@object);
             solar.Connect(this, null);
             solar.InitializeEquipment();
-            @object.Release();
-            Solars.Add(solar);
+            Solars.AddObject(solar);
             count++;
         }
 
         if (count == 0)
         {
-            GameLog.Warning("failed to find any solar objects");
+            Log.Warning("failed to find any solar objects");
         }
     }
 
@@ -191,12 +174,12 @@ public class StarSystem : SpaceObjectDatabase
         }
         Observers.Clear();
 
-        DeleteObjects(Ships);
-        DeleteObjects(Loot);
-        DeleteObjects(Guided);
-        DeleteObjects(Bullets);
-        DeleteObjects(Mines);
-        DeleteObjects(CounterMeasures);
+        Ships.DeleteAll();
+        Loot.DeleteAll();
+        Guided.DeleteAll();
+        Bullets.DeleteAll();
+        Mines.DeleteAll();
+        CounterMeasures.DeleteAll();
         DeleteObjects(Dead);
 
         FreeSolars();
@@ -207,7 +190,7 @@ public class StarSystem : SpaceObjectDatabase
 
     public void FreeSolars()
     {
-        DeleteObjects(Solars);
+        Solars.DeleteAll();
 
         if (SolarPartition != null)
         {
@@ -220,7 +203,7 @@ public class StarSystem : SpaceObjectDatabase
     {
         AsteroidFields.Unload(System.GetId());
         CommonAsteroids.Unload(System.GetId());
-        DeleteObjects(Asteroids);
+        Asteroids.DeleteAll();
     }
 
     public void Enter(ClientId client)
@@ -243,10 +226,9 @@ public class StarSystem : SpaceObjectDatabase
             ServerModule.Current.Players.SendSystemId(client, GetId());
             int vibe = ServerModule.Current.Players[client].GetReputation();
 
-            MetaNode<ServerObject>? solarNode = null;
-            while (Solars.Traverse(ref solarNode))
+            for (int listIndex = 0; listIndex < Solars.Count; listIndex++)
             {
-                ServerObject @object = solarNode.RequiredData;
+                ServerObject @object = Solars[listIndex];
                 Solar? solar = @object.GetCommonObject() as Solar;
                 if (solar != null && solar.Dynamic)
                 {
@@ -258,7 +240,7 @@ public class StarSystem : SpaceObjectDatabase
                 else
                 {
                     DamageList damage = new();
-                    damage.SetCause(DamageCause.State);
+                    damage.Cause = DamageCause.State;
                     @object.LimitDamage(damage, 1.0f);
                     if (damage.DamageEntries.Count != 0)
                     {
@@ -277,8 +259,7 @@ public class StarSystem : SpaceObjectDatabase
                 Reputation.Vibe.GetAffiliation(reputation.Vibe, ref reputation.Affiliation, false);
                 ServerModule.Current.Client.SendSetReputation(client, reputation);
 
-                EquipTraverser traverser = new(EquipType.Gun);
-                for (Equip? equipment = solar.EquipManager.Traverse(traverser); equipment != null; equipment = solar.EquipManager.Traverse(traverser))
+                foreach (Equip equipment in solar.EquipManager.Equipment(EquipType.Gun))
                 {
                     if (!equipment.IsFunctioning())
                     {
@@ -317,25 +298,26 @@ public class StarSystem : SpaceObjectDatabase
             }
         }
 
-        MetaNode<ServerObject>? node = null;
         if (GameMode.IsSinglePlayer())
         {
             ShipCreateInfo creation = new();
-            while (Ships.Traverse(ref node))
+            for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
             {
+                ServerObject listed = Ships[listIndex];
                 creation.Clear();
-                FillShipInfo(creation, (Ship)node.RequiredData.CommonSimpleObject());
-                creation.Flagged = node.RequiredData.HasFlag(client);
-                observer.CreateShip(creation, node.RequiredData);
+                FillShipInfo(creation, (Ship)listed.CommonSimpleObject());
+                creation.Flagged = listed.HasFlag(client);
+                observer.CreateShip(creation, listed);
             }
         }
         else
         {
-            while (Ships.Traverse(ref node))
+            for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
             {
-                if (!node.RequiredData.IsDead())
+                ServerObject listed = Ships[listIndex];
+                if (!listed.IsDead())
                 {
-                    observer.AddObject(node.RequiredData);
+                    observer.AddObject(listed);
                 }
             }
         }
@@ -351,12 +333,12 @@ public class StarSystem : SpaceObjectDatabase
             CreateLootItem[] items = Arrays.New<CreateLootItem>((int)count);
             List<ServerObject> objects = new();
             uint lootIndex = 0;
-            node = null;
-            while (Loot.Traverse(ref node))
+            for (int listIndex = 0; listIndex < Loot.Count; listIndex++)
             {
-                FillLootInfo(items[lootIndex], (Loot)node.RequiredData.CommonSimpleObject());
-                items[lootIndex].Flagged = node.RequiredData.HasFlag(client);
-                objects.Add(node.RequiredData);
+                ServerObject listed = Loot[listIndex];
+                FillLootInfo(items[lootIndex], (Loot)listed.CommonSimpleObject());
+                items[lootIndex].Flagged = listed.HasFlag(client);
+                objects.Add(listed);
                 lootIndex++;
             }
 
@@ -369,12 +351,12 @@ public class StarSystem : SpaceObjectDatabase
         }
         else
         {
-            node = null;
-            while (Loot.Traverse(ref node))
+            for (int listIndex = 0; listIndex < Loot.Count; listIndex++)
             {
-                if (!node.RequiredData.IsDead())
+                ServerObject listed = Loot[listIndex];
+                if (!listed.IsDead())
                 {
-                    observer.AddObject(node.RequiredData);
+                    observer.AddObject(listed);
                 }
             }
         }
@@ -392,10 +374,9 @@ public class StarSystem : SpaceObjectDatabase
             }
         }
 
-        MetaNode<ServerObject>? node = null;
-        while (Ships.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
         {
-            ServerObject ship = node.RequiredData;
+            ServerObject ship = Ships[listIndex];
             if (ship.CommonSimpleObject().GetOwnerPlayer() == client && !ship.IsDead())
             {
                 ship.ObjectDestroyed(DestroyType.Vanish, ship.GetId());
@@ -467,28 +448,19 @@ public class StarSystem : SpaceObjectDatabase
 
     public void RemoveSolar(ServerObject solar)
     {
-        ServerSpace.ForgetObject(solar.GetId());
-
-        MetaNode<ServerObject>? node = null;
-        while (Solars.Traverse(ref node))
+        if (Solars.Remove(solar))
         {
-            if (node.Data == solar)
+            SpatialPartition<SpaceObject>? index = GetSpatial(ObjectTypeSet.Solars);
+            if (index != null)
             {
-                Solars.Remove(ref node);
-
-                SpatialPartition<SpaceObject>? index = GetSpatial(ObjectTypeSet.Solars);
-                if (index != null)
-                {
-                    index.Remove(solar);
-                }
-
-                Dead.Append(solar);
-                return;
+                index.Remove(solar);
             }
+
+            Dead.Add(solar);
         }
     }
 
-    public void CreateLoot(ObjectId owner, LootKind kind, global::System.ReadOnlySpan<LootLaunch> launches, uint count)
+    public void CreateLoot(ObjectId owner, LootKind kind, ReadOnlySpan<LootLaunch> launches, uint count)
     {
         CreateLootItem[] items = Arrays.New<CreateLootItem>((int)count);
         List<ServerObject> objects = new((int)count);
@@ -525,13 +497,14 @@ public class StarSystem : SpaceObjectDatabase
             }
 
             @object.Connect(this, null);
-            Loot.Add(@object);
+            Loot.AddObject(@object);
             objects.Add(@object);
 
             LootCreatedMessage message = new();
             message.Id = parameters.Id;
             message.Owner = owner;
             message.Good = GoodList.GetGoodId(launch.Contents.GetId());
+            message.Units = launch.Units;
             Controllers.SendToAll(message);
 
             FillLootInfo(items[launchIndex], cloot);
@@ -553,7 +526,7 @@ public class StarSystem : SpaceObjectDatabase
         IdMaker? idMaker = IdMaker.GetInstance();
         if (idMaker == null)
         {
-            GameLog.Error("There is no IdMaker instance.");
+            Log.Error("There is no IdMaker instance.");
             return;
         }
 
@@ -567,7 +540,7 @@ public class StarSystem : SpaceObjectDatabase
         parameters.Id = idMaker.AllocateObjectId();
         if (!parameters.Id.IsValid)
         {
-            GameLog.Error("Failed to allocate valid ID for new mine.");
+            Log.Error("Failed to allocate valid ID for new mine.");
             mine.Delete();
             return;
         }
@@ -583,7 +556,7 @@ public class StarSystem : SpaceObjectDatabase
 
         mine.Connect(this, null);
         mine.Start();
-        Mines.Add(mine);
+        Mines.AddObject(mine);
 
         CreateMinePacket packet = new();
         packet.Id = parameters.Id;
@@ -616,7 +589,7 @@ public class StarSystem : SpaceObjectDatabase
         IdMaker? idMaker = IdMaker.GetInstance();
         if (idMaker == null)
         {
-            GameLog.Error("There is no IdMaker instance.");
+            Log.Error("There is no IdMaker instance.");
             return;
         }
 
@@ -630,7 +603,7 @@ public class StarSystem : SpaceObjectDatabase
         parameters.Id = idMaker.AllocateObjectId();
         if (!parameters.Id.IsValid)
         {
-            GameLog.Error("Failed to allocate valid ID for new mine.");
+            Log.Error("Failed to allocate valid ID for new mine.");
             counterMeasure.Delete();
             return;
         }
@@ -646,7 +619,7 @@ public class StarSystem : SpaceObjectDatabase
 
         counterMeasure.Connect(this, null);
         counterMeasure.Start();
-        CounterMeasures.Add(counterMeasure);
+        CounterMeasures.AddObject(counterMeasure);
 
         CreateMinePacket packet = new();
         packet.Id = parameters.Id;
@@ -668,14 +641,14 @@ public class StarSystem : SpaceObjectDatabase
         IdMaker? idMaker = IdMaker.GetInstance();
         if (idMaker == null)
         {
-            GameLog.Error("There is no IdMaker instance.");
+            Log.Error("There is no IdMaker instance.");
             return;
         }
 
         ObjectId id = idMaker.AllocateObjectId();
         if (id == ObjectId.None)
         {
-            GameLog.Error("Failed to allocate valid, dynamic ID for guided object.");
+            Log.Error("Failed to allocate valid, dynamic ID for guided object.");
             return;
         }
 
@@ -699,7 +672,7 @@ public class StarSystem : SpaceObjectDatabase
         parameters.Target = target;
         ((Guided)guided.CommonSimpleObject()).Initialize(parameters);
 
-        this.Guided.Add(guided);
+        this.Guided.AddObject(guided);
         guided.Connect(this, null);
         guided.Start();
 
@@ -750,7 +723,7 @@ public class StarSystem : SpaceObjectDatabase
         ((Beam)bullet.CommonSimpleObject()).Initialize(parameters);
 
         bullet.Connect(this, null);
-        Bullets.Add(bullet);
+        Bullets.AddObject(bullet);
     }
 
     public ServerObject CreateAsteroid(ObjectId id)
@@ -758,7 +731,7 @@ public class StarSystem : SpaceObjectDatabase
         AsteroidFields.Asteroid asteroid = new AsteroidFields.Asteroid();
         asteroid.LinkCommonObject(id);
         asteroid.Connect(this, null);
-        Asteroids.Add(asteroid);
+        Asteroids.AddObject(asteroid);
 
         return asteroid;
     }
@@ -768,7 +741,7 @@ public class StarSystem : SpaceObjectDatabase
         AsteroidFields.AsteroidMine mine = new AsteroidFields.AsteroidMine();
         mine.LinkCommonObject(id);
         mine.Connect(this, null);
-        Asteroids.Add(mine);
+        Asteroids.AddObject(mine);
 
         return mine;
     }
@@ -788,7 +761,7 @@ public class StarSystem : SpaceObjectDatabase
         ServerSolar solar = new ServerSolar();
         solar.CreateCommonObject(archetype);
         ((Solar)solar.CommonSimpleObject()).Initialize(parameters);
-        Solars.Add(solar);
+        Solars.AddObject(solar);
         archetype.Release();
         solar.Connect(this, null);
         solar.InitializeEquipment();
@@ -835,7 +808,7 @@ public class StarSystem : SpaceObjectDatabase
 
         solar.Connect(this, null);
         solar.InitializeEquipment();
-        Solars.Add(solar);
+        Solars.AddObject(solar);
 
         SpatialPartition<SpaceObject>? index = GetSpatial(ObjectTypeSet.Solars);
         if (index != null)
@@ -910,7 +883,7 @@ public class StarSystem : SpaceObjectDatabase
 
         ship.Connect(this, null);
         ship.InitializeEquipmentIds(newShip.EquipmentIdMaker);
-        Ships.Add(ship);
+        Ships.AddObject(ship);
 
         if (!GameMode.IsSinglePlayer() || creation.OwnerPlayer != ClientId.None)
         {
@@ -968,7 +941,7 @@ public class StarSystem : SpaceObjectDatabase
         for (int collisionIndex = 0; collisionIndex < count; collisionIndex++)
         {
             string? group = PhysicsSystem.GetCollisionGroup(collisions[collisionIndex]);
-            if (@event.CollisionGroup == null || group == null || !string.Equals(@event.CollisionGroup, group, global::System.StringComparison.OrdinalIgnoreCase))
+            if (@event.CollisionGroup == null || group == null || !string.Equals(@event.CollisionGroup, group, StringComparison.OrdinalIgnoreCase))
             {
                 objects.Add(Hierarchy.GetRoot(collisions[collisionIndex]));
             }
@@ -1002,11 +975,11 @@ public class StarSystem : SpaceObjectDatabase
                 }
 
                 DamageList damage = new();
-                damage.SetCause(@event.Cause);
-                damage.SetInflictorId(@event.AttackerId);
+                damage.Cause = @event.Cause;
+                damage.InflictorId = @event.AttackerId;
                 if (attacker != null)
                 {
-                    damage.SetInflictorOwnerPlayer(attacker.CommonSimpleObject().GetOwnerPlayer());
+                    damage.InflictorOwnerPlayer = attacker.CommonSimpleObject().GetOwnerPlayer();
                 }
                 @object.ProcessExplosionDamage(@event, damage);
                 @object.ApplyDamageList(damage);
@@ -1027,7 +1000,7 @@ public class StarSystem : SpaceObjectDatabase
                 float lengthSquared = direction.MagnitudeSquared();
                 if (lengthSquared != 0.0f)
                 {
-                    direction *= 1.0f / global::System.MathF.Sqrt(lengthSquared);
+                    direction *= 1.0f / MathF.Sqrt(lengthSquared);
                 }
                 else
                 {
@@ -1109,10 +1082,10 @@ public class StarSystem : SpaceObjectDatabase
 
     public void UpdateObject(ObjectUpdateInfo updateInfo, ClientId client)
     {
-        MetaNode<ServerObject>? node = null;
-        while (Ships.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
         {
-            SimpleObject simple = node.RequiredData.CommonSimpleObject();
+            ServerObject listed = Ships[listIndex];
+            SimpleObject simple = listed.CommonSimpleObject();
             if (simple.GetId() != updateInfo.ObjectId)
             {
                 continue;
@@ -1138,7 +1111,7 @@ public class StarSystem : SpaceObjectDatabase
         }
     }
 
-    public uint FindObjects(global::System.Span<ObjectId> ids, uint maxIds, in Vector position, float radius, ObjectTypeSet types)
+    public uint FindObjects(Span<ObjectId> ids, uint maxIds, in Vector position, float radius, ObjectTypeSet types)
     {
         uint count = 0;
         if (types.Overlaps(ObjectTypeSet.Ships))
@@ -1206,13 +1179,9 @@ public class StarSystem : SpaceObjectDatabase
                     }
                 }
 
-                MetaNode<ServerObject>? node = null;
-                while (Active.Traverse(ref node))
+                foreach (ServerObject active in Active)
                 {
-                    if (node.Data != null)
-                    {
-                        result.Add(node.Data);
-                    }
+                    result.Add(active);
                 }
 
                 if (result.Count > 1)
@@ -1296,10 +1265,10 @@ public class StarSystem : SpaceObjectDatabase
 
             if (!GameMode.IsSinglePlayer() && Observers.Count != 0)
             {
-                MetaNode<ServerObject>? node = null;
-                while (Bullets.Traverse(ref node))
+                for (int listIndex = 0; listIndex < Bullets.Count; listIndex++)
                 {
-                    ((Beam)node.RequiredData.CommonSimpleObject()).Move(delta);
+                    ServerObject listed = Bullets[listIndex];
+                    ((Beam)listed.CommonSimpleObject()).Move(delta);
                 }
 
                 PhysicsSystem.Update(System.GetId(), delta);
@@ -1353,34 +1322,18 @@ public class StarSystem : SpaceObjectDatabase
     {
         if (@object.GetObjectType().IsSolar)
         {
-            Active.Append(@object);
+            Active.Add(@object);
         }
     }
 
     public void RemoveActive(ServerObject @object)
     {
-        MetaNode<ServerObject>? node = null;
-        while (Active.Traverse(ref node))
-        {
-            if (node.Data == @object)
-            {
-                Active.Remove(ref node);
-                return;
-            }
-        }
+        Active.Remove(@object);
     }
 
     public ServerObject? FindSolar(uint nickname)
     {
-        MetaNode<ServerObject>? node = null;
-        while (Solars.Traverse(ref node))
-        {
-            if (((Solar)node.RequiredData.CommonSimpleObject()).Nickname == nickname)
-            {
-                return node.Data;
-            }
-        }
-        return null;
+        return Solars.Find(solar => ((Solar)solar.CommonSimpleObject()).Nickname == nickname);
     }
 
     public ServerObject? Find(ObjectId id)
@@ -1394,10 +1347,10 @@ public class StarSystem : SpaceObjectDatabase
         {
             foreach (ObjectList list in new ObjectList[] { Solars, Asteroids })
             {
-                MetaNode<ServerObject>? node = list.Find(id);
-                if (node != null)
+                ServerObject? found = list.Find(id);
+                if (found != null)
                 {
-                    return node.Data;
+                    return found;
                 }
             }
         }
@@ -1405,10 +1358,10 @@ public class StarSystem : SpaceObjectDatabase
         {
             foreach (ObjectList list in new ObjectList[] { Ships, Loot, Guided, Mines, CounterMeasures })
             {
-                MetaNode<ServerObject>? node = list.Find(id);
-                if (node != null)
+                ServerObject? found = list.Find(id);
+                if (found != null)
                 {
-                    return node.Data;
+                    return found;
                 }
             }
         }
@@ -1461,8 +1414,7 @@ public class StarSystem : SpaceObjectDatabase
             return null;
         }
 
-        MetaNode<ServerObject>? node = list.Find(id);
-        return node != null ? node.Data : null;
+        return list.Find(id);
     }
 
     public void JumpOut(ServerObject @object, ServerEquippedObject gate)
@@ -1473,15 +1425,15 @@ public class StarSystem : SpaceObjectDatabase
             return;
         }
 
-        MetaNode<ServerObject>? node = null;
-        while (Ships.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
         {
-            if (node.RequiredData.CommonSimpleObject().GetOwnerPlayer() != ClientId.None)
+            ServerObject listed = Ships[listIndex];
+            if (listed.CommonSimpleObject().GetOwnerPlayer() != ClientId.None)
             {
                 continue;
             }
 
-            BehaviorManager? behavior = ((Ship)node.RequiredData.CommonSimpleObject()).GetBehaviorInterface();
+            BehaviorManager? behavior = ((Ship)listed.CommonSimpleObject()).GetBehaviorInterface();
             if (behavior != null)
             {
                 ObjectGoneEvent gone = new();
@@ -1566,10 +1518,9 @@ public class StarSystem : SpaceObjectDatabase
 
     public void FindDocking(List<SpaceObject> objects, BaseId @base)
     {
-        MetaNode<ServerObject>? node = null;
-        while (Solars.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Solars.Count; listIndex++)
         {
-            ServerObject @object = node.RequiredData;
+            ServerObject @object = Solars[listIndex];
             Solar solar = (Solar)@object.CommonSimpleObject();
             if (solar.DockTarget != BaseId.None)
             {
@@ -1584,10 +1535,9 @@ public class StarSystem : SpaceObjectDatabase
             }
         }
 
-        node = null;
-        while (Ships.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
         {
-            ServerObject @object = node.RequiredData;
+            ServerObject @object = Ships[listIndex];
             EquippedObject eqobj = (EquippedObject)@object.CommonSimpleObject();
             if (eqobj.DockTarget != BaseId.None && (@base == BaseId.None || eqobj.DockTarget == @base))
             {
@@ -1600,7 +1550,7 @@ public class StarSystem : SpaceObjectDatabase
     {
         if (ship.CommonSimpleObject().GetOwnerPlayer() != ClientId.None)
         {
-            GameLog.Error("StarSystem.Launch called on a player!");
+            Log.Error("StarSystem.Launch called on a player!");
             return;
         }
 
@@ -1610,16 +1560,16 @@ public class StarSystem : SpaceObjectDatabase
 
     public void RemoveObject(ObjectId id)
     {
-        MetaNode<ServerObject>? node = null;
-        while (Ships.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
         {
-            node.RequiredData.NotifyBehavior(id);
+            ServerObject listed = Ships[listIndex];
+            listed.NotifyBehavior(id);
         }
 
-        node = null;
-        while (Solars.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Solars.Count; listIndex++)
         {
-            node.RequiredData.NotifyBehavior(id);
+            ServerObject listed = Solars[listIndex];
+            listed.NotifyBehavior(id);
         }
     }
 
@@ -1634,17 +1584,7 @@ public class StarSystem : SpaceObjectDatabase
             }
         }
 
-        ServerSpace.ForgetObject(ship.GetId());
-
-        MetaNode<ServerObject>? node = null;
-        while (Ships.Traverse(ref node))
-        {
-            if (node.Data == ship)
-            {
-                Ships.Remove(ref node);
-                break;
-            }
-        }
+        Ships.Remove(ship);
 
         ship.Disconnect(parameters);
     }
@@ -1656,10 +1596,10 @@ public class StarSystem : SpaceObjectDatabase
         SimpleObject commonObject = ship.CommonSimpleObject();
         commonObject.Transform.Translation = position;
         commonObject.Transform.Orientation = orientation;
-        EngineHost.Engine.UpdateInstance(commonObject.Index, 0.0f);
+        commonObject.Instance?.UpdateJoints();
 
         ship.Connect(this, parameters);
-        Ships.Add(ship);
+        Ships.AddObject(ship);
 
         ShipCreateInfo creation = new();
         Ship? cship = ship.GetCommonObject() as Ship;
@@ -1745,16 +1685,16 @@ public class StarSystem : SpaceObjectDatabase
         ObjectType type = impact.Munition.Type;
         if (type == ObjectType.Bullet)
         {
-            damage.SetCause(DamageCause.Gun);
+            damage.Cause = DamageCause.Gun;
         }
         else
         {
-            damage.SetCause(type == ObjectType.Guided ? DamageCause.GuidedHit : DamageCause.Collision);
+            damage.Cause = type == ObjectType.Guided ? DamageCause.GuidedHit : DamageCause.Collision;
         }
-        damage.SetInflictorId(collision.Attacker);
+        damage.InflictorId = collision.Attacker;
         if (attacker != null)
         {
-            damage.SetInflictorOwnerPlayer(attacker.CommonSimpleObject().GetOwnerPlayer());
+            damage.InflictorOwnerPlayer = attacker.CommonSimpleObject().GetOwnerPlayer();
         }
 
         target.ProcessMunitionImpact(impact, damage);
@@ -1788,11 +1728,11 @@ public class StarSystem : SpaceObjectDatabase
         hit.AttackerId = collision.Attacker;
 
         DamageList damage = new();
-        damage.SetCause(DamageCause.Collision);
-        damage.SetInflictorId(hit.AttackerId);
+        damage.Cause = DamageCause.Collision;
+        damage.InflictorId = hit.AttackerId;
         if (other != null)
         {
-            damage.SetInflictorOwnerPlayer(other.CommonSimpleObject().GetOwnerPlayer());
+            damage.InflictorOwnerPlayer = other.CommonSimpleObject().GetOwnerPlayer();
         }
 
         @object.ProcessDamageHit(hit, damage);
@@ -1814,17 +1754,9 @@ public class StarSystem : SpaceObjectDatabase
         {
             found = Find(root.GetId());
         }
-        else
+        else if (@object.ServerWrapper is ServerObject beam && beam.List == Bullets)
         {
-            MetaNode<ServerObject>? node = null;
-            while (Bullets.Traverse(ref node))
-            {
-                if (node.RequiredData.GetCommonObject() == @object)
-                {
-                    found = node.RequiredData;
-                    break;
-                }
-            }
+            found = beam;
         }
 
         if (found == null)
@@ -1839,10 +1771,10 @@ public class StarSystem : SpaceObjectDatabase
             return;
         }
 
-        int instance = @object.PartToInstance(part);
-        if (instance == -1)
+        EngineInstance? instance = @object.PartToInstance(part);
+        if (instance == null)
         {
-            instance = @object.GetIndex();
+            instance = @object.Instance;
         }
         subObject = eqobj.InstanceToSubObjectId(instance);
 
@@ -1858,13 +1790,13 @@ public class StarSystem : SpaceObjectDatabase
 
     public void ProcessCollisions()
     {
-        MetaNode<ServerObject>? node = null;
-        while (Bullets.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Bullets.Count; listIndex++)
         {
-            PhysicsSystem.GenerateCollisions((Beam)node.RequiredData.CommonSimpleObject());
+            ServerObject listed = Bullets[listIndex];
+            PhysicsSystem.GenerateCollisions((Beam)listed.CommonSimpleObject());
         }
 
-        PhysicsSystem.GetCollisions(GetId(), out global::System.ReadOnlySpan<PhysicsSystem.CollisionEvent> events);
+        PhysicsSystem.GetCollisions(GetId(), out ReadOnlySpan<PhysicsSystem.CollisionEvent> events);
         for (int eventIndex = 0; eventIndex < events.Length; eventIndex++)
         {
             PhysicsSystem.CollisionEvent @event = events[eventIndex];
@@ -1893,6 +1825,8 @@ public class StarSystem : SpaceObjectDatabase
             reverse.OtherSubObject = subA;
             second.ProcessCollision(reverse);
         }
+
+        PhysicsSystem.ClearCollisions(GetId());
     }
 
     public override SpaceObject? FindObject(ObjectId id)
@@ -1904,38 +1838,38 @@ public class StarSystem : SpaceObjectDatabase
     {
         SpaceObject? @object = null;
         if (iterator.Types.Overlaps(ObjectTypeSet.Ships) &&
-            (@object = TraverseList(iterator.Types, Ships, ref iterator.Node, ref iterator.List, !iterator.Types.IsSupersetOf(ObjectTypeSet.Ships))) != null)
+            (@object = TraverseList(iterator.Types, Ships, iterator, !iterator.Types.IsSupersetOf(ObjectTypeSet.Ships))) != null)
         {
             return @object;
         }
         if (iterator.Types.Overlaps(ObjectTypeSet.Solars) &&
-            (@object = TraverseList(iterator.Types, Solars, ref iterator.Node, ref iterator.List, !iterator.Types.IsSupersetOf(ObjectTypeSet.Solars))) != null)
+            (@object = TraverseList(iterator.Types, Solars, iterator, !iterator.Types.IsSupersetOf(ObjectTypeSet.Solars))) != null)
         {
             return @object;
         }
-        if (iterator.Types.Contains(ObjectType.Loot) && (@object = TraverseList(iterator.Types, Loot, ref iterator.Node, ref iterator.List, false)) != null)
+        if (iterator.Types.Contains(ObjectType.Loot) && (@object = TraverseList(iterator.Types, Loot, iterator, false)) != null)
         {
             return @object;
         }
-        if (iterator.Types.Contains(ObjectType.Guided) && (@object = TraverseList(iterator.Types, Guided, ref iterator.Node, ref iterator.List, false)) != null)
+        if (iterator.Types.Contains(ObjectType.Guided) && (@object = TraverseList(iterator.Types, Guided, iterator, false)) != null)
         {
             return @object;
         }
-        if (iterator.Types.Contains(ObjectType.Bullet) && (@object = TraverseList(iterator.Types, Bullets, ref iterator.Node, ref iterator.List, false)) != null)
+        if (iterator.Types.Contains(ObjectType.Bullet) && (@object = TraverseList(iterator.Types, Bullets, iterator, false)) != null)
         {
             return @object;
         }
-        if (iterator.Types.Contains(ObjectType.Mine) && (@object = TraverseList(iterator.Types, Mines, ref iterator.Node, ref iterator.List, false)) != null)
+        if (iterator.Types.Contains(ObjectType.Mine) && (@object = TraverseList(iterator.Types, Mines, iterator, false)) != null)
         {
             return @object;
         }
-        if (iterator.Types.Contains(ObjectType.Countermeasure) && (@object = TraverseList(iterator.Types, CounterMeasures, ref iterator.Node, ref iterator.List, false)) != null)
+        if (iterator.Types.Contains(ObjectType.Countermeasure) && (@object = TraverseList(iterator.Types, CounterMeasures, iterator, false)) != null)
         {
             return @object;
         }
         if (iterator.Types.Contains(ObjectType.Asteroid))
         {
-            @object = TraverseList(iterator.Types, Asteroids, ref iterator.Node, ref iterator.List, false);
+            @object = TraverseList(iterator.Types, Asteroids, iterator, false);
         }
         return @object;
     }
@@ -1987,7 +1921,7 @@ public class StarSystem : SpaceObjectDatabase
         CreateLoot(ObjectId.None, LootKind.Spawned, [loot], 1);
     }
 
-    public void SendComm(ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, global::System.ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence, bool global)
+    public void SendComm(ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence, bool global)
     {
         Vector position = default;
         bool noSender = !sender.IsValid;
@@ -2039,10 +1973,9 @@ public class StarSystem : SpaceObjectDatabase
     public void GoTradelane(ObjectId ship, ObjectId firstRing, ObjectId secondRing, bool instant)
     {
         ClientId client = ClientId.None;
-        MetaNode<ServerObject>? node = null;
-        while (Ships.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
         {
-            ServerObject @object = node.RequiredData;
+            ServerObject @object = Ships[listIndex];
             if (@object.GetId() == ship)
             {
                 client = @object.CommonSimpleObject().GetOwnerPlayer();
@@ -2065,7 +1998,7 @@ public class StarSystem : SpaceObjectDatabase
                 BehaviorManager? behavior = ((Ship)@object.CommonSimpleObject()).GetBehaviorInterface();
                 if (behavior != null)
                 {
-                    global::Liberty.Game.Common.Ai.TradelaneEvent @event = new();
+                    TradelaneEvent @event = new();
                     @event.Enter = true;
                     @event.ExitLane = false;
                     @event.Instant = instant;
@@ -2094,10 +2027,9 @@ public class StarSystem : SpaceObjectDatabase
     public void StopTradelane(ObjectId ship, ObjectId firstRing, ObjectId secondRing)
     {
         ClientId client = ClientId.None;
-        MetaNode<ServerObject>? node = null;
-        while (Ships.Traverse(ref node))
+        for (int listIndex = 0; listIndex < Ships.Count; listIndex++)
         {
-            ServerObject @object = node.RequiredData;
+            ServerObject @object = Ships[listIndex];
             if (@object.GetId() == ship)
             {
                 client = @object.CommonSimpleObject().GetOwnerPlayer();
@@ -2121,7 +2053,7 @@ public class StarSystem : SpaceObjectDatabase
                 BehaviorManager? behavior = ((Ship)@object.CommonSimpleObject()).GetBehaviorInterface();
                 if (behavior != null)
                 {
-                    global::Liberty.Game.Common.Ai.TradelaneEvent @event = new();
+                    TradelaneEvent @event = new();
                     @event.Enter = false;
                     @event.ExitLane = false;
                     @event.Instant = false;
@@ -2274,8 +2206,7 @@ public class StarSystem : SpaceObjectDatabase
         if (GoodList.IsCombinable(archetypeId) && !mission)
         {
             EquippedObject eqobj = equippedObject.CommonEquippedObject();
-            EquipTraverser traverser = new(EquipType.Cargo);
-            for (Equip? equipment = eqobj.EquipManager.Traverse(traverser); equipment != null; equipment = eqobj.EquipManager.Traverse(traverser))
+            foreach (Equip equipment in eqobj.EquipManager.Equipment(EquipType.Cargo))
             {
                 if (equipment.GetArchetype().GetId() == archetypeId)
                 {
@@ -2313,12 +2244,12 @@ public class StarSystem : SpaceObjectDatabase
             }
 
             EquipmentItem item = new();
-            item.SetId(id);
-            item.SetArchetypeId(archetypeId);
+            item.Id = id;
+            item.ArchetypeId = archetypeId;
             item.SetCount((int)count);
-            item.SetStatus(status);
-            item.SetEquipped(false);
-            item.SetTemporary(mission);
+            item.Status = status;
+            item.Equipped = false;
+            item.Temporary = mission;
             item.MakeInternal();
             if (equippedObject.CommonEquippedObject().AddItem(item))
             {
@@ -2339,7 +2270,7 @@ public class StarSystem : SpaceObjectDatabase
         }
         else
         {
-            GameLog.Error("StarSystem.AddCargo: failed to get the client's cargo description.");
+            Log.Error("StarSystem.AddCargo: failed to get the client's cargo description.");
         }
 
         return cargo != null ? cargo.GetId() : SubObjectIds.None;
@@ -2358,7 +2289,7 @@ public class StarSystem : SpaceObjectDatabase
         cargo.GetEquipmentItem(item);
         cargo.RemoveFromStack(count);
         item.SetCount((int)cargo.GetCount());
-        item.SetStatus(cargo.GetRelativeHealth());
+        item.Status = cargo.GetRelativeHealth();
 
         ClientId client = @object.CommonSimpleObject().GetOwnerPlayer();
         if (ServerModule.Current.Players.IsLoggedInShipOwner(client, @object.GetId()))
@@ -2565,7 +2496,7 @@ public class StarSystem : SpaceObjectDatabase
         packet.Orientation = new Quaternion(guided.GetOrientation());
         packet.OwnerId = guided.GetOwner();
         packet.TargetId = guided.GetTarget() is { } target ? target.GetId() : ObjectId.None;
-        packet.TargetSubObject = guided.GetSubTarget();
+        packet.TargetSubObject = guided.SubTarget;
         packet.LauncherId = SubObjectIds.None;
     }
 
@@ -2602,39 +2533,30 @@ public class StarSystem : SpaceObjectDatabase
         return objectA is Munition || objectB is Munition;
     }
 
-    internal static SpaceObject? TraverseList(ObjectTypeSet types, ObjectList objects, ref object? node, ref object? list, bool filtered)
+    internal static SpaceObject? TraverseList(ObjectTypeSet types, ObjectList objects, SpaceObjectDatabase.Iterator iterator, bool filtered)
     {
-        if (list != null && !ReferenceEquals(list, objects))
+        if (iterator.List != null && !ReferenceEquals(iterator.List, objects))
         {
             return null;
         }
 
-        MetaNode<ServerObject>? current = (MetaNode<ServerObject>?)node;
-        ServerObject? @object = null;
-        while (objects.Traverse(ref current))
+        for (int index = iterator.List == null ? 0 : iterator.Index; index < objects.Count; index++)
         {
+            ServerObject @object = objects[index];
             ObjectType type = ObjectType.None;
-            if (!filtered || (current.RequiredData.QueryObjectType(ref type) == ObjectResult.Ok && types.Contains(type)))
+            if (!filtered || (@object.QueryObjectType(ref type) == ObjectResult.Ok && types.Contains(type)))
             {
-                @object = current.RequiredData;
-                break;
+                iterator.Index = index + 1;
+                iterator.List = objects;
+                return @object;
             }
         }
 
-        if (@object != null)
-        {
-            node = current;
-            list = objects;
-        }
-        else
-        {
-            node = null;
-            list = null;
-        }
-        return @object;
+        iterator.List = null;
+        return null;
     }
 
-    internal static uint RemoveDuplicates(global::System.Span<SpaceObject?> objects, uint count)
+    internal static uint RemoveDuplicates(Span<SpaceObject?> objects, uint count)
     {
         uint kept = 0;
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
@@ -2657,12 +2579,12 @@ public class StarSystem : SpaceObjectDatabase
         return kept;
     }
 
-    internal static void DeleteObjects(ObjectList objects)
+    internal static void DeleteObjects(List<ServerObject> objects)
     {
-        MetaNode<ServerObject>? node = null;
-        while (objects.Traverse(ref node))
+        for (int index = 0; index < objects.Count; index++)
         {
-            ObjectId id = node.RequiredData.GetId();
+            ServerObject @object = objects[index];
+            ObjectId id = @object.GetId();
             if (id != ObjectId.None)
             {
                 if (id.IsStatic)
@@ -2675,20 +2597,19 @@ public class StarSystem : SpaceObjectDatabase
                 }
             }
 
-            node.RequiredData.Delete();
-            node.Data = null;
+            @object.Delete();
         }
-        objects.Free();
+        objects.Clear();
     }
 
     private static GameObject RequireCollider(GameObject? @object)
     {
-        return @object ?? throw new global::System.InvalidOperationException("The collision has no object.");
+        return @object ?? throw new InvalidOperationException("The collision has no object.");
     }
 
     private static Loadout.Map RequireLoadout(uint id)
     {
-        return Loadout.Get(id) ?? throw new global::System.InvalidOperationException($"There is no loadout {id}.");
+        return Loadout.Get(id) ?? throw new InvalidOperationException($"There is no loadout {id}.");
     }
 
     internal static EquippedObject? AsEquippedObject(ServerObject? @object)

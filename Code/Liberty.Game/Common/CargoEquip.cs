@@ -4,11 +4,6 @@ namespace Liberty.Game.Common;
 
 public class CargoEquip : InternalEquip
 {
-    public CargoPodEquip? GetContainer()
-    {
-        return Container;
-    }
-
     public uint GetCount()
     {
         return Count;
@@ -20,9 +15,6 @@ public class CargoEquip : InternalEquip
 
     public CargoEquip(EquippedObject owner, ushort id, Archetype.Equipment archetype, bool temporary) : base(EquipType.Cargo, owner, id, archetype, temporary)
     {
-        Container = null;
-        HitPoints = 0.0f;
-        Count = 0;
         base.Activate(false);
     }
 
@@ -41,9 +33,7 @@ public class CargoEquip : InternalEquip
         {
             return;
         }
-        EquipTraverser traverser = new(EquipType.CargoPod);
-        for (CargoPodEquip? pod = CargoPodEquip.Cast(Owner.EquipManager.Traverse(traverser)); pod != null;
-            pod = CargoPodEquip.Cast(Owner.EquipManager.Traverse(traverser)))
+        foreach (CargoPodEquip pod in Owner.EquipManager.Equipment(EquipType.CargoPod))
         {
             if (pod.IsConnected() && string.Equals(pod.GetParentHardpointName().GetString(), hardpoint.GetString(), StringComparison.OrdinalIgnoreCase))
             {
@@ -54,7 +44,7 @@ public class CargoEquip : InternalEquip
         }
         if (Container == null)
         {
-            GameLog.Error($"{IdentifyEquipment()} cannot find a cargo pod attached to hardpoint {hardpoint.GetString()} for {Owner.GetArchetype().Nickname.GetString()}.");
+            Log.Error($"{IdentifyEquipment()} cannot find a cargo pod attached to hardpoint {hardpoint.GetString()} for {Owner.GetArchetype().Nickname.GetString()}.");
         }
     }
 
@@ -122,12 +112,12 @@ public class CargoEquip : InternalEquip
         {
             return false;
         }
-        item.SetArchetypeId(archetype.GetId());
-        item.SetId(Id);
-        item.SetStatus(HitPoints / archetype.HitPoints);
+        item.ArchetypeId = archetype.GetId();
+        item.Id = Id;
+        item.Status = HitPoints / archetype.HitPoints;
         item.SetCount((int)Count);
-        item.SetEquipped(false);
-        item.SetTemporary(Temporary);
+        item.Equipped = false;
+        item.Temporary = Temporary;
         if (Container != null)
         {
             item.SetHardpoint(Container.GetParentHardpointName());

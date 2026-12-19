@@ -35,20 +35,20 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
     }
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The ship trader has no controls."); set; }
-    private int _spendableMoney = 0;
-    private Package[] _packages = Arrays.New<Package>(PackageCount);
-    private int _shownPackageCount = 0;
+    private int _spendableMoney;
+    private readonly Package[] _packages = Arrays.New<Package>(PackageCount);
+    private int _shownPackageCount;
     private int _chosenPackage = -1;
     private int _hoveredPackage = -1;
     private bool _startNextDrag = true;
-    private int _ownShipClass = 0;
-    private float _baseFeeling = 0.0f;
-    private uint _shownLevel = 0;
+    private int _ownShipClass;
+    private float _baseFeeling;
+    private uint _shownLevel;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -66,9 +66,9 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
         MouseAreaOffset = new Vector(0.64f, -0.27f, 0.0f);
         Controls = new ControlSet(this, market, shipGoods);
 
-        _spendableMoney = Player.GetCash();
-        _spendableMoney += InventoryItems.GetItemsValue(Player.GetEquipment(), 0, null);
-        _spendableMoney += InventoryItems.GetShipValue(Player.GetShipArchetype());
+        _spendableMoney = Player.Cash;
+        _spendableMoney += InventoryItems.GetItemsValue(Player.Equipment, 0, null);
+        _spendableMoney += InventoryItems.GetShipValue(Player.ShipArchetype);
         ZOrder = 100;
         SetOffset(new Vector(-0.64f, 0.33f, -1.288f));
         MoveTo(Transform.Translation);
@@ -80,10 +80,7 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
         return base.Setup(parent, setup);
     }
 
-    public override void CloseVendorWindow()
-    {
-        Close();
-    }
+    public override void CloseVendorWindow() => Close();
 
     public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
@@ -159,9 +156,9 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
         return false;
     }
 
-    public override bool OnKey(int key, in WindowKey state)
+    public override bool OnKey(VirtualKey key, in WindowKey state)
     {
-        if (state.Down && key == VirtualKeys.Escape)
+        if (state.Down && key == VirtualKey.Escape)
             Close();
         return false;
     }
@@ -210,9 +207,9 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
         }
         else
         {
-            ship = Archetype.RequireShip(Player.GetShipArchetype());
+            ship = Archetype.RequireShip(Player.ShipArchetype);
             Controls.ShipView.SetShip(ship.GetId(), true, false);
-            Controls.ShipView.SetEquipment(Player.GetEquipment());
+            Controls.ShipView.SetEquipment(Player.Equipment);
             Controls.ViewName.ReplaceTextIds(ship.IdsName);
             Controls.ViewClass.ReplaceTextIds(s_shipClassNames[_ownShipClass]);
         }
@@ -249,8 +246,7 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
         Package package = _packages[_chosenPackage];
         if (package.State == PackageState.PackageLevelTooLow)
         {
-            string format = "";
-            ResourceStrings.Load(IdsLevelNeeded, ref format, 4096);
+            string format = ResourceStrings.Load(IdsLevelNeeded, 4096);
             Controls.ErrorHelp.ReplaceText(ResourceFormat.FormatWide(format, package.RequiredLevel));
         }
         else if (package.State == PackageState.PackageRankTooLow)
@@ -295,7 +291,7 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
         WireControls.ShareSides(Controls.IconFrames, _shownPackageCount);
         base.Draw();
 
-        if (Controls.ShipView.HitTest(WindowManager.GetMousePosition()))
+        if (Controls.ShipView.HitTest(WindowManager.MousePosition))
         {
             if (Mouse.LeftDown || Mouse.RightDown)
             {
@@ -322,13 +318,13 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
     public override void Update()
     {
         base.Update();
-        if (Player.GetRankLevel() != _shownLevel)
+        if (Player.RankLevel != _shownLevel)
             UpdatePackages();
     }
 
     private void UpdatePackages()
     {
-        int level = (int)Player.GetRankLevel();
+        int level = (int)Player.RankLevel;
         _shownLevel = (uint)level;
         LocationMarket market = LocationController.Instance.RequireMarket(LocationController.Instance.CurrentBase);
         int chosenMarketIndex = _chosenPackage >= 0 ? _packages[_chosenPackage].MarketIndex : -1;
@@ -456,11 +452,9 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
                         }
                     }
 
-                    GoodInfoList? goodList = GoodList.Get();
-                    if (goodList != null)
+                    if (GoodList.Get() is { } goodList)
                     {
-                        GoodInfo? shipGood = goodList.FindByShipArchetype(hull.ShipArchetypeId);
-                        if (shipGood != null)
+                        if (goodList.FindByShipArchetype(hull.ShipArchetypeId) is { } shipGood)
                         {
                             name = $"ShipTraderShipMesh{packageIndex}";
                             StaticControl icon = window.CreateStatic(name, shipGood.ItemIcon, new Vector(0.277f, 0.13f - packageIndex * 0.068f, -1.288f),
@@ -508,23 +502,20 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
             Values = window.CreateRichText("ShipInfoCard_Values", 0.14f, 0.2f, new Vector(0.27f, -0.164f, -1.0f), true);
             Cash = window.CreateText("PlayerCash", "Normal", new Vector(0.23f, -0.137f, 0.0f), null, 0.413f, 0.03f, StringId.None, TextAlignment.Center,
                 StringId.None, false);
-            NeuroNetInventory.FormatNumber(ref buffer, Player.GetCash(), ResourceStrings.IdsCreditsPrefix);
+            NeuroNetInventory.FormatNumber(ref buffer, Player.Cash, ResourceStrings.IdsCreditsPrefix);
             Cash.ReplaceText(buffer);
             window.CreateText("ShipTraderTitle", "PageHeader", new Vector(1.07f, -0.085f, 0.0f), null, 0.422f, 0.03f, IdsTitle, TextAlignment.Center, StringId.None, false);
 
-            ArchetypeId shipArchetypeId = Player.GetShipArchetype();
+            ArchetypeId shipArchetypeId = Player.ShipArchetype;
             if (shipArchetypeId != ArchetypeId.None)
             {
                 window.CreateText("ShipTraderCurrentShipText", "PageHeader", new Vector(0.235f, -0.085f, 0.0f), null, 0.41f,
                     0.03f, IdsCurrentShip, TextAlignment.Center, StringId.None, false);
-                Archetype.Ship? ship = Archetype.GetShip(shipArchetypeId);
-                if (ship != null)
+                if (Archetype.GetShip(shipArchetypeId) is { } ship)
                 {
-                    GoodInfoList? goodList = GoodList.Get();
-                    if (goodList != null)
+                    if (GoodList.Get() is { } goodList)
                     {
-                        GoodInfo? shipGood = goodList.FindByShipArchetype(shipArchetypeId);
-                        if (shipGood != null)
+                        if (goodList.FindByShipArchetype(shipArchetypeId) is { } shipGood)
                         {
                             StaticControl ownShipModel = window.CreateStatic("ShipTraderCurrentShipMesh", shipGood.ItemIcon,
                                 new Vector(-0.557f, 0.13f, -1.288f), null, new Vector(0.035f, 0.041f, 0.0f), false, false,
@@ -565,14 +556,9 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
             StringId baseName = LocationController.Instance.GetBaseName();
             if (baseName != StringId.None)
             {
-                string dealer = "";
-                string @base = "";
-                string format = "";
-                if (ResourceStrings.Load(IdsShipDealer, ref dealer, 64) == 0)
-                    dealer = "";
-                if (ResourceStrings.Load(baseName, ref @base, 64) == 0)
-                    @base = "";
-                ResourceStrings.Load(IdsWelcome, ref format, 63);
+                string dealer = ResourceStrings.Load(IdsShipDealer, 64);
+                string @base = ResourceStrings.Load(baseName, 64);
+                string format = ResourceStrings.Load(IdsWelcome, 63);
                 buffer = ResourceFormat.FormatWide(format, @base, dealer);
                 buffer = buffer.ToUpperInvariant();
                 Welcome.ReplaceText(buffer);
@@ -586,7 +572,7 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
     }
 
     internal const int PackageCount = 3;
-    internal static StringId[] s_shipClassNames = [(StringId)923, (StringId)924, (StringId)925, (StringId)926];
+    internal static readonly StringId[] s_shipClassNames = [(StringId)923, (StringId)924, (StringId)925, (StringId)926];
     internal const StringId IdsBuyTip = (StringId)0x325;
     internal const StringId IdsBuy = (StringId)0x39A;
     internal const StringId IdsTitle = (StringId)0x460;
@@ -611,13 +597,13 @@ public class NeuroNetShipTrader : WindowControl, Event.IHandler
     {
         public GoodId GoodId;
         public GoodInfo? Info;
-        public int Price = 0;
-        public int ShipClass = 0;
-        public PackageState State = PackageState.PackageForSale;
-        public int RequiredLevel = 0;
+        public int Price;
+        public int ShipClass;
+        public PackageState State;
+        public int RequiredLevel;
         public string? IconModel;
-        public StringId IdsName = StringId.None;
-        public int MarketIndex = 0;
+        public StringId IdsName;
+        public int MarketIndex;
     }
 
     internal const int ShipClassCount = 4;

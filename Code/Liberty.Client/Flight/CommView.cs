@@ -1,16 +1,14 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Flight;
 
 public class CommView
 {
-    public CommView()
-    {
-        Reset();
-    }
+    public CommView() => Reset();
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         if (CornerModel.IsValid())
         {
@@ -18,8 +16,6 @@ public class CommView
         }
         CornerModel.Delete();
     }
-
-    public void Delete() => Destruct();
 
     public void Reset()
     {
@@ -72,13 +68,10 @@ public class CommView
         return true;
     }
 
-    public bool IsOpen()
-    {
-        return Shown && !Closing;
-    }
+    public bool IsOpen() => Shown && !Closing;
 
     public bool Shown;
-    public global::Liberty.Platform.Interop.Rect StaticRect;
+    public Rect StaticRect;
     public Vector WindowPosition;
     public Vector ButtonPosition;
     public float WindowWidth;
@@ -87,8 +80,8 @@ public class CommView
     public bool Opening;
     public bool Closing;
     public bool ShowStatic;
-    public Object3D CornerModel = new();
-    public Transform[] Corners = Arrays.Filled(4, Transform.Identity);
+    public readonly Object3D CornerModel = new();
+    public readonly Transform[] Corners = Arrays.Filled(4, Transform.Identity);
 
     public bool Read(IniFileReader ini)
     {

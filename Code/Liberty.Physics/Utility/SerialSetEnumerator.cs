@@ -4,10 +4,7 @@ internal struct SerialSetEnumerator<T> where T : class
 {
 	private int _index;
 
-	public SerialSetEnumerator(ValueHash hash)
-	{
-		_index = hash.SlotCount() - 1;
-	}
+	public SerialSetEnumerator(ValueHash hash) => _index = hash.SlotCount() - 1;
 
 	public T? GetNextElement(ValueHash hash)
 	{

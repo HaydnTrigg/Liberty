@@ -1,5 +1,5 @@
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Shading;
 
@@ -11,13 +11,11 @@ public sealed class SinglePassTwoMaterial : SinglePassMaterial
 
     public override bool IsTwoSided => true;
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        GraphicsResult result = DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
-        if (result < GraphicsResult.Ok || context.Vertices == null)
+        if (DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) && context.Vertices != null)
         {
-            return result >= GraphicsResult.Ok;
+            DrawBackFaces(context, primitiveType, startVertex, vertexCount, startIndex, indexCount);
         }
-        return DrawBackFaces(context, primitiveType, startVertex, vertexCount, startIndex, indexCount) >= GraphicsResult.Ok;
     }
 }

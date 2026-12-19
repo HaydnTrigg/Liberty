@@ -1,12 +1,13 @@
 using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Engine.Scene;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials;
 
 public sealed class MaterialContext
 {
-    public nint Instance;
+    public EngineInstance? Instance;
 
     public Transform ObjectToWorld = Transform.Identity;
 
@@ -22,9 +23,9 @@ public sealed class MaterialContext
 
     public MaterialIndexBuffer? IndexBuffer;
 
-    public IMaterial? Material;
+    public MaterialBase? Material;
 
-    public IMaterial RequiredMaterial => Material ?? throw new InvalidOperationException("The face group has no material.");
+    public MaterialBase RequiredMaterial => Material ?? throw new InvalidOperationException("The face group has no material.");
 
     public object? ComponentContext;
 }

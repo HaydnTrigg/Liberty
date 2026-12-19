@@ -9,9 +9,7 @@ public class EncounterObject
     public EncounterObject()
     {
         Hostile = true;
-        State = EncounterObjectState.Alive;
         Attitude = EncounterGroup.NoAttitude;
-        Object = ObjectId.None;
     }
 
     protected virtual void Destruct()

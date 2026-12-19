@@ -8,7 +8,6 @@ public class ForceLandAction : TriggerAction
 
     public ForceLandAction(MissionBase mission) : base(mission)
     {
-        Base = BaseId.None;
     }
 
     public override void Read(IniFileReader ini)

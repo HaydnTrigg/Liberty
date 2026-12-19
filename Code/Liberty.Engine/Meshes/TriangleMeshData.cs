@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using Liberty.Engine.Components;
 using Liberty.Engine.Mathematics;
 using Liberty.Files.Utf;
 using Liberty.Platform;
@@ -10,6 +9,8 @@ namespace Liberty.Engine.Meshes;
 
 public sealed class TriangleMeshData
 {
+    public const int MaterialNameLength = 64;
+
     private const int VectorSize = 12;
     private const int CoordinateSize = 8;
     private const int ColorSize = 4;
@@ -47,15 +48,15 @@ public sealed class TriangleMeshData
 
     public static TriangleMeshData? Load(UtfEntry directory, bool tristrips)
     {
-        if (MeshFile.Directory(directory, "Mesh") is not UtfEntry mesh)
+        if (directory.Directory("Mesh") is not UtfEntry mesh)
         {
             return null;
         }
         TriangleMeshData meshData = new();
-        if (MeshFile.Directory(mesh, "Geometry") is UtfEntry geometry)
+        if (mesh.Directory("Geometry") is UtfEntry geometry)
         {
             meshData.HasGeometry = true;
-            byte[]? points = MeshFile.Read(geometry, "Points");
+            byte[]? points = geometry.ReadAll("Points");
             uint[]? pointIndices = ReadArray<uint>(geometry, "Point_indices");
             meshData.VertexCount = pointIndices?.Length ?? 0;
             meshData.Points = new TriangleMeshItem(points, VectorSize, (points?.Length ?? 0) / VectorSize, pointIndices);
@@ -78,15 +79,15 @@ public sealed class TriangleMeshData
                 };
             }
         }
-        if (MeshFile.Directory(mesh, "Face_groups") is UtfEntry groups)
+        if (mesh.Directory("Face_groups") is UtfEntry groups)
         {
             meshData.HasFaceGroups = true;
             List<TriangleMeshFaceGroupData> faceGroups = [];
-            if (MeshFile.Read(groups, "Count") is byte[] count && MemoryMarshal.TryRead(count, out uint groupCount))
+            if (groups.ReadAll("Count") is byte[] count && MemoryMarshal.TryRead(count, out uint groupCount))
             {
                 for (uint group = 0; group < groupCount; group++)
                 {
-                    if (MeshFile.Directory(groups, $"Group{(int)group}") is UtfEntry folder)
+                    if (groups.Directory($"Group{(int)group}") is UtfEntry folder)
                     {
                         faceGroups.Add(LoadFaceGroup(folder, tristrips));
                     }
@@ -211,7 +212,7 @@ public sealed class TriangleMeshData
 
     private TriangleMeshItem LoadItem(UtfEntry geometry, string dataName, string indicesName, int size)
     {
-        byte[]? data = MeshFile.Read(geometry, dataName);
+        byte[]? data = geometry.ReadAll(dataName);
         int count = (data?.Length ?? 0) / size;
         if (count == 0)
         {
@@ -228,9 +229,9 @@ public sealed class TriangleMeshData
     private static TriangleMeshFaceGroupData LoadFaceGroup(UtfEntry folder, bool tristrips)
     {
         uint materialId = 0;
-        if (MeshFile.Read(folder, "Material_name") is byte[] name)
+        if (folder.ReadAll("Material_name") is byte[] name)
         {
-            materialId = DacomCrc.Compute(name.AsSpan(0, Math.Min(name.Length, MeshFile.MaterialNameLength - 1)));
+            materialId = DacomCrc.Compute(name.AsSpan(0, Math.Min(name.Length, MaterialNameLength - 1)));
         }
         else
         {
@@ -306,7 +307,7 @@ public sealed class TriangleMeshData
 
     private static T[]? ReadArray<T>(UtfEntry directory, string name) where T : unmanaged
     {
-        if (MeshFile.Read(directory, name) is not byte[] bytes)
+        if (directory.ReadAll(name) is not byte[] bytes)
         {
             return null;
         }
@@ -317,5 +318,5 @@ public sealed class TriangleMeshData
     }
 
     private static T ReadValue<T>(UtfEntry directory, string name) where T : unmanaged =>
-        MeshFile.Read(directory, name) is byte[] bytes && MemoryMarshal.TryRead(bytes, out T value) ? value : default;
+        directory.ReadAll(name) is byte[] bytes && MemoryMarshal.TryRead(bytes, out T value) ? value : default;
 }

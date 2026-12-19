@@ -1,15 +1,9 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Game.Server.Space;
 
 public class ImpulseAction : ServerFuseAction
 {
-    public ImpulseAction()
-    {
-        Force = 0.0f;
-        Radius = 0.0f;
-        Damage = 0.0f;
-        PositionOffset = new Vector(0.0f, 0.0f, 0.0f);
-    }
-
     protected internal CacheString Hardpoint = new();
     protected internal float Force;
     protected internal float Radius;
@@ -65,12 +59,12 @@ public class ImpulseAction : ServerFuseAction
         {
             ServerObject? found = null;
             StarSystem? system = null;
-            int parent = -1;
-            global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
+            EngineInstance? parent = null;
+            HardpointInfo hardpoint = default;
             if (ServerSpace.FindObject(RequiredOwner.GetId(), ref found, ref system) && system != null &&
-                Hierarchy.FindHardpointInParentSpace(RequiredOwner.GetIndex(), Hardpoint, ref parent, ref hardpoint))
+                Hierarchy.FindHardpointInParentSpace(RequiredOwner.GetInstance(), Hardpoint, ref parent, ref hardpoint))
             {
-                Hierarchy.HardpointToWorld(RequiredOwner.GetIndex(), ref hardpoint);
+                Hierarchy.HardpointToWorld(RequiredOwner.GetInstance(), ref hardpoint);
                 Vector position = Matrix3.TransposeMultiply(hardpoint.Orientation, PositionOffset) + hardpoint.Point;
 
                 Archetype.Explosion explosion = new Archetype.Explosion(new IdString("FuseImpulse"));

@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public struct DistanceFade
@@ -28,10 +30,7 @@ public struct DistanceFade
     public float Level;
     public float Rate;
 
-    public DistanceFade()
-    {
-        Level = 1.0f;
-    }
+    public DistanceFade() => Level = 1.0f;
 
     public void Set(float rate, float firstDistance, float secondDistance)
     {
@@ -65,7 +64,7 @@ public struct DistanceFade
         }
         else
         {
-            Approach((float)(1.0 - (global::System.Math.Sqrt(distanceSquared) - NearDistance) / (FarDistance - NearDistance)), seconds);
+            Approach((float)(1.0 - (Math.Sqrt(distanceSquared) - NearDistance) / (FarDistance - NearDistance)), seconds);
         }
         return Level;
     }

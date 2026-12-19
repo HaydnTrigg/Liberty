@@ -13,7 +13,7 @@ public class NpcMakeNewFormationDirective : NpcDirective
     }
 
     public Formation? Formation;
-    private Formation RequiredFormation => Formation ?? throw new System.InvalidOperationException("The directive names no formation.");
+    private Formation RequiredFormation => Formation ?? throw new InvalidOperationException("The directive names no formation.");
     public List<string> Members = new();
     public bool AddFollowers;
 

@@ -1,9 +1,10 @@
 using System;
 using System.Linq;
-
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Client.Flight;
@@ -19,13 +20,13 @@ public class FirstPersonCamera : HudCamera
     public Vector CameraPartPosition;
     public Matrix3 CameraPartOrientation;
     public Vector EyePosition;
-    public ObjectHandle CockpitModel = new();
+    public readonly ObjectHandle CockpitModel = new();
     public bool CameraModePending;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         CockpitModel.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public FirstPersonCamera()
@@ -45,7 +46,7 @@ public class FirstPersonCamera : HudCamera
         string materials = "";
         if (!ini.Open(file))
         {
-            GameLog.Warning($"cockpit file not found '{file}'");
+            Log.Warning($"cockpit file not found '{file}'");
         }
         while (ini.ReadHeader())
         {
@@ -65,7 +66,7 @@ public class FirstPersonCamera : HudCamera
             }
             else if (ini.IsHeader("Camera"))
             {
-                GameLog.Warning(
+                Log.Warning(
                     $"header [Camera] is no longer supported, found in file ({file})");
             }
         }
@@ -76,12 +77,13 @@ public class FirstPersonCamera : HudCamera
         CockpitModel.SetPosition(new Vector(0.0f, 0.0f, 0.0f));
         CockpitModel.UpdateInstance();
 
-        int cameraPart = CompoundInstances.SelfAndParts(CockpitModel.Instance).LastOrDefault(
-            part => EngineHost.Engine.GetInstancePartName(part).Name?.Contains("cam", StringComparison.Ordinal) == true, -1);
-        if (cameraPart != -1)
+        EngineInstance? cockpit = CockpitModel.Instance;
+        EngineInstance? cameraPart = cockpit == null ? null : CompoundInstances.SelfAndParts(cockpit).LastOrDefault(
+            part => part.PartName.Name?.Contains("cam", StringComparison.Ordinal) == true);
+        if (cameraPart != null)
         {
-            CameraPartOrientation = EngineHost.Engine.GetOrientation(cameraPart);
-            CameraPartPosition = EngineHost.Engine.GetPosition(cameraPart);
+            CameraPartOrientation = cameraPart.Orientation;
+            CameraPartPosition = cameraPart.Position;
         }
 
         CheckAspect(this);
@@ -90,8 +92,7 @@ public class FirstPersonCamera : HudCamera
     public override void SetTarget(SpaceObject? @object)
     {
         base.SetTarget(@object);
-        SpaceObject? ship = Target.Get();
-        if (ship != null)
+        if (Target.Get() is { } ship)
         {
             SetTransform(ship.GetTransform());
             FindCockpit(ship, ref CockpitPosition, ref CockpitOrientation);
@@ -106,20 +107,11 @@ public class FirstPersonCamera : HudCamera
         CameraModePending = true;
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
-    {
-        return base.Activate(pane);
-    }
+    public override bool Activate(ViewPane pane) => base.Activate(pane);
 
-    public override void Deactivate()
-    {
-        ((Event.IHandler)this).RemoveAll();
-        base.Deactivate();
-    }
+    private static float s_lastForwardSpeed;
 
-    private static float s_lastForwardSpeed = 0.0f;
-
-    private static float s_sway = 0.0f;
+    private static float s_sway;
 
     public override void Update(float delta)
     {
@@ -132,7 +124,7 @@ public class FirstPersonCamera : HudCamera
             BehaviorManager? behavior = BehaviorManager.GetOrCreate(ship);
             if (CameraModePending && behavior != null)
             {
-                behavior.SetCameraMode(BehaviorManager.CameraView.FirstPerson);
+                behavior.CameraMode = BehaviorManager.CameraView.FirstPerson;
             }
             position += orientation * CockpitPosition;
             EyePosition = position;
@@ -146,7 +138,7 @@ public class FirstPersonCamera : HudCamera
             {
                 acceleration = (velocity.Z - s_lastForwardSpeed) / delta;
             }
-            float targetSway = (float)((1.0 - 1.0 / (global::System.MathF.Abs(acceleration) + 1.0)) * CockpitSwayMax);
+            float targetSway = (float)((1.0 - 1.0 / (MathF.Abs(acceleration) + 1.0)) * CockpitSwayMax);
             if (acceleration < 0.0f)
             {
                 targetSway = -targetSway;
@@ -209,15 +201,7 @@ public class FirstPersonCamera : HudCamera
         return base.Handle(@event);
     }
 
-    public void ReleaseCockpit()
-    {
-        CockpitModel.Unload();
-    }
-
-    public override void FilterKeyCommand()
-    {
-        base.FilterKeyCommand();
-    }
+    public void ReleaseCockpit() => CockpitModel.Unload();
 
     public override void Render()
     {
@@ -245,7 +229,7 @@ public class FirstPersonCamera : HudCamera
                 EngineLight.DisableAll();
                 if (player.JumpEffect != null)
                 {
-                    Rgb? ambient = player.JumpEffect.GetAmbient();
+                    Rgb? ambient = player.JumpEffect.Ambient;
                     if (ambient != null)
                     {
                         EngineLight.SetAmbient(ambient.Value);
@@ -258,7 +242,7 @@ public class FirstPersonCamera : HudCamera
                 float radius = CockpitModel.GetBoundingSphere(ref center);
                 bool allLightKinds = EffectSystem.GetGenericEffectPerformance() >= 0.999;
                 float immersion = 0.0f;
-                INebula? nebula = player != null ? player.GetZone(ref immersion) : null;
+                Nebulae.Nebula? nebula = player != null ? player.GetZone(ref immersion) : null;
                 CurrentSystem.LightObject(center, radius, this, nebula, immersion, allLightKinds);
             }
             RenderHost.Pipeline.SetDepthRange(0.75f, 1.0f);
@@ -269,7 +253,7 @@ public class FirstPersonCamera : HudCamera
             RenderHost.Pipeline.SetDepthRange(0.0f, 0.75f);
             SetClip(nearClip, farClip);
         }
-        base.Render();
+        RenderHud();
         DrawStarsSecond();
     }
 
@@ -277,5 +261,4 @@ public class FirstPersonCamera : HudCamera
     internal const float CockpitPivotHeight = 1.5f;
     internal const float CockpitRollPerTurnRate = -4.0f;
     internal const float CockpitRollMax = 4.0f;
-
 }

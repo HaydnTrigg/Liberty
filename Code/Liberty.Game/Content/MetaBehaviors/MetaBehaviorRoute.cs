@@ -2,22 +2,12 @@ namespace Liberty.Game.Content.MetaBehaviors;
 
 public class MetaBehaviorRoute
 {
-    public MetaBehaviorRoute()
-    {
-        Type = ArrivalMethod.None;
-        Ring = ObjectId.None;
-        NextRing = ObjectId.None;
-        Home = ObjectId.None;
-    }
-
     public class PatrolStretch
     {
         public PatrolStretch()
         {
-            Path = null;
             PathEnd = -1;
             PathStart = -1;
-            PathDirection = PathDirection.None;
         }
 
         public SystemPatrolPath? Path;

@@ -1,6 +1,8 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Client.Flight;
@@ -38,7 +40,7 @@ public class ThirdPersonCamera : HudCamera
     {
         Vector zAxis = orientation.GetK();
         Vector xAxis;
-        if (global::System.MathF.Abs(Vector.Dot(upAxis, zAxis)) < 0.999)
+        if (MathF.Abs(Vector.Dot(upAxis, zAxis)) < 0.999)
         {
             xAxis = Vector.Cross(upAxis, zAxis);
             xAxis.Normalize();
@@ -57,7 +59,7 @@ public class ThirdPersonCamera : HudCamera
 
     internal static Matrix3 Facing(in Vector upAxis, in Vector direction, in Matrix3 orientation)
     {
-        if (global::System.MathF.Abs(Vector.Dot(upAxis, direction)) >= 0.9999)
+        if (MathF.Abs(Vector.Dot(upAxis, direction)) >= 0.9999)
         {
             return orientation;
         }
@@ -103,20 +105,20 @@ public class ThirdPersonCamera : HudCamera
         IniFileReader ini = new();
         if (!ini.Open(file))
         {
-            GameLog.Warning($"third person cockpit file not found '{file}'");
+            Log.Warning($"third person cockpit file not found '{file}'");
         }
         while (ini.ReadHeader())
         {
             if (ini.IsHeader("ThirdPerson"))
             {
-                GameLog.Warning($"[ThirdPerson] is obsolete in file {file}");
+                Log.Warning($"[ThirdPerson] is obsolete in file {file}");
             }
         }
 
         CheckAspect(this);
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
+    public override bool Activate(ViewPane pane)
     {
         ((Event.IHandler)this).Add(UserCommand.ToggleLevelCamera);
         return base.Activate(pane);
@@ -126,14 +128,11 @@ public class ThirdPersonCamera : HudCamera
     {
         base.SetTarget(@object);
         ExtraOffset = new Vector(0.0f, 0.0f, 0.0f);
-        SpaceObject? ship = Target.Get();
-        if (ship != null)
+        if (Target.Get() is { } ship)
         {
-            Ship? commonShip = TargetShip(ship);
-            if (commonShip != null)
+            if (TargetShip(ship) is { } commonShip)
             {
-                ArchetypeClient.Ship? clientArchetype = (ArchetypeClient.Ship?)commonShip.GetArchetype().ClientObject;
-                if (clientArchetype != null)
+                if ((ArchetypeClient.Ship?)commonShip.GetArchetype().ClientObject is { } clientArchetype)
                 {
                     AngularSlerpMultiplier = clientArchetype.CameraAngularSlerpMultiplier;
                     AngularAcceleration = clientArchetype.CameraAngularAcceleration;
@@ -157,7 +156,7 @@ public class ThirdPersonCamera : HudCamera
         }
         else
         {
-            GameLog.Error("no object linked to third person camera");
+            Log.Error("no object linked to third person camera");
         }
         ViewKept = true;
     }
@@ -173,7 +172,7 @@ public class ThirdPersonCamera : HudCamera
             }
             else
             {
-                GameLog.Warning("third person camera unable to calculate viewer transform, missing linked ship");
+                Log.Warning("third person camera unable to calculate viewer transform, missing linked ship");
             }
         }
         base.Update(delta);
@@ -203,7 +202,7 @@ public class ThirdPersonCamera : HudCamera
             UpDirection = LastViewOrientation.GetJ();
             if (behavior != null)
             {
-                behavior.SetCameraMode(BehaviorManager.CameraView.ThirdPerson);
+                behavior.CameraMode = BehaviorManager.CameraView.ThirdPerson;
                 behavior.SubmitCameraUp(LastViewOrientation.GetJ());
             }
         }
@@ -259,7 +258,7 @@ public class ThirdPersonCamera : HudCamera
                 float agreement = Vector.Dot(level.GetJ(), orientation.GetJ());
                 if (tilt > -0.99f)
                 {
-                    if (global::System.MathF.Abs(tilt) < 0.9999f)
+                    if (MathF.Abs(tilt) < 0.9999f)
                     {
                         Quaternion toward = new Quaternion(level);
                         Quaternion from = new Quaternion(Upright(viewOrientation, UpDirection));
@@ -302,7 +301,7 @@ public class ThirdPersonCamera : HudCamera
             else
             {
                 turn.XRotateRight(-(axis.X * VerticalTurnDownAngle));
-                turn.YRotateRight((float)(-(axis.Y * HorizontalTurnAngle) * (global::System.MathF.Abs(axis.X) * PitchYawGain + 1.0)));
+                turn.YRotateRight((float)(-(axis.Y * HorizontalTurnAngle) * (MathF.Abs(axis.X) * PitchYawGain + 1.0)));
             }
             viewOrientation = viewOrientation * turn;
 
@@ -318,7 +317,7 @@ public class ThirdPersonCamera : HudCamera
             {
                 cosine = 1.0f;
             }
-            float angle = global::System.MathF.Acos(cosine);
+            float angle = MathF.Acos(cosine);
             float spin = (1.0f / deltaTime) * angle;
             if (spin - AngularSpeed > AngularAcceleration)
             {
@@ -367,35 +366,7 @@ public class ThirdPersonCamera : HudCamera
             return false;
         }
         LevelCamera = !LevelCamera;
-        BehaviorManager? behavior = BehaviorManager.GetOrCreate(Target.Get());
-        if (behavior != null)
-        {
-            behavior.UpdateLevelCamera(LevelCamera);
-        }
+        BehaviorManager.GetOrCreate(Target.Get())?.UpdateLevelCamera(LevelCamera);
         return true;
-    }
-
-    public override void Deactivate()
-    {
-        ((Event.IHandler)this).RemoveAll();
-        base.Deactivate();
-    }
-
-    public override void FilterKeyCommand()
-    {
-        base.FilterKeyCommand();
-    }
-
-    public override void Render()
-    {
-        if (Target.Get() != null)
-        {
-            RenderOwn();
-            if (ClientConfig.IsOptionOn(ConfigOption.Hud))
-            {
-                OpenGl.Clear(color: false, depth: true);
-            }
-            base.Render();
-        }
     }
 }

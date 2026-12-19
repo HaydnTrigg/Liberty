@@ -32,9 +32,6 @@ public class EncounterShipGroup
     public EncounterShipGroup()
     {
         Required = true;
-        Spawned = false;
-        EndsShipObjectives = false;
-        SpawnKind = ShipGroupSpawnKind.WithPrevious;
         SpawnValue = -1;
         Attitude = EncounterGroup.NoAttitude;
         Formation = new IdString("transport_liberty");

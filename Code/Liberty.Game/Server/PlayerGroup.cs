@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
 
@@ -18,8 +19,8 @@ public class PlayerGroup
     }
 
     protected uint Id;
-    protected global::System.Collections.Generic.SortedSet<ClientId> Members = new();
-    protected global::System.Collections.Generic.SortedSet<ClientId> Invites = new();
+    protected SortedSet<ClientId> Members = new();
+    protected SortedSet<ClientId> Invites = new();
 
     public PlayerGroup()
     {
@@ -116,8 +117,7 @@ public class PlayerGroup
         player.MissionId = 0;
         player.MissionSetBy = ClientId.None;
         ServerModule.Current.Client.SendGroupMission(client, 0, ClientId.None);
-        ServerMissionObjectives objectives = new ServerMissionObjectives();
-        ServerModule.Current.Client.SendSetMissionObjectives(client, objectives);
+        ServerModule.Current.Client.SendSetMissionObjectives(client, new SetMissionObjectivesPacket());
 
         ServerModule.Current.Players.SendGroupId(client, 0);
         player.Group = null;
@@ -169,7 +169,7 @@ public class PlayerGroup
         }
     }
 
-    public void SetMissionMessage(SetMissionMessage message)
+    public void SetMissionMessage(SetMissionMessagePacket message)
     {
         foreach (ClientId member in Members)
         {
@@ -177,7 +177,7 @@ public class PlayerGroup
         }
     }
 
-    public void StoreMemberList(global::System.Collections.Generic.List<ClientId> members)
+    public void StoreMemberList(List<ClientId> members)
     {
         members.AddRange(Members);
     }

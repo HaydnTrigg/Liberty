@@ -147,8 +147,8 @@ internal abstract class FxAppearance : FxNode
     internal void SetBatchState(FxBlendPair blend, in TextureFrame frame, in Transform modelView)
     {
         RenderPipeline pipeline = Renderer.Pipeline;
-        pipeline.SetSourceBlend(blend.Source);
-        pipeline.SetDestinationBlend(blend.Destination);
+        pipeline.States.SourceBlend = blend.Source;
+        pipeline.States.DestinationBlend = blend.Destination;
         pipeline.SetTexture(0, frame.Texture);
         pipeline.SetModelView(modelView);
     }

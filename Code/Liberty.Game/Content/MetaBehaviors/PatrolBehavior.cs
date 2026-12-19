@@ -32,7 +32,6 @@ public class PatrolBehavior : RouteBehavior
     {
         Underway = true;
         ScanEnabled = true;
-        State = PatrolState.Start;
 
         Path = new PathTask(parameters);
         Scan = new ScanTask(parameters.Owner);

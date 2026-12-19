@@ -213,6 +213,8 @@ public sealed class ContentModule
 
     internal uint _spacePopController;
 
+    public uint SpacePopController => _spacePopController;
+
     internal bool _attackClamp = false;
     internal bool _scanClamp = false;
 

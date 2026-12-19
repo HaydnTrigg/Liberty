@@ -1,11 +1,16 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Game.Common;
+using Liberty.Graphics;
+using Liberty.Graphics.Textures;
+using Liberty.Platform;
+using Liberty.Rendering;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Screens;
 
@@ -18,8 +23,7 @@ public static class Chat
         {
             return;
         }
-        RenderDisplayList? name = s_groupMembers.FindName(id);
-        if (name == null)
+        if (s_groupMembers.FindName(id) is not { } name)
         {
             return;
         }
@@ -29,31 +33,20 @@ public static class Chat
             RenderDisplayList line = NewLogLine();
             line.Nodes.Add(new RdlEntry(new RdlReferenceNode(Prefixes().DepartingPlayer)));
             AppendNodes(line, name);
-            if (s_chatLog != null)
-            {
-                s_chatLog.Rebuild();
-            }
+            s_chatLog?.Rebuild();
         }
 
         s_groupMembers.Remove(id);
     }
 
-    public static RenderDisplayList GetMessageOfTheDay()
-    {
-        return MessageOfTheDay();
-    }
-
-    public static int GetMessageOfTheDayVersion()
-    {
-        return s_messageOfTheDayVersion;
-    }
+    public static RenderDisplayList GetMessageOfTheDay() => MessageOfTheDay();
 
     public static void SetMessageOfTheDay(string text)
     {
         RenderDisplayList messageOfTheDay = MessageOfTheDay();
         messageOfTheDay.Nodes.Clear();
         RichText.ReadText(text, (uint)text.Length, messageOfTheDay, false);
-        s_messageOfTheDayVersion++;
+        MessageOfTheDayVersion++;
     }
 
     public static void Reset()
@@ -62,31 +55,16 @@ public static class Chat
         {
             return;
         }
-        if (s_groupControl != null)
-        {
-            s_groupControl.Reset();
-        }
-        if (s_groupMembers != null)
-        {
-            s_groupMembers.RemovePlayers();
-        }
+        s_groupControl?.Reset();
+        s_groupMembers?.RemovePlayers();
         s_messageWindowShown = false;
-        if (s_messageWindow != null)
-        {
-            s_messageWindow.Hide();
-        }
+        s_messageWindow?.Hide();
         SetInputOpen(false);
-        if (s_chatLog != null)
-        {
-            s_chatLog.Clear();
-        }
+        s_chatLog?.Clear();
         SetChatTarget(ChatId.System);
     }
 
-    public static RenderDisplayList? GetMemberName(ChatId client)
-    {
-        return s_groupMembers != null ? s_groupMembers.FindName(client) : null;
-    }
+    public static RenderDisplayList? GetMemberName(ChatId client) => s_groupMembers != null ? s_groupMembers.FindName(client) : null;
 
     public static void SetMessageWindowLayout(bool trading)
     {
@@ -106,18 +84,11 @@ public static class Chat
         }
     }
 
-    public static void AddTradeRequest(ObjectId ship)
-    {
-        if (s_groupControl != null)
-        {
-            s_groupControl.AddTradeRequest(ship);
-        }
-    }
+    public static void AddTradeRequest(ObjectId ship) => s_groupControl?.AddTradeRequest(ship);
 
     public static void RemoveTradeRequest(ObjectId ship)
     {
-        NeuroNetGroupControl? control = s_groupControl;
-        if (control == null)
+        if (s_groupControl is not { } control)
         {
             return;
         }
@@ -144,7 +115,7 @@ public static class Chat
         s_messageWindow.SetSize(MessageWidthDefault, MessageHeightDefault);
         s_messageWindow.SetText(s_chatLog._recentLines);
         s_messageWindow.Show();
-        s_messageWindow.SetOutline(false);
+        s_messageWindow.Outline = false;
         s_messageWindow.SetVerticalAlign(RichTextAlignment.Bottom);
         s_messageWindow.SetAutoScrollBar(false);
     }
@@ -158,20 +129,11 @@ public static class Chat
         }
     }
 
-    public static RenderDisplayList GetSystemName(SystemId system)
-    {
-        return SystemNames.Get(system);
-    }
+    public static RenderDisplayList GetSystemName(SystemId system) => SystemNames.Get(system);
 
-    public static RenderDisplayList GetShipName(ArchetypeId ship)
-    {
-        return ShipNames.Get(ship);
-    }
+    public static RenderDisplayList GetShipName(ArchetypeId ship) => ShipNames.Get(ship);
 
-    public static RenderDisplayList GetBaseName(BaseId @base)
-    {
-        return BaseNames.Get(@base);
-    }
+    public static RenderDisplayList GetBaseName(BaseId @base) => BaseNames.Get(@base);
 
     public static void SendGroupMessage(GroupMessageType type, ClientId player)
     {
@@ -194,13 +156,7 @@ public static class Chat
         return s_logFallbackLine;
     }
 
-    public static void RebuildLog()
-    {
-        if (s_chatLog != null)
-        {
-            s_chatLog.Rebuild();
-        }
-    }
+    public static void RebuildLog() => s_chatLog?.Rebuild();
 
     public static void RegisterStyles()
     {
@@ -295,14 +251,11 @@ public static class Chat
         Send(line, recipient);
     }
 
-    public static void Receive(ChatId from, global::System.ReadOnlySpan<byte> rdl, uint size)
+    public static void Receive(ChatId from, ReadOnlySpan<byte> rdl, uint size)
     {
         if (from == ChatId.GroupControl)
         {
-            if (s_groupControl != null)
-            {
-                s_groupControl.Receive(rdl, size);
-            }
+            s_groupControl?.Receive(rdl, size);
             return;
         }
 
@@ -311,13 +264,10 @@ public static class Chat
         if (!reader.ReadBuffer(line, rdl, size))
         {
             DropLogLine(line);
-            GameLog.Notice("Failed to decode a chat message!");
+            Log.Notice("Failed to decode a chat message!");
             return;
         }
-        if (s_chatLog != null)
-        {
-            s_chatLog.Rebuild();
-        }
+        s_chatLog?.Rebuild();
     }
 
     public static void ShowMessageWindow(bool show)
@@ -350,10 +300,7 @@ public static class Chat
             RenderDisplayList line = NewLogLine();
             line.Nodes.Add(new RdlEntry(new RdlReferenceNode(Prefixes().NewPlayer)));
             line.Nodes.Add(new RdlEntry(NameNode()));
-            if (s_chatLog != null)
-            {
-                s_chatLog.Rebuild();
-            }
+            s_chatLog?.Rebuild();
         }
     }
 
@@ -361,8 +308,7 @@ public static class Chat
     {
         if (s_groupMembers != null)
         {
-            GroupMember? member = s_groupMembers.Find(new ChatId(client));
-            if (member != null)
+            if (s_groupMembers.Find(new ChatId(client)) is { } member)
             {
                 member.GroupId = (int)groupId;
                 s_groupMembers.ChangeCount++;
@@ -374,8 +320,7 @@ public static class Chat
     {
         if (s_groupMembers != null)
         {
-            GroupMember? member = s_groupMembers.Find(new ChatId(client));
-            if (member != null)
+            if (s_groupMembers.Find(new ChatId(client)) is { } member)
             {
                 member.Rank = (int)rank;
                 s_groupMembers.ChangeCount++;
@@ -387,8 +332,7 @@ public static class Chat
     {
         if (s_groupMembers != null)
         {
-            GroupMember? member = s_groupMembers.Find(new ChatId(client));
-            if (member != null)
+            if (s_groupMembers.Find(new ChatId(client)) is { } member)
             {
                 member.System = system;
                 s_groupMembers.ChangeCount++;
@@ -403,7 +347,7 @@ public static class Chat
         public uint Color;
     }
 
-    internal static ChatStyle[] s_chatStyles = new ChatStyle[]
+    internal static readonly ChatStyle[] s_chatStyles = new ChatStyle[]
     {
         new() { Id = TextStyle.PlayerName, Font = 0x10, Color = 0xFFFFFF },
         new() { Id = TextStyle.Console, Font = 0x16, Color = 0x1DBF3B },
@@ -480,10 +424,7 @@ public static class Chat
     internal static readonly string s_chatTextureDirectory = "Interface\\NeuroNet\\Chat\\";
     internal const uint RequestTimeoutMilliseconds = 20000;
 
-    internal static uint ChatTime()
-    {
-        return unchecked((uint)(Environment.TickCount64 / 1000 * 1000));
-    }
+    internal static uint ChatTime() => unchecked((uint)(Environment.TickCount64 / 1000 * 1000));
 
     internal static void AppendNodes(RenderDisplayList list, RenderDisplayList other)
     {
@@ -518,28 +459,18 @@ public static class Chat
             Time = 0;
         }
 
-        public RenderDisplayList Text = new();
-        public uint Time = 0;
+        public readonly RenderDisplayList Text = new();
+        public uint Time;
 
-        protected virtual void Destruct()
-        {
-            Text.Delete();
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => Text.Delete();
     }
 
     public class ChatText
     {
-        public int ChangeCount = 0;
-        public RenderDisplayList List = new();
+        public int ChangeCount;
+        public readonly RenderDisplayList List = new();
 
-        protected virtual void Destruct()
-        {
-            List.Delete();
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => List.Delete();
     }
 
     public class ChatLog
@@ -638,9 +569,9 @@ public static class Chat
             Rebuild();
         }
 
-        internal ChatText _wholeLog = new();
-        internal ChatText _recentLines = new();
-        public uint OldestRecentTime = 0;
+        internal readonly ChatText _wholeLog = new();
+        internal readonly ChatText _recentLines = new();
+        public uint OldestRecentTime;
         public uint MaxAgeMilliseconds;
         public int MaxLines;
 
@@ -656,10 +587,10 @@ public static class Chat
             }
         }
 
-        private List<ChatLine> _lines = [];
-        private List<ChatLine> _spare = [];
+        private readonly List<ChatLine> _lines = [];
+        private readonly List<ChatLine> _spare = [];
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             foreach (ChatLine line in _spare)
             {
@@ -672,40 +603,32 @@ public static class Chat
             _recentLines.Delete();
             _wholeLog.Delete();
         }
-
-        public void Delete() => Destruct();
     }
 
     public class ChatIdGreater
     {
-        public bool Invoke(in ChatId left, in ChatId right)
-        {
-            return left.Value() > right.Value();
-        }
+        public bool Invoke(in ChatId left, in ChatId right) => left.Value() > right.Value();
 
         private static readonly ChatIdGreater s_instance = new();
-        internal static readonly global::System.Collections.Generic.IComparer<ChatId> s_order =
-            global::System.Collections.Generic.Comparer<ChatId>.Create((left, right) => s_instance.Invoke(left, right) ? -1 : s_instance.Invoke(right, left) ? 1 : 0);
+        internal static readonly IComparer<ChatId> s_order =
+            Comparer<ChatId>.Create((left, right) => s_instance.Invoke(left, right) ? -1 : s_instance.Invoke(right, left) ? 1 : 0);
     }
 
     public class ChatIdLess
     {
-        public bool Invoke(in ChatId left, in ChatId right)
-        {
-            return left.Value() < right.Value();
-        }
+        public bool Invoke(in ChatId left, in ChatId right) => left.Value() < right.Value();
 
         private static readonly ChatIdLess s_instance = new();
-        internal static readonly global::System.Collections.Generic.IComparer<ChatId> s_order =
-            global::System.Collections.Generic.Comparer<ChatId>.Create((left, right) => s_instance.Invoke(left, right) ? -1 : s_instance.Invoke(right, left) ? 1 : 0);
+        internal static readonly IComparer<ChatId> s_order =
+            Comparer<ChatId>.Create((left, right) => s_instance.Invoke(left, right) ? -1 : s_instance.Invoke(right, left) ? 1 : 0);
     }
 
     public class GroupMember
     {
-        public RenderDisplayList Name = new();
-        public int GroupId = 0;
-        public int Rank = 0;
-        public SystemId System = SystemId.None;
+        public readonly RenderDisplayList Name = new();
+        public int GroupId;
+        public int Rank;
+        public SystemId System;
     }
 
     public class GroupMembers
@@ -718,11 +641,11 @@ public static class Chat
                 _members[id] = member;
                 member.Name.CopyFrom(name);
                 ChangeCount++;
-                GameLog.Notice("Channel add successful.");
+                Log.Notice("Channel add successful.");
             }
             else
             {
-                GameLog.Notice("Channel add attempted on existing channel. Modifying instead.");
+                Log.Notice("Channel add attempted on existing channel. Modifying instead.");
                 GroupMember member = found;
                 member.Name.CopyFrom(name);
                 member.GroupId = 0;
@@ -758,25 +681,16 @@ public static class Chat
             ChangeCount++;
         }
 
-        public bool Has(in ChatId id)
-        {
-            return _members.ContainsKey(id);
-        }
+        public bool Has(in ChatId id) => _members.ContainsKey(id);
 
-        public RenderDisplayList? FindName(in ChatId id)
-        {
-            return _members.TryGetValue(id, out GroupMember? member) ? member.Name : null;
-        }
+        public RenderDisplayList? FindName(in ChatId id) => _members.TryGetValue(id, out GroupMember? member) ? member.Name : null;
 
-        internal GroupMember? Find(in ChatId id)
-        {
-            return _members.TryGetValue(id, out GroupMember? member) ? member : null;
-        }
+        internal GroupMember? Find(in ChatId id) => _members.TryGetValue(id, out GroupMember? member) ? member : null;
 
         internal List<ChatId> Ids() => [.. _members.Keys];
 
-        internal SortedDictionary<ChatId, GroupMember> _members = new(ChatIdGreater.s_order);
-        public int ChangeCount = 0;
+        internal readonly SortedDictionary<ChatId, GroupMember> _members = new(ChatIdGreater.s_order);
+        public int ChangeCount;
     }
 
     public class GroupRow
@@ -789,10 +703,7 @@ public static class Chat
     {
         public delegate bool Lookup(TId id, ref StringId idsName);
 
-        internal NameCache(Lookup lookup)
-        {
-            _lookup = lookup;
-        }
+        internal NameCache(Lookup lookup) => _lookup = lookup;
 
         public RenderDisplayList Get(TId id)
         {
@@ -811,13 +722,12 @@ public static class Chat
         }
 
         private Lookup _lookup;
-        private Dictionary<TId, RenderDisplayList> _names = [];
+        private readonly Dictionary<TId, RenderDisplayList> _names = [];
     }
 
     internal static bool TryGetSystemNameIds(SystemId id, ref StringId idsName)
     {
-        Universe.StarSystem? system = Universe.GetSystem(id);
-        if (system == null)
+        if (Universe.GetSystem(id) is not { } system)
         {
             return false;
         }
@@ -827,8 +737,7 @@ public static class Chat
 
     internal static bool TryGetShipNameIds(ArchetypeId id, ref StringId idsName)
     {
-        Archetype.Ship? ship = Archetype.GetShip(id);
-        if (ship == null)
+        if (Archetype.GetShip(id) is not { } ship)
         {
             return false;
         }
@@ -838,8 +747,7 @@ public static class Chat
 
     internal static bool TryGetBaseNameIds(BaseId id, ref StringId idsName)
     {
-        Universe.Base? @base = Universe.GetBase(id);
-        if (@base == null)
+        if (Universe.GetBase(id) is not { } @base)
         {
             return false;
         }
@@ -849,14 +757,11 @@ public static class Chat
 
     public class TradeRequest
     {
-        public uint Time = 0;
+        public uint Time;
         public ChatId Requester = new();
-        public ObjectId Ship = ObjectId.None;
+        public ObjectId Ship;
 
-        public bool From(ObjectId id)
-        {
-            return Ship != ObjectId.None && Ship == id;
-        }
+        public bool From(ObjectId id) => Ship != ObjectId.None && Ship == id;
 
         public TradeRequest Clone()
         {
@@ -875,41 +780,30 @@ public static class Chat
 
     public class ChatImage
     {
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
-            if (Loaded)
-            {
-                RenderHost.Textures.ReleaseTexture(Texture);
-            }
-            if (Library != -1)
-            {
-                ModelLoader.ReleaseTextureLibrary(Library);
-            }
+            Texture.Dispose();
+            Library.Dispose();
         }
-
-        public void Delete() => Destruct();
 
         public void Load()
         {
-            if (Library == -1)
+            if (Library == TextureSet.None)
             {
                 string path = s_chatTextureDirectory + "chat.txm";
                 Library = ModelLoader.LoadTextureLibrary(path);
             }
-            uint nameCrc = global::Liberty.Engine.Components.DacomCrc.Compute(Encoding.Latin1.GetBytes(Name));
-            if (RenderHost.Textures.GetTextureIdByCrc(nameCrc, true, out uint found) == global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                Texture = found;
-                Loaded = true;
-            }
+            uint nameCrc = DacomCrc.Compute(Encoding.Latin1.GetBytes(Name));
+            Texture = RenderHost.Textures.Acquire(nameCrc);
+            Loaded = Texture != TextureLease.None;
         }
 
         public required string Name;
-        public bool Loaded = false;
-        public int Library = -1;
-        public uint Texture = 0;
-        public float RepeatWidth = 0.0f;
-        public float RepeatHeight = 0.0f;
+        public bool Loaded;
+        public TextureSet Library = TextureSet.None;
+        public TextureLease Texture = TextureLease.None;
+        public float RepeatWidth;
+        public float RepeatHeight;
 
         public void Draw(in Transform transform, float width, float height)
         {
@@ -918,17 +812,16 @@ public static class Chat
                 return;
             }
 
-            RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.FlatBlend);
-            RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
-            RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
-            RenderHost.Pipeline.SetTextureAddressU(0, global::Liberty.Graphics.TextureAddress.Wrap);
-            RenderHost.Pipeline.SetTextureAddressV(0, global::Liberty.Graphics.TextureAddress.Wrap);
-            global::Liberty.Graphics.Textures.TextureFrame frame;
-            if (RenderHost.Textures.GetFrame(Texture, 0, out frame) == global::Liberty.Graphics.GraphicsResult.Ok)
+            MaterialStates.FlatBlend(ref RenderHost.Pipeline.States);
+            MaterialStates.Modulate(ref RenderHost.Pipeline.Stage(0));
+            MaterialStates.Disable(ref RenderHost.Pipeline.Stage(1));
+            RenderHost.Pipeline.Stage(0).AddressU = TextureAddress.Wrap;
+            RenderHost.Pipeline.Stage(0).AddressV = TextureAddress.Wrap;
+            if (Texture.Texture.FrameCount > 0)
             {
-                RenderHost.Pipeline.SetTexture(0, frame.Texture);
+                RenderHost.Pipeline.SetTexture(0, Texture.Texture.Frame(0).Texture);
             }
-            global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, transform);
+            PipelineExtensions.SetModelView(RenderHost.Pipeline, transform);
 
             PrimitiveBuilder<PipelineVertex> builder = new(RenderHost.Pipeline);
             builder.Color4ub(s_colorInputBackground.R, s_colorInputBackground.G, s_colorInputBackground.B,
@@ -958,14 +851,11 @@ public static class Chat
     internal static GroupMembers RequiredMembers => s_groupMembers ?? throw new InvalidOperationException("The chat is not set up.");
     internal static MessageWindow? s_messageWindow;
     internal static NeuroNetGroupControl? s_groupControl;
-    internal static bool s_messageWindowShown = false;
-    internal static int s_messageOfTheDayVersion = 0;
+    internal static bool s_messageWindowShown;
+    public static int MessageOfTheDayVersion { get; internal set; }
     internal static ChatId s_chatTarget;
 
-    internal static ref ChatId ChatTarget()
-    {
-        return ref s_chatTarget;
-    }
+    internal static ref ChatId ChatTarget() => ref s_chatTarget;
 
     internal static RenderDisplayList? s_messageOfTheDay;
 
@@ -977,10 +867,10 @@ public static class Chat
 
     public class ChatPrefixes
     {
-        public RenderDisplayList NewPlayer = new();
-        public RenderDisplayList DepartingPlayer = new();
-        public RenderDisplayList NewAffiliation = new();
-        public RenderDisplayList LostAffiliation = new();
+        public readonly RenderDisplayList NewPlayer = new();
+        public readonly RenderDisplayList DepartingPlayer = new();
+        public readonly RenderDisplayList NewAffiliation = new();
+        public readonly RenderDisplayList LostAffiliation = new();
     }
 
     internal static ChatPrefixes? s_prefixes;
@@ -991,18 +881,9 @@ public static class Chat
         return s_prefixes;
     }
 
-    internal static bool GroupHasPlayers()
-    {
-        return s_groupControl != null && s_groupControl.GroupPlayers.Count != 0;
-    }
+    internal static bool GroupHasPlayers() => s_groupControl != null && s_groupControl.GroupPlayers.Count != 0;
 
-    internal static void DropLogLine(RenderDisplayList line)
-    {
-        if (s_chatLog != null)
-        {
-            s_chatLog.Remove(line);
-        }
-    }
+    internal static void DropLogLine(RenderDisplayList line) => s_chatLog?.Remove(line);
 
     internal static void SetInputOpen(bool open)
     {
@@ -1021,8 +902,8 @@ public static class Chat
             input.SetTarget(ChatTarget());
             input.Focus();
             input.SetMaxLength(MaxMessageLength);
-            input.SetWrap(true);
-            input.SetFollowEnd(true);
+            input.Wrap = true;
+            input.FollowEnd = true;
         }
         else if (input != null)
         {
@@ -1034,8 +915,7 @@ public static class Chat
     internal static void SetChatTarget(in ChatId id)
     {
         ChatTarget() = id;
-        ChatTextInputDisplay? input = (ChatTextInputDisplay?)WindowManager.Find("CTID");
-        if (input != null)
+        if ((ChatTextInputDisplay?)WindowManager.Find("CTID") is { } input)
         {
             input.SetTarget(id);
             input.Rebuild();
@@ -1047,18 +927,12 @@ public static class Chat
         RenderDisplayList line = NewLogLine();
         line.Nodes.Add(new RdlEntry(new RdlReferenceNode(prefix)));
         line.Nodes.Add(new RdlEntry(new TextNode(text, -1)));
-        if (s_chatLog != null)
-        {
-            s_chatLog.Rebuild();
-        }
+        s_chatLog?.Rebuild();
     }
 
     public class ChatHandler : Event.IHandler
     {
-        public ChatHandler()
-        {
-            ((Event.IHandler)this).Add(UserCommand.Chat);
-        }
+        public ChatHandler() => ((Event.IHandler)this).Add(UserCommand.Chat);
 
         public virtual bool Handle(UserCommand @event)
         {
@@ -1071,50 +945,28 @@ public static class Chat
         }
     }
 
-    internal static int CompareName(GroupRow left, GroupRow right)
-    {
-        return Game.Common.RichTextLayout.CompareText(left.Member.Name,
+    internal static int CompareName(GroupRow left, GroupRow right) =>
+        Game.Common.RichTextLayout.CompareText(left.Member.Name,
             right.Member.Name, false);
-    }
 
-    internal static int CompareGroupId(GroupRow left, GroupRow right)
-    {
-        return left.Member.GroupId - right.Member.GroupId;
-    }
+    internal static int CompareGroupId(GroupRow left, GroupRow right) => left.Member.GroupId - right.Member.GroupId;
 
-    internal static int CompareRank(GroupRow left, GroupRow right)
-    {
-        return left.Member.Rank - right.Member.Rank;
-    }
+    internal static int CompareRank(GroupRow left, GroupRow right) => left.Member.Rank - right.Member.Rank;
 
-    internal static int CompareSystem(GroupRow left, GroupRow right)
-    {
-        return Game.Common.RichTextLayout.CompareText(SystemNames.Get(left.Member.System),
+    internal static int CompareSystem(GroupRow left, GroupRow right) =>
+        Game.Common.RichTextLayout.CompareText(SystemNames.Get(left.Member.System),
             SystemNames.Get(right.Member.System), false);
-    }
 
-    internal static int CompareNameDescending(GroupRow left, GroupRow right)
-    {
-        return -CompareName(left, right);
-    }
+    internal static int CompareNameDescending(GroupRow left, GroupRow right) => -CompareName(left, right);
 
-    internal static int CompareGroupIdDescending(GroupRow left, GroupRow right)
-    {
-        return CompareGroupId(right, left);
-    }
+    internal static int CompareGroupIdDescending(GroupRow left, GroupRow right) => CompareGroupId(right, left);
 
-    internal static int CompareRankDescending(GroupRow left, GroupRow right)
-    {
-        return CompareRank(right, left);
-    }
+    internal static int CompareRankDescending(GroupRow left, GroupRow right) => CompareRank(right, left);
 
-    internal static int CompareSystemDescending(GroupRow left, GroupRow right)
-    {
-        return -CompareSystem(left, right);
-    }
+    internal static int CompareSystemDescending(GroupRow left, GroupRow right) => -CompareSystem(left, right);
 
-    internal static Func<GroupRow, GroupRow, int>[] s_ascendingComparers = [CompareName, CompareGroupId, CompareRank, CompareSystem];
-    internal static Func<GroupRow, GroupRow, int>[] s_descendingComparers = [CompareNameDescending, CompareGroupIdDescending,
+    internal static readonly Func<GroupRow, GroupRow, int>[] s_ascendingComparers = [CompareName, CompareGroupId, CompareRank, CompareSystem];
+    internal static readonly Func<GroupRow, GroupRow, int>[] s_descendingComparers = [CompareNameDescending, CompareGroupIdDescending,
         CompareRankDescending, CompareSystemDescending];
 
     internal const StringId IdsNewPlayer = (StringId)0x60052;

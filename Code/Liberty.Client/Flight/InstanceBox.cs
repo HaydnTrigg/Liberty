@@ -1,8 +1,10 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Client.Flight;
 
 public class InstanceBox
 {
-    public void Set(int instance, in Transform frame, bool shields)
+    public void Set(EngineInstance? instance, in Transform frame, bool shields)
     {
         Vector center = default;
         float radius = GetInstanceSphere(instance, ref center);
@@ -11,41 +13,34 @@ public class InstanceBox
         AddChildren(instance, frame, shields);
     }
 
-    public float GetInstanceSphere(int instance, ref Vector center)
+    public float GetInstanceSphere(EngineInstance? instance, ref Vector center)
     {
-        float radius = 0.0f;
-        EngineHost.Engine.GetInstanceBoundingSphere(instance, out radius, out center);
-        center = EngineHost.Engine.GetTransform(instance).RotateTranslate(center);
+        float radius = -1.0f;
+        center = default;
+        EngineInstance? live = EngineInstance.Live(instance);
+        live?.GetBoundingSphere(out radius, out center);
+        center = (live?.Transform ?? Transform.Identity).RotateTranslate(center);
         return radius;
     }
 
-    public Vector GetCenter()
-    {
-        return (Min + Max) * 0.5f;
-    }
+    public Vector GetCenter() => (Min + Max) * 0.5f;
 
-    public void GetSphere(ref Vector center)
-    {
-        center = GetCenter();
-    }
+    public void GetSphere(ref Vector center) => center = GetCenter();
 
-    public ref readonly Vector GetMax()
-    {
-        return ref Max;
-    }
+    public ref readonly Vector GetMax() => ref Max;
 
-    public ref readonly Vector GetMin()
-    {
-        return ref Min;
-    }
+    public ref readonly Vector GetMin() => ref Min;
 
     public Vector Max;
     public Vector Min;
 
-    public void AddChildren(int parent, in Transform frame, bool shields)
+    public void AddChildren(EngineInstance? parent, in Transform frame, bool shields)
     {
-        int child = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        while ((child = EngineHost.Engine.GetInstanceChildNext(parent, child, recurse: false)) != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (parent == null)
+        {
+            return;
+        }
+        foreach (EngineInstance child in parent.Children)
         {
             if (!shields && IsShieldPart(child))
             {
@@ -88,7 +83,7 @@ public class InstanceBox
         }
     }
 
-    public bool IsShieldPart(int instance)
+    public bool IsShieldPart(EngineInstance instance)
     {
         GameObject @object = Hierarchy.RequireObject(instance);
         return @object.IsShieldPart(@object.InstanceToPart(instance));

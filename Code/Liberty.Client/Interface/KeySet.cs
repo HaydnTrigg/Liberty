@@ -6,5 +6,5 @@ public class KeySet
 {
     public string Name = "";
 
-    public List<KeyCommand> Commands = [];
+    public readonly List<KeyCommand> Commands = [];
 }

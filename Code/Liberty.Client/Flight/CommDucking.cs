@@ -38,8 +38,8 @@ public class CommDucking
         return Level;
     }
 
-    public float TargetLevel = 0.0f;
-    public float Level = 0.0f;
+    public float TargetLevel;
+    public float Level;
     public float FadeTimeLeft = -1.0f;
-    public int VoiceCount = 0;
+    public int VoiceCount;
 }

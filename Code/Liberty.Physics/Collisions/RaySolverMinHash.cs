@@ -5,29 +5,30 @@ namespace Liberty.Physics.Collisions;
 
 internal class RaySolverMinHash : RaySolver
 {
-	private readonly MinHash _outputMinHash = new MinHash(8);
-	private readonly RayHit[] _hits = new RayHit[MaxRayHits];
+	public readonly MinHash ResultMinHash = new MinHash(8);
+	private readonly RayHit[] _hits;
 
-	public MinHash GetResultMinHash() { return _outputMinHash; }
+	public RaySolverMinHash(RayHit[] hits) => _hits = hits;
 
-	public RaySolverMinHash(RaySolverTemplate solverTemplate) : base(solverTemplate)
+	public override void Reset(in FloatPoint start, in FloatPoint normalizedDirection, float length)
 	{
-		;
+		base.Reset(start, normalizedDirection, length);
+		ResultMinHash.Clear();
 	}
 
 	public override void AddHitObject(RealObject realObject, CompactLedge? compactLedge, float hitDistance, ref FloatPoint hitSurfaceDirectionObjectSpace)
 	{
-		if (_outputMinHash.ElementCount >= MaxRayHits)
+		if (ResultMinHash.ElementCount >= MaxRayHits)
 		{
 			return;
 		}
 
-		RayHit rayHit = _hits[_outputMinHash.ElementCount] ??= new RayHit { HitRealObject = realObject };
+		RayHit rayHit = _hits[ResultMinHash.ElementCount] ??= new RayHit { HitRealObject = realObject };
 		rayHit.HitRealObject = realObject;
 		rayHit.HitCompactLedge = compactLedge;
 		rayHit.HitSurfaceDirectionObjectSpace.Set(in hitSurfaceDirectionObjectSpace);
 		rayHit.HitDistance = hitDistance;
 
-		_outputMinHash.Add(rayHit, hitDistance);
+		ResultMinHash.Add(rayHit, hitDistance);
 	}
 }

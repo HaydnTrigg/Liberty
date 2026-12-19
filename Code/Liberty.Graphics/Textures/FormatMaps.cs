@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Liberty.Files.Profile;
 using Liberty.Graphics.Resources;
 
 namespace Liberty.Graphics.Textures;
@@ -9,37 +10,37 @@ internal sealed class FormatMaps
 {
     private readonly List<FormatMap> _maps = [];
 
-    public FormatMaps(string? profileLines)
+    public FormatMaps(ProfileSection profile)
     {
-        Add(8, 8, 8, 8, -1, 0, PixelFormat.DaOp);
-        Add(-1, -1, -1, -1, 1, 0, PixelFormat.DaA1);
-        Add(-1, -1, -1, -1, 4, 0, PixelFormat.DaA4);
-        Add(-1, -1, -1, -1, 8, 0, PixelFormat.DaA8);
-        Add(-1, -1, -1, -1, -1, 0, PixelFormat.DaOt);
-        Add(-1, -1, -1, -1, -1, 1, PixelFormat.DaA1);
-        Add(-1, -1, -1, -1, -1, 4, PixelFormat.DaA4);
-        Add(-1, -1, -1, -1, -1, -1, PixelFormat.DaA8);
+        Add(8, 8, 8, 8, -1, 0, PixelFormat.R5G6B5);
+        Add(-1, -1, -1, -1, 1, 0, PixelFormat.A1R5G5B5);
+        Add(-1, -1, -1, -1, 4, 0, PixelFormat.A4R4G4B4);
+        Add(-1, -1, -1, -1, 8, 0, PixelFormat.A8R8G8B8);
+        Add(-1, -1, -1, -1, -1, 0, PixelFormat.X8R8G8B8);
+        Add(-1, -1, -1, -1, -1, 1, PixelFormat.A1R5G5B5);
+        Add(-1, -1, -1, -1, -1, 4, PixelFormat.A4R4G4B4);
+        Add(-1, -1, -1, -1, -1, -1, PixelFormat.A8R8G8B8);
 
-        foreach (string line in (profileLines ?? "").Split('\n'))
+        foreach (string line in profile.Lines)
         {
-            ReadLine(line.TrimEnd('\r'));
+            ReadLine(line);
         }
     }
 
     public bool Choose(PixelFormat source, out PixelFormat format)
     {
         format = PixelFormat.Unknown;
-        if (source is >= PixelFormat.Dxt1 and <= PixelFormat.Dxt5)
+        if (source.IsCompressed())
         {
             format = source;
             return true;
         }
-        if (source == PixelFormat.Unknown || source >= PixelFormat.MaxUncompressed)
+        if (source == PixelFormat.Unknown)
         {
             return false;
         }
 
-        PixelLayout layout = SurfaceFormats.Layout(SurfaceFormats.FromPixelFormat(source));
+        PixelLayout layout = source.Layout();
         uint[] widths = layout.Indexed ? [8, 8, 8, 8, 0] :
             [(uint)layout.Bits, Width(layout.RedMask), Width(layout.GreenMask), Width(layout.BlueMask), Width(layout.AlphaMask)];
         uint alphaUsed = layout.Indexed ? 0 : widths[4];
@@ -114,13 +115,13 @@ internal sealed class FormatMaps
 
     private static PixelFormat FromFourCC(string fourCC) => (fourCC.Length >= 4 ? fourCC[..4] : fourCC) switch
     {
-        "DAOP" => PixelFormat.DaOp,
-        "DAOT" => PixelFormat.DaOt,
-        "DAAA" => PixelFormat.DaAa,
-        "DAAL" => PixelFormat.DaAl,
-        "DAA1" => PixelFormat.DaA1,
-        "DAA4" => PixelFormat.DaA4,
-        "DAA8" => PixelFormat.DaA8,
+        "DAOP" => PixelFormat.R5G6B5,
+        "DAOT" => PixelFormat.X8R8G8B8,
+        "DAAA" => PixelFormat.A8,
+        "DAAL" => PixelFormat.A8L8,
+        "DAA1" => PixelFormat.A1R5G5B5,
+        "DAA4" => PixelFormat.A4R4G4B4,
+        "DAA8" => PixelFormat.A8R8G8B8,
         "DXT1" => PixelFormat.Dxt1,
         "DXT2" => PixelFormat.Dxt2,
         "DXT3" => PixelFormat.Dxt3,

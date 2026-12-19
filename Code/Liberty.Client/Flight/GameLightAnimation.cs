@@ -7,12 +7,8 @@ public class GameLightAnimation
 {
     public GameLightAnimation()
     {
-        Animation = null;
-        Frames = null;
-        FrameCount = 0;
         Time = -1.0f;
         CurrentFrame = -1;
-        LightRange = 0.0f;
     }
 
     public LightAnimations.AnimationFrame[]? Frames;

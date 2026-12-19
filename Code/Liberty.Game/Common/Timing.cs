@@ -1,3 +1,7 @@
+using System;
+using System.Diagnostics;
+using Microsoft.Win32;
+
 namespace Liberty.Game.Common;
 
 public static class Timing
@@ -16,17 +20,6 @@ public static class Timing
 
         private const int ClockDisagreementLimit = 50;
 
-        public Delta()
-        {
-            DeltaTime = 0.0;
-            StartTicks = 0;
-            StopTicks = 0;
-            StartTime = 0;
-            StopTime = 0;
-            Started = false;
-            Stopped = false;
-        }
-
         public void EnsureStarted()
         {
             if (!Started)
@@ -38,7 +31,7 @@ public static class Timing
         public void Start()
         {
             StartTicks = ReadTicks();
-            StartTime = global::System.Environment.TickCount64;
+            StartTime = Environment.TickCount64;
             Started = true;
             Stopped = false;
         }
@@ -47,7 +40,7 @@ public static class Timing
         {
             EnsureStarted();
             StopTicks = ReadTicks();
-            StopTime = global::System.Environment.TickCount64;
+            StopTime = Environment.TickCount64;
             Stopped = true;
         }
 
@@ -72,7 +65,7 @@ public static class Timing
 
             DeltaTime = Seconds(StopTicks - StartTicks);
             long elapsed = StopTime - StartTime;
-            if (global::System.Math.Abs(Liberty.Platform.FloatConversion.DoubleToInt(DeltaTime * 1000.0) - elapsed) > ClockDisagreementLimit)
+            if (Math.Abs(DoubleToInt(DeltaTime * 1000.0) - elapsed) > ClockDisagreementLimit)
             {
                 DeltaTime = elapsed * 0.001;
             }
@@ -92,7 +85,7 @@ public static class Timing
     {
         if (s_machineSpeedMegahertz < 0)
         {
-            s_machineSpeedMegahertz = Liberty.Platform.FloatConversion.DoubleToInt(Liberty.Platform.FloatConversion.DoubleToInt(TestClockSpeed() / HertzPerMegahertz * 10.0) * 0.1);
+            s_machineSpeedMegahertz = DoubleToInt(DoubleToInt(TestClockSpeed() / HertzPerMegahertz * 10.0) * 0.1);
         }
         return s_machineSpeedMegahertz;
     }
@@ -146,27 +139,27 @@ public static class Timing
 
     internal static long QueryCounter()
     {
-        long count = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        long count = Stopwatch.GetTimestamp();
         return count;
     }
 
     internal static double QueryFrequency()
     {
-        long rate = global::System.Diagnostics.Stopwatch.Frequency;
+        long rate = Stopwatch.Frequency;
         return (double)rate;
     }
 
     internal static double TestClockSpeed()
     {
-        using (global::Microsoft.Win32.RegistryKey? key =
-            global::Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
+        using (RegistryKey? key =
+            Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
         {
             if (key?.GetValue("~MHz") is int mhz && mhz > 0)
             {
                 return mhz * Timing.HertzPerMegahertz;
             }
         }
-        GameLog.Warning("TestClockSpeed - failed!");
+        Log.Warning("TestClockSpeed - failed!");
         return Timing.HertzPerMegahertz * FallbackMegahertz;
     }
 }

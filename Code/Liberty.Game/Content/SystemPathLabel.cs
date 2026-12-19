@@ -2,11 +2,6 @@ namespace Liberty.Game.Content;
 
 public class SystemPathLabel
 {
-    public SystemPathLabel()
-    {
-        Zone = 0;
-    }
-
     public class Ends
     {
         public Vector Start;

@@ -1,6 +1,14 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Graphics;
+using Liberty.Platform;
+using Liberty.Rendering;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Flight;
 
@@ -56,9 +64,10 @@ public class DynamicAsteroidManager
     public Vector CameraPosition;
     public bool Active;
     public bool AnyVisible;
-    public global::Liberty.Graphics.VertexBufferDescription VertexDescription = new();
-    public global::Liberty.Rendering.Materials.IMaterial? Material;
-    public global::Liberty.Files.PrimitiveType PrimitiveType;
+    public readonly VertexBufferDescription VertexDescription = new();
+    private PipelineVertexBuffer _vertexBuffer = PipelineVertexBuffer.None;
+    public MaterialBase? Material;
+    public PrimitiveType PrimitiveType;
     public MeshBuffers? Buffers;
     public int VertexCount;
     public Vector Diffuse;
@@ -67,7 +76,7 @@ public class DynamicAsteroidManager
     public float Density;
     public float InverseDensity;
 
-    internal static float s_fadeRange = 0.35f;
+    internal static readonly float s_fadeRange = 0.35f;
 
     public DynamicAsteroidManager(CommonAsteroids.AsteroidField? commonField)
     {
@@ -90,18 +99,15 @@ public class DynamicAsteroidManager
         Density = 1.0f;
         if (this.CommonField == null)
         {
-            GameLog.Error("NULL common field passed to dynamic asteroid manager");
+            Log.Error("NULL common field passed to dynamic asteroid manager");
         }
     }
 
     private ClientAsteroid.DynamicAsteroid Occupant(int index) => Require(Require(Asteroids)[index]);
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
-        if (AsteroidArchetype != null)
-        {
-            AsteroidArchetype.Release();
-        }
+        AsteroidArchetype?.Release();
         if (Asteroids != null)
         {
             ReleaseAsteroids();
@@ -112,9 +118,8 @@ public class DynamicAsteroidManager
             Material = null;
         }
         Buffers?.Delete();
+        AsteroidRendering.Release(ref _vertexBuffer);
     }
-
-    public void Delete() => Destruct();
 
     public void Load(IniFileReader ini)
     {
@@ -126,15 +131,12 @@ public class DynamicAsteroidManager
                 AsteroidArchetype = Archetype.GetDynamicAsteroid(Archetype.GetDynamicAsteroidId(new IdString(name)));
                 if (AsteroidArchetype == null)
                 {
-                    GameLog.Warning($"dynamic asteroid archetype ({name}) not found");
+                    Log.Warning($"dynamic asteroid archetype ({name}) not found");
                 }
                 else
                 {
                     AsteroidArchetype.Load();
-                    if (AsteroidArchetype.ClientObject != null)
-                    {
-                        AsteroidArchetype.ClientObject.Load();
-                    }
+                    AsteroidArchetype.ClientObject?.Load();
                 }
             }
             else if (ini.IsValue("count"))
@@ -173,26 +175,21 @@ public class DynamicAsteroidManager
         }
         Buffers?.Delete();
         Buffers = null;
+        AsteroidRendering.Release(ref _vertexBuffer);
         VertexCount = 0;
         if (AsteroidArchetype != null)
         {
-            global::Liberty.Rendering.Meshes.IMesh? mesh;
-            global::Liberty.Rendering.Meshes.IRenderableMesh? renderable;
-            int index = AsteroidArchetype.EngineIndex;
-            if (AsteroidRendering.QueryArchetype(index, out mesh) < global::Liberty.Files.FileSystems.GeneralResult.Ok || mesh == null)
+            EngineArchetype? index = AsteroidArchetype.EngineArchetype;
+            if (RenderHost.Renderer.Part(index) is not IMesh mesh)
             {
                 return;
             }
-            mesh.LockFaceGroup(0);
-            if (Material == null)
-            {
-                mesh.GetFaceGroupMaterial(out Material);
-            }
-            mesh.GetFaceGroupPrimitiveType(out PrimitiveType);
-            mesh.UnlockFaceGroup();
+            MeshFaceGroup faceGroup = mesh.FaceGroup(0);
+            Material ??= faceGroup.Material;
+            PrimitiveType = faceGroup.PrimitiveType;
             RenderHost.Renderer.SetArchetypeLod(index, 0);
 
-            if (AsteroidRendering.QueryArchetype(index, out renderable) < global::Liberty.Files.FileSystems.GeneralResult.Ok || renderable == null)
+            if (RenderHost.Renderer.Part(index) is not IMesh renderable)
             {
                 return;
             }
@@ -200,11 +197,11 @@ public class DynamicAsteroidManager
             Buffers.VertexCount = (uint)renderable.VertexCount;
             Buffers.Vertices = new FieldVertex[Buffers.VertexCount];
             VertexCount += (int)Buffers.VertexCount;
-            renderable.CopyVertices(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(Buffers.Vertices)),
+            renderable.CopyVertices(MemoryMarshal.AsBytes(MemoryExtensions.AsSpan(Buffers.Vertices)),
                 FieldVertex.Format, 0, (int)Buffers.VertexCount);
             Buffers.IndexCount = (uint)renderable.IndexCount;
             Buffers.Indices = new ushort[Buffers.IndexCount];
-            renderable.CopyIndices(global::System.MemoryExtensions.AsSpan(Buffers.Indices, 0, (int)Buffers.IndexCount), (int)Buffers.IndexCount);
+            renderable.CopyIndices(Buffers.Indices);
         }
 
         if (Buffers == null)
@@ -228,7 +225,7 @@ public class DynamicAsteroidManager
         }
     }
 
-    public void Update(global::Liberty.Engine.Cameras.IRenderCamera camera, Exclusion.AsteroidExclusionZoneManager? exclusions)
+    public void Update(IRenderCamera camera, Exclusion.AsteroidExclusionZoneManager? exclusions)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.DynamicAsteroids))
         {
@@ -305,7 +302,7 @@ public class DynamicAsteroidManager
                 asteroid = Asteroids[asteroidIndex] ??= CreateAsteroid();
                 if (asteroid.HasPosition)
                 {
-                    GameLog.Warning("dynamic asteroid should not have a valid position");
+                    Log.Warning("dynamic asteroid should not have a valid position");
                 }
 
                 Vector position = center + RandomPoints.OnUnitSphere() * PlacementRadius;
@@ -326,7 +323,7 @@ public class DynamicAsteroidManager
         }
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ref bool lit, AsteroidField owner)
+    public void Draw(IRenderCamera? camera, ref bool lit, AsteroidField owner)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.DynamicAsteroids) || Asteroids == null || camera == null)
         {
@@ -338,24 +335,22 @@ public class DynamicAsteroidManager
             return;
         }
 
-        global::Liberty.Graphics.VertexAcquire buffer = default;
-        if (AsteroidRendering.FillVertexBuffer(VertexDescription, ref buffer) < global::Liberty.Graphics.GraphicsResult.Ok)
+        if (!AsteroidRendering.PrepareVertexBuffer(ref _vertexBuffer, Buffers?.Vertices, VertexDescription.VertexCount))
         {
-            GameLog.Warning("could not lock the vertex buffer for dynamic asteroids");
+            Log.Warning("could not lock the vertex buffer for dynamic asteroids");
             return;
         }
 
-        if (Material != null)
+        if (Material is { IsBatched: false })
         {
             Material.Apply(null);
         }
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.LitOpaque);
-        global::Liberty.Graphics.StateValue alphaReference = default;
-        RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaReference);
-        RenderHost.Pipeline.SetAlphaReference(5);
+        MaterialStates.Lit(ref RenderHost.Pipeline.States, false);
+        uint alphaReference = RenderHost.Pipeline.States.AlphaReference;
+        RenderHost.Pipeline.States.AlphaReference = 5;
 
         bool translucent = false;
-        global::Liberty.Graphics.Material material = default;
+        Material material = default;
         material.Diffuse.X = Diffuse.X;
         material.Diffuse.Y = Diffuse.Y;
         material.Diffuse.Z = Diffuse.Z;
@@ -385,7 +380,7 @@ public class DynamicAsteroidManager
                 lit = true;
             }
 
-            AsteroidRendering.SetWorldTransform(view, asteroid.GetTransform());
+            PipelineExtensions.SetObjectTransform(RenderHost.Pipeline, view, asteroid.GetTransform(), true);
 
             material.Diffuse.W = asteroid.Alpha;
             if (1.0 > material.Diffuse.W)
@@ -402,13 +397,13 @@ public class DynamicAsteroidManager
                 translucent = false;
             }
             RenderHost.Pipeline.SetMaterial(material);
-            RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType, buffer.VertexBuffer, buffer.Offset, (uint)VertexDescription.VertexCount,
+            RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType, _vertexBuffer, 0, (uint)VertexDescription.VertexCount,
                 Require(Buffers).Indices, Require(Buffers).IndexCount);
             asteroid.SetStrength(material.Diffuse.W);
             asteroid.Effects.Purge();
         }
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaReference);
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.LitOpaque);
+        RenderHost.Pipeline.States.AlphaReference = alphaReference;
+        MaterialStates.Lit(ref RenderHost.Pipeline.States, false);
     }
 
     public ClientAsteroid.DynamicAsteroid CreateAsteroid()
@@ -420,7 +415,7 @@ public class DynamicAsteroidManager
         ((DynamicAsteroid)asteroid.RequiredCommonObject).Initialize(parameters);
         asteroid.SetCollisions(false);
         asteroid.OnCreated();
-        ObjectDatabase.Add(asteroid, false);
+        ObjectDatabase.Add(asteroid);
         asteroid.Alive = false;
         asteroid.HasPosition = false;
         return asteroid;

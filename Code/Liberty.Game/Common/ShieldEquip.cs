@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
@@ -19,16 +20,6 @@ public class ShieldEquip : AttachedEquip
     public override float GetMaxHitPoints()
     {
         return MaxHitPoints;
-    }
-
-    public float GetOfflineThreshold()
-    {
-        return OfflineThreshold;
-    }
-
-    public float GetOfflineRebuildTime()
-    {
-        return OfflineRebuildTime;
     }
 
     public override bool IsLootable()
@@ -55,13 +46,6 @@ public class ShieldEquip : AttachedEquip
 
     public ShieldEquip(EquippedObject owner, ushort id, Archetype.Shield archetype, bool temporary) : base(EquipType.Shield, owner, id, archetype, temporary)
     {
-        Online = false;
-        ShieldHitPoints = 0.0f;
-        RebuildEndTime = 0.0;
-        GeneratorArchetype = null;
-        OfflineThreshold = 0.0f;
-        OfflineRebuildTime = 0.0f;
-        MaxHitPoints = 0.0f;
         Fate = DamageEntry.SubObjectFate.Disappear;
         Activate(true);
     }
@@ -134,10 +118,10 @@ public class ShieldEquip : AttachedEquip
         ShieldHitPoints = newHitPoints;
         if (IsFunctioning())
         {
-            if (GetOfflineThreshold() >= GetRelativeHealth())
+            if (OfflineThreshold >= GetRelativeHealth())
             {
                 Notify(new ShieldOfflineNotification());
-                RebuildEndTime = GetOfflineRebuildTime() + Timing.GetGlobalTime();
+                RebuildEndTime = OfflineRebuildTime + Timing.GetGlobalTime();
                 ActivateInternal(false);
             }
         }
@@ -154,14 +138,14 @@ public class ShieldEquip : AttachedEquip
         if (result)
         {
             GameObject @object = RequiredAttachment.RequiredPhysicsOwner;
-            @object.FlagPartAsShield(@object.InstanceToPart(RequiredAttachment.GetRootIndex()));
+            @object.FlagPartAsShield(@object.InstanceToPart(RequiredAttachment.GetRootInstance()));
             RequiredAttachment.EnableCollisions(Online);
 
-            int root = RequiredAttachment.GetRootIndex();
+            EngineInstance? root = RequiredAttachment.GetRootInstance();
             Vector center = default;
             float radius = RequiredAttachment.RequiredPhysicsOwner.GetPhysicalRadius(ref center);
-            center = EngineHost.Engine.GetTransform(root).InverseRotateTranslate(center);
-            EngineHost.Engine.SetInstanceBoundingSphere(root, radius, center, recurse: false);
+            center = (root?.Transform ?? Transform.Identity).InverseRotateTranslate(center);
+            root?.SetBoundingSphere(radius, center, recurse: false);
         }
         return result;
     }
@@ -242,7 +226,7 @@ public class ShieldEquip : AttachedEquip
 
     protected internal bool CanActivate()
     {
-        return Timing.GetGlobalTime() >= RebuildEndTime && GetOfflineThreshold() < GetRelativeHealth();
+        return Timing.GetGlobalTime() >= RebuildEndTime && OfflineThreshold < GetRelativeHealth();
     }
 
     public void ShieldBatteryBoost(float amount)
@@ -266,7 +250,7 @@ public class ShieldEquip : AttachedEquip
             }
             else
             {
-                GameLog.Warning("Tried to change change activation state on non-connected shield.");
+                Log.Warning("Tried to change change activation state on non-connected shield.");
             }
         }
     }

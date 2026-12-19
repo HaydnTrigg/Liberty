@@ -46,7 +46,7 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
 
     public void ScanForTypes(ObjectTypeSet types)
     {
-        if (IsFunctioning() && Owner.GetObjectDatabase() != null)
+        if (IsFunctioning() && Owner.ObjectDatabase != null)
         {
             Solar? solar = Solar.Cast(Owner);
             if (solar != null && !solar.Dynamic)
@@ -125,16 +125,15 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
         }
 
         float usage = ScannerArchetype().PowerUsage;
-        float power = Owner.GetPower();
+        float power = Owner.Power;
         if (usage > power)
         {
             return ScanResult.NoPower;
         }
-        Owner.SetPower(power - usage);
+        Owner.Power = power - usage;
 
-        EquipTraverser traverser = new(EquipType.All);
         EquipManager equipment = target.EquipManager;
-        for (Equip? equip = equipment.Traverse(traverser); equip != null; equip = equipment.Traverse(traverser))
+        foreach (Equip equip in equipment.Equipment(EquipType.All))
         {
             EquipmentItem item = new();
             if (equip.GetEquipmentItem(item))

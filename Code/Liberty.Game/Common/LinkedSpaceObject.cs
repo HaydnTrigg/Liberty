@@ -1,3 +1,5 @@
+using System;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Common;
@@ -12,12 +14,14 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
     public void Delete() => Destruct();
 
-    public CommonObjectLink Link { get; } = new();
+    public CommonObjectLink Link { get; }
 
     public LinkedSpaceObject()
     {
-        IWatchable.Construct(this);
+        Link = new(this);
     }
+
+    public abstract ref LinkedSpaceObject? WrapperOf(GameObject common);
 
     public override int GetToughness()
     {
@@ -61,9 +65,9 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         return ref RequiredCommonObject.GetTransform();
     }
 
-    public override int GetIndex()
+    public override EngineInstance? GetInstance()
     {
-        return RequiredCommonObject.GetIndex();
+        return RequiredCommonObject.Instance;
     }
 
     public override ObjectId GetId()
@@ -113,8 +117,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
 
         EquippedObject equippedObject = (EquippedObject)simple;
-        EquipTraverser traverser = new(EquipType.Shield);
-        for (Equip? shield = equippedObject.EquipManager.Traverse(traverser); shield != null; shield = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip shield in equippedObject.EquipManager.Equipment(EquipType.Shield))
         {
             if (!shield.IsFunctioning())
             {
@@ -157,8 +160,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
         health = 0.0f;
         maxHealth = 0.0f;
-        EquipTraverser traverser = new(EquipType.Shield);
-        for (Equip? equip = equippedObject.EquipManager.Traverse(traverser); equip != null; equip = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equip in equippedObject.EquipManager.Equipment(EquipType.Shield))
         {
             health += equip.GetHitPoints();
             maxHealth += equip.GetMaxHitPoints();
@@ -307,7 +309,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
 
         active = engine.IsCruiseEngaged();
-        charging = active ? engine.GetCruiseChargeTimeElapsed() < engine.GetCruiseChargeTime() : false;
+        charging = active ? engine.CruiseChargeTimeElapsed < engine.GetCruiseChargeTime() : false;
     }
 
     public override void AreThrustersActive(ref bool active)
@@ -420,7 +422,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
     public override ObjectResult GetHardpoint(string? name, ref Vector position, ref Matrix3 orientation)
     {
-        return Hierarchy.HardpointPosition(RequiredCommonObject.GetIndex(), name, ref position, ref orientation) ? ObjectResult.Ok : ObjectResult.NotFound;
+        return Hierarchy.HardpointPosition(RequiredCommonObject.Instance, name, ref position, ref orientation) ? ObjectResult.Ok : ObjectResult.NotFound;
     }
 
     private Equip? FindEquipment(ushort id, out ObjectResult result)
@@ -437,7 +439,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         return result == ObjectResult.Ok ? equipment : null;
     }
 
-    public override ObjectResult FindEquipment(global::System.Span<ushort> ids, uint maxIds, EquipType types)
+    public override ObjectResult FindEquipment(Span<ushort> ids, uint maxIds, EquipType types)
     {
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject == null)
@@ -446,10 +448,12 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
 
         uint count = 0;
-        EquipTraverser traverser = new(types);
-        for (Equip? equip = equippedObject.EquipManager.Traverse(traverser); equip != null && count < maxIds;
-            equip = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equip in equippedObject.EquipManager.Equipment(types))
         {
+            if (count >= maxIds)
+            {
+                break;
+            }
             ids[(int)count++] = equip.GetId();
         }
         if (count < maxIds)
@@ -459,12 +463,12 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         return ObjectResult.Ok;
     }
 
-    public override ObjectResult GetEquipmentStatus(EquipStatus status, ushort id)
+    public override ObjectResult GetEquipmentStatus(ref EquipStatus status, ushort id)
     {
         Equip? equip = FindEquipment(id, out ObjectResult result);
         if (equip != null)
         {
-            equip.GetStatus(status);
+            equip.GetStatus(ref status);
         }
         return result;
     }
@@ -516,10 +520,10 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         switch (RequiredCommonObject.ObjectClass)
         {
             case GameObject.Class.Guided:
-                subObjectId = ((Guided)RequiredCommonObject).GetSubTarget();
+                subObjectId = ((Guided)RequiredCommonObject).SubTarget;
                 return;
             case GameObject.Class.Ship:
-                subObjectId = ((Ship)RequiredCommonObject).GetSubTarget();
+                subObjectId = ((Ship)RequiredCommonObject).SubTarget;
                 return;
             default:
                 return;
@@ -591,7 +595,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         return ObjectResult.Ok;
     }
 
-    public override ObjectResult GetEquipmentValue(EquipmentValue value, ushort id, EquipmentValueType type, float time)
+    public override ObjectResult GetEquipmentValue(ref EquipmentValue value, ushort id, EquipmentValueType type, float time)
     {
         Equip? equip = FindEquipment(id, out ObjectResult result);
         if (equip == null)
@@ -672,7 +676,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
             case EquipType.Engine:
                 if (type == EquipmentValueType.Power)
                 {
-                    float throttle = global::System.Math.Max(-1.0f, global::System.Math.Min(1.0f, time));
+                    float throttle = Math.Max(-1.0f, Math.Min(1.0f, time));
                     if (throttle != time)
                     {
                         return ObjectResult.Invalid;
@@ -757,9 +761,9 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
         string hardpoint = dockInfo.Hardpoint.GetString();
         if (GetHardpoint(hardpoint, ref dock.Translation, ref dock.Orientation) != ObjectResult.Ok ||
-            hardpoint.IndexOf("hpdockmount", global::System.StringComparison.Ordinal) < 0)
+            hardpoint.IndexOf("hpdockmount", StringComparison.Ordinal) < 0)
         {
-            GameLog.Warning("station hardpoint in file must be misnamed");
+            Log.Warning("station hardpoint in file must be misnamed");
             return;
         }
 
@@ -787,8 +791,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
             return;
         }
 
-        EquipTraverser traverser = new(EquipType.Cargo);
-        for (Equip? equip = equippedObject.EquipManager.Traverse(traverser); equip != null; equip = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equip in equippedObject.EquipManager.Equipment(EquipType.Cargo))
         {
             if (!enumerator.Cargo(equip.GetId(), equip.GetArchetype(), ((CargoEquip)equip).GetCount()))
             {
@@ -913,7 +916,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         return equippedObject.OwnBehavior;
     }
 
-    public override int GetFormationFollowers(global::System.Span<SpaceObject?> followers, uint maxFollowers)
+    public override int GetFormationFollowers(Span<SpaceObject?> followers, uint maxFollowers)
     {
         Ship? ship = Ship.Cast(Link.CommonObject);
         return ship != null ? ship.GetFormationFollowers(followers, maxFollowers) : 0;

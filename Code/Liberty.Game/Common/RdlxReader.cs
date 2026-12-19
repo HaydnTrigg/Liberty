@@ -1,14 +1,16 @@
+using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.IO;
+using System.Xml;
+using Liberty.Files.Ini;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Game.Common;
 
 public class RdlxReader : RdlReader
 {
-    public RdlxReader()
-    {
-    }
-
-    public override bool ReadBuffer(RenderDisplayList list, global::System.ReadOnlySpan<byte> buffer, uint size)
+    public override bool ReadBuffer(RenderDisplayList list, ReadOnlySpan<byte> buffer, uint size)
     {
         RdlxParser parser = new(list);
         bool result = parser.Create() && parser.Parse(buffer, size);
@@ -16,7 +18,7 @@ public class RdlxReader : RdlReader
         return result;
     }
 
-    public override void ExtractTextFromBuffer(ref string text, uint maxLength, global::System.ReadOnlySpan<byte> buffer, uint size)
+    public override void ExtractTextFromBuffer(ref string text, uint maxLength, ReadOnlySpan<byte> buffer, uint size)
     {
     }
 
@@ -40,9 +42,9 @@ public class RdlxReader : RdlReader
 
         public bool Create()
         {
-            _settings = new global::System.Xml.XmlReaderSettings
+            _settings = new XmlReaderSettings
             {
-                DtdProcessing = global::System.Xml.DtdProcessing.Parse,
+                DtdProcessing = DtdProcessing.Parse,
                 XmlResolver = null,
                 CloseInput = true,
                 IgnoreComments = true,
@@ -52,19 +54,19 @@ public class RdlxReader : RdlReader
             return true;
         }
 
-        public bool Parse(global::System.ReadOnlySpan<byte> buffer, uint size)
+        public bool Parse(ReadOnlySpan<byte> buffer, uint size)
         {
             char[] units = new char[size / 2];
             for (int unitIndex = 0; unitIndex < units.Length; unitIndex++)
             {
-                units[unitIndex] = (char)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(buffer.Slice(unitIndex * 2, 2));
+                units[unitIndex] = (char)BinaryPrimitives.ReadUInt16LittleEndian(buffer.Slice(unitIndex * 2, 2));
             }
             string input = new(units);
-            _reader = global::System.Xml.XmlReader.Create(new global::System.IO.StringReader(input), _settings);
+            _reader = XmlReader.Create(new StringReader(input), _settings);
             return Run(_reader) == ParseSucceeded;
         }
 
-        private int Run(global::System.Xml.XmlReader document)
+        private int Run(XmlReader document)
         {
             Stack<List<string>> open = [];
             try
@@ -74,7 +76,7 @@ public class RdlxReader : RdlReader
                 {
                     switch (document.NodeType)
                     {
-                        case global::System.Xml.XmlNodeType.Element:
+                        case XmlNodeType.Element:
                             {
                                 string localName = document.LocalName;
                                 bool empty = document.IsEmptyElement;
@@ -111,7 +113,7 @@ public class RdlxReader : RdlReader
                             }
                             break;
 
-                        case global::System.Xml.XmlNodeType.EndElement:
+                        case XmlNodeType.EndElement:
                             {
                                 string localName = document.LocalName;
                                 EndElement(localName, localName.Length);
@@ -119,17 +121,17 @@ public class RdlxReader : RdlReader
                             }
                             break;
 
-                        case global::System.Xml.XmlNodeType.Text:
-                        case global::System.Xml.XmlNodeType.CDATA:
-                        case global::System.Xml.XmlNodeType.Whitespace:
-                        case global::System.Xml.XmlNodeType.SignificantWhitespace:
+                        case XmlNodeType.Text:
+                        case XmlNodeType.CDATA:
+                        case XmlNodeType.Whitespace:
+                        case XmlNodeType.SignificantWhitespace:
                             {
                                 string chars = document.Value;
                                 Characters(chars, chars.Length);
                             }
                             break;
 
-                        case global::System.Xml.XmlNodeType.ProcessingInstruction:
+                        case XmlNodeType.ProcessingInstruction:
                             {
                                 ProcessingInstruction();
                             }
@@ -139,7 +141,7 @@ public class RdlxReader : RdlReader
                 EndDocument();
                 return ParseSucceeded;
             }
-            catch (global::System.Exception exception) when (exception is global::System.Xml.XmlException or global::System.IO.IOException)
+            catch (Exception exception) when (exception is XmlException or IOException)
             {
                 return ParseFailed;
             }
@@ -197,11 +199,11 @@ public class RdlxReader : RdlReader
                 {
                     if (Matches(attribute, attributeLength, "v"))
                     {
-                        node.SetPositionY(LeadingNumber.Integer(value));
+                        node.SetPositionY(Numbers.ParseClampedInt(value));
                     }
                     else if (Matches(attribute, attributeLength, "h"))
                     {
-                        node.SetPositionX(LeadingNumber.Integer(value));
+                        node.SetPositionX(Numbers.ParseClampedInt(value));
                     }
                     else if (Matches(attribute, attributeLength, "relV"))
                     {
@@ -285,7 +287,7 @@ public class RdlxReader : RdlReader
         {
         }
 
-        private static void ForEachAttribute(List<(string name, string value)> attributes, global::System.Action<string, int, string, int> function)
+        private static void ForEachAttribute(List<(string name, string value)> attributes, Action<string, int, string, int> function)
         {
             foreach ((string attribute, string value) in attributes)
             {
@@ -375,12 +377,12 @@ public class RdlxReader : RdlReader
 
             TextAttributesNode node = new();
             node.SetAttributes(data, mask);
-            node.SetDefaultMask(defaultMask);
+            node.DefaultMask = defaultMask;
             _list.Nodes.Add(new RdlEntry(node));
         }
 
-        private global::System.Xml.XmlReaderSettings? _settings;
-        private global::System.Xml.XmlReader? _reader;
+        private XmlReaderSettings? _settings;
+        private XmlReader? _reader;
         private RenderDisplayList _list;
         private bool _inText = false;
     }
@@ -398,7 +400,7 @@ public class RdlxReader : RdlReader
                 return named.Color;
             }
         }
-        GameLog.Warning("Invalid color name in RDLX file. Assuming white.");
+        Log.Warning("Invalid color name in RDLX file. Assuming white.");
         return 0xFFFFFF;
     }
 
@@ -424,7 +426,7 @@ public class RdlxReader : RdlReader
     {
         if (length != 6)
         {
-            GameLog.Warning("Invalid color name in RDLX file. Assuming white.");
+            Log.Warning("Invalid color name in RDLX file. Assuming white.");
             return 0xFFFFFF;
         }
         uint r = (HexValue(digits[0]) + 16 * HexValue(digits[1])) & 0xFFFF;
@@ -441,7 +443,7 @@ public class RdlxReader : RdlReader
         }
         if (!Matches(value, length, "false"))
         {
-            GameLog.Warning("Invalid boolean in RDLX file. Assuming false.");
+            Log.Warning("Invalid boolean in RDLX file. Assuming false.");
         }
         return false;
     }
@@ -451,9 +453,9 @@ public class RdlxReader : RdlReader
         string text = value.Substring(0, length);
         if (length > 2 && text[0] == '0' && text[1] == 'x')
         {
-            return LeadingNumber.Hexadecimal(text);
+            return Numbers.ParseClampedHexadecimal(text, allowSign: false);
         }
-        return (uint)LeadingNumber.Integer(text);
+        return (uint)Numbers.ParseClampedInt(text);
     }
 
     internal static uint HexValue(char digit)
@@ -478,7 +480,7 @@ public class RdlxReader : RdlReader
         return literal.Length == length && string.CompareOrdinal(name, 0, literal, 0, length) == 0;
     }
 
-    private const int ParseFailed = global::Liberty.Platform.Interop.HResult.Fail;
+    private const int ParseFailed = HResult.Fail;
 
     private const int ParseSucceeded = 0;
 }

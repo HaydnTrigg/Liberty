@@ -63,13 +63,7 @@ public class GotoBehavior : Behavior
     public GotoBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         EngineEngaged = true;
-        Turning = false;
-        TurnInput = new Vector(0.0f, 0.0f, 0.0f);
-        PlayerCruise = false;
-        PlayerThrottle = 0.0f;
-        BrakeReverse = false;
         GotoMode = GotoType.None;
-        TargetPosition = new Vector(0.0f, 0.0f, 0.0f);
         Target.Set(null);
         KeepMoving = false;
         CruiseEngaged = false;
@@ -107,7 +101,7 @@ public class GotoBehavior : Behavior
         Face.Stop();
         if (Pilot.OwnShip.IsPlayer() && GotoMode == GotoType.Object)
         {
-            Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+            Move.ArrivalStyle = ArrivalStyle.KeepMoving;
         }
         Move.Stop();
         Pilot.Thrust.SetStrafeDirection(StrafeDirection.None);
@@ -252,7 +246,7 @@ public class GotoBehavior : Behavior
                     {
                         Face.FacePosition(ahead);
                     }
-                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                    Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                     Move.SetDirection(heading);
                     KeepMoving = true;
                     if (distance < ArriveDistance)
@@ -283,7 +277,7 @@ public class GotoBehavior : Behavior
 
         if (GotoMode == GotoType.Position || GotoMode == GotoType.Object)
         {
-            Move.SetArrivalStyle(KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake);
+            Move.ArrivalStyle = KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake;
             if (FirstUpdate)
             {
                 FarTarget = distance > CruiseDistance;
@@ -340,7 +334,7 @@ public class GotoBehavior : Behavior
                 }
                 else
                 {
-                    Move.SetArriveDistance(ArriveDistance);
+                    Move.ArriveDistance = ArriveDistance;
                     Move.SetEngineMode(MoveEngine.Main);
                     CruiseEngaged = false;
                 }
@@ -467,7 +461,7 @@ public class GotoBehavior : Behavior
         {
             case GotoType.Object:
                 Target.Set(Pilot.Surroundings.Find(gotoDirective.Target));
-                Move.SetArriveDistance(ArriveDistance);
+                Move.ArriveDistance = ArriveDistance;
                 Move.SetTarget(Target.Get());
                 Face.FaceObject(Target.Get());
                 break;
@@ -494,7 +488,7 @@ public class GotoBehavior : Behavior
         }
 
         ArriveDistance = gotoDirective.Range;
-        Move.SetArriveDistance(gotoDirective.Range);
+        Move.ArriveDistance = gotoDirective.Range;
         if (gotoDirective.Thrust <= 0.00001)
         {
             DirectiveThrottle = 1.0f;
@@ -504,8 +498,8 @@ public class GotoBehavior : Behavior
             DirectiveThrottle = TurnHelper.GetProjectedThrottle(Owner, gotoDirective.Thrust, MotionEstimate.ThrustEquipType.Normal);
         }
         KeepMoving = gotoDirective.KeepMoving;
-        Move.SetArrivalStyle(KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake);
-        Spline.SetEndArrivalStyle(KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake);
+        Move.ArrivalStyle = KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake;
+        Spline.EndArrivalStyle = KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake;
         SetAvoidance(!gotoDirective.NoAvoidance);
         ForceCruise = gotoDirective.ForceCruise;
         NoCruise = gotoDirective.NoCruise;

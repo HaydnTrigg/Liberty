@@ -1,7 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
+using Liberty.Physics.World;
+using Liberty.Platform;
 
 namespace Liberty.Game.Common;
 
@@ -18,11 +23,6 @@ public static class PhysicsSystem
     {
         public PhantomParameters()
         {
-            System = SystemId.None;
-            Unmovable = false;
-            FullCollision = false;
-            Position = new Vector(0.0f, 0.0f, 0.0f);
-            Callback = null;
             Orientation = Matrix3.Identity;
             CollisionGroup = "";
         }
@@ -50,8 +50,6 @@ public static class PhysicsSystem
             LinearDamping = DefaultLinearDamping;
             AngularDamping = DefaultAngularDamping;
             Mass = 1.0f;
-            HasInertia = false;
-            Inertia = new Vector(0.0f, 0.0f, 0.0f);
             CollisionGroup = "";
         }
     }
@@ -78,13 +76,13 @@ public static class PhysicsSystem
         public Vector Impulse;
     }
 
-    public interface IController : global::Liberty.Physics.World.IPhysicsControllerUser
+    public interface IController : IPhysicsControllerUser
     {
         ControllerState ControllerState { get; }
 
-        ref global::Liberty.Physics.World.PhysicsController? Handle => ref ControllerState.Handle;
+        ref PhysicsController? Handle => ref ControllerState.Handle;
 
-        global::Liberty.Physics.World.PhysicsController RequiredHandle => Handle ?? throw new InvalidOperationException("The controller has no object.");
+        PhysicsController RequiredHandle => Handle ?? throw new InvalidOperationException("The controller has no object.");
 
         void Wakeup()
         {
@@ -98,7 +96,7 @@ public static class PhysicsSystem
         {
             if (controller.Handle == null)
             {
-                controller.Handle = new global::Liberty.Physics.World.PhysicsController(controller);
+                controller.Handle = new PhysicsController(controller);
             }
             controller.Handle.Register(@object.RequiredPhysical);
         }
@@ -124,18 +122,13 @@ public static class PhysicsSystem
 
     public class ControllerState
     {
-        public global::Liberty.Physics.World.PhysicsController? Handle;
-
-        public ControllerState()
-        {
-            Handle = null;
-        }
+        public PhysicsController? Handle;
 
         protected virtual void Destruct()
         {
             if (Handle != null)
             {
-                Handle.Destroy();
+                Handle.Dispose();
             }
         }
 
@@ -144,16 +137,16 @@ public static class PhysicsSystem
 
     public class ObjectController
     {
-        public ObjectController(global::Liberty.Physics.World.PhysicsBody body, in global::Liberty.Physics.World.PhysicsGolemParameters parameters)
+        public ObjectController(PhysicsBody body, in PhysicsGolemParameters parameters)
         {
-            Golem = global::Liberty.Physics.World.PhysicsGolem.Create(body, parameters, this as global::Liberty.Physics.World.IPhysicsGolemUser);
+            Golem = body.AddGolem(parameters, this as IPhysicsGolemUser);
         }
 
-        public readonly global::Liberty.Physics.World.PhysicsGolem Golem;
+        public readonly PhysicsGolem Golem;
 
         protected virtual void Destruct()
         {
-            Golem.Destroy();
+            Golem.Dispose();
         }
 
         public void Delete() => Destruct();
@@ -162,7 +155,7 @@ public static class PhysicsSystem
     public class CollisionStateManager
     {
         public GameObject GameObject;
-        public global::Liberty.Physics.World.PhysicsCollisionState State;
+        public PhysicsCollisionState State;
 
         public CollisionStateManager(GameObject @object)
         {
@@ -172,7 +165,7 @@ public static class PhysicsSystem
             {
                 phantomPhysics = rootArchetype.PhantomPhysics;
             }
-            State = new global::Liberty.Physics.World.PhysicsCollisionState(phantomPhysics);
+            State = new PhysicsCollisionState(phantomPhysics);
         }
 
         protected virtual void Destruct()
@@ -211,12 +204,8 @@ public static class PhysicsSystem
             Mass = 1.0f;
             LinearDamping = DefaultLinearDamping;
             AngularDamping = DefaultAngularDamping;
-            System = SystemId.None;
             AnimTechnique = GameObject.AnimAttached;
-            Unmovable = false;
             CollisionState = true;
-            HasInertia = false;
-            MomentOfInertia = new Vector(0.0f, 0.0f, 0.0f);
             CollisionGroup = "";
         }
 
@@ -287,16 +276,16 @@ public static class PhysicsSystem
     public static float RangeManagerLookAheadTimeIntra = 0.5f;
     public static float RangeManagerLookAheadTimeWorld = 1.0f;
 
-    public static global::System.Func<GameObject?, GameObject?, bool>? CollisionFilter;
+    public static Func<GameObject?, GameObject?, bool>? CollisionFilter;
 
     public static float GetMass(GameObject @object)
     {
-        return @object.RequiredPhysical.GetMass();
+        return @object.RequiredPhysical.Mass;
     }
 
     public static Vector GetMomentOfInertia(GameObject @object)
     {
-        return @object.RequiredPhysical.GetInertia();
+        return @object.RequiredPhysical.Inertia;
     }
 
     public static float GetBoundingRadius(GameObject @object, bool children, ref Vector center)
@@ -314,7 +303,7 @@ public static class PhysicsSystem
         if (@object.AnimTechnique == GameObject.AnimAttached)
         {
             List<SavedCollisionState> states = [];
-            DetachChildrenBelow(@object.Index, @object, states);
+            DetachChildrenBelow(@object.Instance, @object, states);
             DetachOne(@object, parameters);
             AttachChildren(@object, @object);
             RestoreCollisionStates(states);
@@ -330,13 +319,13 @@ public static class PhysicsSystem
 
     public static void AttachChildren(GameObject root, GameObject @object)
     {
-        AttachChildrenBelow(@object.Index, root, @object);
+        AttachChildrenBelow(@object.Instance, root, @object);
     }
 
     public static void Attach(GameObject root, GameObject @object)
     {
         List<SavedCollisionState> states = [];
-        DetachChildrenBelow(@object.Index, @object, states);
+        DetachChildrenBelow(@object.Instance, @object, states);
         AttachOne(root, @object);
         AttachChildren(root, @object);
         RestoreCollisionStates(states);
@@ -344,12 +333,12 @@ public static class PhysicsSystem
 
     public static string GetCollisionGroup(GameObject @object)
     {
-        return @object.RequiredPhysical.GetGroup();
+        return @object.RequiredPhysical.Group;
     }
 
     public static void SetCollisionGroup(GameObject @object, string group)
     {
-        @object.RequiredPhysical.SetGroup(group);
+        @object.RequiredPhysical.Group = group;
     }
 
     public static string CollisionGroupOf(ObjectId id)
@@ -372,7 +361,7 @@ public static class PhysicsSystem
         Transform inverse = @object.GetTransform().Inverse();
 
         BeamOne(@object, transform, optimize);
-        BeamChildrenBelow(@object, @object.GetIndex(), transform, inverse, optimize);
+        BeamChildrenBelow(@object, @object.Instance, transform, inverse, optimize);
     }
 
     public static void DeactivatePhysics(GameObject @object)
@@ -382,18 +371,14 @@ public static class PhysicsSystem
         @object.CollisionStateManager?.Delete();
         @object.CollisionStateManager = null;
 
-        if (@object.Physical is global::Liberty.Physics.World.PhysicsBody physical)
+        if (@object.Physical is PhysicsBody physical)
         {
             @object.Physical = null;
             @object.System = SystemId.None;
-            physical.Destroy();
+            physical.Dispose();
         }
 
-        if (@object.Multipart != null)
-        {
-            @object.Multipart.Destroy();
-            @object.Multipart = null;
-        }
+        @object.Multipart = null;
     }
 
     public static void GetDamping(GameObject @object, ref float linear, ref Vector angular)
@@ -439,7 +424,7 @@ public static class PhysicsSystem
 
     public static Vector GetLocalAngularVelocity(GameObject @object)
     {
-        return @object.RequiredPhysical.GetRotationSpeedCoreSpace();
+        return @object.RequiredPhysical.RotationSpeedCoreSpace;
     }
 
     public static Vector GetVelocity(GameObject @object)
@@ -457,7 +442,7 @@ public static class PhysicsSystem
         {
             return new Vector(0.0f, 0.0f, 0.0f);
         }
-        return @object.Physical.GetVelocity();
+        return @object.Physical.Velocity;
     }
 
     public static bool GetCollisionState(GameObject @object)
@@ -479,7 +464,7 @@ public static class PhysicsSystem
 
     public static void BeginRemoteControl(SimpleObject simple, in Vector position, in Vector velocity, in Quaternion orientation)
     {
-        global::Liberty.Physics.World.PhysicsGolemParameters golemParameters = default;
+        PhysicsGolemParameters golemParameters = default;
         golemParameters.ForceFactor = 1.0f;
         golemParameters.DampFactor = 1.0f;
         golemParameters.TorqueFactor = 1.0f;
@@ -558,7 +543,7 @@ public static class PhysicsSystem
                 break;
 
             default:
-                GameLog.Error("PhysicsSystem.CreateParameters.BoundingRadius: unknown animation technique!");
+                Log.Error("PhysicsSystem.CreateParameters.BoundingRadius: unknown animation technique!");
                 break;
         }
 
@@ -568,16 +553,20 @@ public static class PhysicsSystem
             return radius;
         }
 
-        float childrenRadius = ChildrenBoundingRadius(center, @object, @object.Index, children, own);
+        float childrenRadius = ChildrenBoundingRadius(center, @object, @object.Instance, children, own);
         return childrenRadius > radius ? childrenRadius : radius;
     }
 
-    internal static float ChildrenBoundingRadius(in Vector center, GameObject? owner, int instance, bool children, bool attached)
+    internal static float ChildrenBoundingRadius(in Vector center, GameObject? owner, EngineInstance? instance, bool children, bool attached)
     {
         float radius = 0.0f;
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        if (instance == null)
+        {
+            return radius;
+        }
+
+        foreach (EngineInstance child in instance.Children)
         {
             GameObject @object = Hierarchy.RequireObject(child);
             float reach;
@@ -612,7 +601,7 @@ public static class PhysicsSystem
     {
         if (@object.Physical != null)
         {
-            global::Liberty.Physics.World.PhysicsBodyParameters body = default;
+            PhysicsBodyParameters body = default;
             body.Group = parameters.CollisionGroup;
             body.Mass = parameters.Mass;
             body.LinearDamping = parameters.LinearDamping;
@@ -628,17 +617,16 @@ public static class PhysicsSystem
         @object.AnimTechnique = GameObject.AnimOwnObject;
     }
 
-    internal static void DetachChildrenBelow(int instance, GameObject? owner, List<PhysicsSystem.SavedCollisionState> states)
+    internal static void DetachChildrenBelow(EngineInstance? instance, GameObject? owner, List<PhysicsSystem.SavedCollisionState> states)
     {
-        if (instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (instance == null)
         {
             return;
         }
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        foreach (EngineInstance child in instance.Children)
         {
-            GameObject? @object = (GameObject?)EngineHost.Engine.GetUserObject(child);
+            GameObject? @object = child.Owner;
 
             if (@object != null && @object != owner)
             {
@@ -671,17 +659,16 @@ public static class PhysicsSystem
         }
     }
 
-    internal static void AttachChildrenBelow(int instance, GameObject root, GameObject? owner)
+    internal static void AttachChildrenBelow(EngineInstance? instance, GameObject root, GameObject? owner)
     {
-        if (instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (instance == null)
         {
             return;
         }
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        foreach (EngineInstance child in instance.Children)
         {
-            GameObject? @object = (GameObject?)EngineHost.Engine.GetUserObject(child);
+            GameObject? @object = child.Owner;
 
             if (@object != null && @object != owner)
             {
@@ -714,13 +701,17 @@ public static class PhysicsSystem
         }
 
         @object.SetTransform(transform);
-        PhysicsSystem.UpdateJoints(@object.GetIndex(), @object);
+        PhysicsSystem.UpdateJoints(@object.Instance, @object);
     }
 
-    internal static void BeamChildrenBelow(GameObject? @object, int instance, in Transform transform, in Transform inverse, bool optimize)
+    internal static void BeamChildrenBelow(GameObject? @object, EngineInstance? instance, in Transform transform, in Transform inverse, bool optimize)
     {
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        if (instance == null)
+        {
+            return;
+        }
+
+        foreach (EngineInstance child in instance.Children)
         {
             GameObject childObject = Hierarchy.RequireObject(child);
 
@@ -743,37 +734,37 @@ public static class PhysicsSystem
             }
             else
             {
-                GameLog.Error("Unknown animation technique in PhysicsSystem.SavedCollisionState.BeamChildrenBelow");
+                Log.Error("Unknown animation technique in PhysicsSystem.SavedCollisionState.BeamChildrenBelow");
             }
 
             BeamChildrenBelow(childObject, child, transform, inverse, optimize);
         }
     }
 
-    public class Phantom : global::Liberty.Physics.World.IPhysicsPhantomUser
+    public class Phantom : IPhysicsPhantomUser
     {
-        public readonly global::Liberty.Physics.World.PhysicsPhantom Handle;
+        public readonly PhysicsPhantom Handle;
         public readonly PhysicsSystem.IPhantomCallback? Callback;
         public GameObject? Attached;
 
-        internal Phantom(StarSystemPhysics system, in global::Liberty.Physics.World.PhysicsPhantomParameters template, float radius, PhysicsSystem.IPhantomCallback? callback)
+        internal Phantom(StarSystemPhysics system, in PhysicsPhantomParameters template, float radius, PhysicsSystem.IPhantomCallback? callback)
         {
             Callback = callback;
-            Handle = global::Liberty.Physics.World.PhysicsPhantom.CreateBall(system.World, template, radius, callback != null ? this : null);
+            Handle = PhysicsPhantom.CreateBall(system.World, template, radius, callback != null ? this : null);
         }
 
-        internal Phantom(StarSystemPhysics system, in global::Liberty.Physics.World.PhysicsPhantomParameters template, global::Liberty.Physics.World.PhysicsSurface surface, PhysicsSystem.IPhantomCallback? callback)
+        internal Phantom(StarSystemPhysics system, in PhysicsPhantomParameters template, PhysicsSurface surface, PhysicsSystem.IPhantomCallback? callback)
         {
             Callback = callback;
-            Handle = global::Liberty.Physics.World.PhysicsPhantom.CreateShape(system.World, template, surface, callback != null ? this : null);
+            Handle = PhysicsPhantom.CreateShape(system.World, template, surface, callback != null ? this : null);
         }
 
-        void global::Liberty.Physics.World.IPhysicsPhantomUser.ObjectEntered(global::Liberty.Physics.World.IPhysicsObjectUser user)
+        void IPhysicsPhantomUser.ObjectEntered(IPhysicsObjectUser user)
         {
             Callback?.Enter((GameObject)user);
         }
 
-        void global::Liberty.Physics.World.IPhysicsPhantomUser.ObjectLeft(global::Liberty.Physics.World.IPhysicsObjectUser user)
+        void IPhysicsPhantomUser.ObjectLeft(IPhysicsObjectUser user)
         {
             Callback?.Leave((GameObject)user);
         }
@@ -795,17 +786,15 @@ public static class PhysicsSystem
     {
         if (PhysicsSystem.s_profile.UpdatesPerReport < 0)
         {
-            string? value = global::Liberty.Platform.Settings.GetValue("Physics", "Profile");
-            PhysicsSystem.s_profile.UpdatesPerReport = LeadingNumber.Integer(value);
-            PhysicsSystem.s_profile.UpdatesPerReport = PhysicsSystem.s_profile.UpdatesPerReport > 0 ? PhysicsSystem.s_profile.UpdatesPerReport : 0;
-            PhysicsSystem.s_profile.TicksPerSecond = global::System.Diagnostics.Stopwatch.Frequency;
+            PhysicsSystem.s_profile.UpdatesPerReport = Math.Max(0, (int)Settings.Number("Physics", "Profile", 0));
+            PhysicsSystem.s_profile.TicksPerSecond = Stopwatch.Frequency;
         }
         return PhysicsSystem.s_profile.UpdatesPerReport > 0;
     }
 
     internal static void RecordUpdateTime(long started)
     {
-        long ended = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        long ended = Stopwatch.GetTimestamp();
         long ticks = ended - started;
         PhysicsSystem.s_profile.TotalTicks += ticks;
         PhysicsSystem.s_profile.WindowTicks += ticks;
@@ -816,35 +805,35 @@ public static class PhysicsSystem
             string text = string.Create(CultureInfo.InvariantCulture,
                 $"PhysicsSystem.Update: {PhysicsSystem.s_profile.Updates} updates, {PhysicsSystem.s_profile.WindowTicks * millisecondsPerTick / PhysicsSystem.s_profile.UpdatesPerReport:F3} ms mean of the last {PhysicsSystem.s_profile.UpdatesPerReport}, " +
                 $"{PhysicsSystem.s_profile.TotalTicks * millisecondsPerTick / PhysicsSystem.s_profile.Updates:F3} ms mean, {PhysicsSystem.s_profile.LongestTicks * millisecondsPerTick:F3} ms longest");
-            global::Liberty.Platform.Log.Write(global::Liberty.Platform.LogSeverity.Notice, text, global::Liberty.Platform.LogStyle.Normal);
+            Log.Write(LogSeverity.Notice, text);
             PhysicsSystem.s_profile.WindowTicks = 0;
         }
     }
 
     internal static Dictionary<SystemId, StarSystemPhysics> s_systems = [];
 
-    internal static GameObject RequireGameObject(global::Liberty.Physics.World.IPhysicsObjectUser? user)
+    internal static GameObject RequireGameObject(IPhysicsObjectUser? user)
     {
         return (GameObject?)user ?? throw new InvalidOperationException("The physics object has no game object.");
     }
 
-    internal static void ApplyJoint(ref Transform transform, int child)
+    internal static void ApplyJoint(ref Transform transform, EngineInstance child)
     {
-        global::Liberty.Engine.Scene.JointInfo joint = Hierarchy.RequireJoint(child);
+        JointInfo joint = Hierarchy.RequireJoint(child);
         Matrix3 orientation = transform.Orientation;
         ref Matrix3 rotation = ref transform.Orientation;
 
         switch (joint.Type)
         {
-            case global::Liberty.Engine.Scene.JointType.Revolute:
+            case JointType.Revolute:
             {
                 float angle = 0.0f;
-                EngineHost.Engine.GetJointState(child, new global::System.Span<float>(ref angle));
+                child.GetJointState(new Span<float>(ref angle));
 
                 float halfAngle = angle * 0.5f;
-                float sine = (float)global::System.Math.Sin((double)halfAngle) / joint.Axis.Magnitude();
+                float sine = (float)Math.Sin((double)halfAngle) / joint.Axis.Magnitude();
                 Quaternion turn = default;
-                turn.W = (float)global::System.Math.Cos((double)halfAngle);
+                turn.W = (float)Math.Cos((double)halfAngle);
                 Vector turnVector = joint.Axis * sine;
                 turn.X = turnVector.X;
                 turn.Y = turnVector.Y;
@@ -855,15 +844,15 @@ public static class PhysicsSystem
                 break;
             }
 
-            case global::Liberty.Engine.Scene.JointType.Fixed:
+            case JointType.Fixed:
                 rotation = rotation * joint.RelativeOrientation;
                 transform.Translation = transform.Translation + orientation * joint.ChildPoint;
                 break;
 
-            case global::Liberty.Engine.Scene.JointType.Prismatic:
+            case JointType.Prismatic:
             {
                 float offset = 0.0f;
-                EngineHost.Engine.GetJointState(child, new global::System.Span<float>(ref offset));
+                child.GetJointState(new Span<float>(ref offset));
                 rotation = rotation * joint.RelativeOrientation;
                 transform.Translation = transform.Translation + (orientation * (joint.ParentPoint + joint.Axis * offset) - rotation * joint.ChildPoint);
                 break;
@@ -874,7 +863,7 @@ public static class PhysicsSystem
         }
     }
 
-    internal static void AddPart(GameObject @object, uint id, int instance)
+    internal static void AddPart(GameObject @object, uint id, EngineInstance? instance)
     {
         GameObject.PartInstance part = new();
         part.Part = id;
@@ -883,9 +872,9 @@ public static class PhysicsSystem
         @object.Parts.Add(part);
     }
 
-    internal static global::Liberty.Physics.World.PhysicsBodyParameters BodyParameters(PhysicsSystem.CreateParameters parameters, bool inertia)
+    internal static PhysicsBodyParameters BodyParameters(PhysicsSystem.CreateParameters parameters, bool inertia)
     {
-        global::Liberty.Physics.World.PhysicsBodyParameters body = default;
+        PhysicsBodyParameters body = default;
         body.Group = parameters.CollisionGroup;
         body.Mass = parameters.Mass;
         body.LinearDamping = parameters.LinearDamping;
@@ -902,15 +891,15 @@ public static class PhysicsSystem
     {
         if (part.Surface == null)
         {
-            GameLog.Error("MakePartPhysical: no surface for the part's archetype");
+            Log.Error("MakePartPhysical: no surface for the part's archetype");
             return;
         }
 
         @object.SurfaceExtents = part;
-        @object.Multipart = new global::Liberty.Physics.World.PhysicsShape(part.Surface, @object);
+        @object.Multipart = new PhysicsShape(part.Surface, @object);
         @object.CollisionStateManager = new PhysicsSystem.CollisionStateManager(@object);
 
-        global::Liberty.Physics.World.PhysicsBodyParameters body = PhysicsSystem.BodyParameters(parameters, true);
+        PhysicsBodyParameters body = PhysicsSystem.BodyParameters(parameters, true);
         body.Unmovable = parameters.Unmovable;
         body.MassCenterAtOrigin = !GameMode.IsSinglePlayer();
 
@@ -920,7 +909,7 @@ public static class PhysicsSystem
         }
         else
         {
-            GameLog.Error("Tried to create physics before the physics world was initialized.");
+            Log.Error("Tried to create physics before the physics world was initialized.");
         }
     }
 
@@ -931,7 +920,7 @@ public static class PhysicsSystem
             case GameObject.AnimGolem:
             {
                 @object.AnimTechnique = GameObject.AnimGolem;
-                global::Liberty.Physics.World.PhysicsGolemParameters golem = default;
+                PhysicsGolemParameters golem = default;
                 golem.ForceFactor = PhysicsSystem.GolemForceFactor;
                 golem.DampFactor = PhysicsSystem.GolemDampFactor;
                 golem.TorqueFactor = PhysicsSystem.GolemTorqueFactor;
@@ -951,14 +940,14 @@ public static class PhysicsSystem
 
             case GameObject.AnimAttached:
                 @object.AnimTechnique = GameObject.AnimAttached;
-                Hierarchy.RequireObject(Hierarchy.GetRoot(@object.GetIndex())).RequiredPhysical.Attach(@object.RequiredPhysical, -1.0f, false);
+                Hierarchy.RequireObject(@object.RequiredInstance.Root).RequiredPhysical.Attach(@object.RequiredPhysical, -1.0f, false);
                 break;
         }
     }
 
-    internal static void MakeChildPhysical(GameObject @object, int instance, PhysicsSystem.CreateParameters parameters)
+    internal static void MakeChildPhysical(GameObject @object, EngineInstance instance, PhysicsSystem.CreateParameters parameters)
     {
-        global::Liberty.Engine.Scene.PartName name = EngineHost.Engine.GetInstancePartName(instance);
+        PartName name = instance.PartName;
         uint id = name.Crc;
         PhysicsArchetype.Part? part = @object.GetArchetype().GetPhysicalPart(id);
         GameObject? owner;
@@ -967,38 +956,37 @@ public static class PhysicsSystem
         {
             owner = GameObject.Alloc(GameObject.Class.Object);
             owner.Open(@object.GetArchetype());
-            EngineHost.Engine.SetInstanceHandler(instance, owner);
-            EngineHost.Engine.SetUserObject(instance, owner);
+            instance.Handler = owner;
+            instance.Owner = owner;
             PhysicsSystem.AddPart(owner, id, instance);
             PhysicsSystem.MakePartPhysical(owner, part, parameters);
             PhysicsSystem.SetupPartController(owner, parameters);
         }
         else
         {
-            EngineHost.Engine.SetUserObject(instance, @object);
+            instance.Owner = @object;
             PhysicsSystem.AddPart(@object, id, instance);
             owner = @object;
         }
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1, recurse: false);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        foreach (EngineInstance child in instance.Children)
         {
             MakeChildPhysical(owner, child, parameters);
         }
     }
 
-    internal static GameObject? MakeDetachedPart(GameObject parent, int instance, PhysicsSystem.DetachParameters parameters)
+    internal static GameObject? MakeDetachedPart(GameObject parent, EngineInstance instance, PhysicsSystem.DetachParameters parameters)
     {
         GameObject? @object = GameObject.Alloc(GameObject.Class.Object);
-        EngineHost.Engine.SetInstanceHandler(instance, @object);
+        instance.Handler = @object;
         @object.Open(parent.GetArchetype());
-        global::Liberty.Engine.Scene.PartName name = EngineHost.Engine.GetInstancePartName(instance);
+        PartName name = instance.PartName;
         PhysicsArchetype.Part part = parent.GetArchetype().GetPhysicalPart(name.Crc) ?? PhysicsArchetype.GetDefaultPart();
         @object.SurfaceExtents = part;
-        @object.Multipart = new global::Liberty.Physics.World.PhysicsShape(part.Surface ?? throw new InvalidOperationException("The part has no collision surface."), @object);
+        @object.Multipart = new PhysicsShape(part.Surface ?? throw new InvalidOperationException("The part has no collision surface."), @object);
         @object.CollisionStateManager = new PhysicsSystem.CollisionStateManager(@object);
 
-        global::Liberty.Physics.World.PhysicsBodyParameters body = default;
+        PhysicsBodyParameters body = default;
         body.Mass = parameters.Mass;
         body.LinearDamping = parameters.LinearDamping;
         body.AngularDamping = parameters.AngularDamping;
@@ -1010,14 +998,13 @@ public static class PhysicsSystem
         }
 
         PhysicsSystem.s_systems[parent.System].CreatePolygon(@object, body);
-        EngineHost.Engine.SetUserObject(instance, @object);
+        instance.Owner = @object;
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child))
+        foreach (EngineInstance child in instance.Descendants)
         {
-            if ((GameObject?)EngineHost.Engine.GetUserObject(child) == parent)
+            if (child.Owner == parent)
             {
-                EngineHost.Engine.SetUserObject(child, @object);
+                child.Owner = @object;
             }
         }
 
@@ -1041,7 +1028,7 @@ public static class PhysicsSystem
 
     internal static void RemakeBodies(GameObject @object, PhysicsSystem.CreateParameters parameters, float radius)
     {
-        global::Liberty.Physics.World.PhysicsBodyParameters body = PhysicsSystem.BodyParameters(parameters, true);
+        PhysicsBodyParameters body = PhysicsSystem.BodyParameters(parameters, true);
 
         StarSystemPhysics system = PhysicsSystem.s_systems[parameters.System];
         if (@object.Multipart != null)
@@ -1054,20 +1041,24 @@ public static class PhysicsSystem
             @object.System = system.SystemId;
         }
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(@object.GetIndex(), -1, recurse: false);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(@object.GetIndex(), child, recurse: false))
+        if (@object.Instance == null)
+        {
+            return;
+        }
+
+        foreach (EngineInstance child in @object.Instance.Children)
         {
             RemakeChild(@object, child, parameters);
         }
     }
 
-    internal static void RemakeChild(GameObject owner, int instance, PhysicsSystem.CreateParameters parameters)
+    internal static void RemakeChild(GameObject owner, EngineInstance instance, PhysicsSystem.CreateParameters parameters)
     {
-        GameObject? @object = (GameObject?)EngineHost.Engine.GetUserObject(instance);
+        GameObject? @object = instance.Owner;
         if (@object != null && @object != owner)
         {
             PhysicsSystem.RemakeBodies(@object, parameters, 0.0f);
-            GameObject root = Hierarchy.RequireObject(Hierarchy.GetRoot(owner.GetIndex()));
+            GameObject root = Hierarchy.RequireObject(owner.RequiredInstance.Root);
             PhysicsSystem.Attach(root, @object);
             if (parameters.CollisionState)
             {
@@ -1076,25 +1067,23 @@ public static class PhysicsSystem
         }
         else
         {
-            for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1, recurse: false);
-                child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+            foreach (EngineInstance child in instance.Children)
             {
                 RemakeChild(owner, child, parameters);
             }
         }
     }
 
-    internal static void UnmakeChild(GameObject? owner, int instance)
+    internal static void UnmakeChild(GameObject? owner, EngineInstance instance)
     {
-        GameObject? @object = (GameObject?)EngineHost.Engine.GetUserObject(instance);
+        GameObject? @object = instance.Owner;
         if (@object != null && @object != owner)
         {
             UnmakeBodies(@object);
         }
         else
         {
-            for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1, recurse: false);
-                child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+            foreach (EngineInstance child in instance.Children)
             {
                 UnmakeChild(owner, child);
             }
@@ -1103,24 +1092,23 @@ public static class PhysicsSystem
 
     internal static void UnmakeBodies(GameObject @object)
     {
-        global::Liberty.Physics.World.PhysicsBody physical = @object.RequiredPhysical;
+        PhysicsBody physical = @object.RequiredPhysical;
         @object.Physical = null;
         @object.System = SystemId.None;
-        physical.Destroy();
+        physical.Dispose();
 
-        if (@object.Index != -1)
+        if (@object.Instance != null)
         {
-            for (int child = EngineHost.Engine.GetInstanceChildNext(@object.Index, -1, recurse: false);
-                child != -1; child = EngineHost.Engine.GetInstanceChildNext(@object.Index, child, recurse: false))
+            foreach (EngineInstance child in @object.Instance.Children)
             {
                 PhysicsSystem.UnmakeChild(@object, child);
             }
         }
     }
 
-    internal static global::Liberty.Physics.World.PhysicsPhantomParameters PhantomTemplate(PhysicsSystem.PhantomParameters parameters)
+    internal static PhysicsPhantomParameters PhantomTemplate(PhysicsSystem.PhantomParameters parameters)
     {
-        global::Liberty.Physics.World.PhysicsPhantomParameters phantom = default;
+        PhysicsPhantomParameters phantom = default;
         phantom.Position = parameters.Position;
         phantom.Orientation = new Quaternion(parameters.Orientation);
         phantom.Group = parameters.CollisionGroup;
@@ -1129,27 +1117,26 @@ public static class PhysicsSystem
         return phantom;
     }
 
-    public static void UpdateJoints(int parent, GameObject? owner)
+    public static void UpdateJoints(EngineInstance? parent, GameObject? owner)
     {
-        if (parent == -1)
+        if (parent == null)
         {
             return;
         }
 
-        Transform parentTransform = EngineHost.Engine.GetTransform(parent);
+        Transform parentTransform = parent.Transform;
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(parent, -1, recurse: false);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(parent, child, recurse: false))
+        foreach (EngineInstance child in parent.Children)
         {
-            if ((GameObject?)EngineHost.Engine.GetUserObject(child) == owner)
+            if (child.Owner == owner)
             {
                 Transform transform = parentTransform;
                 ApplyJoint(ref transform, child);
-                EngineHost.Engine.SetTransform(child, transform);
+                child.Transform = transform;
                 float radius;
                 Vector center;
-                EngineHost.Engine.GetInstanceBoundingSphere(child, out radius, out center, recurse: false);
-                EngineHost.Engine.SetInstanceBoundingSphere(child, radius, center, recurse: false);
+                child.GetBoundingSphere(out radius, out center, recurse: false);
+                child.SetBoundingSphere(radius, center, recurse: false);
                 UpdateJoints(child, owner);
             }
         }
@@ -1162,9 +1149,12 @@ public static class PhysicsSystem
 
     public static void MakePhysical(GameObject @object, PhysicsSystem.CreateParameters parameters)
     {
-        int instance = @object.Index;
-        EngineHost.Engine.SetUserObject(instance, @object);
-        global::Liberty.Engine.Scene.PartName name = EngineHost.Engine.GetInstancePartName(instance);
+        EngineInstance? instance = @object.Instance;
+        if (instance != null)
+        {
+            instance.Owner = @object;
+        }
+        PartName name = instance?.PartName ?? default;
         uint id = name.Crc;
         AddPart(@object, id, instance);
 
@@ -1173,7 +1163,7 @@ public static class PhysicsSystem
 
         if (@object.Physical == null)
         {
-            GameLog.Error($"MakePhysical: failed to create the physics object for part ({(name.Name != null ? name.Name : "")}) in file ({(@object.GetArchetype().ArchetypeFile.GetString())}).");
+            Log.Error($"MakePhysical: failed to create the physics object for part ({(name.Name != null ? name.Name : "")}) in file ({(@object.GetArchetype().ArchetypeFile.GetString())}).");
             return;
         }
 
@@ -1192,10 +1182,12 @@ public static class PhysicsSystem
             childParameters.AngularDamping = DefaultAngularDamping;
         }
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1, recurse: false);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        if (instance != null)
         {
-            MakeChildPhysical(@object, child, childParameters);
+            foreach (EngineInstance child in instance.Children)
+            {
+                MakeChildPhysical(@object, child, childParameters);
+            }
         }
 
         if (parameters.CollisionState)
@@ -1206,7 +1198,7 @@ public static class PhysicsSystem
 
     public static void MakePhysicalBall(GameObject @object, float radius, PhysicsSystem.CreateParameters parameters)
     {
-        global::Liberty.Physics.World.PhysicsBodyParameters body = BodyParameters(parameters, false);
+        PhysicsBodyParameters body = BodyParameters(parameters, false);
         body.Unmovable = parameters.Unmovable;
 
         StarSystemPhysics system = s_systems[parameters.System];
@@ -1219,7 +1211,10 @@ public static class PhysicsSystem
             @object.CollisionStateManager.EnableCollisions(true, true);
         }
 
-        EngineHost.Engine.SetUserObject(@object.GetIndex(), @object);
+        if (@object.Instance != null)
+        {
+            @object.Instance.Owner = @object;
+        }
     }
 
     public static void Startup(SystemId system)
@@ -1236,7 +1231,7 @@ public static class PhysicsSystem
     {
         if (s_systems.TryGetValue(system, out StarSystemPhysics? systemPhysics) && --systemPhysics.StartupCount == 0)
         {
-            systemPhysics.World.Destroy();
+            systemPhysics.World.Dispose();
             s_systems.Remove(system);
         }
     }
@@ -1249,15 +1244,20 @@ public static class PhysicsSystem
             return;
         }
 
-        long started = global::System.Diagnostics.Stopwatch.GetTimestamp();
+        long started = Stopwatch.GetTimestamp();
         s_systems[system].Update(delta);
         RecordUpdateTime(started);
     }
 
-    public static void GetCollisions(SystemId system, out global::System.ReadOnlySpan<PhysicsSystem.CollisionEvent> events)
+    public static void GetCollisions(SystemId system, out ReadOnlySpan<PhysicsSystem.CollisionEvent> events)
     {
         StarSystemPhysics systemPhysics = s_systems[system];
         events = CollectionsMarshal.AsSpan(systemPhysics.Collisions);
+    }
+
+    public static void ClearCollisions(SystemId system)
+    {
+        s_systems[system].Collisions.Clear();
     }
 
     public static void GenerateCollisions(Beam beam)
@@ -1284,7 +1284,7 @@ public static class PhysicsSystem
         float length = direction.Magnitude();
         direction = direction * (1.0f / length);
 
-        global::Liberty.Physics.World.PhysicsRayHit[] rayHits = new global::Liberty.Physics.World.PhysicsRayHit[maxHits];
+        PhysicsRayHit[] rayHits = new PhysicsRayHit[maxHits];
         Vector start = rayStart;
         Vector rayDirection = direction;
         int count = @object.RequiredPhysical.RayHits(start, rayDirection, length, rayHits);
@@ -1304,11 +1304,11 @@ public static class PhysicsSystem
         return s_systems[system].FindSphereCollisions(center, radius, objects);
     }
 
-    public static GameObject? DetachPart(int instance, PhysicsSystem.DetachParameters parameters)
+    public static GameObject? DetachPart(EngineInstance instance, PhysicsSystem.DetachParameters parameters)
     {
-        EngineHost.Engine.DestroyJoint(EngineHost.Engine.GetInstanceParent(instance), instance);
+        instance.Detach();
         GameObject @object = Hierarchy.RequireObject(instance);
-        if (@object.Index == instance)
+        if (@object.Instance == instance)
         {
             Detach(@object, parameters);
             return @object;
@@ -1316,18 +1316,18 @@ public static class PhysicsSystem
         return MakeDetachedPart(@object, instance, parameters);
     }
 
-    public static void DestroyPart(int instance)
+    public static void DestroyPart(EngineInstance instance)
     {
-        EngineHost.Engine.DestroyJoint(EngineHost.Engine.GetInstanceParent(instance), instance);
+        instance.Detach();
         GameObject @object = Hierarchy.RequireObject(instance);
-        if (@object.Index == instance)
+        if (@object.Instance == instance)
         {
             @object.Release();
             return;
         }
 
         @object.Parts.RemoveAll(part => Hierarchy.IsDescendant(instance, part.Instance));
-        EngineHost.Engine.DestroyInstance(instance);
+        instance.Destroy();
     }
 
     public static void RemakePhysical(GameObject @object, PhysicsSystem.CreateParameters parameters, float radius)
@@ -1346,7 +1346,7 @@ public static class PhysicsSystem
 
     public static void CreatePhantom(PhysicsSystem.PhantomParameters parameters, float radius, ref PhysicsSystem.Phantom? handle)
     {
-        global::Liberty.Physics.World.PhysicsPhantomParameters phantomTemplate = PhantomTemplate(parameters);
+        PhysicsPhantomParameters phantomTemplate = PhantomTemplate(parameters);
         StarSystemPhysics system = s_systems[parameters.System];
         handle = new Phantom(system, phantomTemplate, radius, parameters.Callback);
     }
@@ -1355,12 +1355,12 @@ public static class PhysicsSystem
     {
         if (part.Surface == null)
         {
-            GameLog.Warning("Failed to create Phantom surface.");
+            Log.Warning("Failed to create Phantom surface.");
             handle = null;
             return;
         }
 
-        global::Liberty.Physics.World.PhysicsPhantomParameters phantomTemplate = PhantomTemplate(parameters);
+        PhysicsPhantomParameters phantomTemplate = PhantomTemplate(parameters);
         StarSystemPhysics system = s_systems[parameters.System];
         handle = new Phantom(system, phantomTemplate, part.Surface, parameters.Callback);
     }
@@ -1376,14 +1376,14 @@ public static class PhysicsSystem
         {
             phantom.Attached.Phantoms.Remove(phantom);
         }
-        phantom.Handle.Destroy();
+        phantom.Handle.Dispose();
     }
 
     public static bool GetPhantomCollisionState(PhysicsSystem.Phantom? phantom)
     {
         if (phantom != null)
         {
-            return phantom.Handle.GetCollision();
+            return phantom.Handle.CollisionEnabled;
         }
         return false;
     }
@@ -1392,7 +1392,7 @@ public static class PhysicsSystem
     {
         if (phantom != null)
         {
-            phantom.Handle.SetCollision(enable);
+            phantom.Handle.CollisionEnabled = enable;
         }
     }
 
@@ -1404,7 +1404,7 @@ public static class PhysicsSystem
         }
         DetachPhantom(phantom);
 
-        Vector position = phantom.Handle.GetPosition();
+        Vector position = phantom.Handle.Position;
         float distance = (@object.GetPosition() - position).Magnitude();
         phantom.Handle.Attach(@object.RequiredPhysical, distance);
         @object.Phantoms.Add(phantom);
@@ -1422,7 +1422,7 @@ public static class PhysicsSystem
         phantom.Attached = null;
         @object.Phantoms.RemoveAll(attached => attached == phantom);
 
-        phantom.Handle.Detach(@object.RequiredPhysical.GetGroup());
+        phantom.Handle.Detach(@object.RequiredPhysical.Group);
     }
 
     public static void SetPhantomPosition(PhysicsSystem.Phantom? phantom, in Vector position)
@@ -1433,7 +1433,7 @@ public static class PhysicsSystem
         }
 
         Vector newPosition = position;
-        phantom.Handle.SetPosition(newPosition);
+        phantom.Handle.Position = newPosition;
     }
 
     public static void GetPhantomPosition(PhysicsSystem.Phantom? phantom, ref Vector position)
@@ -1443,9 +1443,11 @@ public static class PhysicsSystem
             return;
         }
 
-        Vector phantomPosition = phantom.Handle.GetPosition();
+        Vector phantomPosition = phantom.Handle.Position;
         position = phantomPosition;
     }
+
+    private static PhysicsIntruder[] s_intruders = new PhysicsIntruder[16];
 
     public static void GetClosestPhantomIntruderPosition(PhysicsSystem.Phantom? phantom, ObjectTypeSet types, ObjectId ignore, ref SimpleObject? closest, ref Vector position)
     {
@@ -1454,11 +1456,11 @@ public static class PhysicsSystem
             return;
         }
 
-        global::Liberty.Physics.World.PhysicsIntruder[] intruders = new global::Liberty.Physics.World.PhysicsIntruder[16];
+        PhysicsIntruder[] intruders = s_intruders;
         int count = phantom.Handle.GetIntruders(intruders);
         if (count > intruders.Length)
         {
-            intruders = new global::Liberty.Physics.World.PhysicsIntruder[count];
+            s_intruders = intruders = new PhysicsIntruder[count];
             count = phantom.Handle.GetIntruders(intruders);
         }
 
@@ -1477,5 +1479,6 @@ public static class PhysicsSystem
                 closest = simple;
             }
         }
+        Array.Clear(intruders, 0, Math.Min(count, intruders.Length));
     }
 }

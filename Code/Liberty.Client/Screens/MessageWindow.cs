@@ -6,10 +6,7 @@ namespace Liberty.Client.Screens;
 
 public class MessageWindow : RichTextWindow
 {
-    public override bool HitTest(in Vector mouse)
-    {
-        return false;
-    }
+    public override bool HitTest(in Vector mouse) => false;
 
     internal void SetText(Chat.ChatText? value)
     {
@@ -18,12 +15,11 @@ public class MessageWindow : RichTextWindow
     }
 
     internal Chat.ChatText? _text;
-    public int ShownChanges = 0;
+    public int ShownChanges;
 
     public override void Update()
     {
-        SortedDictionary<ClientId, ReputationGroupId>? changed = Reputation.GetChangedAffiliationClientMap();
-        if (changed != null)
+        if (Reputation.GetChangedAffiliationClientMap() is { } changed)
         {
             foreach ((ClientId client, ReputationGroupId faction) in changed)
             {
@@ -32,11 +28,12 @@ public class MessageWindow : RichTextWindow
                     continue;
                 }
                 ReputationGroupId previousFaction = ReputationGroupId.None;
-                Reputation.Vibe.GetAffiliation(Player.GetReputation(), ref previousFaction, false);
+                Reputation.Vibe.GetAffiliation(Player.Reputation, ref previousFaction, false);
                 string name = "";
                 if (faction != ReputationGroupId.None)
                 {
-                    if (ResourceStrings.Load(Reputation.GetName(faction), ref name, 128) == 0)
+                    name = ResourceStrings.Load(Reputation.GetName(faction), 128);
+                    if (name.Length == 0)
                     {
                         name = "";
                     }
@@ -44,7 +41,8 @@ public class MessageWindow : RichTextWindow
                 }
                 if (previousFaction != ReputationGroupId.None)
                 {
-                    if (ResourceStrings.Load(Reputation.GetName(previousFaction), ref name, 128) == 0)
+                    name = ResourceStrings.Load(Reputation.GetName(previousFaction), 128);
+                    if (name.Length == 0)
                     {
                         name = "";
                     }

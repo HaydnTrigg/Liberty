@@ -4,8 +4,6 @@ public class LocationExitCondition : TriggerCondition
 {
     public LocationExitCondition(MissionBase mission) : base(mission)
     {
-        Location = RoomId.None;
-        Base = BaseId.None;
     }
 
     public RoomId Location;

@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics;
 using Liberty.Client.Bases;
 using Liberty.Client.Screens;
 
@@ -5,10 +7,10 @@ namespace Liberty.Client;
 
 public static class Program
 {
-    public static int Run()
+    public static int Run(string? commandLine = null)
     {
         RegisterEventHandlers();
-        return RunGame();
+        return RunGame(commandLine);
     }
 
     private static void RegisterEventHandlers()
@@ -18,13 +20,13 @@ public static class Program
         new HotspotMouse.LocalHandler();
     }
 
-    public static nint ImageBase => (global::System.Diagnostics.Process.GetCurrentProcess().MainModule ??
-        throw new global::System.InvalidOperationException("The process has no main module.")).BaseAddress;
+    public static nint ImageBase => (Process.GetCurrentProcess().MainModule ??
+        throw new InvalidOperationException("The process has no main module.")).BaseAddress;
 
-    public static int RunGame()
+    public static int RunGame(string? commandLine = null)
     {
         LoginManager.Create();
-        int result = RunWinMain();
+        int result = RunWinMain(commandLine);
         LoginManager.Destroy();
         return result;
     }
@@ -48,8 +50,6 @@ public static class Program
         return line.Substring(position);
     }
 
-    internal static int RunWinMain()
-    {
-        return ClientMain.WinMain(ImageBase, SkipProgramName(global::System.Environment.CommandLine));
-    }
+    internal static int RunWinMain(string? commandLine) =>
+        ClientMain.WinMain(ImageBase, commandLine ?? SkipProgramName(Environment.CommandLine));
 }

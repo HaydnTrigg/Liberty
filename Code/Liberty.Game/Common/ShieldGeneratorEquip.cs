@@ -15,7 +15,6 @@ public class ShieldGeneratorEquip : AttachedEquip
 
     public ShieldGeneratorEquip(EquippedObject owner, ushort id, Archetype.ShieldGenerator archetype, bool temporary) : base(EquipType.ShieldGenerator, owner, id, archetype, temporary)
     {
-        Shield = null;
         LastUpdateTime = Timing.GetGlobalTime();
         Activate(true);
     }
@@ -57,10 +56,10 @@ public class ShieldGeneratorEquip : AttachedEquip
             {
                 power += delta * ShieldGeneratorArchetype().RebuildPowerDraw;
             }
-            float available = Owner.GetPower();
+            float available = Owner.Power;
             if (power <= available)
             {
-                Owner.SetPower(available - power);
+                Owner.Power = available - power;
                 if (charging)
                 {
                     shield.SetHitPoints(shield.GetHitPoints() + delta * ShieldGeneratorArchetype().RegenerationRate);

@@ -2,51 +2,55 @@ using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.SurfaceManagers;
 
 internal class PolygonSurfaceManager : SurfaceManager
 {
-	protected CompactSurface Surface;
+	public readonly CompactSurface Surface;
 
-	public CompactSurface GetCompactSurface() { return this.Surface; }
-	public PolygonSurfaceManager(CompactSurface compactSurface) { this.Surface = compactSurface; }
+	private ObjectSpaceRaySolver? _raySolver;
+
+	public PolygonSurfaceManager(CompactSurface compactSurface) => this.Surface = compactSurface;
+
+	protected virtual ObjectSpaceRaySolver CreateRaySolver(RaySolver raySolver, RealObject realObject) => new(raySolver, realObject);
 
 	public override void InsertAllLedgesHittingRay(RaySolver raySolver, RealObject realObject)
 	{
-		ObjectSpaceRaySolver objectSpaceRaySolver = new ObjectSpaceRaySolver(raySolver, realObject);
-		CompactSurface surface = this.GetCompactSurface();
-		objectSpaceRaySolver.CheckRayAgainstCompactSurfaceObjectSpace(surface);
+		if (_raySolver == null)
+		{
+			_raySolver = CreateRaySolver(raySolver, realObject);
+		}
+		else
+		{
+			_raySolver.Reset(raySolver, realObject);
+		}
+		_raySolver.CheckRayAgainstCompactSurfaceObjectSpace(this.Surface);
 	}
 
 	public override void GetAllLedgesWithinRadius(in FloatPoint visitorPositionObjectSpace, float radius,
 		CompactLedge? rootLedge, CompactLedge? otherReferenceLedge,
-		BigVectorList<CompactLedge> resultingLedges)
+		List<CompactLedge> resultingLedges)
 	{
 		PolygonSurfaceManagerSolver solver = default;
 		if (rootLedge == null)
 		{
-			CompactLedgeTreeNode rootNode = Surface.GetCompactLedgeTreeRoot();
+			CompactLedgeTreeNode rootNode = Surface.LedgeTreeRoot;
 			solver.TraverseCluster(rootNode, in visitorPositionObjectSpace, radius, resultingLedges);
 		}
 		else
 		{
-			CompactLedgeTreeNode rootNode = rootLedge.GetLedgeTreeNode();
-			solver.TraverseCluster(rootNode.LeftSon(), in visitorPositionObjectSpace, radius, resultingLedges);
-			solver.TraverseCluster(rootNode.RightSon(), in visitorPositionObjectSpace, radius, resultingLedges);
+			CompactLedgeTreeNode rootNode = rootLedge.LedgeTreeNode;
+			solver.TraverseCluster(rootNode.LeftSon, in visitorPositionObjectSpace, radius, resultingLedges);
+			solver.TraverseCluster(rootNode.RightSon, in visitorPositionObjectSpace, radius, resultingLedges);
 		}
 		return;
 	}
 
-	public override void GetMassCenter(ref FloatPoint massCenterOut)
-	{
-		massCenterOut.Set(Surface.MassCenter.Coordinates);
-	}
+	public override void GetMassCenter(ref FloatPoint massCenterOut) => massCenterOut.Set(Surface.MassCenter.Coordinates);
 
-	public override void GetRotationInertia(ref FloatPoint rotationInertiaOut)
-	{
-		rotationInertiaOut.Set(Surface.RotationInertia.Coordinates);
-	}
+	public override void GetRotationInertia(ref FloatPoint rotationInertiaOut) => rotationInertiaOut.Set(Surface.RotationInertia.Coordinates);
 
 	public override void GetRadiusAndRadiusDeviationToGivenCenter(in FloatPoint center, ref float radius, ref float radiusDeviation)
 	{
@@ -62,9 +66,9 @@ internal class PolygonSurfaceManager : SurfaceManager
 
 	public override CompactLedge? GetSingleConvex()
 	{
-		CompactLedgeTreeNode root = Surface.GetCompactLedgeTreeRoot();
-		if (root.IsTerminal()) return root.GetCompactLedge();
-		return root.GetCompactHull();
+		CompactLedgeTreeNode root = Surface.LedgeTreeRoot;
+		if (root.IsTerminal()) return root.CompactLedge;
+		return root.CompactHull;
 	}
 
 	public override void AddReferenceToLedge()

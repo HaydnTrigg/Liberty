@@ -5,12 +5,12 @@ namespace Liberty.Client.Screens;
 
 public class MissionObjectives
 {
-    public List<MissionObjective> Objectives = [];
-    public FormattedText Title = new();
-    public FormattedText Text = new();
+    public readonly List<MissionObjective> Objectives = [];
+    public readonly FormattedText Title = new();
+    public readonly FormattedText Text = new();
     public MissionKind MissionType;
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Text.Delete();
         Title.Delete();
@@ -19,6 +19,4 @@ public class MissionObjectives
             Objectives[objectiveIndex].Delete();
         }
     }
-
-    public void Delete() => Destruct();
 }

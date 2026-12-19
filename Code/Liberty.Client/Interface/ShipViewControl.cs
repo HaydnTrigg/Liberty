@@ -3,32 +3,35 @@ using System.Collections.Generic;
 using System.Linq;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
-using Liberty.Client.Screens;
 using Liberty.Client.Flight;
+using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Files.Text;
+using Liberty.Graphics;
 using Liberty.Platform;
+using Liberty.Platform.Interop;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Interface;
 
 public class ShipViewControl : WindowControl
 {
-    public override void MoveTo(in Vector position)
-    {
-        MoveToOwn(position);
-    }
+    public override void MoveTo(in Vector position) => MoveToOwn(position);
 
     public IdString ShipId = new();
 
-    public Object3D Model = new();
+    public readonly Object3D Model = new();
 
     public Matrix3 Orientation;
 
     public Vector Ypr;
 
-    public EngineCamera Camera = new();
+    public readonly EngineCamera Camera = new();
 
     public Rgba Ambient = new();
 
-    public EngineLight?[] Lights = new EngineLight?[8];
+    public readonly EngineLight?[] Lights = new EngineLight?[8];
 
     public Vector ViewSize;
 
@@ -36,19 +39,19 @@ public class ShipViewControl : WindowControl
 
     public Vector ViewOffset;
 
-    public global::Liberty.Engine.Cameras.ViewPane ScreenPane;
+    public ViewPane ScreenPane;
 
     public float Radius;
 
     public Vector Center;
 
-    public int Instance;
+    public EngineInstance? Instance;
 
     public Rgba WireColor = new();
 
     public Rgba RectangleColor = new();
 
-    public EquipmentItemList Equipment = new();
+    public readonly EquipmentItemList Equipment = new();
 
     public ShipEquipmentModels? Models;
 
@@ -56,22 +59,20 @@ public class ShipViewControl : WindowControl
 
     public Vector RotationSpeed;
 
-    public int Selected;
+    public EngineInstance? Selected;
 
     public Vector DragYpr;
 
     public Vector LastMouse;
 
-    public List<Object3D> Icons = [];
+    public readonly List<Object3D> Icons = [];
 
-    public List<HardpointType> Types = [];
+    public readonly List<HardpointType> Types = [];
 
-    public List<ShipViewHardpoint> Hardpoints = [];
+    public readonly List<ShipViewHardpoint> Hardpoints = [];
 
     public ShipViewControl()
     {
-        Models = null;
-        Radius = 0.0f;
         Reset();
 
         HardpointPosition = ViewSize = ViewOffset = new Vector(0.0f, 0.0f, 0.0f);
@@ -81,8 +82,8 @@ public class ShipViewControl : WindowControl
         Rotation = RotationSpeed = new Vector(0.0f, 0.0f, 0.0f);
         Ambient = new Rgba(0, 0, 0, 255);
 
-        global::System.ReadOnlySpan<Vector> directions = [new Vector(1.0f, 1.0f, -1.0f), new Vector(-0.965f, 0.259f, 0.965f), new Vector(-1.0f, -1.0f, 1.0f)];
-        global::System.ReadOnlySpan<Rgba> colors = [new Rgba(255, 255, 255, 255), new Rgba(50, 70, 100, 255), new Rgba(50, 70, 100, 255)];
+        ReadOnlySpan<Vector> directions = [new Vector(1.0f, 1.0f, -1.0f), new Vector(-0.965f, 0.259f, 0.965f), new Vector(-1.0f, -1.0f, 1.0f)];
+        ReadOnlySpan<Rgba> colors = [new Rgba(255, 255, 255, 255), new Rgba(50, 70, 100, 255), new Rgba(50, 70, 100, 255)];
         for (int lightIndex = 0; lightIndex < LightCount; lightIndex++)
         {
             EngineLight light = new(LightType.Invalid);
@@ -98,7 +99,7 @@ public class ShipViewControl : WindowControl
 
     public void Reset()
     {
-        Selected = Instance = -1;
+        Selected = Instance = null;
         LastMouse = new Vector(0.0f, 0.0f, 0.0f);
         DragYpr = new Vector(0.0f, 0.0f, 0.0f);
     }
@@ -107,14 +108,14 @@ public class ShipViewControl : WindowControl
     {
         foreach (var icon in Icons)
         {
-            if (icon.GetInstance() != -1)
+            if (icon.Instance != null)
                 icon.Release();
             icon.Delete();
         }
         Icons.Clear();
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         ReleaseIcons();
 
@@ -127,7 +128,7 @@ public class ShipViewControl : WindowControl
 
         Equipment.Delete();
         Model.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -196,7 +197,7 @@ public class ShipViewControl : WindowControl
     public override void Draw()
     {
         DrawOwn();
-        if (Instance == -1)
+        if (Instance == null)
             return;
         if (ScreenPane.Left == 0 && ScreenPane.Top == 0 && ScreenPane.Right == 0 && ScreenPane.Bottom == 0)
             return;
@@ -207,33 +208,33 @@ public class ShipViewControl : WindowControl
         color.G = Ambient.G;
         color.B = Ambient.B;
         EngineLight.SetAmbient(color);
-        global::Liberty.Engine.Cameras.IRenderCamera view = Camera;
+        IRenderCamera view = Camera;
         EngineLight.UpdateAll(Lights, (uint)LightCount, view, null);
 
         Camera.SetFovY(FovY);
         Camera.SetPane(ScreenPane);
-        global::System.Span<int> viewport = stackalloc int[4];
+        Span<int> viewport = stackalloc int[4];
         OpenGl.GetViewport(viewport);
         OpenGl.SetViewportToCamera(view);
 
-        global::Liberty.Engine.Cameras.ViewPane pane = view.Pane;
-        global::Liberty.Platform.Interop.Rect area = default;
+        ViewPane pane = view.Pane;
+        Rect area = default;
         area.Left = 0;
         area.Top = 0;
         area.Right = pane.Right - pane.Left - 1;
         area.Bottom = pane.Bottom - pane.Top - 1;
         RenderHost.Pipeline.Clear(clearColor: false, clearDepth: true,
-            new global::Liberty.Graphics.PixelRectangle { Left = area.Left, Top = area.Top, Right = area.Right, Bottom = area.Bottom });
+            new PixelRectangle { Left = area.Left, Top = area.Top, Right = area.Right, Bottom = area.Bottom });
         OpenGl.PerspectiveCamera(view);
 
-        RenderHost.Pipeline.SetZEnable(true);
-        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
-        RenderHost.Pipeline.SetZWriteEnable(true);
-        RenderHost.Renderer.RenderInstance(view, Instance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { SkipCulling = true }, null, null);
+        RenderHost.Pipeline.States.ZEnable = true;
+        RenderHost.Pipeline.States.ZFunction = CompareFunction.LessEqual;
+        RenderHost.Pipeline.States.ZWriteEnable = true;
+        RenderHost.Renderer.RenderInstance(view, Instance, 1.0f, new RenderOptions { SkipCulling = true }, null, null);
         OpenGl.Disable(GlCapability.DepthTest);
-        RenderHost.Pipeline.SetZEnable(false);
-        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
-        RenderHost.Pipeline.SetZWriteEnable(false);
+        RenderHost.Pipeline.States.ZEnable = false;
+        RenderHost.Pipeline.States.ZFunction = CompareFunction.Always;
+        RenderHost.Pipeline.States.ZWriteEnable = false;
         OpenGl.Disable(GlCapability.DepthTest);
 
         OpenGl.SetCamera(WindowManager.Camera);
@@ -247,22 +248,14 @@ public class ShipViewControl : WindowControl
         EngineLight.SetAmbient(white);
     }
 
-    public override bool OnMouseButton(WindowEvent mouseEvent)
-    {
-        return base.OnMouseButton(mouseEvent);
-    }
+    public override bool OnMouseButton(WindowEvent mouseEvent) => base.OnMouseButton(mouseEvent);
 
     public bool GetLongAxis(ref Vector axis)
     {
-        if (Model.Instance == -1 || Models != null)
+        if (Model.Instance == null || Models != null)
             return false;
-        int archetype = EngineHost.Engine.GetInstanceArchetype(Model.Instance);
-        if (archetype == -1)
-            return false;
-
-        global::System.Span<float> box = [0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f];
-        RenderHost.Renderer.GetBoundingBox(archetype, 1.0f, box);
-        EngineHost.Engine.ReleaseArchetype(archetype);
+        Span<float> box = [0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f];
+        RenderHost.Renderer.GetBoundingBox(Model.Instance.Archetype, 1.0f, box);
         float lengthX = box[0] - box[1];
         float lengthY = box[2] - box[3];
         float lengthZ = box[4] - box[5];
@@ -293,13 +286,13 @@ public class ShipViewControl : WindowControl
                 Vector axis = new Vector(0.0f, 0.0f, 0.0f);
                 if (GetLongAxis(ref axis))
                 {
-                    float sphereRadius;
-                    Vector sphereCenter;
-                    EngineHost.Engine.GetInstanceBoundingSphere(Instance, out sphereRadius, out sphereCenter);
+                    float sphereRadius = -1.0f;
+                    Vector sphereCenter = default;
+                    Instance?.GetBoundingSphere(out sphereRadius, out sphereCenter);
                     Vector turned = new Transform(turnedOrientation, sphereCenter).RotateTranslate(axis * sphereRadius);
                     Vector half = (turned - sphereCenter) * 0.5f;
-                    EngineHost.Engine.SetTransform(Model.Instance, new Transform(turnedOrientation, half));
-                    EngineHost.Engine.UpdateInstance(Model.Instance, 0);
+                    Model.Instance?.Transform = new Transform(turnedOrientation, half);
+                    Model.Instance?.UpdateJoints();
                 }
             }
             else
@@ -321,14 +314,14 @@ public class ShipViewControl : WindowControl
     public void Drag(bool start)
     {
         Vector screen = default;
-        WindowManager.Camera.PointToScreen(ref screen.X, ref screen.Y, ref screen.Z, WindowManager.GetMousePosition() * 1000.0f);
+        WindowManager.Camera.PointToScreen(ref screen.X, ref screen.Y, ref screen.Z, WindowManager.MousePosition * 1000.0f);
         if (!(screen.X > ScreenPane.Left && ScreenPane.Right > screen.X && screen.Y > ScreenPane.Top && ScreenPane.Bottom > screen.Y))
             return;
 
         float halfWidth = (ScreenPane.Right - ScreenPane.Left) * 0.5f;
         float halfHeight = (ScreenPane.Bottom - ScreenPane.Top) * 0.5f;
-        float across = (ScreenPane.Left + halfWidth - screen.X) / global::System.MathF.Abs(halfWidth);
-        float down = (ScreenPane.Top + halfHeight - screen.Y) / global::System.MathF.Abs(halfHeight);
+        float across = (ScreenPane.Left + halfWidth - screen.X) / MathF.Abs(halfWidth);
+        float down = (ScreenPane.Top + halfHeight - screen.Y) / MathF.Abs(halfHeight);
         Vector angles = new Vector(180.0f - across * 90.0f, -90.0f - down * 90.0f, 0.0f);
         if (start)
         {
@@ -354,10 +347,7 @@ public class ShipViewControl : WindowControl
         Orientation.SetOrientation(Ypr.Y, Ypr.Z, Ypr.X);
     }
 
-    public void SetDragYpr(in Vector ypr)
-    {
-        DragYpr = ypr;
-    }
+    public void SetDragYpr(in Vector ypr) => DragYpr = ypr;
 
     public void SetEquipment(EquipmentItemList? list)
     {
@@ -388,11 +378,11 @@ public class ShipViewControl : WindowControl
         }
     }
 
-    public void SetInstance(int instance, bool @fixed)
+    public void SetInstance(EngineInstance? instance, bool @fixed)
     {
-        if (instance == -1)
+        if (instance == null)
         {
-            this.Instance = -1;
+            this.Instance = null;
             if (Model.IsValid())
                 Model.Release();
             return;
@@ -400,13 +390,12 @@ public class ShipViewControl : WindowControl
 
         this.Instance = instance;
         InstanceBox box = new();
-        box.Set(instance, EngineHost.Engine.GetTransform(instance), true);
+        box.Set(instance, instance.Transform, true);
         box.GetSphere(ref Center);
         float width = box.GetMax().X - box.GetMin().X;
         float depth = box.GetMax().Z - box.GetMin().Z;
         Radius = (width > depth ? width : depth) * 0.5f;
-        Vector sphereCenter;
-        EngineHost.Engine.GetInstanceBoundingSphere(instance, out _, out sphereCenter);
+        instance.GetBoundingSphere(out _, out Vector sphereCenter);
         Radius += sphereCenter.Magnitude();
         if (@fixed)
             Radius = 14.0f;
@@ -416,19 +405,19 @@ public class ShipViewControl : WindowControl
 
     public void PlaceCamera()
     {
-        if (Instance == -1)
+        if (Instance == null)
             return;
 
-        float scale = (float)(1.0 / global::System.Math.Tan(FovY * MathConstants.Pi / 180.0));
+        float scale = (float)(1.0 / Math.Tan(FovY * MathConstants.Pi / 180.0));
         float distance;
         if (Radius < 1.0f)
             distance = Radius * 2.0f;
         else
             distance = scale * Radius < 2.0 ? 2.0f : scale * Radius;
 
-        Transform cameraTransform = EngineHost.Engine.GetTransform(Instance);
+        Transform cameraTransform = Instance.Transform;
         cameraTransform.Orientation.XRotateRight(-MathConstants.Pi / 2);
-        Vector position = EngineHost.Engine.GetTransform(Instance).RotateTranslate(Center);
+        Vector position = Instance.Transform.RotateTranslate(Center);
         cameraTransform.Translation = position + cameraTransform.Orientation.GetK() * distance;
         Camera.SetTransform(cameraTransform);
     }
@@ -443,14 +432,14 @@ public class ShipViewControl : WindowControl
                 ShipObject.ApplyDamage(Model.Instance);
 
             SetInstance(Model.Instance, @fixed);
-            Vector sphereCenter;
-            EngineHost.Engine.GetInstanceBoundingSphere(Instance, out _, out sphereCenter);
-            Transform world = EngineHost.Engine.GetTransform(Instance);
+            Vector sphereCenter = default;
+            Instance?.GetBoundingSphere(out _, out sphereCenter);
+            Transform world = Instance?.Transform ?? Transform.Identity;
             Matrix3 worldOrientation = world.Orientation;
             Transform modelTransform = Transform.Identity;
             modelTransform.Translation = Matrix3.TransposeMultiply(worldOrientation, sphereCenter - world.Translation);
-            EngineHost.Engine.SetTransform(Model.Instance, modelTransform);
-            EngineHost.Engine.UpdateInstance(Model.Instance, 0);
+            Model.Instance?.Transform = modelTransform;
+            Model.Instance?.UpdateJoints();
         }
     }
 
@@ -466,20 +455,17 @@ public class ShipViewControl : WindowControl
             ModelLibraryRegister.Release(ref libraries[libraryIndex]);
     }
 
-    public void Select(int instance)
+    public void Select(EngineInstance? instance)
     {
-        if (instance == -1)
+        if (instance == null)
             return;
 
         Selected = instance;
     }
 
-    public void Deselect()
-    {
-        Selected = -1;
-    }
+    public void Deselect() => Selected = null;
 
-    public int FindInstance(string? hardpoint)
+    public EngineInstance? FindInstance(string? hardpoint)
     {
         if (Models != null)
         {
@@ -490,7 +476,7 @@ public class ShipViewControl : WindowControl
                     return Models.GetInstance(hardpointIndex);
             }
         }
-        return -1;
+        return null;
     }
 
     public string? FindFreeHardpoint(EquipmentItem? item, bool any)
@@ -528,7 +514,7 @@ public class ShipViewControl : WindowControl
                     {
                         if (any)
                             return hardpoint;
-                        if (Models.GetInstance(hardpointIndex) == -1)
+                        if (Models.GetInstance(hardpointIndex) == null)
                         {
                             if (!gunFits)
                                 return hardpoint;
@@ -607,15 +593,9 @@ public class ShipViewControl : WindowControl
         }
     }
 
-    public void SetViewSize(in Vector size)
-    {
-        ViewSize = size;
-    }
+    public void SetViewSize(in Vector size) => ViewSize = size;
 
-    public void SetRotationSpeed(in Vector speed)
-    {
-        RotationSpeed = speed;
-    }
+    public void SetRotationSpeed(in Vector speed) => RotationSpeed = speed;
 
     public void SetYpr(in Vector ypr)
     {
@@ -623,20 +603,11 @@ public class ShipViewControl : WindowControl
         Orientation.SetOrientation(this.Ypr.Y, this.Ypr.Z, this.Ypr.X);
     }
 
-    public void SetHardpointPosition(in Vector position)
-    {
-        HardpointPosition = position;
-    }
+    public void SetHardpointPosition(in Vector position) => HardpointPosition = position;
 
-    public void SetRectangleColor(global::System.ReadOnlySpan<float> color)
-    {
-        SetColor(ref RectangleColor, color[0], color[1], color[2], color[3]);
-    }
+    public void SetRectangleColor(ReadOnlySpan<float> color) => SetColor(ref RectangleColor, color[0], color[1], color[2], color[3]);
 
-    public void SetWireColor(global::System.ReadOnlySpan<float> color)
-    {
-        SetColor(ref WireColor, color[0], color[1], color[2], color[3]);
-    }
+    public void SetWireColor(ReadOnlySpan<float> color) => SetColor(ref WireColor, color[0], color[1], color[2], color[3]);
 
     public void ListHardpoints()
     {
@@ -675,7 +646,7 @@ public class ShipViewControl : WindowControl
         }
 
         List<ShipViewHardpoint> sorted = [.. typedHardpoints.OrderByDescending(entry => entry.Order)
-            .ThenByDescending(entry => entry.Name, global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance)];
+            .ThenByDescending(entry => entry.Name, AsciiLowerCaseComparer.Instance)];
         for (int entryIndex = sorted.Count - 1; entryIndex >= 0; entryIndex--)
         {
             ShipViewHardpoint entry = sorted[entryIndex];
@@ -683,10 +654,7 @@ public class ShipViewControl : WindowControl
         }
     }
 
-    public int GetHardpointCount()
-    {
-        return Hardpoints.Count;
-    }
+    public int GetHardpointCount() => Hardpoints.Count;
 
     public ShipViewHardpoint? GetHardpoint(int index)
     {
@@ -714,8 +682,7 @@ public class ShipViewControl : WindowControl
         view.HardpointTransform = Liberty.Engine.Mathematics.Transform.Identity;
         if (view.Parent != null)
         {
-            WindowControl? control = view.Parent.AsControl();
-            if (control != null)
+            if (view.Parent.AsControl() is { } control)
             {
                 control.GetHardpointTransform(name, ref view.HardpointTransform);
                 view.HardpointPosition = view.HardpointTransform.Translation;

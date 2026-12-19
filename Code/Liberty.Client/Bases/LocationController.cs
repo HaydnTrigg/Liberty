@@ -8,11 +8,11 @@ namespace Liberty.Client.Bases;
 
 public class LocationController
 {
-    public List<LocationBaseEntry> Bases = [];
+    public readonly List<LocationBaseEntry> Bases = [];
 
-    public Dictionary<RoomId, LocationRoomEntry> RoomMap = [];
+    public readonly Dictionary<RoomId, LocationRoomEntry> RoomMap = [];
 
-    public Dictionary<BaseId, LocationBaseEntry> BaseMap = [];
+    public readonly Dictionary<BaseId, LocationBaseEntry> BaseMap = [];
 
     public BaseId CurrentBase;
 
@@ -36,13 +36,7 @@ public class LocationController
 
     public bool Offline;
 
-    public LocationController()
-    {
-        BaseObject = ObjectId.None;
-        BaseEntered = false;
-        Offline = false;
-        Reset();
-    }
+    public LocationController() => Reset();
 
     public void Reset()
     {
@@ -56,10 +50,7 @@ public class LocationController
         ChangingLocation = false;
     }
 
-    public void RefreshInventory()
-    {
-        (WindowManager.Find("NN_Inventory") as NeuroNetInventory)?.GoodsChanged();
-    }
+    public void RefreshInventory() => (WindowManager.Find("NN_Inventory") as NeuroNetInventory)?.GoodsChanged();
 
     public void ForceReleaseRoom(LocationRoomEntry entry)
     {
@@ -150,7 +141,7 @@ public class LocationController
         {
             return entry;
         }
-        GameLog.Error($"Could not find base id {baseId}");
+        Log.Error($"Could not find base id {baseId}");
         return null;
     }
 
@@ -160,34 +151,20 @@ public class LocationController
         {
             return entry;
         }
-        GameLog.Error($"Could not find location id {location}");
+        Log.Error($"Could not find location id {location}");
         return null;
     }
 
-    public LocationBaseEntry RequireBase(BaseId baseId)
-    {
-        return FindBase(baseId) ?? throw new InvalidOperationException("There is no such base.");
-    }
+    public LocationBaseEntry RequireBase(BaseId baseId) => FindBase(baseId) ?? throw new InvalidOperationException("There is no such base.");
 
-    public LocationRoomEntry RequireRoom(RoomId location)
-    {
-        return FindRoom(location) ?? throw new InvalidOperationException("There is no such location.");
-    }
+    public LocationRoomEntry RequireRoom(RoomId location) => FindRoom(location) ?? throw new InvalidOperationException("There is no such location.");
 
-    public LocationBaseState RequireBaseState(BaseId baseId)
-    {
-        return BaseState(baseId) ?? throw new InvalidOperationException("The base is not acquired.");
-    }
+    public LocationBaseState RequireBaseState(BaseId baseId) => BaseState(baseId) ?? throw new InvalidOperationException("The base is not acquired.");
 
-    public LocationRoomState RequireRoomState(RoomId location)
-    {
-        return RoomState(location) ?? throw new InvalidOperationException("The room is not acquired.");
-    }
+    public LocationRoomState RequireRoomState(RoomId location) =>
+        RoomState(location) ?? throw new InvalidOperationException("The room is not acquired.");
 
-    public LocationMarket RequireMarket(BaseId baseId)
-    {
-        return GetMarket(baseId) ?? throw new InvalidOperationException("The base is not acquired.");
-    }
+    public LocationMarket RequireMarket(BaseId baseId) => GetMarket(baseId) ?? throw new InvalidOperationException("The base is not acquired.");
 
     public RoomObject RequiredCurrentRoom => GetCurrentRoom() ?? throw new InvalidOperationException("The player is in no room.");
 
@@ -207,12 +184,11 @@ public class LocationController
 
     public LocationBaseEntry? FindLocationBase(RoomId location)
     {
-        RoomData? roomData = BaseDataList.Required.GetUnloadedRoomData(location);
-        if (roomData != null)
+        if (BaseDataList.Required.GetUnloadedRoomData(location) is { } roomData)
         {
             return FindBase(roomData.BaseId);
         }
-        GameLog.Error($"Could not find location {location}");
+        Log.Error($"Could not find location {location}");
         return null;
     }
 
@@ -257,7 +233,7 @@ public class LocationController
         {
             state.News.RequireRecordAt(GameRandom.Next(count)).GetKey();
         }
-        state.Market.Init(baseData.GetPriceVariance(), null);
+        state.Market.Init(baseData.PriceVariance, null);
 
         BaseObject = FindBaseObject(baseId);
         if (BaseObject != ObjectId.None)
@@ -346,10 +322,7 @@ public class LocationController
         return null;
     }
 
-    public RoomId LocationId(BaseId baseId, string? roomName)
-    {
-        return BaseData.MakeLocationId(baseId, roomName);
-    }
+    public RoomId LocationId(BaseId baseId, string? roomName) => BaseData.MakeLocationId(baseId, roomName);
 
     public LocationMarket? GetMarket(BaseId baseId)
     {
@@ -357,14 +330,7 @@ public class LocationController
         return state != null ? state.Market : null;
     }
 
-    public void SetStartRoom(BaseId baseId, RoomId startRoom)
-    {
-        LocationBaseState? state = BaseState(baseId);
-        if (state != null)
-        {
-            state.StartRoom = startRoom;
-        }
-    }
+    public void SetStartRoom(BaseId baseId, RoomId startRoom) => BaseState(baseId)?.StartRoom = startRoom;
 
     public MirrorDatabase<NewsBroadcastProperties> GetNews(BaseId baseId)
     {
@@ -373,32 +339,11 @@ public class LocationController
         return state.News;
     }
 
-    public void UpdateNewsBroadcast(NewsBroadcastProperties news)
-    {
-        LocationBaseState? state = BaseState(news.Base);
-        if (state != null)
-        {
-            state.News.Update(news);
-        }
-    }
+    public void UpdateNewsBroadcast(NewsBroadcastProperties news) => BaseState(news.Base)?.News.Update(news);
 
-    public void DestroyNewsBroadcast(BaseId baseId, uint key)
-    {
-        LocationBaseState? state = BaseState(baseId);
-        if (state != null)
-        {
-            state.News.Destroy(key);
-        }
-    }
+    public void DestroyNewsBroadcast(BaseId baseId, uint key) => BaseState(baseId)?.News.Destroy(key);
 
-    public void CompleteNewsBroadcastList(BaseId baseId)
-    {
-        LocationBaseState? state = BaseState(baseId);
-        if (state != null)
-        {
-            state.News.Complete();
-        }
-    }
+    public void CompleteNewsBroadcastList(BaseId baseId) => BaseState(baseId)?.News.Complete();
 
     public MirrorDatabase<MissionVendorProperties> GetMissions(BaseId baseId)
     {
@@ -407,32 +352,11 @@ public class LocationController
         return state.Missions;
     }
 
-    public void UpdateMissionComputer(MissionVendorProperties mission)
-    {
-        LocationBaseState? state = BaseState(mission.Base);
-        if (state != null)
-        {
-            state.Missions.Update(mission);
-        }
-    }
+    public void UpdateMissionComputer(MissionVendorProperties mission) => BaseState(mission.Base)?.Missions.Update(mission);
 
-    public void DestroyMissionComputer(BaseId baseId, uint key)
-    {
-        LocationBaseState? state = BaseState(baseId);
-        if (state != null)
-        {
-            state.Missions.Destroy(key);
-        }
-    }
+    public void DestroyMissionComputer(BaseId baseId, uint key) => BaseState(baseId)?.Missions.Destroy(key);
 
-    public void CompleteMissionComputerList(BaseId baseId)
-    {
-        LocationBaseState? state = BaseState(baseId);
-        if (state != null)
-        {
-            state.Missions.Complete();
-        }
-    }
+    public void CompleteMissionComputerList(BaseId baseId) => BaseState(baseId)?.Missions.Complete();
 
     public MirrorDatabase<CharacterProperties>? GetCharacters(RoomId location)
     {
@@ -442,29 +366,15 @@ public class LocationController
 
     public void UpdateCharacter(CharacterProperties character)
     {
-        LocationRoomEntry? entry = FindRoom(character.Room);
-        if (entry == null)
+        if (FindRoom(character.Room) is not { } entry)
         {
             return;
         }
-        if (entry.State != null)
-        {
-            entry.State.Characters.Update(character);
-        }
-        if (entry.Control != null)
-        {
-            entry.Control.UpdateCharacter(character);
-        }
+        entry.State?.Characters.Update(character);
+        entry.Control?.UpdateCharacter(character);
     }
 
-    public void CompleteCharacterList(RoomId location)
-    {
-        LocationRoomState? state = RoomState(location);
-        if (state != null)
-        {
-            state.Characters.Complete();
-        }
-    }
+    public void CompleteCharacterList(RoomId location) => RoomState(location)?.Characters.Complete();
 
     public MirrorDatabase<ScriptBehavior>? GetScriptBehaviors(RoomId location)
     {
@@ -472,70 +382,21 @@ public class LocationController
         return state != null ? state.Behaviors : null;
     }
 
-    public void UpdateScriptBehavior(ScriptBehavior behavior)
-    {
-        LocationRoomState? state = RoomState(behavior.Room);
-        if (state != null)
-        {
-            state.Behaviors.Update(behavior);
-        }
-    }
+    public void UpdateScriptBehavior(ScriptBehavior behavior) => RoomState(behavior.Room)?.Behaviors.Update(behavior);
 
-    public void DestroyScriptBehavior(RoomId location, uint key)
-    {
-        LocationRoomState? state = RoomState(location);
-        if (state != null)
-        {
-            state.Behaviors.Destroy(key);
-        }
-    }
+    public void DestroyScriptBehavior(RoomId location, uint key) => RoomState(location)?.Behaviors.Destroy(key);
 
-    public void CompleteScriptBehaviorList(RoomId location)
-    {
-        LocationRoomState? state = RoomState(location);
-        if (state != null)
-        {
-            state.Behaviors.Complete();
-        }
-    }
+    public void CompleteScriptBehaviorList(RoomId location) => RoomState(location)?.Behaviors.Complete();
 
-    public MirrorDatabase<AmbientScriptProperties>? GetAmbientScripts(RoomId location)
-    {
-        LocationRoomState? state = RoomState(location);
-        return state != null ? state.Ambients : null;
-    }
+    public void UpdateAmbientScript(AmbientScriptProperties script) => RoomState(script.Room)?.Ambients.Update(script);
 
-    public void UpdateAmbientScript(AmbientScriptProperties script)
-    {
-        LocationRoomState? state = RoomState(script.Room);
-        if (state != null)
-        {
-            state.Ambients.Update(script);
-        }
-    }
+    public void DestroyAmbientScript(RoomId location, uint key) => RoomState(location)?.Ambients.Destroy(key);
 
-    public void DestroyAmbientScript(RoomId location, uint key)
-    {
-        LocationRoomState? state = RoomState(location);
-        if (state != null)
-        {
-            state.Ambients.Destroy(key);
-        }
-    }
-
-    public void CompleteAmbientScriptList(RoomId location)
-    {
-        LocationRoomState? state = RoomState(location);
-        if (state != null)
-        {
-            state.Ambients.Complete();
-        }
-    }
+    public void CompleteAmbientScriptList(RoomId location) => RoomState(location)?.Ambients.Complete();
 
     public void EnterBaseAtStart(BaseId baseId)
     {
-        LocationBaseEntry? entry = FindBase(baseId);
-        if (entry == null)
+        if (FindBase(baseId) is not { } entry)
         {
             return;
         }
@@ -545,9 +406,9 @@ public class LocationController
         {
             if (ClientMain.HasServer)
             {
-                GameLog.Warning("Failed to get start location");
+                Log.Warning("Failed to get start location");
             }
-            start = entry.BaseData.GetStartLocation();
+            start = entry.BaseData.StartLocation;
         }
         PlayRoomSounds(start);
         GoToLocation(start);
@@ -582,8 +443,7 @@ public class LocationController
 
     public void EnterBase(BaseId baseId)
     {
-        LocationBaseEntry? entry = FindBase(baseId);
-        if (entry == null)
+        if (FindBase(baseId) is not { } entry)
         {
             return;
         }
@@ -599,17 +459,13 @@ public class LocationController
         entry.ReferenceCount++;
     }
 
-    public BaseData? GetCurrentBaseData()
-    {
-        return GetBaseData(CurrentBase);
-    }
+    public BaseData? GetCurrentBaseData() => GetBaseData(CurrentBase);
 
     public BaseId LocationBaseId(RoomId location)
     {
         if (location != RoomId.None)
         {
-            LocationBaseEntry? entry = FindLocationBase(location);
-            if (entry != null)
+            if (FindLocationBase(location) is { } entry)
             {
                 return entry.BaseData.GetBaseId();
             }
@@ -619,8 +475,7 @@ public class LocationController
 
     public void GoToLocation(RoomId location)
     {
-        LocationRoomEntry? entry = FindRoom(location);
-        if (entry == null)
+        if (FindRoom(location) is not { } entry)
         {
             return;
         }
@@ -632,7 +487,7 @@ public class LocationController
             LeaveBase(fromBase);
             EnterBase(toBase);
             Player.SetBase(toBase);
-            Player.SetLocation(location);
+            Player.Location = location;
             MissionBriefing.SetBase(toBase);
         }
         else if (CurrentRoom.IsValid)
@@ -681,8 +536,7 @@ public class LocationController
 
     public void PlayRoomSounds(RoomId location)
     {
-        RoomData? roomData = GetRoomData(location);
-        if (roomData == null)
+        if (GetRoomData(location) is not { } roomData)
         {
             return;
         }
@@ -717,25 +571,18 @@ public class LocationController
 
     public StringId GetBaseName()
     {
-        BaseData? baseData = GetCurrentBaseData();
-        if (baseData == null)
+        if (GetCurrentBaseData() is not { } baseData)
         {
             return StringId.None;
         }
-        Universe.Base? universeBase = Universe.GetBase(baseData.GetBaseId());
-        if (universeBase == null)
+        if (Universe.GetBase(baseData.GetBaseId()) is not { } universeBase)
         {
             return StringId.None;
         }
         return universeBase.GetName();
     }
 
-    public ObjectId GetBaseObject()
-    {
-        return BaseObject;
-    }
-
-    public static LocationController Instance = new LocationController();
+    public static readonly LocationController Instance = new LocationController();
 
     public static RoomObject? GetRoom()
     {
@@ -748,12 +595,11 @@ public class LocationController
 
     public static BaseCamera? GetCamera()
     {
-        RoomObject? room = GetRoom();
-        if (room == null)
+        if (GetRoom() is not { } room)
         {
             return null;
         }
-        return room.GetCamera();
+        return room.Camera;
     }
 
     internal static void SynchronizationFailed()
@@ -772,7 +618,7 @@ public class LocationController
     {
         if (ClientMain.HasServer)
         {
-            Universe.StarSystem system = Universe.RequireSystem(Player.GetSystem());
+            Universe.StarSystem system = Universe.RequireSystem(Player.System);
             Universe.StarSystem.SystemObject @object = new();
             uint objectCount = system.GetObjectCount();
             for (uint objectIndex = 0; objectIndex < objectCount; objectIndex++)

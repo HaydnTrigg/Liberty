@@ -11,7 +11,6 @@ public class StartDialogAction : TriggerAction
     public StartDialogAction(MissionBase mission) : base(mission)
     {
         RepeatDelay = -1;
-        Waiting = false;
     }
 
     public override void Read(IniFileReader ini)

@@ -1,3 +1,7 @@
+using System;
+using System.Buffers.Binary;
+using Liberty.Graphics;
+
 namespace Liberty.Client.Interface;
 
 public struct TgaHeader
@@ -10,24 +14,22 @@ public struct TgaHeader
 
     private const int GrayscaleKind = 3;
 
-    public static TgaHeader Read(global::System.ReadOnlySpan<byte> file)
-    {
-        return new TgaHeader
+    public static TgaHeader Read(ReadOnlySpan<byte> file) =>
+        new TgaHeader
         {
             IdLength = file[0],
             ColorMapType = file[1],
             ImageType = file[2],
-            ColorMapFirst = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[3..]),
-            ColorMapLength = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[5..]),
+            ColorMapFirst = BinaryPrimitives.ReadInt16LittleEndian(file[3..]),
+            ColorMapLength = BinaryPrimitives.ReadInt16LittleEndian(file[5..]),
             ColorMapBits = file[7],
-            XOrigin = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[8..]),
-            YOrigin = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[10..]),
-            Width = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[12..]),
-            Height = global::System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(file[14..]),
+            XOrigin = BinaryPrimitives.ReadInt16LittleEndian(file[8..]),
+            YOrigin = BinaryPrimitives.ReadInt16LittleEndian(file[10..]),
+            Width = BinaryPrimitives.ReadInt16LittleEndian(file[12..]),
+            Height = BinaryPrimitives.ReadInt16LittleEndian(file[14..]),
             Bits = file[16],
             Descriptor = file[17],
         };
-    }
 
     public readonly bool HasAlpha()
     {
@@ -51,22 +53,11 @@ public struct TgaHeader
         return 0;
     }
 
-    public readonly bool GetFormat(PixelFormatId format)
-    {
-        if ((ImageType & ImageKindMask) == ColorMappedKind && ColorMapType == 1)
-        {
-            return format.Initialize(8, 0, 0, 0, 0);
-        }
-        if (Bits == 16)
-        {
-            return format.Initialize(16, 5, 5, 5, 0);
-        }
-        if ((ImageType & ImageKindMask) == GrayscaleKind)
-        {
-            return format.Initialize(8, 8, 0, 0, 0);
-        }
-        return HasAlpha() ? format.Initialize(32, 8, 8, 8, 8) : format.Initialize(24, 8, 8, 8, 0);
-    }
+    public readonly PixelFormat Format =>
+        (ImageType & ImageKindMask) == ColorMappedKind && ColorMapType == 1 ? PixelFormat.P8 :
+        Bits == 16 ? PixelFormat.X1R5G5B5 :
+        (ImageType & ImageKindMask) == GrayscaleKind ? PixelFormat.Unknown :
+        HasAlpha() ? PixelFormat.A8R8G8B8 : PixelFormat.R8G8B8;
 
     public readonly int Pixels()
     {

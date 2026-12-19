@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.Systems;
 
 namespace Liberty.Game.Content.Comms;
@@ -13,5 +14,5 @@ public abstract class GcsEvent
 
     public SystemInfo? System;
 
-    public SystemInfo RequiredSystem => System ?? throw new global::System.InvalidOperationException("The comm event has no system.");
+    public SystemInfo RequiredSystem => System ?? throw new InvalidOperationException("The comm event has no system.");
 }

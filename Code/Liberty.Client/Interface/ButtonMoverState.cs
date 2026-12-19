@@ -12,8 +12,5 @@ public class ButtonMoverState
 
     public float Duration;
 
-    public ButtonMoverState()
-    {
-        Moving = false;
-    }
+    public ButtonMoverState() => Moving = false;
 }

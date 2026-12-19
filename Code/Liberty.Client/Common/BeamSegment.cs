@@ -1,10 +1,14 @@
+using System;
+using Liberty.Graphics;
+using Liberty.Graphics.Textures;
+
 namespace Liberty.Client.Common;
 
 public class BeamSegment
 {
     public bool Bulb;
 
-    public uint Texture;
+    public TextureObject Texture = TextureObject.None;
     public Vector Start;
     public Vector End;
 
@@ -29,16 +33,16 @@ public class BeamSegment
 
         Vector direction = beam.End - beam.Start;
         float length = direction.Magnitude();
-        int count = DoubleToInt(global::System.Math.Floor(length / beam.PieceLength) + 1.0);
+        int count = DoubleToInt(Math.Floor(length / beam.PieceLength) + 1.0);
         float step = length / count;
         Vector delta = direction;
         delta.Resize(step);
         OpenGl.Color3f(beam.Color.X, beam.Color.Y, beam.Color.Z);
         float width = beam.Wander * beam.PieceLength;
 
-        if (beam.Texture != 0)
+        if (beam.Texture != TextureObject.None)
         {
-            uint texture = BeginTexturedPieces(beam.Texture);
+            PipelineTexture texture = BeginTexturedPieces(beam.Texture);
             Vector previous = beam.Start;
             for (int piece = 1; piece <= count; piece++)
             {
@@ -77,21 +81,21 @@ public class BeamSegment
         endOffset.Resize(radius);
 
         float radiusSquared = radius * radius;
-        float angle = global::System.MathF.Acos(ClampCosine(Vector.Dot(startOffset, endOffset) / radiusSquared));
-        float pieceAngle = global::System.MathF.Acos(ClampCosine(1.0f - beam.PieceLength * beam.PieceLength / (2.0f * radiusSquared)));
-        int count = DoubleToInt(global::System.Math.Floor(angle / pieceAngle) + 1.0);
+        float angle = MathF.Acos(ClampCosine(Vector.Dot(startOffset, endOffset) / radiusSquared));
+        float pieceAngle = MathF.Acos(ClampCosine(1.0f - beam.PieceLength * beam.PieceLength / (2.0f * radiusSquared)));
+        int count = DoubleToInt(Math.Floor(angle / pieceAngle) + 1.0);
         float step = angle / count;
 
         Vector axis = Vector.Cross(startOffset, endOffset);
 
-        global::System.Func<int, Vector> point = (int piece) =>
+        Func<int, Vector> point = (int piece) =>
         {
             return beam.Center + new Matrix3(new Quaternion(axis, piece * step)) * startOffset + RandomPoints.VectorOfLength(width);
         };
 
-        if (beam.Texture != 0)
+        if (beam.Texture != TextureObject.None)
         {
-            uint texture = BeginTexturedPieces(beam.Texture);
+            PipelineTexture texture = BeginTexturedPieces(beam.Texture);
             Vector previous = beam.Start;
             for (int piece = 1; piece <= count; piece++)
             {
@@ -129,16 +133,15 @@ public class BeamSegment
         return cosine;
     }
 
-    internal static uint BeginTexturedPieces(uint texture)
+    internal static PipelineTexture BeginTexturedPieces(TextureObject texture)
     {
-        global::Liberty.Graphics.Textures.TextureFrame frame;
-        RenderHost.Textures.GetFrame(texture, 0, out frame);
+        TextureFrame frame = texture.Frame(0);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
+        OpenGl.BlendFunction(BlendFactor.One, BlendFactor.One);
         return frame.Texture;
     }
 
-    internal static void DrawPiece(uint texture, in Vector previous, in Vector next, in Vector eye, float sideScale, float alongScale, float acrossScale)
+    internal static void DrawPiece(PipelineTexture texture, in Vector previous, in Vector next, in Vector eye, float sideScale, float alongScale, float acrossScale)
     {
         Vector side = Vector.Cross(next - previous, eye - previous);
         Vector middle = previous + (next - previous) * 0.5f;

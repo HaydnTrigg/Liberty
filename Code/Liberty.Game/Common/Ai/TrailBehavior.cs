@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class TrailBehavior : Behavior
@@ -38,17 +40,13 @@ public class TrailBehavior : Behavior
 
     public TrailBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        TrailOffset = 0.0f;
         TrailDistance = 50.0f;
         SightsTime = 4.0f;
         BreakTime = 2.5f;
         MinNoLockTime = 3.0f;
         BreakRollWindow = 5.0f;
-        BreakRollThrottle = 0.0f;
-        BreakAfterburner = false;
         MaxTurnThrottle = 1.0f;
-        TargetId = ObjectId.None;
-        LockConeCosine = (float)global::System.Math.Cos(MathConstants.Pi / 6.0);
+        LockConeCosine = (float)Math.Cos(MathConstants.Pi / 6.0);
         Target.Set(null);
         WasLocked = false;
         Facing = false;
@@ -57,10 +55,10 @@ public class TrailBehavior : Behavior
         Face = new(owner, pilot, manager);
         Match = new(owner, pilot, manager);
         Match.SetThrustAngle(MathConstants.Pi);
-        Match.SetCatchUpDistance(CatchUpDistance);
+        Match.CatchUpDistance = CatchUpDistance;
         if (!Owner.IsPlayer())
         {
-            Match.SetUseAfterburner(true);
+            Match.UseAfterburner = true;
         }
         Move = new(owner, pilot, manager);
         Move.SetEngineMode(MoveEngine.Nudge);
@@ -83,7 +81,7 @@ public class TrailBehavior : Behavior
         {
             bool cruise = false;
             Owner.IsCruiseActive(ref cruise);
-            Match.SetMatchCruise(cruise);
+            Match.MatchCruise = cruise;
         }
         SightsTimer = 0.0f;
         if (target != null)
@@ -98,7 +96,7 @@ public class TrailBehavior : Behavior
             TargetId = ObjectId.None;
         }
         ShipAi.Personality.TrailUse trail = Pilot.Personality.Trail;
-        LockConeCosine = (float)global::System.Math.Cos(trail.TrailLockConeAngle);
+        LockConeCosine = (float)Math.Cos(trail.TrailLockConeAngle);
         BreakTime = trail.TrailBreakTime;
         MinNoLockTime = trail.TrailMinNoLockTime;
         BreakRollThrottle = trail.TrailBreakRollThrottle;
@@ -114,7 +112,7 @@ public class TrailBehavior : Behavior
         HasDirective = false;
         Target.Set(null);
         Face.Stop();
-        Match.SetKeepThrottle(true);
+        Match.KeepThrottle = true;
         Match.Stop();
         Move.Stop();
         Afterburner.Stop();
@@ -150,30 +148,6 @@ public class TrailBehavior : Behavior
             }
         }
         return status;
-    }
-
-    public override EvaluateResult EvaluateForPlayer()
-    {
-        if (PlayerTrailAvailable)
-        {
-            SpaceObject? target = null;
-            Owner.GetTarget(ref target);
-            if (target != null)
-            {
-                bool inLane = false;
-                Owner.IsUsingTradelane(ref inLane);
-                if (!inLane && CanTrail(target))
-                {
-                    ObjectType flags = TurnHelper.GetObjectType(target);
-                    if (flags.IsShip && !flags.IsDockable)
-                    {
-                        Pilot.Targets.SetTarget(target, SubObjectIds.None);
-                        return EvaluateResult.Allowed;
-                    }
-                }
-            }
-        }
-        return EvaluateResult.Refused;
     }
 
     public override void FrameUpdate()
@@ -299,7 +273,7 @@ public class TrailBehavior : Behavior
             Move.SetThrottle(1.0f);
             Move.SetTarget(target);
             Move.SetThrustAngle(MathConstants.Pi);
-            Move.SetArriveDistance(TrailDistance);
+            Move.ArriveDistance = TrailDistance;
             Move.Update(DeltaTime);
         }
         Face.FaceObject(target);
@@ -339,7 +313,7 @@ public class TrailBehavior : Behavior
 
     public override void UpdateCruise(bool cruise)
     {
-        Match.SetMatchCruise(cruise);
+        Match.MatchCruise = cruise;
     }
 
     internal static bool CanTrail(SpaceObject? target)

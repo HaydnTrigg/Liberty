@@ -7,23 +7,19 @@ internal class TimeManager
 	public const float MaxDeltaPsiTime = 1.0f / 10.0f;
 	public const float MinDeltaPsiTime = 1.0f / 200.0f;
 
-	public readonly EventManager TimeEventManager;
 	public readonly MinList EventsByTime;
 	public PsiTimeEvent PsiEvent;
 	public PhysicsTime BaseTime;
 
 	public TimeManager()
 	{
-		TimeEventManager = new StandardEventManager();
 		this.EventsByTime = new MinList(16);
 		this.PsiEvent = new PsiTimeEvent();
 
 		this.InsertEvent(PsiEvent, 0.0f);
 	}
 
-	public void Delete() => Destruct();
-
-	protected virtual void Destruct()
+	public void Delete()
 	{
 		while (EventsByTime.HasElements())
 		{
@@ -37,10 +33,7 @@ internal class TimeManager
 		@event.MinListIndex = (int)this.EventsByTime.Add(@event, eventTime);
 	}
 
-	public void RemoveEvent(TimeEvent @event)
-	{
-		this.EventsByTime.RemoveElement((uint)@event.MinListIndex);
-	}
+	public void RemoveEvent(TimeEvent @event) => this.EventsByTime.RemoveElement((uint)@event.MinListIndex);
 
 	private TimeEvent? GetNextEvent()
 	{
@@ -65,11 +58,29 @@ internal class TimeManager
 			deltaTime = MaxDeltaPsiTime;
 		}
 
-		TimeEventManager.SimulateVariableTimeStep(this, environment, PsiEvent, deltaTime);
+		int psiCounter = 0;
+		while (true)
+		{
+			float eventTime = EventsByTime.FindMinValue();
+			TimeEvent @event = (TimeEvent)EventsByTime.FindMinElement();
+
+			SetEnvironmentTime(environment, BaseTime + eventTime);
+
+			if (@event == PsiEvent)
+			{
+				psiCounter++;
+				if (psiCounter == 2)
+				{
+					break;
+				}
+				environment.DeltaPsiTime = deltaTime;
+			}
+			EventsByTime.RemoveElement((uint)@event.MinListIndex);
+			@event.MinListIndex = MinList.Unused;
+
+			@event.SimulateTimeEvent(environment);
+		}
 	}
 
-	public void SetEnvironmentTime(PhysicsEnvironment environment, PhysicsTime time)
-	{
-		environment.SetCurrentTime(time);
-	}
+	public void SetEnvironmentTime(PhysicsEnvironment environment, PhysicsTime time) => environment.SetCurrentTime(time);
 }

@@ -1,12 +1,14 @@
+using Liberty.Game.Network;
+
 namespace Liberty.Client.RpcLocal;
 
-public class LocalClient : global::Liberty.Game.Network.ClientStub
+public class LocalClient : ClientStub
 {
     public IClient? GameStartupClient;
     public IChatClient? GameStartupChatClient;
-    public bool Connected = false;
+    public bool Connected;
     private IClient? _gameClient;
-    private bool _connectionAnswered = false;
+    private bool _connectionAnswered;
     private PacketQueue? _queue;
 
     public override bool Startup(uint maxPlayers, uint port)
@@ -68,8 +70,7 @@ public class LocalClient : global::Liberty.Game.Network.ClientStub
         {
             while (_queue != null)
             {
-                Packet? packet = _queue.PopForServer();
-                if (packet == null)
+                if (_queue.PopForServer() is not { } packet)
                 {
                     break;
                 }
@@ -85,10 +86,7 @@ public class LocalClient : global::Liberty.Game.Network.ClientStub
             return;
         }
 
-        if (_queue != null)
-        {
-            _queue.PushToClient(packet);
-        }
+        _queue?.PushToClient(packet);
     }
 
     public override void DropClient(ClientId client)
@@ -97,10 +95,7 @@ public class LocalClient : global::Liberty.Game.Network.ClientStub
         Connected = false;
     }
 
-    public override double GetLinkSaturation(ClientId client)
-    {
-        return 0.0;
-    }
+    public override double GetLinkSaturation(ClientId client) => 0.0;
 
     public void CloseConnection()
     {

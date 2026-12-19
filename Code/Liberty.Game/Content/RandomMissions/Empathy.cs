@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Common;
@@ -84,7 +85,7 @@ public static class Empathy
         }
     }
 
-    public static void GetResentfulGroups(ReputationGroupId group, global::System.Span<ReputationGroupId> names, uint count)
+    public static void GetResentfulGroups(ReputationGroupId group, Span<ReputationGroupId> names, uint count)
     {
         if (!ContentModule.Current._empathy.TryGetValue(group, out FactionEmpathy? entry))
         {

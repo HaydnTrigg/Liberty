@@ -6,7 +6,6 @@ public class JumpInCompleteCondition : TriggerCondition
 {
     public JumpInCompleteCondition(MissionBase mission) : base(mission)
     {
-        System = SystemId.None;
     }
 
     public SystemId System;

@@ -1,12 +1,10 @@
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Shading;
 
-public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
+public sealed class DetailMap2Dm1Msk2PassMaterial() : DetailMapMaterialBase("Dm1")
 {
-    private static readonly MaterialOption[] s_optionTable = MakeOptions("Dm1_name", "Dm1_flags");
-
     private uint _passCount = 2;
 
     private bool _detailEnabled = true;
@@ -19,22 +17,20 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
 
     public override bool IsTranslucent => false;
 
-    protected override MaterialOption[] Options => s_optionTable;
-
-    public override bool Verify(uint maxPasses, float maxDetailLevel)
+    protected override bool VerifyStates()
     {
         _passCount = 2;
-        _detailEnabled = Services.Library.IsGlobalOptionSet(GlobalMaterialOption.DetailTexture);
+        _detailEnabled = Services.Library.DetailTexture;
         VerifyTextures();
         _useDetailStage = true;
         ApplyPass(0);
-        bool firstPassVerified = Pipeline.VerifyState() >= GraphicsResult.Ok;
+        bool firstPassVerified = Pipeline.VerifyState();
         ApplyPass(1);
-        GraphicsResult result = Pipeline.VerifyState();
-        _useDetailStage = firstPassVerified && result >= GraphicsResult.Ok;
+        bool result = Pipeline.VerifyState();
+        _useDetailStage = firstPassVerified && result;
         if (!_useDetailStage || !_detailEnabled)
         {
-            DisconnectTexture(Textures[DetailTexture]);
+            DisconnectTexture(Textures[Detail]);
             _useDetailStage = false;
             _detailEnabled = false;
             _passCount = 1;
@@ -42,39 +38,40 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
             result = Pipeline.VerifyState();
         }
         Unapply(null);
-        return result >= GraphicsResult.Ok;
+        return result;
     }
 
-    public override bool Apply(MaterialContext? context) => true;
+    public override void Apply(MaterialContext? context)
+    {
+    }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (_passCount == 1)
         {
             {
-                using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, false);
+                using ScopedState<bool> alphaTest = new(ref Pipeline.States.AlphaTestEnable, false);
                 ApplyPass(0);
                 Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
             }
             Unapply(null);
-            return true;
+            return;
         }
 
         {
-            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, true);
-            using ScopedRenderState alphaReference = ScopedRenderState.SetAlphaReference(Pipeline, 254);
-            using ScopedRenderState alphaFunction = ScopedRenderState.SetAlphaFunction(Pipeline, CompareFunction.Less);
+            using ScopedState<bool> alphaTest = new(ref Pipeline.States.AlphaTestEnable, true);
+            using ScopedState<uint> alphaReference = new(ref Pipeline.States.AlphaReference, 254);
+            using ScopedState<CompareFunction> alphaFunction = new(ref Pipeline.States.AlphaFunction, CompareFunction.Less);
             ApplyPass(0);
             Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
 
-            Pipeline.SetAlphaReference(1);
-            Pipeline.SetAlphaFunction(CompareFunction.Greater);
-            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
+            Pipeline.States.AlphaReference = 1;
+            Pipeline.States.AlphaFunction = CompareFunction.Greater;
+            using ScopedState<CompareFunction> zFunction = new(ref Pipeline.States.ZFunction, CompareFunction.LessEqual);
             ApplyPass(1);
             Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         Unapply(null);
-        return true;
     }
 
     private void ApplyPass(uint pass)
@@ -82,34 +79,34 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
         if (_passCount == 1)
         {
             Pipeline.SetMaterial(Material);
-            SetStageTexture(0, Textures[DiffuseTexture]);
-            SetStageStates(0, MaterialStates.StageModulate);
-            SetStageStates(1, MaterialStates.StageDisable);
-            SetRenderStates(MaterialStates.RenderOpaque);
+            SetStageTexture(0, Textures[Diffuse]);
+            MaterialStates.Modulate(ref Pipeline.Stage(0));
+            MaterialStates.Disable(ref Pipeline.Stage(1));
+            MaterialStates.Lit(ref Pipeline.States, false);
             return;
         }
         if (pass == 0)
         {
             Pipeline.SetMaterial(Material);
-            SetStageTexture(0, Textures[DiffuseTexture]);
-            SetStageStates(0, MaterialStates.StageModulate);
+            SetStageTexture(0, Textures[Diffuse]);
+            MaterialStates.Modulate(ref Pipeline.Stage(0));
             uint nextStage = 1;
             if (_useDetailStage)
             {
-                SetStageTexture(1, Textures[DetailTexture]);
-                SetStageStates(1, MaterialStates.StageDetail);
-                Pipeline.SetTextureCoordinateIndex(1, 0);
+                SetStageTexture(1, Textures[Detail]);
+                MaterialStates.Detail(ref Pipeline.Stage(1));
+                Pipeline.Stage(1).TextureCoordinateIndex = 0;
                 SetStageTileRate(1, TileRate);
                 nextStage = 2;
             }
-            SetStageStates(nextStage, MaterialStates.StageDisable);
-            SetRenderStates(MaterialStates.RenderOpaque);
+            MaterialStates.Disable(ref Pipeline.Stage(nextStage));
+            MaterialStates.Lit(ref Pipeline.States, false);
         }
         else if (pass == 1 && _useDetailStage)
         {
-            SetStageStates(1, MaterialStates.StageDisable);
-            SetRenderStates(MaterialStates.RenderAlphaBlend);
-            Pipeline.SetTextureTransformFlags(1, TextureTransformFlags.Disable);
+            MaterialStates.Disable(ref Pipeline.Stage(1));
+            MaterialStates.Lit(ref Pipeline.States, true);
+            Pipeline.Stage(1).TextureTransformFlags = TextureTransformFlags.Disable;
         }
     }
 }

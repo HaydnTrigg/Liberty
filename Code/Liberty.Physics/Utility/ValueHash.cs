@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 
 namespace Liberty.Physics.Utility;
@@ -136,22 +137,7 @@ internal abstract class ValueHash
 		return (int)(index | TouchBit);
 	}
 
-	public static int HashIndex(in FixedArray3<float> coordinates)
-	{
-		return HashIndex([BitConverter.SingleToInt32Bits(coordinates[0]), BitConverter.SingleToInt32Bits(coordinates[1]), BitConverter.SingleToInt32Bits(coordinates[2])]);
-	}
-
-	public static int HashIndex(int key)
-	{
-		return HashIndex(new ReadOnlySpan<int>(in key));
-	}
-
-	public static bool SameBits(in FixedArray3<float> first, in FixedArray3<float> second)
-	{
-		return BitConverter.SingleToInt32Bits(first[0]) == BitConverter.SingleToInt32Bits(second[0])
-			&& BitConverter.SingleToInt32Bits(first[1]) == BitConverter.SingleToInt32Bits(second[1])
-			&& BitConverter.SingleToInt32Bits(first[2]) == BitConverter.SingleToInt32Bits(second[2]);
-	}
+	public static int HashIndex(int key) => HashIndex(new ReadOnlySpan<int>(in key));
 
 	public static int FastHashIndex(int key)
 	{
@@ -159,15 +145,10 @@ internal abstract class ValueHash
 		return (int)((uint)index | TouchBit);
 	}
 
-	public int SlotCount() { return SizeMask + 1; }
-	public object? ElementAt(int slot) { return Elements[slot].Element; }
+	public int SlotCount() => SizeMask + 1;
+	public object? ElementAt(int slot) => Elements[slot].Element;
 
-	public void Delete() => Destruct();
-
-	protected virtual void Destruct()
-	{
-		Elements = [];
-	}
+	public void Delete() => Elements = [];
 
 	protected ValueHash(int size)
 	{
@@ -235,7 +216,7 @@ internal abstract class ValueHash
 		for (; ; slot = (slot + 1) & SizeMask)
 		{
 			ref ValueHashElement entry = ref Elements[slot];
-			if (entry.Element == null) throw PhysicsLog.FatalError();
+			if (entry.Element == null) throw new UnreachableException();
 			if ((entry.HashIndex | TouchBit) != hashIndex) continue;
 			if (AreEqual(entry.Element, element))
 			{

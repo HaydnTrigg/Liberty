@@ -28,10 +28,7 @@ public static class InterfaceColors
 
     public static Rgba Waypoint = new(206, 90, 255, 255);
 
-    public static Rgba Blink()
-    {
-        return Blink(LightBlue, s_blinkGray, Yellow);
-    }
+    public static Rgba Blink() => Blink(LightBlue, s_blinkGray, Yellow);
 
     public static Rgba Blink(Rgba color)
     {
@@ -60,7 +57,7 @@ public static class InterfaceColors
     internal static Rgba Blink(in Rgba first, in Rgba middle, in Rgba last)
     {
         float blinkTime = WindowManager.GetBlinkTime();
-        bool phase = WindowManager.GetBlink();
+        bool phase = WindowManager.Blink;
 
         if (!phase)
         {

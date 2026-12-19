@@ -20,8 +20,7 @@ internal sealed class EdgeProjectionSolver : Solver3D
 		secondWorldFromObject.TransformPoint(in solver.EdgeStartObject, ref edgeStartWorld);
 		secondWorldFromObject.TransformVector(in solver.EdgeDirectionObject, ref edgeDirectionWorld);
 
-		FloatPoint pointToEdgeStart = default;
-		pointToEdgeStart.Subtract(in edgeStartWorld, in pointWorld);
+		FloatPoint pointToEdgeStart = edgeStartWorld - pointWorld;
 		float projection = pointToEdgeStart.DotProduct(in edgeDirectionWorld);
 		return projection;
 	}

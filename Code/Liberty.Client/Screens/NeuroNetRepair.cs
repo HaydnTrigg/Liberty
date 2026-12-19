@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -20,15 +21,12 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
         return total;
     }
 
-    private void UpdateTotal()
-    {
-        Controls.TotalCost.ReplaceText(GetTotal().ToString(CultureInfo.InvariantCulture));
-    }
+    private void UpdateTotal() => Controls.TotalCost.ReplaceText(GetTotal().ToString(CultureInfo.InvariantCulture));
 
     private void UpdateCash()
     {
         string text = "";
-        NeuroNetInventory.FormatNumber(ref text, Player.GetCash(), ResourceStrings.IdsCreditsPrefix);
+        NeuroNetInventory.FormatNumber(ref text, Player.Cash, ResourceStrings.IdsCreditsPrefix);
         Controls.PlayerCash.ReplaceText(text);
     }
 
@@ -45,18 +43,18 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
         WindowManager.Destroy(this);
     }
 
-    private List<RepairItem> _items = [];
-    private int _scrollPosition = 0;
+    private readonly List<RepairItem> _items = [];
+    private int _scrollPosition;
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The repair window has no controls."); set; }
     private int _hoveredRow = -1;
     private int _equipmentVersion = -1;
     private int _groupsVersion = -1;
     private float _hullStatus = -1.0f;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -141,7 +139,7 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
                     if (sender == Controls.IconFrames[row]
                         || sender == Controls.TextAreas[row])
                     {
-                        Controls.CheckBoxes[row].SetState(!Controls.CheckBoxes[row].State);
+                        Controls.CheckBoxes[row].State = !Controls.CheckBoxes[row].State;
                         HandleMessage(ControlNotification.ToggleChanged, Controls.CheckBoxes[row], 0);
                         return false;
                     }
@@ -173,11 +171,11 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
     {
         _items.Clear();
 
-        float repairCost = LocationController.Instance.RequiredCurrentBaseData.GetShipRepairCost();
-        float hullStatus = Player.GetHullStatus();
+        float repairCost = LocationController.Instance.RequiredCurrentBaseData.ShipRepairCost;
+        float hullStatus = Player.HullStatus;
         int price = 0;
         Archetype.Ship? ship = null;
-        ArchetypeId shipArchetypeId = Player.GetShipArchetype();
+        ArchetypeId shipArchetypeId = Player.ShipArchetype;
         if (shipArchetypeId != ArchetypeId.None)
         {
             ship = Archetype.GetShip(shipArchetypeId);
@@ -190,14 +188,13 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
             _items.Add(new RepairItem { Type = RepairType.RepairHull, Id = 0, IdsName = IdsHull, Price = price,
                 HealthPercent = FloatToInt(hullStatus * 100.0f), IconModel = null, IconMaterials = null, Checked = true });
 
-        foreach (CollisionGroupState group in Player.GetCollisionGroups())
+        foreach (CollisionGroupState group in Player.CollisionGroups)
         {
             if (group.Health == 1.0f)
                 continue;
             StringId name = IdsCollisionGroup;
             int groupPrice = 0;
-            Archetype.CollisionGroup? groupArchetype = ship != null ? ship.GetGroupById(group.Id) : null;
-            if (groupArchetype != null)
+            if ((ship != null ? ship.GetGroupById(group.Id) : null) is { } groupArchetype)
             {
                 name = NeuroNet.GetPartName(groupArchetype.Type);
                 groupPrice = DoubleToInt((1.0f - group.Health) * (double)groupArchetype.HitPoints * repairCost);
@@ -209,7 +206,7 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
         }
 
         LocationMarket market = LocationController.Instance.RequireMarket(LocationController.Instance.CurrentBase);
-        foreach (EquipmentItem mounted in Player.GetEquipment().Equip)
+        foreach (EquipmentItem mounted in Player.Equipment.Equip)
         {
             Archetype.Gun? gun = null;
             Archetype.ShieldGenerator? shield = null;
@@ -227,8 +224,7 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
             string? model;
             string? materials = null;
             ArchetypeClient.Root? clientArchetype = (ArchetypeClient.Root?)equipmentArchetype.ClientObject;
-            GoodInfo? goodInfo = GoodList.FindById(good);
-            if (goodInfo != null)
+            if (GoodList.FindById(good) is { } goodInfo)
             {
                 model = goodInfo.ItemIcon;
                 if (string.IsNullOrEmpty(model))
@@ -276,7 +272,7 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
             Controls.ItemNames[row].ReplaceTextIds(item.IdsName);
             text = item.Price.ToString(CultureInfo.InvariantCulture);
             Controls.ItemPrices[row].ReplaceText(text);
-            Controls.CheckBoxes[row].SetState(!item.Checked);
+            Controls.CheckBoxes[row].State = !item.Checked;
             if (item.IconModel == null)
                 Controls.SmallIcons[row].SetModel(s_blackBox, null);
             else
@@ -301,7 +297,7 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
             Controls.IconFrames[row].Active = false;
             Controls.TextAreas[row].Active = false;
             Controls.HealthBars[row].Hide();
-            Controls.CheckBoxes[row].SetState(true);
+            Controls.CheckBoxes[row].State = true;
             Controls.SmallIcons[row].Hide();
         }
     }
@@ -309,12 +305,12 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
     private void Repair()
     {
         int total = GetTotal();
-        if (Player.GetCash() < total)
+        if (Player.Cash < total)
             return;
 
         Player.RequestRemoveCash(total);
-        List<CollisionGroupState> groups = [.. Player.GetCollisionGroups()];
-        EquipmentItemList equipment = Player.GetEquipment().Clone();
+        List<CollisionGroupState> groups = [.. Player.CollisionGroups];
+        EquipmentItemList equipment = Player.Equipment.Clone();
         bool groupsChanged = false;
         bool equipmentChanged = false;
 
@@ -329,7 +325,7 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
                     break;
 
                 case RepairType.RepairGroup:
-                    foreach (ref CollisionGroupState group in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
+                    foreach (ref CollisionGroupState group in CollectionsMarshal.AsSpan(groups))
                     {
                         if (group.Id == item.Id)
                         {
@@ -344,7 +340,7 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
                     {
                         if (mounted.GetId() == item.Id)
                         {
-                            mounted.SetStatus(1.0f);
+                            mounted.Status = 1.0f;
                             equipmentChanged = true;
                         }
                     }
@@ -373,7 +369,7 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
         }
         else
         {
-            bool notEnough = total > Player.GetCash();
+            bool notEnough = total > Player.Cash;
             Controls.NotEnoughCash.SetShown(notEnough);
             Controls.RepairButton.SetShown(!notEnough);
             Controls.RepairText.SetShown(!notEnough);
@@ -405,12 +401,12 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
         }
 
         base.Update();
-        if (_equipmentVersion != Player.GetEquipmentVersion() || _groupsVersion != Player.GetCollisionGroupsVersion()
-            || Player.GetHullStatus() != _hullStatus)
+        if (_equipmentVersion != Player.EquipmentVersion || _groupsVersion != Player.CollisionGroupsVersion
+            || Player.HullStatus != _hullStatus)
         {
-            _equipmentVersion = Player.GetEquipmentVersion();
-            _groupsVersion = Player.GetCollisionGroupsVersion();
-            _hullStatus = Player.GetHullStatus();
+            _equipmentVersion = Player.EquipmentVersion;
+            _groupsVersion = Player.CollisionGroupsVersion;
+            _hullStatus = Player.HullStatus;
             BuildList();
             Refresh();
             UpdateTotal();
@@ -430,16 +426,16 @@ public class NeuroNetRepair : WindowControl, Event.IHandler
 
     public static bool IsNeeded()
     {
-        if (Player.GetHullStatus() != 1.0f)
+        if (Player.HullStatus != 1.0f)
             return true;
 
-        foreach (CollisionGroupState group in Player.GetCollisionGroups())
+        foreach (CollisionGroupState group in Player.CollisionGroups)
         {
             if (group.Health != 1.0f)
                 return true;
         }
 
-        foreach (EquipmentItem mounted in Player.GetEquipment().Equip)
+        foreach (EquipmentItem mounted in Player.Equipment.Equip)
         {
             if (mounted.GetStatus() != 1.0f)
             {

@@ -14,43 +14,37 @@ public class NeuroNetGroupControl : WindowControl
     public int MembersChangesShown;
     public ChatId RequestClient = new();
     public ObjectId RequestShip;
-    public SortedSet<ChatId> GroupPlayers = new(Chat.ChatIdLess.s_order);
-    internal List<Chat.TradeRequest> _requests = [];
-    public RenderDisplayList LeaveText = new();
-    public RenderDisplayList InvitedText = new();
-    public RenderDisplayList TradeRequestText = new();
-    public RenderDisplayList AcceptText = new();
-    public RenderDisplayList DeclineText = new();
-    public RenderDisplayList AcceptTradeText = new();
-    public RenderDisplayList DeclineTradeText = new();
-    public RenderDisplayList NoRequestText = new();
-    public RenderDisplayList InviteSentText = new();
-    public RenderDisplayList JoinedText = new();
-    public RenderDisplayList NewMemberText = new();
-    public RenderDisplayList LeftText = new();
-    public RenderDisplayList MemberLeftText = new();
-    public RenderDisplayList OwnMissionText = new();
-    public RenderDisplayList OnMissionText = new();
-    public RenderDisplayList InviteSelfText = new();
-    public RenderDisplayList InviteFullText = new();
-    public RenderDisplayList InviteMemberText = new();
-    public RenderDisplayList JoinSelfText = new();
-    public RenderDisplayList NotInvitedText = new();
-    public RenderDisplayList JoinMemberText = new();
-    public RenderDisplayList JoinFullText = new();
-    public RenderDisplayList NotInGroupText = new();
-    public RenderDisplayList MemberDiedText = new();
-    public RenderDisplayList TitleText = new();
+    public readonly SortedSet<ChatId> GroupPlayers = new(Chat.ChatIdLess.s_order);
+    internal readonly List<Chat.TradeRequest> _requests = [];
+    public readonly RenderDisplayList LeaveText = new();
+    public readonly RenderDisplayList InvitedText = new();
+    public readonly RenderDisplayList TradeRequestText = new();
+    public readonly RenderDisplayList AcceptText = new();
+    public readonly RenderDisplayList DeclineText = new();
+    public readonly RenderDisplayList AcceptTradeText = new();
+    public readonly RenderDisplayList DeclineTradeText = new();
+    public readonly RenderDisplayList NoRequestText = new();
+    public readonly RenderDisplayList InviteSentText = new();
+    public readonly RenderDisplayList JoinedText = new();
+    public readonly RenderDisplayList NewMemberText = new();
+    public readonly RenderDisplayList LeftText = new();
+    public readonly RenderDisplayList MemberLeftText = new();
+    public readonly RenderDisplayList OwnMissionText = new();
+    public readonly RenderDisplayList OnMissionText = new();
+    public readonly RenderDisplayList InviteSelfText = new();
+    public readonly RenderDisplayList InviteFullText = new();
+    public readonly RenderDisplayList InviteMemberText = new();
+    public readonly RenderDisplayList JoinSelfText = new();
+    public readonly RenderDisplayList NotInvitedText = new();
+    public readonly RenderDisplayList JoinMemberText = new();
+    public readonly RenderDisplayList JoinFullText = new();
+    public readonly RenderDisplayList NotInGroupText = new();
+    public readonly RenderDisplayList MemberDiedText = new();
+    public readonly RenderDisplayList TitleText = new();
 
-    public NeuroNetGroupControl()
-    {
-        _members = null;
-        MembersChangesShown = 0;
-        RequestClient = ChatId.Console;
-        RequestShip = ObjectId.None;
-    }
+    public NeuroNetGroupControl() => RequestClient = ChatId.Console;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (Chat.s_groupControl == this)
         {
@@ -81,7 +75,7 @@ public class NeuroNetGroupControl : WindowControl
         TradeRequestText.Delete();
         InvitedText.Delete();
         LeaveText.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     internal void SetMembers(Chat.GroupMembers? value)
@@ -181,7 +175,7 @@ public class NeuroNetGroupControl : WindowControl
                 Chat.TradeRequest request = _requests[0];
                 if (request.Requester != ChatId.Console && request.Ship != ObjectId.None)
                 {
-                    ClientMain.Server.StopTradeRequest(request.Requester.Client);
+                    ClientMain.Server.StopTradeRequest(Player.ClientId, request.Requester.Client);
                 }
                 _requests.RemoveAt(0);
                 dropped = true;
@@ -241,7 +235,7 @@ public class NeuroNetGroupControl : WindowControl
                 {
                     if (RequestShip != ObjectId.None)
                     {
-                        ClientMain.Server.StopTradeRequest(RequestClient.Client);
+                        ClientMain.Server.StopTradeRequest(Player.ClientId, RequestClient.Client);
                     }
                     _requests.RemoveAt(0);
                     ShowFirstRequest();
@@ -315,8 +309,7 @@ public class NeuroNetGroupControl : WindowControl
             Controls.RequestDisplay.Append(new StyleNode(TextStyle.PlayerName));
             if (_members != null)
             {
-                RenderDisplayList? name = _members.FindName(RequestClient);
-                if (name != null)
+                if (_members.FindName(RequestClient) is { } name)
                 {
                     Controls.RequestDisplay.Append(name);
                 }
@@ -342,8 +335,7 @@ public class NeuroNetGroupControl : WindowControl
 
         Chat.TradeRequest newRequest = new();
         newRequest.Ship = ship;
-        ClientGameObject? requestingShip = ObjectDatabase.FindById(ship, ObjectKind.Ship);
-        if (requestingShip != null)
+        if (ObjectDatabase.FindById(ship, ObjectKind.Ship) is { } requestingShip)
         {
             newRequest.Requester = new ChatId(requestingShip.OwnerPlayer());
         }
@@ -352,8 +344,7 @@ public class NeuroNetGroupControl : WindowControl
         ShowFirstRequest();
 
         RenderDisplayList line = Chat.NewLogLine();
-        RenderDisplayList? name = Chat.RequiredMembers.FindName(newRequest.Requester);
-        if (name != null)
+        if (Chat.RequiredMembers.FindName(newRequest.Requester) is { } name)
         {
             line.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Notice)));
             line.Nodes.Add(new RdlEntry(new RdlReferenceNode(TradeRequestText)));
@@ -369,10 +360,7 @@ public class NeuroNetGroupControl : WindowControl
         }
     }
 
-    public bool DropInvites()
-    {
-        return _requests.RemoveAll(request => request.Ship == ObjectId.None && request.Requester != ChatId.Console) != 0;
-    }
+    public bool DropInvites() => _requests.RemoveAll(request => request.Ship == ObjectId.None && request.Requester != ChatId.Console) != 0;
 
     public void DropInvite(ClientId player)
     {
@@ -396,11 +384,11 @@ public class NeuroNetGroupControl : WindowControl
         ShowFirstRequest();
     }
 
-    public void Receive(global::System.ReadOnlySpan<byte> messageBytes, uint length)
+    public void Receive(ReadOnlySpan<byte> messageBytes, uint length)
     {
         if (length != GroupMessage.Size)
         {
-            GameLog.Notice("Received mis-sized invite message.");
+            Log.Notice("Received mis-sized invite message.");
             return;
         }
 
@@ -410,8 +398,7 @@ public class NeuroNetGroupControl : WindowControl
 
         bool AppendTextWithName(RenderDisplayList text)
         {
-            RenderDisplayList? name = Chat.RequiredMembers.FindName(player);
-            if (name == null)
+            if (Chat.RequiredMembers.FindName(player) is not { } name)
             {
                 return false;
             }
@@ -426,7 +413,7 @@ public class NeuroNetGroupControl : WindowControl
             case GroupMessageType.Invite:
             case GroupMessageType.Leave:
             case GroupMessageType.Join:
-                GameLog.Notice("Received a group command on a client. This is illegal.");
+                Log.Notice("Received a group command on a client. This is illegal.");
                 shown = false;
                 break;
 
@@ -455,8 +442,7 @@ public class NeuroNetGroupControl : WindowControl
                 invitation.Time = Chat.ChatTime();
                 _requests.Add(invitation.Clone());
                 ShowFirstRequest();
-                RenderDisplayList? name = Chat.RequiredMembers.FindName(player);
-                if (name == null)
+                if (Chat.RequiredMembers.FindName(player) is not { } name)
                 {
                     shown = false;
                     break;
@@ -489,8 +475,7 @@ public class NeuroNetGroupControl : WindowControl
                 ShowFirstRequest();
                 if (HudManeuvers.Instance != null)
                 {
-                    Ship? ship = Ship.Cast(Space.GetPlayer());
-                    if (ship != null)
+                    if (Ship.Cast(Space.GetPlayer()) is { } ship)
                     {
                         BehaviorManager? behavior = ship.GetBehaviorInterface();
                         if (behavior != null && behavior.CurrentBehavior == BehaviorType.Formation)
@@ -616,7 +601,7 @@ public class NeuroNetGroupControl : WindowControl
                 _requestDisplay.SetOutlineColor(InterfaceColors.LightBlueAlpha);
                 _requestDisplay.SetVerticalAlign(RichTextAlignment.Center);
                 _requestDisplay.Tip.TextId = Chat.IdsTipRequest;
-                _requestDisplay.SetHasTip(true);
+                _requestDisplay.HasTip = true;
             }
             AcceptButton = window.CreateRichTextButton("BtnAccept", "ui_select_item", Chat.s_acceptPosition, Chat.s_groupButtonSize, false,
                 Chat.IdsTipAccept, StringId.None, UserCommand.None);

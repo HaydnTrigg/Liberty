@@ -1,3 +1,5 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Client.Common;
 
 public class RayPick
@@ -8,12 +10,6 @@ public class RayPick
 
     public int Hits;
     public float NearestNegativeCosine;
-
-    public RayPick()
-    {
-        Hits = 0;
-        NearestNegativeCosine = 0.0f;
-    }
 
     public void SetRay(in Vector start, in Vector target)
     {
@@ -52,25 +48,28 @@ public class RayPick
         return result;
     }
 
-    public bool Pick(int instance, float maxDistance)
+    public bool Pick(EngineInstance? instance, float maxDistance)
     {
         bool hit = false;
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        EngineInstance? live = EngineInstance.Live(instance);
+        if (live != null)
         {
-            if (Pick(child, maxDistance))
+            foreach (EngineInstance child in live.Children)
             {
-                hit = true;
+                if (Pick(child, maxDistance))
+                {
+                    hit = true;
+                }
             }
         }
 
-        float radius;
-        Vector center;
-        EngineHost.Engine.GetInstanceBoundingSphere(instance, out radius, out center, recurse: false);
+        float radius = -1.0f;
+        Vector center = default;
+        live?.GetBoundingSphere(out radius, out center, recurse: false);
 
         Vector onRay = default;
         Vector onSphere = default;
-        float cosine = Closest(Origin, Direction, center, radius, ref onRay, ref onSphere, EngineHost.Engine.GetTransform(instance));
+        float cosine = Closest(Origin, Direction, center, radius, ref onRay, ref onSphere, live?.Transform ?? Transform.Identity);
         if (cosine > 0.5f)
         {
             Vector gap = onRay - onSphere;

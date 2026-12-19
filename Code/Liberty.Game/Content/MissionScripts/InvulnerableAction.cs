@@ -17,9 +17,6 @@ public class InvulnerableAction : TriggerAction
 
     public InvulnerableAction(MissionBase mission) : base(mission)
     {
-        Invulnerable = false;
-        AllowPlayerDamage = false;
-        MaxHitPointLoss = 0.0f;
     }
 
     public override void Read(IniFileReader ini)

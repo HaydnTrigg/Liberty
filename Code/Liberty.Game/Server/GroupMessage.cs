@@ -1,3 +1,6 @@
+using System;
+using System.Buffers.Binary;
+
 namespace Liberty.Game.Server;
 
 public struct GroupMessage
@@ -10,17 +13,17 @@ public struct GroupMessage
     public readonly byte[] ToBytes()
     {
         byte[] bytes = new byte[Size];
-        global::System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes, (int)Type);
-        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(global::System.MemoryExtensions.AsSpan(bytes, 4), Client.Value);
+        BinaryPrimitives.WriteInt32LittleEndian(bytes, (int)Type);
+        BinaryPrimitives.WriteUInt32LittleEndian(MemoryExtensions.AsSpan(bytes, 4), Client.Value);
         return bytes;
     }
 
-    public static GroupMessage FromBytes(global::System.ReadOnlySpan<byte> bytes)
+    public static GroupMessage FromBytes(ReadOnlySpan<byte> bytes)
     {
         return new GroupMessage
         {
-            Type = (GroupMessageType)global::System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes),
-            Client = new ClientId(global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..])),
+            Type = (GroupMessageType)BinaryPrimitives.ReadInt32LittleEndian(bytes),
+            Client = new ClientId(BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..])),
         };
     }
 }

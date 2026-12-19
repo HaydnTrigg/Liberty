@@ -2,6 +2,8 @@ using System;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Engine.Scene;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Flight;
 
@@ -11,15 +13,7 @@ public class ClientGuided : ClientMunition
     {
     }
 
-    public override ObjectType GetObjectType()
-    {
-        return ObjectType.Guided;
-    }
-
-    public int EngineIndex()
-    {
-        return RequiredCommonObject.GetArchetype().EngineIndex;
-    }
+    public override ObjectType GetObjectType() => ObjectType.Guided;
 
     public override void MakeCommonObject(Archetype.Root archetype)
     {
@@ -57,17 +51,11 @@ public class ClientGuided : ClientMunition
 
     public override void Explode(Vector? position)
     {
-        if (ConstantEffect.Effect != null)
-        {
-            ConstantEffect.Effect.Attach(null, -1, GetTransform());
-        }
+        ConstantEffect.Effect?.Attach(null, null, GetTransform());
         base.Explode(position);
     }
 
-    public override void UpdateZone(float deltaTime)
-    {
-        FindZoneOnce();
-    }
+    public override void UpdateZone(float deltaTime) => FindZoneOnce();
 
     public override Transform GetConstantEffectTransform()
     {
@@ -75,9 +63,9 @@ public class ClientGuided : ClientMunition
         bool found = false;
         if (RequiredClientArchetype.HardpointTrailParent.Value.Length != 0)
         {
-            int index = -1;
-            global::Liberty.Engine.Scene.HardpointInfo placement = default;
-            if (Hierarchy.FindHardpointInParentSpace(GetIndex(), RequiredClientArchetype.HardpointTrailParent, ref index, ref placement))
+            EngineInstance? index = null;
+            HardpointInfo placement = default;
+            if (Hierarchy.FindHardpointInParentSpace(GetInstance(), RequiredClientArchetype.HardpointTrailParent, ref index, ref placement))
             {
                 transform.Translation = placement.Point;
                 transform.Orientation = placement.Orientation;
@@ -85,18 +73,18 @@ public class ClientGuided : ClientMunition
             }
             else
             {
-                GameLog.Error($"{RequiredCommonObject.GetArchetype().Nickname.GetString()}: Missing HP_trail_parent({(string)RequiredClientArchetype.HardpointTrailParent}).");
+                Log.Error($"{RequiredCommonObject.GetArchetype().Nickname.GetString()}: Missing HP_trail_parent({(string)RequiredClientArchetype.HardpointTrailParent}).");
             }
         }
         if (!found)
         {
-            global::System.Span<float> box = stackalloc float[6];
-            if (RenderHost.Renderer.GetBoundingBox(EngineIndex(), 1.0f, box))
+            Span<float> box = stackalloc float[6];
+            if (RenderHost.Renderer.GetBoundingBox(RequiredCommonObject.GetArchetype().EngineArchetype, 1.0f, box))
             {
                 Vector center;
-                if (RenderHost.Renderer.GetCentroid(EngineIndex(), 1.0f, out center))
+                if (RenderHost.Renderer.GetCentroid(RequiredCommonObject.GetArchetype().EngineArchetype, 1.0f, out center))
                 {
-                    transform.Translation = new Vector(center.X, center.Y, box[global::Liberty.Rendering.Meshes.RenderManager.BoxMaxZ]);
+                    transform.Translation = new Vector(center.X, center.Y, box[RenderManager.BoxMaxZ]);
                 }
             }
         }
@@ -111,7 +99,7 @@ public class ClientGuided : ClientMunition
             return;
         }
 
-        if (guided.GetTarget() != target || guided.GetSubTarget() != subObject)
+        if (guided.GetTarget() != target || guided.SubTarget != subObject)
         {
             bool isOwnRequest = client == ClientId.Local || client == Space.GetClientId();
             if (!GameMode.IsSinglePlayer() || isOwnRequest)

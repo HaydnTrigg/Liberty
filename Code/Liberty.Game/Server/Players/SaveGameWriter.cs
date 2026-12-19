@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Liberty.Game.Server.Players;
 
-public class SaveGameWriter : ISave, global::System.IDisposable
+public class SaveGameWriter : ISave, IDisposable
 {
     private readonly StreamWriter _stream;
     private bool _closed;
@@ -66,7 +66,7 @@ public class SaveGameWriter : ISave, global::System.IDisposable
         return _flushFailed;
     }
 
-    public void WriteData(global::System.ReadOnlySpan<byte> data, int size)
+    public void WriteData(ReadOnlySpan<byte> data, int size)
     {
         _stream.Write(Encoding.Latin1.GetString(data[..size]).Replace("\n", "\r\n"));
     }

@@ -8,7 +8,7 @@ public sealed class ScriptLink
     [MemberNotNullWhen(true, nameof(Aim))]
     internal bool IsAim => Aim != null;
 
-    internal int Instance { get; set; } = -1;
+    internal ScriptInstance? Instance { get; set; }
 
     internal IKScriptLink? Aim { get; init; }
 
@@ -20,8 +20,8 @@ public sealed class ScriptLink
         }
         else
         {
-            animation.ReleaseScriptInstance(Instance);
-            Instance = -1;
+            Instance?.Dispose();
+            Instance = null;
         }
     }
 }

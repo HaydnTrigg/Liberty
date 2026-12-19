@@ -1,14 +1,12 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
 public class FlashLight : Effect
 {
-    public override bool IsActive()
-    {
-        return ShownThisFrame;
-    }
+    public override bool IsActive() => ShownThisFrame;
 
     public ArchetypeClient.Light Equipment { get => field ?? throw new InvalidOperationException("The flash light has no equipment."); private set; }
     public float OnFraction;
@@ -16,16 +14,12 @@ public class FlashLight : Effect
     public float Phase;
     public float Intensity;
     public bool Headlight;
-    public QuadImage Image = new();
+    public readonly QuadImage Image = new();
     public HeadLight? Light;
 
-    public FlashLight(bool headlight) : base(EffectType.Flashlight)
-    {
-        this.Headlight = headlight;
-        Light = null;
-    }
+    public FlashLight(bool headlight) : base(EffectType.Flashlight) => this.Headlight = headlight;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (Light != null)
         {
@@ -33,7 +27,7 @@ public class FlashLight : Effect
             Light.Release();
             Light = null;
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public bool Init(ArchetypeClient.Light equipment)
@@ -54,18 +48,16 @@ public class FlashLight : Effect
         Intensity = 1.0f;
 
         Image.CopyFrom(new QuadImage());
-        Shape? shape = ShapeMap.Effects.FindShape("shine");
-        if (shape != null)
+        if (ShapeMap.Effects.FindShape("shine") is { } shape)
         {
-            RenderHost.Textures.GetFrame(shape.Texture, 0, out global::Liberty.Graphics.Textures.TextureFrame frame);
-            Image.CopyFrom(QuadImage.FromFrame(frame));
+            Image.CopyFrom(QuadImage.FromFrame(shape.Texture.Frame(0)));
         }
 
         if (light.Intensity > 0.0f)
         {
             if (Rate != 0.0f)
             {
-                GameLog.Warning("FlashLight: real light sources no longer blink");
+                Log.Warning("FlashLight: real light sources no longer blink");
             }
 
             if (Headlight)
@@ -81,21 +73,21 @@ public class FlashLight : Effect
         return true;
     }
 
-    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override bool UpdateVisibility(float seconds, IRenderCamera camera)
     {
         bool shown = ShownThisFrame;
         ShownThisFrame = false;
         return shown;
     }
 
-    public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override bool Update(float seconds, IRenderCamera camera)
     {
         if (Rate != 0.0f)
         {
             Phase += seconds * Rate;
             if (Phase >= 1.0f)
             {
-                Phase = Phase - global::System.MathF.Floor(Phase);
+                Phase = Phase - MathF.Floor(Phase);
             }
 
             float brightness = Phase;
@@ -116,7 +108,7 @@ public class FlashLight : Effect
         return true;
     }
 
-    public void DrawFlare(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public void DrawFlare(IRenderCamera camera)
     {
         Transform world = Transform.Identity;
         GetWorldTransform(ref world);
@@ -127,7 +119,7 @@ public class FlashLight : Effect
         if (equipment.FlareConeMin > equipment.FlareConeMax)
         {
             Vector direction = world.Translation - camera.Position;
-            float inverseLength = (float)(1.0f / global::System.Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z));
+            float inverseLength = (float)(1.0f / Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z));
             direction.X *= inverseLength;
             direction.Y *= inverseLength;
             direction.Z *= inverseLength;
@@ -149,7 +141,7 @@ public class FlashLight : Effect
             equipment.BulbSize, equipment.GlowSize);
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override void Draw(IRenderCamera camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.FlashLights))
         {

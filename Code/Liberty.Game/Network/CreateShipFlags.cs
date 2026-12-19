@@ -1,6 +1,8 @@
+using System;
+
 namespace Liberty.Game.Network;
 
-[global::System.Flags]
+[Flags]
 internal enum CreateShipFlags : byte
 {
     UsingTradelane = 0x01,

@@ -1,9 +1,13 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Platform;
 
-public sealed class DialogTemplate
+public sealed unsafe class DialogTemplate
 {
     public const uint ModalStyle = 0x40 | 0x80 | 0x80000000 | 0x10000000 | 0x00C00000;
 
@@ -14,6 +18,10 @@ public sealed class DialogTemplate
     private const uint Group = 0x00020000;
 
     private const uint DefaultPushButtonStyle = 0x1;
+
+    private const uint AutoCheckBoxStyle = 0x3;
+
+    private const uint LeftTextStyle = 0x100;
 
     private const ushort ButtonClass = 0x80;
 
@@ -34,6 +42,8 @@ public sealed class DialogTemplate
     private readonly string _font;
     private readonly List<(uint Style, short X, short Y, short Width, short Height, ushort Id, ushort Class, string Text)> _controls = [];
 
+    private static Func<nint, WindowMessage, nuint, bool>? s_procedure;
+
     public DialogTemplate(uint style, short x, short y, short width, short height, string caption, ushort fontSize, string font)
     {
         _style = style;
@@ -52,8 +62,8 @@ public sealed class DialogTemplate
     public DialogTemplate PushButton(string text, ushort id, short x, short y, short width, short height) =>
         Add(Child | TabStop, x, y, width, height, id, ButtonClass, text);
 
-    public DialogTemplate Button(string text, ushort id, uint buttonStyle, short x, short y, short width, short height) =>
-        Add(Child | buttonStyle, x, y, width, height, id, ButtonClass, text);
+    public DialogTemplate LeftCheckBox(string text, ushort id, short x, short y, short width, short height) =>
+        Add(Child | TabStop | AutoCheckBoxStyle | LeftTextStyle, x, y, width, height, id, ButtonClass, text);
 
     public DialogTemplate LeftText(string text, ushort id, short x, short y, short width, short height) =>
         Add(Child | Group, x, y, width, height, id, StaticClass, text);
@@ -64,7 +74,23 @@ public sealed class DialogTemplate
         return this;
     }
 
-    public byte[] ToArray()
+    public DialogResult Run(nint owner, Func<nint, WindowMessage, nuint, bool> procedure)
+    {
+        s_procedure = procedure;
+        nint result;
+        fixed (byte* bytes = ToArray())
+        {
+            result = User32.DialogBoxIndirectParamW(Kernel32.GetModuleHandleW(null), bytes, owner, &Procedure, 0);
+        }
+        s_procedure = null;
+        return (DialogResult)result;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static nint Procedure(nint dialog, WindowMessage message, nuint wParam, nint lParam) =>
+        s_procedure != null && s_procedure(dialog, message, wParam) ? 1 : 0;
+
+    private byte[] ToArray()
     {
         MemoryStream stream = new();
         BinaryWriter writer = new(stream);

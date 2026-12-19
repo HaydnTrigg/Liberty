@@ -1,18 +1,14 @@
 using System;
+using Liberty.Engine.Mathematics;
 
 namespace Liberty.Physics.Utility;
 
 internal struct FloatPoint
 {
-	public readonly uint GetClientData()
-	{
-		return BitConverter.SingleToUInt32Bits(HesseValue);
-	}
+	public readonly uint GetClientData() => BitConverter.SingleToUInt32Bits(HesseValue);
 
-	public readonly float DotProduct4(in FloatPoint other)
-	{
-		return Coordinates[0] * other.Coordinates[0] + Coordinates[1] * other.Coordinates[1] + Coordinates[2] * other.Coordinates[2] + HesseValue * other.HesseValue;
-	}
+	public readonly float DotProduct4(in FloatPoint other) =>
+		Coordinates[0] * other.Coordinates[0] + Coordinates[1] * other.Coordinates[1] + Coordinates[2] * other.Coordinates[2] + HesseValue * other.HesseValue;
 
 	public void SetLineWiseMultiply4(in FloatPoint first, in FloatPoint second)
 	{
@@ -29,7 +25,20 @@ internal struct FloatPoint
 	public FixedArray3<float> Coordinates;
 	public float HesseValue;
 
-	public FloatPoint(float x, float y, float z) { Coordinates[0] = (float)x; Coordinates[1] = (float)y; Coordinates[2] = (float)z; }
+	public FloatPoint(float x, float y, float z) { Coordinates[0] = x; Coordinates[1] = y; Coordinates[2] = z; }
+
+	public static implicit operator FloatPoint(in Vector vector) => new(vector.X, vector.Y, vector.Z);
+
+	public static implicit operator Vector(in FloatPoint point) => new(point.Coordinates[0], point.Coordinates[1], point.Coordinates[2]);
+
+	public static FloatPoint operator +(in FloatPoint first, in FloatPoint second) =>
+		new(first.Coordinates[0] + second.Coordinates[0], first.Coordinates[1] + second.Coordinates[1], first.Coordinates[2] + second.Coordinates[2]);
+
+	public static FloatPoint operator -(in FloatPoint first, in FloatPoint second) =>
+		new(first.Coordinates[0] - second.Coordinates[0], first.Coordinates[1] - second.Coordinates[1], first.Coordinates[2] - second.Coordinates[2]);
+
+	public static FloatPoint operator *(in FloatPoint vector, float factor) =>
+		new(vector.Coordinates[0] * factor, vector.Coordinates[1] * factor, vector.Coordinates[2] * factor);
 
 	public void SetToZero()
 	{
@@ -78,10 +87,8 @@ internal struct FloatPoint
 		Coordinates[0] = (float)x; Coordinates[1] = (float)y; Coordinates[2] = (float)z;
 	}
 
-	public readonly float DotProduct(in FloatPoint other)
-	{
-		return Coordinates[0] * other.Coordinates[0] + Coordinates[1] * other.Coordinates[1] + Coordinates[2] * other.Coordinates[2];
-	}
+	public readonly float DotProduct(in FloatPoint other) =>
+		Coordinates[0] * other.Coordinates[0] + Coordinates[1] * other.Coordinates[1] + Coordinates[2] * other.Coordinates[2];
 
 	public void AddMultiple(in FloatPoint vector, in FloatPoint addend, float factor)
 	{
@@ -140,10 +147,7 @@ internal struct FloatPoint
 		Coordinates[2] = z;
 	}
 
-	public readonly float SquaredLength()
-	{
-		return Coordinates[0] * Coordinates[0] + Coordinates[1] * Coordinates[1] + Coordinates[2] * Coordinates[2];
-	}
+	public readonly float SquaredLength() => Coordinates[0] * Coordinates[0] + Coordinates[1] * Coordinates[1] + Coordinates[2] * Coordinates[2];
 
 	public readonly float SquaredDistanceTo(in FloatPoint other)
 	{
@@ -154,10 +158,7 @@ internal struct FloatPoint
 		return deltaX + deltaY + deltaZ;
 	}
 
-	public readonly float GetDistance(in FloatPoint point)
-	{
-		return this.DotProduct(in point) + HesseValue;
-	}
+	public readonly float GetDistance(in FloatPoint point) => this.DotProduct(in point) + HesseValue;
 
 	public void CalculateCrossProduct(in FloatPoint first, in FloatPoint second)
 	{
@@ -218,20 +219,11 @@ internal struct FloatPoint
 		Coordinates[2] = coordinates[2];
 	}
 
-	public void Subtract(in FloatPoint other)
-	{
-		this.Subtract(in this, in other);
-	}
+	public void Subtract(in FloatPoint other) => this.Subtract(in this, in other);
 
-	public void Add(in FloatPoint other)
-	{
-		this.Add(in this, in other);
-	}
+	public void Add(in FloatPoint other) => this.Add(in this, in other);
 
-	public void AddMultiple(in FloatPoint addend, float factor)
-	{
-		this.AddMultiple(in this, in addend, factor);
-	}
+	public void AddMultiple(in FloatPoint addend, float factor) => this.AddMultiple(in this, in addend, factor);
 
 	public void SetInterpolate(in FloatPoint start, in FloatPoint end, float fraction)
 	{
@@ -246,10 +238,7 @@ internal struct FloatPoint
 		Coordinates[0] = (float)x; Coordinates[1] = (float)y; Coordinates[2] = (float)(z + toZ);
 	}
 
-	public readonly float Length()
-	{
-		return MathF.Sqrt(this.SquaredLength());
-	}
+	public readonly float Length() => MathF.Sqrt(this.SquaredLength());
 
 	public float GetLengthAndNormalize()
 	{
@@ -303,24 +292,6 @@ internal struct FloatPoint
 	{
 		float squaredLength = this.SquaredLength();
 		return MathF.Sqrt(squaredLength);
-	}
-
-	public void ComponentwiseMin(in FloatPoint other)
-	{
-		int axis;
-		for (axis = 2; axis >= 0; axis--)
-		{
-			if (other.Coordinates[axis] < Coordinates[axis]) Coordinates[axis] = other.Coordinates[axis];
-		}
-	}
-
-	public void ComponentwiseMax(in FloatPoint other)
-	{
-		int axis;
-		for (axis = 2; axis >= 0; axis--)
-		{
-			if (other.Coordinates[axis] > Coordinates[axis]) Coordinates[axis] = other.Coordinates[axis];
-		}
 	}
 
 	public void CalculateHesse(in FloatPoint firstPoint, in FloatPoint secondPoint, in FloatPoint thirdPoint)

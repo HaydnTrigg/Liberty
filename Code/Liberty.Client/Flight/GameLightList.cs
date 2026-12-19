@@ -7,12 +7,6 @@ public class GameLightList
     public GameLight? Head;
     public GameLight? Tail;
 
-    public GameLightList()
-    {
-        Head = null;
-        Tail = null;
-    }
-
     public void Add(GameLight light)
     {
         light.Previous = Tail;
@@ -45,10 +39,7 @@ public class GameLightList
         else if (light.Next == null)
         {
             Tail = light.Previous;
-            if (Tail != null)
-            {
-                Tail.Next = null;
-            }
+            Tail?.Next = null;
         }
         else
         {

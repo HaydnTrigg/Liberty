@@ -4,7 +4,6 @@ public class BaseExitCondition : TriggerCondition
 {
     public BaseExitCondition(MissionBase mission) : base(mission)
     {
-        Base = BaseId.None;
     }
 
     public BaseId Base;

@@ -64,7 +64,7 @@ public class Countermeasures
         for (int dropperIndex = 0; dropperIndex < DropperCount; dropperIndex++)
         {
             EquipStatus status = new EquipStatus();
-            if (Pilot.RequiredShip.GetEquipmentStatus(status, DropperIds[dropperIndex]) == ObjectResult.Ok && status.Active != enable)
+            if (Pilot.RequiredShip.GetEquipmentStatus(ref status, DropperIds[dropperIndex]) == ObjectResult.Ok && status.Active != enable)
             {
                 Pilot.RequiredShip.ToggleItem(DropperIds[dropperIndex], enable, ClientId.Local);
             }

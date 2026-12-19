@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Common.Ai;
 
@@ -5,9 +6,9 @@ namespace Liberty.Game.Server.Space;
 
 public class Observer
 {
-    public global::System.Collections.Generic.List<RemoteObject> Remotes = new();
+    public List<RemoteObject> Remotes = new();
 
-    public global::System.Collections.Generic.SortedSet<ObjectId> Damaged = new();
+    public SortedSet<ObjectId> Damaged = new();
 
     public bool Leaving;
 
@@ -19,10 +20,7 @@ public class Observer
 
     public Observer(ClientId client)
     {
-        Leaving = false;
-        Time = 0.0;
         this.Client = client;
-        Position = new Vector(0.0f, 0.0f, 0.0f);
     }
 
     public void Update(double delta)
@@ -55,7 +53,7 @@ public class Observer
             }
         }
 
-        global::System.Func<bool> saturated = () => ServerModule.Current.Client.GetLinkSaturation(Client) >= LinkSaturated;
+        Func<bool> saturated = () => ServerModule.Current.Client.GetLinkSaturation(Client) >= LinkSaturated;
         if (saturated())
         {
             return;
@@ -97,12 +95,10 @@ public class Observer
                 SpaceObject? target = commonShip.GetTarget();
                 if (target != null)
                 {
-                    SendTarget(Client, commonShip.GetId(), target, commonShip.GetSubTarget());
+                    SendTarget(Client, commonShip.GetId(), target, commonShip.SubTarget);
                 }
 
-                EquipTraverser traverser = new EquipTraverser(EquipType.Gun);
-                for (GunEquip? gun = GunEquip.Cast(commonShip.EquipManager.Traverse(traverser)); gun != null;
-                    gun = GunEquip.Cast(commonShip.EquipManager.Traverse(traverser)))
+                foreach (GunEquip gun in commonShip.EquipManager.Equipment(EquipType.Gun))
                 {
                     SimpleObject? gunTarget = null;
                     ushort gunSubTarget = SubObjectIds.None;
@@ -134,7 +130,7 @@ public class Observer
                 SpaceObject? target = guided.GetTarget();
                 if (target != null)
                 {
-                    SendTarget(Client, guided.GetId(), target, guided.GetSubTarget());
+                    SendTarget(Client, guided.GetId(), target, guided.SubTarget);
                 }
             }
 
@@ -156,7 +152,7 @@ public class Observer
             {
                 DestroyObjectPacket packet = new DestroyObjectPacket();
                 packet.Id = @object.GetId();
-                packet.Type = DestroyType.Vanish;
+                packet.Destruction = DestroyType.Vanish;
                 ServerModule.Current.Client.SendDestroyObject(Client, packet);
                 remote.Created = false;
                 continue;
@@ -236,7 +232,7 @@ public class Observer
             }
 
             DamageList damage = new DamageList();
-            damage.SetCause(DamageCause.State);
+            damage.Cause = DamageCause.State;
             @object.LimitDamage(damage, 2.0f);
             if (damage.DamageEntries.Count != 0)
             {
@@ -276,7 +272,7 @@ public class Observer
 
         if (@object.IsDead())
         {
-            GameLog.Warning($"Ship({@object.GetId()}) 'dead' before creation packet sent.");
+            Log.Warning($"Ship({@object.GetId()}) 'dead' before creation packet sent.");
             return;
         }
 
@@ -320,7 +316,7 @@ public class Observer
     {
         DestroyObjectPacket packet = new DestroyObjectPacket();
         packet.Id = @object.GetId();
-        packet.Type = type;
+        packet.Destruction = type;
 
         for (int index = 0; index < Remotes.Count; index++)
         {
@@ -367,7 +363,7 @@ public class Observer
         }
     }
 
-    public void SendComm(ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, global::System.ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence)
+    public void SendComm(ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence)
     {
         if (Knows(sender) && Knows(receiver))
         {
@@ -385,7 +381,7 @@ public class Observer
 
         if (@object.IsDead())
         {
-            GameLog.Warning($"CounterMeasure({@object.GetId()}) 'dead' before creation packet sent.");
+            Log.Warning($"CounterMeasure({@object.GetId()}) 'dead' before creation packet sent.");
             return;
         }
 
@@ -408,7 +404,7 @@ public class Observer
         {
             if (@object.IsDead())
             {
-                GameLog.Error($"Loot({@object.GetId()}) 'dead' before creation packet sent.");
+                Log.Error($"Loot({@object.GetId()}) 'dead' before creation packet sent.");
                 return;
             }
 
@@ -445,7 +441,7 @@ public class Observer
 
         if (@object.IsDead())
         {
-            GameLog.Warning($"Mine({@object.GetId()}) 'dead' before creation packet sent.");
+            Log.Warning($"Mine({@object.GetId()}) 'dead' before creation packet sent.");
             return;
         }
 

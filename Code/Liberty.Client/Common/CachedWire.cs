@@ -1,84 +1,88 @@
+using System;
+using System.Runtime.InteropServices;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Meshes;
+using Liberty.Engine.Scene;
+using Liberty.Graphics;
+using Liberty.Platform;
+using Liberty.Rendering;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Meshes;
+
 namespace Liberty.Client.Common;
 
 public class CachedWire
 {
-    protected virtual void Destruct()
-    {
-        Clear();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Clear();
 
     private CachedWire.Part[] _parts = [];
     private int _partCount;
     private int _indexCount;
     private int _vertexCount;
     private ushort[]? _indices;
+    private WireVertex[] _drawnVertices = [];
 
     public class Part
     {
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
         }
 
-        public void Delete() => Destruct();
-
-        public void Load(int instance, uint partColor)
+        public void Load(EngineInstance instance, uint partColor)
         {
-            global::Liberty.Engine.Scene.SceneEngine engine = EngineHost.Engine;
             Color = partColor;
             Instance = instance;
             AllEdges = false;
 
-            Transform transform = engine.GetTransform(instance);
+            Transform transform = instance.Transform;
 
-            global::Liberty.Rendering.Meshes.VMeshWireframe? wire;
+            VMeshWireframe? wire;
             if ((wire = RenderHost.Wires.QueryInstance(Instance)) != null)
             {
                 Build(wire, transform);
             }
             else
             {
-                global::Liberty.Rendering.Meshes.IMesh? mesh;
-                if ((mesh = RenderHost.Renderer.QueryInstance(Instance, typeof(global::Liberty.Rendering.Meshes.IMesh)) as global::Liberty.Rendering.Meshes.IMesh) != null)
+                IMesh? mesh;
+                if ((mesh = RenderHost.Renderer.InstanceMesh(Instance)) != null)
                 {
                     Build(mesh, transform);
                 }
             }
         }
 
-        public void Build(global::Liberty.Rendering.Meshes.IMesh mesh, in Transform transform)
+        public void Build(IMesh mesh, in Transform transform)
         {
             IndexCount = BuildEdges(mesh, transform);
             BuildEdges(mesh, transform);
         }
 
-        public void CopyIndices(global::System.Span<ushort> destination, int vertexOffset)
+        public void CopyIndices(Span<ushort> destination, int vertexOffset)
         {
-            global::System.ReadOnlySpan<ushort> indices = Indices;
+            ReadOnlySpan<ushort> indices = Indices;
             for (int index = 0; index < IndexCount; index++)
             {
                 destination[index] = (ushort)(indices[index] + vertexOffset);
             }
         }
 
-        public int VertexCount = 0;
+        public int VertexCount;
         internal WireVertex[]? _vertices;
-        public int IndexCount = 0;
+        public int IndexCount;
         public ushort[]? Indices;
-        public int Instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
+        public EngineInstance? Instance;
         public uint Color = 0xFFFFFFFF;
-        public bool Marked = false;
+        public bool Marked;
         public bool Visible = true;
-        public bool AllEdges = false;
+        public bool AllEdges;
 
         internal const float SharpEdgeAngle = 0.1f;
         internal const ushort Unmapped = 0xFFFF;
 
-        public void Build(global::Liberty.Rendering.Meshes.VMeshWireframe wire, in Transform transform)
+        public void Build(VMeshWireframe wire, in Transform transform)
         {
-            global::Liberty.Engine.Meshes.VMeshData? mesh = wire.MeshData;
-            global::Liberty.Engine.Meshes.VWireData? wireData = wire.Data;
+            VMeshData? mesh = wire.MeshData;
+            VWireData? wireData = wire.Data;
             if (mesh == null || wireData == null)
             {
                 return;
@@ -90,16 +94,16 @@ public class CachedWire
                 return;
             }
 
-            uint vertexSize = VertexFormatSize.Of(mesh.VertexFormat);
+            uint vertexSize = (uint)VertexFormatExtensions.Size(mesh.VertexFormat);
             _vertices = new WireVertex[VertexCount];
             IndexCount = wireData.Indices.Length;
             Indices = new ushort[IndexCount];
 
-            global::System.ReadOnlySpan<byte> meshVertexBytes = global::System.MemoryExtensions.AsSpan(mesh.Bytes, mesh.VertexOffset);
+            ReadOnlySpan<byte> meshVertexBytes = MemoryExtensions.AsSpan(mesh.Bytes, mesh.VertexOffset);
 
             uint mapSize = (uint)mesh.VertexCount;
             ushort[] wireVertexOfMeshVertex = new ushort[mapSize];
-            global::System.Array.Fill(wireVertexOfMeshVertex, Unmapped);
+            Array.Fill(wireVertexOfMeshVertex, Unmapped);
 
             ushort nextWireVertex = 0;
             ushort[] wireIndices = wireData.Indices;
@@ -111,7 +115,7 @@ public class CachedWire
                 {
                     mapped = nextWireVertex++;
                     uint offset = (ushort)(index + wireData.StartVertex) * vertexSize;
-                    Vector point = global::System.Runtime.InteropServices.MemoryMarshal.Read<Vector>(meshVertexBytes.Slice((int)offset));
+                    Vector point = MemoryMarshal.Read<Vector>(meshVertexBytes.Slice((int)offset));
                     _vertices[mapped].Position = transform.RotateTranslate(point);
                     _vertices[mapped].Color = Color;
                 }
@@ -120,54 +124,38 @@ public class CachedWire
             }
         }
 
-        public int BuildEdges(global::Liberty.Rendering.Meshes.IMesh mesh, in Transform transform)
+        public int BuildEdges(IMesh mesh, in Transform transform)
         {
             int sharpEdgeIndexCount = 0;
             uint wireVertexCount = 0;
             int nextIndex = 0;
-            global::System.Span<ushort> wireVertexOfMeshVertex = default;
-            global::System.Span<WireVertex> vertices = default;
-            global::System.ReadOnlySpan<Vector> points = default;
+            Span<ushort> wireVertexOfMeshVertex = default;
+            Span<WireVertex> vertices = default;
+            ReadOnlySpan<Vector> points = default;
 
             if (IndexCount != 0 && Indices == null)
             {
                 Indices = new ushort[IndexCount];
-                mesh.LockFaceGroup(0);
-                mesh.LockFaceGroupData(angles: false);
-                uint pointCount;
-                mesh.GetFaceGroupData<Vector>(global::Liberty.Engine.Meshes.MeshElement.Edges, out points, out pointCount);
-                _vertices = new WireVertex[pointCount];
+                points = mesh.FaceGroup(0).Edges.Points.Span;
+                _vertices = new WireVertex[points.Length];
                 vertices = _vertices;
-                mesh.UnlockFaceGroup();
-                wireVertexOfMeshVertex = new ushort[pointCount];
+                wireVertexOfMeshVertex = new ushort[points.Length];
                 wireVertexOfMeshVertex.Fill(Unmapped);
             }
 
-            uint groupCount = 0;
-            groupCount = (uint)mesh.FaceGroupCount;
-            for (uint group = 0; group < groupCount; group++)
+            for (int group = 0; group < mesh.FaceGroupCount; group++)
             {
-                if (mesh.LockFaceGroup((int)group) != global::Liberty.Graphics.GraphicsResult.Ok)
+                MeshEdges edges = mesh.FaceGroup(group).Edges;
+                if (edges == MeshEdges.None)
                 {
-                    continue;
-                }
-
-                if (mesh.LockFaceGroupData(angles: true) == global::Liberty.Graphics.GraphicsResult.NotFound)
-                {
-                    mesh.UnlockFaceGroup();
                     return 0;
                 }
 
-                mesh.LockFaceGroupIndices();
-
-                mesh.GetFaceGroupData<float>(global::Liberty.Engine.Meshes.MeshElement.EdgeAngles, out global::System.ReadOnlySpan<float> angles, out _);
-                mesh.GetFaceGroupIndices(global::Liberty.Engine.Meshes.MeshElement.EdgeAngles, out global::System.ReadOnlySpan<ushort> angleIndices, out _);
-                uint edgeIndexCount;
-                mesh.GetFaceGroupIndices(global::Liberty.Engine.Meshes.MeshElement.Edges, out global::System.ReadOnlySpan<ushort> edgeIndices, out edgeIndexCount);
-
-                for (uint edge = 0; edge < edgeIndexCount / 2; edge++)
+                ReadOnlySpan<float> angles = edges.Angles.Span;
+                ReadOnlySpan<ushort> edgeIndices = edges.PointIndices.Span;
+                for (int edge = 0; edge < edgeIndices.Length / 2; edge++)
                 {
-                    if (!AllEdges && angles[angleIndices[(int)edge]] <= SharpEdgeAngle)
+                    if (!AllEdges && angles[edge] <= SharpEdgeAngle)
                     {
                         break;
                     }
@@ -176,7 +164,7 @@ public class CachedWire
                     {
                         for (int end = 0; end < 2; end++)
                         {
-                            ushort index = edgeIndices[(int)(edge * 2 + end)];
+                            ushort index = edgeIndices[edge * 2 + end];
                             ushort vertex = wireVertexOfMeshVertex[index];
                             if (vertex == Unmapped)
                             {
@@ -192,8 +180,6 @@ public class CachedWire
 
                     sharpEdgeIndexCount += 2;
                 }
-
-                mesh.UnlockFaceGroup();
             }
 
             if (_vertices != null)
@@ -203,14 +189,6 @@ public class CachedWire
 
             return sharpEdgeIndexCount;
         }
-    }
-
-    public CachedWire()
-    {
-        _partCount = 0;
-        _indexCount = 0;
-        _vertexCount = 0;
-        _indices = null;
     }
 
     public void Clear()
@@ -226,7 +204,7 @@ public class CachedWire
         _indices = null;
     }
 
-    public void Mark(int instance, bool children)
+    public void Mark(EngineInstance? instance, bool children)
     {
         for (int partIndex = 0; partIndex < _partCount; partIndex++)
         {
@@ -237,13 +215,12 @@ public class CachedWire
             }
         }
 
-        if (!children)
+        if (!children || instance == null)
         {
             return;
         }
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = EngineHost.Engine.GetInstanceChildNext(instance, child))
+        foreach (EngineInstance child in instance.Descendants)
         {
             for (int partIndex = 0; partIndex < _partCount; partIndex++)
             {
@@ -267,9 +244,9 @@ public class CachedWire
         }
     }
 
-    public void Show(int instance, bool children, uint color)
+    public void Show(EngineInstance? instance, bool children, uint color)
     {
-        global::System.Action<int> show = (int target) =>
+        Action<EngineInstance?> show = (EngineInstance? target) =>
         {
             for (int partIndex = 0; partIndex < _partCount; partIndex++)
             {
@@ -283,7 +260,7 @@ public class CachedWire
                 if (color != part.Color)
                 {
                     part.Color = color;
-                    global::System.Span<WireVertex> vertices = part._vertices;
+                    Span<WireVertex> vertices = part._vertices;
                     for (int vertexIndex = 0; vertexIndex < part.VertexCount; vertexIndex++)
                     {
                         vertices[vertexIndex].Color = color;
@@ -296,32 +273,30 @@ public class CachedWire
 
         show(instance);
 
-        if (children)
+        if (children && instance != null)
         {
-            for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-                child = EngineHost.Engine.GetInstanceChildNext(instance, child))
+            foreach (EngineInstance child in instance.Descendants)
             {
                 show(child);
             }
         }
     }
 
-    public void Init(int root, uint color)
+    public void Init(EngineInstance? root, uint color)
     {
-        if (root == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (root == null)
         {
             return;
         }
 
         Clear();
 
-        Transform saved = EngineHost.Engine.GetTransform(root);
-        EngineHost.Engine.SetTransform(root, Transform.Identity);
-        EngineHost.Engine.UpdateInstance(root, 0);
+        Transform saved = root.Transform;
+        root.Transform = Transform.Identity;
+        root.UpdateJoints();
 
         _partCount = 1;
-        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = EngineHost.Engine.GetInstanceChildNext(root, child))
+        foreach (EngineInstance child in root.Descendants)
         {
             _partCount++;
         }
@@ -336,8 +311,7 @@ public class CachedWire
         _vertexCount += _parts[partIndex].VertexCount;
         partIndex++;
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex); child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = EngineHost.Engine.GetInstanceChildNext(root, child))
+        foreach (EngineInstance child in root.Descendants)
         {
             _parts[partIndex].Load(child, color);
             _indexCount += _parts[partIndex].IndexCount;
@@ -345,49 +319,33 @@ public class CachedWire
             partIndex++;
         }
 
-        EngineHost.Engine.SetTransform(root, saved);
-        EngineHost.Engine.UpdateInstance(root, 0);
+        root.Transform = saved;
+        root?.UpdateJoints();
 
         if (_indexCount > MaxIndices)
         {
-            GameLog.Trace("way too many indicies in the wireframe object");
+            Log.Trace("way too many indicies in the wireframe object");
             Clear();
             return;
         }
 
         _indices = new ushort[_indexCount];
+        _drawnVertices = new WireVertex[_vertexCount];
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, in Transform transform)
+    public void Draw(IRenderCamera camera, in Transform transform)
     {
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.UnlitOpaque);
-        RenderHost.Pipeline.SetTexture(0, 0);
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.VertexColor);
+        MaterialStates.Unlit(ref RenderHost.Pipeline.States, false);
+        RenderHost.Pipeline.SetTexture(0, PipelineTexture.None);
+        MaterialStates.VertexColor(ref RenderHost.Pipeline.States);
 
         if (_vertexCount == 0)
         {
             return;
         }
 
-        global::Liberty.Graphics.VertexBufferDescription description = new global::Liberty.Graphics.VertexBufferDescription();
-        description.IsArrayOfStructures = true;
-        description.Positions = description.Positions with { Size = global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>() };
-        description.Positions = description.Positions with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<WireVertex>() };
-        description.Positions = description.Positions with { Indices = default };
-        description.Colors = description.Colors with { Size = sizeof(uint) };
-        description.Colors = description.Colors with { Stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<WireVertex>() };
-        description.Colors = description.Colors with { Indices = default };
-        description.Format = WireVertexFormat;
-
         int vertexOffset = 0;
         uint visibleIndexCount = 0;
-        global::Liberty.Graphics.VertexAcquire buffer;
-        if (RenderHost.Pipeline.AcquireVertexBuffer(WireVertexFormat, (uint)_vertexCount, out buffer) < global::Liberty.Graphics.GraphicsResult.Ok)
-        {
-            return;
-        }
-        uint vertexSize = VertexFormatSize.Of(buffer.VertexFormat);
-
         for (int partIndex = 0; partIndex < _partCount; partIndex++)
         {
             CachedWire.Part part = _parts[partIndex];
@@ -396,51 +354,32 @@ public class CachedWire
                 continue;
             }
 
-            part.CopyIndices(global::System.MemoryExtensions.AsSpan(_indices, (int)visibleIndexCount), vertexOffset);
+            part.CopyIndices(MemoryExtensions.AsSpan(_indices, (int)visibleIndexCount), vertexOffset);
             visibleIndexCount += (uint)part.IndexCount;
 
-            int vertexCount = part.VertexCount;
-            WireVertex[]? vertices = part._vertices;
-            description.Positions = description.Positions with { Data = vertices != null ? global::Liberty.Graphics.VertexItem.Bytes(vertices, 0) : default };
-            description.Positions = description.Positions with { Count = vertexCount };
-            description.Colors = description.Colors with { Data = vertices != null ? global::Liberty.Graphics.VertexItem.Bytes(vertices, global::System.Runtime.CompilerServices.Unsafe.SizeOf<Vector>()) : default };
-            description.Colors = description.Colors with { Count = vertexCount };
-            description.VertexCount = vertexCount;
-            description.Copy(buffer.Locked<byte>((int)((uint)(vertexOffset + vertexCount) * vertexSize)).Slice((int)((uint)vertexOffset * vertexSize)), buffer.VertexFormat, 0, vertexCount);
-            vertexOffset += vertexCount;
+            Span<WireVertex> drawn = MemoryExtensions.AsSpan(_drawnVertices, vertexOffset, part.VertexCount);
+            drawn.Clear();
+            WireVertex[] vertices = part._vertices ?? [];
+            MemoryExtensions.AsSpan(vertices, 0, Math.Min(vertices.Length, part.VertexCount)).CopyTo(drawn);
+            vertexOffset += part.VertexCount;
         }
 
-        RenderHost.Pipeline.ReleaseVertexBuffer(buffer.VertexBuffer);
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.DisabledStage);
+        MaterialStates.Disable(ref RenderHost.Pipeline.Stage(0));
 
-        uint viewSpaceLights = 1;
-        if (RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint queried) == global::Liberty.Graphics.GraphicsResult.Ok)
-        {
-            viewSpaceLights = queried;
-        }
-        if (viewSpaceLights != 0)
-        {
-            Transform modelView = camera.InverseTransform * transform;
-            global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, modelView);
-        }
-        else
-        {
-            global::Liberty.Rendering.PipelineExtensions.SetWorld(RenderHost.Pipeline, transform);
-            global::Liberty.Rendering.PipelineExtensions.SetView(RenderHost.Pipeline, camera.InverseTransform);
-        }
+        PipelineExtensions.SetObjectTransform(RenderHost.Pipeline, camera.InverseTransform, transform, true);
 
-        RenderHost.Pipeline.DrawIndexedVertexBuffer(global::Liberty.Files.PrimitiveType.LineList, buffer.VertexBuffer, buffer.Offset, (uint)vertexOffset, _indices, visibleIndexCount);
-        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.NoVertexColor);
+        RenderHost.Pipeline.DrawIndexed<WireVertex>(PrimitiveType.LineList, WireVertexFormat, _drawnVertices, (uint)vertexOffset, _indices, visibleIndexCount);
+        RenderHost.Pipeline.States.ColorVertex = false;
     }
 
     internal const int MaxIndices = 16000;
 
-    [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential)]
     public struct WireVertex
     {
         public Vector Position;
         public uint Color;
     }
 
-    internal const global::Liberty.Platform.VertexFormat WireVertexFormat = global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse;
+    internal const VertexFormat WireVertexFormat = VertexFormat.Xyz | VertexFormat.Diffuse;
 }

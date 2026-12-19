@@ -77,7 +77,6 @@ public abstract class MetaBehavior : IReferenceCounted
     {
         Owner = info.Owner;
         Type = info.Type;
-        Done = false;
     }
 
     public static MetaBehaviorType GetTypeByName(string name)

@@ -1,5 +1,6 @@
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
+using System.Diagnostics;
 
 namespace Liberty.Physics.Collisions;
 
@@ -8,7 +9,7 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 	public RecursiveMinDistanceType RecursiveStatus;
 	public IndexedVectorList<Collision> ChildMinDistances = new IndexedVectorList<Collision>();
 	public int SpawnedMinDistanceCount;
-	public override bool IsRecursive() { return true; }
+	public override bool IsRecursive() => true;
 
 	protected internal override void MinDistanceRescuePush()
 	{
@@ -16,7 +17,7 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 
 	public override void DoImpact()
 	{
-		PhysicsEnvironment environment = GetEnvironment();
+		PhysicsEnvironment environment = Environment;
 
 		RealSynapse firstSynapse = this.GetSynapse(0);
 		RealSynapse secondSynapse = this.GetSynapse(1);
@@ -27,87 +28,83 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 			base.DoImpact();
 			return;
 		}
-		{
-			MinDistanceManager manager = environment.GetMinDistanceManager();
-			manager.RemoveExactMinDistance(this);
+		MinDistanceManager manager = environment.MinDistanceManager;
+		manager.RemoveExactMinDistance(this);
 
-			float firstRange = 0, secondRange = 0;
-			environment.GetRangeManager().GetCollisionRangeBetweenObjects(firstSynapse.GetObject(), secondSynapse.GetObject(), ref firstRange, ref secondRange);
-			MinDistanceManager.InsertLazyHullMinDistance(this, firstRange + secondRange);
-			this.Status = MinDistanceStatus.HullRecursive;
-			this.RecheckRecursiveChildren(firstRange + secondRange);
-		}
+		float firstRange = 0, secondRange = 0;
+		environment.RangeManager.GetCollisionRangeBetweenObjects(firstSynapse.LinkedObject, secondSynapse.LinkedObject, ref firstRange, ref secondRange);
+		MinDistanceManager.InsertLazyHullMinDistance(this, firstRange + secondRange);
+		this.Status = MinDistanceStatus.HullRecursive;
+		this.RecheckRecursiveChildren(firstRange + secondRange);
 	}
 
 	private bool FindRecursiveSynapse(RealSynapse firstSynapse, RealSynapse secondSynapse)
 	{
-		switch (firstSynapse.GetStatus())
+		switch (firstSynapse.Status)
 		{
 			case SynapsePolygonStatus.Ball:
 			case SynapsePolygonStatus.Point:
-				switch (secondSynapse.GetStatus())
+				switch (secondSynapse.Status)
 				{
 					case SynapsePolygonStatus.Ball:
 					case SynapsePolygonStatus.Point:
 						return false;
 					case SynapsePolygonStatus.Edge:
-						if (!secondSynapse.GetEdge().GetIsVirtual()) return false;
+						if (!secondSynapse.Edge.IsVirtual) return false;
 						RecursiveStatus = RecursiveMinDistanceType.SecondSynapseRecursive;
 						return true;
 					case SynapsePolygonStatus.Triangle:
-						if (!secondSynapse.GetEdge().GetTriangle().GetIsVirtual()) return false;
+						if (!secondSynapse.Edge.Triangle.IsVirtual) return false;
 						RecursiveStatus = RecursiveMinDistanceType.SecondSynapseRecursive;
 						return true;
-					default: throw PhysicsLog.FatalError();
+					default: throw new UnreachableException();
 				}
 
 			case SynapsePolygonStatus.Edge:
-				switch (secondSynapse.GetStatus())
+				switch (secondSynapse.Status)
 				{
 					case SynapsePolygonStatus.Ball:
 					case SynapsePolygonStatus.Point:
-						if (!firstSynapse.GetEdge().GetTriangle().GetIsVirtual()) return false;
+						if (!firstSynapse.Edge.Triangle.IsVirtual) return false;
 						RecursiveStatus = RecursiveMinDistanceType.FirstSynapseRecursive;
 						return true;
 					case SynapsePolygonStatus.Edge:
-						if (!secondSynapse.GetEdge().GetIsVirtual())
+						if (!secondSynapse.Edge.IsVirtual)
 						{
-							if (!firstSynapse.GetEdge().GetIsVirtual())
+							if (!firstSynapse.Edge.IsVirtual)
 							{
 								return false;
 							}
 							RecursiveStatus = RecursiveMinDistanceType.FirstSynapseRecursive;
 							return true;
 						}
-						if (!firstSynapse.GetEdge().GetIsVirtual())
+						if (!firstSynapse.Edge.IsVirtual)
 						{
 							RecursiveStatus = RecursiveMinDistanceType.SecondSynapseRecursive;
 							return true;
 						}
-						{
-							CompactLedge firstLedge = firstSynapse.GetEdge().GetTriangle().GetCompactLedge();
-							CompactLedge secondLedge = secondSynapse.GetEdge().GetTriangle().GetCompactLedge();
+						CompactLedge firstLedge = firstSynapse.Edge.Triangle.CompactLedge;
+						CompactLedge secondLedge = secondSynapse.Edge.Triangle.CompactLedge;
 
-							CompactLedgeTreeNode firstNode = firstLedge.GetLedgeTreeNode();
-							CompactLedgeTreeNode secondNode = secondLedge.GetLedgeTreeNode();
-							if (firstNode.Radius > secondNode.Radius)
-							{
-								RecursiveStatus = RecursiveMinDistanceType.FirstSynapseRecursive;
-							}
-							else
-							{
-								RecursiveStatus = RecursiveMinDistanceType.SecondSynapseRecursive;
-							}
+						CompactLedgeTreeNode firstNode = firstLedge.LedgeTreeNode;
+						CompactLedgeTreeNode secondNode = secondLedge.LedgeTreeNode;
+						if (firstNode.Radius > secondNode.Radius)
+						{
+							RecursiveStatus = RecursiveMinDistanceType.FirstSynapseRecursive;
+						}
+						else
+						{
+							RecursiveStatus = RecursiveMinDistanceType.SecondSynapseRecursive;
 						}
 						return true;
-					default: throw PhysicsLog.FatalError();
+					default: throw new UnreachableException();
 				}
 			case SynapsePolygonStatus.Triangle:
-				if (!firstSynapse.GetEdge().GetTriangle().GetIsVirtual()) return false;
+				if (!firstSynapse.Edge.Triangle.IsVirtual) return false;
 				RecursiveStatus = RecursiveMinDistanceType.FirstSynapseRecursive;
 				return true;
 			default:
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 		}
 	}
 
@@ -121,8 +118,8 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 			return;
 		}
 
-		CompactLedge firstLedge = firstSynapse.GetEdge().GetCompactLedge();
-		CompactLedge secondLedge = secondSynapse.GetEdge().GetCompactLedge();
+		CompactLedge firstLedge = firstSynapse.Edge.CompactLedge;
+		CompactLedge secondLedge = secondSynapse.Edge.CompactLedge;
 
 		if (firstLedge.IsTerminal())
 		{
@@ -134,8 +131,8 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 		}
 		else
 		{
-			CompactLedgeTreeNode firstNode = firstLedge.GetLedgeTreeNode();
-			CompactLedgeTreeNode secondNode = secondLedge.GetLedgeTreeNode();
+			CompactLedgeTreeNode firstNode = firstLedge.LedgeTreeNode;
+			CompactLedgeTreeNode secondNode = secondLedge.LedgeTreeNode;
 			if (firstNode.Radius > secondNode.Radius)
 			{
 				RecursiveStatus = RecursiveMinDistanceType.FirstSynapseRecursive;
@@ -147,8 +144,8 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 		}
 
 		float firstRange = 0, secondRange = 0;
-		PhysicsEnvironment environment = firstSynapse.GetObject().GetEnvironment();
-		environment.GetRangeManager().GetCollisionRangeBetweenObjects(firstSynapse.GetObject(), secondSynapse.GetObject(), ref firstRange, ref secondRange);
+		PhysicsEnvironment environment = firstSynapse.LinkedObject.Environment;
+		environment.RangeManager.GetCollisionRangeBetweenObjects(firstSynapse.LinkedObject, secondSynapse.LinkedObject, ref firstRange, ref secondRange);
 
 		this.Status = MinDistanceStatus.HullRecursive;
 
@@ -167,8 +164,8 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 			return;
 		}
 
-		CompactLedge firstLedge = firstSynapse.GetEdge().GetCompactLedge();
-		CompactLedge secondLedge = secondSynapse.GetEdge().GetCompactLedge();
+		CompactLedge firstLedge = firstSynapse.Edge.CompactLedge;
+		CompactLedge secondLedge = secondSynapse.Edge.CompactLedge;
 
 		if (firstLedge.IsTerminal())
 		{
@@ -180,8 +177,8 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 		}
 		else
 		{
-			CompactLedgeTreeNode firstNode = firstLedge.GetLedgeTreeNode();
-			CompactLedgeTreeNode secondNode = secondLedge.GetLedgeTreeNode();
+			CompactLedgeTreeNode firstNode = firstLedge.LedgeTreeNode;
+			CompactLedgeTreeNode secondNode = secondLedge.LedgeTreeNode;
 			if (firstNode.Radius > secondNode.Radius)
 			{
 				RecursiveStatus = RecursiveMinDistanceType.FirstSynapseRecursive;
@@ -194,8 +191,8 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 		manager.RemoveExactMinDistance(this);
 
 		float firstRange = 0, secondRange = 0;
-		PhysicsEnvironment environment = firstSynapse.GetObject().GetEnvironment();
-		environment.GetRangeManager().GetCollisionRangeBetweenObjects(firstSynapse.GetObject(), secondSynapse.GetObject(), ref firstRange, ref secondRange);
+		PhysicsEnvironment environment = firstSynapse.LinkedObject.Environment;
+		environment.RangeManager.GetCollisionRangeBetweenObjects(firstSynapse.LinkedObject, secondSynapse.LinkedObject, ref firstRange, ref secondRange);
 		MinDistanceManager.InsertLazyHullMinDistance(this, firstRange + secondRange);
 
 		this.Status = MinDistanceStatus.HullRecursive;
@@ -205,48 +202,43 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 
 	private void DeleteAllChildren()
 	{
-		int childCount = ChildMinDistances.Count();
-		for (int childIndex = ChildMinDistances.Count() - 1; childIndex >= 0; childIndex--)
+		int childCount = ChildMinDistances.Count;
+		for (int childIndex = ChildMinDistances.Count - 1; childIndex >= 0; childIndex--)
 		{
-			Collision child = ChildMinDistances.ElementAt(childIndex);
+			Collision child = ChildMinDistances[childIndex];
 			child.Delete();
 		}
 		this.ChangeSpawnedMinDistanceCount(-childCount);
 		ChildMinDistances.Clear();
 	}
 
-	public RecursiveMinDistance(PhysicsEnvironment environment, ICollisionDelegator delegator) : base(environment, delegator)
-	{
+	public RecursiveMinDistance(PhysicsEnvironment environment, ICollisionDelegator delegator) : base(environment, delegator) =>
 		RecursiveStatus = RecursiveMinDistanceType.Normal;
-	}
 
-	protected override void Destruct()
+	public override void Delete()
 	{
 		DeleteAllChildren();
-		base.Destruct();
+		base.Delete();
 	}
 
-	public void CollisionIsGoingToBeDeletedEvent(Collision collision)
-	{
-		ChildMinDistances.RemoveAndAllowResort(collision);
-	}
+	public void CollisionIsGoingToBeDeletedEvent(Collision collision) => ChildMinDistances.RemoveAndAllowResort(collision);
 
 	private void RecheckRecursiveChildren(float scanRadius)
 	{
-		RealObject firstObject = GetSynapse(0).GetObject();
-		RealObject secondObject = GetSynapse(1).GetObject();
+		RealObject firstObject = GetSynapse(0).LinkedObject;
+		RealObject secondObject = GetSynapse(1).LinkedObject;
 
 		if (this.GetSpawnedMinDistanceCount() > MinDistanceSettings.Instance.MaxSpawnedMinDistanceCount)
 			return;
 
 		FixedArray2<CompactLedge?> singleLedges = default;
 		FixedArray2<CompactLedge?> rootLedges = default;
-		singleLedges[1 - (int)RecursiveStatus] = GetSynapse(1 - (int)RecursiveStatus).GetEdge().GetTriangle().GetCompactLedge();
-		rootLedges[(int)RecursiveStatus] = GetSynapse((int)RecursiveStatus).GetEdge().GetTriangle().GetCompactLedge();
+		singleLedges[1 - (int)RecursiveStatus] = GetSynapse(1 - (int)RecursiveStatus).Edge.Triangle.CompactLedge;
+		rootLedges[(int)RecursiveStatus] = GetSynapse((int)RecursiveStatus).Edge.Triangle.CompactLedge;
 
-		int spawnedCount = ChildMinDistances.Count();
+		int spawnedCount = ChildMinDistances.Count;
 		MinDistanceManager.CreateExactMinDistances(firstObject, secondObject, scanRadius, ChildMinDistances, singleLedges[0], singleLedges[1], rootLedges[0], rootLedges[1], this);
-		spawnedCount = ChildMinDistances.Count() - spawnedCount;
+		spawnedCount = ChildMinDistances.Count - spawnedCount;
 		this.ChangeSpawnedMinDistanceCount(spawnedCount);
 	}
 
@@ -254,11 +246,11 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 	{
 		DeleteAllChildren();
 
-		RealObject firstObject = GetSynapse(0).GetObject();
+		RealObject firstObject = GetSynapse(0).LinkedObject;
 
-		PhysicsEnvironment environment = firstObject.GetEnvironment();
+		PhysicsEnvironment environment = firstObject.Environment;
 
-		MinDistanceManager manager = environment.GetMinDistanceManager();
+		MinDistanceManager manager = environment.MinDistanceManager;
 
 		manager.RemoveHullMinDistance(this);
 		manager.InsertExactMinDistance(this);
@@ -271,24 +263,24 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 		this.RecalculateInvalidMinDistance();
 		if (this.RecalculationResult == MinDistanceRecalculationResult.Success)
 		{
-			if (this.GetLength() > MinDistanceSettings.Instance.FrictionDistance)
+			if (this.Length > MinDistanceSettings.Instance.FrictionDistance)
 			{
 				InvalidMinDistanceWentExact();
 				return;
 			}
 		}
 
-		RealObject firstObject = GetSynapse(0).GetObject();
-		RealObject secondObject = GetSynapse(1).GetObject();
+		RealObject firstObject = GetSynapse(0).LinkedObject;
+		RealObject secondObject = GetSynapse(1).LinkedObject;
 		float firstRange = 0, secondRange = 0;
-		PhysicsEnvironment environment = firstObject.GetEnvironment();
-		environment.GetRangeManager().GetCollisionRangeBetweenObjects(firstObject, secondObject, ref firstRange, ref secondRange);
+		PhysicsEnvironment environment = firstObject.Environment;
+		environment.RangeManager.GetCollisionRangeBetweenObjects(firstObject, secondObject, ref firstRange, ref secondRange);
 
 		this.RecheckRecursiveChildren(firstRange + secondRange);
 
-		PhysicsTime currentTime = environment.GetCurrentTime();
-		firstObject.GetHullManager().UpdateSynapse(GetSynapse(0), currentTime, firstRange);
-		secondObject.GetHullManager().UpdateSynapse(GetSynapse(1), currentTime, secondRange);
+		PhysicsTime currentTime = environment.CurrentTime;
+		firstObject.HullManager.UpdateSynapse(GetSynapse(0), currentTime, firstRange);
+		secondObject.HullManager.UpdateSynapse(GetSynapse(1), currentTime, secondRange);
 	}
 
 	public void ChangeSpawnedMinDistanceCount(int change)

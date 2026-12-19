@@ -14,25 +14,23 @@ public class ClientGun : ClientLauncher
 
     public ClientGun(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
-        TurretSound = null;
-
         if (!RequiredClientArchetype.TurretSound.IsEmpty() && ClientSoundManager.IsAvailable)
         {
             Sound.AddArchetypeReference(RequiredClientArchetype.TurretSound);
             TurretSound = new Sound.Source3D();
             TurretSound.SetLoop(true);
-            TurretSound.Attach(RequiredGun.GetRootIndex(), Transform.Identity);
+            TurretSound.Attach(RequiredGun.GetRootInstance(), Transform.Identity);
         }
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (TurretSound != null)
         {
             TurretSound.Stop();
             TurretSound.Release();
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public override void Notify(Notification notification)
@@ -58,7 +56,7 @@ public class ClientGun : ClientLauncher
             if (TurretSound != null)
             {
                 TurretSound.Stop();
-                TurretSound.Attach(-1, Transform.Identity);
+                TurretSound.Attach(null, Transform.Identity);
                 if (!RequiredClientArchetype.TurretSound.IsEmpty())
                 {
                     Sound.ReleaseArchetype(RequiredClientArchetype.TurretSound);
@@ -80,7 +78,7 @@ public class ClientGun : ClientLauncher
             else
             {
                 TurretSound.Stop();
-                TurretSound.Attach(-1, Transform.Identity);
+                TurretSound.Attach(null, Transform.Identity);
             }
         }
 
@@ -154,7 +152,7 @@ public class ClientGun : ClientLauncher
             }
             beam.Start(velocity, isPlayerShot);
             ((ArchetypeClient.Root)projectile.RequiredClientObject).Load();
-            ObjectDatabase.Add(beam, false);
+            ObjectDatabase.Add(beam);
         }
     }
 

@@ -8,7 +8,7 @@ internal sealed class FxTextureInfo(TextureLibrary textures)
 {
     public uint NameCrc;
 
-    public uint Texture = TextureLibrary.InvalidId;
+    public TextureReference Texture = TextureReference.None;
 
     public TextureFrame Frame;
 
@@ -16,11 +16,8 @@ internal sealed class FxTextureInfo(TextureLibrary textures)
 
     public void Release()
     {
-        if (Texture != TextureLibrary.InvalidId)
-        {
-            textures.ReleaseReference(Texture);
-            Texture = TextureLibrary.InvalidId;
-        }
+        Texture.Dispose();
+        Texture = TextureReference.None;
         NameCrc = 0;
     }
 
@@ -35,53 +32,52 @@ internal sealed class FxTextureInfo(TextureLibrary textures)
 
     public void Create()
     {
-        if (Texture != TextureLibrary.InvalidId || NameCrc == 0)
+        if (Texture != TextureReference.None || NameCrc == 0)
         {
             return;
         }
-        if (textures.GetTextureIdByCrc(NameCrc, true, out uint id) < 0)
+        TextureReference reference = textures.CreateReference(NameCrc);
+        if (reference == TextureReference.None)
         {
             Log.Warning("couldnt get effect texture ???");
             return;
         }
-        textures.AddReference(id, true, out uint reference);
-        textures.GetFrameCount(id, out FrameCount);
-        textures.ReleaseTexture(id);
+        FrameCount = reference.FrameCount;
         Texture = reference;
-        Frame.Texture = 0;
-        textures.SetReferencePlayMode(reference, TexturePlayMode.OneTime);
-        GetFrame(TextureLibrary.FrameCurrent, ref Frame);
+        Frame.Texture = PipelineTexture.None;
+        reference.PlayMode = TexturePlayMode.OneTime;
+        Frame = reference.CurrentFrame;
     }
 
     public void Update(float seconds)
     {
-        if (Texture == TextureLibrary.InvalidId)
+        if (Texture == TextureReference.None)
         {
             return;
         }
-        textures.UpdateReference(Texture, seconds);
-        GetFrame(TextureLibrary.FrameCurrent, ref Frame);
+        Texture.Update(seconds);
+        Frame = Texture.CurrentFrame;
     }
 
     public void GetFrame(uint frameNumber, ref TextureFrame frame)
     {
-        if (Texture != TextureLibrary.InvalidId && textures.GetReferenceFrame(Texture, frameNumber, out TextureFrame found) == GraphicsResult.Ok)
+        if (Texture != TextureReference.None)
         {
-            frame = found;
+            frame = Texture.Frame(frameNumber);
         }
     }
 
     public void UpdateFrame(uint nameCrc, bool useCommonFrame, FxAnimatedSingleRamp commonFrame, float parameter, float age, float seconds)
     {
         SetName(nameCrc);
-        if (Texture == TextureLibrary.InvalidId)
+        if (Texture == TextureReference.None)
         {
             Create();
         }
         if (useCommonFrame)
         {
             float position = commonFrame.Sample(parameter, age);
-            if (FrameCount != 1 && Texture != TextureLibrary.InvalidId)
+            if (FrameCount != 1 && Texture != TextureReference.None)
             {
                 GetFrame((uint)FxMath.FrameNumber(FrameCount, position), ref Frame);
             }

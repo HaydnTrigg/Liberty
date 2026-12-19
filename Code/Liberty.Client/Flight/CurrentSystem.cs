@@ -1,12 +1,15 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Files;
 
 namespace Liberty.Client.Flight;
 
 public static class CurrentSystem
 {
-    public static void DrawBackground(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void DrawBackground(IRenderCamera? camera)
     {
         if (ClientConfig.IsOptionOn(ConfigOption.Background) && ClientConfig.IsOptionOn(ConfigOption.Stars))
         {
@@ -16,14 +19,13 @@ public static class CurrentSystem
 
     public static void OnShipDamaged(ClientGameObject ship, DamageList damage)
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
         {
             return;
         }
 
         ObjectId id = player.GetId();
-        ObjectId inflictor = damage.GetInflictorId();
+        ObjectId inflictor = damage.InflictorId;
         bool battle = false;
         if (ship.GetId() == id && IsHostile(ObjectDatabase.FindById(inflictor, ObjectKind.Any)))
         {
@@ -47,8 +49,7 @@ public static class CurrentSystem
             return;
         }
 
-        Ship? commonShip = Ship.Cast(ObjectDatabase.FindById(ship, ObjectKind.Any));
-        if (commonShip == null)
+        if (Ship.Cast(ObjectDatabase.FindById(ship, ObjectKind.Any)) is not { } commonShip)
         {
             return;
         }
@@ -81,17 +82,15 @@ public static class CurrentSystem
 
     public static void PreloadVoiceLine(uint voice, uint line)
     {
-        VoiceProfile? profile = VoiceProfile.Find(voice);
-        if (profile == null)
+        if (VoiceProfile.Find(voice) is not { } profile)
         {
-            GameLog.Warning($"Voice {voice} is invalid");
+            Log.Warning($"Voice {voice} is invalid");
             return;
         }
 
-        ArchetypeClient.SoundArchetype? sound = profile.FindLine(line);
-        if (sound == null)
+        if (profile.FindLine(line) is not { } sound)
         {
-            GameLog.Warning($"Voice message {line} is invalid for voice {voice}");
+            Log.Warning($"Voice message {line} is invalid for voice {voice}");
             return;
         }
 
@@ -111,24 +110,21 @@ public static class CurrentSystem
         return false;
     }
 
-    public static void SetCollisionDelay(double seconds)
-    {
-        s_collisionDelayEnd = FrameTiming.GetTotalTime() + seconds;
-    }
+    public static void SetCollisionDelay(double seconds) => s_collisionDelayEnd = FrameTiming.TotalTime + seconds;
 
     public static void Load(SystemId system)
     {
         LoadingProgress.Refresh();
 
         string file = "";
-        s_system = Universe.GetSystem(system);
-        if (s_system == null)
+        System = Universe.GetSystem(system);
+        if (System == null)
         {
-            GameLog.Error("Player trying to ENTER invalid system");
+            Log.Error("Player trying to ENTER invalid system");
         }
         else
         {
-            Universe.GetFilename(ref file, s_system.GetFile());
+            Universe.GetFilename(ref file, System.GetFile());
         }
 
         s_musicSpecial = s_overrideSpecial = 0;
@@ -159,11 +155,7 @@ public static class CurrentSystem
 
         LoadingProgress.Refresh();
 
-        EquippedObject? player = EquippedObject.Cast(Space.GetPlayer());
-        if (player != null)
-        {
-            player.Connect(ObjectDatabase.Instance);
-        }
+        EquippedObject.Cast(Space.GetPlayer())?.Connect(ObjectDatabase.Instance);
 
         ReleaseList(s_switchArchetypes);
     }
@@ -181,10 +173,10 @@ public static class CurrentSystem
             Archetype.EnumerateEquipment(enumerator);
         }
 
-        MetaList<ClientGameObject> kept = new();
-        kept.Append(keep);
+        List<ClientGameObject> kept = [];
         if (keep != null)
         {
+            kept.Add(keep);
             keep.ResetZone();
         }
 
@@ -211,7 +203,7 @@ public static class CurrentSystem
         LoadingProgress.Refresh();
         StarEffects.DestroyAll();
 
-        foreach (INebula? nebula in s_nebulae)
+        foreach (Nebulae.Nebula? nebula in s_nebulae)
         {
             Nebulae.Destroy(nebula);
         }
@@ -222,38 +214,33 @@ public static class CurrentSystem
         ReleaseArchetypes();
 
         LoadingProgress.Refresh();
-
-        kept.Delete();
     }
 
-    public static void Shutdown()
-    {
-        Unload(null);
-    }
+    public static void Shutdown() => Unload(null);
 
     public static void Update(float delta)
     {
-        global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
+        IRenderCamera? camera = EngineCamera.Current;
         if (camera != null)
         {
-            SpaceDust.Update(s_system, camera);
+            SpaceDust.Update(System, camera);
         }
         else
         {
-            GameLog.Error("No active camera in CurrentSystem.Update");
+            Log.Error("No active camera in CurrentSystem.Update");
         }
 
         if (ClientConfig.IsOptionOn(ConfigOption.Effects))
         {
             if (ClientConfig.IsOptionOn(ConfigOption.Nebula))
             {
-                foreach (INebula? nebula in s_nebulae)
+                foreach (Nebulae.Nebula? nebula in s_nebulae)
                 {
                     nebula.Update(camera, delta);
                 }
             }
 
-            foreach (IPlanetRing? ring in PlanetaryRings.GetRings())
+            foreach (PlanetaryRings.PlanetRing? ring in PlanetaryRings.Rings)
             {
                 ring.Update(camera, delta);
             }
@@ -286,10 +273,9 @@ public static class CurrentSystem
         if (s_overrideSpace == 0)
         {
             ClientGameObject? ship = Space.GetPlayer();
-            if (s_system != null && ship != null)
+            if (System != null && ship != null)
             {
-                Universe.Zone? zone = s_system.FindZoneWithProperties(ship.GetPosition(), ZoneProperties.Music);
-                if (zone != null)
+                if (System.FindZoneWithProperties(ship.GetPosition(), ZoneProperties.Music) is { } zone)
                 {
                     IdString zoneMusic = zone.GetMusic();
                     if (!zoneMusic.IsEmpty())
@@ -397,7 +383,7 @@ public static class CurrentSystem
     public static void GetClearColor(in Vector position, byte[] color)
     {
         float immersion = 0.0f;
-        INebula? nebula = FindNebula(position, out immersion, null);
+        Nebulae.Nebula? nebula = FindNebula(position, out immersion, null);
         if (nebula != null && immersion >= 1.0f)
         {
             Vector fog = nebula.GetFlashingFogColor();
@@ -413,12 +399,9 @@ public static class CurrentSystem
         }
     }
 
-    public static List<INebula> GetNebulae()
-    {
-        return s_nebulae;
-    }
+    public static List<Nebulae.Nebula> GetNebulae() => s_nebulae;
 
-    public static INebula? FindNebula(in Vector position, out float immersion, INebula? first)
+    public static Nebulae.Nebula? FindNebula(in Vector position, out float immersion, Nebulae.Nebula? first)
     {
         if (ClientConfig.IsOptionOn(ConfigOption.Effects) && ClientConfig.IsOptionOn(ConfigOption.Nebula))
         {
@@ -432,7 +415,7 @@ public static class CurrentSystem
                 }
             }
 
-            foreach (INebula? nebula in s_nebulae)
+            foreach (Nebulae.Nebula? nebula in s_nebulae)
             {
                 float value = nebula.GetImmersion(position);
                 if (value > 0.0f)
@@ -447,12 +430,9 @@ public static class CurrentSystem
         return null;
     }
 
-    public static global::Liberty.Client.Common.Rgb GetBackgroundColor()
-    {
-        return s_spaceColor;
-    }
+    public static Rgb GetBackgroundColor() => s_spaceColor;
 
-    public static global::Liberty.Client.Common.Rgb GetAmbient()
+    public static Rgb GetAmbient()
     {
         int brightness = ClientConfig.GetOption(ConfigOption.Ambient);
         int red = s_systemAmbient[0] + brightness;
@@ -464,22 +444,22 @@ public static class CurrentSystem
         return s_ambient;
     }
 
-    public static void LightObject(in Vector position, float radius, global::Liberty.Engine.Cameras.IRenderCamera? camera, INebula? nebula, float immersion, bool includeEffectLights)
+    public static void LightObject(in Vector position, float radius, IRenderCamera? camera, Nebulae.Nebula? nebula, float immersion, bool includeEffectLights)
     {
         OpenGl.Disable(GlCapability.Fog);
 
         if (!ClientConfig.IsOptionOn(ConfigOption.Lighting))
         {
             EngineLight.DisableAll();
-            global::Liberty.Client.Common.Rgb white = new() { R = 255, G = 255, B = 255 };
+            Rgb white = new() { R = 255, G = 255, B = 255 };
             EngineLight.SetAmbient(white);
             return;
         }
 
-        global::Liberty.Client.Common.Rgb light = GetAmbient();
+        Rgb light = GetAmbient();
         if (nebula != null)
         {
-            global::Liberty.Client.Common.Rgb? color = nebula.GetAmbient();
+            Rgb? color = nebula.GetAmbient();
             if (color != null)
             {
                 s_zoneAmbient.R = (byte)DoubleToInt((color.Value.R - s_ambient.R) * immersion + s_ambient.R + 0.5);
@@ -487,30 +467,22 @@ public static class CurrentSystem
                 s_zoneAmbient.B = (byte)DoubleToInt((color.Value.B - s_ambient.B) * immersion + s_ambient.B + 0.5);
                 light = s_zoneAmbient;
             }
-            Vector fog = nebula.GetColor();
-            global::System.Span<float> fogColor = stackalloc float[3];
+            Vector fog = nebula.FogColor;
+            Span<float> fogColor = stackalloc float[3];
             fog.CopyTo(fogColor);
             float fogEnd = nebula.GetFogEnd(position);
-            float fogStart = nebula.GetFogStart();
+            float fogStart = nebula.FogStart;
             OpenGl.SetFog(fogColor, fogStart, fogEnd);
         }
 
         EngineLight.SetAmbient(light);
 
-        global::System.Span<EngineLight?> lights = new EngineLight?[MaxObjectLights];
+        Span<EngineLight?> lights = new EngineLight?[MaxObjectLights];
         int count = GameLight.FindNear(lights, MaxObjectLights, position, radius, includeEffectLights);
         EngineLight.UpdateAll(lights, (uint)count, camera, position);
     }
 
-    public static SystemId GetId()
-    {
-        return s_system != null ? s_system.GetId() : SystemId.None;
-    }
-
-    public static Universe.StarSystem? GetSystem()
-    {
-        return s_system;
-    }
+    public static SystemId GetId() => System != null ? System.GetId() : SystemId.None;
 
     public enum MusicCategory
     {
@@ -532,12 +504,12 @@ public static class CurrentSystem
         public uint Line;
     }
 
-    internal static List<Archetype.Root> s_switchArchetypes = [];
+    internal static readonly List<Archetype.Root> s_switchArchetypes = [];
 
-    internal static global::Liberty.Client.Common.Rgb s_spaceColor = new() { R = 0, G = 0, B = 64 };
-    internal static byte[] s_systemAmbient = new byte[3];
-    internal static global::Liberty.Client.Common.Rgb s_ambient;
-    internal static global::Liberty.Client.Common.Rgb s_zoneAmbient;
+    internal static Rgb s_spaceColor = new() { R = 0, G = 0, B = 64 };
+    internal static readonly byte[] s_systemAmbient = new byte[3];
+    internal static Rgb s_ambient;
+    internal static Rgb s_zoneAmbient;
 
     internal static uint s_musicSpace;
     internal static uint s_musicDanger;
@@ -549,21 +521,21 @@ public static class CurrentSystem
     internal static uint s_overrideSpecial;
     internal static float s_musicFadeTime;
     internal static bool s_musicLoop;
-    internal static MusicCategory s_musicCategory = MusicCategory.Space;
-    internal static uint s_currentMusic = 0;
-    internal static bool s_crossfading = false;
-    internal static float s_crossfadeTime = 0.0f;
-    internal static bool s_battleTrigger = false;
-    internal static float s_timeSinceScannerCheck = 0.0f;
-    internal static bool s_hostileOnScanner = false;
-    internal static double s_collisionDelayEnd = 0.0;
-    internal static StarSphere s_starSphere = new();
-    internal static List<INebula> s_nebulae = [];
-    internal static ShapeMap s_texturePanels = new();
-    internal static List<Archetype.Root> s_solarArchetypes = [];
-    internal static List<Archetype.Root> s_preloadedArchetypes = [];
-    internal static List<IdString> s_preloadedSounds = [];
-    internal static List<VoiceLine> s_preloadedVoiceLines = [];
+    internal static MusicCategory s_musicCategory;
+    internal static uint s_currentMusic;
+    internal static bool s_crossfading;
+    internal static float s_crossfadeTime;
+    internal static bool s_battleTrigger;
+    internal static float s_timeSinceScannerCheck;
+    internal static bool s_hostileOnScanner;
+    internal static double s_collisionDelayEnd;
+    internal static readonly StarSphere s_starSphere = new();
+    internal static readonly List<Nebulae.Nebula> s_nebulae = [];
+    internal static readonly ShapeMap s_texturePanels = new();
+    internal static readonly List<Archetype.Root> s_solarArchetypes = [];
+    internal static readonly List<Archetype.Root> s_preloadedArchetypes = [];
+    internal static readonly List<IdString> s_preloadedSounds = [];
+    internal static readonly List<VoiceLine> s_preloadedVoiceLines = [];
 
     internal static void SetStarSphereDetail(float value)
     {
@@ -600,7 +572,7 @@ public static class CurrentSystem
                 ArchetypeId id = Archetype.GetSolarId(new IdString(name));
                 if (!id.IsValid)
                 {
-                    GameLog.Error($"unknown Solar archetype ({name})");
+                    Log.Error($"unknown Solar archetype ({name})");
                     break;
                 }
                 archetype = Archetype.GetSolar(id);
@@ -612,7 +584,7 @@ public static class CurrentSystem
                 ArchetypeId id = Archetype.GetAsteroidId(new IdString(name));
                 if (!id.IsValid)
                 {
-                    GameLog.Error($"unknown Asteroid archetype ({name})");
+                    Log.Error($"unknown Asteroid archetype ({name})");
                     break;
                 }
                 archetype = Archetype.GetAsteroid(id);
@@ -708,21 +680,18 @@ public static class CurrentSystem
             }
             else
             {
-                GameLog.Warning($"unknown (or old-style) preload archetype\n  ({ini.GetLine()})");
+                Log.Warning($"unknown (or old-style) preload archetype\n  ({ini.GetLine()})");
             }
 
             if (archetype != null)
             {
                 archetype.Load();
-                if (archetype.ClientObject != null)
-                {
-                    archetype.ClientObject.Load();
-                }
+                archetype.ClientObject?.Load();
                 s_preloadedArchetypes.Add(archetype);
             }
             else
             {
-                GameLog.Warning($"Failed to preload archetype\n  {ini.GetLine()}");
+                Log.Warning($"Failed to preload archetype\n  {ini.GetLine()}");
             }
         }
     }
@@ -745,7 +714,7 @@ public static class CurrentSystem
         ClientId ownerB = simpleB != null ? simpleB.OwnerPlayer : ClientId.None;
         if (ownerA == Player.ClientId || ownerB == Player.ClientId)
         {
-            return FrameTiming.GetTotalTime() > s_collisionDelayEnd;
+            return FrameTiming.TotalTime > s_collisionDelayEnd;
         }
         return false;
     }
@@ -762,41 +731,34 @@ public static class CurrentSystem
 
         foreach (VoiceLine line in s_preloadedVoiceLines)
         {
-            VoiceProfile? profile = VoiceProfile.Find(line.Voice);
-            if (profile == null)
+            if (VoiceProfile.Find(line.Voice) is not { } profile)
             {
-                GameLog.Warning($"Voice {line.Voice} is invalid");
+                Log.Warning($"Voice {line.Voice} is invalid");
                 continue;
             }
 
-            ArchetypeClient.SoundArchetype? sound = profile.FindLine(line.Line);
-            if (sound != null)
+            if (profile.FindLine(line.Line) is { } sound)
             {
                 sound.Release();
             }
             else
             {
-                GameLog.Warning($"Voice message {line.Line} is invalid for voice {line.Voice}");
+                Log.Warning($"Voice message {line.Line} is invalid for voice {line.Voice}");
             }
         }
         s_preloadedVoiceLines.Clear();
     }
 
-    internal static bool IsHostile(ClientGameObject? @object)
-    {
-        return NeuroNet.GetStanding(Space.GetPlayer(), @object) == Standing.Hostile;
-    }
+    internal static bool IsHostile(ClientGameObject? @object) => NeuroNet.GetStanding(Space.GetPlayer(), @object) == Standing.Hostile;
 
     internal static bool HostileOnScanner()
     {
-        Ship? ship = Ship.Cast(Space.GetPlayer());
-        if (ship == null)
+        if (Ship.Cast(Space.GetPlayer()) is not { } ship)
         {
             return false;
         }
 
-        ScannerEquip? scanner = (ScannerEquip?)ship.EquipManager.FindFirst(EquipType.Scanner);
-        if (scanner == null)
+        if ((ScannerEquip?)ship.EquipManager.FindFirst(EquipType.Scanner) is not { } scanner)
         {
             return false;
         }
@@ -825,7 +787,7 @@ public static class CurrentSystem
         }
     }
 
-    internal static Universe.StarSystem? s_system;
+    public static Universe.StarSystem? System { get; internal set; }
 
     internal static void LoadFile(string file)
     {
@@ -837,7 +799,7 @@ public static class CurrentSystem
         IniFileReader ini = new();
         if (!ini.Open(file))
         {
-            GameLog.Warning($"unknown system ({file})");
+            Log.Warning($"unknown system ({file})");
             ObjectDatabase.BuildSpatialIndex();
             return;
         }
@@ -878,7 +840,7 @@ public static class CurrentSystem
                     }
                     else if (ini.IsValue("explore"))
                     {
-                        GameLog.Warning($"explore music is obsolete in system file {file}, valid types are space, danger and battle");
+                        Log.Warning($"explore music is obsolete in system file {file}, valid types are space, danger and battle");
                     }
                 }
             }
@@ -930,7 +892,7 @@ public static class CurrentSystem
                 {
                     if (ini.IsValue("file"))
                     {
-                        s_texturePanels.Load(GamePaths.GetFullFileName(ini.GetValueString()), null);
+                        s_texturePanels.Load(DataFolder.FullPath(ini.GetValueString()));
                     }
                 }
             }
@@ -938,7 +900,7 @@ public static class CurrentSystem
             {
                 if (!asteroidsLoaded)
                 {
-                    CommonAsteroids.Load(s_system != null ? s_system.GetId() : SystemId.None);
+                    CommonAsteroids.Load(System != null ? System.GetId() : SystemId.None);
                     asteroidsLoaded = true;
                 }
 
@@ -959,7 +921,7 @@ public static class CurrentSystem
             }
             else if (ini.IsHeader("Nebula"))
             {
-                INebula? nebula = null;
+                Nebulae.Nebula? nebula = null;
                 string fieldName = "";
                 string zone = "";
                 while (ini.ReadValue())
@@ -980,7 +942,7 @@ public static class CurrentSystem
                 if (nebula != null)
                 {
                     nebula.Load(fieldName, zone);
-                    if (nebula.GetZone() != null)
+                    if (nebula.Zone != null)
                     {
                         s_nebulae.Add(nebula);
                     }

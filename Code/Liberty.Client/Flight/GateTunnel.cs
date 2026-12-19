@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Files;
+using Liberty.Graphics;
 using Liberty.Platform;
 
 namespace Liberty.Client.Flight;
@@ -29,7 +33,7 @@ public class GateTunnel
 
     public IdString Nickname = new();
     public int LayerCount;
-    public GateTunnelLayer[] Layers = Arrays.New<GateTunnelLayer>(2);
+    public readonly GateTunnelLayer[] Layers = Arrays.New<GateTunnelLayer>(2);
     public bool WriteDepthBuffer;
     public int ControlPointCount;
     public float XRange;
@@ -47,15 +51,15 @@ public class GateTunnel
     public float MaxRotation;
     public Vector MinRgb;
     public Vector MaxRgb;
-    public GateTunnelSpline CenterX = new();
-    public GateTunnelSpline CenterY = new();
-    public GateTunnelSpline CenterZ = new();
-    public GateTunnelSpline Radius = new();
-    public GateTunnelSpline Rotation = new();
-    public GateTunnelSpline Intensity = new();
-    public GateTunnelSpline Red = new();
-    public GateTunnelSpline Green = new();
-    public GateTunnelSpline Blue = new();
+    public readonly GateTunnelSpline CenterX = new();
+    public readonly GateTunnelSpline CenterY = new();
+    public readonly GateTunnelSpline CenterZ = new();
+    public readonly GateTunnelSpline Radius = new();
+    public readonly GateTunnelSpline Rotation = new();
+    public readonly GateTunnelSpline Intensity = new();
+    public readonly GateTunnelSpline Red = new();
+    public readonly GateTunnelSpline Green = new();
+    public readonly GateTunnelSpline Blue = new();
     public Transform Transform = Transform.Identity;
     public ClientShip? Ship;
     public float TimeInTunnel;
@@ -101,7 +105,7 @@ public class GateTunnel
                 }
                 else
                 {
-                    GameLog.Warning($"more than two layers specified in gate tunnel {tunnel.Nickname.GetString()}");
+                    Log.Warning($"more than two layers specified in gate tunnel {tunnel.Nickname.GetString()}");
                 }
             }
         }
@@ -117,7 +121,7 @@ public class GateTunnel
             }
         }
 
-        GameLog.Warning($"GateTunnel {nickname.GetString()} not found");
+        Log.Warning($"GateTunnel {nickname.GetString()} not found");
         return null;
     }
 
@@ -126,8 +130,7 @@ public class GateTunnel
         bool load = GateTunnel.s_tunnels.Count == 0;
         if (load)
         {
-            string path = "";
-            GamePaths.GetFileSystemPath(ref path, ClientConfig.Current.GateTunnels, null);
+            string path = DataFolder.Path(ClientConfig.Current.GateTunnels);
             LoadAll(path);
         }
 
@@ -189,12 +192,9 @@ public class GateTunnel
     internal const float LookAhead = 0.02f;
     internal const float StripGrowth = 1.1f;
     internal const float AlphaAhead = 0.05f;
-    internal static List<GateTunnel> s_tunnels = [];
+    internal static readonly List<GateTunnel> s_tunnels = [];
 
-    internal static int SpansKept()
-    {
-        return SpansAhead + SpansExtra + SpansBehind + 1;
-    }
+    internal static int SpansKept() => SpansAhead + SpansExtra + SpansBehind + 1;
 
     internal static Vector ReadColor(IniFileReader ini)
     {
@@ -256,14 +256,13 @@ public class GateTunnel
             }
             else if (ini.IsValue("texture"))
             {
-                Shape? shape = ShapeMap.Effects.FindShape(ini.GetValueString());
-                if (shape != null)
+                if (ShapeMap.Effects.FindShape(ini.GetValueString()) is { } shape)
                 {
                     layer.Set(shape.Texture);
                 }
                 else
                 {
-                    GameLog.Warning($"Couldn't find Effect shape {ini.GetValueString()} for the Gate Tunnel");
+                    Log.Warning($"Couldn't find Effect shape {ini.GetValueString()} for the Gate Tunnel");
                 }
             }
         }
@@ -379,7 +378,7 @@ public class GateTunnel
         SetState(GateTunnelState.JumpDone);
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         for (int layerIndex = 0; layerIndex < LayerCount; layerIndex++)
         {
@@ -391,8 +390,6 @@ public class GateTunnel
             Layers[layerIndex].Delete();
         }
     }
-
-    public void Delete() => Destruct();
 
     public void SetState(GateTunnelState newState)
     {
@@ -412,11 +409,6 @@ public class GateTunnel
                 OnTunnelIn();
                 break;
         }
-    }
-
-    public void SetShip(ClientShip? ship)
-    {
-        Ship = ship;
     }
 
     public virtual void OnJumpDone()
@@ -462,15 +454,9 @@ public class GateTunnel
         }
     }
 
-    public virtual void OnTunnelOut()
-    {
-        TimeInTunnel = 0.0f;
-    }
+    public virtual void OnTunnelOut() => TimeInTunnel = 0.0f;
 
-    public virtual void OnTunnelIn()
-    {
-        ReleaseLight();
-    }
+    public virtual void OnTunnelIn() => ReleaseLight();
 
     public void MakeCenterLine(int keep)
     {
@@ -583,7 +569,7 @@ public class GateTunnel
         }
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void Draw(IRenderCamera? camera)
     {
         if (State == GateTunnelState.JumpDone)
         {
@@ -599,8 +585,8 @@ public class GateTunnel
         OpenGl.Disable(GlCapability.CullFace);
         OpenGl.DepthMask(WriteDepthBuffer);
         OpenGl.Enable(GlCapability.Blend);
-        RenderHost.Pipeline.SetTextureAddressU(0, global::Liberty.Graphics.TextureAddress.Wrap);
-        RenderHost.Pipeline.SetTextureAddressV(0, global::Liberty.Graphics.TextureAddress.Wrap);
+        RenderHost.Pipeline.Stage(0).AddressU = TextureAddress.Wrap;
+        RenderHost.Pipeline.Stage(0).AddressV = TextureAddress.Wrap;
         for (int layerIndex = 0; layerIndex < LayerCount; layerIndex++)
         {
             LengthSteps = -LengthSteps;
@@ -641,19 +627,19 @@ public class GateTunnel
         float ringStep = 1.0f / RingSteps;
         if (layerIndex == 0)
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+            OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
         }
         else if (layerIndex == 1)
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+            OpenGl.BlendFunction(BlendFactor.One, BlendFactor.InverseSourceAlpha);
         }
         else
         {
-            GameLog.Warning("Only two render layers in the jumpgate supported");
+            Log.Warning("Only two render layers in the jumpgate supported");
             return;
         }
 
-        uint texture = layer.GetPipelineHandle(0);
+        PipelineTexture texture = layer.GetPipelineHandle(0);
 
         float startIn = behind + Progress;
         startIn = startIn < 1.0f ? startIn : 1.0f;
@@ -661,7 +647,7 @@ public class GateTunnel
         float endIn = ahead + Progress;
         endIn = endIn < 1.0f ? endIn : 1.0f;
         float end = 0.0f < endIn ? endIn : 0.0f;
-        float range = global::System.MathF.Abs(end - start);
+        float range = MathF.Abs(end - start);
 
         float stripStart = start;
         while (step > 0.0f ? stripStart < end : stripStart > end)
@@ -671,10 +657,10 @@ public class GateTunnel
             float stripEnd = 0.0f < next ? next : 0.0f;
             stripEnd = step > 0.0f ? (stripEnd < end ? stripEnd : end) : (end < stripEnd ? stripEnd : end);
 
-            float farStart = global::System.MathF.Abs(stripStart - Progress) / range;
+            float farStart = MathF.Abs(stripStart - Progress) / range;
             farStart = 0.0f < farStart ? farStart : 0.0f;
             farStart = farStart < 1.0f ? farStart : 1.0f;
-            float farEnd = global::System.MathF.Abs(stripEnd - Progress) / range;
+            float farEnd = MathF.Abs(stripEnd - Progress) / range;
             farEnd = 0.0f < farEnd ? farEnd : 0.0f;
             farEnd = farEnd < 1.0f ? farEnd : 1.0f;
 
@@ -692,9 +678,9 @@ public class GateTunnel
             {
                 (nearAlpha, farAlpha) = (farAlpha, nearAlpha);
             }
-            float aheadStart = global::System.MathF.Abs(stripStart - start) / range + AlphaAhead;
+            float aheadStart = MathF.Abs(stripStart - start) / range + AlphaAhead;
             aheadStart = 1.0f < aheadStart ? 1.0f : aheadStart;
-            float aheadEnd = global::System.MathF.Abs(stripEnd - start) / range + AlphaAhead;
+            float aheadEnd = MathF.Abs(stripEnd - start) / range + AlphaAhead;
             aheadEnd = 1.0f < aheadEnd ? 1.0f : aheadEnd;
             float alphaStart = (farAlpha - nearAlpha) * aheadStart + nearAlpha;
             float alphaEnd = (farAlpha - nearAlpha) * aheadEnd + nearAlpha;
@@ -717,8 +703,8 @@ public class GateTunnel
             for (float around = 0.0f; around <= 1.0f; around += ringStep)
             {
                 float angle = around * 6.2831855f;
-                Vector ringStart = frameStart.Rotate(new Vector(radiusStart * global::System.MathF.Cos(angle), radiusStart * global::System.MathF.Sin(angle), 0.0f));
-                Vector ringEnd = frameEnd.Rotate(new Vector(radiusEnd * global::System.MathF.Cos(angle), radiusEnd * global::System.MathF.Sin(angle), 0.0f));
+                Vector ringStart = frameStart.Rotate(new Vector(radiusStart * MathF.Cos(angle), radiusStart * MathF.Sin(angle), 0.0f));
+                Vector ringEnd = frameEnd.Rotate(new Vector(radiusEnd * MathF.Cos(angle), radiusEnd * MathF.Sin(angle), 0.0f));
 
                 OpenGl.TexCoord2f(around + layer.UOffset, stripStart * layer.VScale + layer.VOffset);
                 OpenGl.Color4f(colorStart.X, colorStart.Y, colorStart.Z, alphaStart);

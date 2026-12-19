@@ -2,6 +2,5 @@
   <ItemGroup>
     <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
     <ProjectReference Include="..\Liberty.Files\Liberty.Files.csproj" />
-    <ProjectReference Include="..\Liberty.Engine.Scripts\Liberty.Engine.Scripts.csproj" />
   </ItemGroup>
 </Project>

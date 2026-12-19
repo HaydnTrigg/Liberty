@@ -5,7 +5,7 @@ namespace Liberty.Engine.Scene.Animation;
 
 internal sealed class TargetMap
 {
-    private readonly SortedSet<Target> _keys = [];
+    private readonly List<Target> _keys = [];
     private readonly Dictionary<Target, TargetAffectors> _values = [];
 
     public int Count => _values.Count;
@@ -18,7 +18,7 @@ internal sealed class TargetMap
         {
             value = new TargetAffectors();
             _values.Add(key, value);
-            _keys.Add(key);
+            _keys.Insert(~_keys.BinarySearch(key), key);
         }
         return value;
     }
@@ -27,30 +27,21 @@ internal sealed class TargetMap
     {
         if (_values.Remove(key))
         {
-            _keys.Remove(key);
+            _keys.RemoveAt(_keys.BinarySearch(key));
         }
     }
 
     public bool FirstKey(out Target key)
     {
-        key = _keys.Min;
+        key = _keys.Count != 0 ? _keys[0] : default;
         return _keys.Count != 0;
     }
 
     public bool NextKey(Target after, out Target key)
     {
-        if (_keys.Count != 0 && after.CompareTo(_keys.Max) < 0)
-        {
-            foreach (Target next in _keys.GetViewBetween(after, _keys.Max))
-            {
-                if (next.CompareTo(after) > 0)
-                {
-                    key = next;
-                    return true;
-                }
-            }
-        }
-        key = default;
-        return false;
+        int index = _keys.BinarySearch(after);
+        index = index >= 0 ? index + 1 : ~index;
+        key = index < _keys.Count ? _keys[index] : default;
+        return index < _keys.Count;
     }
 }

@@ -173,26 +173,27 @@ internal static class ThornUtilities
         }
     }
 
-    public static void InitializeLight(ref ThornLightProperties properties)
+    public static ThornLightProperties InitialLight()
     {
-        properties.Cutoff = 180.0f;
-        properties.IsOn = true;
-        properties.Infinite = false;
-        properties.Range = 1000.0f;
-        properties.Direction = new Vector(0.0f, 0.0f, 1.0f);
-        properties.Color = new LightRgb { R = 255, G = 255, B = 255 };
-
-        properties.D3DLight = default;
-        ref D3DLight light = ref properties.D3DLight;
-        light.Type = LightType.Spot;
-        light.Diffuse = new D3DColorValue { R = 1.0f, G = 1.0f, B = 1.0f, A = 1.0f };
-        light.Range = properties.Range;
-        light.Falloff = 1.0f;
-        light.Phi = MathConstants.Pi;
-        light.Theta = MathConstants.Pi * 0.8f;
-        light.ConstantAttenuation = 0.0f;
-        light.LinearAttenuation = 0.0f;
-        light.QuadraticAttenuation = (float)(100.0 / (properties.Range * properties.Range));
+        const float Range = 1000.0f;
+        return new()
+        {
+            Cutoff = 180.0f,
+            IsOn = true,
+            Range = Range,
+            Direction = new Vector(0.0f, 0.0f, 1.0f),
+            Color = new LightRgb { R = 255, G = 255, B = 255 },
+            D3DLight = new()
+            {
+                Type = LightType.Spot,
+                Diffuse = new D3DColorValue { R = 1.0f, G = 1.0f, B = 1.0f, A = 1.0f },
+                Range = Range,
+                Falloff = 1.0f,
+                Phi = MathConstants.Pi,
+                Theta = MathConstants.Pi * 0.8f,
+                QuadraticAttenuation = (float)(100.0 / (Range * Range)),
+            },
+        };
     }
 
     private static float MinPi(float angle) => MathConstants.Pi < angle ? MathConstants.Pi : angle;

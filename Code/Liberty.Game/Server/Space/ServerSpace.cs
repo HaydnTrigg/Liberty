@@ -30,14 +30,6 @@ public static class ServerSpace
         ServerModule.Current._phantomsUpdating = false;
     }
 
-    internal static void ForgetFound(ServerObject? @object)
-    {
-        if (ServerModule.Current._lastFoundObject.Get() == @object)
-        {
-            ServerModule.Current._lastFoundObject.CopyFrom((ServerObject?)null);
-        }
-    }
-
     public static ServerObject? FindGameObject(ObjectId id)
     {
         ServerObject? @object = null;
@@ -115,7 +107,6 @@ public static class ServerSpace
             {
                 parameters.CopyFrom(ServerModule.Current._homelessObjects[index].Parameters);
                 ServerModule.Current._homelessObjects.RemoveAt(index);
-                ForgetFound(@object);
                 return;
             }
         }
@@ -128,7 +119,6 @@ public static class ServerSpace
             if (ServerModule.Current._homelessObjects[index].Object == @object)
             {
                 ServerModule.Current._homelessObjects.RemoveAt(index);
-                ForgetFound(@object);
 
                 ObjectDestroyedMessage message = new ObjectDestroyedMessage();
                 message.Object = @object.GetId();
@@ -145,15 +135,6 @@ public static class ServerSpace
         HomelessObject homeless = new HomelessObject { Object = @object };
         homeless.Parameters.CopyFrom(parameters);
         ServerModule.Current._homelessObjects.Add(homeless);
-    }
-
-    public static void ForgetObject(ObjectId id)
-    {
-        ServerObject? @object = ServerModule.Current._lastFoundObject.Get();
-        if (@object != null && @object.CommonSimpleObject().GetId() == id)
-        {
-            ServerModule.Current._lastFoundObject.CopyFrom((ServerObject?)null);
-        }
     }
 
     public static bool FindLiveObject(ObjectId id, [NotNullWhen(true)] ref ServerObject? @object, ref StarSystem? system)
@@ -255,7 +236,7 @@ public static class ServerSpace
             }
             else
             {
-                GameLog.Warning($"No docking rings for base {player.LaunchBase:X}");
+                Log.Warning($"No docking rings for base {player.LaunchBase:X}");
 
                 SimpleObject? @base = system?.Find(new ObjectId(player.LaunchBase.Value))?.GetCommonObject() as SimpleObject;
                 if (@base != null)

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 
 namespace Liberty.Client;
 
@@ -8,25 +9,25 @@ public class ServerInfo
     public const uint InvalidId = 0xFFFFFFFF;
     public const uint PingNotAsked = 0xFFFFFFFE;
     private static long s_createdCount;
-    public readonly long CreationOrder = global::System.Threading.Interlocked.Increment(ref s_createdCount);
+    public readonly long CreationOrder = Interlocked.Increment(ref s_createdCount);
     public string Address = "";
     public uint IpAddress = LoginManager.NoIPv4Address;
-    public uint Port = 0;
-    public List<uint> Ports = new();
-    public bool Valid = false;
+    public uint Port;
+    public readonly List<uint> Ports = new();
+    public bool Valid;
     public uint Ping = PingNotAsked;
-    public long EnumerationTime = 0;
-    public uint EnumerationsSent = 0;
-    public bool Enumerating = false;
-    public bool Lan = false;
+    public long EnumerationTime;
+    public uint EnumerationsSent;
+    public bool Enumerating;
+    public bool Lan;
     public string Name = "";
     public string Description = "";
     public string Key = "";
-    public uint Players = 0;
-    public uint MaxPlayers = 0;
-    public uint Version = 0;
-    public uint Id = 0;
-    public bool RequiresPassword = false;
+    public uint Players;
+    public uint MaxPlayers;
+    public uint Version;
+    public uint Id;
+    public bool RequiresPassword;
     public bool AllowNewPlayers = true;
     public bool AllowPvp = true;
 

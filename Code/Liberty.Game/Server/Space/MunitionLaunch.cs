@@ -4,9 +4,7 @@ public class MunitionLaunch
 {
     public MunitionLaunch()
     {
-        OwnerId = ObjectId.None;
         LauncherId = SubObjectIds.None;
-        TargetId = ObjectId.None;
         TargetSubObject = SubObjectIds.None;
     }
 

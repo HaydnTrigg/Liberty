@@ -78,12 +78,7 @@ public class MissionFormation
 
     public MissionFormation()
     {
-        System = null;
-        RelativeAngle = 0.0f;
         RelativeDistance = 2500.0f;
-        RelativePosition = false;
-        HasOrientation = false;
-        ArrivalObjectId = ObjectId.None;
         ArrivalIndex = -1;
         Formation = new IdString("transport_liberty");
         Transform = Transform.Identity;

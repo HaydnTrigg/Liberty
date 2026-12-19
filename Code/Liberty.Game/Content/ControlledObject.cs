@@ -68,7 +68,6 @@ public class ControlledObject
 
     public ControlledObject(NpcObjectInfo info)
     {
-        Id = ObjectId.None;
         Reputation = info.Reputation.Object;
         System = info.System;
         Nickname = info.Nickname;

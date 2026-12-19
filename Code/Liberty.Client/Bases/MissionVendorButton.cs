@@ -6,19 +6,15 @@ namespace Liberty.Client.Bases;
 
 public class MissionVendorButton : RoomButton
 {
-    protected override void Destruct()
+    public override void Delete()
     {
-        NeuroNetMissionVendor? vendor = (NeuroNetMissionVendor?)WindowManager.Find("NN_MissionVendor");
-        if (vendor != null)
-        {
-            vendor.Close();
-        }
-        base.Destruct();
+        ((NeuroNetMissionVendor?)WindowManager.Find("NN_MissionVendor"))?.Close();
+        base.Delete();
     }
 
     public override void Activate()
     {
         WindowManager.CreateWindow("NN_MissionVendor", "NN_MissionVendor", null, null);
-        Mouse.SetEnabled(true);
+        Mouse.IsEnabled = true;
     }
 }

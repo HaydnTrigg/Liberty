@@ -1,5 +1,7 @@
+using Liberty.Game.Common.Ai;
+
 namespace Liberty.Client.Flight;
 
-public class PlayerTradelaneEvent : global::Liberty.Game.Common.Ai.TradelaneEvent
+public class PlayerTradelaneEvent : TradelaneEvent
 {
 }

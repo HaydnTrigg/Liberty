@@ -87,19 +87,9 @@ public class Mission : ContentObject
     public Mission(uint id)
     {
         this.Id = id;
-        OwnerPlayer = null;
-        OwnerClient = ClientId.None;
-        Reward = 0;
         HeartbeatSeconds = HeartbeatInterval;
-        AtSavePoint = false;
-        Ended = false;
-        JumpSystem = SystemId.None;
-        JumpGate = ObjectId.None;
-        JumpersWaiting = false;
         JumpInTimer = JumpInNotCounting;
         MissionType = MissionKind.Story;
-        Destroyed = false;
-        ResendTimer = 0.0f;
 
         Controllers.SetHeartbeatInterval(this.Id, HeartbeatInterval);
     }
@@ -262,7 +252,7 @@ public class Mission : ContentObject
             ContentPlayer? player = ContentPlayer.FindByShip(docked.Ship);
             if (player != null)
             {
-                DockedClients.Add(player.GetClient());
+                DockedClients.Add(player.Client);
             }
             break;
         }
@@ -276,7 +266,7 @@ public class Mission : ContentObject
 
         case AbortMissionMessage abort:
             if (abort.Client == OwnerClient && ContentPlayer.Find(OwnerClient) != null &&
-                RequiredOwnerPlayer.GetMission() == Id)
+                RequiredOwnerPlayer.Mission == Id)
             {
                 Fail();
             }
@@ -310,7 +300,7 @@ public class Mission : ContentObject
             break;
         }
 
-        if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.GetMission() == Id)
+        if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.Mission == Id)
         {
             UpdateObjectiveResend(message);
         }
@@ -579,7 +569,7 @@ public class Mission : ContentObject
         }
 
         ContentPlayer? owner = ContentPlayer.Find(OwnerClient);
-        if (owner != null && owner.GetMission() == Id)
+        if (owner != null && owner.Mission == Id)
         {
             EndMission();
             owner.EndMission(VisitedMissionState.Failed, true);
@@ -750,7 +740,7 @@ public class Mission : ContentObject
             return;
         }
 
-        Player.MarkObject(RequiredOwnerPlayer.GetClient(), objectId, marked);
+        Player.MarkObject(RequiredOwnerPlayer.Client, objectId, marked);
 
         if (!marked)
         {
@@ -788,6 +778,40 @@ public class Mission : ContentObject
     }
     public static readonly uint LocalObjectiveId = NicknameId.Create("LOCAL_OBJECTIVE");
     public static readonly uint RandomEncounterId = NicknameId.Create("Mission_Random_Encounter");
+
+    private static readonly IniFields<MissionSolar> s_solarFields = new()
+    {
+        ["nickname"] = (solar, ini) =>
+        {
+            solar.Name = ini.GetValueString();
+            solar.Labels.Add(NicknameId.Create(solar.Name));
+        },
+        ["orientation"] = (solar, ini) => solar.Transform.Orientation = new Matrix3(ReadQuaternion(ini)),
+        ["faction"] = (solar, ini) => Reputations.GetReputationGroup(ref solar.Faction, ini.GetValueString()),
+        ["string_id"] = (solar, ini) => solar.Text.BeginMadLib((StringId)ini.GetValueInt(0)),
+        ["pilot"] = (solar, ini) =>
+        {
+            if (Pilots.LoadPersonality(NicknameId.Create(ini.GetValueString(0)), solar.Personality))
+            {
+                solar.HasPilot = true;
+            }
+        },
+        ["archetype"] = (solar, ini) => solar.Archetype = ArchetypeId.FromNickname(ini.GetValueString()),
+        ["loadout"] = (solar, ini) => GameApi.GetLoadoutId(ref solar.Loadout, ini.GetValueString()),
+        ["system"] = (solar, ini) => GameApi.GetSystemId(ref solar.System, ini.GetValueString(0)),
+        ["base"] = (solar, ini) => GameApi.GetBaseId(ref solar.Base, ini.GetValueString()),
+        ["voice"] = (solar, ini) => GameApi.GetVoiceId(ref solar.Voice, ini.GetValueString(0)),
+        ["radius"] = (solar, ini) => solar.Radius = (float)ini.GetValueNumber(0),
+        ["label"] = (solar, ini) => solar.Labels.Add(NicknameId.Create(ini.GetValueString())),
+        ["costume"] = (solar, ini) => SpaceNpc.ReadCostume(ref solar.Costume, ini),
+        ["visit"] = (solar, ini) =>
+        {
+            if (string.Equals(ini.GetValueString(0), "unknowable", StringComparison.OrdinalIgnoreCase))
+            {
+                solar.Visit = VisitState.Never;
+            }
+        },
+    };
 
     public virtual void ReadIni(IniFileReader ini)
     {
@@ -871,75 +895,16 @@ public class Mission : ContentObject
 
                 while (ini.ReadValue())
                 {
-                    if (ini.IsValue("nickname"))
-                    {
-                        solar.Name = ini.GetValueString();
-                        solar.Labels.Add(NicknameId.Create(solar.Name));
-                    }
-                    else if (ini.IsValue("position"))
+                    if (ini.IsValue("position"))
                     {
                         float z = (float)ini.GetValueNumber(2);
                         float y = (float)ini.GetValueNumber(1);
                         float x = (float)ini.GetValueNumber(0);
                         solar.Transform.Translation = new Vector(x, y, z);
                     }
-                    else if (ini.IsValue("orientation"))
+                    else
                     {
-                        solar.Transform.Orientation = new Matrix3(ReadQuaternion(ini));
-                    }
-                    else if (ini.IsValue("faction"))
-                    {
-                        Reputations.GetReputationGroup(ref solar.Faction, ini.GetValueString());
-                    }
-                    else if (ini.IsValue("string_id"))
-                    {
-                        solar.Text.BeginMadLib((StringId)ini.GetValueInt(0));
-                    }
-                    else if (ini.IsValue("pilot"))
-                    {
-                        if (Pilots.LoadPersonality(NicknameId.Create(ini.GetValueString(0)), solar.Personality))
-                        {
-                            solar.HasPilot = true;
-                        }
-                    }
-                    else if (ini.IsValue("archetype"))
-                    {
-                        solar.Archetype = ArchetypeId.FromNickname(ini.GetValueString());
-                    }
-                    else if (ini.IsValue("loadout"))
-                    {
-                        GameApi.GetLoadoutId(ref solar.Loadout, ini.GetValueString());
-                    }
-                    else if (ini.IsValue("system"))
-                    {
-                        GameApi.GetSystemId(ref solar.System, ini.GetValueString(0));
-                    }
-                    else if (ini.IsValue("base"))
-                    {
-                        GameApi.GetBaseId(ref solar.Base, ini.GetValueString());
-                    }
-                    else if (ini.IsValue("voice"))
-                    {
-                        GameApi.GetVoiceId(ref solar.Voice, ini.GetValueString(0));
-                    }
-                    else if (ini.IsValue("radius"))
-                    {
-                        solar.Radius = (float)ini.GetValueNumber(0);
-                    }
-                    else if (ini.IsValue("label"))
-                    {
-                        solar.Labels.Add(NicknameId.Create(ini.GetValueString()));
-                    }
-                    else if (ini.IsValue("costume"))
-                    {
-                        SpaceNpc.ReadCostume(ref solar.Costume, ini);
-                    }
-                    else if (ini.IsValue("visit"))
-                    {
-                        if (string.Equals(ini.GetValueString(0), "unknowable", StringComparison.OrdinalIgnoreCase))
-                        {
-                            solar.Visit = VisitState.Never;
-                        }
+                        s_solarFields.Read(ini, solar);
                     }
                 }
             }
@@ -1345,6 +1310,37 @@ public class Mission : ContentObject
         MissionObjective.WriteAll(file, RequiredFirstPlayer.Objectives);
     }
 
+    private static readonly IniFields<MissionStoredEncounter> s_encounterFields = new()
+    {
+        ["rand_enc_owner"] = (encounter, ini) => encounter.Owner.Id = (uint)ini.GetValueInt(0),
+        ["position"] = (encounter, ini) =>
+        {
+            float z = (float)ini.GetValueNumber(2);
+            float y = (float)ini.GetValueNumber(1);
+            float x = (float)ini.GetValueNumber(0);
+            encounter.Transform.Translation = new Vector(x, y, z);
+        },
+        ["ol_priority"] = (encounter, ini) => encounter.ObjectListPriority = (ShipAi.DirectivePriority)ini.GetValueInt(0),
+        ["orientation"] = (encounter, ini) => encounter.Transform.Orientation = ReadOrientation(ini),
+        ["num_ships"] = (encounter, ini) => encounter.ShipCount = ini.GetValueInt(0),
+        ["ship_type"] = (encounter, ini) =>
+        {
+            VectorSet<uint> classes = new();
+            for (int valueIndex = 0; valueIndex < 32 && string.CompareOrdinal(ini.GetValueString((uint)valueIndex), "END") != 0; valueIndex++)
+            {
+                classes.AddUnique((uint)ini.GetValueInt((uint)valueIndex));
+            }
+            encounter.ShipTypes.Add((classes, 1.0f));
+        },
+        ["names"] = (encounter, ini) =>
+        {
+            for (int valueIndex = 0; valueIndex < 32 && string.CompareOrdinal(ini.GetValueString((uint)valueIndex), "END") != 0; valueIndex++)
+            {
+                encounter.Names.Add(NameLimits.Cut(ini.GetValueString((uint)valueIndex), NameLimits.Nickname));
+            }
+        },
+    };
+
     public void Load(IniFileReader ini)
     {
         ini.Reset();
@@ -1433,45 +1429,7 @@ public class Mission : ContentObject
 
                 while (ini.ReadValue())
                 {
-                    if (ini.IsValue("rand_enc_owner"))
-                    {
-                        encounter.Owner.Id = (uint)ini.GetValueInt(0);
-                    }
-                    else if (ini.IsValue("position"))
-                    {
-                        float z = (float)ini.GetValueNumber(2);
-                        float y = (float)ini.GetValueNumber(1);
-                        float x = (float)ini.GetValueNumber(0);
-                        encounter.Transform.Translation = new Vector(x, y, z);
-                    }
-                    else if (ini.IsValue("ol_priority"))
-                    {
-                        encounter.ObjectListPriority = (ShipAi.DirectivePriority)ini.GetValueInt(0);
-                    }
-                    else if (ini.IsValue("orientation"))
-                    {
-                        encounter.Transform.Orientation = ReadOrientation(ini);
-                    }
-                    else if (ini.IsValue("num_ships"))
-                    {
-                        encounter.ShipCount = ini.GetValueInt(0);
-                    }
-                    else if (ini.IsValue("ship_type"))
-                    {
-                        VectorSet<uint> classes = new();
-                        for (int valueIndex = 0; valueIndex < 32 && string.CompareOrdinal(ini.GetValueString((uint)valueIndex), "END") != 0; valueIndex++)
-                        {
-                            classes.AddUnique((uint)ini.GetValueInt((uint)valueIndex));
-                        }
-                        encounter.ShipTypes.Add((classes, 1.0f));
-                    }
-                    else if (ini.IsValue("names"))
-                    {
-                        for (int valueIndex = 0; valueIndex < 32 && string.CompareOrdinal(ini.GetValueString((uint)valueIndex), "END") != 0; valueIndex++)
-                        {
-                            encounter.Names.Add(NameLimits.Cut(ini.GetValueString((uint)valueIndex), NameLimits.Nickname));
-                        }
-                    }
+                    s_encounterFields.Read(ini, encounter);
                 }
 
                 encounter.Objectives.CopyFrom(objectives);
@@ -1612,23 +1570,10 @@ public class Mission : ContentObject
             }
             else if (ini.IsValue("encounter_type") && string.Equals(nickname, "RandomMission", StringComparison.OrdinalIgnoreCase))
             {
-                string type = ini.GetValueString(0);
                 MissionRandomEncounter encounter = new();
                 encounter.Name = nickname;
                 encounter.Enabled = false;
-
-                if (string.CompareOrdinal(type, "TL_Attack") == 0)
-                {
-                    encounter.Parameters = new TradeLaneAttackParameters();
-                    encounter.Parameterizer = new TradeLaneAttackParameterizer();
-                    encounter.Parameterizer.Read(encounter.Parameters, ini);
-                }
-                else if (string.CompareOrdinal(type, "SP_Attack") == 0)
-                {
-                    encounter.Parameters = new SpaceAttackParameters();
-                    encounter.Parameterizer = new SpaceAttackParameterizer();
-                    encounter.Parameterizer.Read(encounter.Parameters, ini);
-                }
+                CreateRandomEncounter(encounter, ini.GetValueString(0), ini);
 
                 if (encounter.Parameters != null)
                 {
@@ -2414,7 +2359,7 @@ public class Mission : ContentObject
                 continue;
             }
 
-            ship.SetDespawnTime(NpcDespawnTime.InWing);
+            ship.DespawnTime = NpcDespawnTime.InWing;
 
             int leader = ship.Leader;
             bool found = false;
@@ -2885,8 +2830,8 @@ public class Mission : ContentObject
                 }
                 else
                 {
-                    Vector offset = new((float)(global::System.Math.Cos(formation.RelativeAngle) * formation.RelativeDistance), 0.0f,
-                        (float)(-(global::System.Math.Sin(formation.RelativeAngle) * formation.RelativeDistance)));
+                    Vector offset = new((float)(Math.Cos(formation.RelativeAngle) * formation.RelativeDistance), 0.0f,
+                        (float)(-(Math.Sin(formation.RelativeAngle) * formation.RelativeDistance)));
                     transform.Translation = origin.RotateTranslate(offset);
                 }
             }

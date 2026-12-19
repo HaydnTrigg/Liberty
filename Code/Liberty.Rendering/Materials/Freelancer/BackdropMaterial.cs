@@ -1,5 +1,5 @@
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
@@ -9,26 +9,31 @@ public sealed class BackdropMaterial(bool backdrop) : MaterialBase
 
     public override bool IsTranslucent => false;
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         if (context?.Material != null)
         {
-            GroupMaterial.Apply(context);
+            context.RequiredMaterial.Apply(context);
         }
-        return false;
     }
 
-    public override bool Unapply(MaterialContext? context) => context?.Material != null && GroupMaterial.Unapply(context);
+    public override void Unapply(MaterialContext? context)
+    {
+        if (context?.Material != null)
+        {
+            context.RequiredMaterial.Unapply(context);
+        }
+    }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (context.Material == null)
         {
-            return false;
+            return;
         }
-        using ScopedRenderState zEnable = ScopedRenderState.SetZEnable(Pipeline, false);
-        using ScopedRenderState zWriteEnable = ScopedRenderState.SetZWriteEnable(Pipeline, false);
-        using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.Always);
-        return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+        using ScopedState<bool> zEnable = new(ref Pipeline.States.ZEnable, false);
+        using ScopedState<bool> zWriteEnable = new(ref Pipeline.States.ZWriteEnable, false);
+        using ScopedState<CompareFunction> zFunction = new(ref Pipeline.States.ZFunction, CompareFunction.Always);
+        context.RequiredMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
     }
 }

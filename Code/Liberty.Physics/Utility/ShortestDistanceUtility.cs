@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Liberty.Physics.Utility;
 
 internal static class ShortestDistanceUtility
@@ -48,7 +50,7 @@ internal static class ShortestDistanceUtility
 			}
 
 			float inverseDeterminant = 1.0f / determinant;
-			FloatPoint vertexToPoint = default; vertexToPoint.AddMultiple(in point, in firstVertex, -1.0f);
+			FloatPoint vertexToPoint = point + firstVertex * -1.0f;
 			float secondVertexWeight = inverseDeterminant * vertexToPoint.DotProduct(in directionCrossSecondEdge);
 
 			FloatPoint vertexToPointCrossFirstEdge = default; vertexToPointCrossFirstEdge.CalculateCrossProduct(in vertexToPoint, in firstEdge);
@@ -78,9 +80,9 @@ internal static class ShortestDistanceUtility
 			FindClosestPointOnEdge(in closest, in firstVertex, in thirdVertex, ref closestOnSecondEdge);
 			FindClosestPointOnEdge(in closest, in secondVertex, in thirdVertex, ref closestOnThirdEdge);
 
-			FloatPoint offsetFromFirstEdge = default; offsetFromFirstEdge.AddMultiple(in closest, in closestOnFirstEdge, -1.0f);
-			FloatPoint offsetFromSecondEdge = default; offsetFromSecondEdge.AddMultiple(in closest, in closestOnSecondEdge, -1.0f);
-			FloatPoint offsetFromThirdEdge = default; offsetFromThirdEdge.AddMultiple(in closest, in closestOnThirdEdge, -1.0f);
+			FloatPoint offsetFromFirstEdge = closest + closestOnFirstEdge * -1.0f;
+			FloatPoint offsetFromSecondEdge = closest + closestOnSecondEdge * -1.0f;
+			FloatPoint offsetFromThirdEdge = closest + closestOnThirdEdge * -1.0f;
 
 			float squaredDistanceToFirstEdge = offsetFromFirstEdge.SquaredLength();
 			float squaredDistanceToSecondEdge = offsetFromSecondEdge.SquaredLength();
@@ -93,7 +95,7 @@ internal static class ShortestDistanceUtility
 			else if (squaredDistanceToThirdEdge <= squaredDistanceToFirstEdge && squaredDistanceToThirdEdge <= squaredDistanceToFirstEdge)
 				closest.Set(in closestOnThirdEdge);
 			else
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 		}
 
 		return;

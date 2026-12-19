@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Server.Players;
 
 public ref struct CostumeReader
@@ -10,10 +12,10 @@ public ref struct CostumeReader
     public bool Read(IniFileReader ini, string? prefix)
     {
         string? key = ini.GetValueName();
-        string? file = ini.GetFileName();
+        string? file = ini.FileName;
         if (prefix != null)
         {
-            if (key.IndexOf(prefix, global::System.StringComparison.Ordinal) != 0)
+            if (key.IndexOf(prefix, StringComparison.Ordinal) != 0)
             {
                 return false;
             }
@@ -31,7 +33,7 @@ public ref struct CostumeReader
 
         if (string.CompareOrdinal(key, "hair") == 0)
         {
-            GameLog.Warning($"hair is no longer a valid bodypart in character ({file})");
+            Log.Warning($"hair is no longer a valid bodypart in character ({file})");
         }
         else if (string.CompareOrdinal(key, "accessory") == 0)
         {
@@ -58,7 +60,7 @@ public ref struct CostumeReader
         uint id = found != null ? found.Id : 0;
         if (id == 0)
         {
-            GameLog.Warning($"invalid costume part ({name}) in ({file})");
+            Log.Warning($"invalid costume part ({name}) in ({file})");
         }
         return id;
     }
@@ -69,7 +71,7 @@ public ref struct CostumeReader
         uint id = part != null ? part.Id : 0;
         if (id == 0)
         {
-            GameLog.Warning($"invalid accessory ({name}) in character ({file})");
+            Log.Warning($"invalid accessory ({name}) in character ({file})");
         }
         return id;
     }

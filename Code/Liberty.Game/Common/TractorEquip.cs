@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
@@ -20,9 +21,9 @@ public class TractorEquip : InternalEquip
     {
         if (Ship.Cast(ship) != null)
         {
-            int hardpoint = default;
-            global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = default;
-            if (Hierarchy.FindHardpointInParentSpace(ship.GetIndex(), ship.ShipArchetype().TractorSourceHardpoint.Value, ref hardpoint, ref hardpointInfo))
+            EngineInstance? hardpoint = null;
+            HardpointInfo hardpointInfo = default;
+            if (Hierarchy.FindHardpointInParentSpace(ship.Instance, ship.ShipArchetype().TractorSourceHardpoint.Value, ref hardpoint, ref hardpointInfo))
             {
                 Source.Orientation = hardpointInfo.Orientation;
                 Source.Translation = hardpointInfo.Point;
@@ -145,7 +146,7 @@ public class TractorEquip : InternalEquip
 
     public TractorFailureCode VerifyTarget(Loot? loot)
     {
-        if (loot == null || loot.GetUnits() == 0)
+        if (loot == null || loot.Units == 0)
         {
             return TractorFailureCode.NoTarget;
         }

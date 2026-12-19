@@ -28,8 +28,6 @@ public class DockGuideBehavior : GotoGuideBehavior
     public DockGuideBehavior(DockGuideDefinition definition) : base(definition)
     {
         DockTarget = definition.DockTarget;
-        DockStateChanged = false;
-        DockingStarted = false;
 
         RefreshOwn();
         if (Owner != null)
@@ -46,7 +44,6 @@ public class DockGuideBehavior : GotoGuideBehavior
     {
         DockTarget = other.DockTarget;
         DockStateChanged = other.DockStateChanged;
-        DockingStarted = false;
 
         RefreshOwn();
     }

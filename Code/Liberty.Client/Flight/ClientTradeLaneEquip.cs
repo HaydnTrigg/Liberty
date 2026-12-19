@@ -1,5 +1,6 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
@@ -7,25 +8,22 @@ public class ClientTradeLaneEquip : ClientEquip
 {
     public class RingAnimation : AnimationDatabase.ManualChannel
     {
-        public override int GetInstance()
-        {
-            return Instance;
-        }
+        public override EngineInstance? GetInstance() => Instance;
 
-        public int Instance;
+        public EngineInstance? Instance;
 
         public ClientTradeLaneEquip? Ring;
 
         public override void Update(float delta)
         {
             float angle = Require(Ring).Angle * MathConstants.DegreesToRadians;
-            EngineHost.Engine.SetJointState(GetInstance(), new global::System.ReadOnlySpan<float>(in angle));
+            Instance?.SetJointState(new ReadOnlySpan<float>(in angle));
         }
     }
 
-    public ClientTradeLaneEquip.RingAnimation Left = new();
+    public readonly ClientTradeLaneEquip.RingAnimation Left = new();
 
-    public ClientTradeLaneEquip.RingAnimation Right = new();
+    public readonly ClientTradeLaneEquip.RingAnimation Right = new();
 
     public float Angle;
 
@@ -40,32 +38,29 @@ public class ClientTradeLaneEquip : ClientEquip
     {
         Angle = 0.0f;
         Speed = 0.0f;
-        DisableCount = 0;
-        Left.Instance = -1;
-        Right.Instance = -1;
+        Left.Instance = null;
+        Right.Instance = null;
         Speed = LaneArchetype.SpinMax;
         FindRings();
         CreateEffects();
         LaneArchetype.LoadEffects();
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         LaneArchetype.UnloadEffects();
-        base.Destruct();
+        base.Delete();
     }
 
     public void FindRings()
     {
-        int root = RequiredEquipment.GetOwner().GetIndex();
-        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(root, child))
+        if (RequiredEquipment.GetOwner().Instance is not EngineInstance root)
         {
-            string? name = EngineHost.Engine.GetInstancePartName(child).Name;
-            if (name == null)
-            {
-                name = "";
-            }
+            return;
+        }
+        foreach (EngineInstance child in root.Descendants)
+        {
+            string name = child.PartName.Name ?? "";
 
             ClientTradeLaneEquip.RingAnimation? ring;
             ClientTradeLaneEquip.RingAnimation? other;
@@ -86,7 +81,7 @@ public class ClientTradeLaneEquip : ClientEquip
 
             ring.Instance = child;
             ring.Ring = this;
-            if (other.Instance != -1)
+            if (other.Instance != null)
             {
                 break;
             }
@@ -96,31 +91,31 @@ public class ClientTradeLaneEquip : ClientEquip
     public void CreateEffects()
     {
         ClientGameObject? @object = Owner;
-        int index = @object.GetIndex();
+        EngineInstance? instance = @object.GetInstance();
         ArchetypeClient.TradeLane archetype = LaneArchetype;
 
-        int part = 0;
-        global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
+        EngineInstance? part = null;
+        HardpointInfo hardpoint = default;
         EffectArchetype? effect = EffectArchetype.Find(archetype.RingTube.Id);
         if (effect != null)
         {
-            if (Hierarchy.FindHardpointInParentSpace(index, TradeLane.s_rightLaneHardpoint, ref part, ref hardpoint))
+            if (Hierarchy.FindHardpointInParentSpace(instance, TradeLane.s_rightLaneHardpoint, ref part, ref hardpoint))
             {
                 Transform transform = new Transform(hardpoint.Orientation, hardpoint.Point);
-                CreateEffectFactory.Basic.Create(effect, @object, index, transform, null);
+                CreateEffectFactory.Basic.Create(effect, @object, instance, transform, null);
             }
-            if (Hierarchy.FindHardpointInParentSpace(index, TradeLane.s_leftLaneHardpoint, ref part, ref hardpoint))
+            if (Hierarchy.FindHardpointInParentSpace(instance, TradeLane.s_leftLaneHardpoint, ref part, ref hardpoint))
             {
                 Transform transform = new Transform(hardpoint.Orientation, hardpoint.Point);
-                CreateEffectFactory.Basic.Create(effect, @object, index, transform, null);
+                CreateEffectFactory.Basic.Create(effect, @object, instance, transform, null);
             }
         }
 
         effect = EffectArchetype.Find(archetype.RingShield.Id);
-        if (effect != null && Hierarchy.FindHardpointInParentSpace(index, "HpShield01", ref part, ref hardpoint))
+        if (effect != null && Hierarchy.FindHardpointInParentSpace(instance, "HpShield01", ref part, ref hardpoint))
         {
             Transform transform = new Transform(hardpoint.Orientation, hardpoint.Point);
-            CreateEffectFactory.Basic.Create(effect, @object, index, transform, null);
+            CreateEffectFactory.Basic.Create(effect, @object, instance, transform, null);
         }
     }
 
@@ -155,11 +150,11 @@ public class ClientTradeLaneEquip : ClientEquip
             Angle -= 360.0f;
         }
 
-        if (Left.Instance != -1)
+        if (Left.Instance != null)
         {
             AnimationDatabase.Add(Left);
         }
-        if (Right.Instance != -1)
+        if (Right.Instance != null)
         {
             AnimationDatabase.Add(Right);
         }

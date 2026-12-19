@@ -24,8 +24,8 @@ public class SetLifetimeAction : TriggerAction
         NpcShip? npc = Mission.FindShip(Ship);
         if (npc != null)
         {
-            npc.SetDespawnTime(Lifetime);
-            npc.SetDespawnTimer(Lifetime);
+            npc.DespawnTime = Lifetime;
+            npc.DespawnTimer = Lifetime;
             return;
         }
 
@@ -34,8 +34,8 @@ public class SetLifetimeAction : TriggerAction
         {
             if (shipEntry.Value.HasLabel(label))
             {
-                shipEntry.Value.SetDespawnTime(Lifetime);
-                shipEntry.Value.SetDespawnTimer(Lifetime);
+                shipEntry.Value.DespawnTime = Lifetime;
+                shipEntry.Value.DespawnTimer = Lifetime;
             }
         }
     }

@@ -549,7 +549,7 @@ public abstract class RandomMission : Mission, IStateMachineGroup
         EndMission();
 
         ContentPlayer? owner = ContentPlayer.Find(OwnerClient);
-        if (owner != null && owner.GetMission() == Id)
+        if (owner != null && owner.Mission == Id)
         {
             owner.EndMission(VisitedMissionState.Failed, true);
         }
@@ -632,9 +632,9 @@ public abstract class RandomMission : Mission, IStateMachineGroup
 
         player.SetMission(Id, ClientId.None, false, StringId.None);
 
-        RequirePlayer(player.GetClient()).SendTemporaryObjective();
-        Player.DisplayMissionMessage(player.GetClient(), new FormattedText(), MissionMessageType.Start, false);
-        Player.DisplayMissionMessage(player.GetClient(), MissionOffer, MissionMessageType.History, false);
+        RequirePlayer(player.Client).SendTemporaryObjective();
+        Player.DisplayMissionMessage(player.Client, new FormattedText(), MissionMessageType.Start, false);
+        Player.DisplayMissionMessage(player.Client, MissionOffer, MissionMessageType.History, false);
     }
 
     public virtual void ChangePlayerReputationOnce(ClientId client, ReputationGroupId faction, float amount, bool always, bool empathy)

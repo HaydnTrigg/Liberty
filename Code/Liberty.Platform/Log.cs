@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -7,22 +9,25 @@ namespace Liberty.Platform;
 public static class Log
 {
     private static readonly Lock s_sync = new();
-    private static readonly List<LogSink> s_sinks = [new ConsoleSink()];
+    private static readonly bool s_consoleColors = !Console.IsOutputRedirected;
+    private static readonly List<LogFile> s_files = [];
     private static readonly HashSet<string> s_onceKeys = [];
 
     public static LogSeverity MaxSeverity { get; set; } = LogSeverity.Trace5;
 
-    public static void Write(LogSeverity severity, string text, LogStyle style = LogStyle.Normal)
+    public static void Write(LogSeverity severity, string text)
     {
         if (severity > MaxSeverity)
         {
             return;
         }
+        text = text.TrimEnd(' ', '\t', '\n', '\v', '\f', '\r');
         lock (s_sync)
         {
-            foreach (LogSink sink in s_sinks)
+            WriteConsole(severity, text);
+            foreach (LogFile file in s_files)
             {
-                sink.Write(severity, style, text);
+                file.Write(severity, text);
             }
         }
     }
@@ -56,14 +61,19 @@ public static class Log
 
     public static bool OpenFile(string path, LogSeverity maxSeverity, bool append, string? header = null)
     {
-        FileSink? sink = FileSink.Open(path, maxSeverity, append, header);
-        if (sink == null)
+        StreamWriter writer;
+        try
         {
+            writer = new(new FileStream(path, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Warning($"Could not open the log file {path}: {exception.Message}");
             return false;
         }
         lock (s_sync)
         {
-            s_sinks.Add(sink);
+            s_files.Add(new LogFile(writer, maxSeverity, header));
         }
         return true;
     }
@@ -72,22 +82,33 @@ public static class Log
     {
         lock (s_sync)
         {
-            for (int sinkIndex = s_sinks.Count - 1; sinkIndex >= 0; sinkIndex--)
+            foreach (LogFile file in s_files)
             {
-                if (s_sinks[sinkIndex] is not ConsoleSink)
-                {
-                    s_sinks[sinkIndex].Close();
-                    s_sinks.RemoveAt(sinkIndex);
-                }
+                file.Close();
             }
+            s_files.Clear();
         }
     }
 
     public static string ReportText(LogSeverity severity, string text, string file, int line) =>
-        $"{System.IO.Path.GetFileName(file)}({line}) : {Label(severity)}: {text}";
+        $"{Path.GetFileName(file)}({line}) : {Label(severity)}: {text}";
 
     private static void Report(LogSeverity severity, string text, string file, int line) =>
         Write(severity, ReportText(severity, text, file, line));
+
+    private static void WriteConsole(LogSeverity severity, string text)
+    {
+        bool colored = s_consoleColors && severity <= LogSeverity.Warning;
+        if (colored)
+        {
+            Console.ForegroundColor = severity == LogSeverity.Warning ? ConsoleColor.Yellow : ConsoleColor.Red;
+        }
+        Console.Out.WriteLine(text);
+        if (colored)
+        {
+            Console.ResetColor();
+        }
+    }
 
     private static string Label(LogSeverity severity) => severity switch
     {
@@ -97,4 +118,30 @@ public static class Log
         LogSeverity.Notice => "NOTICE",
         _ => $"TRACE_{severity - LogSeverity.Trace1 + 1}",
     };
+
+    private sealed class LogFile(StreamWriter writer, LogSeverity maxSeverity, string? header)
+    {
+        private int _lineCount;
+
+        public void Write(LogSeverity severity, string text)
+        {
+            if (severity > maxSeverity)
+            {
+                return;
+            }
+            if (header == null)
+            {
+                writer.WriteLine(text);
+                return;
+            }
+            if (_lineCount == 0)
+            {
+                writer.WriteLine(header);
+            }
+            _lineCount++;
+            writer.WriteLine($"{_lineCount,6:x}: {text}");
+        }
+
+        public void Close() => writer.Dispose();
+    }
 }

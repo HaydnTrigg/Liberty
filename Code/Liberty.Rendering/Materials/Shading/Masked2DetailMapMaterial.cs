@@ -1,5 +1,5 @@
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Shading;
 
@@ -7,21 +7,21 @@ public sealed class Masked2DetailMapMaterial : TwoPassDetailMapMaterial
 {
     public override string TypeName => "Masked2DetailMapMaterial";
 
-    public override bool Verify(uint maxPasses, float maxDetailLevel)
+    protected override bool VerifyStates()
     {
         CurrentPassCount = 2;
         UpdateUseDetailMaps();
         VerifyTextures();
         UseDetailStage = true;
         ApplyPass(0);
-        bool pass0Verified = Pipeline.VerifyState() >= GraphicsResult.Ok;
+        bool pass0Verified = Pipeline.VerifyState();
         ApplyPass(1);
-        GraphicsResult result = Pipeline.VerifyState();
-        bool pass1Verified = result >= GraphicsResult.Ok;
+        bool result = Pipeline.VerifyState();
+        bool pass1Verified = result;
         UseDetailStage = pass0Verified && pass1Verified;
         if (!pass0Verified || !pass1Verified || !UseDetailMaps)
         {
-            DisconnectTexture(Textures[Detail0Texture]);
+            DisconnectTexture(Textures[Detail0]);
             UseDetailStage = false;
             UseDetailMaps = false;
             CurrentPassCount = 1;
@@ -29,32 +29,31 @@ public sealed class Masked2DetailMapMaterial : TwoPassDetailMapMaterial
             result = Pipeline.VerifyState();
         }
         Unapply(null);
-        return result >= GraphicsResult.Ok;
+        return result;
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (CurrentPassCount == 1)
         {
-            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, false);
+            using ScopedState<bool> alphaTest = new(ref Pipeline.States.AlphaTestEnable, false);
             ApplyPass(0);
             Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         else
         {
-            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, true);
-            using ScopedRenderState alphaReference = ScopedRenderState.SetAlphaReference(Pipeline, 254);
-            using ScopedRenderState alphaFunction = ScopedRenderState.SetAlphaFunction(Pipeline, CompareFunction.Less);
+            using ScopedState<bool> alphaTest = new(ref Pipeline.States.AlphaTestEnable, true);
+            using ScopedState<uint> alphaReference = new(ref Pipeline.States.AlphaReference, 254);
+            using ScopedState<CompareFunction> alphaFunction = new(ref Pipeline.States.AlphaFunction, CompareFunction.Less);
             ApplyPass(0);
             Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
-            Pipeline.SetAlphaReference(1);
-            Pipeline.SetAlphaFunction(CompareFunction.Greater);
-            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
+            Pipeline.States.AlphaReference = 1;
+            Pipeline.States.AlphaFunction = CompareFunction.Greater;
+            using ScopedState<CompareFunction> zFunction = new(ref Pipeline.States.ZFunction, CompareFunction.LessEqual);
             ApplyPass(1);
             Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         Unapply(null);
-        return true;
     }
 
     private void ApplyPass(uint pass)
@@ -62,31 +61,31 @@ public sealed class Masked2DetailMapMaterial : TwoPassDetailMapMaterial
         if (CurrentPassCount == 1)
         {
             Pipeline.SetMaterial(Material);
-            SetStageTexture(0, Textures[DiffuseTexture]);
-            SetStageStates(0, MaterialStates.StageModulate);
-            SetStageStates(1, MaterialStates.StageDisable);
-            SetRenderStates(MaterialStates.RenderOpaque);
+            SetStageTexture(0, Textures[Diffuse]);
+            MaterialStates.Modulate(ref Pipeline.Stage(0));
+            MaterialStates.Disable(ref Pipeline.Stage(1));
+            MaterialStates.Lit(ref Pipeline.States, false);
             return;
         }
         switch (pass)
         {
             case 0:
                 Pipeline.SetMaterial(Material);
-                SetStageTexture(0, Textures[DiffuseTexture]);
-                SetStageTexture(1, Textures[Detail0Texture]);
-                SetStageStates(0, MaterialStates.StageModulate);
-                SetStageStates(1, MaterialStates.StageDetail);
-                SetStageStates(2, MaterialStates.StageDisable);
-                SetRenderStates(MaterialStates.RenderOpaque);
-                Pipeline.SetTextureCoordinateIndex(1, 0);
+                SetStageTexture(0, Textures[Diffuse]);
+                SetStageTexture(1, Textures[Detail0]);
+                MaterialStates.Modulate(ref Pipeline.Stage(0));
+                MaterialStates.Detail(ref Pipeline.Stage(1));
+                MaterialStates.Disable(ref Pipeline.Stage(2));
+                MaterialStates.Lit(ref Pipeline.States, false);
+                Pipeline.Stage(1).TextureCoordinateIndex = 0;
                 SetStageTileRate(1, TileRate0);
                 break;
             case 1:
-                SetStageStates(1, MaterialStates.StageDetail);
-                SetStageStates(2, MaterialStates.StageDisable);
-                SetRenderStates(MaterialStates.RenderAlphaBlend);
-                SetStageTexture(1, Textures[Detail1Texture]);
-                Pipeline.SetTextureCoordinateIndex(1, 0);
+                MaterialStates.Detail(ref Pipeline.Stage(1));
+                MaterialStates.Disable(ref Pipeline.Stage(2));
+                MaterialStates.Lit(ref Pipeline.States, true);
+                SetStageTexture(1, Textures[Detail1]);
+                Pipeline.Stage(1).TextureCoordinateIndex = 0;
                 SetStageTileRate(1, TileRate1);
                 break;
         }

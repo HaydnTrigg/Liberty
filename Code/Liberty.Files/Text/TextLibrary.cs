@@ -29,20 +29,16 @@ public static class TextLibrary
         }
     }
 
-    public static bool FindString(uint ids, out string text, out uint length)
+    public static bool TryFindString(uint ids, out string text)
     {
         text = "";
-        bool found = Module(ids) is TextModule module && module.FindString((ushort)ids, out text);
-        length = (uint)text.Length;
-        return found;
+        return Module(ids) is TextModule module && module.FindString((ushort)ids, out text);
     }
 
-    public static bool FindInfocard(uint ids, out string text, out uint length)
+    public static bool TryFindInfocard(uint ids, out string text)
     {
         text = "";
-        bool found = Module(ids) is TextModule module && module.FindInfocard((ushort)ids, out text);
-        length = (uint)text.Length;
-        return found;
+        return Module(ids) is TextModule module && module.FindInfocard((ushort)ids, out text);
     }
 
     private static TextModule? Module(uint ids)

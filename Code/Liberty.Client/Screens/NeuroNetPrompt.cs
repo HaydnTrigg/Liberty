@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Text;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Game.Common;
@@ -6,17 +8,14 @@ namespace Liberty.Client.Screens;
 
 public class NeuroNetPrompt : WindowControl, Event.IHandler
 {
-    public NeuroNetPrompt()
-    {
-        WindowManager.ModalCount++;
-    }
+    public NeuroNetPrompt() => WindowManager.ModalCount++;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         WindowManager.ModalCount--;
         WindowManager.SetFocus(null);
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -41,12 +40,12 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
         {
             EditBox.SetSize(GeneralDialogs.PromptEditWidth, GeneralDialogs.PromptEditHeight);
             EditBox.SetPosition(new Vector(GeneralDialogs.PromptEditX, GeneralDialogs.PromptEditY, -1.0f));
-            EditBox.SetOutline(false);
+            EditBox.Outline = false;
             EditBox.SetPassword(true);
             EditBox.SetUseStyle(true);
             EditBox.SetIme(false);
-            EditBox.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
-            RenderDisplayList prefix = EditBox.GetPrefix();
+            EditBox.Style.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
+            RenderDisplayList prefix = EditBox.Prefix;
             prefix.Nodes.Clear();
             prefix.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
             prefix.Nodes.Add(new RdlEntry(new TextSpanNode(" ", -1)));
@@ -111,10 +110,7 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
         return base.HandleCommand(command, sender, value);
     }
 
-    public override void ShowAt(Vector offset)
-    {
-        GeneralDialogs.ShowDialogAt(this, offset);
-    }
+    public override void ShowAt(Vector offset) => GeneralDialogs.ShowDialogAt(this, offset);
 
     public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
@@ -180,8 +176,7 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
 
     public void SetChoice(int choiceIndex, RenderDisplayList list)
     {
-        RichTextWireButtonControl? button = choiceIndex == 0 ? FirstButton : choiceIndex == 1 ? SecondButton : null;
-        if (button == null)
+        if ((choiceIndex == 0 ? FirstButton : choiceIndex == 1 ? SecondButton : null) is not { } button)
         {
             return;
         }
@@ -200,19 +195,16 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
             EditBox.GetText(ref enteredText, 1024);
             EnteredText.Clear().Append(enteredText);
         }
-        if (Answer != null)
-        {
-            Answer.Value = answer;
-        }
+        Answer?.Value = answer;
         ReleaseMouse();
         WindowManager.Destroy(this);
     }
 
-    public global::System.Runtime.CompilerServices.StrongBox<PromptAnswer>? Answer = null;
+    public StrongBox<PromptAnswer>? Answer;
 
-    public global::System.Text.StringBuilder? EnteredText = null;
+    public StringBuilder? EnteredText;
 
-    public PromptKind Kind = PromptKind.TextEntry;
+    public PromptKind Kind;
 
     public RichTextWindow? Text;
 

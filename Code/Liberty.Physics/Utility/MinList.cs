@@ -15,20 +15,11 @@ internal class MinList
 	public ushort FirstElement;
 	public ushort ElementCount;
 
-	public object FindMinElement()
-	{
-		return _elements[FirstElement].Element;
-	}
+	public object FindMinElement() => _elements[FirstElement].Element;
 
-	public bool HasElements()
-	{
-		return (ElementCount > 0);
-	}
+	public bool HasElements() => (ElementCount > 0);
 
-	public float FindMinValue()
-	{
-		return MinValue;
-	}
+	public float FindMinValue() => MinValue;
 
 	public MinList(int initialSize = 4)
 	{

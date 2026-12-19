@@ -15,24 +15,35 @@ public sealed class GameWindow
 
     private const uint WindowStyle = User32.StyleCaption | User32.StyleSystemMenu | User32.StyleMinimizeBox | User32.StyleClipChildren;
 
-    private static WindowHandlers? s_handlers;
+    public static int ShowCommand { get; set; } = StartupShowCommand();
+
+    private static bool s_quit;
+
+    private readonly WindowMessageHandler _message;
+
+    private readonly Func<KeyInput, bool> _key;
+
+    private readonly Action _beforePump;
 
     private bool _applicationActive = true;
 
-    private GameWindow(nint handle)
+    private bool _fullscreen;
+
+    private GameWindow(nint handle, WindowMessageHandler message, Func<KeyInput, bool> key, Action beforePump)
     {
         Handle = handle;
+        _message = message;
+        _key = key;
+        _beforePump = beforePump;
     }
 
     public static GameWindow? Main { get; private set; }
 
-    public event Action<int>? KeyDown;
+    public static int ExitCode { get; private set; }
 
-    public event Action<bool>? ActiveChanged;
+    public event Action<VirtualKey>? KeyDown;
 
     public nint Handle { get; }
-
-    public bool IsFullscreen { get; private set; }
 
     public int RenderWidth { get; private set; }
 
@@ -54,17 +65,17 @@ public sealed class GameWindow
         }
     }
 
-    public static GameWindow Create(nint icon, bool fullscreen, int width, int height, WindowHandlers windowHandlers)
+    public static GameWindow Create(nint icon, bool fullscreen, int width, int height, WindowMessageHandler message,
+        Func<KeyInput, bool> key, Action beforePump)
     {
         if (Main != null)
         {
             throw new InvalidOperationException("The game window exists already.");
         }
-        s_handlers = windowHandlers;
 
         nint instance = Kernel32.GetModuleHandleW(null);
         User32.RegisterWindowClass(Name, User32.ClassDoubleClicks, instance, icon, User32.LoadCursorW(0, User32.IdcArrow),
-            Gdi32.GetStockObject(Gdi32.BlackBrush), WindowProcedure);
+            Gdi.GetStockObject(Gdi.BlackBrush), WindowProcedure);
 
         width = width != 0 ? width : DefaultWidth;
         height = height != 0 ? height : DefaultHeight;
@@ -86,7 +97,7 @@ public sealed class GameWindow
         {
             throw new InvalidOperationException($"The game window could not be made ({Marshal.GetLastPInvokeError()}).");
         }
-        Main = new GameWindow(handle);
+        Main = new GameWindow(handle, message, key, beforePump);
         Input.Mouse.Attach(Main);
         Ime.Enable(false);
         return Main;
@@ -96,11 +107,11 @@ public sealed class GameWindow
     {
         RenderWidth = width;
         RenderHeight = height;
-        IsFullscreen = fullscreen;
+        _fullscreen = fullscreen;
 
         if (fullscreen)
         {
-            MonitorInfo monitor = new() { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+            User32.MonitorInfo monitor = new() { Size = (uint)Marshal.SizeOf<User32.MonitorInfo>() };
             User32.GetMonitorInfoW(User32.MonitorFromWindow(Handle, User32.MonitorDefaultToNearest), ref monitor);
             int monitorWidth = monitor.Monitor.Right - monitor.Monitor.Left;
             int monitorHeight = monitor.Monitor.Bottom - monitor.Monitor.Top;
@@ -114,26 +125,67 @@ public sealed class GameWindow
         }
 
         User32.SetWindowLongW(Handle, User32.StyleIndex, unchecked((int)WindowStyle));
-        User32.SetWindowPos(Handle, 0, 0, 0, 0, 0, User32.SwpNoSize | User32.SwpNoMove | User32.SwpNoZOrder | User32.SwpFrameChanged);
+        User32.SetWindowPos(Handle, 0, 0, 0, 0, 0, User32.SwpNoSize | User32.SwpNoMove | User32.SwpNoZOrder | User32.SwpFrameChanged | User32.SwpNoActivate);
         Rect frame = new() { Right = width, Bottom = height };
         User32.AdjustWindowRectExForDpi(ref frame, (uint)User32.GetWindowLongW(Handle, User32.StyleIndex), User32.GetMenu(Handle) != 0,
             (uint)User32.GetWindowLongW(Handle, User32.ExtendedStyleIndex), User32.GetDpiForWindow(Handle));
         User32.SetWindowPos(Handle, User32.NotTopmost, 0, 0, frame.Right - frame.Left, frame.Bottom - frame.Top,
-            User32.SwpNoMove | User32.SwpNoCopyBits);
-        User32.ShowWindow(Handle, hidden ? User32.ShowHide : User32.ShowNormal);
+            User32.SwpNoMove | User32.SwpNoCopyBits | User32.SwpNoActivate);
+        User32.ShowWindow(Handle, hidden ? User32.ShowHide : ShowCommand);
         User32.InvalidateRect(0, 0, true);
     }
 
-    internal static bool FilterMessage(in Message message)
+    public static bool Pump()
     {
-        if (message.Id is User32.WmKeyDown or User32.WmSysKeyDown)
+        if (s_quit)
         {
-            Main?.KeyDown?.Invoke((int)message.WParam);
+            return false;
         }
-        return s_handlers?.KeyMessage != null && s_handlers.KeyMessage(message.Window, message.Id, (long)message.WParam, message.LParam);
+        Main?._beforePump();
+        while (User32.PeekMessageW(out User32.Message message, 0, 0, 0, User32.PeekNoRemove))
+        {
+            if (User32.GetMessageW(out message, 0, 0, 0) == 0)
+            {
+                s_quit = true;
+                ExitCode = (int)message.WParam;
+                return false;
+            }
+            if (Main?.FilterMessage(message) == true)
+            {
+                continue;
+            }
+            User32.TranslateMessage(message);
+            User32.DispatchMessageW(message);
+        }
+        return true;
     }
 
-    internal static void BeforePump() => s_handlers?.BeforePump?.Invoke();
+    private bool FilterMessage(in User32.Message message)
+    {
+        VirtualKey key = (VirtualKey)message.WParam;
+        switch (message.Id)
+        {
+            case WindowMessage.KeyDown:
+            case WindowMessage.SystemKeyDown:
+                Keyboard.Press(key, true);
+                KeyDown?.Invoke(key);
+                return _key(KeyInput.Pressed(key, (message.LParam & Keyboard.PreviousStateFlag) != 0));
+            case WindowMessage.KeyUp:
+            case WindowMessage.SystemKeyUp:
+                Keyboard.Press(key, false);
+                return _key(KeyInput.Released(key));
+            case WindowMessage.Character:
+                return _key(KeyInput.Typed((char)message.WParam));
+            default:
+                return false;
+        }
+    }
+
+    private static int StartupShowCommand()
+    {
+        Kernel32.GetStartupInfoW(out Kernel32.StartupInfo startup);
+        return (startup.Flags & Kernel32.StartUseShowWindow) != 0 ? startup.ShowWindow : User32.ShowNormal;
+    }
 
     private Rect ClientRectangle()
     {
@@ -144,47 +196,49 @@ public sealed class GameWindow
     private void OnActivateApplication(bool active)
     {
         _applicationActive = active;
-        if (IsFullscreen)
+        if (_fullscreen)
         {
             User32.SetWindowPos(Handle, active ? User32.Topmost : User32.NotTopmost, 0, 0, 0, 0,
                 User32.SwpNoMove | User32.SwpNoSize | User32.SwpNoActivate);
         }
-        ActiveChanged?.Invoke(active);
     }
 
-    private static nint WindowProcedure(nint window, uint message, nuint wParam, nint lParam)
+    private static nint WindowProcedure(nint window, WindowMessage message, nuint wParam, nint lParam)
     {
         try
         {
-            if (message == User32.WmActivateApp && Main != null && Main.Handle == window)
+            if (message == WindowMessage.ActivateApp && Main != null && Main.Handle == window)
             {
                 Main.OnActivateApplication(wParam != 0);
             }
 
-            long handled = 0;
-            if (s_handlers?.Message != null && s_handlers.Message(window, message, (long)wParam, lParam, ref handled))
+            if (Main != null && Main._message(message, wParam, lParam, out nint handled))
             {
-                return (nint)handled;
+                return handled;
             }
 
             switch (message)
             {
-                case User32.WmInput:
+                case WindowMessage.ImeCharacter when Main != null:
+                    Main._key(KeyInput.Typed((char)wParam));
+                    return 0;
+                case WindowMessage.Input:
                     Input.Mouse.OnRawInput(lParam);
                     break;
-                case User32.WmSetFocus:
+                case WindowMessage.SetFocus:
                     Input.Mouse.OnFocus(true);
                     break;
-                case User32.WmKillFocus:
+                case WindowMessage.KillFocus:
                     Input.Mouse.OnFocus(false);
+                    Keyboard.ReleaseAll();
                     break;
-                case User32.WmMouseMove:
+                case WindowMessage.MouseMove:
                     Input.Mouse.OnSystemMove();
                     break;
-                case User32.WmClose:
+                case WindowMessage.Close:
                     User32.DestroyWindow(window);
                     return 0;
-                case User32.WmDestroy:
+                case WindowMessage.Destroy:
                     User32.PostQuitMessage(0);
                     return 0;
             }

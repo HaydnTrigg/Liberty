@@ -4,13 +4,10 @@ namespace Liberty.Client.Flight;
 
 public class ClientFuseDatabase : FuseDatabase
 {
-    protected Dictionary<uint, ClientFuse> Fuses = [];
-    protected static ClientFuseDatabase Instance = new();
+    protected readonly Dictionary<uint, ClientFuse> Fuses = [];
+    protected static readonly ClientFuseDatabase Instance = new();
 
-    public static Dictionary<uint, ClientFuse> GetFuses()
-    {
-        return Instance.Fuses;
-    }
+    public static Dictionary<uint, ClientFuse> GetFuses() => Instance.Fuses;
 
     public new static void Shutdown()
     {
@@ -59,8 +56,5 @@ public class ClientFuseDatabase : FuseDatabase
         }
     }
 
-    internal static ClientFuse? Find(in IdString name)
-    {
-        return ClientFuseDatabase.GetFuses().GetValueOrDefault(name.Id);
-    }
+    internal static ClientFuse? Find(in IdString name) => ClientFuseDatabase.GetFuses().GetValueOrDefault(name.Id);
 }

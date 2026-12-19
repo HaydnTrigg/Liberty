@@ -110,7 +110,7 @@ public class DestroyMission : RandomMission
                 EncounterTimerMessage? failed = StateMachineEvents.GetStateMessage<EncounterTimerMessage>(@event, GetState());
                 if (failed != null)
                 {
-                    uint machine = failed.GetSender();
+                    uint machine = failed.Sender;
                     RunningMachines.Remove(machine);
                     RemoveStateMachineById(machine);
                     FailureReason = failed.Value;
@@ -120,7 +120,7 @@ public class DestroyMission : RandomMission
                 EncounterDoneMessage? done = StateMachineEvents.GetStateMessage<EncounterDoneMessage>(@event, GetState());
                 if (done != null)
                 {
-                    EndEncounter(done.GetSender());
+                    EndEncounter(done.Sender);
                     if (RunningMachines.Count == 0 && StartingMachines.Count == 0)
                     {
                         if (PendingMachines.Count == 0)
@@ -164,8 +164,8 @@ public class DestroyMission : RandomMission
             {
                 SetState(State.StateRunning);
             }
-            StartingMachines.Remove(started.GetSender());
-            RunningMachines.AddUnique(started.GetSender());
+            StartingMachines.Remove(started.Sender);
+            RunningMachines.AddUnique(started.Sender);
             return true;
         }
 
@@ -174,11 +174,8 @@ public class DestroyMission : RandomMission
         if (controller == null)
 
         {
-
             return false;
-
         }
-
 
         switch (controller)
         {
@@ -205,7 +202,7 @@ public class DestroyMission : RandomMission
 
             case WriteSaveMessage save:
             {
-                if (GameApi.SinglePlayer() && save.Client == RequiredOwnerPlayer.GetClient() &&
+                if (GameApi.SinglePlayer() && save.Client == RequiredOwnerPlayer.Client &&
                     (RunningMachines.Count == 0 || FindEncounter(RunningMachines[0]).IsRunning()))
                 {
                     TextWriter file = save.File;
@@ -301,7 +298,7 @@ public class DestroyMission : RandomMission
         text.BeginMadLib(GetFailureText(reason));
         if (PlayerList.Count != 0)
         {
-            Player.DisplayMissionMessage(PlayerList[0].GetClient(), text, MissionMessageType.Failure, true);
+            Player.DisplayMissionMessage(PlayerList[0].Client, text, MissionMessageType.Failure, true);
         }
 
         base.MissionFailed(reason);

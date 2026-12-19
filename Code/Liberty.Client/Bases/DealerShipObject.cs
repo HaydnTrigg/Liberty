@@ -1,40 +1,35 @@
-using Liberty.Client.Screens;
 using Liberty.Client.Common;
+using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Bases;
 
 public class DealerShipObject : SupportObject
 {
-    public override bool IsAmbientLit()
-    {
-        return false;
-    }
+    public override bool IsAmbientLit() => false;
 
-    public override int GetInstance()
-    {
-        return Instance;
-    }
+    public override EngineInstance? GetInstance() => Instance;
 
-    public int Instance = -1;
+    public EngineInstance? Instance;
     public bool CastsShadow;
-    public ShipEquipmentModels Equipment = new();
+    public readonly ShipEquipmentModels Equipment = new();
 
     public DealerShipObject(RoomObject? room, DealerShipDescription description) : base(room)
     {
-        CastsShadow = false;
         Equipment.Initialize();
         Init(description);
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Equipment.Release();
-        if (Instance != -1)
+        if (Instance != null)
         {
-            EngineHost.Engine.DestroyInstance(Instance);
+            Instance?.Destroy();
         }
         Equipment.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public void Init(DealerShipDescription description)
@@ -43,9 +38,8 @@ public class DealerShipObject : SupportObject
         SetFloorHeight(description.FloorHeight - 1.6f);
 
         ArchetypeClient.Root root = description.Ship.RequireClientObject<ArchetypeClient.Root>();
-        int engineArchetype = -1;
-        Instance = ModelLoader.LoadInstance(description.Ship.ArchetypeFile, null, root.MaterialLibraries, Materials, ref engineArchetype);
-        if (Instance != -1)
+        Instance = ModelLoader.LoadInstance(description.Ship.ArchetypeFile, null, root.MaterialLibraries, Materials, out EngineArchetype? engineArchetype);
+        if (Instance != null)
         {
             Csys csys = new Csys();
             csys.Initialize(description.Position, description.Orientation);
@@ -60,12 +54,9 @@ public class DealerShipObject : SupportObject
         ApplyLods(root, engineArchetype);
     }
 
-    public override void Update(double deltaTime)
-    {
-        EngineHost.Engine.UpdateInstance(Instance, (float)deltaTime);
-    }
+    public override void Update(double deltaTime) => Instance?.UpdateJoints();
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override void Draw(IRenderCamera camera)
     {
         if (CastsShadow)
         {

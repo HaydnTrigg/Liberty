@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Liberty.Files.FileSystems;
+using Liberty.Files.Utf;
 
 namespace Liberty.Engine.Scene.Animation;
 
@@ -18,70 +18,47 @@ public sealed class ScriptArchetype
 
     public float Duration => LongestChannel?.Duration ?? -1;
 
-    internal void Load(string name, FileSystem files)
+    internal void Load(string name, UtfEntry directory)
     {
         Name = name;
 
-        nint search = files.FindFirst("*", out FindData found);
-        if (search == FileSystem.InvalidHandle)
-        {
-            return;
-        }
-
         float longestDuration = -1;
-
-        do
+        foreach (UtfEntry entry in directory.Children)
         {
-            if ((found.Attributes & FileAttribute.Directory) == 0)
+            if (!entry.IsDirectory)
             {
-                if (found.Name == "Root height")
+                if (entry.Name == "Root height")
                 {
-                    nint handle = files.OpenChild(SceneFiles.Describe(found.Name, search));
-                    if (handle != FileSystem.InvalidHandle)
-                    {
-                        byte[] bytes = new byte[4];
-                        BitConverter.TryWriteBytes(bytes, StartHeight);
-                        files.Read(handle, bytes, out _);
-                        StartHeight = BitConverter.ToSingle(bytes);
-                        files.CloseHandle(handle);
-
-                        StartHeightValid = true;
-                    }
+                    byte[] bytes = BitConverter.GetBytes(StartHeight);
+                    entry.Read(bytes);
+                    StartHeight = BitConverter.ToSingle(bytes);
+                    StartHeightValid = true;
                 }
             }
-            else if (!found.Name.StartsWith('.'))
+            else if (!entry.Name.StartsWith('.') && !entry.Name.StartsWith("Event map", StringComparison.Ordinal))
             {
-                files.CreateInstance(SceneFiles.Describe(found.Name, search), out FileSystem? map);
+                ChannelMapping mapping = new();
+                Channels.Add(mapping);
 
-                if (map != null && !found.Name.StartsWith("Event map", StringComparison.Ordinal))
+                if (entry.Name.StartsWith("Joint map", StringComparison.Ordinal))
                 {
-                    ChannelMapping mapping = new();
-                    Channels.Add(mapping);
+                    mapping.ReadJoint(entry);
+                }
+                else if (entry.Name.StartsWith("Object map", StringComparison.Ordinal))
+                {
+                    mapping.ReadObject(entry);
+                }
 
-                    if (found.Name.StartsWith("Joint map", StringComparison.Ordinal))
+                if (mapping.Archetype != null)
+                {
+                    float channelDuration = mapping.Archetype.Duration;
+                    if (longestDuration < channelDuration)
                     {
-                        mapping.ReadJoint(map);
-                    }
-                    else if (found.Name.StartsWith("Object map", StringComparison.Ordinal))
-                    {
-                        mapping.ReadObject(map);
-                    }
-
-                    if (mapping.Archetype != null)
-                    {
-                        float channelDuration = mapping.Archetype.Duration;
-                        if (longestDuration < channelDuration)
-                        {
-                            LongestChannel = mapping.Archetype;
-                            longestDuration = channelDuration;
-                        }
+                        LongestChannel = mapping.Archetype;
+                        longestDuration = channelDuration;
                     }
                 }
-                map?.Release();
             }
         }
-        while (files.FindNext(search, out found));
-
-        files.FindClose(search);
     }
 }

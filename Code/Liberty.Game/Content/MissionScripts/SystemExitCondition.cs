@@ -6,8 +6,6 @@ public class SystemExitCondition : TriggerCondition
 {
     public SystemExitCondition(MissionBase mission) : base(mission)
     {
-        System = SystemId.None;
-        ToSystem = SystemId.None;
     }
 
     public SystemId System;

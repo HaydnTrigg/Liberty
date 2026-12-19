@@ -13,18 +13,14 @@ public class UIScroll : WindowControl
         return Inverse.RotateTranslate(planePoint);
     }
 
-    public bool OnBar(in Vector point)
-    {
-        return point.X >= 0.0f && point.X < Width && point.Y <= 0.0f && point.Y > -Height;
-    }
+    public bool OnBar(in Vector point) => point.X >= 0.0f && point.X < Width && point.Y <= 0.0f && point.Y > -Height;
 
     public void TellParent(ControlNotification message)
     {
         if (Parent != null)
         {
             WindowControl? control = Parent.AsControl();
-            if (control != null)
-                control.HandleMessage(message, AsControl(), 0);
+            control?.HandleMessage(message, AsControl(), 0);
         }
     }
 
@@ -33,12 +29,8 @@ public class UIScroll : WindowControl
         if (Parent != null)
         {
             Parent.HandleCommand(WindowCommand.ScrollMoved, this, 0);
-            WindowControl? control = Parent.AsControl();
-            if (control != null)
-            {
-                control.HandleMessage(ControlNotification.ScrollChanged, this,
+            Parent.AsControl()?.HandleMessage(ControlNotification.ScrollChanged, this,
                     FloatToInt(ScrollPosition));
-            }
         }
     }
 
@@ -52,15 +44,15 @@ public class UIScroll : WindowControl
 
     public float Height;
 
-    public ScrollRectangle UpArrow = new();
+    public readonly ScrollRectangle UpArrow = new();
 
-    public ScrollRectangle Down = new();
+    public readonly ScrollRectangle Down = new();
 
-    public ScrollRectangle Before = new();
+    public readonly ScrollRectangle Before = new();
 
-    public ScrollRectangle After = new();
+    public readonly ScrollRectangle After = new();
 
-    public ScrollRectangle Thumb = new();
+    public readonly ScrollRectangle Thumb = new();
 
     public ScrollRectangle[] Parts = [];
 
@@ -88,13 +80,13 @@ public class UIScroll : WindowControl
 
     public Transform Inverse = Transform.Identity;
 
-    public byte[] FrameColor = new byte[4];
+    public readonly byte[] FrameColor = new byte[4];
 
-    public byte[] FillColor = new byte[4];
+    public readonly byte[] FillColor = new byte[4];
 
-    public byte[] HotFrameColor = new byte[4];
+    public readonly byte[] HotFrameColor = new byte[4];
 
-    public byte[] HotFillColor = new byte[4];
+    public readonly byte[] HotFillColor = new byte[4];
 
     public Vector Origin;
 
@@ -105,20 +97,11 @@ public class UIScroll : WindowControl
     public UIScroll()
     {
         Enabled = true;
-        UseColor = false;
         Color = InterfaceColors.Gray;
-        Page = 0.0f;
         Width = Height = 0.0f;
         Minimum = Maximum = ScrollPosition = Step = 0.0f;
-        Arrow = 0.0f;
-        Discrete = false;
-        Dragging = false;
-        DragOffset = 0.0f;
-        Origin = new Vector(0.0f, 0.0f, 0.0f);
         SavedPage = Page;
-        Horizontal = false;
         Repeat = ScrollArrow.None;
-        RepeatDelay = 0.0f;
 
         Shapes().Initialize();
 
@@ -126,11 +109,6 @@ public class UIScroll : WindowControl
         SetHotColors(InterfaceColors.LightBlue, InterfaceColors.LightBlue);
 
         Parts = [UpArrow, Down, Thumb];
-    }
-
-    protected override void Destruct()
-    {
-        base.Destruct();
     }
 
     public void Layout()
@@ -231,11 +209,6 @@ public class UIScroll : WindowControl
         Layout();
     }
 
-    public float GetScrollValue()
-    {
-        return ScrollPosition;
-    }
-
     public void SetPage(float size)
     {
         SavedPage = Page = size;
@@ -314,7 +287,7 @@ public class UIScroll : WindowControl
     {
         base.Update();
 
-        Vector point = ToPlane(WindowManager.GetMousePosition());
+        Vector point = ToPlane(WindowManager.MousePosition);
         foreach (ScrollRectangle part in Parts)
             part.Hot = part.Contains(point);
         if (Dragging)
@@ -560,10 +533,7 @@ public class UIScroll : WindowControl
         }
     }
 
-    public override void OnMouseLeave(in Vector mouse)
-    {
-        Repeat = ScrollArrow.None;
-    }
+    public override void OnMouseLeave(in Vector mouse) => Repeat = ScrollArrow.None;
 
     public override bool OnMouseButton(WindowEvent mouseEvent)
     {
@@ -571,7 +541,7 @@ public class UIScroll : WindowControl
             return false;
 
         bool handled = false;
-        Vector point = ToPlane(WindowManager.GetMousePosition());
+        Vector point = ToPlane(WindowManager.MousePosition);
 
         Repeat = ScrollArrow.None;
         if (!IsClick(mouseEvent))
@@ -585,7 +555,7 @@ public class UIScroll : WindowControl
                 {
                     Dragging = true;
                     DragOffset = Horizontal ? Thumb.Left - point.X : Thumb.Top - point.Y;
-                    if (WindowManager.GetCapture() != this)
+                    if (WindowManager.Capture != this)
                         WindowManager.SetCapture(this);
                 }
             }
@@ -648,7 +618,7 @@ public class UIScroll : WindowControl
         if (!IsClick(mouseEvent) && Dragging)
         {
             Dragging = false;
-            if (WindowManager.GetCapture() == this)
+            if (WindowManager.Capture == this)
                 WindowManager.ReleaseCapture(this);
             handled = true;
         }
@@ -695,20 +665,9 @@ public class UIScroll : WindowControl
         SetRange((float)first, (float)last);
     }
 
-    public override void SetScrollPosition(int position)
-    {
-        SetScrollValue((float)position);
-    }
+    public override void SetScrollPosition(int position) => SetScrollValue((float)position);
 
-    public override int GetScrollPosition()
-    {
-        return FloatToInt(GetScrollValue());
-    }
-
-    public void SetHorizontal(bool value)
-    {
-        Horizontal = value;
-    }
+    public override int GetScrollPosition() => FloatToInt(ScrollPosition);
 
     public static void FreeShapes()
     {
@@ -740,25 +699,22 @@ public class UIScroll : WindowControl
             if (Loaded)
                 return;
             Loaded = true;
-            Load("Interface\\UI\\UITextures.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
+            Load("Interface\\UI\\UITextures.ini");
             Arrow = FindShape("HUD_sliderarrow");
             Ends = FindShape("HUD_slidertextopbottom");
             Middle = FindShape("HUD_slidertexmid");
         }
 
-        public bool Loaded = false;
+        public bool Loaded;
 
         [AllowNull]
         public Shape Arrow { get => field ?? throw new InvalidOperationException("The scroll bar has no arrow shape."); private set; }
 
-
         [AllowNull]
         public Shape Ends { get => field ?? throw new InvalidOperationException("The scroll bar has no ends shape."); private set; }
 
-
         [AllowNull]
         public Shape Middle { get => field ?? throw new InvalidOperationException("The scroll bar has no middle shape."); private set; }
-
     }
 
     internal static ScrollShapes Shapes()
@@ -767,17 +723,15 @@ public class UIScroll : WindowControl
         return s_shapes;
     }
 
-    internal static bool IsClick(WindowEvent mouseEvent)
-    {
-        return mouseEvent.Type == WindowEventType.Pressed || mouseEvent.Type == WindowEventType.DoubleClicked;
-    }
+    internal static bool IsClick(WindowEvent mouseEvent) =>
+        mouseEvent.Type == WindowEventType.Pressed || mouseEvent.Type == WindowEventType.DoubleClicked;
 
-    internal static void SetFillColor(global::System.ReadOnlySpan<byte> fill, global::System.ReadOnlySpan<byte> hotFill, bool hot)
+    internal static void SetFillColor(ReadOnlySpan<byte> fill, ReadOnlySpan<byte> hotFill, bool hot)
     {
         if (hot)
         {
             Rgba blink = InterfaceColors.Blink(new Rgba(hotFill[0], hotFill[1], hotFill[2], hotFill[3]));
-            global::System.Span<byte> blinkBytes = stackalloc byte[] { blink.R, blink.G, blink.B, blink.A };
+            Span<byte> blinkBytes = stackalloc byte[] { blink.R, blink.G, blink.B, blink.A };
             OpenGl.Color4ubv(blinkBytes);
         }
         else

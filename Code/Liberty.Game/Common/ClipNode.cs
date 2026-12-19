@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Game.Common;
 
@@ -33,14 +34,13 @@ public class ClipNode : RdlNode
     {
     }
 
-    private global::Liberty.Platform.Interop.Rect _clip;
+    private Rect _clip;
 
     public ClipNode()
     {
-        _clip = default;
     }
 
-    public ClipNode(global::Liberty.Platform.Interop.Rect clip)
+    public ClipNode(Rect clip)
     {
         _clip = clip;
     }

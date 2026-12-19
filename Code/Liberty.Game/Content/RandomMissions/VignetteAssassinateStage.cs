@@ -91,7 +91,7 @@ public class VignetteAssassinateStage : VignetteStage
         FriendlyShipsComeInToWhoopUp = false;
     }
 
-    private static readonly ImmutableArray<(uint id, global::System.Action<VignetteAssassinateStage>? set)> s_decisions =
+    private static readonly ImmutableArray<(uint id, Action<VignetteAssassinateStage>? set)> s_decisions =
     [
         new(NicknameId.Create("assassinate_ship"), stage => stage.AssassinateShip = true),
         new(NicknameId.Create("assassinate_solar"), null),
@@ -131,7 +131,7 @@ public class VignetteAssassinateStage : VignetteStage
             return false;
         }
 
-        foreach ((uint id, global::System.Action<VignetteAssassinateStage>? set) in s_decisions)
+        foreach ((uint id, Action<VignetteAssassinateStage>? set) in s_decisions)
         {
             if (node.Nickname.Id == id)
             {

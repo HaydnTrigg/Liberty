@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
+using Liberty.Files;
+using Liberty.Files.Utf;
 
 namespace Liberty.Client.Common;
 
@@ -19,19 +21,19 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
 
     public CacheString Name = new();
 
-    public SortedDictionary<uint, VoiceMessage> Lines = [];
+    public readonly SortedDictionary<uint, VoiceMessage> Lines = [];
 
-    public List<string> Scripts = [];
+    public readonly List<string> Scripts = [];
 
     public string UtfPath = "";
 
-    public SortedDictionary<uint, string> Files = [];
+    public readonly SortedDictionary<uint, string> Files = [];
 
     public void FindUtf()
     {
         string folder = "";
         string path;
-        GamePaths.GetFileSystemPath(ref folder, "audio", global::Liberty.Files.FileSystems.DataFolder.Files);
+        folder = DataFolder.Path("audio");
         path = Path.Join(folder, Name.Value + ".utf");
         if (Path.Exists(path))
         {
@@ -39,10 +41,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
         }
     }
 
-    public override string GetName()
-    {
-        return Nickname.GetString();
-    }
+    public override string GetName() => Nickname.GetString();
 
     public override void SetFile(uint lineId, string file)
     {
@@ -69,30 +68,11 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
         return "";
     }
 
-    public override global::Liberty.Files.FileSystems.FileSystem? Open()
-    {
-        if (UtfPath.Length != 0)
-        {
-            global::Liberty.Files.FileSystems.OpenDescription description = new(UtfPath, "UTF");
-            global::Liberty.Files.FileSystems.FileSystem? utfFile;
-            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out utfFile) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
-            {
-                return utfFile;
-            }
-        }
+    public override UtfArchive? Open() => UtfPath.Length != 0 ? DataFolder.OpenArchive(UtfPath) : null;
 
-        return null;
-    }
+    public override ArchetypeClient.SoundArchetype? FindLine(uint lineId) => Lines.GetValueOrDefault(lineId);
 
-    public override ArchetypeClient.SoundArchetype? FindLine(uint lineId)
-    {
-        return Lines.GetValueOrDefault(lineId);
-    }
-
-    public override List<string> GetScripts()
-    {
-        return Scripts;
-    }
+    public override List<string> GetScripts() => Scripts;
 
     public static VoiceProfile? Find(uint id)
     {
@@ -139,7 +119,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
                     {
                         string valueName = ini.GetValueName();
                         string profileName = profile.GetName();
-                        GameLog.Warning($"Voice ({profileName}) has invalid parameter {valueName}");
+                        Log.Warning($"Voice ({profileName}) has invalid parameter {valueName}");
                     }
                 }
 
@@ -149,7 +129,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
             {
                 if (voice == null)
                 {
-                    GameLog.Warning("Voice [Sound] listed outside [Voice] block");
+                    Log.Warning("Voice [Sound] listed outside [Voice] block");
                     continue;
                 }
 
@@ -179,13 +159,13 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
                     {
                         string valueName = ini.GetValueName();
                         string voiceName = voice.GetName();
-                        GameLog.Warning($"Voice ({voiceName}) has invalid [Sound] parameter {valueName}");
+                        Log.Warning($"Voice ({voiceName}) has invalid [Sound] parameter {valueName}");
                     }
                 }
 
                 if (line.Nickname.IsEmpty())
                 {
-                    GameLog.Error($"Voice ({voice.GetName()}) missing [Sound] msg parameter");
+                    Log.Error($"Voice ({voice.GetName()}) missing [Sound] msg parameter");
                 }
                 else
                 {
@@ -195,10 +175,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
         }
     }
 
-    public static void Shutdown()
-    {
-        s_voices.Clear();
-    }
+    public static void Shutdown() => s_voices.Clear();
 
     public static void WriteCensus(CensusWriter census)
     {
@@ -239,7 +216,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
         census.Integer("count", s_voices.Count);
     }
 
-    internal static SortedDictionary<uint, VoiceProfile> s_voices = [];
+    internal static readonly SortedDictionary<uint, VoiceProfile> s_voices = [];
 
     internal static VoiceProfile? Register(VoiceProfile profile)
     {

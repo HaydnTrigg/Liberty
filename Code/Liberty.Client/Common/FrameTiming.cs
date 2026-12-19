@@ -1,4 +1,4 @@
-using Liberty.Files.Profile;
+using System;
 using Liberty.Platform;
 
 namespace Liberty.Client.Common;
@@ -6,11 +6,6 @@ namespace Liberty.Client.Common;
 public static class FrameTiming
 {
     public static float FrameRateCap = 200.0f;
-
-    public static double GetTotalTime()
-    {
-        return s_totalTime;
-    }
 
     public static double GetDelta()
     {
@@ -24,7 +19,7 @@ public static class FrameTiming
 
     public static bool BeginRender()
     {
-        if (s_frameCount % s_renderEvery != 0)
+        if (FrameCount % s_renderEvery != 0)
         {
             return false;
         }
@@ -38,20 +33,9 @@ public static class FrameTiming
         return true;
     }
 
-    public static void Pause()
-    {
-        s_pauseCount++;
-    }
+    public static void Pause() => s_pauseCount++;
 
-    public static void Unpause()
-    {
-        s_pauseCount--;
-    }
-
-    public static int GetFrameCount()
-    {
-        return s_frameCount;
-    }
+    public static void Unpause() => s_pauseCount--;
 
     public static void Suspend(bool suspend)
     {
@@ -73,10 +57,7 @@ public static class FrameTiming
         }
     }
 
-    public static bool IsSuspended()
-    {
-        return s_suspendCount > 0;
-    }
+    public static bool IsSuspended() => s_suspendCount > 0;
 
     public static bool IsGameSuspended()
     {
@@ -90,10 +71,10 @@ public static class FrameTiming
 
     public static void Update()
     {
-        s_skippedTime = s_frameCount % s_renderEvery != 0 ? s_skippedTime + GetDelta() : 0.0;
+        s_skippedTime = FrameCount % s_renderEvery != 0 ? s_skippedTime + GetDelta() : 0.0;
         s_rendering = false;
 
-        double seconds = global::Liberty.Platform.FrameClock.WaitFrame(1.0 / FrameRateCap);
+        double seconds = FrameClock.WaitFrame(1.0 / FrameRateCap);
 
         if (seconds >= 1.0 / SlowestFrameRate)
         {
@@ -102,19 +83,18 @@ public static class FrameTiming
 
         s_clampedDelta = seconds;
 
-        s_totalTime += seconds;
-        s_frameCount++;
+        TotalTime += seconds;
+        FrameCount++;
     }
 
     internal const double SlowestFrameRate = 1.0;
-    internal static double s_totalTime;
+    public static double TotalTime { get; internal set; }
     internal static double s_clampedDelta;
-    internal static int s_frameCount;
-    internal static int s_pauseCount = 0;
+    public static int FrameCount { get; internal set; }
+    internal static int s_pauseCount;
     internal static int s_suspendCount;
 
-    private static readonly int s_renderEvery = global::System.Math.Max(1,
-        (int)ProfileSection.ParseUnsigned(Settings.GetValue("Graphics", "DrawEvery") ?? "1"));
+    private static readonly int s_renderEvery = Math.Max(1, (int)Settings.Number("Graphics", "DrawEvery", 1));
     private static bool s_rendering;
     private static double s_skippedTime, s_renderDelta;
 }

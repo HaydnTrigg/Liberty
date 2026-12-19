@@ -66,7 +66,7 @@ public class EquipmentItemList
         else
         {
             item.SetCount(item.GetCount() - count);
-            item.SetStatus(1.0f);
+            item.Status = 1.0f;
         }
 
         if (item.GetCount() == 0)
@@ -114,7 +114,7 @@ public class EquipmentItemList
         {
             while ((item = NextOfArchetype(archetypeId, item)) != null)
             {
-                if (!item.GetTemporary() && item.GetCount() >= count)
+                if (!item.Temporary && item.GetCount() >= count)
                 {
                     return item;
                 }
@@ -125,7 +125,7 @@ public class EquipmentItemList
             float best = 2.0f;
             while ((item = NextOfArchetype(archetypeId, item)) != null)
             {
-                if (!item.GetTemporary() && !item.IsEquipped())
+                if (!item.Temporary && !item.IsEquipped())
                 {
                     float difference = status - item.GetStatus();
                     if (difference < best)

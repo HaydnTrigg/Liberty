@@ -4,7 +4,6 @@ public class EncounterTimedObjective : EncounterObjective
 {
     public EncounterTimedObjective()
     {
-        Seconds = 0;
         ObjectiveState = new() { Kind = Server.ObjectiveKind.Step, Queued = true, QueueAgain = true, QueueReset = true };
     }
 

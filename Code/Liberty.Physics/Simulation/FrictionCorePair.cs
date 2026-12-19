@@ -1,5 +1,6 @@
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
@@ -7,7 +8,7 @@ internal class FrictionCorePair
 {
 	public const float MaxEnergyDestroyFraction = 0.1f;
 
-	internal VectorList<ContactPoint> _contactPoints = new VectorList<ContactPoint>();
+	internal List<ContactPoint> _contactPoints = new List<ContactPoint>();
 
 	public int NextEasePsiNumber;
 	public PhysicsTime LastImpactTime;
@@ -17,9 +18,9 @@ internal class FrictionCorePair
 	public float GetSumSlideWay(SimulationEvent simulationEvent)
 	{
 		float sum = 0.0f;
-		for (int contactIndex = _contactPoints.Count() - 1; contactIndex >= 0; contactIndex--)
+		for (int contactIndex = _contactPoints.Count - 1; contactIndex >= 0; contactIndex--)
 		{
-			ContactPoint contactPoint = _contactPoints.ElementAt(contactIndex);
+			ContactPoint contactPoint = _contactPoints[contactIndex];
 			sum += contactPoint.GetPossibleFrictionSlideWay();
 		}
 		return sum * simulationEvent.DeltaTime * simulationEvent.DeltaTime;
@@ -31,9 +32,9 @@ internal class FrictionCorePair
 
 		float sumDeltaEnergy = 0.0f;
 
-		for (int contactIndex = _contactPoints.Count() - 1; contactIndex >= 0; contactIndex--)
+		for (int contactIndex = _contactPoints.Count - 1; contactIndex >= 0; contactIndex--)
 		{
-			ContactPoint contactPoint = _contactPoints.ElementAt(contactIndex);
+			ContactPoint contactPoint = _contactPoints[contactIndex];
 			contactPoint.ClipPretension(maxLocalSpringLength);
 
 			sumDeltaEnergy += contactPoint.ApplyFrictionLocalConstraint2d(simulationEvent);
@@ -45,29 +46,20 @@ internal class FrictionCorePair
 		}
 	}
 
-	public int GetContactPointCount()
-	{
-		return _contactPoints.Count();
-	}
+	public int ContactPointCount => _contactPoints.Count;
 
-	public void AddContactPoint(ContactPoint contactPoint)
-	{
-		_contactPoints.Add(contactPoint);
-	}
+	public void AddContactPoint(ContactPoint contactPoint) => _contactPoints.Add(contactPoint);
 
-	public void RemoveContactPoint(ContactPoint contactPoint)
-	{
-		_contactPoints.Remove(contactPoint);
-	}
+	public void RemoveContactPoint(ContactPoint contactPoint) => _contactPoints.RemoveLast(contactPoint);
 
 	public int CheckAllContactPointsValid(FrictionSystem frictionSystem)
 	{
-		int totalNumberRemaining = _contactPoints.Count();
-		for (int contactIndex = _contactPoints.Count() - 1; contactIndex >= 0; contactIndex--)
+		int totalNumberRemaining = _contactPoints.Count;
+		for (int contactIndex = _contactPoints.Count - 1; contactIndex >= 0; contactIndex--)
 		{
-			ContactPoint contactPoint = _contactPoints.ElementAt(contactIndex);
+			ContactPoint contactPoint = _contactPoints[contactIndex];
 			contactPoint.RecalculateFrictionValues();
-			LongTermImpactSolver info = contactPoint.GetContactInfo();
+			LongTermImpactSolver info = contactPoint.ContactInfo;
 			contactPoint.ReadMaterialsForContactSituation(info);
 
 			if (info.FrictionIsBroken)
@@ -82,7 +74,7 @@ internal class FrictionCorePair
 
 	public void RemoveEnergyGainedByRealFriction()
 	{
-		IntegratedAntiEnergy *= Cores[0].Environment.GetIntegratedEnergyDamp();
+		IntegratedAntiEnergy *= Cores[0].Environment.IntegratedEnergyDamp;
 		if (IntegratedAntiEnergy < 0.0f)
 		{
 			return;

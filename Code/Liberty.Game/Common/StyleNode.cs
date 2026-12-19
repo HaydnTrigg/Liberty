@@ -42,7 +42,6 @@ public class StyleNode : RdlNode
 
     public StyleNode()
     {
-        _styleId = TextStyle.None;
     }
 
     public StyleNode(TextStyle newStyleId)

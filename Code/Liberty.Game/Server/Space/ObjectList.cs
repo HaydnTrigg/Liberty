@@ -1,53 +1,60 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+
 namespace Liberty.Game.Server.Space;
 
-public class ObjectList : MetaList<ServerObject>
+public class ObjectList : IReadOnlyList<ServerObject>
 {
-    public ObjectList() : base(true)
+    private readonly List<ServerObject> _objects = [];
+
+    private readonly Dictionary<ObjectId, ServerObject> _byId = [];
+
+    public int Count => _objects.Count;
+
+    public ServerObject this[int index] => _objects[index];
+
+    public List<ServerObject>.Enumerator GetEnumerator() => _objects.GetEnumerator();
+
+    IEnumerator<ServerObject> IEnumerable<ServerObject>.GetEnumerator() => GetEnumerator();
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public ServerObject? Find(ObjectId id)
     {
+        return _byId.GetValueOrDefault(id);
     }
 
-    public new ObjectList Clone()
+    public ServerObject? Find(Predicate<ServerObject> match)
     {
-        ObjectList copy = new ObjectList();
-        copy.KeepsSpareNodes = false;
-        return copy;
+        return _objects.Find(match);
     }
 
-    public MetaNode<ServerObject>? Find(ObjectId id)
+    public void Update(float delta, List<ServerObject> dead)
     {
-        MetaNode<ServerObject>? node = null;
-        while (Traverse(ref node))
+        for (int index = 0; index < Count;)
         {
-            if (node.RequiredData.GetId() == id)
+            ServerObject @object = this[index];
+            if (!@object.Update(delta))
             {
-                break;
-            }
-        }
-        return node;
-    }
-
-    public void Update(float delta, ObjectList dead)
-    {
-        MetaNode<ServerObject>? node = null;
-        while (Traverse(ref node))
-        {
-            if (!node.RequiredData.Update(delta))
-            {
-                ServerObject @object = node.RequiredData;
-                Remove(ref node);
+                Remove(@object);
                 dead.Add(@object);
             }
+            if (index < Count && this[index] == @object)
+            {
+                index++;
+            }
         }
     }
 
-    public uint Find(global::System.Span<ObjectId> ids, uint maxIds, in Vector position, float radius, ObjectTypeSet types)
+    public uint Find(Span<ObjectId> ids, uint maxIds, in Vector position, float radius, ObjectTypeSet types)
     {
         float radiusSquared = radius * radius;
         uint count = 0;
-        MetaNode<ServerObject>? node = null;
-        while (count < maxIds && Traverse(ref node))
+        for (int index = 0; count < maxIds && index < Count; index++)
         {
-            ServerObject @object = node.RequiredData;
+            ServerObject @object = this[index];
             SimpleObject? simple = @object.GetCommonObject() as SimpleObject;
             if (simple == null || !types.Contains(simple.GetObjectType()))
             {
@@ -70,10 +77,9 @@ public class ObjectList : MetaList<ServerObject>
     public uint CountOfType(ObjectTypeSet types)
     {
         uint matching = 0;
-        MetaNode<ServerObject>? node = null;
-        while (Traverse(ref node))
+        foreach (ServerObject @object in this)
         {
-            if (types.Contains(node.RequiredData.GetObjectType()))
+            if (types.Contains(@object.GetObjectType()))
             {
                 matching++;
             }
@@ -81,9 +87,9 @@ public class ObjectList : MetaList<ServerObject>
         return matching;
     }
 
-    public void Add(ServerObject @object)
+    public void AddObject(ServerObject @object)
     {
-        global::System.Diagnostics.Debug.Assert(@object.Link.CommonObject != null, "adding a null cobject to ObjectList");
+        Debug.Assert(@object.Link.CommonObject != null, "adding a null cobject to ObjectList");
 
         ObjectId id = @object.GetId();
         if (id != ObjectId.None)
@@ -96,7 +102,33 @@ public class ObjectList : MetaList<ServerObject>
             {
                 ServerModule.Current._globalNonSolarMap[id] = @object;
             }
+            _byId.TryAdd(id, @object);
         }
-        Append(@object);
+        _objects.Add(@object);
+        @object.List = this;
+    }
+
+    public bool Remove(ServerObject @object)
+    {
+        if (!_objects.Remove(@object))
+        {
+            return false;
+        }
+        @object.List = null;
+        if (_byId.TryGetValue(@object.GetId(), out ServerObject? found) && found == @object)
+        {
+            _byId.Remove(@object.GetId());
+        }
+        return true;
+    }
+
+    public void DeleteAll()
+    {
+        foreach (ServerObject @object in _objects)
+        {
+            @object.List = null;
+        }
+        _byId.Clear();
+        StarSystem.DeleteObjects(_objects);
     }
 }

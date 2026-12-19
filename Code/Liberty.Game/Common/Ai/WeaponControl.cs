@@ -33,12 +33,15 @@ public class WeaponControl
     public float MissileLaunchConeAngle;
     public float MissileLaunchRange;
     public float MineLaunchConeAngle;
+    public float TimeSinceMineCheck;
+    public bool EnemyBehind;
     public float GunFireAccuracyConeAngle;
     public float GunRange;
     public bool FireMultiple;
     public float UnguidedConeAngle;
     public bool Enabled;
     public FireSlot[] Slots = Arrays.New<FireSlot>(MaxSlots);
+    private readonly PhysicsSystem.RayHit[] _blockHits = Arrays.New<PhysicsSystem.RayHit>(8);
 
     protected virtual void Destruct()
     {
@@ -51,6 +54,7 @@ public class WeaponControl
     {
         Pilot = pilot;
         Enabled = true;
+        TimeSinceMineCheck = BehaviorManager.RandomPhase(MineCheckInterval);
         Target.Set(null);
         TargetType = ObjectType.None;
         TargetCruiseTime = 0.0f;
@@ -154,7 +158,7 @@ public class WeaponControl
             {
                 weapon.Kind = WeaponKind.MineDropper;
             }
-            else if (ship.GetEquipmentValue(value, weapon.Id, EquipmentValueType.MunitionKind, 0.0f) == ObjectResult.Ok)
+            else if (ship.GetEquipmentValue(ref value, weapon.Id, EquipmentValueType.MunitionKind, 0.0f) == ObjectResult.Ok)
             {
                 switch (value.AsMunitionKind)
                 {
@@ -175,16 +179,16 @@ public class WeaponControl
                         break;
                 }
             }
-            if (ship.GetEquipmentValue(value, weapon.Id, EquipmentValueType.AutoTurret, 0.0f) == ObjectResult.Ok && value.AsBool)
+            if (ship.GetEquipmentValue(ref value, weapon.Id, EquipmentValueType.AutoTurret, 0.0f) == ObjectResult.Ok && value.AsBool)
             {
                 weapon.AutoTurret = true;
             }
-            if (ship.GetEquipmentValue(value, weapon.Id, EquipmentValueType.Seeking, 0.0f) == ObjectResult.Ok)
+            if (ship.GetEquipmentValue(ref value, weapon.Id, EquipmentValueType.Seeking, 0.0f) == ObjectResult.Ok)
             {
                 weapon.Seeker = value.AsBool;
             }
             EquipStatus status = new EquipStatus();
-            if (ship.GetEquipmentStatus(status, weapon.Id) == ObjectResult.Ok && !ship.IsPlayer() && !status.Active)
+            if (ship.GetEquipmentStatus(ref status, weapon.Id) == ObjectResult.Ok && !ship.IsPlayer() && !status.Active)
             {
                 ship.ToggleItem(ids[weaponIndex], true, ClientId.Local);
             }
@@ -221,7 +225,7 @@ public class WeaponControl
             return;
         }
         ushort shield = SubObjectIds.None;
-        if (Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref shield), 1, EquipType.Shield) == ObjectResult.Ok)
+        if (Pilot.RequiredShip.FindEquipment(new Span<ushort>(ref shield), 1, EquipType.Shield) == ObjectResult.Ok)
         {
             Pilot.RequiredShip.ToggleItem(shield, enable, ClientId.Local);
         }
@@ -352,7 +356,7 @@ public class WeaponControl
                 continue;
             }
             EquipmentValue value = new EquipmentValue();
-            if (Pilot.RequiredShip.GetEquipmentValue(value, gun.Id, EquipmentValueType.TargetId, 0.0f) != ObjectResult.Ok ||
+            if (Pilot.RequiredShip.GetEquipmentValue(ref value, gun.Id, EquipmentValueType.TargetId, 0.0f) != ObjectResult.Ok ||
                 !value.AsObjectId.IsValid)
             {
                 continue;
@@ -365,7 +369,7 @@ public class WeaponControl
                 if (pointing)
                 {
                     Vector aim = GetAim(gunTarget, true, cone, gun.Id);
-                    Pilot.RequiredShip.FireWeapons(new global::System.ReadOnlySpan<ushort>(in gun.Id), 1, aim, ClientId.Local);
+                    Pilot.RequiredShip.FireWeapons(new ReadOnlySpan<ushort>(in gun.Id), 1, aim, ClientId.Local);
                     if (gun.Kind != WeaponKind.Gun)
                     {
                         gun.Timer = -gun.Cycle;
@@ -378,7 +382,8 @@ public class WeaponControl
     public void Update(float deltaTime)
     {
         AimTime -= deltaTime;
-        foreach (ref FireSlot slot in new global::System.Span<FireSlot>(Slots))
+        TimeSinceMineCheck += deltaTime;
+        foreach (ref FireSlot slot in new Span<FireSlot>(Slots))
         {
             slot.Update(deltaTime);
         }
@@ -439,7 +444,7 @@ public class WeaponControl
                     Vector direction = launcher.GetBarrelWorldDirection(0);
                     SystemId system = Pilot.Manager.RequiredDatabase.RequiredSystem.GetId();
                     Vector targetPosition = blockedTarget.GetPosition();
-                    PhysicsSystem.RayHit[] hits = Arrays.New<PhysicsSystem.RayHit>(8);
+                    PhysicsSystem.RayHit[] hits = _blockHits;
                     int count = PhysicsSystem.FindRayCollisions(system, position + direction * 20.0f, position + direction * 2000.0f,
                         hits);
                     for (int hitIndex = 0; hitIndex < count; hitIndex++)
@@ -474,7 +479,7 @@ public class WeaponControl
 
         GunFireCheck result = GunFireCheck.NoTarget;
         EquipStatus status = new EquipStatus();
-        if (Pilot.RequiredShip.GetEquipmentStatus(status, id) == ObjectResult.Ok && status.Active && !status.Destroyed && !status.Disabled &&
+        if (Pilot.RequiredShip.GetEquipmentStatus(ref status, id) == ObjectResult.Ok && status.Active && !status.Destroyed && !status.Disabled &&
             (status.RefireReady || status.Powered))
         {
             Vector position = TurnHelper.GetCenter(fireTarget);
@@ -535,18 +540,18 @@ public class WeaponControl
             {
                 return aimTransform.Translation;
             }
-            angle = global::System.MathF.Pow(accuracyRandom, Pilot.Personality.Gun.GunFireAccuracyPower) * cone;
+            angle = MathF.Pow(accuracyRandom, Pilot.Personality.Gun.GunFireAccuracyPower) * cone;
         }
         else
         {
-            angle = global::System.MathF.Pow(accuracyRandom, Pilot.Personality.Gun.GunFireAccuracyPowerNpc) * cone;
+            angle = MathF.Pow(accuracyRandom, Pilot.Personality.Gun.GunFireAccuracyPowerNpc) * cone;
         }
 
         Vector random = RandomPoints.VectorOfLength(1.0f);
         if (angle > 0.01f)
         {
             Vector axis = TurnHelper.Normalized(Vector.Cross(random, toAim));
-            axis *= toAim.Magnitude() * global::System.MathF.Tan(angle);
+            axis *= toAim.Magnitude() * MathF.Tan(angle);
             return aimTransform.Translation + axis;
         }
         return aimTransform.Translation;
@@ -581,7 +586,7 @@ public class WeaponControl
             AimTime = Pilot.Personality.Gun.GunTargetPointSwitchTime;
         }
 
-        global::System.Span<ushort> ids = stackalloc ushort[MaxWeapons];
+        Span<ushort> ids = stackalloc ushort[MaxWeapons];
         int count = 0;
         for (int gunIndex = 0; gunIndex < GunCount; gunIndex++)
         {
@@ -698,7 +703,7 @@ public class WeaponControl
             Pilot.RequiredShip.IsPointingAt(ref pointing, weapon.Id, unguided ? UnguidedConeAngle : MissileLaunchConeAngle);
             if (pointing || fire)
             {
-                Pilot.RequiredShip.FireWeapons(new global::System.ReadOnlySpan<ushort>(in weapon.Id), 1,
+                Pilot.RequiredShip.FireWeapons(new ReadOnlySpan<ushort>(in weapon.Id), 1,
                     null, ClientId.Local);
                 if (weapon.Kind != WeaponKind.Gun)
                 {
@@ -710,7 +715,7 @@ public class WeaponControl
 
     public void DropMinesBehind()
     {
-        if (Target.Get() == null || Pilot.Ship.Get() == null)
+        if (MineCount == 0 || Target.Get() == null || Pilot.Ship.Get() == null)
         {
             return;
         }
@@ -718,10 +723,14 @@ public class WeaponControl
         {
             return;
         }
+        if (TimeSinceMineCheck >= MineCheckInterval)
+        {
+            TimeSinceMineCheck %= MineCheckInterval;
+            EnemyBehind = Pilot.Surroundings.IsEnemyBehind(MineLaunchConeAngle, Pilot.Personality.Mine.MineLaunchRange);
+        }
 
         bool drop = Pilot.Surroundings.DropMines.Active;
-        if (Pilot.OwnShip.GetVelocity().Magnitude() > 20.0f &&
-            (drop || Pilot.Surroundings.IsEnemyBehind(MineLaunchConeAngle, Pilot.Personality.Mine.MineLaunchRange)))
+        if (Pilot.OwnShip.GetVelocity().Magnitude() > 20.0f && (drop || EnemyBehind))
         {
             EquipStatus status = new EquipStatus();
             for (int mineIndex = 0; mineIndex < MineCount; mineIndex++)
@@ -729,10 +738,10 @@ public class WeaponControl
                 WeaponInfo mine = Mines[mineIndex];
                 if (drop || (mine.Timer >= 0.0f && mine.Ready))
                 {
-                    Pilot.RequiredShip.GetEquipmentStatus(status, mine.Id);
+                    Pilot.RequiredShip.GetEquipmentStatus(ref status, mine.Id);
                     if (status.RefireReady && status.Powered)
                     {
-                        Pilot.RequiredShip.FireWeapons(new global::System.ReadOnlySpan<ushort>(in mine.Id), 1,
+                        Pilot.RequiredShip.FireWeapons(new ReadOnlySpan<ushort>(in mine.Id), 1,
                             null, ClientId.Local);
                         if (mine.Kind != WeaponKind.Gun)
                         {
@@ -748,7 +757,7 @@ public class WeaponControl
     {
         for (int mineIndex = 0; mineIndex < MineCount; mineIndex++)
         {
-            Pilot.RequiredShip.FireWeapons(new global::System.ReadOnlySpan<ushort>(in Mines[mineIndex].Id), 1,
+            Pilot.RequiredShip.FireWeapons(new ReadOnlySpan<ushort>(in Mines[mineIndex].Id), 1,
                 null, ClientId.Local);
         }
     }
@@ -764,7 +773,7 @@ public class WeaponControl
                 continue;
             }
             EquipmentValue range = new EquipmentValue();
-            if (Pilot.RequiredShip.GetEquipmentValue(range, Guns[gunIndex].Id, EquipmentValueType.Range, 0.0f) == ObjectResult.Ok)
+            if (Pilot.RequiredShip.GetEquipmentValue(ref range, Guns[gunIndex].Id, EquipmentValueType.Range, 0.0f) == ObjectResult.Ok)
             {
                 count++;
                 maximumRange = maximumRange < range.AsFloat ? range.AsFloat : maximumRange;
@@ -830,10 +839,10 @@ public class WeaponControl
         for (int gunIndex = 0; gunIndex < GunCount; gunIndex++)
         {
             EquipmentValue kind = new EquipmentValue();
-            if (Pilot.RequiredShip.GetEquipmentValue(kind, Guns[gunIndex].Id, EquipmentValueType.MunitionKind, 0.0f) == ObjectResult.Ok && kind.AsMunitionKind != MunitionKind.CruiseDisruptor)
+            if (Pilot.RequiredShip.GetEquipmentValue(ref kind, Guns[gunIndex].Id, EquipmentValueType.MunitionKind, 0.0f) == ObjectResult.Ok && kind.AsMunitionKind != MunitionKind.CruiseDisruptor)
             {
                 EquipStatus status = new EquipStatus();
-                Pilot.RequiredShip.GetEquipmentStatus(status, Guns[gunIndex].Id);
+                Pilot.RequiredShip.GetEquipmentStatus(ref status, Guns[gunIndex].Id);
                 if (!status.Destroyed && !status.Disabled)
                 {
                     return true;
@@ -844,6 +853,8 @@ public class WeaponControl
     }
 
     internal const float TurretPeriod = 1.0f;
+
+    internal const float MineCheckInterval = 1.0f;
 
     internal const float PointingTolerance = 0.05235987901687622f;
 

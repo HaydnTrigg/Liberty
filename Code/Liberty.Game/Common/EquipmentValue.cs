@@ -1,6 +1,6 @@
 namespace Liberty.Game.Common;
 
-public class EquipmentValue
+public struct EquipmentValue
 {
     public float AsFloat;
     public int AsInt;

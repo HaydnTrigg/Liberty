@@ -7,41 +7,19 @@ using Liberty.Physics.Utility;
 
 namespace Liberty.Physics.World;
 
-public sealed class PhysicsBody
+public sealed class PhysicsBody : IDisposable
 {
 	internal readonly RealObject _realObject;
 
-	private PhysicsBody(RealObject realObject)
-	{
-		_realObject = realObject;
-	}
-
-	private static void SetupTemplate(RealObjectTemplate objectTemplate, in PhysicsBodyParameters parameters)
-	{
-		if (!string.IsNullOrEmpty(parameters.Group))
-		{
-			objectTemplate.SetNoCollisionGroupIdentifier(parameters.Group);
-		}
-		objectTemplate.Mass = parameters.Mass;
-		objectTemplate.SpeedDampFactor = parameters.LinearDamping;
-		objectTemplate.RotationSpeedDampFactor = new FloatPoint(parameters.AngularDamping.X, parameters.AngularDamping.Y, parameters.AngularDamping.Z);
-		objectTemplate.PhysicallyUnmovable = parameters.Unmovable;
-		if (parameters.HasInertia)
-		{
-			objectTemplate.RotationInertiaIsFactor = false;
-			objectTemplate.RotationInertia.Set(parameters.Inertia.X, parameters.Inertia.Y, parameters.Inertia.Z);
-			objectTemplate.AutoCheckRotationInertia = 0.0f;
-		}
-	}
+	private PhysicsBody(RealObject realObject) => _realObject = realObject;
 
 	public static PhysicsBody CreatePolygon(PhysicsWorld world, PhysicsShape shape, in PhysicsBodyParameters parameters, in Vector position,
 		in Quaternion orientation, IPhysicsObjectUser? user)
 	{
-		RealObjectTemplate objectTemplate = new();
-		SetupTemplate(objectTemplate, parameters);
-		TransformMatrix massCenter = default;
+		RealObjectTemplate objectTemplate = new(parameters);
 		if (parameters.MassCenterAtOrigin)
 		{
+			TransformMatrix massCenter = default;
 			massCenter.SetIdentity();
 			objectTemplate.MassCenterOverride = massCenter;
 		}
@@ -54,110 +32,95 @@ public sealed class PhysicsBody
 	public static PhysicsBody CreateBall(PhysicsWorld world, float radius, in PhysicsBodyParameters parameters, in Vector position,
 		in Quaternion orientation, IPhysicsObjectUser? user)
 	{
-		RealObjectTemplate objectTemplate = new();
-		SetupTemplate(objectTemplate, parameters);
-		Ball ball = world.CreateBall(radius, objectTemplate, position, orientation);
+		Ball ball = world.CreateBall(radius, new RealObjectTemplate(parameters), position, orientation);
 		ball.ClientData = user;
 		return new PhysicsBody(ball);
 	}
 
-	public void Destroy()
-	{
-		_realObject.DeleteSilently();
-	}
+	public void Dispose() => _realObject.DeleteSilently();
+
+	public PhysicsGolem AddGolem(in PhysicsGolemParameters parameters, IPhysicsGolemUser? user) => new(this, parameters, user);
 
 	public void GetTransform(out Vector position, out Quaternion orientation)
 	{
 		FloatQuaternion rotation = default;
 		FloatPoint point = default;
 		_realObject.GetWorldFromObjectRotationAt(ref rotation, ref point);
-		position = PhysicsMath.ToVector(point);
-		orientation = PhysicsMath.ToQuaternion(rotation);
+		position = point;
+		orientation = rotation;
 	}
 
 	public void Beam(in Vector position, in Quaternion orientation, bool optimize)
 	{
-		FloatPoint point = default;
-		PhysicsMath.ToPhysics(ref point, position);
-		FloatQuaternion rotation = default;
-		PhysicsMath.ToPhysics(ref rotation, orientation);
+		FloatPoint point = position;
+		FloatQuaternion rotation = orientation;
 		_realObject.BeamObjectToNewPosition(in rotation, in point, optimize);
 	}
 
-	public float GetMass()
+	public float Mass
 	{
-		return _realObject.GetCore().GetMass();
+		get => _realObject.PhysicalCore.Mass;
+		internal set
+		{
+			FloatPoint inertia = _realObject.PhysicalCore.RotationInertia;
+			inertia.HesseValue = value;
+			_realObject.ChangeMass(value);
+			_realObject.PhysicalCore.SetRotationInertia(in inertia);
+		}
 	}
 
-	public void SetMass(float mass)
+	public Vector Inertia
 	{
-		RealObject realObject = _realObject;
-		FloatPoint inertia = realObject.GetCore().GetRotationInertia();
-		inertia.HesseValue = mass;
-		realObject.ChangeMass(mass);
-		realObject.GetCore().SetRotationInertia(in inertia);
-	}
-
-	public Vector GetInertia()
-	{
-		return PhysicsMath.ToVector(_realObject.GetCore().GetRotationInertia());
-	}
-
-	public void SetInertia(in Vector inertia)
-	{
-		FloatPoint inertiaWithMass = default;
-		PhysicsMath.ToPhysics(ref inertiaWithMass, inertia);
-		inertiaWithMass.HesseValue = _realObject.GetCore().GetMass();
-		_realObject.GetCore().SetRotationInertia(in inertiaWithMass);
+		get => _realObject.PhysicalCore.RotationInertia;
+		internal set
+		{
+			FloatPoint inertiaWithMass = value;
+			inertiaWithMass.HesseValue = _realObject.PhysicalCore.Mass;
+			_realObject.PhysicalCore.SetRotationInertia(in inertiaWithMass);
+		}
 	}
 
 	public void GetDamping(out float linear, out Vector angular)
 	{
-		Core core = _realObject.GetCore();
+		Core core = _realObject.PhysicalCore;
 		linear = core.SpeedDampFactor;
-		angular = PhysicsMath.ToVector(core.RotationSpeedDampFactor);
+		angular = core.RotationSpeedDampFactor;
 	}
 
 	public void SetDamping(float linear, in Vector angular)
 	{
-		Core core = _realObject.GetCore();
+		Core core = _realObject.PhysicalCore;
 		core.SpeedDampFactor = linear;
-		FloatPoint angularDamping = default;
-		PhysicsMath.ToPhysics(ref angularDamping, angular);
+		FloatPoint angularDamping = angular;
 		core.RotationSpeedDampFactor = angularDamping;
 	}
 
-	public string GetGroup()
+	public string Group
 	{
-		return _realObject.NoCollisionGroupIdentifier;
+		get => _realObject.NoCollisionGroupIdentifier;
+		set
+		{
+			int groupLength = value.IndexOf('\0');
+			if (groupLength < 0) groupLength = value.Length;
+			_realObject.NoCollisionGroupIdentifier = value[..Math.Min(groupLength, RealObject.NoCollisionGroupStringLength - 1)];
+			_realObject.RecheckCollisionFilter();
+		}
 	}
 
-	public void SetGroup(string group)
-	{
-		RealObject realObject = _realObject;
-		int groupLength = group.IndexOf('\0');
-		if (groupLength < 0) groupLength = group.Length;
-		realObject.NoCollisionGroupIdentifier = group[..Math.Min(groupLength, RealObject.NoCollisionGroupStringLength - 1)];
-		realObject.RecheckCollisionFilter();
-	}
-
-	public float GeometryRadius()
-	{
-		return _realObject.GetGeometricRadius();
-	}
+	public float GeometryRadius() => _realObject.GetGeometricRadius();
 
 	public bool OwnRadius(PhysicsShape? shape, out float radius)
 	{
 		RealObject realObject = _realObject;
 		radius = 0.0f;
-		if (realObject.GetControllerPhantom() != null)
+		if (realObject.ControllerPhantom != null)
 		{
 			return false;
 		}
 
 		float geometryRadius = 0.0f;
 		float radiusDeviation = 0.0f;
-		switch (realObject.GetObjectType())
+		switch (realObject.Type)
 		{
 		case ObjectType.Polygon:
 		{
@@ -169,24 +132,22 @@ public sealed class PhysicsBody
 		}
 
 		case ObjectType.Ball:
-			geometryRadius = realObject.GetShiftCoreFromObject().Length();
+			geometryRadius = realObject.ShiftCoreFromObject.Length();
 			break;
 
 		default:
-			throw PhysicsLog.FatalError();
+			throw new UnreachableException();
 		}
 
-		radius = geometryRadius + realObject.GetExtraRadius();
+		radius = geometryRadius + realObject.ExtraRadius;
 		return true;
 	}
 
 	public int RayHits(in Vector start, in Vector direction, float length, Span<PhysicsRayHit> hits)
 	{
-		RaySolverTemplate rayTemplate = new();
-		PhysicsWorld.SetupRay(rayTemplate, start, direction, length);
-		RaySolverMinHash solver = new(rayTemplate);
+		RaySolverMinHash solver = PhysicsWorld.StartRay(start, direction, length);
 		solver.CheckRayAgainstObject(_realObject);
-		return PhysicsWorld.CollectRayHits(solver.GetResultMinHash(), hits);
+		return PhysicsWorld.CollectRayHits(solver.ResultMinHash, hits);
 	}
 
 	public Vector CenterOfMass(PhysicsShape? shape)
@@ -203,20 +164,14 @@ public sealed class PhysicsBody
 		}
 		else
 		{
-			centerWorldSpace.Set(in worldFromObject.GetPosition());
+			centerWorldSpace.Set(in worldFromObject.Translation);
 		}
-		return PhysicsMath.ToVector(centerWorldSpace);
+		return centerWorldSpace;
 	}
 
-	public Vector GetVelocity()
-	{
-		return PhysicsMath.ToVector(_realObject.GetCore().Speed);
-	}
+	public Vector Velocity => _realObject.PhysicalCore.Speed;
 
-	public Vector GetRotationSpeedCoreSpace()
-	{
-		return PhysicsMath.ToVector(_realObject.GetCore().RotationSpeed);
-	}
+	public Vector RotationSpeedCoreSpace => _realObject.PhysicalCore.RotationSpeed;
 
 	public void AddCoreVelocity(in Vector velocity)
 	{
@@ -228,57 +183,45 @@ public sealed class PhysicsBody
 
 	public void AddVelocity(in Vector velocity)
 	{
-		FloatPoint velocityWorldSpace = default;
-		PhysicsMath.ToPhysics(ref velocityWorldSpace, velocity);
+		FloatPoint velocityWorldSpace = velocity;
 		_realObject.AsyncAddSpeedObjectWorld(in velocityWorldSpace);
 	}
 
 	public void AddRotationSpeedCoreSpace(in Vector speed)
 	{
-		FloatPoint rotationSpeedCoreSpace = default;
-		PhysicsMath.ToPhysics(ref rotationSpeedCoreSpace, speed);
+		FloatPoint rotationSpeedCoreSpace = speed;
 		_realObject.AsyncAddRotationSpeedObjectCore(in rotationSpeedCoreSpace);
 	}
 
 	public void PushAtPoint(in Vector impulse, in Vector point)
 	{
-		FloatPoint impulseWorldSpace = default;
-		PhysicsMath.ToPhysics(ref impulseWorldSpace, impulse);
-		FloatPoint pointWorldSpace = default;
-		PhysicsMath.ToPhysics(ref pointWorldSpace, point);
+		FloatPoint impulseWorldSpace = impulse;
+		FloatPoint pointWorldSpace = point;
 		_realObject.AsyncPushObjectWorld(in pointWorldSpace, in impulseWorldSpace);
 	}
 
 	public void CenterPush(in Vector impulse, float factor)
 	{
-		FloatPoint impulseWorldSpace = default;
-		PhysicsMath.ToPhysics(ref impulseWorldSpace, impulse);
-		_realObject.GetCore().AsyncCenterPushCoreMultipleWorld(in impulseWorldSpace, factor);
+		FloatPoint impulseWorldSpace = impulse;
+		_realObject.PhysicalCore.AsyncCenterPushCoreMultipleWorld(in impulseWorldSpace, factor);
 	}
 
-	public void RotationPush(in Vector impulse, float factor, bool coreSpace)
+	internal void RotationPush(in Vector impulse, float factor, bool coreSpace)
 	{
-		FloatPoint rotationImpulse = default;
-		PhysicsMath.ToPhysics(ref rotationImpulse, impulse);
+		FloatPoint rotationImpulse = impulse;
 		if (coreSpace)
 		{
-			_realObject.GetCore().AsyncRotationPushCoreMultipleCore(in rotationImpulse, factor);
+			_realObject.PhysicalCore.AsyncRotationPushCoreMultipleCore(in rotationImpulse, factor);
 		}
 		else
 		{
-			_realObject.GetCore().AsyncRotationPushCoreMultipleWorld(in rotationImpulse, factor);
+			_realObject.PhysicalCore.AsyncRotationPushCoreMultipleWorld(in rotationImpulse, factor);
 		}
 	}
 
-	public void EnsureInSimulation()
-	{
-		_realObject.EnsureInSimulation();
-	}
+	public void EnsureInSimulation() => _realObject.EnsureInSimulation();
 
-	public void DisableSimulation()
-	{
-		_realObject.DisableSimulation();
-	}
+	public void DisableSimulation() => _realObject.DisableSimulation();
 
 	public void Attach(PhysicsBody child, float distance, bool copyGroup)
 	{
@@ -292,11 +235,8 @@ public sealed class PhysicsBody
 	public void Detach(in PhysicsBodyParameters parameters)
 	{
 		RealObject realObject = _realObject;
-		RealObjectTemplate objectTemplate = new();
-		SetupTemplate(objectTemplate, parameters);
-		objectTemplate.PhysicallyUnmovable = false;
-		objectTemplate.DefaultMaterial = PhysicsWorld.s_material;
-		if (realObject.GetObjectType() == ObjectType.Ball)
+		RealObjectTemplate objectTemplate = new(parameters);
+		if (realObject.Type == ObjectType.Ball)
 		{
 			objectTemplate.ExtraRadius = realObject.ExtraRadius;
 		}
@@ -305,21 +245,19 @@ public sealed class PhysicsBody
 
 	public void RepositionAttached(in Vector position, in Quaternion orientation)
 	{
-		FloatPoint point = default;
-		PhysicsMath.ToPhysics(ref point, position);
-		FloatQuaternion rotation = default;
-		PhysicsMath.ToPhysics(ref rotation, orientation);
+		FloatPoint point = position;
+		FloatQuaternion rotation = orientation;
 		ObjectAttacher.RepositionObjectInParentSpace(null, _realObject, in rotation, in point);
 	}
 
-	public PhysicsBodyState DebugState()
+	internal PhysicsBodyState DebugState()
 	{
-		Core core = _realObject.GetCore();
+		Core core = _realObject.PhysicalCore;
 		PhysicsBodyState state = default;
-		state.Position = PhysicsMath.ToVector(core.PositionWorldFromCoreLastPsi);
-		state.Speed = PhysicsMath.ToVector(core.Speed);
-		state.RotationSpeedCoreSpace = PhysicsMath.ToVector(core.RotationSpeed);
-		state.Orientation = PhysicsMath.ToQuaternion(core.RotationWorldFromCoreLastPsi);
+		state.Position = core.PositionWorldFromCoreLastPsi;
+		state.Speed = core.Speed;
+		state.RotationSpeedCoreSpace = core.RotationSpeed;
+		state.Orientation = core.RotationWorldFromCoreLastPsi;
 		state.Moving = core.MovementState.IsSimulated();
 		return state;
 	}

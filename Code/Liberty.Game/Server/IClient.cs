@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Common;
 using Liberty.Game.Server.Space;
@@ -132,7 +133,7 @@ public interface IClient
 
     void SendSetReputation(ClientId client, SetReputationPacket packet);
 
-    void SendComm(ClientId client, ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, global::System.ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence, bool toPlayerShip);
+    void SendComm(ClientId client, ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence, bool toPlayerShip);
 
     void SendNeuralNetMessage(ClientId client, uint message);
 
@@ -166,7 +167,7 @@ public interface IClient
 
     void SendSetWeaponGroup(ClientId client, string groups);
 
-    void SendSetVisitedState(ClientId client, global::System.Collections.Generic.List<VisitEntry> visits);
+    void SendSetVisitedState(ClientId client, List<VisitEntry> visits);
 
     void SendRequestBestPath(ClientId client, BestPath path);
 
@@ -174,7 +175,7 @@ public interface IClient
 
     void SendPopUpDialog(ClientId client, FormattedText title, FormattedText text, DialogButtons buttons);
 
-    void SendRequestGroupPositions(ClientId client, global::System.Collections.Generic.List<GroupPosition> positions);
+    void SendRequestGroupPositions(ClientId client, List<GroupPosition> positions);
 
     void SendSetMissionLog(ClientId client, MissionLogData log);
 
@@ -182,7 +183,7 @@ public interface IClient
 
     void SendRequestRankLevel(ClientId client, int level);
 
-    void SendSetDirective(ClientId client, in SetDirectivePacket packet);
+    void SendSetDirective(ClientId client, SetDirectivePacket packet);
 
     void PlayerInitiateTrade(ClientId client, ObjectId target);
 
@@ -220,7 +221,7 @@ public interface IClient
 
     void SendPlayerSystem(ClientId client, ClientId player, SystemId system);
 
-    void SendFormationMembers(ClientId client, global::System.Collections.Generic.List<ObjectId> members);
+    void SendFormationMembers(ClientId client, List<ObjectId> members);
 
     void SendFormationUpdate(ClientId client, ObjectId ship, ref Vector offset);
 

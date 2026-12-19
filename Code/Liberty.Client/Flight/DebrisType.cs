@@ -7,11 +7,8 @@ public class DebrisType
 {
     public DebrisType()
     {
-        LifetimeMin = 0.0f;
         LifetimeMax = float.MaxValue;
         DeathMethod = DebrisDeath.Vanishing;
-        LinearDrag = 0.0f;
-        AngularDrag = new Vector(0.0f, 0.0f, 0.0f);
     }
 
     public float LifetimeMin;
@@ -22,15 +19,9 @@ public class DebrisType
     public float LinearDrag;
     public Vector AngularDrag;
 
-    public static DebrisType? Find(uint id)
-    {
-        return DebrisType.s_types.GetValueOrDefault(id);
-    }
+    public static DebrisType? Find(uint id) => DebrisType.s_types.GetValueOrDefault(id);
 
-    public static DebrisType GetDefault()
-    {
-        return DebrisType.s_default;
-    }
+    public static DebrisType GetDefault() => DebrisType.s_default;
 
     public static void Load(string file, bool quiet)
     {
@@ -47,14 +38,11 @@ public class DebrisType
         }
         else
         {
-            GameLog.Warning($"Failed to open debris file[{file}].");
+            Log.Warning($"Failed to open debris file[{file}].");
         }
     }
 
-    public static void Shutdown()
-    {
-        DebrisType.s_types.Clear();
-    }
+    public static void Shutdown() => DebrisType.s_types.Clear();
 
     public static void WriteCensus(CensusWriter census)
     {
@@ -74,8 +62,8 @@ public class DebrisType
         census.Integer("count", DebrisType.s_types.Count);
     }
 
-    internal static SortedDictionary<uint, DebrisType> s_types = [];
-    internal static DebrisType s_default = new();
+    internal static readonly SortedDictionary<uint, DebrisType> s_types = [];
+    internal static readonly DebrisType s_default = new();
 
     internal static void ReadSection(IniFileReader ini, bool quiet)
     {
@@ -143,7 +131,7 @@ public class DebrisType
         {
             if (!quiet)
             {
-                GameLog.Warning($"Duplicate [Debris] name({nickname.GetString()}).  First kept, second ignored!");
+                Log.Warning($"Duplicate [Debris] name({nickname.GetString()}).  First kept, second ignored!");
             }
         }
     }

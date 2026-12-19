@@ -6,12 +6,9 @@ internal static class FloatMath
 {
 	public const int ExponentOfOne = 0x7f;
 
-	public static int GetExponent(float value) { return (int)((BitConverter.SingleToUInt32Bits(value) >> 23) & 0xff) - ExponentOfOne; }
+	public static int GetExponent(float value) => (int)((BitConverter.SingleToUInt32Bits(value) >> 23) & 0xff) - ExponentOfOne;
 
-	public static float InverseSqrt(float square)
-	{
-		return 1.0f / MathF.Sqrt(square);
-	}
+	public static float InverseSqrt(float square) => 1.0f / MathF.Sqrt(square);
 
 	public static float ApproximateCos(float angle)
 	{

@@ -10,7 +10,6 @@ public class PlayMusicAction : TriggerAction
 
     public PlayMusicAction(MissionBase mission) : base(mission)
     {
-        Cancel = false;
     }
 
     public override void Read(IniFileReader ini)

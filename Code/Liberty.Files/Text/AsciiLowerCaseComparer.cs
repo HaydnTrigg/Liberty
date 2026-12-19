@@ -27,7 +27,7 @@ public sealed class AsciiLowerCaseComparer : StringComparer
         int length = Math.Min(left.Length, right.Length);
         for (int index = 0; index < length; index++)
         {
-            int difference = Lower(left[index]) - Lower(right[index]);
+            int difference = AsciiCase.ToLower(left[index]) - AsciiCase.ToLower(right[index]);
             if (difference != 0)
             {
                 return difference;
@@ -43,10 +43,8 @@ public sealed class AsciiLowerCaseComparer : StringComparer
         HashCode hash = new();
         foreach (char character in text)
         {
-            hash.Add(Lower(character));
+            hash.Add(AsciiCase.ToLower(character));
         }
         return hash.ToHashCode();
     }
-
-    private static char Lower(char character) => character is >= 'A' and <= 'Z' ? (char)(character + 32) : character;
 }

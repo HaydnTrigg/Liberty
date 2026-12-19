@@ -1,14 +1,11 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
 
 public class PacketFactory
 {
-    private readonly Dictionary<PacketType, global::System.Func<Packet>> _createFunctions = new();
-
-    public PacketFactory()
-    {
-    }
+    private readonly Dictionary<PacketType, Func<Packet>> _createFunctions = new();
 
     public void Release(ref PacketFactory? moduleFactory)
     {
@@ -18,14 +15,14 @@ public class PacketFactory
         }
     }
 
-    public void Register(PacketType type, global::System.Func<Packet> create)
+    public void Register(PacketType type, Func<Packet> create)
     {
         _createFunctions.TryAdd(type, create);
     }
 
     public Packet? CreatePacket(PacketDirection direction, uint message)
     {
-        return _createFunctions.TryGetValue(Packet.MakeType((PacketDirection)((uint)direction & ushort.MaxValue), message & ushort.MaxValue), out global::System.Func<Packet>? create)
+        return _createFunctions.TryGetValue(Packet.MakeType((PacketDirection)((uint)direction & ushort.MaxValue), message & ushort.MaxValue), out Func<Packet>? create)
             ? create()
             : null;
     }
@@ -37,7 +34,7 @@ public class PacketFactory
 
     public static T? NewPacket<T>(PacketFactory? factory, PacketType type) where T : Packet
     {
-        return (T?)(factory ?? throw new global::System.InvalidOperationException("There is no packet factory.")).CreatePacket((PacketDirection)((uint)type >> Packet.DirectionShift), (uint)type & ushort.MaxValue);
+        return (T?)(factory ?? throw new InvalidOperationException("There is no packet factory.")).CreatePacket((PacketDirection)((uint)type >> Packet.DirectionShift), (uint)type & ushort.MaxValue);
     }
 
     public static PacketFactory GetOrCreate(ref PacketFactory? moduleFactory)
@@ -48,23 +45,23 @@ public class PacketFactory
     public static void RegisterServerPackets(PacketFactory factory)
     {
         factory.Register(PacketType.ConnectResponse, Create<ServerConnectResponsePacket>);
-        factory.Register(PacketType.LoginResponse, Create<ServerLoginResponsePacket>);
+        factory.Register(PacketType.LoginResponse, Create<LoginResponsePacket>);
         factory.Register(PacketType.DamageObject, Create<ServerDamageObjectPacket>);
-        factory.Register(PacketType.DestroyObject, Create<ServerDestroyObjectPacket>);
+        factory.Register(PacketType.DestroyObject, Create<DestroyObjectPacket>);
         factory.Register(PacketType.CreateShip, Create<ServerCreateShipPacket>);
         factory.Register(PacketType.RequestReturned, Create<ServerRequestReturnedPacket>);
         factory.Register(PacketType.CharacterInfo, Create<ServerCharacterInfoPacket>);
-        factory.Register(PacketType.Launch, Create<ServerLaunchPacket>);
-        factory.Register(PacketType.CharacterSelectVerified, Create<ServerCharacterSelectVerifiedPacket>);
-        factory.Register(PacketType.ActivateObject, Create<ServerActivateObjectPacket>);
-        factory.Register(PacketType.Land, Create<ServerLandPacket>);
+        factory.Register(PacketType.Launch, Create<LaunchPacket>);
+        factory.Register(PacketType.CharacterSelectVerified, Create<CharacterSelectVerifiedPacket>);
+        factory.Register(PacketType.ActivateObject, Create<ActivateObjectPacket>);
+        factory.Register(PacketType.Land, Create<LandPacket>);
         factory.Register(PacketType.GameflowCompleteNewsBroadcastList, Create<ServerGameflowCompleteNewsBroadcastListPacket>);
         factory.Register(PacketType.GameflowCompleteMissionComputerList, Create<ServerGameflowCompleteMissionComputerListPacket>);
         factory.Register(PacketType.GameflowCompleteCharacterList, Create<ServerGameflowCompleteCharacterListPacket>);
         factory.Register(PacketType.GameflowCompleteScriptBehaviorList, Create<ServerGameflowCompleteScriptBehaviorListPacket>);
         factory.Register(PacketType.GameflowCompleteAmbientScriptList, Create<ServerGameflowCompleteAmbientScriptListPacket>);
-        factory.Register(PacketType.SystemSwitchOut, Create<ServerSystemSwitchOutPacket>);
-        factory.Register(PacketType.SystemSwitchIn, Create<ServerSystemSwitchInPacket>);
+        factory.Register(PacketType.SystemSwitchOut, Create<SystemSwitchOutPacket>);
+        factory.Register(PacketType.SystemSwitchIn, Create<SystemSwitchInPacket>);
         factory.Register(PacketType.SetShipArchetype, Create<ServerSetShipArchetypePacket>);
         factory.Register(PacketType.SetEquipment, Create<ServerSetEquipmentPacket>);
         factory.Register(PacketType.RequestCreateShipResponse, Create<ServerRequestCreateShipResponsePacket>);
@@ -84,29 +81,29 @@ public class PacketFactory
         factory.Register(PacketType.GameflowUpdateCharacter, Create<ServerGameflowUpdateCharacterPacket>);
         factory.Register(PacketType.CreateLoot, Create<ServerCreateLootPacket>);
         factory.Register(PacketType.SetReputation, Create<ServerSetReputationPacket>);
-        factory.Register(PacketType.CreateMine, Create<ServerCreateMinePacket>);
-        factory.Register(PacketType.CreateCountermeasure, Create<ServerCreateCountermeasurePacket>);
-        factory.Register(PacketType.ExplodeAsteroidMine, Create<ServerExplodeAsteroidMinePacket>);
+        factory.Register(PacketType.CreateMine, Create<CreateMinePacket>);
+        factory.Register(PacketType.CreateCountermeasure, () => new CreateMinePacket { Type = PacketType.CreateCountermeasure });
+        factory.Register(PacketType.ExplodeAsteroidMine, Create<ExplodeAsteroidMinePacket>);
         factory.Register(PacketType.LoadHint, Create<ServerLoadHintPacket>);
-        factory.Register(PacketType.SetDirective, Create<ServerSetDirectivePacket>);
-        factory.Register(PacketType.CreateGuided, Create<ServerCreateGuidedPacket>);
-        factory.Register(PacketType.ItemTractored, Create<ServerItemTractoredPacket>);
+        factory.Register(PacketType.SetDirective, Create<SetDirectivePacket>);
+        factory.Register(PacketType.CreateGuided, Create<CreateGuidedPacket>);
+        factory.Register(PacketType.ItemTractored, Create<ItemTractoredPacket>);
         factory.Register(PacketType.SetRemoveItem, Create<ServerSetRemoveItemPacket>);
         factory.Register(PacketType.SetAddItem, Create<ServerSetAddItemPacket>);
         factory.Register(PacketType.SetCash, Create<ServerSetCashPacket>);
-        factory.Register(PacketType.RequestSpaceScript, Create<ServerRequestSpaceScriptPacket>);
-        factory.Register(PacketType.SetMissionObjectiveState, Create<ServerSetMissionObjectiveStatePacket>);
+        factory.Register(PacketType.RequestSpaceScript, Create<RequestSpaceScriptPacket>);
+        factory.Register(PacketType.SetMissionObjectiveState, Create<SetMissionObjectiveStatePacket>);
         factory.Register(PacketType.MarkObject, Create<ServerMarkObjectPacket>);
-        factory.Register(PacketType.SetMissionObjectives, Create<ServerSetMissionObjectivesPacket>);
-        factory.Register(PacketType.SetCamera, Create<ServerSetCameraPacket>);
+        factory.Register(PacketType.SetMissionObjectives, Create<SetMissionObjectivesPacket>);
+        factory.Register(PacketType.SetCamera, Create<SetCameraPacket>);
         factory.Register(PacketType.RevertCamera, Create<ServerRevertCameraPacket>);
-        factory.Register(PacketType.SetMissionMessage, Create<ServerSetMissionMessagePacket>);
-        factory.Register(PacketType.BurnFuse, Create<ServerBurnFusePacket>);
+        factory.Register(PacketType.SetMissionMessage, Create<SetMissionMessagePacket>);
+        factory.Register(PacketType.BurnFuse, Create<BurnFusePacket>);
         factory.Register(PacketType.CreateSolar, Create<ServerCreateSolarPacket>);
         factory.Register(PacketType.SetCollisionGroups, Create<ServerSetCollisionGroupsPacket>);
         factory.Register(PacketType.SetHullStatus, Create<ServerSetHullStatusPacket>);
         factory.Register(PacketType.SendComm, Create<ServerSendCommPacket>);
-        factory.Register(PacketType.UseItem, Create<ServerUseItemPacket>);
+        factory.Register(PacketType.UseItem, Create<UseItemPacket>);
         factory.Register(PacketType.ScanNotify, Create<ServerScanNotifyPacket>);
         factory.Register(PacketType.PlayerList, Create<ServerPlayerListPacket>);
         factory.Register(PacketType.RemoteObjectCargoUpdate, Create<ServerRemoteObjectCargoUpdatePacket>);

@@ -1,13 +1,9 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class CloudPuff
 {
-    public CloudPuff()
-    {
-        Placed = false;
-        Hidden = false;
-    }
-
     public Vector Position;
     public Vector Color;
     public float Size;
@@ -21,7 +17,7 @@ public class CloudPuff
     public bool Hidden;
     public float Depth;
 
-    public void Init(in Vector position, float radius, in Vector colorA, in Vector colorB, global::System.ReadOnlySpan<float> weights, int shapeCount)
+    public void Init(in Vector position, float radius, in Vector colorA, in Vector colorB, ReadOnlySpan<float> weights, int shapeCount)
     {
         this.Position = position;
         Size = SpaceRandom.Range(0.8f, 1.2f) * radius;

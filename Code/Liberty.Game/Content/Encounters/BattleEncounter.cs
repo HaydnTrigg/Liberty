@@ -47,7 +47,7 @@ public class BattleEncounter : EncounterGroup
         }
         if (trigger.Last)
         {
-            RemoveTrigger(trigger.GetSender());
+            RemoveTrigger(trigger.Sender);
         }
         return trigger;
     }
@@ -203,7 +203,7 @@ public class BattleEncounter : EncounterGroup
                 if (player != null)
                 {
                     SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
-                    if (players.ContainsKey(player.GetClient()))
+                    if (players.ContainsKey(player.Client))
                     {
                         FailureReason = MissionFailureReason.DockedDuringBattle;
                         SetState(EncounterState.Failed);
@@ -248,7 +248,7 @@ public class BattleEncounter : EncounterGroup
                 {
                     EncounterObjectList objects = Loot.Find(loot.Goal, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Alive, ClientId.All);
                     ((EncounterObjectsObjective)objective).SetObjects(objects, GetPlayers(), lootSystem, position);
-                    RestartObjective(objective.GetObjectiveKind());
+                    RestartObjective(objective.ObjectiveKind);
                 }
                 else
                 {
@@ -406,7 +406,7 @@ public class BattleEncounter : EncounterGroup
         {
             if (player.HasShip())
             {
-                OnPlayerEntered(player.GetClient(), player.RequiredSystem.GetId());
+                OnPlayerEntered(player.Client, player.RequiredSystem.GetId());
             }
         }
         return true;
@@ -830,7 +830,7 @@ public class BattleEncounter : EncounterGroup
                 {
                     ContentPlayer player = ContentPlayer.RequireByShip(tractored.Ship);
                     SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
-                    if (!players.ContainsKey(player.GetClient()))
+                    if (!players.ContainsKey(player.Client))
                     {
                         DropLoot(loot);
                         break;
@@ -859,7 +859,7 @@ public class BattleEncounter : EncounterGroup
                 {
                     ContentPlayer player = ContentPlayer.RequireByShip(tractored.Ship);
                     SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
-                    if (players.ContainsKey(player.GetClient()))
+                    if (players.ContainsKey(player.Client))
                     {
                         RemoveObjective(EncounterObjectiveKind.TractorLoot);
                         SetState(EncounterState.Success);
@@ -911,7 +911,7 @@ public class BattleEncounter : EncounterGroup
                 EncounterObjectList objects = Loot.Find(loot.Goal, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Alive, ClientId.All);
                 EncounterObjectsObjective objective = (EncounterObjectsObjective)found;
                 objective.SetObjects(objects, GetPlayers(), system, position);
-                RestartObjective(objective.GetObjectiveKind());
+                RestartObjective(objective.ObjectiveKind);
             }
             return true;
         }
@@ -1061,7 +1061,7 @@ public class BattleEncounter : EncounterGroup
         foreach (EncounterObject? ship in shipList)
         {
             NpcShip npc = ship.Npc;
-            npc.SetDespawnTime(24.0f);
+            npc.DespawnTime = 24.0f;
             ShipAi.SubmitState(npc.GetId(), parameters);
             if (!NpcDirectives.IsFollower(npc))
             {
@@ -1099,7 +1099,7 @@ public class BattleEncounter : EncounterGroup
         {
             foreach (ContentPlayer? player in players)
             {
-                Player.MarkObject(player.GetClient(), ship.Npc.GetId(), false);
+                Player.MarkObject(player.Client, ship.Npc.GetId(), false);
             }
         }
 
@@ -1108,7 +1108,7 @@ public class BattleEncounter : EncounterGroup
         {
             foreach (ContentPlayer? player in players)
             {
-                Player.MarkObject(player.GetClient(), solar.GetObject(), false);
+                Player.MarkObject(player.Client, solar.GetObject(), false);
             }
         }
 
@@ -1117,13 +1117,13 @@ public class BattleEncounter : EncounterGroup
         {
             foreach (ContentPlayer? player in players)
             {
-                Player.MarkObject(player.GetClient(), item.GetObject(), false);
+                Player.MarkObject(player.Client, item.GetObject(), false);
             }
         }
 
         foreach (ContentPlayer? player in players)
         {
-            EncounterObjectList carried = Loot.Find(null, null, ObjectId.None, EncounterObjectState.Carried, player.GetClient());
+            EncounterObjectList carried = Loot.Find(null, null, ObjectId.None, EncounterObjectState.Carried, player.Client);
             foreach (EncounterObject? carriedObject in carried)
             {
                 EncounterLoot loot = (EncounterLoot)carriedObject;
@@ -1151,14 +1151,14 @@ public class BattleEncounter : EncounterGroup
                 {
                     player.ClampAttitudes = true;
                     player.NoTradeLaneAttacks = false;
-                    player.SetClampAttitudesTimer(EndFlagsTime);
+                    player.ClampAttitudesTimer = EndFlagsTime;
                     continue;
                 }
             }
             player.ClearRestrictions();
         }
 
-        Player.DisplayMissionMessage(players[0].GetClient(), text, MissionMessageType.Success, true);
+        Player.DisplayMissionMessage(players[0].Client, text, MissionMessageType.Success, true);
     }
 
     public void SpawnGroup(int id, BattleShipSpawner spawner, BattleTrigger trigger)

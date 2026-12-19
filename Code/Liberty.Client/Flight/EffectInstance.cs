@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
@@ -6,18 +7,11 @@ public class EffectInstance
 {
     public EffectInstance()
     {
-        Archetype = null;
-        Sound = null;
-        Effect = null;
-        Light = null;
     }
 
     public EffectInstance(Effect? effect)
     {
-        Archetype = null;
-        Sound = null;
         Effect = effect;
-        Light = null;
         AddReference();
     }
 
@@ -30,27 +24,13 @@ public class EffectInstance
         AddReference();
     }
 
-    protected virtual void Destruct()
-    {
-        Release();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Release();
 
     public void AddReference()
     {
-        if (Effect != null)
-        {
-            Effect.AddReference();
-        }
-        if (Sound != null)
-        {
-            Sound.AddRef();
-        }
-        if (Light != null)
-        {
-            Light.AddReference();
-        }
+        Effect?.AddReference();
+        Sound?.AddRef();
+        Light?.AddReference();
     }
 
     public void Release()
@@ -75,13 +55,10 @@ public class EffectInstance
 
     public void Stop()
     {
-        if (Effect != null)
-        {
-            Effect.Stop();
-        }
+        Effect?.Stop();
         if (Sound != null)
         {
-            Sound.Attach(-1, Transform.Identity);
+            Sound.Attach(null, Transform.Identity);
             Sound.Stop();
         }
         if (Light != null)
@@ -94,59 +71,26 @@ public class EffectInstance
 
     public void SetTransform(in Transform transform)
     {
-        if (Effect != null)
-        {
-            Effect.SetTransform(transform);
-        }
-        if (Sound != null)
-        {
-            Sound.SetPosition(transform.Translation);
-        }
-        if (Light != null)
-        {
-            Light.Place(transform);
-        }
+        Effect?.SetTransform(transform);
+        Sound?.SetPosition(transform.Translation);
+        Light?.Place(transform);
     }
 
     public void SetVelocity(in Vector velocity)
     {
-        if (Effect != null)
-        {
-            Effect.SetVelocity(velocity);
-        }
-        if (Sound != null)
-        {
-            Sound.SetVelocity(velocity);
-        }
-        if (Light != null)
-        {
-            Light.SetVelocity(velocity);
-        }
+        Effect?.SetVelocity(velocity);
+        Sound?.SetVelocity(velocity);
+        Light?.SetVelocity(velocity);
     }
 
-    public void Attach(SpaceObject? @object, int instance, in Transform transform)
+    public void Attach(SpaceObject? @object, EngineInstance? instance, in Transform transform)
     {
-        if (Effect != null)
-        {
-            Effect.Attach(@object, instance, transform);
-        }
-        if (Sound != null)
-        {
-            Sound.Attach(instance, transform);
-        }
-        if (Light != null)
-        {
-            Light.Attach(instance, transform);
-        }
+        Effect?.Attach(@object, instance, transform);
+        Sound?.Attach(instance, transform);
+        Light?.Attach(instance, transform);
     }
 
-    public void SetStrength(float strength)
-    {
-        if (Effect != null)
-        {
-            Effect.SetStrength(strength);
-        }
-    }
+    public void SetStrength(float strength) => Effect?.SetStrength(strength);
 
     public bool Alive()
     {
@@ -170,29 +114,17 @@ public class EffectInstance
     public Effect? Effect;
     public GameLight? Light;
 
-    public EffectInstance Clone()
-    {
-        return new EffectInstance(Archetype, Effect, Sound, Light);
-    }
+    public EffectInstance Clone() => new EffectInstance(Archetype, Effect, Sound, Light);
 
     public void CopyFrom(EffectInstance other)
     {
         Release();
         Archetype = other.Archetype;
         Effect = other.Effect;
-        if (Effect != null)
-        {
-            Effect.AddReference();
-        }
+        Effect?.AddReference();
         Sound = other.Sound;
-        if (Sound != null)
-        {
-            Sound.AddRef();
-        }
+        Sound?.AddRef();
         Light = other.Light;
-        if (Light != null)
-        {
-            Light.AddReference();
-        }
+        Light?.AddReference();
     }
 }

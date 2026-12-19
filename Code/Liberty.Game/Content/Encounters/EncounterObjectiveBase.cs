@@ -11,11 +11,6 @@ public class EncounterObjectiveBase : EncounterText
         ObjectiveKind = EncounterObjectiveKind.None;
     }
 
-    public EncounterObjectiveKind GetObjectiveKind()
-    {
-        return ObjectiveKind;
-    }
-
     public ObjectiveState ObjectiveState;
     public EncounterObjectiveKind ObjectiveKind;
 

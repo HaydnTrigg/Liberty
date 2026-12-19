@@ -13,10 +13,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
 {
     public class CharacterRowData : UIFastTable.CountedRowData
     {
-        public CharacterRowData(in CharacterId id)
-        {
-            this.Id = id;
-        }
+        public CharacterRowData(in CharacterId id) => this.Id = id;
 
         public CharacterId Id = new();
     }
@@ -35,12 +32,8 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public PageCharacterSelect() : base(null)
     {
-        Description = Loader.GetPage();
-        Gone = false;
-        LoadNow = false;
-        NextState = IntroState.None;
-        SortColumn = 0;
-        global::System.Array.Clear(Ascending);
+        Description = Loader.Page;
+        Array.Clear(Ascending);
         First = 0;
         MotdVersion = 0;
         Character = Intro.s_noCharacter;
@@ -53,8 +46,8 @@ public class PageCharacterSelect : UIPage.MasterWindow
         {
             Controls.Table.GetState(TableState);
             Intro.SaveTableState(TableState, "CharacterTable");
-            Controls.Table.GetContext().DestroyImage(SortImage);
-            Controls.Table.GetContext().DestroyImage(SortImageAscending);
+            Controls.Table.TextContext.DestroyImage(SortImage);
+            Controls.Table.TextContext.DestroyImage(SortImageAscending);
         }
         base.OnClose();
         _controls = null;
@@ -69,19 +62,15 @@ public class PageCharacterSelect : UIPage.MasterWindow
         ((Event.IHandler)this).Add(UserCommand.Cancel);
 
         Controls.Table.SetTipMode(TableToolTipMode.Cell);
-        Controls.Table.SetHasTip(true);
-        SortImage = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\uppip.bmp");
-        SortImageAscending = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\DownPip.bmp");
+        Controls.Table.HasTip = true;
+        SortImage = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\uppip.bmp");
+        SortImageAscending = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\DownPip.bmp");
         for (int column = 0; column < ColumnCount; column++)
         {
             Headers[column].Nodes.Clear();
             Intro.ReadInfocard(s_characterHeadings[column], Headers[column]);
             Ascending[column] = true;
-            ToolTipInfo? tip = Controls.Table.GetCellTip(0, (uint)column);
-            if (tip != null)
-            {
-                tip.TextId = s_characterTips[column];
-            }
+            Controls.Table.GetCellTip(0, (uint)column)?.TextId = s_characterTips[column];
         }
         NameHeading.Nodes.Clear();
         RichText.ReadInfocard(IdsServerName, NameHeading);
@@ -99,11 +88,11 @@ public class PageCharacterSelect : UIPage.MasterWindow
         Intro.ReadInfocard(ResourceStrings.IdsOtherInformation, NotesHeading);
 
         Controls.Table.SetLineColor(InterfaceColors.LightBlueAlpha);
-        Controls.Table.SetResizable(true);
-        Controls.Table.SetSingleLine(true);
+        Controls.Table.ResizeColumns = true;
+        Controls.Table.SingleLine = true;
         Controls.Table.SetHeaderRows(1);
         Controls.Table.SetBorder(false, false, false, true);
-        Controls.Table.SetSelectionBar(false);
+        Controls.Table.SelectionBar = false;
         Controls.Scroll.SetColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
         Controls.Scroll.SetHotColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
         Controls.Scroll.SetRange(0.0f, (float)(Controls.Table.GetRowCount() - 1));
@@ -147,11 +136,11 @@ public class PageCharacterSelect : UIPage.MasterWindow
         Time = -1.0;
         Closing = false;
         Choice = CharacterPageChoice.Back;
-        Controls.LoadCharacter.SetFrozen(true);
-        Controls.NewCharacter.SetFrozen(true);
-        Controls.DeleteCharacter.SetFrozen(true);
-        Controls.Back.SetFrozen(true);
-        Controls.MainMenu.SetFrozen(true);
+        Controls.LoadCharacter.Frozen = true;
+        Controls.NewCharacter.Frozen = true;
+        Controls.DeleteCharacter.Frozen = true;
+        Controls.Back.Frozen = true;
+        Controls.MainMenu.Frozen = true;
         Controls.ServerDetails.Hide();
         Controls.Motd.Hide();
         Controls.Title.Hide();
@@ -163,11 +152,9 @@ public class PageCharacterSelect : UIPage.MasterWindow
         return true;
     }
 
-    public void SetCell(uint row, uint column, RenderDisplayList list, bool active, bool isSelected)
-    {
+    public void SetCell(uint row, uint column, RenderDisplayList list, bool active, bool isSelected) =>
         Intro.SetTableCell(Controls.Table, row, column, list, active, isSelected, SortColumn, Ascending[column], SortImage,
             SortImageAscending);
-    }
 
     public void ShowHeadings()
     {
@@ -232,7 +219,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
         int page = rows - 1;
         Controls.Scroll.SetPage((float)page);
         Controls.Scroll.SetStep(1.0f);
-        First = FloatToInt(Controls.Scroll.GetScrollValue());
+        First = FloatToInt(Controls.Scroll.ScrollPosition);
         if (count > page)
         {
             Controls.Scroll.Show();
@@ -327,10 +314,8 @@ public class PageCharacterSelect : UIPage.MasterWindow
         data.Release();
     }
 
-    public PageCharacterSelect.CharacterRowData? RowData(uint row)
-    {
-        return (PageCharacterSelect.CharacterRowData?)Controls.Table.RequireRow(row).Data.Target;
-    }
+    public PageCharacterSelect.CharacterRowData? RowData(uint row) =>
+        (PageCharacterSelect.CharacterRowData?)Controls.Table.RequireRow(row).Data.Target;
 
     public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
@@ -364,8 +349,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
                     uint row = 0;
                     if (Controls.Table.GetSelection(ref row))
                     {
-                        PageCharacterSelect.CharacterRowData? data = RowData(row);
-                        if (data != null)
+                        if (RowData(row) is { } data)
                         {
                             NeuroNetLoadSave.ConfirmDelete(this, LoginManager.Instance.RequireCharacter(data.Id).Name, null);
                         }
@@ -475,8 +459,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
         uint row = 0;
         if (Controls.Table.GetSelection(ref row))
         {
-            PageCharacterSelect.CharacterRowData? data = RowData(row);
-            if (data != null)
+            if (RowData(row) is { } data)
             {
                 Selected = data.Id;
                 CharacterSet.CharacterInfo? newCharacter = null;
@@ -517,30 +500,30 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public void HideTips()
     {
-        Controls.LoadCharacter.SetHasTip(false);
-        Controls.NewCharacter.SetHasTip(false);
-        Controls.DeleteCharacter.SetHasTip(false);
-        Controls.Back.SetHasTip(false);
-        Controls.MainMenu.SetHasTip(false);
-        Controls.ServerDetails.SetHasTip(false);
-        Controls.Motd.SetHasTip(false);
+        Controls.LoadCharacter.HasTip = false;
+        Controls.NewCharacter.HasTip = false;
+        Controls.DeleteCharacter.HasTip = false;
+        Controls.Back.HasTip = false;
+        Controls.MainMenu.HasTip = false;
+        Controls.ServerDetails.HasTip = false;
+        Controls.Motd.HasTip = false;
     }
 
     public void ShowTips()
     {
-        Controls.LoadCharacter.SetHasTip(true);
+        Controls.LoadCharacter.HasTip = true;
         Controls.LoadCharacter.Tip.TextId = IdsLoadCharacterTip;
-        Controls.NewCharacter.SetHasTip(true);
+        Controls.NewCharacter.HasTip = true;
         Controls.NewCharacter.Tip.TextId = IdsNewCharacterTip;
-        Controls.DeleteCharacter.SetHasTip(true);
+        Controls.DeleteCharacter.HasTip = true;
         Controls.DeleteCharacter.Tip.TextId = IdsDeleteCharacterTip;
-        Controls.Back.SetHasTip(true);
+        Controls.Back.HasTip = true;
         Controls.Back.Tip.TextId = IdsSelectServerTip;
-        Controls.MainMenu.SetHasTip(true);
+        Controls.MainMenu.HasTip = true;
         Controls.MainMenu.Tip.TextId = ResourceStrings.IdsBackToMainMenuTip;
-        Controls.ServerDetails.SetHasTip(true);
+        Controls.ServerDetails.HasTip = true;
         Controls.ServerDetails.Tip.TextId = ResourceStrings.IdsServerDescriptionTip;
-        Controls.Motd.SetHasTip(true);
+        Controls.Motd.HasTip = true;
         Controls.Motd.Tip.TextId = IdsServerNewsTip;
     }
 
@@ -550,11 +533,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
         {
             Controls.Table.ClearCell(row, column);
         }
-        UIFastTable.Row? tableRow = Controls.Table.GetRow(row);
-        if (tableRow != null)
-        {
-            tableRow.Data.CopyFrom(null);
-        }
+        Controls.Table.GetRow(row)?.Data.CopyFrom(null);
     }
 
     public void UpdateButtons()
@@ -631,11 +610,11 @@ public class PageCharacterSelect : UIPage.MasterWindow
                 Controls.CharacterBox.MoveTo(CharacterBoxPosition);
                 Controls.MotdBox.MoveTo(MotdBoxPosition);
                 Controls.ServerDetailsBox.MoveTo(ServerDetailsBoxPosition);
-                Controls.LoadCharacter.SetFrozen(false);
-                Controls.NewCharacter.SetFrozen(false);
-                Controls.DeleteCharacter.SetFrozen(false);
-                Controls.Back.SetFrozen(false);
-                Controls.MainMenu.SetFrozen(false);
+                Controls.LoadCharacter.Frozen = false;
+                Controls.NewCharacter.Frozen = false;
+                Controls.DeleteCharacter.Frozen = false;
+                Controls.Back.Frozen = false;
+                Controls.MainMenu.Frozen = false;
                 Controls.ServerDetails.Show();
                 Controls.Motd.Show();
                 Controls.Title.Show();
@@ -687,7 +666,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
                     case CharacterPageChoice.NewCharacter:
                     {
                         s_createCharacter.Request = new NewCharacterRequest();
-                        NewCharacterOptions.Faction from = LoginManager.Instance.GetNewCharacters()[0];
+                        NewCharacterOptions.Faction from = LoginManager.Instance.NewCharacterFactions[0];
                         s_createCharacter.Request.Nickname = from.Id;
                         s_createCharacter.Request.Base = from.Bases.Min;
                         s_createCharacter.Request.Package = from.Packages.Min;
@@ -719,8 +698,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
                 uint row = 0;
                 if (Controls.Table.GetSelection(ref row))
                 {
-                    PageCharacterSelect.CharacterRowData? data = RowData(row);
-                    if (data != null)
+                    if (RowData(row) is { } data)
                     {
                         Loading = true;
                         Selected = data.Id;
@@ -738,7 +716,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public void UpdateMotd()
     {
-        int version = Chat.GetMessageOfTheDayVersion();
+        int version = Chat.MessageOfTheDayVersion;
         if (version == MotdVersion)
         {
             return;
@@ -764,11 +742,11 @@ public class PageCharacterSelect : UIPage.MasterWindow
         Controls.DeleteCharacter.Enabled = false;
         Controls.Back.Enabled = false;
         Controls.MainMenu.Enabled = false;
-        Controls.LoadCharacter.SetFrozen(true);
-        Controls.NewCharacter.SetFrozen(true);
-        Controls.DeleteCharacter.SetFrozen(true);
-        Controls.Back.SetFrozen(true);
-        Controls.MainMenu.SetFrozen(true);
+        Controls.LoadCharacter.Frozen = true;
+        Controls.NewCharacter.Frozen = true;
+        Controls.DeleteCharacter.Frozen = true;
+        Controls.Back.Frozen = true;
+        Controls.MainMenu.Frozen = true;
         Controls.ServerDetails.Hide();
         Controls.Motd.Hide();
         Controls.Title.Hide();
@@ -780,7 +758,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public CharacterId Character = new();
 
-    public UIPage.PageLoader Loader = new();
+    public readonly UIPage.PageLoader Loader = new();
 
     public IntroState NextState;
 
@@ -819,21 +797,21 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public int MotdVersion;
 
-    public RenderDisplayList[] Headers = Arrays.New<RenderDisplayList>(5);
+    public readonly RenderDisplayList[] Headers = Arrays.New<RenderDisplayList>(5);
 
-    public RenderDisplayList TitleText = new();
+    public readonly RenderDisplayList TitleText = new();
 
-    public RenderDisplayList NameHeading = new();
+    public readonly RenderDisplayList NameHeading = new();
 
-    public RenderDisplayList DescriptionHeading = new();
+    public readonly RenderDisplayList DescriptionHeading = new();
 
-    public RenderDisplayList PasswordText = new();
+    public readonly RenderDisplayList PasswordText = new();
 
-    public RenderDisplayList NoNewPlayersText = new();
+    public readonly RenderDisplayList NoNewPlayersText = new();
 
-    public RenderDisplayList NotesHeading = new();
+    public readonly RenderDisplayList NotesHeading = new();
 
-    public RenderDisplayList MotdHeading = new();
+    public readonly RenderDisplayList MotdHeading = new();
 
     public TextRenderContext.Image? SortImage;
 
@@ -841,7 +819,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public uint SortColumn;
 
-    public bool[] Ascending = new bool[5];
+    public readonly bool[] Ascending = new bool[5];
 
     public CharacterId Selected = new();
 
@@ -849,7 +827,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public int First;
 
-    public UITableState TableState = new();
+    public readonly UITableState TableState = new();
 
     public Vector CharacterBoxPosition;
 
@@ -867,7 +845,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public bool LoadNow;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         MotdHeading.Delete();
         NotesHeading.Delete();
@@ -881,13 +859,11 @@ public class PageCharacterSelect : UIPage.MasterWindow
             Headers[column].Delete();
         }
         Loader.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
-    internal static int CompareCharacterNames(CharacterSet.CharacterInfo left, CharacterSet.CharacterInfo right)
-    {
-        return AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name);
-    }
+    internal static int CompareCharacterNames(CharacterSet.CharacterInfo left, CharacterSet.CharacterInfo right) =>
+        AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name);
 
     internal static int CompareCharacterShips(CharacterSet.CharacterInfo left, CharacterSet.CharacterInfo right)
     {
@@ -903,10 +879,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
         return Game.Common.RichTextLayout.CompareText(first, second, false);
     }
 
-    internal static int CompareCharacterValues(uint left, uint right)
-    {
-        return (int)(left - right);
-    }
+    internal static int CompareCharacterValues(uint left, uint right) => (int)(left - right);
 
     internal static readonly float[] s_characterColumns = new float[] { 0.0f, 0.22849f, 0.316979f, 0.413802f, 0.640625f };
 
@@ -914,7 +887,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     internal static readonly StringId[] s_characterTips = [(StringId)0xAD2, (StringId)0x1B64, (StringId)0xAD3, (StringId)0x1B65, (StringId)0x1B66];
 
-    internal static Liberty.Client.Interface.NewCharacter s_createCharacter = new();
+    internal static readonly Liberty.Client.Interface.NewCharacter s_createCharacter = new();
 
     private const StringId IdsServerName = (StringId)1833;
 

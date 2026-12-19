@@ -1,5 +1,5 @@
 using System;
-using Liberty.Files.FileSystems;
+using Liberty.Files.Utf;
 
 namespace Liberty.Engine.Scene.Animation;
 
@@ -15,46 +15,39 @@ public sealed class ChannelMapping
 
     public string ChildName { get; private set; } = "";
 
-    internal void ReadJoint(FileSystem files)
+    internal void ReadJoint(UtfEntry map)
     {
-        (ParentName, Parent) = ReadName(files, "Parent name", ParentName);
-        (ChildName, Child) = ReadName(files, "Child name", ChildName);
-        ReadChannel(files);
+        (ParentName, Parent) = ReadName(map, "Parent name", ParentName);
+        (ChildName, Child) = ReadName(map, "Child name", ChildName);
+        ReadChannel(map);
     }
 
-    internal void ReadObject(FileSystem files)
+    internal void ReadObject(UtfEntry map)
     {
-        (ParentName, Parent) = ReadName(files, "Parent name", ParentName);
-        ReadChannel(files);
+        (ParentName, Parent) = ReadName(map, "Parent name", ParentName);
+        ReadChannel(map);
     }
 
-    private static (string Name, uint Crc) ReadName(FileSystem files, string fileName, string name)
+    private static (string Name, uint Crc) ReadName(UtfEntry map, string fileName, string name)
     {
-        nint handle = files.OpenChild(SceneFiles.Describe(fileName));
-        if (handle == FileSystem.InvalidHandle)
+        if (map.File(fileName) is not UtfEntry file)
         {
             return (name, 0);
         }
 
-        uint size = files.GetSize(handle, out _);
+        byte[] text = new byte[file.Size + 1];
+        file.Read(text.AsSpan(0, (int)file.Size));
 
-        byte[] text = new byte[size + 1];
-        files.Read(handle, text.AsSpan(0, (int)size), out _);
-
-        files.CloseHandle(handle);
-
-        name = SceneFiles.CString(text);
+        name = UtfEntry.CString(text);
         return (name, PartName.FromName(name).Crc);
     }
 
-    private void ReadChannel(FileSystem files)
+    private void ReadChannel(UtfEntry map)
     {
-        if (files.SetCurrentDirectory("Channel"))
+        if (map.Directory("Channel") is UtfEntry channel)
         {
             Archetype = new ChannelArchetype();
-            Archetype.Load(files);
-
-            files.SetCurrentDirectory("..");
+            Archetype.Load(channel);
         }
     }
 }

@@ -6,7 +6,6 @@ public class PopUpDialogCondition : TriggerCondition
 {
     public PopUpDialogCondition(MissionBase mission) : base(mission)
     {
-        Button = DialogButton.None;
     }
 
     public DialogButton Button;

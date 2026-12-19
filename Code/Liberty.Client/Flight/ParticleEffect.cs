@@ -1,17 +1,16 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Rendering.Alchemy;
 
 namespace Liberty.Client.Flight;
 
 public class ParticleEffect : Effect
 {
-    public override bool IsActive()
-    {
-        return true;
-    }
+    public override bool IsActive() => true;
 
-    public global::Liberty.Rendering.Alchemy.FxEffect? AlchemyEffect;
-    public global::Liberty.Rendering.Alchemy.FxNode? Node;
+    public FxEffect? AlchemyEffect;
+    public FxNode? Node;
     public float Radius;
     public float RunTimeLeft;
     public bool Shown;
@@ -22,17 +21,11 @@ public class ParticleEffect : Effect
 
     public ParticleEffect(EffectType kind) : base(kind)
     {
-        AlchemyEffect = null;
-        Node = null;
         RunTimeLeft = -1.0f;
-        Shown = false;
-        OwnsAlchemy = false;
-        OwnsLook = false;
-        Started = false;
         Lod = 1.0f;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (OwnsAlchemy)
         {
@@ -42,7 +35,7 @@ public class ParticleEffect : Effect
         {
             Look.Release();
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public void ReleaseAlchemy()
@@ -50,12 +43,12 @@ public class ParticleEffect : Effect
         if (AlchemyEffect != null)
         {
             AlchemyEffect.RemoveNodes();
-            AlchemyEffect.Release();
+            AlchemyEffect.Dispose();
             AlchemyEffect = null;
         }
         if (Node != null)
         {
-            RenderHost.RequiredAlchemy.RemoveNode(Node);
+            RenderHost.Alchemy.RemoveNode(Node);
             Node.Release();
             Node = null;
         }
@@ -67,26 +60,25 @@ public class ParticleEffect : Effect
         Started = false;
         if (archetype == null)
         {
-            GameLog.Warning("ParticleEffect.StartEffect: archetype invalid (no archetype passed)");
+            Log.Warning("ParticleEffect.StartEffect: archetype invalid (no archetype passed)");
             Stop();
             return false;
         }
-        if (!ClientConfig.IsOptionOn(ConfigOption.Particles) || RenderHost.Alchemy == null)
+        if (!ClientConfig.IsOptionOn(ConfigOption.Particles) || !RenderHost.Started)
         {
             Stop();
             return false;
         }
 
         base.StartEffect(archetype);
-        EffectTypeInfo? effectType = EffectTypes.Get(Kind);
-        if (effectType == null)
+        if (EffectTypes.Get(Kind) is not { } effectType)
         {
-            GameLog.Warning($"no type info specified for {archetype.Nickname.GetString()}");
+            Log.Warning($"no type info specified for {archetype.Nickname.GetString()}");
             Stop();
             return false;
         }
 
-        if (effectType.Priority < EffectSystem.GetMinimumPriority() && effectType.GenericPriority >= EffectSystem.GetMinimumPriority() && archetype.GenericEffect != null)
+        if (effectType.Priority < EffectSystem.MinimumPriority && effectType.GenericPriority >= EffectSystem.MinimumPriority && archetype.GenericEffect != null)
         {
             Look = archetype.GenericEffect;
             Priority = effectType.GenericPriority;
@@ -98,7 +90,7 @@ public class ParticleEffect : Effect
         }
         if (Look == null)
         {
-            GameLog.Warning("ParticleEffect.StartEffect: archetype invalid (no visual effect archetype specified)");
+            Log.Warning("ParticleEffect.StartEffect: archetype invalid (no visual effect archetype specified)");
             Stop();
             return false;
         }
@@ -125,10 +117,10 @@ public class ParticleEffect : Effect
             return false;
         }
 
-        Node = RenderHost.RequiredAlchemy.CreateNode();
+        Node = RenderHost.Alchemy.CreateNode();
         if (Node == null)
         {
-            GameLog.Warning($"ParticleEffect.CreateAlchemy: could not create the effect tree for {Require(Look).Nickname.GetString()}");
+            Log.Warning($"ParticleEffect.CreateAlchemy: could not create the effect tree for {Require(Look).Nickname.GetString()}");
             Started = false;
             return false;
         }
@@ -136,24 +128,24 @@ public class ParticleEffect : Effect
         VisualEffectArchetype look = Require(Look);
         look.AddRef();
         OwnsLook = true;
-        AlchemyEffect = RenderHost.RequiredAlchemy.Runtime.EffectLibrary.Create(Node, (uint)look.EffectCrc);
+        AlchemyEffect = RenderHost.Alchemy.Runtime.EffectLibrary.Create(Node, (uint)look.EffectCrc);
         if (AlchemyEffect == null)
         {
             Node.Release();
             Node = null;
-            if (RenderHost.RequiredAlchemy.Runtime.EffectLibrary.Get((uint)look.EffectCrc) == null)
+            if (RenderHost.Alchemy.Runtime.EffectLibrary.Get((uint)look.EffectCrc) == null)
             {
-                GameLog.Error($"could not find alchemy effect ({look.Nickname.GetString()}) in file ({(string)look.Alchemy})");
+                Log.Error($"could not find alchemy effect ({look.Nickname.GetString()}) in file ({(string)look.Alchemy})");
                 return false;
             }
-            GameLog.Error(
+            Log.Error(
                 $"ParticleEffect.CreateAlchemy: could not create effect ({look.Nickname.GetString()}) in file ({(string)look.Alchemy}) ... Effect is most likely corrupted");
             Started = false;
             return false;
         }
 
-        global::Liberty.Rendering.Alchemy.FxNode root = RenderHost.RequiredAlchemy.Root;
-        RenderHost.RequiredAlchemy.AddNode(root, Node);
+        FxNode root = RenderHost.Alchemy.Root;
+        RenderHost.Alchemy.AddNode(root, Node);
         OwnsAlchemy = true;
         return true;
     }
@@ -181,28 +173,27 @@ public class ParticleEffect : Effect
         return Radius;
     }
 
-    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override bool UpdateVisibility(float seconds, IRenderCamera camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Particles))
         {
             return false;
         }
 
-        SpaceObject? @object = Owner.Get();
-        if (@object != null)
+        if (Owner.Get() is { } @object)
         {
             ClientGameObject gameObject = (ClientGameObject)@object;
             if (gameObject.Kind == ObjectKind.Ship || gameObject.Kind == ObjectKind.Solar)
             {
                 EquippedObject? equippedObject = EquippedObject.Cast(gameObject.Link.CommonObject);
-                if (equippedObject != null && equippedObject.GetCloakPercentage() >= 1.0f)
+                if (equippedObject != null && equippedObject.CloakPercentage >= 1.0f)
                 {
                     return false;
                 }
                 if (CameraNebula.Current != null)
                 {
                     float immersion = 0.0f;
-                    INebula? nebula = gameObject.GetZone(ref immersion);
+                    Nebulae.Nebula? nebula = gameObject.GetZone(ref immersion);
                     if (nebula == null)
                     {
                         if (CameraNebula.State == NebulaView.Inside)
@@ -227,7 +218,7 @@ public class ParticleEffect : Effect
             }
         }
 
-        if (Priority >= EffectSystem.GetMinimumPriority())
+        if (Priority >= EffectSystem.MinimumPriority)
         {
             Vector center = default;
             float radius = GetSphere(ref center);
@@ -236,7 +227,7 @@ public class ParticleEffect : Effect
             if (depth + radius > camera.ZNear)
             {
                 EffectTypeInfo effectType = EffectTypes.Require(Kind);
-                float distance = (effectType.DrawDistanceRange[1] - effectType.DrawDistanceRange[0]) * (1.0f - EffectSystem.GetMinimumPriority()) + effectType.DrawDistanceRange[0];
+                float distance = (effectType.DrawDistanceRange[1] - effectType.DrawDistanceRange[0]) * (1.0f - EffectSystem.MinimumPriority) + effectType.DrawDistanceRange[0];
                 if (depth - radius < distance)
                 {
                     if (ClientConfig.IsOptionOn(ConfigOption.AlchemyLod))
@@ -248,15 +239,15 @@ public class ParticleEffect : Effect
                         }
                     }
                     EngineCamera engineCamera = (EngineCamera)camera;
-                    Shown = radius >= global::System.MathF.Abs(view.X) * engineCamera.Right.X + view.Z * engineCamera.Right.Z &&
-                        radius >= global::System.MathF.Abs(view.Y) * engineCamera.Top.Y + view.Z * engineCamera.Top.Z;
+                    Shown = radius >= MathF.Abs(view.X) * engineCamera.Right.X + view.Z * engineCamera.Right.Z &&
+                        radius >= MathF.Abs(view.Y) * engineCamera.Top.Y + view.Z * engineCamera.Top.Z;
                 }
             }
         }
         return Shown;
     }
 
-    public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override bool Update(float seconds, IRenderCamera camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Particles))
         {
@@ -274,10 +265,9 @@ public class ParticleEffect : Effect
             return false;
         }
 
-        EffectTypeInfo? effectType = EffectTypes.Get(Kind);
-        if (effectType == null)
+        if (EffectTypes.Get(Kind) is not { } effectType)
         {
-            GameLog.Warning("effect shouldnt have gotten created w/o type info");
+            Log.Warning("effect shouldnt have gotten created w/o type info");
             return false;
         }
 
@@ -294,24 +284,21 @@ public class ParticleEffect : Effect
         {
             Transform world = GetWorldTransform();
             SetLod(Lod);
-            AlchemyEffect.SetTransform(global::Liberty.Rendering.Alchemy.FxTransformSelector.World, world);
+            AlchemyEffect.SetTransform(FxTransformSelector.World, world);
             AlchemyEffect.UpdateTransforms();
             AlchemyEffect.Update(seconds);
         }
         return true;
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override void Draw(IRenderCamera camera)
     {
         Shown = false;
         if (!ClientConfig.IsOptionOn(ConfigOption.Particles))
         {
             return;
         }
-        if (AlchemyEffect != null)
-        {
-            AlchemyEffect.Draw(camera);
-        }
+        AlchemyEffect?.Draw(camera);
     }
 
     public override void SetStrength(float strength)
@@ -346,7 +333,7 @@ public class ParticleEffect : Effect
         }
         else
         {
-            GameLog.Warning("Trying to set LOD on effect that does not exist");
+            Log.Warning("Trying to set LOD on effect that does not exist");
         }
     }
 }

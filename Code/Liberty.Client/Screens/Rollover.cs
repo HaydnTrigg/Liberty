@@ -1,18 +1,18 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Files;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Screens;
 
 public class Rollover : TextWindow
 {
-    public override bool HitTest(in Vector mouse)
-    {
-        return false;
-    }
+    public override bool HitTest(in Vector mouse) => false;
 
-    public ToolTipInfo ShownTip = new();
-    public SortedDictionary<StringId, StringId> RolloverTable = [];
+    public readonly ToolTipInfo ShownTip = new();
+    public readonly SortedDictionary<StringId, StringId> RolloverTable = [];
     public float ShowTimeLeft;
     public Vector Position;
     public bool WasShown;
@@ -29,14 +29,14 @@ public class Rollover : TextWindow
         Window = this;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (Window == this)
         {
             Window = null;
         }
         ShownTip.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public new void Initialize()
@@ -67,7 +67,7 @@ public class Rollover : TextWindow
 
     public void Tick(double deltaTime)
     {
-        if (!Mouse.IsEnabled())
+        if (!Mouse.IsEnabled)
         {
             Visible = false;
             ShowTimeLeft = 0.0f;
@@ -145,7 +145,7 @@ public class Rollover : TextWindow
         Height = (float)textSize.Height;
 
         ScreenPoint screenPosition = Font.ToScreen(Transform.Translation);
-        ToolTip.DrawBox(global::System.MathF.Floor(screenPosition.X), global::System.MathF.Floor(screenPosition.Y), Width + 3.0f, Height + 2.0f, BackColor);
+        ToolTip.DrawBox(MathF.Floor(screenPosition.X), MathF.Floor(screenPosition.Y), Width + 3.0f, Height + 2.0f, BackColor);
 
         Font.SetColor(Color);
         TextBox box = new();
@@ -163,8 +163,7 @@ public class Rollover : TextWindow
 
     public void Load()
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, "interface\\Rollover.ini", null);
+        string path = DataFolder.Path("interface\\Rollover.ini");
 
         IniFileReader ini = new();
         if (!ini.Open(path))
@@ -228,8 +227,7 @@ public class Rollover : TextWindow
         ShownTip.TextId = rollover.TextId;
         if (rollover.TextId != StringId.None)
         {
-            string loaded = "";
-            ResourceStrings.Load(rollover.TextId, ref loaded, NeuroNet.BufferSize);
+            string loaded = ResourceStrings.Load(rollover.TextId, NeuroNet.BufferSize);
             NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, loaded);
             SetText(NeuroNet.Text());
         }
@@ -262,8 +260,7 @@ public class Rollover : TextWindow
         ShownTip.TextId = tip.TextId;
         if (ShownTip.TextId != StringId.None)
         {
-            string loaded = "";
-            ResourceStrings.Load(ShownTip.TextId, ref loaded, NeuroNet.BufferSize);
+            string loaded = ResourceStrings.Load(ShownTip.TextId, NeuroNet.BufferSize);
             NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, loaded);
             SetText(NeuroNet.Text());
         }
@@ -296,8 +293,7 @@ public class Rollover : TextWindow
         ShownTip.TextId = tip.TextId;
         if (ShownTip.TextId != StringId.None)
         {
-            string loaded = "";
-            ResourceStrings.Load(ShownTip.TextId, ref loaded, NeuroNet.BufferSize);
+            string loaded = ResourceStrings.Load(ShownTip.TextId, NeuroNet.BufferSize);
             NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, loaded);
             SetText(NeuroNet.Text());
         }
@@ -403,7 +399,7 @@ public class Rollover : TextWindow
     internal const float HoverTimeToShow = 0.25f;
     internal const float QuickShowTime = 0.5f;
     internal const float IntroX = 0.2f;
-    internal static global::Liberty.Platform.Interop.Point s_lastMousePosition = new global::Liberty.Platform.Interop.Point { X = 0, Y = 0 };
+    internal static Point s_lastMousePosition = new Point { X = 0, Y = 0 };
 
     internal static void PlaceAtTop(Rollover window)
     {
@@ -417,7 +413,7 @@ public class Rollover : TextWindow
         {
             return false;
         }
-        if (!Mouse.IsEnabled())
+        if (!Mouse.IsEnabled)
         {
             window.Visible = false;
             return false;

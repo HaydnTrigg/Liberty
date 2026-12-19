@@ -4,12 +4,8 @@ public class CharacterDescription
 {
     public CharacterDescription()
     {
-        IndividualName = StringId.None;
         Affiliation = ReputationGroupId.None;
-        Posture = null;
         Behavior = -1;
-        PlacementName = null;
-        Voice = 0;
         Client = ClientId.All;
     }
 

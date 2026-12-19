@@ -6,7 +6,6 @@ public class MissionVibe
     {
         FromReputation = -1;
         ToReputation = -1;
-        Attitude = 0.0f;
     }
 
     public MissionVibe(string fromNickname, string toNickname, float attitude)

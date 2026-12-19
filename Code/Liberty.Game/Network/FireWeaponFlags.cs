@@ -1,6 +1,8 @@
+using System;
+
 namespace Liberty.Game.Network;
 
-[global::System.Flags]
+[Flags]
 internal enum FireWeaponFlags : byte
 {
     XByte = 0x01,

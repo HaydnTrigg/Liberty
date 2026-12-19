@@ -1,7 +1,13 @@
 namespace Liberty.Game.Server;
 
-public class SetMissionMessagePacket
+public class SetMissionMessagePacket() : Packet(PacketType.SetMissionMessage)
 {
     public FormattedText Text = new();
-    public MissionMessageType Type;
+    public MissionMessageType Kind;
+
+    protected override void Transfer()
+    {
+        TransferEnum(ref Kind);
+        Transfer(Text);
+    }
 }

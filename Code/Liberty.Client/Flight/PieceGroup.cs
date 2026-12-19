@@ -63,15 +63,13 @@ public class PieceGroup
         NearFraction = 1.0f;
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Cells = [];
         CellCount = 0;
         Pieces = [];
         PieceCount = 0;
     }
-
-    public void Delete() => Destruct();
 
     public void Load(IniFileReader ini, ShapeMap shapes)
     {
@@ -174,7 +172,7 @@ public class PieceGroup
         for (int cellIndex = 0; cellIndex < CellCount; cellIndex++)
         {
             float angle = (float)cellIndex / CellCount * (2.0f * MathConstants.Pi);
-            Vector local = new Vector(global::System.MathF.Cos(angle) * radius.X, 0.0f, global::System.MathF.Sin(angle) * radius.Z);
+            Vector local = new Vector(MathF.Cos(angle) * radius.X, 0.0f, MathF.Sin(angle) * radius.Z);
             Cells[cellIndex].Position = orientation * local + position;
             Cells[cellIndex].HalfHeight = Height;
         }
@@ -257,14 +255,14 @@ public class PieceGroup
     public void LightZone()
     {
         Vector position = Zone.GetPosition();
-        global::System.Span<EngineLight?> lights = new EngineLight?[GameLight.MaxNearbyLights];
+        Span<EngineLight?> lights = new EngineLight?[GameLight.MaxNearbyLights];
         int found = GameLight.FindNear(lights, GameLight.MaxNearbyLights, position, 100.0f, false);
         if (found == 0)
         {
             return;
         }
 
-        global::Liberty.Client.Common.Rgb rgb = CurrentSystem.GetAmbient();
+        Rgb rgb = CurrentSystem.GetAmbient();
         Vector light = new Vector(rgb.R, rgb.G, rgb.B);
         light = light / 255.0f;
         light = light + Color;
@@ -477,8 +475,5 @@ public class PieceGroup
         ColorMath.Saturate(ref this.Ambient);
     }
 
-    public void SetColor(in Vector color)
-    {
-        this.Color = color;
-    }
+    public void SetColor(in Vector color) => this.Color = color;
 }

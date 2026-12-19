@@ -15,11 +15,6 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
     private bool _locked;
     private int _vertexLimit;
     private int _indexLimit;
-    private uint _vertexBase;
-    private uint _indexBase;
-    private uint _vertexBuffer;
-    private Memory<byte> _vertexMemory;
-    private Memory<ushort> _indexMemory;
 
     public bool Begin(PrimitiveType type, int maxVertices, int maxIndices)
     {
@@ -37,12 +32,9 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
         }
 
         _locked = true;
-        _vertexBuffer = renderer.VertexBuffer;
         _primitiveType = type;
         _indexCount = 0;
         _vertexCount = 0;
-        _vertexBase = 0;
-        _indexBase = 0;
         if (_vertices.Length < maxVertices)
         {
             _vertices = new FxVertex[maxVertices];
@@ -51,9 +43,7 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
         {
             _indices = new ushort[maxIndices];
         }
-        GraphicsResult vertexResult = renderer.Pipeline.LockVertexBuffer(_vertexBuffer, ref _vertexBase, (uint)maxVertices, out _vertexMemory);
-        GraphicsResult indexResult = renderer.Pipeline.LockIndexBuffer(RenderPipeline.SpecialId, ref _indexBase, (uint)maxIndices, out _indexMemory);
-        return vertexResult >= 0 && indexResult >= 0;
+        return true;
     }
 
     public ushort AddVertex(float x, float y, float z, uint color, float u, float v)
@@ -99,21 +89,6 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
             Log.Error("FxDrawBatch.End called before Begin");
             return 0;
         }
-        RenderPipeline pipeline = renderer.Pipeline;
-        int written = Math.Min(_vertexCount, _vertexLimit);
-        if (!_vertexMemory.IsEmpty)
-        {
-            _vertices.AsSpan(0, written).CopyTo(VertexMemory.AsVertices<FxVertex>(_vertexMemory, written));
-        }
-        if (!_indexMemory.IsEmpty)
-        {
-            _indices.AsSpan(0, _indexCount).CopyTo(_indexMemory.Span);
-        }
-        pipeline.UnlockVertexBuffer(_vertexBuffer);
-        pipeline.UnlockIndexBuffer(RenderPipeline.SpecialId);
-        _vertexMemory = default;
-        _indexMemory = default;
-
         if (_vertexLimit < _vertexCount)
         {
             Log.Error("MORE vertices submitted to vertex buffer, than requested at lock\n");
@@ -135,10 +110,6 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
             Log.Error("FxDrawBatch.End must be called before FxDrawBatch.Draw");
             return;
         }
-        RenderPipeline pipeline = renderer.Pipeline;
-        if (pipeline.SelectVertexBuffer(_vertexBuffer) >= 0 && pipeline.SelectIndexBuffer(RenderPipeline.SpecialId, _vertexBase) >= 0)
-        {
-            pipeline.DrawSelected(_primitiveType, _indexBase, _indexCount);
-        }
+        renderer.Pipeline.DrawIndexed<FxVertex>(_primitiveType, FxVertex.Format, _vertices, (uint)Math.Min(_vertexCount, _vertexLimit), _indices, _indexCount);
     }
 }

@@ -1,4 +1,7 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
@@ -8,11 +11,11 @@ public abstract class Effect
 
     public abstract bool IsActive();
 
-    public abstract bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera);
+    public abstract bool UpdateVisibility(float seconds, IRenderCamera camera);
 
-    public abstract bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera);
+    public abstract bool Update(float seconds, IRenderCamera camera);
 
-    public abstract void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera);
+    public abstract void Draw(IRenderCamera camera);
 
     public void Show()
     {
@@ -20,51 +23,36 @@ public abstract class Effect
         AddToKindList();
     }
 
-    public void SetTransform(in Transform transform)
-    {
-        Transform = transform;
-    }
+    public void SetTransform(in Transform transform) => Transform = transform;
 
-    public void SetVelocity(in Vector velocity)
-    {
-        Velocity = velocity;
-    }
+    public void SetVelocity(in Vector velocity) => Velocity = velocity;
 
     public VisualEffectArchetype? Look;
     public bool ShownThisFrame;
     public bool Stopped;
     public float Priority;
     public Transform Transform = Transform.Identity;
-    public int AttachedInstance;
-    public Watcher<SpaceObject> Owner = new();
+    public EngineInstance? AttachedInstance { get; private set; }
+    public readonly Watcher<SpaceObject> Owner = new();
     public Vector Velocity;
     public int ReferenceCount;
     public EffectType Kind;
-    public EffectLink Link = new();
+    public readonly EffectLink Link = new();
 
     public Effect(EffectType kind)
     {
-        Look = null;
-        ShownThisFrame = false;
-        Stopped = false;
         Priority = 1.0f;
-        AttachedInstance = -1;
-        Velocity = new Vector(0.0f, 0.0f, 0.0f);
         ReferenceCount = 1;
         this.Kind = kind;
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Owner.Delete();
+        SetAttachedInstance(null);
     }
 
-    public void Delete() => Destruct();
-
-    public void AddReference()
-    {
-        ++ReferenceCount;
-    }
+    public void AddReference() => ++ReferenceCount;
 
     public void Release()
     {
@@ -83,8 +71,7 @@ public abstract class Effect
             {
                 Kind = archetype.EffectType;
             }
-            EffectTypeInfo? effectType = EffectTypes.Get(Kind);
-            if (effectType != null)
+            if (EffectTypes.Get(Kind) is { } effectType)
             {
                 Priority = effectType.Priority;
             }
@@ -102,18 +89,15 @@ public abstract class Effect
         }
     }
 
-    public bool Visible(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public bool Visible(IRenderCamera camera)
     {
         Vector center = default;
         float radius = GetSphere(ref center);
         Vector view = camera.InverseTransform.RotateTranslate(center);
-        return camera.ObjectVisibility(view, radius) >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+        return camera.ObjectVisibility(view, radius) >= Visibility.PartiallyVisible;
     }
 
-    public virtual void Stop()
-    {
-        StopOwn();
-    }
+    public virtual void Stop() => StopOwn();
 
     public void StopOwn()
     {
@@ -126,34 +110,30 @@ public abstract class Effect
     {
     }
 
-    public void Attach(SpaceObject? @object, int engineInstance, in Transform transform)
+    public void Attach(SpaceObject? @object, EngineInstance? engineInstance, in Transform transform)
     {
         Owner.CopyFrom(@object);
-        AttachedInstance = engineInstance;
+        SetAttachedInstance(engineInstance);
         Transform = transform;
         Velocity = new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public void SetOwner(ClientGameObject? @object)
-    {
-        Owner.Set(@object);
-    }
+    public void SetOwner(ClientGameObject? @object) => Owner.Set(@object);
 
     public void Detach()
     {
-        if (AttachedInstance == -1)
+        if (AttachedInstance == null)
         {
             return;
         }
         if (Owner.Get() == null)
         {
-            AttachedInstance = -1;
+            SetAttachedInstance(null);
             StopOwn();
             return;
         }
 
-        GameObject? @object = (GameObject?)EngineHost.Engine.GetUserObject(AttachedInstance);
-        if (@object != null)
+        if (AttachedInstance.Owner is { } @object)
         {
             Velocity = @object.GetVelocity();
         }
@@ -161,30 +141,41 @@ public abstract class Effect
         {
             Velocity = new Vector(0.0f, 0.0f, 0.0f);
         }
-        Transform world = Transform.Identity;
-        GetWorldTransform(ref world);
-        AttachedInstance = -1;
+        Transform world = GetWorldTransform();
+        SetAttachedInstance(null);
         Transform = world;
     }
 
-    public void GetWorldTransform(ref Transform world)
-    {
-        if (Owner.Get() != null && AttachedInstance != -1)
-        {
-            world = EngineHost.Engine.GetTransform(AttachedInstance) * Transform;
-        }
-        else
-        {
-            world = Transform;
-        }
-    }
+    public void GetWorldTransform(ref Transform world) => world = GetWorldTransform();
 
     public Transform GetWorldTransform()
     {
-        if (Owner.Get() != null && AttachedInstance != -1)
+        if (Owner.Get() != null && AttachedInstance != null)
         {
-            return EngineHost.Engine.GetTransform(AttachedInstance) * Transform;
+            return AttachedInstance.Transform * Transform;
         }
         return Transform;
+    }
+
+    private void SetAttachedInstance(EngineInstance? instance)
+    {
+        AttachedInstance?.Destroyed -= AttachedInstanceDestroyedHandler;
+        AttachedInstance = EngineInstance.Live(instance);
+        AttachedInstance?.Destroyed += AttachedInstanceDestroyedHandler;
+    }
+
+    private Action<EngineInstance>? _attachedInstanceDestroyed;
+
+    private Action<EngineInstance> AttachedInstanceDestroyedHandler => _attachedInstanceDestroyed ??= AttachedInstanceDestroyed;
+
+    private void AttachedInstanceDestroyed(EngineInstance instance)
+    {
+        if (Owner.Get() == null)
+        {
+            Stopped = true;
+        }
+        Transform = GetWorldTransform();
+        Velocity = new Vector(0.0f, 0.0f, 0.0f);
+        AttachedInstance = null;
     }
 }

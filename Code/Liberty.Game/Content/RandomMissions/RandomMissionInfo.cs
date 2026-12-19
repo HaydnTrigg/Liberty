@@ -33,17 +33,10 @@ public class RandomMissionInfo : Controllers.CreateParameters, IReferenceCounted
 
     public RandomMissionInfo()
     {
-        Player = ClientId.None;
-        System = SystemId.None;
         OfferGroup = ReputationGroupId.None;
         EnemyGroup = ReputationGroupId.None;
-        OfferBase = BaseId.None;
-        Reward = 0;
-        ReputationReward = 0.0f;
-        ReputationHit = 0.0f;
         TimeLimit = MissionBoard.RandomMissionTime;
         Difficulty = MissionDifficulty.None;
-        JumpPreference = ConnectionType.Any;
     }
 
     public virtual void Save(TextWriter file)

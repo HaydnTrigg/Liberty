@@ -1,26 +1,19 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Thorn;
 
 namespace Liberty.Client.Bases;
 
 public class ThornCamera : ThornComponent
 {
-    public override int GetInstance()
-    {
-        return -1;
-    }
+    public override EngineInstance? GetInstance() => null;
 
     public int TableIndex;
 
-    public ThornCamera(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
-    {
-        TableIndex = -1;
-    }
+    public ThornCamera(Csys csys, ThornScript script, ThornEntity entity) : base(csys, script, entity) => TableIndex = -1;
 
-    public void Create(BaseCamera? camera, int priority, bool mayBeActive)
-    {
-        TableIndex = Table().Add(priority, camera, mayBeActive);
-    }
+    public void Create(BaseCamera? camera, int priority, bool mayBeActive) => TableIndex = Table().Add(priority, camera, mayBeActive);
 
     public override void Stop()
     {
@@ -48,22 +41,24 @@ public class ThornCamera : ThornComponent
         Table().SetOrientation(TableIndex, SceneFrame.TransformFromFrame(orientation));
     }
 
-    public override void GetPosition(ref Vector position)
+    public override Vector GetPosition(Vector position)
     {
         if (TableIndex == -1)
         {
-            return;
+            return position;
         }
         position = SceneFrame.TransformToFrame(Table()._entries[TableIndex].Position);
+        return position;
     }
 
-    public override void GetOrientation(ref Matrix3 orientation)
+    public override Matrix3 GetOrientation(Matrix3 orientation)
     {
         if (TableIndex == -1)
         {
-            return;
+            return orientation;
         }
         orientation = SceneFrame.TransformToFrame(Table()._entries[TableIndex].Orientation);
+        return orientation;
     }
 
     public override void SetHorizontalFov(float fov)
@@ -93,31 +88,34 @@ public class ThornCamera : ThornComponent
         Table().SetFarPlane(TableIndex, distance);
     }
 
-    public override void GetHorizontalFov(ref float fov)
+    public override float GetHorizontalFov(float fov)
     {
         if (TableIndex == -1)
         {
-            return;
+            return fov;
         }
         fov = Table()._entries[TableIndex].Fov;
+        return fov;
     }
 
-    public override void GetNearPlaneDistance(ref float distance)
+    public override float GetNearPlaneDistance(float distance)
     {
         if (TableIndex == -1)
         {
-            return;
+            return distance;
         }
         distance = Table()._entries[TableIndex].NearPlane;
+        return distance;
     }
 
-    public override void GetFarPlaneDistance(ref float distance)
+    public override float GetFarPlaneDistance(float distance)
     {
         if (TableIndex == -1)
         {
-            return;
+            return distance;
         }
         distance = Table()._entries[TableIndex].FarPlane;
+        return distance;
     }
 
     internal const int MaxCameras = 256;
@@ -272,13 +270,13 @@ public class ThornCamera : ThornComponent
             }
         }
 
-        internal CameraTableEntry[] _entries = Arrays.New<CameraTableEntry>(MaxCameras);
+        internal readonly CameraTableEntry[] _entries = Arrays.New<CameraTableEntry>(MaxCameras);
 
-        public int[] Priority = new int[MaxCameras];
+        public readonly int[] Priority = new int[MaxCameras];
 
-        public bool[] MayBeActive = new bool[MaxCameras];
+        public readonly bool[] MayBeActive = new bool[MaxCameras];
 
-        public bool[] Used = new bool[MaxCameras];
+        public readonly bool[] Used = new bool[MaxCameras];
 
         public int ActiveIndex;
     }
