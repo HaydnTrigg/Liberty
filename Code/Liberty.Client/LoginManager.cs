@@ -10,6 +10,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Network;
 using Liberty.Client.Screens;
+using Liberty.Client.Test;
 using Liberty.Files.Ini;
 using Liberty.Files.Text;
 using Liberty.Game.Server;
@@ -193,7 +194,10 @@ public class LoginManager
 
         if (!GameMode.IsSinglePlayer())
         {
-            SaveLogin();
+            if (!TestDriver.IsRunning())
+            {
+                SaveLogin();
+            }
         }
         else if (ClientMain.HasServer)
         {

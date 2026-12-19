@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
+using Liberty.Client.Test;
 using Liberty.Game.Common;
 using Liberty.Game.Common.Ai;
 
@@ -395,6 +396,7 @@ public class NeuroNetGroupControl : WindowControl
         RenderDisplayList line = Chat.NewLogLine();
         GroupMessage message = GroupMessage.FromBytes(messageBytes);
         ChatId player = new(message.Client);
+        MeetRoute.OnGroupMessage(message.Type, message.Client);
 
         bool AppendTextWithName(RenderDisplayList text)
         {

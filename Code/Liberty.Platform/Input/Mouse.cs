@@ -27,6 +27,8 @@ public static class Mouse
     private const ushort VirtualDesktop = 0x02;
     private const ushort WheelFlag = 0x0400;
 
+    private static readonly bool s_testMode = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERTY_TEST")) &&
+        !Settings.Flag("Input", "RealMouse", false);
     private static readonly Queue<MouseEvent> s_events = new();
     private static readonly List<(int Button, bool Pressed, uint Time)> s_pendingButtons = [];
     private static readonly uint[] s_pressTimes = new uint[ButtonCount];
@@ -67,6 +69,10 @@ public static class Mouse
     {
         s_window = gameWindow;
         s_doubleClickTime = User32.GetDoubleClickTime();
+        if (s_testMode)
+        {
+            return;
+        }
         User32.RawInputDevice device = new() { UsagePage = GenericDesktopUsagePage, Usage = MouseUsage, Flags = 0, Target = gameWindow.Handle };
         if (!User32.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<User32.RawInputDevice>()))
         {
@@ -80,6 +86,13 @@ public static class Mouse
         s_screenHeight = height;
         if (s_window == null)
         {
+            return;
+        }
+        if (s_testMode)
+        {
+            s_fullscreen = isFullscreen;
+            SetHasMouse(true);
+            s_mouseGiven = true;
             return;
         }
         if (!areaActive)
@@ -103,7 +116,7 @@ public static class Mouse
             s_wheel = 0;
             return State();
         }
-        if (s_window != null && User32.GetForegroundWindow() == s_window.Handle)
+        if (!s_testMode && s_window != null && User32.GetForegroundWindow() == s_window.Handle)
         {
             Confine();
         }
@@ -174,7 +187,7 @@ public static class Mouse
 
     internal static void OnFocus(bool focused)
     {
-        if (s_window == null)
+        if (s_window == null || s_testMode)
         {
             return;
         }
@@ -184,7 +197,7 @@ public static class Mouse
 
     internal static void OnSystemMove()
     {
-        if (s_window != null && s_mouseGiven && !s_hasMouse)
+        if (s_window != null && !s_testMode && s_mouseGiven && !s_hasMouse)
         {
             SetHasMouse(true);
         }
@@ -192,7 +205,7 @@ public static class Mouse
 
     internal static void OnRawInput(nint handle)
     {
-        if (s_window == null)
+        if (s_window == null || s_testMode)
         {
             return;
         }
@@ -260,7 +273,7 @@ public static class Mouse
             s_hasMouse = true;
             s_fractionX = 0;
             s_fractionY = 0;
-            if (s_window != null && !s_fullscreen && s_screenWidth > 0 && s_screenHeight > 0)
+            if (!s_testMode && s_window != null && !s_fullscreen && s_screenWidth > 0 && s_screenHeight > 0)
             {
                 if (User32.GetCursorPos(out Point point) && User32.ScreenToClient(s_window.Handle, ref point))
                 {
@@ -270,15 +283,18 @@ public static class Mouse
             }
             s_x = Math.Clamp(s_x, 0, Math.Max(s_screenWidth - 1, 0));
             s_y = Math.Clamp(s_y, 0, Math.Max(s_screenHeight - 1, 0));
-            Cursor.Show(false);
-            s_cursorHidden = true;
-            Confine();
+            if (!s_testMode)
+            {
+                Cursor.Show(false);
+                s_cursorHidden = true;
+                Confine();
+            }
             return;
         }
 
         s_hasMouse = false;
         s_events.Clear();
-        if (s_cursorHidden && s_window != null)
+        if (!s_testMode && s_cursorHidden && s_window != null)
         {
             User32.ReleaseCursorClip();
             Point point = GameToWindow(s_x, s_y);
@@ -342,7 +358,7 @@ public static class Mouse
     private static bool Clip(int movedX, int movedY)
     {
         bool outside = (movedX != 0 && (s_x < 0 || s_x >= s_screenWidth)) || (movedY != 0 && (s_y < 0 || s_y >= s_screenHeight));
-        if (!s_fullscreen)
+        if (!s_fullscreen && !s_testMode)
         {
             return outside;
         }

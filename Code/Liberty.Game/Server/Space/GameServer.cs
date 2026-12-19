@@ -680,6 +680,7 @@ public class GameServer : IServer, IChatServer
         {
             newShip.SetLaunchInvulnerable();
         }
+        TestHooks.RaiseShipLaunched(create.Info.Id);
 
         if (GameMode.IsSinglePlayer())
         {

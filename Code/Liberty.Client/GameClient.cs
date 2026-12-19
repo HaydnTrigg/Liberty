@@ -6,6 +6,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Client.Test;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Server.Space;
 using MissionKind = Liberty.Game.Content.MissionKind;
@@ -101,6 +102,7 @@ public class GameClient : IClient, IChatClient
 
     public void SendCreateShip(ClientId client, ShipCreateInfo packet)
     {
+        MeetRoute.OnShipCreated(packet.OwnerPlayer, packet.Id);
         if (!PhysicsSystem.AnyActive())
         {
             return;
@@ -407,6 +409,7 @@ public class GameClient : IClient, IChatClient
                 Player.RequestHullStatus(0.0f);
             }
             Space.StartDeathView();
+            TestDriver.Died = true;
         }
         else
         {
@@ -1387,12 +1390,20 @@ public class GameClient : IClient, IChatClient
 
     public virtual void DispatchChat(ChatId recipient, ChatId from, uint size, byte[]? rdl)
     {
+        if (TestDriver.IsRunning())
+        {
+            string text = "";
+            BinaryRdlReader reader = new BinaryRdlReader();
+            reader.ExtractTextFromBuffer(ref text, 256, rdl, size);
+            MeetRoute.OnChat(from, text);
+        }
         Chat.Receive(from, rdl, size);
     }
 
     public void SendPlayerList(ClientId client, string? name, ClientId player, bool quiet)
     {
         Chat.AddMember(name, player, !quiet);
+        MeetRoute.OnPlayerListed(name, player);
     }
 
     public void PlayerIsLeavingServer(ClientId client, ClientId player) => Chat.RemoveMember(player, true);

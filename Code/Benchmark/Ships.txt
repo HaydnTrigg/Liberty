@@ -1,0 +1,128 @@
+# The benchmark's zone-encounter ships: every faction and NPC ship the zone encounters spawn, one per ship and
+# loadout. Four of every five spawns come from here, in this order and then again from the top. One ship a line:
+# ship archetype, loadout, pilot, pilot job, state graph and faction, by nickname (- for no job). After # the
+# ship's and faction's names. Made by Benchmark --write-ships.
+ge_armored           co_ge_armored_loadout04                  transport_hard                       armored_job            TRANSPORT  co_khc_grp  # Armored Transport, Daumann Heavy Construction
+ge_repair            co_ge_repair_loadout02                   transport_ace                        repair_job             TRANSPORT  co_ti_grp  # Repair Ship, Planetform, Inc.
+ge_lifter            co_ge_lifter_loadout02                   transport_ace                        lifter_job             TRANSPORT  co_ti_grp  # Heavy Lifter, Planetform, Inc.
+bh_fighter           gd_bh_bh_fighter_loadout02               pilot_bh_ace                         assault_job            FIGHTER    gd_bh_grp  # Piranha, Bounty Hunters Guild
+ge_fighter5          gd_gm_ge_fighter5_loadout01              pilot_company_ace                    assault_job            FIGHTER    gd_gm_grp  # Falcon, Gas Miners Guild
+ge_fighter4          fc_u_ge_fighter4_loadout01               pilot_pirate_ace                     assault_job            FIGHTER    fc_u_grp  # Hawk, Unioners
+ge_large_transport   gd_gm_ge_large_transport_loadout01       transport_ace                        transport_job          TRANSPORT  gd_gm_grp  # Large Transport, Gas Miners Guild
+bh_elite             gd_bh_bh_elite_loadout01                 pilot_bh_ace                         assault_job            FIGHTER    gd_bh_grp  # Barracuda, Bounty Hunters Guild
+bw_fighter           fc_lh_bw_fighter_loadout01               pilot_pirate_ace                     assault_job            FIGHTER    fc_lh_grp  # Dagger, Lane Hackers
+pi_fighter           fc_m_pi_fighter_loadout01                pilot_pirate_ace                     assault_job            FIGHTER    fc_m_grp  # Bloodhound, Mollys
+li_fighter           li_p_li_fighter_loadout01                pilot_police_ace                     assault_leader_job     FIGHTER    li_p_grp  # Patriot, Liberty Police, Inc.
+pi_freighter         fc_lr_pi_freighter_loadout02             freighter_ace                        freighter_job          FIGHTER    fc_lr_grp  # Mule, Liberty Rogues
+ge_fighter5          fc_u_ge_fighter5_loadout01               pilot_pirate_med                     assault_leader_job     FIGHTER    fc_u_grp  # Falcon, Unioners
+pi_elite             fc_m_pi_elite_loadout01                  pilot_pirate_hard                    assault_leader_job     FIGHTER    fc_m_grp  # Wolfhound, Mollys
+ge_fighter4          fc_gc_ge_fighter4_loadout01              pilot_pirate_ace                     assault_leader_job     FIGHTER    fc_gc_grp  # Hawk, Golden Chrysanthemums
+ge_large_transport   co_ge_large_transport_loadout01          transport_ace                        transport_job          TRANSPORT  co_be_grp  # Large Transport, Border World Exports
+bw_elite2            fc_ou_bw_elite2_loadout02                pilot_outcast_ace                    defend_leader_job      FIGHTER    fc_ou_grp  # Sabre, Outcasts
+ge_fighter           fc_x_ge_fighter_loadout01                pilot_xenos_ace                      assault_leader_job     FIGHTER    fc_x_grp  # Starflier, Xenos
+br_freighter         gd_im_br_freighter_loadout01             freighter_easy                       freighter_job          FIGHTER    gd_im_grp  # Clydesdale, Independent Miners Guild
+ge_fighter5          fc_lwb_ge_fighter5_loadout01             pilot_pirate_med                     assault_leader_job     FIGHTER    fc_lwb_grp  # Falcon, LWB
+ge_fighter2          fc_gc_ge_fighter2_loadout01              pilot_pirate_easy                    assault_job            FIGHTER    fc_gc_grp  # Startracker, Golden Chrysanthemums
+ge_armored           co_ge_armored_loadout02                  transport_ace                        armored_job            TRANSPORT  co_os_grp  # Armored Transport, Orbital Spa and Cruise
+ge_csv               fc_j_ge_csv_loadout01s                   pilot_pirate_ace                     smuggler_job           FIGHTER    fc_j_grp  # CSV, Junkers
+pi_elite             fc_lr_pi_elite_loadout01                 pilot_pirate_ace                     assault_leader_job     FIGHTER    fc_lr_grp  # Wolfhound, Liberty Rogues
+rh_fighter           rh_p_rh_fighter_loadout01                pilot_police_ace                     assault_job            FIGHTER    rh_p_grp  # Banshee, Rheinland Police
+co_elite             fc_c_co_elite_loadout02                  pilot_corsair_ace                    assault_job            FIGHTER    fc_c_grp  # Centurion, Corsairs
+ge_repair            co_ge_repair_loadout03                   transport_easy                       repair_job             TRANSPORT  co_kt_grp  # Repair Ship, Kishiro Technologies
+ku_dragon            fc_bd_ku_dragon_loadout02                pilot_pirate_ace                     assault_leader_job     FIGHTER    fc_bd_grp  # Dragon, Blood Dragons
+li_freighter         co_li_freighter_loadout01                freighter_easy                       freighter_job          FIGHTER    co_hsp_grp  # Rhino, Cryer Pharmaceuticals
+ge_armored           gd_im_ge_armored_loadout01               transport_ace                        armored_job            TRANSPORT  gd_im_grp  # Armored Transport, Independent Miners Guild
+ku_gunboat           ku_n_ku_gunboat_loadout01                gunboat_default                      assault_leader_job     GUNBOAT    ku_n_grp  # Kusari Gunboat, Kusari Naval Forces
+ge_fighter6          gd_z_ge_fighter6_loadout01               pilot_pirate_hard                    defend_leader_job      FIGHTER    gd_z_grp  # Eagle, Zoners
+ge_armored           li_p_ge_armored_loadout01                transport_hard                       prisoner_job           TRANSPORT  li_p_grp  # Armored Transport, Liberty Police, Inc.
+ge_large_train       co_ge_large_train_loadout01              transport_easy                       transport_job          TRANSPORT  co_khc_grp  # Large Train, Daumann Heavy Construction
+ge_fighter4          gd_im_ge_fighter4_loadout01              pilot_company_ace                    assault_job            FIGHTER    gd_im_grp  # Hawk, Independent Miners Guild
+li_elite             li_n_li_elite_loadout02                  pilot_military_ace                   assault_job            FIGHTER    li_n_grp  # Defender, Liberty Navy
+ge_train             co_ge_train_loadout01                    transport_easiest                    transport_job          TRANSPORT  co_be_grp  # Train, Border World Exports
+ge_armored           br_p_ge_armored_loadout01                transport_ace                        prisoner_job           TRANSPORT  br_p_grp  # Armored Transport, Bretonia Police
+bw_fighter           fc_lh_bw_fighter_loadout02               pilot_pirate_ace                     assault_job            FIGHTER    fc_lh_grp  # Dagger, Lane Hackers
+ge_armored           ku_p_ge_armored_loadout01                transport_hard                       prisoner_job           TRANSPORT  ku_p_grp  # Armored Transport, Kusari State Police
+ge_transport         co_ge_transport_loadout01                transport_ace                        transport_job          TRANSPORT  br_m_grp  # Transport, BMM
+ku_freighter         gd_gm_ku_freighter_loadout01             freighter_ace                        freighter_job          FIGHTER    gd_gm_grp  # Drone, Gas Miners Guild
+ku_fighter           ku_p_ku_fighter_loadout01                pilot_police_ace                     assault_job            FIGHTER    ku_p_grp  # Drake, Kusari State Police
+ge_fighter4          fc_g_ge_fighter4_loadout01               pilot_pirate_ace                     defend_leader_job      FIGHTER    fc_g_grp  # Hawk, Gaians
+bw_elite             fc_ou_bw_elite_loadout02                 pilot_outcast_ace                    assault_job            FIGHTER    fc_ou_grp  # Stiletto, Outcasts
+bw_freighter         gd_z_bw_freighter_loadout01              freighter_ace                        freighter_job          FIGHTER    gd_z_grp  # Dromedary, Zoners
+bh_fighter           gd_bh_bh_fighter_loadout01               pilot_bh_ace                         assault_job            FIGHTER    gd_bh_grp  # Piranha, Bounty Hunters Guild
+ge_fighter5          gd_z_ge_fighter5_loadout01               pilot_pirate_ace                     assault_job            FIGHTER    gd_z_grp  # Falcon, Zoners
+ge_csv               fc_h_ge_csv_loadout01                    pilot_pirate_ace                     assault_job            FIGHTER    fc_h_grp  # CSV, Hogosha
+ge_repair            co_ge_repair_loadout01                   transport_ace                        repair_job             TRANSPORT  co_me_grp  # Repair Ship, Deep Space Engineering
+bw_elite             fc_b_bw_elite_loadout01                  pilot_pirate_ace                     assault_job            FIGHTER    fc_b_grp  # Stiletto, Bundschuh
+ku_freighter         gd_gm_ku_freighter_loadout02             freighter_ace                        freighter_job          FIGHTER    gd_gm_grp  # Drone, Gas Miners Guild
+no_fighter           no_fighter_loadout02                     MSN13_Nomad_Fighter                  assault_job            FIGHTER    fc_n_grp  # Nomad Fighter, Nomads
+ge_fighter2          fc_g_ge_fighter2_loadout01               pilot_pirate_ace                     assault_leader_job     FIGHTER    fc_g_grp  # Startracker, Gaians
+ku_freighter         co_ku_freighter_loadout01                freighter_ace                        freighter_job          FIGHTER    co_shi_grp  # Drone, Samura Industries
+ge_fighter5          gd_im_ge_fighter5_loadout01              pilot_company_ace                    assault_job            FIGHTER    gd_im_grp  # Falcon, Independent Miners Guild
+ge_train             gd_im_ge_train_loadout01                 transport_easiest                    transport_job          TRANSPORT  gd_im_grp  # Train, Independent Miners Guild
+pi_elite             fc_lr_pi_elite_loadout02                 pilot_pirate_ace                     assault_job            FIGHTER    fc_lr_grp  # Wolfhound, Liberty Rogues
+pi_freighter         fc_lr_pi_freighter_loadout03             freighter_ace                        freighter_job          FIGHTER    fc_lr_grp  # Mule, Liberty Rogues
+co_elite             fc_c_co_elite_loadout01                  pilot_corsair_ace                    assault_leader_job     FIGHTER    fc_c_grp  # Centurion, Corsairs
+br_fighter           br_p_br_fighter_loadout01                pilot_police_ace                     assault_leader_job     FIGHTER    br_p_grp  # Cavalier, Bretonia Police
+ge_armored           co_ge_armored_loadout01                  transport_ace                        armored_job            TRANSPORT  co_os_grp  # Armored Transport, Orbital Spa and Cruise
+ge_csv               fc_h_ge_csv_loadout02                    pilot_pirate_med                     assault_leader_job     FIGHTER    fc_h_grp  # CSV, Hogosha
+bw_elite             fc_ou_bw_elite_loadout01                 pilot_outcast_ace                    assault_job            FIGHTER    fc_ou_grp  # Stiletto, Outcasts
+ge_armored           co_ge_armored_loadout03                  transport_ace                        armored_job            TRANSPORT  co_os_grp  # Armored Transport, Orbital Spa and Cruise
+ge_fighter4          co_ge_fighter4_loadout01                 pilot_company_ace                    assault_job            FIGHTER    co_alg_grp  # Hawk, ALG Waste Disposal
+pi_fighter           fc_lr_pi_fighter_loadout01               pilot_pirate_ace                     assault_job            FIGHTER    fc_lr_grp  # Bloodhound, Liberty Rogues
+bw_freighter         gd_z_bw_freighter_loadout03              freighter_ace                        freighter_job          FIGHTER    gd_z_grp  # Dromedary, Zoners
+bh_elite2            gd_bh_bh_elite2_loadout02                pilot_bh_easy                        assault_job            FIGHTER    gd_bh_grp  # Hammerhead, Bounty Hunters Guild
+br_gunboat           br_n_br_gunboat_loadout02                gunboat_default                      assault_leader_job     GUNBOAT    br_n_grp  # Bretonia Gunboat, Bretonia Armed Forces
+pi_freighter         fc_lr_pi_freighter_loadout01             freighter_ace                        freighter_job          FIGHTER    fc_lr_grp  # Mule, Liberty Rogues
+ge_lifter            co_ge_lifter_loadout01                   transport_ace                        lifter_job             TRANSPORT  co_me_grp  # Heavy Lifter, Deep Space Engineering
+bh_elite             gd_bh_bh_elite_loadout02                 pilot_bh_ace                         assault_job            FIGHTER    gd_bh_grp  # Barracuda, Bounty Hunters Guild
+ge_csv               fc_j_ge_csv_loadout03s                   pilot_pirate_hard                    smuggler_job           FIGHTER    fc_j_grp  # CSV, Junkers
+ge_fighter2          co_ge_fighter2_loadout01                 pilot_company_ace                    assault_leader_job     FIGHTER    br_m_grp  # Startracker, BMM
+br_freighter         co_br_freighter_loadout01                freighter_ace                        freighter_job          FIGHTER    co_be_grp  # Clydesdale, Border World Exports
+ge_csv               fc_j_ge_csv_loadout01                    pilot_pirate_ace                     assault_job            FIGHTER    fc_j_grp  # CSV, Junkers
+ge_fighter5          co_ge_fighter5_loadout01                 pilot_company_med                    assault_job            FIGHTER    rh_m_grp  # Falcon, Kruger Minerals
+bw_elite             fc_rh_bw_elite_loadout01                 pilot_pirate_ace                     assault_job            FIGHTER    fc_rh_grp  # Stiletto, Red Hessians
+pi_fighter           fc_lr_pi_fighter_loadout02               pilot_pirate_ace                     assault_job            FIGHTER    fc_lr_grp  # Bloodhound, Liberty Rogues
+ge_fighter4          fc_lwb_ge_fighter4_loadout01             pilot_pirate_ace                     assault_job            FIGHTER    fc_lwb_grp  # Hawk, LWB
+bw_fighter           fc_rh_bw_fighter_loadout01               pilot_pirate_ace                     assault_job            FIGHTER    fc_rh_grp  # Dagger, Red Hessians
+bw_elite             fc_lh_bw_elite_loadout01                 pilot_pirate_med                     assault_leader_job     FIGHTER    fc_lh_grp  # Stiletto, Lane Hackers
+ge_csv               fc_j_ge_csv_loadout02                    pilot_pirate_ace                     assault_leader_job     FIGHTER    fc_j_grp  # CSV, Junkers
+ge_lifter            co_ge_lifter_loadout03                   transport_easy                       lifter_job             TRANSPORT  co_kt_grp  # Heavy Lifter, Kishiro Technologies
+ge_csv               fc_j_ge_csv_loadout02s                   pilot_pirate_ace                     smuggler_job           FIGHTER    fc_j_grp  # CSV, Junkers
+co_fighter           fc_c_co_fighter_loadout02                pilot_corsair_ace                    assault_leader_job     FIGHTER    fc_c_grp  # Legionnaire, Corsairs
+bw_elite2            fc_ou_bw_elite2_loadout01                pilot_outcast_ace                    assault_job            FIGHTER    fc_ou_grp  # Sabre, Outcasts
+br_elite             br_n_br_elite_loadout02                  pilot_military_hard                  assault_leader_job     FIGHTER    br_n_grp  # Crusader, Bretonia Armed Forces
+li_elite             li_n_li_elite_loadout03                  pilot_military_ace                   assault_job            FIGHTER    li_n_grp  # Defender, Liberty Navy
+ge_large_train       gd_im_ge_large_train_loadout01           transport_ace                        transport_job          TRANSPORT  gd_im_grp  # Large Train, Independent Miners Guild
+bw_elite             fc_b_bw_elite_loadout02                  pilot_pirate_med                     assault_leader_job     FIGHTER    fc_b_grp  # Stiletto, Bundschuh
+bw_fighter           fc_ou_bw_fighter_loadout02               pilot_outcast_ace                    assault_job            FIGHTER    fc_ou_grp  # Dagger, Outcasts
+ge_fighter4          fc_x_ge_fighter4_loadout01               pilot_xenos_ace                      assault_job            FIGHTER    fc_x_grp  # Hawk, Xenos
+rh_elite             rh_n_rh_elite_loadout01                  pilot_military_hard                  assault_job            FIGHTER    rh_n_grp  # Valkyrie, Rheinland Military
+ge_fighter2          gd_im_ge_fighter2_loadout01              pilot_company_ace                    assault_job            FIGHTER    gd_im_grp  # Startracker, Independent Miners Guild
+bw_freighter         gd_z_bw_freighter_loadout02              freighter_ace                        freighter_job          FIGHTER    gd_z_grp  # Dromedary, Zoners
+ge_train             gd_gm_ge_train_loadout01                 transport_ace                        transport_job          TRANSPORT  gd_gm_grp  # Train, Gas Miners Guild
+ge_fighter4          fc_fa_ge_fighter4_loadout01              pilot_company_easy                   assault_job            FIGHTER    fc_fa_grp  # Hawk, Farmers Alliance
+ge_armored           rh_p_ge_armored_loadout01                transport_med                        prisoner_job           TRANSPORT  rh_p_grp  # Armored Transport, Rheinland Police
+ge_large_transport   gd_im_ge_large_transport_loadout01       transport_ace                        transport_job          TRANSPORT  gd_im_grp  # Large Transport, Independent Miners Guild
+rh_freighter         co_rh_freighter_loadout01                freighter_hard                       freighter_job          FIGHTER    co_khc_grp  # Humpback, Daumann Heavy Construction
+ge_fighter6          gd_im_ge_fighter6_loadout01              pilot_company_med                    assault_leader_job     FIGHTER    gd_im_grp  # Eagle, Independent Miners Guild
+ge_fighter4          gd_z_ge_fighter4_loadout01               pilot_pirate_ace                     defend_leader_job      FIGHTER    gd_z_grp  # Hawk, Zoners
+ge_csv               fc_j_ge_csv_loadout03                    pilot_pirate_hard                    assault_job            FIGHTER    fc_j_grp  # CSV, Junkers
+ku_elite             ku_n_ku_elite_loadout01                  pilot_military_easy                  assault_job            FIGHTER    ku_n_grp  # Dragon, Kusari Naval Forces
+ku_dragon            fc_bd_ku_dragon_loadout01                pilot_pirate_ace                     assault_job            FIGHTER    fc_bd_grp  # Dragon, Blood Dragons
+br_gunboat           br_n_br_gunboat_loadout01                gunboat_default                      assault_leader_job     GUNBOAT    br_n_grp  # Bretonia Gunboat, Bretonia Armed Forces
+bh_elite2            gd_bh_bh_elite2_loadout01                pilot_bh_ace                         assault_job            FIGHTER    gd_bh_grp  # Hammerhead, Bounty Hunters Guild
+no_fighter           MSN13_Nomad_Fighter_Pop                  MSN13_Nomad_Fighter                  assault_job            FIGHTER    fc_n_grp  # Nomad Fighter, Nomads
+ge_fighter2          gd_z_ge_fighter2_loadout01               pilot_pirate_ace                     defend_job             FIGHTER    gd_z_grp  # Startracker, Zoners
+co_fighter           fc_c_co_fighter_loadout01                pilot_corsair_ace                    assault_leader_job     FIGHTER    fc_c_grp  # Legionnaire, Corsairs
+co_elite2            fc_c_co_elite2_loadout01                 pilot_corsair_ace                    defend_leader_job      FIGHTER    fc_c_grp  # Titan, Corsairs
+bw_elite             fc_rh_bw_elite_loadout02                 pilot_pirate_ace                     defend_leader_job      FIGHTER    fc_rh_grp  # Stiletto, Red Hessians
+ge_fighter2          fc_x_ge_fighter2_loadout01               pilot_xenos_easy                     defend_leader_job      FIGHTER    fc_x_grp  # Startracker, Xenos
+ge_fighter4          gd_gm_ge_fighter4_loadout01              pilot_company_ace                    assault_job            FIGHTER    gd_gm_grp  # Hawk, Gas Miners Guild
+ge_fighter           co_ge_fighter_loadout01                  pilot_company_ace                    defend_job             FIGHTER    co_nws_grp  # Starflier, Gateway Shipping
+br_elite             br_n_br_elite_loadout01                  pilot_military_ace                   assault_leader_job     FIGHTER    br_n_grp  # Crusader, Bretonia Armed Forces
+bw_elite2            fc_rh_bw_elite2_loadout01                pilot_pirate_hard                    assault_leader_job     FIGHTER    fc_rh_grp  # Sabre, Red Hessians
+ge_fighter6          gd_gm_ge_fighter6_loadout01              pilot_company_hard                   assault_leader_job     FIGHTER    gd_gm_grp  # Eagle, Gas Miners Guild
+ge_transport         gd_im_ge_transport_loadout01             transport_ace                        transport_job          TRANSPORT  gd_im_grp  # Transport, Independent Miners Guild
+li_elite             li_n_li_elite_loadout01                  pilot_military_ace                   defend_job             FIGHTER    li_n_grp  # Defender, Liberty Navy
+bw_fighter           fc_ou_bw_fighter_loadout01               pilot_outcast_ace                    assault_job            FIGHTER    fc_ou_grp  # Dagger, Outcasts
+ge_fighter2          fc_fa_ge_fighter2_loadout01              pilot_company_ace                    assault_job            FIGHTER    fc_fa_grp  # Startracker, Farmers Alliance
