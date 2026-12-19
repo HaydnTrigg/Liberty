@@ -1,0 +1,106 @@
+# The benchmark's other ships: every large ship loadout not among the zone-encounter ships, story ships
+# included. Every fifth spawn comes from here, in this order and then again from the top. One ship a line, as in
+# Ships.txt. Made by Benchmark --write-ships.
+rh_gunboat           rh_n_rh_gunboat_loadout01                gunboat_default                      job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+ge_armored           SECRET_armored_rh03                      transport_med                        job_gunboat_a          TRANSPORT  li_p_grp # Armored Transport, Liberty Police, Inc.
+li_dreadnought       MSN04_Battleship_Unity                   MSN04_Battleship_Unity               job_gunboat_a          CRUISER    li_n_grp # Liberty Dreadnought, Liberty Navy
+br_destroyer         br_destroyer                             cruiser_default                      job_gunboat_a          cruiser    br_n_grp # Bretonia Destroyer, Bretonia Armed Forces
+ge_armored           SECRET_armored_br03                      transport_med                        job_gunboat_a          TRANSPORT  li_p_grp # Armored Transport, Liberty Police, Inc.
+ge_armored           SECRET_armored_iw04                      transport_med                        job_gunboat_a          TRANSPORT  li_p_grp # Armored Transport, Liberty Police, Inc.
+li_cruiser           MSN01a_Liberty_Cruiser                   MSN01a_Liberty_Cruiser               job_gunboat_a          cruiser    li_n_grp # Liberty Cruiser, Liberty Navy
+ku_battleship        rm_k_battleship_ku_01                    cruiser_default                      job_gunboat_a          CRUISER    ku_n_grp # Kusari Battleship, Kusari Naval Forces
+rh_gunboat           MSN07_Nomad_Rheinland_Gunboat_Tradelane  MSN07_Nomad_Rheinland_Gunboat        job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+rh_cruiser           MSN07_Nomad_Rheinland_Cruiser            MSN07_Nomad_Rheinland_Cruiser        job_gunboat_a          CRUISER    rh_n_grp # Rheinland Cruiser, Rheinland Military
+rh_battleship        rh_battleship                            cruiser_default                      job_gunboat_a          CRUISER    rh_n_grp # Rheinland Battleship, Rheinland Military
+rh_gunboat           MSN10_Rheinland_Gunboat                  MSN10_Rheinland_Gunboat              job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+ge_transport         SECRET_transport_rh03                    transport_hard                       job_gunboat_a          TRANSPORT  gd_im_grp # Transport, Independent Miners Guild
+no_battleship        MSN10_Nomad_Battleship                   MSN10_Nomad_Battleship               job_gunboat_a          CRUISER    fc_n_grp # Nomad Battleship, Nomads
+li_dreadnought       MSN11_Nomad_Liberty_Dreadnought          MSN11_Nomad_Liberty_Dreadnought      job_gunboat_a          CRUISER    li_n_grp # Liberty Dreadnought, Liberty Navy
+ku_gunboat           MSN09_Nomad_Kusari_Gunboat               MSN09_Nomad_Kusari_Gunboat           job_gunboat_a          GUNBOAT    ku_n_grp # Kusari Gunboat, Kusari Naval Forces
+rh_battleship        rh_battleship_rh_01                      cruiser_default                      job_gunboat_a          CRUISER    rh_n_grp # Rheinland Battleship, Rheinland Military
+li_cruiser           li_n_li_cruiser                          cruiser_default                      job_gunboat_a          CRUISER    li_n_grp # Liberty Cruiser, Liberty Navy
+rh_battleship        MSN10_Rheinland_Battleship               MSN10_Rheinland_Battleship           job_gunboat_a          CRUISER    rh_n_grp # Rheinland Battleship, Rheinland Military
+ge_transport         ge_transport                             transport_default                    job_gunboat_a          TRANSPORT  gd_im_grp # Transport, Independent Miners Guild
+ge_large_transport   SECRET_large_transport_iw03              transport_easiest                    job_gunboat_a          TRANSPORT  gd_im_grp # Large Transport, Independent Miners Guild
+no_gunboat           MSN10_Nomad_Gunboat                      MSN10_Nomad_Gunboat                  job_gunboat_a          GUNBOAT    fc_n_grp # Nomad Gunboat, Nomads
+ge_miner             ge_miner_co_01                           transport_default                    job_gunboat_a          TRANSPORT  gd_im_grp # Mining Ship, Independent Miners Guild
+no_battleship        MSN13_Nomad_Battleship                   battleship_default                   job_gunboat_a          cruiser    fc_n_grp # Nomad Battleship, Nomads
+ge_train             co_ge_train_loadout02                    transport_easiest                    job_gunboat_a          TRANSPORT  gd_im_grp # Train, Independent Miners Guild
+ge_transport         MSN02_Ashcroft_Transport                 MSN02_Ashcroft_Transport             job_gunboat_a          TRANSPORT  co_me_grp # Transport, Deep Space Engineering
+ge_transport         MSN03_Transport                          MSN03_Transport                      job_gunboat_a          TRANSPORT  li_lsf_grp # Transport, Liberty Security Force
+li_dreadnought       li_dreadnought                           battleship_default                   job_gunboat_a          cruiser    li_n_grp # Liberty Dreadnought, Liberty Navy
+ge_armored           gd_gm_ge_armored_loadout01               transport_hard                       job_gunboat_a          TRANSPORT  gd_gm_grp # Armored Transport, Gas Miners Guild
+ge_transport         MSN01a_Small_Transport                   MSN01a_Small_Transport               job_gunboat_a          TRANSPORT  co_me_grp # Transport, Deep Space Engineering
+ge_armored           SECRET_armored_iw05                      transport_med                        job_gunboat_a          TRANSPORT  li_p_grp # Armored Transport, Liberty Police, Inc.
+li_dreadnought       li_dreadnought_li_01                     cruiser_default                      job_gunboat_a          CRUISER    li_n_grp # Liberty Dreadnought, Liberty Navy
+rh_gunboat           MSN06_Nomad_Rheinland_Gunboat            MSN06_Nomad_Rheinland_Gunboat        job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+ku_destroyer         ku_destroyer                             cruiser_default                      job_gunboat_a          CRUISER    ku_n_grp # Kusari Destroyer, Kusari Naval Forces
+li_cruiser           MSN03_Walker                             MSN03_Walker                         job_gunboat_a          CRUISER    li_n_grp # Liberty Cruiser, Liberty Navy
+no_gunboat           MSN12_Nomad_Gunboat                      MSN12_Nomad_Gunboat                  job_gunboat_a          gunboat    fc_n_grp # Nomad Gunboat, Nomads
+rh_cruiser           MSN09_Rheinland_Cruiser                  MSN09_Rheinland_Cruiser              job_gunboat_a          CRUISER    rh_n_grp # Rheinland Cruiser, Rheinland Military
+li_dreadnought       rm_l_dreadnought_li_01                   cruiser_default                      job_gunboat_a          CRUISER    li_n_grp # Liberty Dreadnought, Liberty Navy
+ge_large_train       gd_gm_ge_large_train_loadout01           transport_easy                       job_gunboat_a          TRANSPORT  gd_gm_grp # Large Train, Gas Miners Guild
+ge_miner             ge_miner_co_02                           transport_default                    job_gunboat_a          TRANSPORT  gd_im_grp # Mining Ship, Independent Miners Guild
+rh_cruiser           rh_cruiser                               cruiser_default                      job_gunboat_a          CRUISER    rh_n_grp # Rheinland Cruiser, Rheinland Military
+ge_armored           MSN06_Quintaine                          MSN06_Quintaine                      job_gunboat_a          TRANSPORT  fc_q_grp # Armored Transport, Quintaine's Men
+ku_battleship        MSN09_Kusari_Battleship                  MSN09_Kusari_Battleship              job_gunboat_a          CRUISER    ku_n_grp # Kusari Battleship, Kusari Naval Forces
+li_cruiser           MSN11_Nomad_Liberty_Cruiser              MSN11_Nomad_Liberty_Cruiser          job_gunboat_a          CRUISER    li_n_grp # Liberty Cruiser, Liberty Navy
+rh_gunboat           MSN09_Nomad_Rheinland_Gunboat            MSN09_Nomad_Rheinland_Gunboat        job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+br_battleship        rm_b_battleship_br_01                    destroyer_default                    job_gunboat_a          CRUISER    br_n_grp # Bretonia Battleship, Bretonia Armed Forces
+ge_transport         MSN08_Transport                          MSN08_Transport                      job_gunboat_a          TRANSPORT  ku_n_grp # Transport, Kusari Naval Forces
+ge_large_train       ge_large_train                           transport_default                    job_gunboat_a          TRANSPORT  gd_im_grp # Large Train, Independent Miners Guild
+br_battleship        br_battleship_br_01                      destroyer_default                    job_gunboat_a          CRUISER    br_n_grp # Bretonia Battleship, Bretonia Armed Forces
+rh_battleship        MSN05_Nomad_Rheinland_Battleship         MSN05_Nomad_Rheinland_Battleship     job_gunboat_a          CRUISER    rh_n_grp # Rheinland Battleship, Rheinland Military
+ge_transport         MSN13_Doomed_Transport                   MSN13_Doomed_Transport               job_gunboat_a          TRANSPORT  fc_or_grp # Transport, The Order
+ku_battleship        ku_battleship                            cruiser_default                      job_gunboat_a          CRUISER    ku_n_grp # Kusari Battleship, Kusari Naval Forces
+ge_large_transport   co_ge_large_transport_loadout02          transport_easiest                    job_gunboat_a          TRANSPORT  gd_im_grp # Large Transport, Independent Miners Guild
+rh_battleship        rm_r_battleship_rh_01                    cruiser_default                      job_gunboat_a          CRUISER    rh_n_grp # Rheinland Battleship, Rheinland Military
+or_osiris            MSN11_Osirus                             MSN11_Osirus                         job_gunboat_a          CRUISER    fc_or_grp # Osiris, The Order
+rh_gunboat           MSN11_Nomad_Rheinland_Gunboat            MSN11_Nomad_Rheinland_Gunboat        job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+rh_cruiser           MSN10_Rheinland_Cruiser                  MSN10_Rheinland_Cruiser              job_gunboat_a          CRUISER    rh_n_grp # Rheinland Cruiser, Rheinland Military
+li_dreadnought       MSN03_Liberty_Dreadnought                MSN03_Liberty_Dreadnought            job_gunboat_a          CRUISER    li_n_grp # Liberty Dreadnought, Liberty Navy
+or_osiris            or_osiris                                MSN10_Battleship_Osiris              job_gunboat_a          CRUISER    fc_or_grp # Osiris, The Order
+rh_battleship        MSN07_Nomad_Rheinland_Battleship         MSN07_Nomad_Rheinland_Battleship     job_gunboat_a          CRUISER    rh_n_grp # Rheinland Battleship, Rheinland Military
+ge_transport         SECRET_transport_iw06                    transport_hard                       job_gunboat_a          TRANSPORT  gd_im_grp # Transport, Independent Miners Guild
+ge_armored           co_ge_armored_loadout05                  transport_med                        job_gunboat_a          TRANSPORT  li_p_grp # Armored Transport, Liberty Police, Inc.
+ge_large_transport   MSN01a_Large_Transport                   MSN01a_Large_Transport               job_gunboat_a          TRANSPORT  co_me_grp # Large Transport, Deep Space Engineering
+ge_armored           MSN13_Quintaine                          MSN13_Quintaine                      job_gunboat_a          TRANSPORT  fc_or_grp # Armored Transport, The Order
+or_osiris            MSN13_Osirus                             MSN13_Osirus                         job_gunboat_a          CRUISER    fc_or_grp # Osiris, The Order
+ge_train             SECRET_train_bw08                        transport_easiest                    job_gunboat_a          TRANSPORT  gd_im_grp # Train, Independent Miners Guild
+rh_cruiser           MSN01a_Donau                             MSN01a_Donau                         job_gunboat_a          NOTHING    rh_n_grp # Rheinland Cruiser, Rheinland Military
+li_cruiser           MSN11_Walker                             MSN11_Walker                         job_gunboat_a          CRUISER    li_n_grp # Liberty Cruiser, Liberty Navy
+ge_train             SECRET_train_bw03                        transport_easiest                    job_gunboat_a          TRANSPORT  gd_im_grp # Train, Independent Miners Guild
+li_cruiser           li_cruiser                               cruiser_default                      job_gunboat_a          cruiser    li_n_grp # Liberty Cruiser, Liberty Navy
+ku_battleship        ku_battleship_ku_01                      cruiser_default                      job_gunboat_a          CRUISER    ku_n_grp # Kusari Battleship, Kusari Naval Forces
+ge_armored           SECRET_armored_bw03                      transport_med                        job_gunboat_a          TRANSPORT  li_p_grp # Armored Transport, Liberty Police, Inc.
+li_dreadnought       li_dreadnought_co_01                     cruiser_default                      job_gunboat_a          CRUISER    li_n_grp # Liberty Dreadnought, Liberty Navy
+li_dreadnought       li_n_li_dreadnought                      cruiser_default                      job_gunboat_a          CRUISER    li_n_grp # Liberty Dreadnought, Liberty Navy
+ge_transport         SECRET_transport_iw05                    transport_hard                       job_gunboat_a          TRANSPORT  gd_im_grp # Transport, Independent Miners Guild
+li_cruiser           MSN03_Liberty_Cruiser                    MSN03_Liberty_Cruiser                job_gunboat_a          CRUISER    li_n_grp # Liberty Cruiser, Liberty Navy
+rh_gunboat           MSN07_Nomad_Rheinland_Gunboat            MSN07_Nomad_Rheinland_Gunboat        job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+rh_gunboat           MSN05_Nomad_Rheinland_Gunboat            MSN05_Nomad_Rheinland_Gunboat        job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+li_cruiser           MSN04_Liberty_Cruiser                    MSN04_Liberty_Cruiser                job_gunboat_a          CRUISER    li_n_grp # Liberty Cruiser, Liberty Navy
+rh_gunboat           MSN10_Nomad_Rheinland_Gunboat            MSN10_Nomad_Rheinland_Gunboat        job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+br_destroyer         br_n_br_destroyer                        destroyer_default                    job_gunboat_a          CRUISER    br_n_grp # Bretonia Destroyer, Bretonia Armed Forces
+or_osiris            MSN10_Battleship_Osiris                  MSN10_Battleship_Osiris              job_gunboat_a          CRUISER    fc_or_grp # Osiris, The Order
+br_battleship        br_battleship_co_01                      destroyer_default                    job_gunboat_a          CRUISER    br_n_grp # Bretonia Battleship, Bretonia Armed Forces
+mission02_burning_transport MSN02_Burning_Transport                  MSN02_Burning_Transport              job_gunboat_a          TRANSPORT  li_lsf_grp # Transport, Liberty Security Force
+no_battleship        MSN12_Nomad_Battleship                   MSN12_Nomad_Battleship               job_gunboat_a          CRUISER    fc_n_grp # Nomad Battleship, Nomads
+ge_armored           ge_armored                               transport_default                    job_gunboat_a          TRANSPORT  gd_im_grp # Armored Transport, Independent Miners Guild
+br_gunboat           br_gunboat                               gunboat_default                      job_gunboat_a          gunboat    br_n_grp # Bretonia Gunboat, Bretonia Armed Forces
+ku_destroyer         MSN09_Nomad_Kusari_Cruiser               MSN09_Nomad_Kusari_Cruiser           job_gunboat_a          CRUISER    ku_n_grp # Kusari Destroyer, Kusari Naval Forces
+rh_gunboat           MSN04_Rheinland_Gunboat                  MSN04_Rheinland_Gunboat              job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+rh_gunboat           MSN03_Nomad_Rheinland_Gunboat            MSN03_Nomad_Rheinland_Gunboat        job_gunboat_a          GUNBOAT    rh_n_grp # Rheinland Gunboat, Rheinland Military
+li_cruiser           MSN04_Walker                             MSN04_Walker                         job_gunboat_a          CRUISER    li_n_grp # Liberty Cruiser, Liberty Navy
+ge_large_transport   SECRET_large_transport_ku05              transport_easiest                    job_gunboat_a          TRANSPORT  gd_im_grp # Large Transport, Independent Miners Guild
+rh_cruiser           MSN07_Rheinland_Cruiser                  cruiser_default                      job_gunboat_a          CRUISER    rh_n_grp # Rheinland Cruiser, Rheinland Military
+ge_prison            MSN01b_Prison_Ship                       battleship_default                   job_gunboat_a          cruiser    li_p_grp # Prison Liner, Liberty Police, Inc.
+ge_large_transport   SECRET_large_transport_iw05              transport_easiest                    job_gunboat_a          TRANSPORT  gd_im_grp # Large Transport, Independent Miners Guild
+br_battleship        br_n_br_battleship                       destroyer_default                    job_gunboat_a          CRUISER    br_n_grp # Bretonia Battleship, Bretonia Armed Forces
+rh_gunboat           rh_gunboat                               gunboat_default                      job_gunboat_a          gunboat    rh_n_grp # Rheinland Gunboat, Rheinland Military
+br_battleship        br_battleship                            battleship_default                   job_gunboat_a          cruiser    br_n_grp # Bretonia Battleship, Bretonia Armed Forces
+ge_transport         SECRET_transport_li04                    transport_hard                       job_gunboat_a          TRANSPORT  gd_im_grp # Transport, Independent Miners Guild
+ku_gunboat           ku_gunboat                               gunboat_default                      job_gunboat_a          gunboat    ku_n_grp # Kusari Gunboat, Kusari Naval Forces
+ge_transport         co_ge_transport_loadout02                transport_hard                       job_gunboat_a          TRANSPORT  gd_im_grp # Transport, Independent Miners Guild
+ge_liner             ge_liner_co_01                           battleship_default                   job_gunboat_a          cruiser    gd_im_grp # Luxury Liner, Independent Miners Guild
+ge_armored           MSN07_Quintaine                          MSN07_Quintaine                      job_gunboat_a          TRANSPORT  fc_uk_grp # Armored Transport,  

@@ -4,6 +4,7 @@ using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
+using Liberty.Client.Test;
 using Liberty.Files.Ini;
 using Liberty.Game.Common;
 using Liberty.Game.Content.MissionScripts;
@@ -455,6 +456,7 @@ public class NeuroNetStoryStar : WindowControl
 
     public static void SetMissionMessage(FormattedText message, MissionMessageType kind)
     {
+        TestDriver.MissionMessage(kind, message);
         switch (kind)
         {
             case MissionMessageType.Start:

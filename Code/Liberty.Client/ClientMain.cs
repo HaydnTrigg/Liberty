@@ -10,6 +10,7 @@ using Liberty.Client.Flight;
 using Liberty.Client.Interface;
 using Liberty.Client.Network;
 using Liberty.Client.Screens;
+using Liberty.Client.Test;
 using Liberty.Files;
 using Liberty.Files.Ini;
 using Liberty.Platform.Interop;
@@ -47,6 +48,11 @@ public static class ClientMain
 
     internal static GameState GetInitialState()
     {
+        if (TestDriver.BootIntoSave() is GameState testState)
+        {
+            return testState;
+        }
+
         bool named = LoginManager.Instance.AccountName.Length != 0 && LoginManager.Instance.CharacterName.Length != 0;
         if (!named || !(GameMode.IsSinglePlayer() || LoginManager.IsServerValid(LoginManager.Instance.Server)))
         {
@@ -335,6 +341,8 @@ public static class ClientMain
             state = CurrentEnvironment.Update((float)elapsed);
         }
 
+        TestDriver.Update();
+
         if (ReturnToIntro)
         {
             state = GameState.Intro;
@@ -585,6 +593,7 @@ public static class ClientMain
 
     internal static bool Startup(CommandLine commandLine)
     {
+        TestDriver.Start();
         if (!DALibrary.Startup())
         {
             return false;
@@ -627,7 +636,7 @@ public static class ClientMain
         PerformanceOptions.Save("PerfOptions.ini");
         foreach (string movie in ClientConfig.Current.MovieFiles)
         {
-            if (movie.Length == 0 || s_quitRequested)
+            if (movie.Length == 0 || s_quitRequested || TestDriver.SkipsMovies())
             {
                 continue;
             }
@@ -794,6 +803,7 @@ public static class ClientMain
                     shownFrameNumber = movie.FramesShown;
                     picture.Show(movie.Frame);
                 }
+                TestDriver.MovieUpdate(movie);
                 if (!PumpMessages())
                 {
                     running = false;

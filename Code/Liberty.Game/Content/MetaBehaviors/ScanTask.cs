@@ -374,6 +374,7 @@ public class ScanTask : BehaviorTask
                                 stop = false;
                                 continue;
                             }
+                            TestHooks.RaiseShipHailed(Target);
                             SendScanEvent(GcsEventKind.ScanAnnounced, ObjectId.None);
                             State = ScanState.Announcing;
                             stop = true;
@@ -740,6 +741,7 @@ public class ScanTask : BehaviorTask
 
     private void Resolve(bool satisfied)
     {
+        TestHooks.RaiseScanResolved(Target, satisfied);
         Cancel();
     }
 

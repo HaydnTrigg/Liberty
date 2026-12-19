@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Liberty.Physics.Replay</RootNamespace>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
+    <ProjectReference Include="..\Liberty.Engine\Liberty.Engine.csproj" />
+    <ProjectReference Include="..\Liberty.Physics\Liberty.Physics.csproj" />
+  </ItemGroup>
+</Project>

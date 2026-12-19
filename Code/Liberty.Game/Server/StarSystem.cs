@@ -1661,6 +1661,7 @@ public class StarSystem : SpaceObjectDatabase
 
     public void MunitionCollision(MunitionCollisionInfo collision)
     {
+        TestHooks.RaiseMunitionHit(collision.Attacker, collision.Target, collision.TargetSubObject);
         ServerObject? target = Find(collision.Target);
         ServerObject? attacker = Find(collision.Attacker);
         if (!ServerModule.Current._allowPvp && attacker != null && attacker.IsPlayer() && (target == null || target.IsPlayer()))

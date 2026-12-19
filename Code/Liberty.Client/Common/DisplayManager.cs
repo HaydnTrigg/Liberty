@@ -1,8 +1,10 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Client.Test;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Platform.Interop;
@@ -169,7 +171,9 @@ public static class DisplayManager
     public static void SwapBuffers()
     {
         OpenGl.FrameReset();
+        long start = Stopwatch.GetTimestamp();
         IsDeviceReady = RenderHost.Pipeline.Present();
+        TestDriver.SwapTimed(start);
     }
 
     public static void SaveScreenShot()

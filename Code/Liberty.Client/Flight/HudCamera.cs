@@ -2,6 +2,7 @@ using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Client.Test;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
 using Liberty.Platform;
@@ -72,7 +73,7 @@ public class HudCamera : GameCamera, Event.IHandler
             WindowManager.NeuroNetDialogOpen))
             s_firing = false;
 
-        Vector aim = HudTargetableObjects.Required.Aim;
+        Vector aim = TestDriver.GunAim ?? HudTargetableObjects.Required.Aim;
         if (ship != null)
         {
             foreach (GunEquip gun in ship.EquipManager.Equipment(EquipType.Gun))
