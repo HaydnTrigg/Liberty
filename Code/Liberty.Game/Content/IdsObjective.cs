@@ -1,6 +1,7 @@
 using System.IO;
 using Liberty.Game.Content.Missions;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -32,9 +33,9 @@ public class IdsObjective : MissionObjective
         base.CopyFrom(other);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        TextId = (StringId)ini.GetValueInt(1);
+        TextId = (StringId)ini.GetInt(1);
     }
 
     public override void Write(TextWriter file)

@@ -1,6 +1,7 @@
 using System;
 using Liberty.Client.Flight;
 using Liberty.Engine.Cameras;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -8,14 +9,14 @@ public static class EffectLods
 {
     internal static readonly string?[] s_typeNames = { "none", "lod_type_trail", "lod_type_weapon", "lod_type_small", "lod_type_medium", "lod_type_large", "lod_type_small_distant" };
 
-    public static void ReadSection(IniFileReader ini)
+    public static void ReadSection(IniReader ini)
     {
         if (!ini.ReadValue() || !ini.IsValue("type"))
         {
             return;
         }
 
-        string? type = ini.GetValueString();
+        string? type = ini.Value;
         ScreenSizes? lod = null;
         for (EffectLodType lodType = EffectLodType.Trail; lodType <= EffectLodType.SmallDistant; lodType++)
         {
@@ -36,15 +37,15 @@ public static class EffectLods
         {
             if (ini.IsValue("max_lod_screen_size"))
             {
-                lod.MaxLodScreenSize = ini.GetValueFloat(0);
+                lod.MaxLodScreenSize = ini.GetFloat(0);
             }
             else if (ini.IsValue("min_lod_screen_size"))
             {
-                lod.MinLodScreenSize = ini.GetValueFloat(0);
+                lod.MinLodScreenSize = ini.GetFloat(0);
             }
             else if (ini.IsValue("min_screen_size"))
             {
-                lod.MinScreenSize = ini.GetValueFloat(0);
+                lod.MinScreenSize = ini.GetFloat(0);
             }
         }
     }

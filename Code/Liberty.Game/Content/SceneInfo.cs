@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Server.Bases;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -33,7 +34,7 @@ public class SceneInfo
 
     public bool Load(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         bool opened = ContentData.OpenIni(file, ini);
         if (!opened)
         {
@@ -50,8 +51,8 @@ public class SceneInfo
 
                     if (ini.IsValue("Location"))
                     {
-                        string baseName = NameLimits.Cut(ini.GetValueString(0), NameLimits.ShortName);
-                        string roomName = NameLimits.Cut(ini.GetValueString(1), NameLimits.LongName);
+                        string baseName = NameLimits.Cut(ini.GetString(0), NameLimits.ShortName);
+                        string roomName = NameLimits.Cut(ini.GetString(1), NameLimits.LongName);
                         GameApi.GetBaseId(ref Base, baseName);
                         Location = Gameflow.FindLocation(Base, roomName);
                         continue;
@@ -93,12 +94,12 @@ public class SceneInfo
                         }
                         else if (ini.IsValue("mission_text_id"))
                         {
-                            MissionText = (StringId)ini.GetValueInt(0);
-                            Text = (StringId)ini.GetValueInt(0);
+                            MissionText = (StringId)ini.GetInt(0);
+                            Text = (StringId)ini.GetInt(0);
                         }
                         else if (ini.IsValue("relocate_player"))
                         {
-                            if (string.Equals(ini.GetValueString(0), "Spaceflight", StringComparison.OrdinalIgnoreCase))
+                            if (string.Equals(ini.GetString(0), "Spaceflight", StringComparison.OrdinalIgnoreCase))
                             {
                                 RelocateLocation = Gameflow.GetSpaceflightLocation();
                             }
@@ -114,7 +115,7 @@ public class SceneInfo
                         continue;
                     }
 
-                    line.Text = ini.GetValueString();
+                    line.Text = ini.Value;
                     Strings.Add(line);
                 }
             }
@@ -125,7 +126,7 @@ public class SceneInfo
                     if (ini.IsValue("spot"))
                     {
                         int placement = 0;
-                        if (Gameflow.GetCharacterPlacementByName(Location, ini.GetValueString(), ref placement))
+                        if (Gameflow.GetCharacterPlacementByName(Location, ini.Value, ref placement))
                         {
                             ReservedPlacements.Add(placement);
                         }
@@ -140,19 +141,19 @@ public class SceneInfo
                 {
                     if (ini.IsValue("actor"))
                     {
-                        actor.Fixture = ini.GetValueString();
+                        actor.Fixture = ini.Value;
                         if (actor.Npc == null)
                         {
-                            actor.Npc = FindNpcCharacter(ini.GetValueString());
+                            actor.Npc = FindNpcCharacter(ini.Value);
                         }
                     }
                     else if (ini.IsValue("spot"))
                     {
-                        Gameflow.GetCharacterPlacementByName(Location, ini.GetValueString(), ref actor.Placement);
+                        Gameflow.GetCharacterPlacementByName(Location, ini.Value, ref actor.Placement);
                     }
                     else if (ini.IsValue("npc"))
                     {
-                        NpcCharacter? npc = FindNpcCharacter(ini.GetValueString());
+                        NpcCharacter? npc = FindNpcCharacter(ini.Value);
                         if (npc != null)
                         {
                             actor.Npc = npc;
@@ -160,7 +161,7 @@ public class SceneInfo
                     }
                     else if (ini.IsValue("fidget"))
                     {
-                        actor.Posture = ini.GetValueString();
+                        actor.Posture = ini.Value;
                     }
                 }
 
@@ -176,12 +177,12 @@ public class SceneInfo
         return ContentModule.Current._npcCharacters.GetValueOrDefault(NicknameId.Create(nickname));
     }
 
-    private static RoomId ReadRoom(IniFileReader ini, BaseId @base)
+    private static RoomId ReadRoom(IniReader ini, BaseId @base)
     {
-        string room = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
-        if (!ini.IsValueEmpty(1))
+        string room = NameLimits.Cut(ini.GetString(0), NameLimits.LongName);
+        if (!ini.IsEmpty(1))
         {
-            GameApi.GetBaseId(ref @base, ini.GetValueString(1));
+            GameApi.GetBaseId(ref @base, ini.GetString(1));
         }
         return Gameflow.FindLocation(@base, room);
     }

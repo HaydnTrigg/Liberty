@@ -38,7 +38,7 @@ public sealed class RenderPipeline : IDisposable
     public PipelineVertexBuffer CreateVertexBuffer<T>(VertexFormat vertexFormat, ReadOnlySpan<T> vertices) where T : unmanaged
     {
         ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(vertices);
-        if (GeometryBuffer.Create(_device, vertexFormat, bytes, _tracer.Tracing) is not GeometryBuffer buffer)
+        if (GeometryBuffer.Create(_device, vertexFormat, bytes) is not GeometryBuffer buffer)
         {
             return PipelineVertexBuffer.None;
         }
@@ -49,7 +49,7 @@ public sealed class RenderPipeline : IDisposable
 
     public PipelineIndexBuffer CreateIndexBuffer(ReadOnlySpan<ushort> indices)
     {
-        if (GeometryBuffer.Create(_device, VertexFormat.None, indices, _tracer.Tracing) is not GeometryBuffer buffer)
+        if (GeometryBuffer.Create(_device, VertexFormat.None, indices) is not GeometryBuffer buffer)
         {
             return PipelineIndexBuffer.None;
         }
@@ -58,7 +58,7 @@ public sealed class RenderPipeline : IDisposable
         return indexBuffer;
     }
 
-    internal void Update<T>(GeometryBuffer? buffer, ReadOnlySpan<T> contents) where T : unmanaged => buffer?.Update(contents, _tracer.Tracing);
+    internal void Update<T>(GeometryBuffer? buffer, ReadOnlySpan<T> contents) where T : unmanaged => buffer?.Update(contents);
 
     internal void DestroyVertexBuffer(PipelineVertexBuffer vertexBuffer)
     {
@@ -91,11 +91,11 @@ public sealed class RenderPipeline : IDisposable
     }
 
     private void TraceDraw(string call, PrimitiveType type, VertexFormat vertexFormat, uint primitives, PipelineVertexBuffer vertexBuffer,
-        PipelineIndexBuffer indexBuffer, uint baseVertex, ulong dataHash)
+        PipelineIndexBuffer indexBuffer, uint baseVertex)
     {
         if (_tracer.Tracing)
         {
-            _tracer.Draw(call, type, vertexFormat, primitives, $"vb {vertexBuffer.Id} ib {indexBuffer.Id}+{baseVertex}", _state, dataHash);
+            _tracer.Draw(call, type, vertexFormat, primitives, $"vb {vertexBuffer.Id} ib {indexBuffer.Id}+{baseVertex}", _state);
         }
     }
 
@@ -197,8 +197,7 @@ public sealed class RenderPipeline : IDisposable
         _state.Flush(_device, vertexFormat);
         BindVertexBuffer(buffer, stride, offset);
         Topology(type);
-        TraceDraw(nameof(Draw), type, vertexFormat, primitives, PipelineVertexBuffer.None, PipelineIndexBuffer.None, 0,
-            _tracer.Tracing ? DrawTracer.DataHash(drawn, default) : 0);
+        TraceDraw(nameof(Draw), type, vertexFormat, primitives, PipelineVertexBuffer.None, PipelineIndexBuffer.None, 0);
         if (type == PrimitiveType.TriangleFan)
         {
             if (!UploadFan(FanOfVertices(0, vertexCount), primitives, out uint startIndex))
@@ -245,8 +244,7 @@ public sealed class RenderPipeline : IDisposable
         {
             return;
         }
-        TraceDraw(nameof(DrawIndexed), type, vertexFormat, primitives, PipelineVertexBuffer.None, PipelineIndexBuffer.None, 0,
-            _tracer.Tracing ? DrawTracer.DataHash(drawn, source) : 0);
+        TraceDraw(nameof(DrawIndexed), type, vertexFormat, primitives, PipelineVertexBuffer.None, PipelineIndexBuffer.None, 0);
         _device.Context.DrawIndexed(ElementCount(type, primitives), startIndex, 0);
     }
 
@@ -289,8 +287,7 @@ public sealed class RenderPipeline : IDisposable
         {
             return false;
         }
-        TraceDraw(nameof(DrawIndexedVertexBuffer), type, vertexFormat, primitives, vertexBuffer, PipelineIndexBuffer.None, baseVertex,
-            _tracer.Tracing ? DrawTracer.DataHash(vertexBuffer.Resource, baseVertex, 0, source) : 0);
+        TraceDraw(nameof(DrawIndexedVertexBuffer), type, vertexFormat, primitives, vertexBuffer, PipelineIndexBuffer.None, baseVertex);
         _device.Context.DrawIndexed(ElementCount(type, primitives), startIndex, (int)baseVertex);
         return true;
     }
@@ -314,8 +311,7 @@ public sealed class RenderPipeline : IDisposable
         Topology(type);
         bool inRange = startIndex + indexCount <= indices.Count;
         ReadOnlySpan<ushort> drawn = inRange ? indices.Indices.Slice((int)startIndex, (int)indexCount) : default;
-        TraceDraw(nameof(Draw), type, vertexFormat, primitives, vertexBuffer, indexBuffer, baseVertex,
-            _tracer.Tracing && inRange ? DrawTracer.DataHash(vertexBuffer.Resource, baseVertex, 0, drawn) : 0);
+        TraceDraw(nameof(Draw), type, vertexFormat, primitives, vertexBuffer, indexBuffer, baseVertex);
         if (type == PrimitiveType.TriangleFan)
         {
             if (!inRange || !UploadFan(drawn, primitives, out uint fanStart))
@@ -426,7 +422,6 @@ public sealed class RenderPipeline : IDisposable
                 return false;
             }
             texture.Upload(face, level, pixels, texture.Format.RowBytes(levelWidth));
-            DrawTracer.TextureLevel(handle.Id, texture, face, level, pixels, texture.Format.LevelSize(levelWidth, levelHeight));
             return true;
         }
 
@@ -435,32 +430,16 @@ public sealed class RenderPipeline : IDisposable
         PixelConversion.Convert(converted, levelWidth, levelHeight, pitch, destinationLayout, pixels, width, height, stride,
             format.Layout(), palette, alpha);
         texture.Upload(face, level, converted, pitch);
-        DrawTracer.TextureLevel(handle.Id, texture, face, level, converted, converted.Length);
         return true;
     }
 
-    public PipelineTexture LoadDds(ReadOnlySpan<byte> file, bool cube, string? name)
+    public PipelineTexture LoadDds(ReadOnlySpan<byte> file, bool cube)
     {
         if ((cube && !Abilities.CubeMaps) || Dds.Load(_device, file, cube) is not Texture texture)
         {
             return PipelineTexture.None;
         }
-        PipelineTexture loaded = TrackTexture(texture);
-        DrawTracer.DdsFile(loaded.Id, texture, file);
-        if (name != null)
-        {
-            SetTextureName(loaded, name);
-        }
-        return loaded;
-    }
-
-    public void SetTextureName(PipelineTexture texture, string? name)
-    {
-        if (texture.Resource == null)
-        {
-            return;
-        }
-        DrawTracer.TextureName(texture.Id, name);
+        return TrackTexture(texture);
     }
 
     public void SetTexture(uint stage, PipelineTexture texture)
@@ -705,7 +684,7 @@ public sealed class RenderPipeline : IDisposable
         }
 
         bool flip = requested.Flip && !_options.BrokenFlip;
-        _syncInterval = global::Liberty.Platform.FrameClock.FixedFrameSeconds > 0 ? 0u : requested.Fullscreen ? Math.Min(requested.PresentationInterval, MaxSyncInterval) : requested.PresentationInterval != 0 ? 1u : 0u;
+        _syncInterval = Platform.FrameClock.FixedFrameSeconds > 0 ? 0u : requested.Fullscreen ? Math.Min(requested.PresentationInterval, MaxSyncInterval) : requested.PresentationInterval != 0 ? 1u : 0u;
 
         _buffers = new BuffersInfo
         {

@@ -7,6 +7,7 @@ using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Platform.Interop;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -71,8 +72,8 @@ public static class Mouse
 
     public static void HandleEvents()
     {
-        global::Liberty.Platform.Input.MouseEvent input;
-        while (global::Liberty.Platform.Input.Mouse.NextEvent(out input))
+        Platform.Input.MouseEvent input;
+        while (Platform.Input.Mouse.NextEvent(out input))
         {
             if (input.Moved)
             {
@@ -94,7 +95,7 @@ public static class Mouse
             return;
         }
 
-        global::Liberty.Platform.Input.MouseState state = global::Liberty.Platform.Input.Mouse.Update();
+        Platform.Input.MouseState state = Platform.Input.Mouse.Update();
         Position.X = state.X;
         Position.Y = state.Y;
         Wheel = state.Wheel;
@@ -185,7 +186,7 @@ public static class Mouse
     }
 
     public static void SetWindowActive(bool active, int width, int height, bool fullscreen) =>
-        global::Liberty.Platform.Input.Mouse.SetArea(active, width, height, fullscreen);
+        Platform.Input.Mouse.SetArea(active, width, height, fullscreen);
 
     public static void CensusCursors(CensusWriter census)
     {
@@ -235,7 +236,7 @@ public static class Mouse
                 speed = 1.0f;
             }
 
-            global::Liberty.Platform.Input.Mouse.Speed = speed * 1.75f + 0.25f;
+            Platform.Input.Mouse.Speed = speed * 1.75f + 0.25f;
         }
     }
 
@@ -414,7 +415,7 @@ public static class Mouse
     {
         string path = DataFolder.Path(file);
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(path))
         {
             return;
@@ -432,7 +433,7 @@ public static class Mouse
             {
                 if (ini.IsValue("nickname"))
                 {
-                    cursor = AddCursor(ini.GetValueString(0));
+                    cursor = AddCursor(ini.GetString(0));
                     break;
                 }
             }
@@ -446,23 +447,23 @@ public static class Mouse
             {
                 if (ini.IsValue("shape"))
                 {
-                    cursor.ShapeName = ini.GetValueString(0) ?? "";
+                    cursor.ShapeName = ini.GetString(0) ?? "";
                 }
                 else if (ini.IsValue("hotspot"))
                 {
-                    cursor.HotspotX = (float)ini.GetValueNumber(0);
-                    cursor.HotspotY = (float)ini.GetValueNumber(1);
+                    cursor.HotspotX = (float)ini.GetNumber(0);
+                    cursor.HotspotY = (float)ini.GetNumber(1);
                 }
                 else if (ini.IsValue("blend"))
                 {
-                    cursor.Blend = (CursorBlend)DoubleToInt(ini.GetValueNumber(0));
+                    cursor.Blend = (CursorBlend)DoubleToInt(ini.GetNumber(0));
                 }
                 else if (ini.IsValue("color"))
                 {
-                    int red = DoubleToInt(ini.GetValueNumber(0));
-                    int green = DoubleToInt(ini.GetValueNumber(1));
-                    int blue = DoubleToInt(ini.GetValueNumber(2));
-                    int alpha = DoubleToInt(ini.GetValueNumber(3));
+                    int red = DoubleToInt(ini.GetNumber(0));
+                    int green = DoubleToInt(ini.GetNumber(1));
+                    int blue = DoubleToInt(ini.GetNumber(2));
+                    int alpha = DoubleToInt(ini.GetNumber(3));
                     if (alpha == 0)
                     {
                         alpha = 255;
@@ -472,21 +473,21 @@ public static class Mouse
                 }
                 else if (ini.IsValue("anim"))
                 {
-                    cursor.AnimationName = ini.GetValueString(0) ?? "";
-                    cursor.FrameCount = (uint)DoubleToInt(ini.GetValueNumber(1));
-                    cursor.FramesPerSecond = (float)ini.GetValueNumber(2);
+                    cursor.AnimationName = ini.GetString(0) ?? "";
+                    cursor.FrameCount = (uint)DoubleToInt(ini.GetNumber(1));
+                    cursor.FramesPerSecond = (float)ini.GetNumber(2);
                 }
                 else if (ini.IsValue("angle"))
                 {
-                    cursor.Angle = (float)ini.GetValueNumber(0);
+                    cursor.Angle = (float)ini.GetNumber(0);
                 }
                 else if (ini.IsValue("spin"))
                 {
-                    cursor.Spin = (float)ini.GetValueNumber(0);
+                    cursor.Spin = (float)ini.GetNumber(0);
                 }
                 else if (ini.IsValue("scale"))
                 {
-                    cursor.Scale = (float)ini.GetValueNumber(0);
+                    cursor.Scale = (float)ini.GetNumber(0);
                 }
             }
         }

@@ -4,6 +4,7 @@ using System.IO;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -31,22 +32,22 @@ public class NpcSystemEnterCondition : TriggerCondition
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        if (string.Equals(ini.GetValueString(0), "ANY", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ini.GetString(0), "ANY", StringComparison.OrdinalIgnoreCase))
         {
             AnySystem = true;
         }
         else
         {
-            GameApi.GetSystemId(ref System, ini.GetValueString(0));
+            GameApi.GetSystemId(ref System, ini.GetString(0));
         }
 
-        for (int valueIndex = 1; !ini.IsValueEmpty((uint)valueIndex) && valueIndex < MissionBase.MaxLineValues; valueIndex++)
+        for (int valueIndex = 1; !ini.IsEmpty((uint)valueIndex) && valueIndex < MissionBase.MaxLineValues; valueIndex++)
         {
-            if (!string.Equals(ini.GetValueString((uint)valueIndex), PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(ini.GetString((uint)valueIndex), PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
             {
-                Npcs.Add(new NpcSystemEntry(ini.GetValueString((uint)valueIndex)));
+                Npcs.Add(new NpcSystemEntry(ini.GetString((uint)valueIndex)));
             }
         }
         Npcs.Add(new NpcSystemEntry(PlayerShip.ScriptNickname));
@@ -157,7 +158,7 @@ public class NpcSystemEnterCondition : TriggerCondition
         }
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -165,11 +166,11 @@ public class NpcSystemEnterCondition : TriggerCondition
             {
                 Tracked.Clear();
 
-                for (int valueIndex = 0; !ini.IsValueEmpty((uint)valueIndex) && valueIndex < MissionBase.MaxLineValues; valueIndex += 2)
+                for (int valueIndex = 0; !ini.IsEmpty((uint)valueIndex) && valueIndex < MissionBase.MaxLineValues; valueIndex += 2)
                 {
-                    NpcSystemEntry entry = new(ini.GetValueString((uint)valueIndex));
+                    NpcSystemEntry entry = new(ini.GetString((uint)valueIndex));
 
-                    entry.System = new SystemId((uint)ini.GetValueInt((uint)(valueIndex + 1)));
+                    entry.System = new SystemId((uint)ini.GetInt((uint)(valueIndex + 1)));
                     Tracked.Add(entry);
                 }
                 Expected = Tracked.ConvertAll(npc => npc.Clone());

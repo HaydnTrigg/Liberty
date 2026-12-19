@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -27,24 +28,24 @@ public class DistanceToPositionLabelCondition : TriggerCondition
 
     public float Duration;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         TriggerCondition.ReadSide(ini, ref Inside);
-        AnyShip = string.Equals(ini.GetValueString(1), "any", StringComparison.OrdinalIgnoreCase);
-        Label.Id = NicknameId.Create(ini.GetValueString(2));
-        Position.X = ini.GetValueFloat(3);
-        Position.Y = ini.GetValueFloat(4);
-        Position.Z = ini.GetValueFloat(5);
+        AnyShip = string.Equals(ini.GetString(1), "any", StringComparison.OrdinalIgnoreCase);
+        Label.Id = NicknameId.Create(ini.GetString(2));
+        Position.X = ini.GetFloat(3);
+        Position.Y = ini.GetFloat(4);
+        Position.Z = ini.GetFloat(5);
 
-        DistanceSquared = ini.GetValueFloat(6);
+        DistanceSquared = ini.GetFloat(6);
         if (!(DistanceSquared <= 0.0f))
         {
             DistanceSquared = DistanceSquared * DistanceSquared;
         }
 
-        if (!ini.IsValueEmpty(7) && ini.GetValueFloat(7) >= 0.0f)
+        if (!ini.IsEmpty(7) && ini.GetFloat(7) >= 0.0f)
         {
-            Duration = ini.GetValueFloat(7);
+            Duration = ini.GetFloat(7);
         }
     }
 
@@ -126,13 +127,13 @@ public class DistanceToPositionLabelCondition : TriggerCondition
         file.WriteLine(Invariant($"Cnd_DistVecLbl = {TimeLeft:F6}"));
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("Cnd_DistVecLbl"))
             {
-                TimeLeft = ini.GetValueFloat(0);
+                TimeLeft = ini.GetFloat(0);
             }
         }
     }

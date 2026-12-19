@@ -2,6 +2,7 @@ using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -15,13 +16,13 @@ public class SetOrientationAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        Orientation.W = ini.GetValueFloat(1);
-        Orientation.X = ini.GetValueFloat(2);
-        Orientation.Y = ini.GetValueFloat(3);
-        Orientation.Z = ini.GetValueFloat(4);
+        Object = ini.GetString(0);
+        Orientation.W = ini.GetFloat(1);
+        Orientation.X = ini.GetFloat(2);
+        Orientation.Y = ini.GetFloat(3);
+        Orientation.Z = ini.GetFloat(4);
     }
 
     public override void Execute()

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -30,7 +31,7 @@ public class MissionTrigger
 
     public IdString Id = new();
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -74,7 +75,7 @@ public class MissionTrigger
 
             if (ini.IsValue("InitState"))
             {
-                string value = ini.GetValueString(0);
+                string value = ini.GetString(0);
 
                 if (string.Equals("ACTIVE", value, StringComparison.OrdinalIgnoreCase))
                 {
@@ -91,7 +92,7 @@ public class MissionTrigger
             }
             else if (ini.IsValue("repeatable"))
             {
-                if (ini.GetValueBool(0))
+                if (ini.GetBool(0))
                 {
                     Repeatable = true;
                 }

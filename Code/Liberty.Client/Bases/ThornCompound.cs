@@ -1,7 +1,7 @@
 using System;
 using Liberty.Engine.Scene;
 using Liberty.Engine.Scene.Animation;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 
 namespace Liberty.Client.Bases;
 

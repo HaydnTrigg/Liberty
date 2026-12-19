@@ -108,7 +108,6 @@ public static class EffectSystem
             using ScopedState<bool> depthWrite = new(ref RenderHost.Pipeline.States.ZWriteEnable, false);
             QuadCache.Flush(RenderHost.Pipeline, QuadCache.CurrentGroupKey);
         }
-        RenderHost.Batcher.SortOrder = BinSortOrder.DepthAscending;
     }
 
     public static void UpdateKind(IRenderCamera camera, float seconds, EffectType kind)

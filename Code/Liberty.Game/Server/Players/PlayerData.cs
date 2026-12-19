@@ -101,8 +101,8 @@ public class PlayerData
         }
 
         bool found = false;
-        IniFileReader ini = new IniFileReader();
-        ini.OpenMemory(text, (uint)text.Length);
+        IniReader ini = new IniReader();
+        ini.Open(text);
         while (ini.ReadHeader())
         {
             LoadingProgress.Refresh();
@@ -144,27 +144,27 @@ public class PlayerData
 
                 if (ini.IsValue("name"))
                 {
-                    data.Name = PlayerFiles.HexToText(ini.GetValueString());
+                    data.Name = PlayerFiles.HexToText(ini.Value);
                 }
                 else if (ini.IsValue("description"))
                 {
-                    data.Description = PlayerFiles.HexToText(ini.GetValueString());
+                    data.Description = PlayerFiles.HexToText(ini.Value);
                 }
                 else if (ini.IsValue("descrip_strid"))
                 {
-                    data.DescriptionStringId = (StringId)ini.GetValueInt(0);
+                    data.DescriptionStringId = (StringId)ini.GetInt(0);
                 }
                 else if (ini.IsValue("tstamp"))
                 {
-                    data.TimeStamp = ini.IsValueEmpty(0) || ini.IsValueEmpty(1) ? 0 :
-                        (ulong)(uint)ini.GetValueInt(0) << 32 | (uint)ini.GetValueInt(1);
+                    data.TimeStamp = ini.IsEmpty(0) || ini.IsEmpty(1) ? 0 :
+                        (ulong)(uint)ini.GetInt(0) << 32 | (uint)ini.GetInt(1);
                 }
                 else if (ini.IsValue("ship_archetype"))
                 {
-                    data.ShipArchetype = new ArchetypeId(Numbers.ParseClampedUnsigned(ini.GetValueString()));
+                    data.ShipArchetype = new ArchetypeId(Numbers.ParseClampedUnsigned(ini.Value));
                     if (data.ShipArchetype == ArchetypeId.None)
                     {
-                        data.ShipArchetype = Archetype.GetShipId(new IdString(ini.GetValueString()));
+                        data.ShipArchetype = Archetype.GetShipId(new IdString(ini.Value));
                     }
                     Archetype.Ship? ship = Archetype.GetShip(data.ShipArchetype);
                     if (ship != null)
@@ -175,81 +175,81 @@ public class PlayerData
                 }
                 else if (ini.IsValue("system"))
                 {
-                    data.System = Universe.GetSystemId(ini.GetValueString());
+                    data.System = Universe.GetSystemId(ini.Value);
                     if (data.System == SystemId.None)
                     {
-                        Log.Error($"game ({ini.FileName}) has invalid system name ({ini.GetValueString()}) in player file ({path})");
+                        Log.Error($"game ({ini.FileName}) has invalid system name ({ini.Value}) in player file ({path})");
                     }
                 }
                 else if (ini.IsValue("base"))
                 {
-                    data.Base = Universe.GetBaseId(ini.GetValueString());
+                    data.Base = Universe.GetBaseId(ini.Value);
                     if (data.Base == BaseId.None)
                     {
-                        Log.Error($"game ({ini.FileName}) has invalid base name ({ini.GetValueString()}) in player file ({path})");
+                        Log.Error($"game ({ini.FileName}) has invalid base name ({ini.Value}) in player file ({path})");
                     }
                 }
                 else if (ini.IsValue("last_base"))
                 {
-                    data.LastBase = Universe.GetBaseId(ini.GetValueString());
+                    data.LastBase = Universe.GetBaseId(ini.Value);
                     if (data.LastBase == BaseId.None)
                     {
-                        Log.Error($"game ({ini.FileName}) has invalid last_base name ({ini.GetValueString()}) in player file ({path})");
+                        Log.Error($"game ({ini.FileName}) has invalid last_base name ({ini.Value}) in player file ({path})");
                     }
                 }
                 else if (ini.IsValue("location"))
                 {
-                    data.Room = new RoomId((uint)ini.GetValueInt(0));
+                    data.Room = new RoomId((uint)ini.GetInt(0));
                 }
                 else if (ini.IsValue("rank"))
                 {
-                    data.Rank = ini.GetValueInt(0);
+                    data.Rank = ini.GetInt(0);
                 }
                 else if (ini.IsValue("group") || ini.IsValue("initial_rep"))
                 {
-                    CharacterRelationCopier copier = new CharacterRelationCopier(data, Reputation.GetId(ini.GetValueString()));
+                    CharacterRelationCopier copier = new CharacterRelationCopier(data, Reputation.GetId(ini.Value));
                     data.Relations.Clear();
                     Reputation.Enumerate(copier);
                 }
                 else if (ini.IsValue("rep_group"))
                 {
-                    data.Affiliation = Reputation.GetId(ini.IsValueEmpty(0) ? "" : ini.GetValueString(0));
+                    data.Affiliation = Reputation.GetId(ini.IsEmpty(0) ? "" : ini.GetString(0));
                 }
                 else if (ini.IsValue("house"))
                 {
                     Reputation.Relation relation = new Reputation.Relation();
-                    relation.Feelings = ini.GetValueFloat(0);
-                    relation.Group = Reputation.GetId(ini.GetValueString(1));
+                    relation.Feelings = ini.GetFloat(0);
+                    relation.Group = Reputation.GetId(ini.GetString(1));
                     data.Relations.Add(relation);
                 }
                 else if (ini.IsValue("voice"))
                 {
-                    data.Voice = ini.GetValueString();
+                    data.Voice = ini.Value;
                 }
                 else if (commCostume.Read(ini, "com_") || baseCostume.Read(ini, null))
                 {
                 }
                 else if (ini.IsValue("money"))
                 {
-                    data.Money = FloatToInt(ini.GetValueFloat(0));
+                    data.Money = FloatToInt(ini.GetFloat(0));
                 }
                 else if (ini.IsValue("pos"))
                 {
-                    data.Position.X = ini.GetValueFloat(0);
-                    data.Position.Y = ini.GetValueFloat(1);
-                    data.Position.Z = ini.GetValueFloat(2);
+                    data.Position.X = ini.GetFloat(0);
+                    data.Position.Y = ini.GetFloat(1);
+                    data.Position.Z = ini.GetFloat(2);
                 }
                 else if (ini.IsValue("rotate"))
                 {
                     Vector angles = default;
-                    angles.X = ini.GetValueFloat(0);
-                    angles.Y = ini.GetValueFloat(1);
-                    angles.Z = ini.GetValueFloat(2);
+                    angles.X = ini.GetFloat(0);
+                    angles.Y = ini.GetFloat(1);
+                    angles.Z = ini.GetFloat(2);
                     data.Orientation = OrientationMatrices.FromEulerAngles(angles);
                 }
                 else if (ini.IsValue("starting_ring"))
                 {
-                    data.StartingRing = new IdString(ini.GetValueString());
+                    data.StartingRing = new IdString(ini.Value);
                 }
                 else if (ini.IsValue("equip") || ini.IsValue("base_equip") || ini.IsValue("cargo") ||
                     ini.IsValue("base_cargo"))
@@ -278,25 +278,25 @@ public class PlayerData
                 }
                 else if (ini.IsValue("wg"))
                 {
-                    data.WeaponGroups += ini.GetLine();
+                    data.WeaponGroups += ini.Line;
                     data.WeaponGroups += "\n";
                 }
                 else if (ini.IsValue("hull_status"))
                 {
-                    data.HullStatus = ini.GetValueFloat(0);
+                    data.HullStatus = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("base_hull_status"))
                 {
-                    data.BaseHullStatus = ini.GetValueFloat(0);
+                    data.BaseHullStatus = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("visit"))
                 {
-                    uint id = (uint)ini.GetValueInt(0);
-                    data.Visits[id] = (VisitState)ini.GetValueInt(1);
+                    uint id = (uint)ini.GetInt(0);
+                    data.Visits[id] = (VisitState)ini.GetInt(1);
                 }
                 else if (ini.IsValue("interface"))
                 {
-                    data.InterfaceState = (InterfaceState)ini.GetValueInt(0);
+                    data.InterfaceState = (InterfaceState)ini.GetInt(0);
                 }
                 else if (ini.IsValue("log"))
                 {
@@ -313,19 +313,19 @@ public class PlayerData
         return found;
     }
 
-    public FormattedText ReadFormattedText(IniFileReader ini, ref int index, int depth = 0)
+    public FormattedText ReadFormattedText(IniReader ini, ref int index, int depth = 0)
     {
         int valueCount = (int)ini.ParameterCount;
-        StringId stringId = (StringId)ini.GetValueInt((uint)index++);
-        int count = ini.GetValueInt((uint)index++);
+        StringId stringId = (StringId)ini.GetInt((uint)index++);
+        int count = ini.GetInt((uint)index++);
 
         FormattedText text = new FormattedText();
         text.BeginMadLib(stringId);
         for (int remaining = count; remaining > 0 && index + 3 <= valueCount; remaining--)
         {
-            uint number = (uint)ini.GetValueInt((uint)index++);
-            FormattedArgumentType type = (FormattedArgumentType)ini.GetValueInt((uint)index++);
-            byte flags = (byte)ini.GetValueInt((uint)index++);
+            uint number = (uint)ini.GetInt((uint)index++);
+            FormattedArgumentType type = (FormattedArgumentType)ini.GetInt((uint)index++);
+            byte flags = (byte)ini.GetInt((uint)index++);
 
             FormattedText.Argument argument;
             if (type == FormattedArgumentType.Text)
@@ -379,9 +379,9 @@ public class PlayerData
         }
     }
 
-    internal static void ReadCollisionGroup(IniFileReader ini, ArchetypeId shipArchetype, List<CollisionGroupState> groups)
+    internal static void ReadCollisionGroup(IniReader ini, ArchetypeId shipArchetype, List<CollisionGroupState> groups)
     {
-        CacheString name = new CacheString(ini.GetValueString(0));
+        CacheString name = new CacheString(ini.GetString(0));
         if (shipArchetype == ArchetypeId.None)
         {
             Log.Warning($"collision_group {((string)name)} specified BEFORE ship. Skipping.");
@@ -400,7 +400,7 @@ public class PlayerData
         {
             if (groupDescription.Id == group.Id)
             {
-                groupDescription.Health = ini.GetValueFloat(1);
+                groupDescription.Health = ini.GetFloat(1);
                 break;
             }
         }
@@ -1605,8 +1605,8 @@ public class PlayerData
         }
 
         byte[] text = PlayerFiles.ReadSaveGame(PlayerFiles.MakePath(PlayerFiles.GetAccountPath(AccountName), data.FileName, null)) ?? [];
-        IniFileReader ini = new IniFileReader();
-        ini.OpenMemory(text, (uint)text.Length);
+        IniReader ini = new IniReader();
+        ini.Open(text);
         if (GameMode.IsSinglePlayer())
         {
             GameServer.LoadGameTime(ini);
@@ -1697,10 +1697,10 @@ public class PlayerData
                 GameMode.IsSinglePlayer() ? "NewCharacter.fl" : "MPNewCharacter.fl");
 
             byte[]? templateText = PlayerFiles.ReadSaveGame(templatePath);
-            IniFileReader ini = new IniFileReader();
+            IniReader ini = new IniReader();
             if (templateText != null)
             {
-                ini.OpenMemory(templateText, (uint)templateText.Length);
+                ini.Open(templateText);
                 if (faction != null && package != null && @base != null && pilot != null)
                 {
                     while (ini.ReadHeader())
@@ -1708,7 +1708,7 @@ public class PlayerData
                         writer.WriteHeader(ini.Header);
                         while (ini.ReadValue())
                         {
-                            string? key = ini.GetValueName();
+                            string? key = ini.Name;
                             if (string.Equals(key, "%%Package%%", StringComparison.OrdinalIgnoreCase))
                             {
                                 writer.WriteString("ship_archetype", package.Ship);
@@ -1745,7 +1745,7 @@ public class PlayerData
                                     values += ", ";
                                 }
 
-                                string? value = ini.GetValueString(parameterIndex);
+                                string? value = ini.GetString(parameterIndex);
                                 string replaced = "";
                                 if (value != null && value.StartsWith('%'))
                                 {

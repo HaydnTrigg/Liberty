@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -40,14 +41,14 @@ public class KeyCommand
         return key.Modifiers == @event.Modifiers;
     }
 
-    public bool Read(IniFileReader reader)
+    public bool Read(IniReader reader)
     {
         Id = UserCommand.None;
         while (reader.ReadValue())
         {
             if (reader.IsValue("nickname"))
             {
-                Id = KeyMap.FindEvent(reader.GetValueString());
+                Id = KeyMap.FindEvent(reader.Value);
                 if (Id == UserCommand.None)
                 {
                     return false;
@@ -55,18 +56,18 @@ public class KeyCommand
             }
             else if (reader.IsValue("ids_name"))
             {
-                IdsName = (StringId)FloatToInt(reader.GetValueFloat(0));
+                IdsName = (StringId)FloatToInt(reader.GetFloat(0));
             }
             else if (reader.IsValue("ids_info"))
             {
-                IdsInfo = (StringId)FloatToInt(reader.GetValueFloat(0));
+                IdsInfo = (StringId)FloatToInt(reader.GetFloat(0));
             }
             else if (reader.IsValue("state"))
             {
                 OnKeyDown = OnKeyUp = OnRepeat = IgnoresModifiers = false;
-                for (int valueIndex = 0; !reader.IsValueEmpty((uint)valueIndex); valueIndex++)
+                for (int valueIndex = 0; !reader.IsEmpty((uint)valueIndex); valueIndex++)
                 {
-                    string? value = reader.GetValueString((uint)valueIndex);
+                    string? value = reader.GetString((uint)valueIndex);
                     if (string.Equals(value, "keydown", StringComparison.OrdinalIgnoreCase))
                     {
                         OnKeyDown = true;

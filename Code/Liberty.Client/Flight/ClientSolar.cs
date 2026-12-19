@@ -6,6 +6,7 @@ using Liberty.Files;
 using Liberty.Game.Common.Notifications;
 using Liberty.Rendering.Materials;
 using Liberty.Rendering.Meshes;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -234,7 +235,7 @@ public class ClientSolar : ClientEquippedObject
 
     public override void Explode(Vector? position) => base.Explode(position);
 
-    public void Load(IniFileReader ini)
+    public void Load(IniReader ini)
     {
         base.OnCreated();
 
@@ -242,8 +243,8 @@ public class ClientSolar : ClientEquippedObject
         {
             if (ini.IsValue("ring"))
             {
-                string ringZone = ini.GetValueString(0) ?? "";
-                string file = ini.GetValueString(1) ?? "";
+                string ringZone = ini.GetString(0) ?? "";
+                string file = ini.GetString(1) ?? "";
                 PlanetaryRings.Create().Load(file, ringZone);
             }
             else if (ini.IsValue("burn_color"))
@@ -251,17 +252,17 @@ public class ClientSolar : ClientEquippedObject
             }
             else if (ini.IsValue("voice"))
             {
-                CommonSolar().VoiceId = NicknameId.Create(ini.GetValueString());
+                CommonSolar().VoiceId = NicknameId.Create(ini.Value);
             }
             else if (ini.IsValue("jump_effect"))
             {
-                JumpEffect.Id = NicknameId.Create(ini.GetValueString());
+                JumpEffect.Id = NicknameId.Create(ini.Value);
             }
             else if (ini.IsValue("star"))
             {
                 Star = StarEffects.Create(this);
                 string file = DataFolder.Path("solar\\stararch.ini");
-                Star.Load(file, ini.GetValueString());
+                Star.Load(file, ini.Value);
             }
         }
 
@@ -301,10 +302,10 @@ public class ClientSolar : ClientEquippedObject
         }
     }
 
-    public static void Create(IniFileReader ini)
+    public static void Create(IniReader ini)
     {
-        IniFileReader.State state = new();
-        ini.GetState(state);
+        IniPosition state = IniPosition.Start;
+        state = ini.Position;
 
         Archetype.Solar? archetype = null;
         Solar.CreateParameters parameters = new();
@@ -323,7 +324,7 @@ public class ClientSolar : ClientEquippedObject
         ArchetypeClient.LoadEquipment(parameters.Equipment);
         MaterialHookups.HookUpInstance(solar.GetInstance());
 
-        ini.SetState(state);
+        ini.Position = state;
         solar.Load(ini);
         ObjectDatabase.Add(solar);
         archetype.Release();

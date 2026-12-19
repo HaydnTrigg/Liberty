@@ -6,6 +6,7 @@ using Liberty.Engine.Cameras;
 using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Rendering.Materials;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -80,7 +81,7 @@ public static class PlanetaryRings
             SegmentCount = 32;
             TransitionDistance = 150.0f;
 
-            IniFileReader ini = new();
+            IniReader ini = new();
             string path = DataFolder.Path(file);
             if (ini.Open(path))
             {
@@ -92,7 +93,7 @@ public static class PlanetaryRings
                         {
                             if (ini.IsValue("file"))
                             {
-                                Shapes.Load(DataFolder.FullPath(ini.GetValueString()));
+                                Shapes.Load(DataFolder.FullPath(ini.Value));
                             }
                         }
                     }
@@ -106,36 +107,36 @@ public static class PlanetaryRings
                             }
                             else if (ini.IsValue("shape"))
                             {
-                                Shape = Shapes.FindShape(ini.GetValueString());
+                                Shape = Shapes.FindShape(ini.Value);
                                 if (Shape == null)
                                 {
-                                    Log.Error($"shape \"{ini.GetValueString()}\" not found for planet rings");
+                                    Log.Error($"shape \"{ini.Value}\" not found for planet rings");
                                 }
                             }
                             else if (ini.IsValue("detail_shape"))
                             {
-                                DetailShape = Shapes.FindShape(ini.GetValueString());
+                                DetailShape = Shapes.FindShape(ini.Value);
                                 if (DetailShape == null)
                                 {
-                                    Log.Error($"shape \"{ini.GetValueString()}\" not found for planet rings");
+                                    Log.Error($"shape \"{ini.Value}\" not found for planet rings");
                                 }
                             }
                             else if (ini.IsValue("detail_tile"))
                             {
-                                DetailTileV = ini.GetValueFloat(0);
-                                DetailTileU = FloatToInt(ini.GetValueFloat(1));
+                                DetailTileV = ini.GetFloat(0);
+                                DetailTileU = FloatToInt(ini.GetFloat(1));
                             }
                             else if (ini.IsValue("opacity"))
                             {
-                                Opacity = ini.GetValueFloat(0);
+                                Opacity = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("num_segments"))
                             {
-                                SegmentCount = FloatToInt(ini.GetValueFloat(0));
+                                SegmentCount = FloatToInt(ini.GetFloat(0));
                             }
                             else if (ini.IsValue("transition_dist"))
                             {
-                                TransitionDistance = ini.GetValueFloat(0);
+                                TransitionDistance = ini.GetFloat(0);
                             }
                         }
                     }

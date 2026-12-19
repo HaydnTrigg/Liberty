@@ -121,7 +121,7 @@ public class CostumeDescriptions
         return gender;
     }
 
-    private void LoadBodypart(CostumePart type, Gender gender, DetailSwitchTable? table, IniFileReader ini)
+    private void LoadBodypart(CostumePart type, Gender gender, DetailSwitchTable? table, IniReader ini)
     {
         string nickname = "";
         string mesh = "";
@@ -129,11 +129,11 @@ public class CostumeDescriptions
         {
             if (ini.IsValue("nickname"))
             {
-                nickname = ini.GetValueString();
+                nickname = ini.Value;
             }
             else if (ini.IsValue("mesh"))
             {
-                mesh = ini.GetValueString();
+                mesh = ini.Value;
             }
             else if (ini.IsValue("multilevel"))
             {
@@ -151,7 +151,7 @@ public class CostumeDescriptions
         Bodyparts[(int)type].TryAdd(part.Id, part);
     }
 
-    private void LoadAccessory(IniFileReader ini)
+    private void LoadAccessory(IniReader ini)
     {
         string nickname = "";
         string mesh = "";
@@ -162,23 +162,23 @@ public class CostumeDescriptions
         {
             if (ini.IsValue("nickname"))
             {
-                nickname = ini.GetValueString();
+                nickname = ini.Value;
             }
             else if (ini.IsValue("mesh"))
             {
-                mesh = ini.GetValueString();
+                mesh = ini.Value;
             }
             else if (ini.IsValue("hardpoint"))
             {
-                hardpoint = ini.GetValueString();
+                hardpoint = ini.Value;
             }
             else if (ini.IsValue("body_hardpoint"))
             {
-                bodyHardpoint = ini.GetValueString();
+                bodyHardpoint = ini.Value;
             }
             else if (ini.IsValue("material_library"))
             {
-                materials.Add(ini.GetValueString());
+                materials.Add(ini.Value);
             }
         }
 
@@ -189,7 +189,7 @@ public class CostumeDescriptions
 
     public void LoadBodyparts(string file)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(file))
         {
             Log.Error($"Cannot open bodyparts ini file: {file}");
@@ -211,7 +211,7 @@ public class CostumeDescriptions
                     }
                     else if (ini.IsValue("sex"))
                     {
-                        string? sex = ini.GetValueString();
+                        string? sex = ini.Value;
                         if (string.Equals(sex, "none", StringComparison.OrdinalIgnoreCase))
                         {
                             gender = Gender.None;
@@ -233,11 +233,11 @@ public class CostumeDescriptions
                 {
                     if (ini.IsValue("anim"))
                     {
-                        AddName(Animations, ini.GetValueString());
+                        AddName(Animations, ini.Value);
                     }
                     else if (ini.IsValue("preload"))
                     {
-                        AddName(Preloads, ini.GetValueString());
+                        AddName(Preloads, ini.Value);
                     }
                 }
             }
@@ -272,7 +272,7 @@ public class CostumeDescriptions
 
     public void LoadCostumes(string file)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(file))
         {
             Log.Error($"Cannot open costume ini file: {file}");
@@ -293,13 +293,13 @@ public class CostumeDescriptions
             {
                 if (ini.IsValue("nickname"))
                 {
-                    string? name = ini.GetValueString();
+                    string? name = ini.Value;
                     nickname = name;
                     description.Id = NameToId(name);
                 }
                 else if (ini.IsValue("accessory"))
                 {
-                    string? name = ini.GetValueString();
+                    string? name = ini.Value;
                     AccessoryDescription? found = FindAccessory(name);
                     if (found == null)
                     {
@@ -316,14 +316,14 @@ public class CostumeDescriptions
                 }
                 else
                 {
-                    string? typeName = ini.GetValueName();
+                    string? typeName = ini.Name;
                     if (!TryGetPart(typeName, out CostumePart type))
                     {
                         Log.Warning($"Invalid part type {typeName} for costume {nickname}");
                         continue;
                     }
 
-                    string? name = ini.GetValueString();
+                    string? name = ini.Value;
                     Bodypart? found = FindBodypart(type, name);
                     if (found != null)
                     {

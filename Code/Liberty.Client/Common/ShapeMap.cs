@@ -7,6 +7,7 @@ using Liberty.Files;
 using Liberty.Files.Text;
 using Liberty.Files.Utf;
 using Liberty.Graphics.Textures;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -79,7 +80,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
         return lease.Texture;
     }
 
-    internal static bool OpenFile(IniFileReader ini, string file) => ini.Open(DataFolder.Path(file));
+    internal static bool OpenFile(IniReader ini, string file) => ini.Open(DataFolder.Path(file));
 
     public void Unload()
     {
@@ -92,7 +93,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
 
     public void Load(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         List<TextureSet> libraries = [];
 
         uint oldLodMin = RenderHost.Textures.LodLoadMin;
@@ -118,7 +119,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                             textureHasShapes = true;
                             dimShape = null;
 
-                            string name = ini.GetValueString(0);
+                            string name = ini.GetString(0);
                             if (name.Length != 0 && !string.Equals(lastTextureFile, name, StringComparison.OrdinalIgnoreCase))
                             {
                                 lastTextureFile = name;
@@ -143,7 +144,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
 
                             dimShape = null;
                             textureHasShapes = false;
-                            string name = ini.GetValueString(0);
+                            string name = ini.GetString(0);
                             texture = FindTexture(name);
                         }
                         else if (ini.IsValue("shape_name"))
@@ -155,7 +156,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                                 continue;
                             }
 
-                            string name = ini.GetValueString(0);
+                            string name = ini.GetString(0);
                             Shape found = this[name];
                             if (found.Texture == TextureObject.None)
                             {
@@ -177,7 +178,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                                 Log.Error("\nshape definition never followed texture");
                             }
 
-                            string name = ini.GetValueString(0);
+                            string name = ini.GetString(0);
                             TextureObject loaded = FindTexture(name);
                             if (loaded != TextureObject.None)
                             {
@@ -204,22 +205,22 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                             }
                             else
                             {
-                                float Value(uint valueIndex) => (float)(!ini.IsValueEmpty(valueIndex) ? ini.GetValueNumber(valueIndex) : -1.0);
+                                float Value(uint valueIndex) => (float)(!ini.IsEmpty(valueIndex) ? ini.GetNumber(valueIndex) : -1.0);
                                 float lowerRightY = Value(7);
                                 float lowerRightX = Value(6);
                                 float upperLeftY = Value(5);
                                 float upperLeftX = Value(4);
-                                float height = (float)ini.GetValueNumber(3);
-                                float width = (float)ini.GetValueNumber(2);
-                                float y = (float)ini.GetValueNumber(1);
-                                float x = (float)ini.GetValueNumber(0);
+                                float height = (float)ini.GetNumber(3);
+                                float width = (float)ini.GetNumber(2);
+                                float y = (float)ini.GetNumber(1);
+                                float x = (float)ini.GetNumber(0);
                                 dimShape.SetRect(x, y, width, height, upperLeftX, upperLeftY, lowerRightX, lowerRightY);
                                 dimShape = null;
                             }
                         }
                         else
                         {
-                            string text = $"unknown [Shape] parameter {ini.GetValueName()}";
+                            string text = $"unknown [Shape] parameter {ini.Name}";
                             Log.Warning($"{text}");
                         }
                     }
@@ -241,44 +242,44 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                     {
                         if (ini.IsValue("name") || ini.IsValue("shape_name"))
                         {
-                            name = ini.GetValueString(0);
+                            name = ini.GetString(0);
                         }
                         else if (ini.IsValue("x"))
                         {
-                            x = (float)ini.GetValueNumber(0);
+                            x = (float)ini.GetNumber(0);
                         }
                         else if (ini.IsValue("y"))
                         {
-                            y = (float)ini.GetValueNumber(0);
+                            y = (float)ini.GetNumber(0);
                         }
                         else if (ini.IsValue("w"))
                         {
-                            width = (float)ini.GetValueNumber(0);
+                            width = (float)ini.GetNumber(0);
                         }
                         else if (ini.IsValue("h"))
                         {
-                            height = (float)ini.GetValueNumber(0);
+                            height = (float)ini.GetNumber(0);
                         }
                         else if (ini.IsValue("upper_left"))
                         {
-                            upperLeftX = (float)ini.GetValueNumber(0);
-                            upperLeftY = (float)ini.GetValueNumber(1);
+                            upperLeftX = (float)ini.GetNumber(0);
+                            upperLeftY = (float)ini.GetNumber(1);
                         }
                         else if (ini.IsValue("lower_right"))
                         {
-                            lowerRightX = (float)(ini.GetValueNumber(0) + 1.0);
-                            lowerRightY = (float)(ini.GetValueNumber(1) + 1.0);
+                            lowerRightX = (float)(ini.GetNumber(0) + 1.0);
+                            lowerRightY = (float)(ini.GetNumber(1) + 1.0);
                         }
                         else if (ini.IsValue("dim"))
                         {
-                            x = (float)ini.GetValueNumber(0);
-                            y = (float)ini.GetValueNumber(1);
-                            width = (float)ini.GetValueNumber(2);
-                            height = (float)ini.GetValueNumber(3);
-                            upperLeftX = (float)ini.GetValueNumber(4);
-                            upperLeftY = (float)ini.GetValueNumber(5);
-                            lowerRightX = (float)ini.GetValueNumber(6);
-                            lowerRightY = (float)ini.GetValueNumber(7);
+                            x = (float)ini.GetNumber(0);
+                            y = (float)ini.GetNumber(1);
+                            width = (float)ini.GetNumber(2);
+                            height = (float)ini.GetNumber(3);
+                            upperLeftX = (float)ini.GetNumber(4);
+                            upperLeftY = (float)ini.GetNumber(5);
+                            lowerRightX = (float)ini.GetNumber(6);
+                            lowerRightY = (float)ini.GetNumber(7);
                         }
                         else
                         {

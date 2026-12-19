@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using Liberty.Files;
 using Liberty.Files.Utf;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -86,7 +87,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
 
     public static void LoadFile(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             return;
@@ -103,21 +104,21 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        string value = ini.GetValueString();
+                        string value = ini.Value;
                         profile.Nickname.Id = NicknameId.Create(value);
                         profile.Name = new CacheString(value);
                     }
                     else if (ini.IsValue("extend"))
                     {
-                        extend = ini.GetValueString();
+                        extend = ini.Value;
                     }
                     else if (ini.IsValue("script"))
                     {
-                        profile.Scripts.Add(ini.GetValueString());
+                        profile.Scripts.Add(ini.Value);
                     }
                     else
                     {
-                        string valueName = ini.GetValueName();
+                        string valueName = ini.Name;
                         string profileName = profile.GetName();
                         Log.Warning($"Voice ({profileName}) has invalid parameter {valueName}");
                     }
@@ -138,26 +139,26 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
                 {
                     if (ini.IsValue("file"))
                     {
-                        line.Voice.SetFile(line.Nickname.Id, ini.GetValueString());
+                        line.Voice.SetFile(line.Nickname.Id, ini.Value);
                     }
                     else if (ini.IsValue("priority"))
                     {
-                        line.Priority = (sbyte)ini.GetValueInt(0);
+                        line.Priority = (sbyte)ini.GetInt(0);
                     }
                     else if (ini.IsValue("attenuation"))
                     {
-                        line.Attenuation = (sbyte)ini.GetValueInt(0);
+                        line.Attenuation = (sbyte)ini.GetInt(0);
                     }
                     else if (ini.IsValue("duration"))
                     {
                     }
                     else if (ini.IsValue("msg"))
                     {
-                        line.Nickname.Id = NicknameId.Create(ini.GetValueString(0));
+                        line.Nickname.Id = NicknameId.Create(ini.GetString(0));
                     }
                     else
                     {
-                        string valueName = ini.GetValueName();
+                        string valueName = ini.Name;
                         string voiceName = voice.GetName();
                         Log.Warning($"Voice ({voiceName}) has invalid [Sound] parameter {valueName}");
                     }

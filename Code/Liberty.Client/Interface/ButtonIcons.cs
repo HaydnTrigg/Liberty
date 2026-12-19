@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -115,7 +116,7 @@ public static class ButtonIcons
 
         string path = DataFolder.Path("interface\\ButtonMontage.ini");
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return;
@@ -137,7 +138,7 @@ public static class ButtonIcons
             {
                 if (ini.IsValue("size"))
                 {
-                    size = ini.GetValueInt(0);
+                    size = ini.GetInt(0);
                     int count = size > 0 ? 256 / size : 4;
                     step = 1.0f / count;
                     textureU = 0.0f;
@@ -145,7 +146,7 @@ public static class ButtonIcons
                 }
                 else if (ini.IsValue("texture"))
                 {
-                    texture = ini.GetValueInt(0);
+                    texture = ini.GetInt(0);
                 }
                 else if (ini.IsValue("num_pages"))
                 {
@@ -172,11 +173,11 @@ public static class ButtonIcons
                     }
 
                     float scale = 0.0f;
-                    if (!ini.IsValueEmpty(1))
+                    if (!ini.IsEmpty(1))
                     {
-                        scale = (float)ini.GetValueNumber(1);
+                        scale = (float)ini.GetNumber(1);
                     }
-                    s_icons.Add(new ButtonIcon(ini.GetValueName(), textureU, textureV, step, shape, scale));
+                    s_icons.Add(new ButtonIcon(ini.Name, textureU, textureV, step, shape, scale));
 
                     textureU += step;
                     if (textureU > 0.99f)

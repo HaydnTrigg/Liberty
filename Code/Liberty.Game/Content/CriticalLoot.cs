@@ -2,12 +2,13 @@ using Liberty.Game.Content.Encounters;
 using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.RandomMissions;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
 public static class CriticalLoot
 {
-    public static void Read(IniFileReader ini)
+    public static void Read(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -27,17 +28,17 @@ public static class CriticalLoot
                 }
                 else if (ini.IsValue("archetype"))
                 {
-                    GameApi.GetEquipmentId(ref loot.Archetype, ini.GetValueString(0));
+                    GameApi.GetEquipmentId(ref loot.Archetype, ini.GetString(0));
                 }
                 else if (ini.IsValue("name"))
                 {
-                    loot.DescriptionIndex = ini.GetValueInt(0);
+                    loot.DescriptionIndex = ini.GetInt(0);
                 }
                 else if (ini.IsValue("type"))
                 {
-                    for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                    for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                     {
-                        string type = ini.GetValueString(valueIndex);
+                        string type = ini.GetString(valueIndex);
                         if (string.Equals(type, "destroy", StringComparison.OrdinalIgnoreCase))
                         {
                             loot.Goals.AddUnique(LootGoal.Destroy);

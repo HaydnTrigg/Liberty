@@ -173,7 +173,7 @@ public class StarSystemPhysics : IPhysicsWorldUser
 
     public void GenerateCollisions(Beam beam, in Vector direction, float length)
     {
-        string group = beam.CollisionGroup;
+        CollisionGroup group = beam.CollisionGroup;
         Vector start = beam.GetLastPosition();
         if (PhysicsSystem.BulletLengthFudge * 0.5f < length)
         {

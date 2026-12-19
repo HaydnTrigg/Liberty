@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -20,10 +21,10 @@ public class NpcAvoidanceDirective : NpcDirective
         return true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         Parameters.Flag = AiFlag.PathFinder;
-        Parameters.Value = string.Equals(ini.GetValueString(0), "true", StringComparison.OrdinalIgnoreCase);
+        Parameters.Value = string.Equals(ini.GetString(0), "true", StringComparison.OrdinalIgnoreCase);
     }
 
     public void Set(bool enabled)

@@ -3,6 +3,7 @@ using System.IO;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Players;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -217,10 +218,10 @@ public class Story : ContentObject, IMissionOwner
         }
     }
 
-    public void Load(IniFileReader ini)
+    public void Load(IniReader ini)
     {
-        IniFileReader.State position = new();
-        ini.GetState(position);
+        IniPosition position = IniPosition.Start;
+        position = ini.Position;
         ini.Reset();
 
         SetState(StoryState.Base0Rank, false);
@@ -236,13 +237,13 @@ public class Story : ContentObject, IMissionOwner
             {
                 if (ini.IsValue(KeyMission))
                 {
-                    Mission = ini.GetValueString(0);
+                    Mission = ini.GetString(0);
                     if (!string.Equals(Mission, NoMission, StringComparison.OrdinalIgnoreCase))
                     {
                         GenericMissionCreateParameters parameters = new();
                         if (string.Equals(Mission, GenericMission.Name, StringComparison.OrdinalIgnoreCase))
                         {
-                            parameters.File = ini.GetValueString(1);
+                            parameters.File = ini.GetString(1);
                         }
                         parameters.Owner = this;
                         parameters.Client = Client;
@@ -251,7 +252,7 @@ public class Story : ContentObject, IMissionOwner
                 }
                 else if (ini.IsValue(KeyMissionNumber))
                 {
-                    SetState((StoryState)ini.GetValueInt(0), false);
+                    SetState((StoryState)ini.GetInt(0), false);
 
                     if (!NicknameId.IsNull(ContentModule.Current._mission))
                     {
@@ -262,17 +263,17 @@ public class Story : ContentObject, IMissionOwner
                 }
                 else if (ini.IsValue(KeyDeltaWorth))
                 {
-                    NextWorth = ini.GetValueFloat(0);
+                    NextWorth = ini.GetFloat(0);
                     Player.SetMoneyNeededToNextRank(Client, FloatToInt(NextWorth));
                 }
                 else if (ini.IsValue(KeyShipBought))
                 {
-                    ShipBought = ini.GetValueBool(0);
+                    ShipBought = ini.GetBool(0);
                 }
             }
         }
 
-        ini.SetState(position);
+        ini.Position = position;
     }
 
     public void StartMission(StoryState state, string name)

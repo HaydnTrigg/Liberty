@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class SpawnShipAction : TriggerAction
@@ -19,13 +21,13 @@ public class SpawnShipAction : TriggerAction
         HasOrientation = false;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Name = ini.GetValueString(0);
+        Name = ini.GetString(0);
 
-        if (!ini.IsValueEmpty(1))
+        if (!ini.IsEmpty(1))
         {
-            Objectives.Id = NicknameId.Create(ini.GetValueString(1));
+            Objectives.Id = NicknameId.Create(ini.GetString(1));
             HasPosition = TriggerAction.ReadPlacement(ini, 2, ref Transform, ref HasOrientation);
         }
     }

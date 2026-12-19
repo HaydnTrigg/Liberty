@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -13,10 +14,10 @@ public class CloakAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Label = ini.GetValueString(0);
-        Cloak = ini.GetValueBool(1);
+        Label = ini.GetString(0);
+        Cloak = ini.GetBool(1);
     }
 
     public override void Execute()

@@ -1,4 +1,5 @@
 using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -23,7 +24,7 @@ public class ClientImpulseAction : ClientFuseAction
     protected float Radius;
     protected Vector PositionOffset;
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -33,15 +34,15 @@ public class ClientImpulseAction : ClientFuseAction
             }
             if (ini.IsValue("hardpoint"))
             {
-                Hardpoint = new CacheString(ini.GetValueString());
+                Hardpoint = new CacheString(ini.Value);
             }
             else if (ini.IsValue("force"))
             {
-                Force = ini.GetValueFloat(0);
+                Force = ini.GetFloat(0);
             }
             else if (ini.IsValue("radius"))
             {
-                Radius = ini.GetValueFloat(0);
+                Radius = ini.GetFloat(0);
             }
             else if (ini.IsValue("pos_offset"))
             {

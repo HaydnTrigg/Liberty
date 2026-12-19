@@ -1,3 +1,5 @@
+using Liberty.Physics.World;
+
 namespace Liberty.Game.Server.Space;
 
 public class ExplosionDamageEvent
@@ -14,5 +16,5 @@ public class ExplosionDamageEvent
     public Vector Position;
     public required Archetype.Explosion Explosion;
 
-    public string? CollisionGroup;
+    public CollisionGroup CollisionGroup;
 }

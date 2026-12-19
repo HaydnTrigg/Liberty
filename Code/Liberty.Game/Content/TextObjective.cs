@@ -1,5 +1,6 @@
 using System.IO;
 using Liberty.Game.Content.Missions;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -9,7 +10,7 @@ public class TextObjective : MissionObjective
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
     }
 

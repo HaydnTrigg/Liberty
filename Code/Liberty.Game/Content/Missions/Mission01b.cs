@@ -1,5 +1,6 @@
 using Liberty.Game.Content.MissionScripts;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Missions;
 
@@ -17,7 +18,7 @@ public class Mission01b : MissionBase
         StoryState = StoryState.Mission01bAccepted;
         SaveTextId = (StringId)32100;
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         ContentData.OpenIni("Missions\\M01b\\m01b.ini", ini);
         base.ReadIni(ini);
         ini.Close();
@@ -66,12 +67,12 @@ public class Mission01b : MissionBase
             {
                 base.OnMessage(message);
 
-                IniFileReader ini = saved.Ini;
-                IniFileReader.State state = new();
-                ini.GetState(state);
+                IniReader ini = saved.Ini;
+                IniPosition state = IniPosition.Start;
+                state = ini.Position;
                 ini.Reset();
                 Load(ini);
-                ini.SetState(state);
+                ini.Position = state;
                 Started = true;
             }
             break;
@@ -83,7 +84,7 @@ public class Mission01b : MissionBase
         }
     }
 
-    public new void Load(IniFileReader ini)
+    public new void Load(IniReader ini)
     {
         Started = true;
 
@@ -104,7 +105,7 @@ public class Mission01b : MissionBase
             {
                 if (ini.IsValue("MissionStateNum"))
                 {
-                    NewState = (MissionState)ini.GetValueInt(0);
+                    NewState = (MissionState)ini.GetInt(0);
                 }
             }
         }

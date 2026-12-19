@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Bases;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -24,33 +25,33 @@ public class SpaceNpc
         Affiliation = ReputationGroupId.None;
     }
 
-    public static void ReadCostume(ref Costume costume, IniFileReader ini)
+    public static void ReadCostume(ref Costume costume, IniReader ini)
     {
-        costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(0), CostumePart.Head);
-        costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(1), CostumePart.Body);
-        for (uint valueIndex = 2; !ini.IsValueEmpty(valueIndex) && costume.AccessoryCount < Costume.MaxAccessories; valueIndex++)
+        costume.Head = (uint)Gameflow.GetBodyPart(ini.GetString(0), CostumePart.Head);
+        costume.Body = (uint)Gameflow.GetBodyPart(ini.GetString(1), CostumePart.Body);
+        for (uint valueIndex = 2; !ini.IsEmpty(valueIndex) && costume.AccessoryCount < Costume.MaxAccessories; valueIndex++)
         {
-            costume.AddAccessory((uint)Gameflow.GetAccessory(ini.GetValueString(valueIndex)));
+            costume.AddAccessory((uint)Gameflow.GetAccessory(ini.GetString(valueIndex)));
         }
     }
 
     private static readonly IniFields<SpaceNpc> s_npcFields = new()
     {
         ["space_costume"] = (npc, ini) => ReadCostume(ref npc.Costume, ini),
-        ["voice"] = (npc, ini) => GameApi.GetVoiceId(ref npc.Voice, ini.GetValueString()),
-        ["npc_ship_arch"] = (npc, ini) => npc.NpcShipArchetype.Id = NicknameId.Create(ini.GetValueString()),
-        ["affiliation"] = (npc, ini) => Reputations.GetReputationGroup(ref npc.Affiliation, ini.GetValueString()),
-        ["individual_name"] = (npc, ini) => npc.IndividualName = (StringId)ini.GetValueInt(0),
+        ["voice"] = (npc, ini) => GameApi.GetVoiceId(ref npc.Voice, ini.Value),
+        ["npc_ship_arch"] = (npc, ini) => npc.NpcShipArchetype.Id = NicknameId.Create(ini.Value),
+        ["affiliation"] = (npc, ini) => Reputations.GetReputationGroup(ref npc.Affiliation, ini.Value),
+        ["individual_name"] = (npc, ini) => npc.IndividualName = (StringId)ini.GetInt(0),
     };
 
-    public static void Read(ref IdString nickname, SpaceNpc npc, IniFileReader ini)
+    public static void Read(ref IdString nickname, SpaceNpc npc, IniReader ini)
     {
         npc.Voice = 0;
         while (ini.ReadValue())
         {
             if (ini.IsValue("nickname"))
             {
-                nickname.Id = NicknameId.Create(ini.GetValueString());
+                nickname.Id = NicknameId.Create(ini.Value);
             }
             else
             {

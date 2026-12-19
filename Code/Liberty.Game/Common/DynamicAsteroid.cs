@@ -40,7 +40,7 @@ public class DynamicAsteroid : GameObject
     protected virtual void InitializePhysics(SystemId system)
     {
         PhysicsSystem.CreateParameters parameters = new();
-        parameters.CollisionGroup = "DynAst";
+        parameters.CollisionGroup = PhysicsSystem.DynamicAsteroidGroup;
         parameters.Unmovable = false;
         parameters.Mass = 1.0f;
         parameters.LinearDamping = 0.00001f;

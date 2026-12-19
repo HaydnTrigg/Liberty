@@ -147,7 +147,15 @@ public class ClientShip : ClientEquippedObject
         Space.SetPendingSystem(system);
     }
 
-    public void ArriveFromAirlock(in Vector position, in Matrix3 orientation) => CommonShip().AirlockIn(position, orientation);
+    public void ArriveFromAirlock(in Vector position, in Matrix3 orientation)
+    {
+        CommonShip().AirlockIn(position, orientation);
+        if (this == Space.GetPlayer())
+        {
+            Space.EndDocking();
+            CommonShip().ControlExclusion = ControlExclusion.None;
+        }
+    }
 
     public void SetJumpState(JumpState state)
     {

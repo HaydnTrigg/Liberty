@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -48,18 +49,18 @@ public class FactionNames
         Array.Clear(Texts);
     }
 
-    public bool Read(IniFileReader ini)
+    public bool Read(IniReader ini)
     {
         Action<NameRange> addRange = range =>
         {
-            StringId first = (StringId)ini.GetValueInt(0);
-            StringId last = ini.IsValueEmpty(1) ? first : (StringId)ini.GetValueInt(1);
+            StringId first = (StringId)ini.GetInt(0);
+            StringId last = ini.IsEmpty(1) ? first : (StringId)ini.GetInt(1);
             range.Add(first, last);
         };
 
         if (ini.IsValue("affiliation"))
         {
-            Reputations.GetReputationGroup(ref Group, ini.GetValueString());
+            Reputations.GetReputationGroup(ref Group, ini.Value);
             Reputations.GetShortGroupName(Group, ref ShortName);
         }
         else if (ini.IsValue("firstname"))
@@ -92,16 +93,16 @@ public class FactionNames
         }
         else if (ini.IsValue("large_ship_desig"))
         {
-            LargeShipDesignation = (StringId)ini.GetValueInt(0);
+            LargeShipDesignation = (StringId)ini.GetInt(0);
         }
         else if (ini.IsValue("rank_desig"))
         {
             for (int valueIndex = 0; valueIndex < 3; valueIndex++)
             {
-                RankDesignations[valueIndex] = (StringId)ini.GetValueInt((uint)valueIndex);
+                RankDesignations[valueIndex] = (StringId)ini.GetInt((uint)valueIndex);
             }
-            FirstMiddleRank = ini.GetValueInt(3);
-            FirstHighRank = ini.GetValueInt(4);
+            FirstMiddleRank = ini.GetInt(3);
+            FirstHighRank = ini.GetInt(4);
         }
 
         return false;

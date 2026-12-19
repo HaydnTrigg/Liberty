@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class StartDialogAction : TriggerAction
@@ -13,13 +15,13 @@ public class StartDialogAction : TriggerAction
         RepeatDelay = -1;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Dialog.Id = NicknameId.Create(ini.GetValueString(0));
+        Dialog.Id = NicknameId.Create(ini.GetString(0));
 
-        if (!ini.IsValueEmpty(1))
+        if (!ini.IsEmpty(1))
         {
-            RepeatDelay = ini.GetValueInt(1);
+            RepeatDelay = ini.GetInt(1);
             if (RepeatDelay >= -1 && RepeatDelay != 0 && RepeatDelay <= 10)
             {
                 Waiting = true;

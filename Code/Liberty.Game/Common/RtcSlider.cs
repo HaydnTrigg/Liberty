@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -6,7 +7,7 @@ public static class RtcSlider
 {
     public static void Load(string fileName)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(fileName))
         {
             Log.Error($"Cannot open rtc performance slider ini file {fileName}");
@@ -25,16 +26,16 @@ public static class RtcSlider
                 bool set = ini.IsValue("set");
                 if (!set && !ini.IsValue("set_less"))
                 {
-                    Log.Warning($"Invalid value {ini.GetValueString()} in rtc performance slider ini file {fileName}");
+                    Log.Warning($"Invalid value {ini.Value} in rtc performance slider ini file {fileName}");
                     continue;
                 }
-                if (ini.IsValueEmpty(0) || ini.IsValueEmpty(1))
+                if (ini.IsEmpty(0) || ini.IsEmpty(1))
                 {
-                    Log.Warning($"Invalid syntax {ini.GetLine()} in rtc performance slider ini file {fileName}");
+                    Log.Warning($"Invalid syntax {ini.Line} in rtc performance slider ini file {fileName}");
                     continue;
                 }
-                uint nameCrc = NicknameId.Create(ini.GetValueString(0));
-                s_settings.TryAdd(nameCrc, new SliderSetting { Threshold = ini.GetValueFloat(1), EnabledBelowThreshold = !set });
+                uint nameCrc = NicknameId.Create(ini.GetString(0));
+                s_settings.TryAdd(nameCrc, new SliderSetting { Threshold = ini.GetFloat(1), EnabledBelowThreshold = !set });
             }
         }
     }

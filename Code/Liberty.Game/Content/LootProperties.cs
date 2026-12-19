@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 namespace Liberty.Game.Content;
 
 public class LootProperties
@@ -17,7 +18,7 @@ public class LootProperties
 
     public int MaxDropLarge;
 
-    public static void ReadAll(IniFileReader ini)
+    public static void ReadAll(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -31,16 +32,16 @@ public class LootProperties
             {
                 if (ini.IsValue("nickname"))
                 {
-                    properties.Nickname = GoodId.FromNickname(ini.GetValueString());
+                    properties.Nickname = GoodId.FromNickname(ini.Value);
                 }
                 else if (ini.IsValue("drop_properties"))
                 {
-                    properties.DropChance = ini.GetValueFloat(0) * 0.01f;
-                    properties.MinWorth = ini.GetValueInt(1);
-                    properties.WorthMultiplier = ini.GetValueInt(2);
-                    properties.MinDrop = ini.GetValueInt(3);
-                    properties.MaxDrop = ini.GetValueInt(4);
-                    properties.MaxDropLarge = ini.GetValueInt(5);
+                    properties.DropChance = ini.GetFloat(0) * 0.01f;
+                    properties.MinWorth = ini.GetInt(1);
+                    properties.WorthMultiplier = ini.GetInt(2);
+                    properties.MinDrop = ini.GetInt(3);
+                    properties.MaxDrop = ini.GetInt(4);
+                    properties.MaxDropLarge = ini.GetInt(5);
                 }
             }
             ContentModule.Current._lootProperties.Add(properties);

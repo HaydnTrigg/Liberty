@@ -8,6 +8,7 @@ using Liberty.Game.Content.Players;
 using Liberty.Game.Content.RandomMissions;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -61,22 +62,22 @@ public static class ContentData
         Formation.ClearAll();
     }
 
-    private static void ReadIni(string file, Action<IniFileReader> reader)
+    private static void ReadIni(string file, Action<IniReader> reader)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         OpenIni(file, ini);
         reader(ini);
         ini.Close();
     }
 
-    private static void ReadVoices(IniFileReader ini)
+    private static void ReadVoices(IniReader ini)
     {
         VoiceLines.LoadLengths(ini);
         ini.Reset();
         VoiceProperties.Load(ini);
     }
 
-    private static void ReadFormations(IniFileReader ini)
+    private static void ReadFormations(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -87,24 +88,24 @@ public static class ContentData
         }
     }
 
-    private static void ReadPilots(IniFileReader ini)
+    private static void ReadPilots(IniReader ini)
     {
         Pilots.Load(ini);
     }
 
-    private static void ReadNpcShipArchetypes(IniFileReader ini)
+    private static void ReadNpcShipArchetypes(IniReader ini)
     {
         NpcShipArchetype.LoadAll(ini, ContentModule.Current._npcShipArchetypes);
     }
 
-    private static void ReadLoot(IniFileReader ini)
+    private static void ReadLoot(IniReader ini)
     {
         LootProperties.ReadAll(ini);
         ini.Reset();
         PhantomLoot.ReadAll(ini);
     }
 
-    public static bool OpenIni(string? file, IniFileReader ini)
+    public static bool OpenIni(string? file, IniReader ini)
     {
         return ini.Open(Path.Join(DataFolder.Root, file));
     }

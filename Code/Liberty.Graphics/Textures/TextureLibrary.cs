@@ -152,10 +152,6 @@ public sealed class TextureLibrary
         {
             texture.AddReference();
         }
-        if (built && pipelineTexture != PipelineTexture.None)
-        {
-            _pipeline.SetTextureName(pipelineTexture, name);
-        }
         return built;
     }
 
@@ -601,7 +597,7 @@ public sealed class TextureLibrary
         PipelineTexture loaded;
         try
         {
-            loaded = _pipeline.LoadDds(file.AsSpan(0, size), cube: true, null);
+            loaded = _pipeline.LoadDds(file.AsSpan(0, size), cube: true);
         }
         finally
         {

@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class SpawnLootAction : TriggerAction
@@ -14,9 +16,9 @@ public class SpawnLootAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Name = ini.GetValueString(0);
+        Name = ini.GetString(0);
         HasPosition = TriggerAction.ReadPlacement(ini, 1, ref Transform, ref HasOrientation);
     }
 

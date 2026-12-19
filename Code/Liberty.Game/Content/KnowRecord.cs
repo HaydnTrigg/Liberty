@@ -1,5 +1,6 @@
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -38,12 +39,12 @@ public class KnowRecord : IOfferContent
         return reputation >= ReputationLevels.Required[(int)ReputationLevel] && !player.Knows(Knowledge);
     }
 
-    public bool Read(IniFileReader ini)
+    public bool Read(IniReader ini)
     {
-        Text = (StringId)ini.GetValueInt(0);
-        Knowledge = (StringId)ini.GetValueInt(1);
-        Cost = (uint)ini.GetValueInt(2);
-        ReputationLevel = (OfferReputationLevel)ini.GetValueInt(3);
+        Text = (StringId)ini.GetInt(0);
+        Knowledge = (StringId)ini.GetInt(1);
+        Cost = (uint)ini.GetInt(2);
+        ReputationLevel = (OfferReputationLevel)ini.GetInt(3);
         return ReputationLevel is >= OfferReputationLevel.Level0 and <= OfferReputationLevel.Level3;
     }
 }

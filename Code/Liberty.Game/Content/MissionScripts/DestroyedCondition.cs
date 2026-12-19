@@ -3,6 +3,7 @@ using System.IO;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -30,18 +31,18 @@ public class DestroyedCondition : TriggerCondition
 
     public bool IgnoresLanding;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Label.Id = NicknameId.Create(ini.GetValueString(0));
+        Label.Id = NicknameId.Create(ini.GetString(0));
 
-        if (!ini.IsValueEmpty(1) && ini.GetValueInt(1) >= -1)
+        if (!ini.IsEmpty(1) && ini.GetInt(1) >= -1)
         {
-            RequiredCount = ini.GetValueInt(1);
+            RequiredCount = ini.GetInt(1);
         }
 
-        if (!ini.IsValueEmpty(2))
+        if (!ini.IsEmpty(2))
         {
-            string how = ini.GetValueString(2);
+            string how = ini.GetString(2);
 
             if (string.Equals(how, "EXPLODE", StringComparison.OrdinalIgnoreCase))
             {
@@ -61,9 +62,9 @@ public class DestroyedCondition : TriggerCondition
             }
         }
 
-        if (!ini.IsValueEmpty(3))
+        if (!ini.IsEmpty(3))
         {
-            Killer = ini.GetValueString(3);
+            Killer = ini.GetString(3);
         }
     }
 
@@ -115,13 +116,13 @@ public class DestroyedCondition : TriggerCondition
         file.WriteLine(Invariant($"Cnd_Destroyed = {DestroyedCount}"));
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("Cnd_Destroyed"))
             {
-                DestroyedCount = ini.GetValueInt(0);
+                DestroyedCount = ini.GetInt(0);
             }
         }
     }

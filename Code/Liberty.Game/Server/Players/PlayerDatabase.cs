@@ -9,6 +9,7 @@ using Liberty.Files;
 using Liberty.Files.Text;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Players;
 
@@ -94,8 +95,8 @@ public class PlayerDatabase
         byte[]? text = PlayerFiles.ReadSaveGame(file);
         if (text != null)
         {
-            IniFileReader ini = new IniFileReader();
-            ini.OpenMemory(text, (uint)text.Length);
+            IniReader ini = new IniReader();
+            ini.Open(text);
             while (ini.ReadHeader())
             {
                 if (!ini.IsHeader("Player"))
@@ -115,7 +116,7 @@ public class PlayerDatabase
                     }
                     if (commentDepth <= 0 && ini.IsValue("name"))
                     {
-                        return PlayerFiles.HexToText(ini.GetValueString());
+                        return PlayerFiles.HexToText(ini.Value);
                     }
                 }
             }

@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Bases;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,11 +11,11 @@ public class AddAmbientAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Scene.Script = NameLimits.Cut(ini.GetValueString(0), NameLimits.FileName);
-        GameApi.GetBaseId(ref Scene.Base, ini.GetValueString(2));
-        Scene.Room = Gameflow.FindLocation(Scene.Base, ini.GetValueString(1));
+        Scene.Script = NameLimits.Cut(ini.GetString(0), NameLimits.FileName);
+        GameApi.GetBaseId(ref Scene.Base, ini.GetString(2));
+        Scene.Room = Gameflow.FindLocation(Scene.Base, ini.GetString(1));
     }
 
     public override void Execute()

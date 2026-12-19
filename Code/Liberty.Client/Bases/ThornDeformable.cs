@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Engine.Scene;
 using Liberty.Engine.Scene.Animation;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Files.FileSystems;
 using Liberty.Rendering.Characters;
 

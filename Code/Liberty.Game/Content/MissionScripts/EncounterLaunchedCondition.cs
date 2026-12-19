@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,9 +11,9 @@ public class EncounterLaunchedCondition : TriggerCondition
 
     public IdString Encounter = new();
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Encounter.Id = NicknameId.Create(ini.GetValueString(0));
+        Encounter.Id = NicknameId.Create(ini.GetString(0));
     }
 
     public override bool Test(ControllerMessage? message)

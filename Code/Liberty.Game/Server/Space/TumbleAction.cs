@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Server.Space;
 
 public class TumbleAction : ServerFuseAction
@@ -22,7 +24,7 @@ public class TumbleAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -33,31 +35,31 @@ public class TumbleAction : ServerFuseAction
 
             if (ini.IsValue("ang_drag_scale"))
             {
-                AngularDragScale = ini.GetValueFloat(0);
+                AngularDragScale = ini.GetFloat(0);
             }
             else if (ini.IsValue("turn_throttle_x"))
             {
-                TurnThrottleLow.X = ini.GetValueFloat(0);
-                TurnThrottleHigh.X = ini.GetValueFloat(1);
+                TurnThrottleLow.X = ini.GetFloat(0);
+                TurnThrottleHigh.X = ini.GetFloat(1);
             }
             else if (ini.IsValue("turn_throttle_y"))
             {
-                TurnThrottleLow.Y = ini.GetValueFloat(0);
-                TurnThrottleHigh.Y = ini.GetValueFloat(1);
+                TurnThrottleLow.Y = ini.GetFloat(0);
+                TurnThrottleHigh.Y = ini.GetFloat(1);
             }
             else if (ini.IsValue("turn_throttle_z"))
             {
-                TurnThrottleLow.Z = ini.GetValueFloat(0);
-                TurnThrottleHigh.Z = ini.GetValueFloat(1);
+                TurnThrottleLow.Z = ini.GetFloat(0);
+                TurnThrottleHigh.Z = ini.GetFloat(1);
             }
             else if (ini.IsValue("throttle"))
             {
-                ThrottleLow = ini.GetValueFloat(0);
-                ThrottleHigh = ini.GetValueFloat(1);
+                ThrottleLow = ini.GetFloat(0);
+                ThrottleHigh = ini.GetFloat(1);
             }
             else if (ini.IsValue("engine_kill"))
             {
-                EngineKill = ini.GetValueBool(0);
+                EngineKill = ini.GetBool(0);
             }
         }
         return true;

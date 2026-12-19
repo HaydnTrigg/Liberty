@@ -1,6 +1,7 @@
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Personalities;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -16,38 +17,38 @@ public class NpcPersonality : ControlledObject, ICommReferrable, ShipAi.IContent
 
     public CommReferrableState CommReferrableState { get; } = new();
 
-    public static void ReadValue(IniFileReader ini, NpcPersonalityInfo info)
+    public static void ReadValue(IniReader ini, NpcPersonalityInfo info)
     {
         if (ini.IsValue("nickname"))
         {
-            info.Nickname = ini.GetValueString();
+            info.Nickname = ini.Value;
         }
         else if (ini.IsValue("base"))
         {
             if (info.Base == null)
             {
                 BaseId @base = BaseId.None;
-                GameApi.GetBaseId(ref @base, ini.GetValueString());
+                GameApi.GetBaseId(ref @base, ini.Value);
                 info.Base = BaseInfo.Find(@base);
             }
         }
         else if (ini.IsValue("reputation"))
         {
-            Reputations.GetReputationGroup(ref info.ReputationGroup, ini.GetValueString());
+            Reputations.GetReputationGroup(ref info.ReputationGroup, ini.Value);
         }
         else if (((ICommReferrable)info).ReadCommIniData(ini))
         {
         }
         else if (ini.IsValue("pilot"))
         {
-            if (Pilots.LoadPersonality(NicknameId.Create(ini.GetValueString()), info.Personality))
+            if (Pilots.LoadPersonality(NicknameId.Create(ini.Value), info.Personality))
             {
                 info.HasPersonality = true;
             }
         }
         else if (ini.IsValue("behavior"))
         {
-            info.StateGraph = StateGraphs.GetStateGraph(ini.GetValueString(), StateGraphs.GraphType.Leader);
+            info.StateGraph = StateGraphs.GetStateGraph(ini.Value, StateGraphs.GraphType.Leader);
         }
         else
         {

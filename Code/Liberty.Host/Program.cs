@@ -8,14 +8,14 @@ internal static class Program
     [STAThread]
     private static int Main()
     {
-        Platform.Platform.Start(new PlatformOptions("Lancer", Client: true));
+        Platform.Host.Start(new HostOptions("Lancer", HostKind.Client));
         try
         {
             return Client.Program.Run();
         }
         finally
         {
-            Platform.Platform.Stop();
+            Platform.Host.Stop();
         }
     }
 }

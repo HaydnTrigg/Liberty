@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 
 namespace Liberty.Client.Bases;
 

@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -21,9 +22,9 @@ public class SetFleeAction : TriggerAction
         Mode = ScriptFleeKind.Clear;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        string kind = ini.GetValueString(0);
+        string kind = ini.GetString(0);
         if (string.Equals(kind, "CLEAR", StringComparison.OrdinalIgnoreCase))
         {
             Mode = ScriptFleeKind.Clear;
@@ -37,25 +38,25 @@ public class SetFleeAction : TriggerAction
             Mode = ScriptFleeKind.Object;
         }
 
-        Ship = ini.GetValueString(1);
+        Ship = ini.GetString(1);
 
         switch (Mode)
         {
             case ScriptFleeKind.Position:
             {
-                float z = ini.GetValueFloat(4);
-                float y = ini.GetValueFloat(3);
-                float x = ini.GetValueFloat(2);
+                float z = ini.GetFloat(4);
+                float y = ini.GetFloat(3);
+                float x = ini.GetFloat(2);
                 Position = new Vector(x, y, z);
-                Distance = ini.GetValueFloat(5);
-                Dock = ini.GetValueBool(6);
+                Distance = ini.GetFloat(5);
+                Dock = ini.GetBool(6);
                 break;
             }
 
             case ScriptFleeKind.Object:
-                Object = ini.GetValueString(2);
-                Distance = ini.GetValueFloat(3);
-                Dock = ini.GetValueBool(4);
+                Object = ini.GetString(2);
+                Distance = ini.GetFloat(3);
+                Dock = ini.GetBool(4);
                 break;
         }
     }

@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Liberty.Engine.Scene;
 using Liberty.Game.Common.Notifications;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -424,26 +425,26 @@ public class Solar : EquippedObject
     {
         ["nickname"] = (parameters, ini) =>
         {
-            parameters.Nickname = ini.GetValueString();
+            parameters.Nickname = ini.Value;
             parameters.Id = new ObjectId(parameters.Nickname.Id);
         },
         ["pos"] = (parameters, ini) => parameters.Position = ini.GetVector(),
         ["rotate"] = (parameters, ini) => parameters.Orientation = OrientationMatrices.FromEulerAngles(ini.GetVector()),
         ["spin"] = (parameters, ini) => parameters.AngularVelocity = ini.GetVector(),
-        ["visit"] = (parameters, ini) => parameters.Visit = (VisitState)ini.GetValueInt(0),
-        ["parent"] = (parameters, ini) => parameters.Parent = ini.GetValueString(),
+        ["visit"] = (parameters, ini) => parameters.Visit = (VisitState)ini.GetInt(0),
+        ["parent"] = (parameters, ini) => parameters.Parent = ini.Value,
         ["goto"] = (parameters, ini) =>
         {
-            parameters.DestinationSystem = Universe.GetSystemId(ini.GetValueString(0));
+            parameters.DestinationSystem = Universe.GetSystemId(ini.GetString(0));
             if (!parameters.DestinationSystem.IsValid)
             {
-                Log.Error($"Jumpgate has invalid destination: {ini.GetValueString(0)}");
+                Log.Error($"Jumpgate has invalid destination: {ini.GetString(0)}");
             }
-            parameters.DestinationGate = ini.GetValueString(1);
+            parameters.DestinationGate = ini.GetString(1);
         },
         ["base"] = (parameters, ini) =>
         {
-            string? name = ini.GetValueString();
+            string? name = ini.Value;
             parameters.Base = Universe.GetBaseId(name);
             if (parameters.Base == BaseId.None)
             {
@@ -452,66 +453,66 @@ public class Solar : EquippedObject
         },
         ["dock_with"] = (parameters, ini) =>
         {
-            string? name = ini.GetValueString();
+            string? name = ini.Value;
             parameters.DockBase = Universe.GetBaseId(name);
             if (parameters.DockBase == BaseId.None)
             {
                 Log.Error($"Could not find docking target {name} for solar object.");
             }
         },
-        ["anim"] = (parameters, ini) => parameters.ContinualAnimations.Add(new CacheString(ini.GetValueString())),
-        ["prev_ring"] = (parameters, ini) => parameters.PreviousRing = ObjectId.FromNickname(ini.GetValueText()),
-        ["next_ring"] = (parameters, ini) => parameters.NextRing = ObjectId.FromNickname(ini.GetValueText()),
-        ["tradelane_space_name"] = (parameters, ini) => parameters.TradelaneSpaceName = (StringId)ini.GetValueInt(0),
+        ["anim"] = (parameters, ini) => parameters.ContinualAnimations.Add(new CacheString(ini.Value)),
+        ["prev_ring"] = (parameters, ini) => parameters.PreviousRing = ObjectId.FromNickname(ini.Value),
+        ["next_ring"] = (parameters, ini) => parameters.NextRing = ObjectId.FromNickname(ini.Value),
+        ["tradelane_space_name"] = (parameters, ini) => parameters.TradelaneSpaceName = (StringId)ini.GetInt(0),
         ["space_costume"] = (parameters, ini) =>
         {
             CostumeDescriptions costumes = CostumeDescriptions.Required;
-            if (!ini.IsValueEmpty(0) && ini.GetValueString(0).Length != 0)
+            if (!ini.IsEmpty(0) && ini.GetString(0).Length != 0)
             {
-                Bodypart? head = costumes.FindBodypart(CostumePart.Head, ini.GetValueString(0));
+                Bodypart? head = costumes.FindBodypart(CostumePart.Head, ini.GetString(0));
                 if (head != null)
                 {
                     parameters.Costume.Head = head.GetNameCrc();
                 }
                 else
                 {
-                    Log.Error($"space costume head {ini.GetValueString(0)} does not exist");
+                    Log.Error($"space costume head {ini.GetString(0)} does not exist");
                 }
             }
-            if (!ini.IsValueEmpty(1) && ini.GetValueString(1).Length != 0)
+            if (!ini.IsEmpty(1) && ini.GetString(1).Length != 0)
             {
-                Bodypart? body = costumes.FindBodypart(CostumePart.Body, ini.GetValueString(1));
+                Bodypart? body = costumes.FindBodypart(CostumePart.Body, ini.GetString(1));
                 if (body != null)
                 {
                     parameters.Costume.Body = body.GetNameCrc();
                 }
                 else
                 {
-                    Log.Error($"space costume body {ini.GetValueString(1)} does not exist");
+                    Log.Error($"space costume body {ini.GetString(1)} does not exist");
                 }
             }
-            for (uint valueIndex = 2; !ini.IsValueEmpty(valueIndex) && parameters.Costume.AccessoryCount < Costume.MaxAccessories; valueIndex++)
+            for (uint valueIndex = 2; !ini.IsEmpty(valueIndex) && parameters.Costume.AccessoryCount < Costume.MaxAccessories; valueIndex++)
             {
-                AccessoryDescription? found = costumes.FindAccessory(ini.GetValueString(valueIndex));
+                AccessoryDescription? found = costumes.FindAccessory(ini.GetString(valueIndex));
                 if (found != null)
                 {
                     parameters.Costume.AddAccessory(found.GetNameCrc());
                 }
                 else
                 {
-                    Log.Error($"space costume accessory {ini.GetValueString(valueIndex)} does not exist");
+                    Log.Error($"space costume accessory {ini.GetString(valueIndex)} does not exist");
                 }
             }
             if (parameters.Costume.Body == 0)
             {
-                Log.Error($"space costume malformed {ini.GetValueString()}");
+                Log.Error($"space costume malformed {ini.Value}");
             }
         },
-        ["voice"] = (parameters, ini) => parameters.VoiceId = NicknameId.Create(ini.GetValueText()),
-        ["comm_appr"] = (parameters, ini) => CostumeDescriptions.Required.GetCostume(ini.GetValueString(), ref parameters.Costume),
+        ["voice"] = (parameters, ini) => parameters.VoiceId = NicknameId.Create(ini.Value),
+        ["comm_appr"] = (parameters, ini) => CostumeDescriptions.Required.GetCostume(ini.Value, ref parameters.Costume),
     };
 
-    public static void ReadObject(IniFileReader ini, ref Archetype.Solar? solarArchetype, Solar.CreateParameters parameters)
+    public static void ReadObject(IniReader ini, ref Archetype.Solar? solarArchetype, Solar.CreateParameters parameters)
     {
         solarArchetype = null;
         IdString loadout = new();
@@ -522,7 +523,7 @@ public class Solar : EquippedObject
         {
             if (ini.IsValue("archetype"))
             {
-                IdString archetypeName = new(ini.GetValueString());
+                IdString archetypeName = new(ini.Value);
                 solarArchetype = Archetype.GetSolar(Archetype.GetSolarId(archetypeName));
                 if (solarArchetype == null)
                 {
@@ -533,17 +534,17 @@ public class Solar : EquippedObject
             }
             else if (ini.IsValue("loadout"))
             {
-                loadout = ini.GetValueString();
+                loadout = ini.Value;
             }
             else if (ini.IsValue("atmosphere_range"))
             {
-                parameters.AtmosphereRange = ini.GetValueFloat(0);
+                parameters.AtmosphereRange = ini.GetFloat(0);
                 atmosphereRead = true;
             }
             else if (ini.IsValue("destructible"))
             {
                 destructibleRead = true;
-                parameters.Destructible = ini.GetValueBool(0);
+                parameters.Destructible = ini.GetBool(0);
             }
             else
             {

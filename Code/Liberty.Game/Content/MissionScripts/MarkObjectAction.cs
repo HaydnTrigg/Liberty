@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -14,10 +15,10 @@ public class MarkObjectAction : TriggerAction
         Marked = false;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Name = ini.GetValueString(0);
-        Marked = ini.GetValueBool(1);
+        Name = ini.GetString(0);
+        Marked = ini.GetBool(1);
     }
 
     public override void Execute()

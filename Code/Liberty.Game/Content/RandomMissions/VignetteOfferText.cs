@@ -12,9 +12,9 @@ public class VignetteOfferText
 
     public List<VignetteOfferLine> Lines = new();
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
-        string? mode = ini.GetValueString(0);
+        string? mode = ini.GetString(0);
         if (string.Equals(mode, "append", StringComparison.OrdinalIgnoreCase))
         {
             AppendMode = true;
@@ -26,7 +26,7 @@ public class VignetteOfferText
 
         bool newLine = true;
         uint valueIndex = 1;
-        while (!ini.IsValueEmpty(valueIndex))
+        while (!ini.IsEmpty(valueIndex))
         {
             if (newLine)
             {
@@ -35,13 +35,13 @@ public class VignetteOfferText
             }
             VignetteOfferLine line = Lines[^1];
 
-            string? value = ini.GetValueString(valueIndex);
+            string? value = ini.GetString(valueIndex);
             if (Numbers.ParseInt(value) != 0)
             {
-                line.StringId = (StringId)ini.GetValueInt(valueIndex++);
+                line.StringId = (StringId)ini.GetInt(valueIndex++);
 
                 EncounterTextParameter parameter = EncounterTextParameter.None;
-                while (!ini.IsValueEmpty(valueIndex) && Archetype.FindName(EncounterTextParameterNames.s_all.AsSpan(), ini.GetValueString(valueIndex), ref parameter))
+                while (!ini.IsEmpty(valueIndex) && Archetype.FindName(EncounterTextParameterNames.s_all.AsSpan(), ini.GetString(valueIndex), ref parameter))
                 {
                     line.Parameters.Add(parameter);
                     valueIndex++;

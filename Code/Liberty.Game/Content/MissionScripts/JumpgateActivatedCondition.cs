@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class JumpgateActivatedCondition : TriggerCondition
@@ -12,9 +14,9 @@ public class JumpgateActivatedCondition : TriggerCondition
 
     public ObjectId GateId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Gate = ini.GetValueString(0);
+        Gate = ini.GetString(0);
         GateId = ObjectId.FromNickname(Gate);
     }
 

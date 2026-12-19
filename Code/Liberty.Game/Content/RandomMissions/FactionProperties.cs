@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -101,7 +102,7 @@ public class FactionProperties : ICommReferrable
         gender = (uint)GameRandom.Index(Voices.Count) < males ? Gender.Male : Gender.Female;
     }
 
-    public static void Load(IniFileReader ini)
+    public static void Load(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -118,35 +119,35 @@ public class FactionProperties : ICommReferrable
             {
                 if (ini.IsValue("affiliation"))
                 {
-                    Reputations.GetReputationGroup(ref group, ini.GetValueString());
+                    Reputations.GetReputationGroup(ref group, ini.Value);
                     names.Read(ini);
                 }
                 else if (ini.IsValue("scan_announce"))
                 {
-                    properties.Scan.Announce = ini.GetValueBool(0);
+                    properties.Scan.Announce = ini.GetBool(0);
                 }
                 else if (ini.IsValue("formation"))
                 {
-                    uint id = NicknameId.Create(ini.GetValueString(0));
-                    uint formation = NicknameId.Create(ini.GetValueString(1));
+                    uint id = NicknameId.Create(ini.GetString(0));
+                    uint formation = NicknameId.Create(ini.GetString(1));
                     properties.Formations.TryAdd(id, formation);
                 }
                 else if (ini.IsValue("scan_chance"))
                 {
-                    properties.Scan.Chance = ini.GetValueFloat(0);
+                    properties.Scan.Chance = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("npc_ship"))
                 {
-                    properties.NpcShips.Add(NicknameId.Create(ini.GetValueString()));
+                    properties.NpcShips.Add(NicknameId.Create(ini.Value));
                 }
                 else if (ini.IsValue("scan_for_cargo"))
                 {
                     ScanCargo cargo = new();
                     GoodId good = GoodId.None;
-                    GameApi.GetGoodId(ref good, ini.GetValueString(0));
+                    GameApi.GetGoodId(ref good, ini.GetString(0));
                     SpaceObjects.GetArchetypeId(good, ref cargo.Archetype);
 
-                    int level = ini.GetValueInt(1);
+                    int level = ini.GetInt(1);
                     if (level >= 0 && level <= 2)
                     {
                         cargo.Level = level;
@@ -159,7 +160,7 @@ public class FactionProperties : ICommReferrable
                 }
                 else if (ini.IsValue("mc_costume"))
                 {
-                    GameApi.GetCostumeId(ref properties.McCostume, ini.GetValueString(0));
+                    GameApi.GetCostumeId(ref properties.McCostume, ini.GetString(0));
                 }
                 else if (ini.IsValue("space_costume"))
                 {
@@ -170,7 +171,7 @@ public class FactionProperties : ICommReferrable
                 else if (ini.IsValue("voice"))
                 {
                     uint voice = 0;
-                    GameApi.GetVoiceId(ref voice, ini.GetValueString());
+                    GameApi.GetVoiceId(ref voice, ini.Value);
                     properties.Voices.Add(voice);
                 }
                 else if (names.Read(ini))
@@ -178,7 +179,7 @@ public class FactionProperties : ICommReferrable
                 }
                 else if (ini.IsValue("jump_preference"))
                 {
-                    string preference = ini.GetValueString(0) ?? "";
+                    string preference = ini.GetString(0) ?? "";
                     if (preference == "jumpgate")
                     {
                         properties.JumpPreference = ConnectionType.JumpGate;
@@ -190,22 +191,22 @@ public class FactionProperties : ICommReferrable
                 }
                 else if (ini.IsValue("Legality"))
                 {
-                    if (string.Equals(ini.GetValueString(0), "lawful", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(ini.GetString(0), "lawful", StringComparison.OrdinalIgnoreCase))
                     {
                         properties.Legality = FactionLegality.Lawful;
                     }
-                    else if (string.Equals(ini.GetValueString(0), "unlawful", StringComparison.OrdinalIgnoreCase))
+                    else if (string.Equals(ini.GetString(0), "unlawful", StringComparison.OrdinalIgnoreCase))
                     {
                         properties.Legality = FactionLegality.Unlawful;
                     }
                 }
                 else if (ini.IsValue("nickname_plurality"))
                 {
-                    if (string.Equals(ini.GetValueString(0), "singular", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(ini.GetString(0), "singular", StringComparison.OrdinalIgnoreCase))
                     {
                         properties.Singular = true;
                     }
-                    else if (string.Equals(ini.GetValueString(0), "plural", StringComparison.OrdinalIgnoreCase))
+                    else if (string.Equals(ini.GetString(0), "plural", StringComparison.OrdinalIgnoreCase))
                     {
                         properties.Singular = false;
                     }
@@ -232,7 +233,7 @@ public class FactionProperties : ICommReferrable
         Reputations.EnumerateGroups(collector);
     }
 
-    public static void LoadGoods(IniFileReader ini)
+    public static void LoadGoods(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -247,13 +248,13 @@ public class FactionProperties : ICommReferrable
             {
                 if (ini.IsValue("faction"))
                 {
-                    Reputations.GetReputationGroup(ref group, ini.GetValueString(0));
+                    Reputations.GetReputationGroup(ref group, ini.GetString(0));
                     properties = Find(group);
                 }
                 else if (ini.IsValue("MarketGood") && properties != null)
                 {
                     GoodId good = GoodId.None;
-                    GameApi.GetGoodId(ref good, ini.GetValueString(0));
+                    GameApi.GetGoodId(ref good, ini.GetString(0));
                     properties.Goods.Add(good);
                 }
             }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -54,7 +55,7 @@ public class StartEffectAction : ClientFuseAction
         base.Destruct();
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -64,16 +65,16 @@ public class StartEffectAction : ClientFuseAction
             }
             if (ini.IsValue("effect"))
             {
-                Effect = new IdString(ini.GetValueString());
+                Effect = new IdString(ini.Value);
             }
             else if (ini.IsValue("attached"))
             {
-                Attached = ini.GetValueBool(0);
+                Attached = ini.GetBool(0);
             }
             else if (ini.IsValue("hardpoint"))
             {
                 Attachment attachment = new Attachment();
-                attachment.Hardpoint = new CacheString(ini.GetValueString());
+                attachment.Hardpoint = new CacheString(ini.Value);
                 Attachments.Add(attachment);
             }
             else if (ini.IsValue("pos_offset"))
@@ -87,9 +88,9 @@ public class StartEffectAction : ClientFuseAction
             {
                 if (Attachments.Count != 0)
                 {
-                    float pitch = ini.GetValueFloat(0);
-                    float roll = ini.GetValueFloat(1);
-                    float yaw = ini.GetValueFloat(2);
+                    float pitch = ini.GetFloat(0);
+                    float roll = ini.GetFloat(1);
+                    float yaw = ini.GetFloat(2);
                     Attachments[^1].Offset.Orientation.SetOrientation(pitch, roll, yaw);
                 }
             }

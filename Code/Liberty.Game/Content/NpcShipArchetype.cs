@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -50,7 +51,7 @@ public class NpcShipArchetype
         return null;
     }
 
-    public static void LoadAll(IniFileReader ini, SortedDictionary<uint, NpcShipArchetype> archetypes)
+    public static void LoadAll(IniReader ini, SortedDictionary<uint, NpcShipArchetype> archetypes)
     {
         while (ini.ReadHeader())
         {
@@ -65,36 +66,36 @@ public class NpcShipArchetype
             {
                 if (ini.IsValue("nickname"))
                 {
-                    nickname = new IdString(ini.GetValueString(0));
+                    nickname = new IdString(ini.GetString(0));
                     archetype.Nickname = nickname;
                 }
                 else if (ini.IsValue("ship_archetype"))
                 {
-                    GameApi.GetShipId(ref archetype.ShipArchetype, ini.GetValueString(0));
+                    GameApi.GetShipId(ref archetype.ShipArchetype, ini.GetString(0));
                 }
                 else if (ini.IsValue("pilot"))
                 {
-                    archetype.Pilot = new IdString(ini.GetValueString(0));
+                    archetype.Pilot = new IdString(ini.GetString(0));
                 }
                 else if (ini.IsValue("loadout"))
                 {
-                    GameApi.GetLoadoutId(ref archetype.Loadout, ini.GetValueString(0));
+                    GameApi.GetLoadoutId(ref archetype.Loadout, ini.GetString(0));
                 }
                 else if (ini.IsValue("state_graph"))
                 {
-                    archetype.StateGraph = StateGraphs.GetStateGraph(ini.GetValueString(0),
+                    archetype.StateGraph = StateGraphs.GetStateGraph(ini.GetString(0),
                         StateGraphs.GraphType.Leader);
                 }
                 else if (ini.IsValue("npc_class"))
                 {
-                    for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                    for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                     {
-                        archetype.NpcClass.AddUnique(NicknameId.Create(ini.GetValueString(valueIndex)));
+                        archetype.NpcClass.AddUnique(NicknameId.Create(ini.GetString(valueIndex)));
                     }
                 }
                 else if (ini.IsValue("level"))
                 {
-                    archetype.Level = ParseLevel(ini.GetValueString(0));
+                    archetype.Level = ParseLevel(ini.GetString(0));
                 }
             }
             archetypes.TryAdd(nickname.GetId(), archetype);

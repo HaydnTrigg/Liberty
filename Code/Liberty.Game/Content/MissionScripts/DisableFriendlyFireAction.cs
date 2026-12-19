@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,11 +11,11 @@ public class DisableFriendlyFireAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+        for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
         {
-            Names.Add(NameLimits.Cut(ini.GetValueString(valueIndex), NameLimits.Nickname));
+            Names.Add(NameLimits.Cut(ini.GetString(valueIndex), NameLimits.Nickname));
         }
     }
 

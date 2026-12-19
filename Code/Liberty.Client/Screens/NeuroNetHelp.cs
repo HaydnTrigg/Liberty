@@ -9,6 +9,7 @@ using Liberty.Client.Interface;
 using Liberty.Files;
 using Liberty.Files.Text;
 using Liberty.Game.Common;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Screens;
 
@@ -516,7 +517,7 @@ public class NeuroNetHelp : WindowControl
         s_missionCreatedSolarsRead = true;
 
         string path = DataFolder.Path("Universe\\MissionCreatedSolars.ini");
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return;
@@ -535,12 +536,12 @@ public class NeuroNetHelp : WindowControl
             {
                 if (ini.IsValue("base"))
                 {
-                    solar.Base = BaseId.FromNickname(ini.GetValueString());
+                    solar.Base = BaseId.FromNickname(ini.Value);
                     hasBase = true;
                 }
                 else if (ini.IsValue("ids_info"))
                 {
-                    solar.Infocard = (StringId)FloatToInt(ini.GetValueFloat(0));
+                    solar.Infocard = (StringId)FloatToInt(ini.GetFloat(0));
                     hasInfocard = true;
                 }
                 else if (ini.IsValue("pos"))

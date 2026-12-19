@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -15,12 +16,12 @@ public class RelocateFormationAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Ship = ini.GetValueString(0);
-        float z = ini.GetValueFloat(3);
-        float y = ini.GetValueFloat(2);
-        float x = ini.GetValueFloat(1);
+        Ship = ini.GetString(0);
+        float z = ini.GetFloat(3);
+        float y = ini.GetFloat(2);
+        float x = ini.GetFloat(1);
         Transform.Translation = new Vector(x, y, z);
         TriggerAction.ReadOrientation(ini, 4, ref Transform);
     }

@@ -2,12 +2,13 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Bases;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Bases;
 
 public static class News
 {
-    public static void Load(IniFileReader ini)
+    public static void Load(IniReader ini)
     {
         List<NewsItem> news = ContentModule.Current._news;
         foreach (NewsItem item in news)
@@ -80,9 +81,9 @@ public static class News
         new() { Name = "universe", Value = NewsIcon.Universe },
     ];
 
-    internal static void ReadMadLib(IniFileReader ini, FormattedText text)
+    internal static void ReadMadLib(IniReader ini, FormattedText text)
     {
-        text.BeginMadLib((StringId)ini.GetValueInt(0));
+        text.BeginMadLib((StringId)ini.GetInt(0));
     }
 
     private static readonly IniFields<NewsItem> s_newsFields = new()
@@ -90,32 +91,32 @@ public static class News
         ["base"] = (news, ini) =>
         {
             BaseId @base = BaseId.None;
-            GameApi.GetBaseId(ref @base, ini.GetValueString());
+            GameApi.GetBaseId(ref @base, ini.Value);
             news.Bases.AddUnique(@base);
         },
         ["rank"] = (news, ini) =>
         {
-            StoryStates.Find(ini.GetValueString(0), ref news.FirstStoryState);
-            StoryStates.Find(ini.GetValueString(1), ref news.LastStoryState);
+            StoryStates.Find(ini.GetString(0), ref news.FirstStoryState);
+            StoryStates.Find(ini.GetString(1), ref news.LastStoryState);
         },
         ["breaking"] = (news, ini) => news.Description.Breaking = true,
         ["autoselect"] = (news, ini) => news.Description.Autoselect = true,
-        ["icon"] = (news, ini) => Archetype.FindName(s_newsIcons.AsSpan(), ini.GetValueString(), ref news.Description.Icon),
+        ["icon"] = (news, ini) => Archetype.FindName(s_newsIcons.AsSpan(), ini.Value, ref news.Description.Icon),
         ["category"] = (news, ini) => ReadMadLib(ini, news.Description.Category),
         ["headline"] = (news, ini) => ReadMadLib(ini, news.Description.Headline),
         ["text"] = (news, ini) =>
         {
-            news.Description.Text.BeginMadLib((StringId)ini.GetValueInt(0));
-            for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
+            news.Description.Text.BeginMadLib((StringId)ini.GetInt(0));
+            for (uint valueIndex = 1; !ini.IsEmpty(valueIndex); valueIndex++)
             {
-                news.Description.Text.AppendString((StringId)ini.GetValueInt(valueIndex));
+                news.Description.Text.AppendString((StringId)ini.GetInt(valueIndex));
             }
         },
-        ["logo"] = (news, ini) => news.Description.Logo = new CacheString(ini.GetValueString()).GetString(),
-        ["audio"] = (news, ini) => news.Description.Audio = new CacheString(ini.GetValueString()).GetString(),
+        ["logo"] = (news, ini) => news.Description.Logo = new CacheString(ini.Value).GetString(),
+        ["audio"] = (news, ini) => news.Description.Audio = new CacheString(ini.Value).GetString(),
     };
 
-    internal static void ReadNewsItem(IniFileReader ini, NewsItem news)
+    internal static void ReadNewsItem(IniReader ini, NewsItem news)
     {
         while (ini.ReadValue())
         {

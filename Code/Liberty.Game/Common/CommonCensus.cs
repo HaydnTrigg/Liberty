@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 
 namespace Liberty.Game.Common;
 

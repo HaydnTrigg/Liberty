@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class NagOffAction : TriggerAction
@@ -8,9 +10,9 @@ public class NagOffAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Nag.Id = NicknameId.Create(ini.GetValueString(0));
+        Nag.Id = NicknameId.Create(ini.GetString(0));
     }
 
     public override void Execute()

@@ -1,6 +1,7 @@
 using System;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -29,25 +30,25 @@ public class NagDistanceTowardsAction : TriggerAction
         OutOfCombat = true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        bool toObject = string.Equals(ini.GetValueString(0), "OBJ", StringComparison.OrdinalIgnoreCase);
+        bool toObject = string.Equals(ini.GetString(0), "OBJ", StringComparison.OrdinalIgnoreCase);
 
-        Nag.Id = NicknameId.Create(ini.GetValueString(1));
-        Speaker = ini.GetValueString(2);
+        Nag.Id = NicknameId.Create(ini.GetString(1));
+        Speaker = ini.GetString(2);
 
         if (toObject)
         {
-            Target = ini.GetValueString(3);
+            Target = ini.GetString(3);
 
-            if (!ini.IsValueEmpty(4))
+            if (!ini.IsEmpty(4))
             {
-                Failure = (StringId)ini.GetValueInt(4);
+                Failure = (StringId)ini.GetInt(4);
             }
 
-            if (!ini.IsValueEmpty(5))
+            if (!ini.IsEmpty(5))
             {
-                Distance = ini.GetValueFloat(5);
+                Distance = ini.GetFloat(5);
                 if (Distance == -1.0f)
                 {
                     Distance = MissionNags.NagDistance;
@@ -58,19 +59,19 @@ public class NagDistanceTowardsAction : TriggerAction
         }
         else
         {
-            float z = ini.GetValueFloat(5);
-            float y = ini.GetValueFloat(4);
-            float x = ini.GetValueFloat(3);
+            float z = ini.GetFloat(5);
+            float y = ini.GetFloat(4);
+            float x = ini.GetFloat(3);
             Position = new Vector(x, y, z);
 
-            if (!ini.IsValueEmpty(6))
+            if (!ini.IsEmpty(6))
             {
-                Failure = (StringId)ini.GetValueInt(6);
+                Failure = (StringId)ini.GetInt(6);
             }
 
-            if (!ini.IsValueEmpty(7))
+            if (!ini.IsEmpty(7))
             {
-                Distance = ini.GetValueFloat(7);
+                Distance = ini.GetFloat(7);
                 if (Distance == -1.0f)
                 {
                     Distance = MissionNags.NagDistance;

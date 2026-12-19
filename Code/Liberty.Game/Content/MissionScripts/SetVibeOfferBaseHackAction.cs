@@ -1,6 +1,7 @@
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -12,9 +13,9 @@ public class SetVibeOfferBaseHackAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Base = ObjectId.FromNickname(ini.GetValueString(0));
+        Base = ObjectId.FromNickname(ini.GetString(0));
     }
 
     public override void Execute()

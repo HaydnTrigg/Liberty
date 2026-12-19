@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class TradelaneEnteredCondition : TriggerCondition
@@ -24,11 +26,11 @@ public class TradelaneEnteredCondition : TriggerCondition
         OtherRingId = ObjectId.None;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Ship = ini.GetValueString(0);
-        Ring = ini.GetValueString(1);
-        OtherRing = ini.GetValueString(2);
+        Ship = ini.GetString(0);
+        Ring = ini.GetString(1);
+        OtherRing = ini.GetString(2);
         RingId = ObjectId.FromNickname(Ring);
         OtherRingId = ObjectId.FromNickname(OtherRing);
     }

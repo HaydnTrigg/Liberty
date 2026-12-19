@@ -378,10 +378,10 @@ public class ChatControl : WindowControl
         }
         total += otherCount + groupCount;
 
-        Func<Chat.GroupRow, Chat.GroupRow, int> comparer = Ascending[SortColumn] ? Chat.s_ascendingComparers[SortColumn]
+        Comparison<Chat.GroupRow> comparer = Ascending[SortColumn] ? Chat.s_ascendingComparers[SortColumn]
             : Chat.s_descendingComparers[SortColumn];
-        CRuntimeSort.QuickSort<Chat.GroupRow>(rows.AsSpan(selfRows, groupCount), comparer);
-        CRuntimeSort.QuickSort<Chat.GroupRow>(rows.AsSpan(groupCount + selfRows, otherCount), comparer);
+        rows.AsSpan(selfRows, groupCount).Sort(comparer);
+        rows.AsSpan(groupCount + selfRows, otherCount).Sort(comparer);
 
         for (int column = 0; column < Chat.ColumnCount; column++)
         {

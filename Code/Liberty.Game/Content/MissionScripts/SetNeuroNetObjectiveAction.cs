@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -14,12 +15,12 @@ public class SetNeuroNetObjectiveAction : TriggerAction
         State = new() { Kind = ObjectiveKind.Step, Queued = true, Logged = true };
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Objective.Id = NicknameId.Create(ini.GetValueString(0));
-        if (!ini.IsValueEmpty(1))
+        Objective.Id = NicknameId.Create(ini.GetString(0));
+        if (!ini.IsEmpty(1))
         {
-            string kind = ini.GetValueString(1);
+            string kind = ini.GetString(1);
             if (string.Equals(kind, "HISTORY", StringComparison.OrdinalIgnoreCase))
             {
                 State = new() { Kind = ObjectiveKind.Step, Logged = true, RepeatChanges = true };

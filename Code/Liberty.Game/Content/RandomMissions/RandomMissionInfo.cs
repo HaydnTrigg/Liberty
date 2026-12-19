@@ -1,5 +1,6 @@
 using System.IO;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -50,35 +51,35 @@ public class RandomMissionInfo : Controllers.CreateParameters, IReferenceCounted
         file.WriteLine(Invariant($"jump_pref = {(int)JumpPreference}"));
     }
 
-    public virtual void ReadValue(IniFileReader ini)
+    public virtual void ReadValue(IniReader ini)
     {
         if (ini.IsValue("offer_group"))
         {
-            OfferGroup = new ReputationGroupId((uint)ini.GetValueInt(0));
+            OfferGroup = new ReputationGroupId((uint)ini.GetInt(0));
         }
         else if (ini.IsValue("offer_base"))
         {
-            OfferBase = new BaseId((uint)ini.GetValueInt(0));
+            OfferBase = new BaseId((uint)ini.GetInt(0));
         }
         else if (ini.IsValue("reward"))
         {
-            Reward = ini.GetValueInt(0);
+            Reward = ini.GetInt(0);
         }
         else if (ini.IsValue("rep_reward"))
         {
-            ReputationReward = ini.GetValueFloat(0);
+            ReputationReward = ini.GetFloat(0);
         }
         else if (ini.IsValue("rep_hit"))
         {
-            ReputationHit = ini.GetValueFloat(0);
+            ReputationHit = ini.GetFloat(0);
         }
         else if (ini.IsValue("difficulty"))
         {
-            Difficulty = ini.GetValueFloat(0);
+            Difficulty = ini.GetFloat(0);
         }
         else if (ini.IsValue("jump_pref"))
         {
-            JumpPreference = (ConnectionType)ini.GetValueInt(0);
+            JumpPreference = (ConnectionType)ini.GetInt(0);
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Players;
 
@@ -9,9 +10,9 @@ public ref struct CostumeReader
         _costume = ref target;
     }
 
-    public bool Read(IniFileReader ini, string? prefix)
+    public bool Read(IniReader ini, string? prefix)
     {
-        string? key = ini.GetValueName();
+        string? key = ini.Name;
         string? file = ini.FileName;
         if (prefix != null)
         {
@@ -26,7 +27,7 @@ public ref struct CostumeReader
         {
             if (string.CompareOrdinal(key, bodyPart.Key) == 0)
             {
-                _costume.Part(bodyPart.Part) = GetBodypart(bodyPart.Part, ini.GetValueString(), file);
+                _costume.Part(bodyPart.Part) = GetBodypart(bodyPart.Part, ini.Value, file);
                 return true;
             }
         }
@@ -37,7 +38,7 @@ public ref struct CostumeReader
         }
         else if (string.CompareOrdinal(key, "accessory") == 0)
         {
-            uint id = GetAccessory(ini.GetValueString(), file);
+            uint id = GetAccessory(ini.Value, file);
             if (_costume.AccessoryCount < Costume.MaxAccessories)
             {
                 _costume.AddAccessory(id);
@@ -45,7 +46,7 @@ public ref struct CostumeReader
         }
         else if (string.CompareOrdinal(key, "costume") == 0)
         {
-            CostumeDescriptions.Required.GetCostume(ini.GetValueString(), ref _costume);
+            CostumeDescriptions.Required.GetCostume(ini.Value, ref _costume);
         }
         else
         {

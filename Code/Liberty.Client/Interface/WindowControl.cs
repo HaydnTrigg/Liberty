@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -130,7 +131,7 @@ public class WindowControl : Window3D, IDataViewOwner
 
     public virtual void ReadIni(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file) || !ini.FindHeader("BaseFrame") || !ini.IsHeader("BaseFrame"))
         {
             return;
@@ -140,7 +141,7 @@ public class WindowControl : Window3D, IDataViewOwner
         {
             if (ini.IsValue("mesh"))
             {
-                SetModel(ini.GetValueString(), null);
+                SetModel(ini.Value, null);
             }
             else if (ini.IsValue("offset"))
             {
@@ -157,15 +158,15 @@ public class WindowControl : Window3D, IDataViewOwner
             }
             else if (ini.IsValue("no_z_enable"))
             {
-                ZEnable = ini.GetValueNumber(0) != 0;
+                ZEnable = ini.GetNumber(0) != 0;
             }
             else if (ini.IsValue("z_order"))
             {
-                ZOrder = (uint)DoubleToInt(ini.GetValueNumber(0));
+                ZOrder = (uint)DoubleToInt(ini.GetNumber(0));
             }
             else if (ini.IsValue("tooltip"))
             {
-                ToolTip = (StringId)DoubleToInt(ini.GetValueNumber(0));
+                ToolTip = (StringId)DoubleToInt(ini.GetNumber(0));
             }
         }
 
@@ -176,7 +177,7 @@ public class WindowControl : Window3D, IDataViewOwner
             {
                 if (ini.IsValue("class_name"))
                 {
-                    WindowManager.CreateWindow(name, ini.GetValueString(), this, new IniWindowSetup(ini));
+                    WindowManager.CreateWindow(name, ini.Value, this, new IniWindowSetup(ini));
                     break;
                 }
             }

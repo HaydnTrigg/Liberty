@@ -18,8 +18,6 @@ public sealed class DeviceAbilities
 
     public bool FogW { get; private init; }
 
-    public uint SupportLevel { get; private init; }
-
     public uint BadModeWidth { get; private init; }
 
     internal static DeviceAbilities Read(ProfileSection profile, uint maxTextureSize) => new()
@@ -31,7 +29,6 @@ public sealed class DeviceAbilities
         CubeMaps = profile.GetBool("TEXTURE_CUBEMAPS", true),
         DepthBias = profile.GetBool("DEPTH_BIAS", true),
         FogW = profile.GetBool("FOG_W", true),
-        SupportLevel = profile.GetUnsigned("DEVICE_SUPPORT_LEVEL", 0),
         BadModeWidth = profile.GetUnsigned("DEVICE_BAD_MODE", 0),
     };
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -73,12 +74,12 @@ public static class NewCharacterOptions
 
         internal static NewCharacterOptions.Database s_instance = new();
 
-        internal static void ReadList(IniFileReader ini, List<string> list)
+        internal static void ReadList(IniReader ini, List<string> list)
         {
             list.Clear();
-            for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+            for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
             {
-                list.Add(ini.GetValueString(valueIndex));
+                list.Add(ini.GetString(valueIndex));
             }
         }
 
@@ -134,7 +135,7 @@ public static class NewCharacterOptions
 
         public void Load(string file)
         {
-            IniFileReader ini = new IniFileReader();
+            IniReader ini = new IniReader();
             if (!ini.Open(file))
             {
                 Log.Error($"failed to open configuration file ({file})");
@@ -150,27 +151,27 @@ public static class NewCharacterOptions
                     {
                         if (ini.IsValue("nickname"))
                         {
-                            faction.Id = NicknameId.Create(ini.GetValueString());
+                            faction.Id = NicknameId.Create(ini.Value);
                         }
                         else if (ini.IsValue("rep_group"))
                         {
-                            faction.ReputationGroup = ini.GetValueString();
+                            faction.ReputationGroup = ini.Value;
                         }
                         else if (ini.IsValue("base"))
                         {
                             NewCharacterOptions.Base @base = new NewCharacterOptions.Base();
-                            @base.Id = BaseId.FromNickname(ini.GetValueString());
-                            @base.Nickname = ini.GetValueString();
+                            @base.Id = BaseId.FromNickname(ini.Value);
+                            @base.Nickname = ini.Value;
                             AddBase(@base);
                             faction.Bases.Add(@base.Id);
                         }
                         else if (ini.IsValue("package"))
                         {
-                            faction.Packages.Add(NicknameId.Create(ini.GetValueString()));
+                            faction.Packages.Add(NicknameId.Create(ini.Value));
                         }
                         else if (ini.IsValue("pilot"))
                         {
-                            faction.Pilots.Add(NicknameId.Create(ini.GetValueString()));
+                            faction.Pilots.Add(NicknameId.Create(ini.Value));
                         }
                     }
                     AddFaction(faction);
@@ -182,26 +183,26 @@ public static class NewCharacterOptions
                     {
                         if (ini.IsValue("nickname"))
                         {
-                            package.Id = NicknameId.Create(ini.GetValueString());
+                            package.Id = NicknameId.Create(ini.Value);
                         }
                         else if (ini.IsValue("strid_name"))
                         {
                         }
                         else if (ini.IsValue("strid_desc"))
                         {
-                            package.DescriptionStringId = (StringId)DoubleToInt(ini.GetValueNumber(0));
+                            package.DescriptionStringId = (StringId)DoubleToInt(ini.GetNumber(0));
                         }
                         else if (ini.IsValue("ship"))
                         {
-                            package.Ship = ini.GetValueString();
+                            package.Ship = ini.Value;
                         }
                         else if (ini.IsValue("loadout"))
                         {
-                            package.Loadout = ini.GetValueString();
+                            package.Loadout = ini.Value;
                         }
                         else if (ini.IsValue("money"))
                         {
-                            package.Money = DoubleToInt(ini.GetValueNumber(0));
+                            package.Money = DoubleToInt(ini.GetNumber(0));
                         }
                     }
                     AddPackage(package);
@@ -213,11 +214,11 @@ public static class NewCharacterOptions
                     {
                         if (ini.IsValue("nickname"))
                         {
-                            pilot.Id = NicknameId.Create(ini.GetValueString());
+                            pilot.Id = NicknameId.Create(ini.Value);
                         }
                         else if (ini.IsValue("body"))
                         {
-                            pilot.BaseCostume = ini.GetValueString();
+                            pilot.BaseCostume = ini.Value;
                         }
                         else if (ini.IsValue("body.anim"))
                         {
@@ -225,7 +226,7 @@ public static class NewCharacterOptions
                         }
                         else if (ini.IsValue("comm"))
                         {
-                            pilot.CommCostume = ini.GetValueString();
+                            pilot.CommCostume = ini.Value;
                         }
                         else if (ini.IsValue("comm.anim"))
                         {
@@ -233,7 +234,7 @@ public static class NewCharacterOptions
                         }
                         else if (ini.IsValue("voice"))
                         {
-                            pilot.Voice = ini.GetValueString();
+                            pilot.Voice = ini.Value;
                         }
                     }
                     AddPilot(pilot);

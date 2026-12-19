@@ -4,6 +4,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Files;
 using Liberty.Platform.Interop;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Screens;
 
@@ -165,7 +166,7 @@ public class Rollover : TextWindow
     {
         string path = DataFolder.Path("interface\\Rollover.ini");
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return;
@@ -181,8 +182,8 @@ public class Rollover : TextWindow
             {
                 if (ini.IsValue("map"))
                 {
-                    StringId tipIds = (StringId)FloatToInt(ini.GetValueFloat(0));
-                    StringId rolloverIds = (StringId)FloatToInt(ini.GetValueFloat(1));
+                    StringId tipIds = (StringId)FloatToInt(ini.GetFloat(0));
+                    StringId rolloverIds = (StringId)FloatToInt(ini.GetFloat(1));
                     RolloverTable.TryAdd(tipIds, rolloverIds);
                 }
             }

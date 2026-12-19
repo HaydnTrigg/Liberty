@@ -1,4 +1,5 @@
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -30,20 +31,20 @@ public class BribeRecord
         return reputation < ReputationScale.Friendly;
     }
 
-    public bool Read(IniFileReader ini)
+    public bool Read(IniReader ini)
     {
-        if (!Reputations.GetReputationGroup(ref Faction, ini.GetValueString(0)))
+        if (!Reputations.GetReputationGroup(ref Faction, ini.GetString(0)))
         {
             return false;
         }
 
-        Cost = (uint)ini.GetValueInt(1);
+        Cost = (uint)ini.GetInt(1);
         if (Cost == 0)
         {
             return false;
         }
 
-        TextId = (StringId)ini.GetValueInt(2);
+        TextId = (StringId)ini.GetInt(2);
         return true;
     }
 }

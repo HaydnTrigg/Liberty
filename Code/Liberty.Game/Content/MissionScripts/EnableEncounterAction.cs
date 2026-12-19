@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class EnableEncounterAction : TriggerAction
@@ -9,9 +11,9 @@ public class EnableEncounterAction : TriggerAction
         Encounter = "";
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Encounter = ini.GetValueString(0);
+        Encounter = ini.GetString(0);
     }
 
     public override void Execute()

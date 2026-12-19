@@ -4,7 +4,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Engine.Cameras;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 
 namespace Liberty.Client.Bases;
 

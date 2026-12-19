@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using Liberty.Files.Ini;
 using Liberty.Network;
@@ -13,10 +14,8 @@ public sealed class ServerConfig
     private const int MaxNameCharacters = 32;
     private const int MaxDescriptionCharacters = 128;
     private const int MaxPasswordCharacters = 16;
-    private const int OldestConfigVersion = 2;
-    private const int PvpConfigVersion = 3;
-    private const int ConfigVersion = 4;
-    private const string ConfigFile = "LibertyServer.cfg";
+    private const string ConfigFile = "LibertyServer.ini";
+    private const string ConfigSection = "Server";
 
     public string Name = "";
     public string Description = "";
@@ -32,25 +31,52 @@ public sealed class ServerConfig
     public static ServerConfig Read()
     {
         ServerConfig config = new();
-        try
+        IniReader ini = new();
+        if (!ini.Open(FilePath))
         {
-            using BinaryReader reader = new(new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
-            int version = reader.ReadInt32();
-            if (version < OldestConfigVersion || version > ConfigVersion)
-            {
-                return config;
-            }
-            config.Name = ReadText(reader, MaxNameCharacters);
-            config.Description = ReadText(reader, MaxDescriptionCharacters);
-            config.Password = ReadText(reader, MaxPasswordCharacters);
-            config.AllowNewPlayers = reader.ReadBoolean();
-            config.InternetAccessible = reader.ReadBoolean();
-            config.MaxPlayers = reader.ReadInt32();
-            config.AllowPvp = version >= PvpConfigVersion ? reader.ReadBoolean() : config.AllowPvp;
-            config.MultipleCharacters = version >= ConfigVersion ? reader.ReadBoolean() : config.MultipleCharacters;
+            return config;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        while (ini.ReadHeader())
         {
+            if (!ini.IsHeader(ConfigSection))
+            {
+                continue;
+            }
+            while (ini.ReadValue())
+            {
+                if (ini.IsValue("name"))
+                {
+                    config.Name = FixedField.Text(ini.Value, MaxNameCharacters);
+                }
+                else if (ini.IsValue("description"))
+                {
+                    config.Description = FixedField.Text(ini.Value, MaxDescriptionCharacters);
+                }
+                else if (ini.IsValue("password"))
+                {
+                    config.Password = FixedField.Text(ini.Value, MaxPasswordCharacters);
+                }
+                else if (ini.IsValue("new_players"))
+                {
+                    config.AllowNewPlayers = ini.GetBool(0);
+                }
+                else if (ini.IsValue("internet"))
+                {
+                    config.InternetAccessible = ini.GetBool(0);
+                }
+                else if (ini.IsValue("max_players"))
+                {
+                    config.MaxPlayers = ini.GetInt(0);
+                }
+                else if (ini.IsValue("pvp"))
+                {
+                    config.AllowPvp = ini.GetBool(0);
+                }
+                else if (ini.IsValue("multiple_characters"))
+                {
+                    config.MultipleCharacters = ini.GetBool(0);
+                }
+            }
         }
         return config;
     }
@@ -58,18 +84,13 @@ public sealed class ServerConfig
     public void Write()
     {
         ServerModule.Current.Players.BuildLocalUserDirectory();
+        string text = string.Create(CultureInfo.InvariantCulture,
+            $"[{ConfigSection}]\r\nname = {Name}\r\ndescription = {Description}\r\npassword = {Password}\r\n" +
+            $"new_players = {Flag(AllowNewPlayers)}\r\ninternet = {Flag(InternetAccessible)}\r\nmax_players = {MaxPlayers}\r\n" +
+            $"pvp = {Flag(AllowPvp)}\r\nmultiple_characters = {Flag(MultipleCharacters)}\r\n");
         try
         {
-            using BinaryWriter writer = new(new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite));
-            writer.Write(ConfigVersion);
-            WriteText(writer, Name, MaxNameCharacters);
-            WriteText(writer, Description, MaxDescriptionCharacters);
-            WriteText(writer, Password, MaxPasswordCharacters);
-            writer.Write(AllowNewPlayers);
-            writer.Write(InternetAccessible);
-            writer.Write(MaxPlayers);
-            writer.Write(AllowPvp);
-            writer.Write(MultipleCharacters);
+            File.WriteAllText(FilePath, text);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -127,9 +148,5 @@ public sealed class ServerConfig
         value == "1" || value.Equals("yes", StringComparison.OrdinalIgnoreCase) ||
         value.Equals("on", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase);
 
-    private static string ReadText(BinaryReader reader, int maxCharacters) =>
-        FixedField.Text(Text.FromUtf16(reader.ReadBytes((maxCharacters + 1) * sizeof(char))), maxCharacters);
-
-    private static void WriteText(BinaryWriter writer, string text, int maxCharacters) =>
-        writer.Write(Text.ToUtf16(text.PadRight(maxCharacters + 1, '\0')));
+    private static string Flag(bool value) => value ? "true" : "false";
 }

@@ -8,6 +8,7 @@ using Liberty.Platform;
 using Liberty.Rendering.Materials;
 using Liberty.Rendering.Meshes;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -181,7 +182,7 @@ public static class Nebulae
             FogFlashTimer = -1.0f;
             PlaneSlices = 1;
 
-            IniFileReader ini = new();
+            IniReader ini = new();
             string path = DataFolder.Path(file);
             if (ini.Open(path))
             {
@@ -193,7 +194,7 @@ public static class Nebulae
                         {
                             if (ini.IsValue("bit_radius"))
                             {
-                                BitRadius = ini.GetValueFloat(0);
+                                BitRadius = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("color"))
                             {
@@ -203,7 +204,7 @@ public static class Nebulae
                             {
                                 if (ShapeCount < Shape.MaxPuffShapes)
                                 {
-                                    PuffShapes[ShapeCount] = Shapes.FindShape(ini.GetValueString());
+                                    PuffShapes[ShapeCount] = Shapes.FindShape(ini.Value);
                                     ShapeCount++;
                                 }
                             }
@@ -211,28 +212,28 @@ public static class Nebulae
                             {
                                 for (int shapeIndex = 0; shapeIndex < ShapeCount; shapeIndex++)
                                 {
-                                    PuffShapeWeights[shapeIndex] = ini.GetValueFloat((uint)shapeIndex);
+                                    PuffShapeWeights[shapeIndex] = ini.GetFloat((uint)shapeIndex);
                                 }
                             }
                             else if (ini.IsValue("fill_shape"))
                             {
-                                FillShape = Shapes.FindShape(ini.GetValueString());
+                                FillShape = Shapes.FindShape(ini.Value);
                             }
                             else if (ini.IsValue("plane_slices"))
                             {
-                                PlaneSlices = FloatToInt(ini.GetValueFloat(0));
+                                PlaneSlices = FloatToInt(ini.GetFloat(0));
                             }
                             else if (ini.IsValue("min_bits"))
                             {
-                                MinBits = FloatToInt(ini.GetValueFloat(0));
+                                MinBits = FloatToInt(ini.GetFloat(0));
                             }
                             else if (ini.IsValue("max_bits"))
                             {
-                                MaxBits = FloatToInt(ini.GetValueFloat(0));
+                                MaxBits = FloatToInt(ini.GetFloat(0));
                             }
                             else if (ini.IsValue("bit_radius_random_variation"))
                             {
-                                float variation = ini.GetValueFloat(0);
+                                float variation = ini.GetFloat(0);
                                 if (variation > 0.9999f)
                                 {
                                     variation = 0.9999f;
@@ -246,15 +247,15 @@ public static class Nebulae
                             }
                             else if (ini.IsValue("equator_bias"))
                             {
-                                EquatorBias = 1.0f - ini.GetValueFloat(0);
+                                EquatorBias = 1.0f - ini.GetFloat(0);
                             }
                             else if (ini.IsValue("move_bit_percent"))
                             {
-                                MoveBitPercent = ini.GetValueFloat(0);
+                                MoveBitPercent = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("opacity"))
                             {
-                                DetailOpacity = Opacity = ini.GetValueFloat(0);
+                                DetailOpacity = Opacity = ini.GetFloat(0);
                             }
                         }
                     }
@@ -275,11 +276,11 @@ public static class Nebulae
                         {
                             if (ini.IsValue("distance"))
                             {
-                                FogDistance = ini.GetValueFloat(0);
+                                FogDistance = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("near"))
                             {
-                                FogNear = ini.GetValueFloat(0);
+                                FogNear = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("color"))
                             {
@@ -294,7 +295,7 @@ public static class Nebulae
                         {
                             if (ini.IsValue("file"))
                             {
-                                Shapes.Load(DataFolder.FullPath(ini.GetValueString()));
+                                Shapes.Load(DataFolder.FullPath(ini.Value));
                             }
                         }
                     }
@@ -308,12 +309,12 @@ public static class Nebulae
                         {
                             if (ini.IsValue("gap"))
                             {
-                                FogFlashGap = ini.GetValueFloat(0);
+                                FogFlashGap = ini.GetFloat(0);
                                 FogFlashTimer = -FogFlashGap;
                             }
                             else if (ini.IsValue("duration"))
                             {
-                                FogFlashDuration = ini.GetValueFloat(0);
+                                FogFlashDuration = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("color"))
                             {
@@ -321,7 +322,7 @@ public static class Nebulae
                             }
                             else if (ini.IsValue("intensity"))
                             {
-                                FogFlashIntensity = ini.GetValueFloat(0);
+                                FogFlashIntensity = ini.GetFloat(0);
                             }
                         }
                     }
@@ -331,11 +332,11 @@ public static class Nebulae
                         {
                             if (ini.IsValue("gap"))
                             {
-                                LightGap = ini.GetValueFloat(0);
+                                LightGap = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("duration"))
                             {
-                                LightDuration = ini.GetValueFloat(0);
+                                LightDuration = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("color"))
                             {
@@ -343,11 +344,11 @@ public static class Nebulae
                             }
                             else if (ini.IsValue("ambient_intensity"))
                             {
-                                LightIntensity = ini.GetValueFloat(0);
+                                LightIntensity = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("intensity_increase"))
                             {
-                                LightFlashBonus = ini.GetValueFloat(0);
+                                LightFlashBonus = ini.GetFloat(0);
                             }
                         }
                     }
@@ -358,17 +359,17 @@ public static class Nebulae
                             if (ini.IsValue("ambient"))
                             {
                                 HasAmbient = true;
-                                Ambient.R = (byte)FloatToInt(ini.GetValueFloat(0));
-                                Ambient.G = (byte)FloatToInt(ini.GetValueFloat(1));
-                                Ambient.B = (byte)FloatToInt(ini.GetValueFloat(2));
+                                Ambient.R = (byte)FloatToInt(ini.GetFloat(0));
+                                Ambient.G = (byte)FloatToInt(ini.GetFloat(1));
+                                Ambient.B = (byte)FloatToInt(ini.GetFloat(2));
                             }
                             else if (ini.IsValue("sun_burnthrough_intensity"))
                             {
-                                SunBurnthroughIntensity = ini.GetValueFloat(0);
+                                SunBurnthroughIntensity = ini.GetFloat(0);
                             }
                             else if (ini.IsValue("sun_burnthrough_scaler"))
                             {
-                                SunBurnthroughScaler = ini.GetValueFloat(0);
+                                SunBurnthroughScaler = ini.GetFloat(0);
                             }
                         }
                     }
@@ -385,7 +386,7 @@ public static class Nebulae
                         {
                             if (ini.IsValue("exclusion"))
                             {
-                                string? name = ini.GetValueString();
+                                string? name = ini.Value;
                                 Universe.Zone? excluded = Universe.GetZone(name);
                                 if (excluded == null)
                                 {
@@ -401,7 +402,7 @@ public static class Nebulae
                             {
                                 if (exclusionCount != 0)
                                 {
-                                    Exclusions.Back().FogFar = ini.GetValueFloat(0);
+                                    Exclusions.Back().FogFar = ini.GetFloat(0);
                                 }
                             }
                             else if (ini.IsValue("zone_shell"))
@@ -410,7 +411,7 @@ public static class Nebulae
                                 if (exclusionCount != 0)
                                 {
                                     Exclusion.NebulaExclusionZone last = Exclusions.Back();
-                                    string? shell = ini.GetValueString();
+                                    string? shell = ini.Value;
                                     last.SetZoneShellName(shell);
                                     if (_shellModels.TryGetValue(NicknameId.Create(shell), out ShellModel? found))
                                     {
@@ -437,7 +438,7 @@ public static class Nebulae
                             {
                                 if (exclusionCount != 0 && model != null)
                                 {
-                                    float scale = ini.GetValueFloat(0);
+                                    float scale = ini.GetFloat(0);
                                     model.Scale = scale < 1.0f ? 1.0f : scale;
                                 }
                             }
@@ -445,7 +446,7 @@ public static class Nebulae
                             {
                                 if (exclusionCount != 0 && model != null)
                                 {
-                                    float maxAlpha = ini.GetValueFloat(0);
+                                    float maxAlpha = ini.GetFloat(0);
                                     model.BaseAlpha = maxAlpha > 1.0f ? 1.0f : maxAlpha;
                                 }
                             }

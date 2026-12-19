@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class BaseEnterCondition : TriggerCondition
@@ -8,7 +10,7 @@ public class BaseEnterCondition : TriggerCondition
 
     public BaseId Base;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         TriggerCondition.ReadBase(ini, ref Base);
     }

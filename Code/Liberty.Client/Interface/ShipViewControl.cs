@@ -12,6 +12,7 @@ using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Platform.Interop;
 using Liberty.Rendering.Meshes;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -133,7 +134,7 @@ public class ShipViewControl : WindowControl
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
+        IniReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         base.Setup(parent, setup);
 
@@ -160,7 +161,7 @@ public class ShipViewControl : WindowControl
                 }
                 else if (ini.IsValue("hardpoint"))
                 {
-                    FindHardpoint(this, ini.GetValueString());
+                    FindHardpoint(this, ini.Value);
                 }
                 else if (ini.IsValue("show_rect"))
                 {
@@ -170,11 +171,11 @@ public class ShipViewControl : WindowControl
                 }
                 else if (ini.IsValue("rect_color"))
                 {
-                    SetColor(ref RectangleColor, ini.GetValueNumber(0), ini.GetValueNumber(1), ini.GetValueNumber(2), ini.GetValueNumber(3));
+                    SetColor(ref RectangleColor, ini.GetNumber(0), ini.GetNumber(1), ini.GetNumber(2), ini.GetNumber(3));
                 }
                 else if (ini.IsValue("wire_color"))
                 {
-                    SetColor(ref WireColor, ini.GetValueNumber(0), ini.GetValueNumber(1), ini.GetValueNumber(2), ini.GetValueNumber(3));
+                    SetColor(ref WireColor, ini.GetNumber(0), ini.GetNumber(1), ini.GetNumber(2), ini.GetNumber(3));
                 }
             }
         }

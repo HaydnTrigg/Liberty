@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Common;
 
 public interface ICommReferrable
@@ -20,13 +22,13 @@ public interface ICommReferrable
         return self.MessageIdPrefix;
     }
 
-    bool ReadCommIniData(IniFileReader ini) => ReadCommIniData(this, ini);
+    bool ReadCommIniData(IniReader ini) => ReadCommIniData(this, ini);
 
-    static bool ReadCommIniData(ICommReferrable self, IniFileReader ini)
+    static bool ReadCommIniData(ICommReferrable self, IniReader ini)
     {
         if (ini.IsValue("msg_id_prefix"))
         {
-            self.MessageIdPrefix = ini.GetValueString() ?? "";
+            self.MessageIdPrefix = ini.Value ?? "";
             return true;
         }
         return false;

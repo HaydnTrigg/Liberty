@@ -312,7 +312,7 @@ public class IntroFocus : GameEnvironment
                 supportObject.Update(step);
             }
         }
-        Letterbox.Update(LocationController.GetCamera(), stepSeconds);
+        Letterbox.Update(LocationController.GetCamera());
         ScreenFade.Update(stepSeconds);
         ModelLibraryRegister.Update(deltaTime);
         if (DisplayManager.BeginScene())

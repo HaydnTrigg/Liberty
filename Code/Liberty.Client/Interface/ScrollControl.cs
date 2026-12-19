@@ -1,6 +1,7 @@
 using System;
 using Liberty.Client.Common;
 using Liberty.Engine.Mathematics;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -299,7 +300,7 @@ public class ScrollControl : WindowControl
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
+        IniReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         SetupOwn(parent);
 
@@ -309,7 +310,7 @@ public class ScrollControl : WindowControl
             {
                 if (ini.IsValue("back_mesh"))
                 {
-                    SetMesh(ini.GetValueString(), BackMesh, BackTransform);
+                    SetMesh(ini.Value, BackMesh, BackTransform);
                 }
                 else if (ini.IsValue("back_offset"))
                 {
@@ -319,7 +320,7 @@ public class ScrollControl : WindowControl
                 }
                 else if (ini.IsValue("back_hp"))
                 {
-                    GetParentHardpoint(ini.GetValueString(), ref BackHardpoint);
+                    GetParentHardpoint(ini.Value, ref BackHardpoint);
                 }
                 else if (ini.IsValue("back_mouse"))
                 {
@@ -327,11 +328,11 @@ public class ScrollControl : WindowControl
                 }
                 else if (ini.IsValue("back_no_mesh_render"))
                 {
-                    BackNoMeshRender = ini.GetValueNumber(0) != 0;
+                    BackNoMeshRender = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("nextb_mesh"))
                 {
-                    SetMesh(ini.GetValueString(), NextButtonMesh, NextButtonTransform);
+                    SetMesh(ini.Value, NextButtonMesh, NextButtonTransform);
                 }
                 else if (ini.IsValue("nextb_offset"))
                 {
@@ -341,7 +342,7 @@ public class ScrollControl : WindowControl
                 }
                 else if (ini.IsValue("nextb_hp"))
                 {
-                    GetParentHardpoint(ini.GetValueString(), ref NextButtonHardpoint);
+                    GetParentHardpoint(ini.Value, ref NextButtonHardpoint);
                 }
                 else if (ini.IsValue("nextb_mouse"))
                 {
@@ -349,11 +350,11 @@ public class ScrollControl : WindowControl
                 }
                 else if (ini.IsValue("nextb_no_mesh_render"))
                 {
-                    NextButtonNoMeshRender = ini.GetValueNumber(0) != 0;
+                    NextButtonNoMeshRender = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("prevb_mesh"))
                 {
-                    SetMesh(ini.GetValueString(), PreviousButtonMesh, PreviousButtonTransform);
+                    SetMesh(ini.Value, PreviousButtonMesh, PreviousButtonTransform);
                 }
                 else if (ini.IsValue("prevb_offset"))
                 {
@@ -363,7 +364,7 @@ public class ScrollControl : WindowControl
                 }
                 else if (ini.IsValue("prevb_hp"))
                 {
-                    GetParentHardpoint(ini.GetValueString(), ref PreviousButtonHardpoint);
+                    GetParentHardpoint(ini.Value, ref PreviousButtonHardpoint);
                 }
                 else if (ini.IsValue("prevb_mouse"))
                 {
@@ -371,11 +372,11 @@ public class ScrollControl : WindowControl
                 }
                 else if (ini.IsValue("prevb_no_mesh_render"))
                 {
-                    PreviousButtonNoMeshRender = ini.GetValueNumber(0) != 0;
+                    PreviousButtonNoMeshRender = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("thumb_mesh"))
                 {
-                    SetMesh(ini.GetValueString(), ThumbMesh, ThumbTransform);
+                    SetMesh(ini.Value, ThumbMesh, ThumbTransform);
                 }
                 else if (ini.IsValue("thumb_offset0"))
                 {
@@ -391,11 +392,11 @@ public class ScrollControl : WindowControl
                 }
                 else if (ini.IsValue("thumb_hp0"))
                 {
-                    GetParentHardpoint(ini.GetValueString(), ref ThumbFirstHardpoint);
+                    GetParentHardpoint(ini.Value, ref ThumbFirstHardpoint);
                 }
                 else if (ini.IsValue("thumb_hp1"))
                 {
-                    GetParentHardpoint(ini.GetValueString(), ref ThumbLastHardpoint);
+                    GetParentHardpoint(ini.Value, ref ThumbLastHardpoint);
                 }
                 else if (ini.IsValue("thumb_mouse"))
                 {
@@ -403,23 +404,23 @@ public class ScrollControl : WindowControl
                 }
                 else if (ini.IsValue("thumb_no_mesh_render"))
                 {
-                    ThumbNoMeshRender = ini.GetValueNumber(0) != 0;
+                    ThumbNoMeshRender = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("min_range"))
                 {
-                    MinRange = DoubleToInt(ini.GetValueNumber(0));
+                    MinRange = DoubleToInt(ini.GetNumber(0));
                 }
                 else if (ini.IsValue("max_range"))
                 {
-                    MaxRange = DoubleToInt(ini.GetValueNumber(0));
+                    MaxRange = DoubleToInt(ini.GetNumber(0));
                 }
                 else if (ini.IsValue("page_size"))
                 {
-                    PageSize = DoubleToInt(ini.GetValueNumber(0));
+                    PageSize = DoubleToInt(ini.GetNumber(0));
                 }
                 else if (ini.IsValue("slider_behavior"))
                 {
-                    SliderBehavior = ini.GetValueNumber(0) != 0;
+                    SliderBehavior = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("no_z_enable"))
                 {

@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -25,18 +26,18 @@ public class TradelaneExitedCondition : TriggerCondition
         RingId = ObjectId.None;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Ship = ini.GetValueString(0);
-        Ring = ini.GetValueString(1);
+        Ship = ini.GetString(0);
+        Ring = ini.GetString(1);
         if (!string.Equals(Ring, "ANY", StringComparison.OrdinalIgnoreCase))
         {
             RingId = ObjectId.FromNickname(Ring);
         }
 
-        if (!ini.IsValueEmpty(2))
+        if (!ini.IsEmpty(2))
         {
-            OtherRing = ini.GetValueString(2);
+            OtherRing = ini.GetString(2);
             OtherRingId = ObjectId.FromNickname(OtherRing);
         }
     }

@@ -1,6 +1,7 @@
 using System.IO;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -33,23 +34,23 @@ public class DistanceToPositionCondition : TriggerCondition
 
     public ObjectId ObjectId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         TriggerCondition.ReadSide(ini, ref Inside);
-        Object = ini.GetValueString(1);
-        Position.X = ini.GetValueFloat(2);
-        Position.Y = ini.GetValueFloat(3);
-        Position.Z = ini.GetValueFloat(4);
+        Object = ini.GetString(1);
+        Position.X = ini.GetFloat(2);
+        Position.Y = ini.GetFloat(3);
+        Position.Z = ini.GetFloat(4);
 
-        DistanceSquared = ini.GetValueFloat(5);
+        DistanceSquared = ini.GetFloat(5);
         if (!(DistanceSquared <= 0.0f))
         {
             DistanceSquared = DistanceSquared * DistanceSquared;
         }
 
-        if (!ini.IsValueEmpty(6) && ini.GetValueFloat(6) >= 0.0f)
+        if (!ini.IsEmpty(6) && ini.GetFloat(6) >= 0.0f)
         {
-            Duration = ini.GetValueFloat(6);
+            Duration = ini.GetFloat(6);
         }
 
         TriggerCondition.ReadTick(ini, 7, ref Tick);
@@ -91,14 +92,14 @@ public class DistanceToPositionCondition : TriggerCondition
         file.WriteLine(Invariant($"Cnd_DistVec = {TimeLeft:F6}, {LastDistanceSquared:F6}"));
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("Cnd_DistVec"))
             {
-                TimeLeft = ini.GetValueFloat(0);
-                LastDistanceSquared = ini.GetValueFloat(1);
+                TimeLeft = ini.GetFloat(0);
+                LastDistanceSquared = ini.GetFloat(1);
             }
         }
     }

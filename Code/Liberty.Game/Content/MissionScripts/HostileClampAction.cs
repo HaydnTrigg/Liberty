@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class HostileClampAction : TriggerAction
@@ -9,9 +11,9 @@ public class HostileClampAction : TriggerAction
         Clamp = true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Clamp = !ini.GetValueBool(0);
+        Clamp = !ini.GetBool(0);
     }
 
     public override void Execute()

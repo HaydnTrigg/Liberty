@@ -202,27 +202,7 @@ public sealed class ClientSoundManager
         ReverbSettings reverb = new((EaxEnvironment)audioProperties.GetUnsigned("reverbBaseEnvironment", (uint)EaxEnvironment.Generic),
             audioProperties.GetFloat("reverbMasterVolume", 0.0f), audioProperties.GetFloat("reverbDecayTime", 0.1f), audioProperties.GetFloat("reverbDamping", 1.0f));
 
-        bool useHardware = !soundManager.GetBool("useNoHW", false);
-        Log.Notice($"SoundMgr:2D HW{(soundManager.GetBool("use2DHW", useHardware) ? "" : " NOT")} requested and DISABLED with 0 HW buffers available.");
-        Log.Notice($"SoundMgr:3D HW{(soundManager.GetBool("use3DHW", useHardware) ? "" : " NOT")} requested and DISABLED with 0 3D HW buffers available.");
         string algorithm = (soundManager.GetValue("3D_SW_Algorithm") ?? "LIGHT").ToUpperInvariant();
-        string? algorithmName = algorithm switch
-        {
-            "FULL" => "Full Algorithm",
-            "LIGHT" => "Light Algorithm",
-            "BASIC" => "Basic Algorithm",
-            "USER" => "User Default",
-            _ => null,
-        };
-        if (algorithmName != null)
-        {
-            Log.Notice($"SoundMgr:Using {algorithmName} for DSound3D SW buffers.");
-        }
-        if (soundManager.GetBool("createAll2DInSoftware", false))
-        {
-            Log.Notice("SoundMgr:Forcing all 2D buffers to SW.");
-        }
-
         bool rightHanded = soundManager.GetBool("rightHandedCoordinates", true);
         uint maxChannels = soundManager.GetUnsigned("maxSoundChannels", 0);
 

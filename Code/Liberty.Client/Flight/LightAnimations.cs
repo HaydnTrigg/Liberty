@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -43,7 +44,7 @@ public static class LightAnimations
 
     public static void LoadAnimations(string file)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(file))
         {
             return;
@@ -61,16 +62,16 @@ public static class LightAnimations
             {
                 if (ini.IsValue("name"))
                 {
-                    animation.Name = ini.GetValueString() ?? "";
+                    animation.Name = ini.Value ?? "";
                 }
                 else if (ini.IsValue("frame"))
                 {
                     AnimationFrame frame = new AnimationFrame();
-                    frame.Time = (float)ini.GetValueNumber(0);
-                    frame.Color.R = (byte)DoubleToInt(ini.GetValueNumber(1));
-                    frame.Color.G = (byte)DoubleToInt(ini.GetValueNumber(2));
-                    frame.Color.B = (byte)DoubleToInt(ini.GetValueNumber(3));
-                    frame.Range = (float)ini.GetValueNumber(4);
+                    frame.Time = (float)ini.GetNumber(0);
+                    frame.Color.R = (byte)DoubleToInt(ini.GetNumber(1));
+                    frame.Color.G = (byte)DoubleToInt(ini.GetNumber(2));
+                    frame.Color.B = (byte)DoubleToInt(ini.GetNumber(3));
+                    frame.Range = (float)ini.GetNumber(4);
                     if (frame.Range <= 0.0f)
                     {
                         frame.Range = 0.01f;

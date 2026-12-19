@@ -8,7 +8,7 @@ using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Engine.Scene;
 using Liberty.Engine.Scene.Animation;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Graphics;
 using Liberty.Rendering.Alchemy;
 using Liberty.Rendering.Materials;

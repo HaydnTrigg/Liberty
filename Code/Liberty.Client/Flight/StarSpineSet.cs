@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Graphics;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -22,34 +23,34 @@ public class StarSpineSet
     public SectionLoadResult Load(string file, string? nickname)
     {
         float radiusScale = 1.0f;
-        SectionLoadResult result = StarEffects.ReadSection(file, "spines", nickname, (IniFileReader ini) =>
+        SectionLoadResult result = StarEffects.ReadSection(file, "spines", nickname, (IniReader ini) =>
         {
             if (ini.IsValue("radius_scale"))
             {
-                radiusScale = ini.GetValueFloat(0);
+                radiusScale = ini.GetFloat(0);
             }
             else if (ini.IsValue("shape"))
             {
-                ShapeName = ini.GetValueString(0) ?? "";
+                ShapeName = ini.GetString(0) ?? "";
             }
             else if (ini.IsValue("min_radius"))
             {
-                MinRadius = ini.GetValueFloat(0);
+                MinRadius = ini.GetFloat(0);
             }
             else if (ini.IsValue("max_radius"))
             {
-                MaxRadius = ini.GetValueFloat(0);
+                MaxRadius = ini.GetFloat(0);
             }
             else if (ini.IsValue("spine"))
             {
                 StarSpine spine = new StarSpine();
                 spine.X = 0.0f;
                 spine.Y = 0.0f;
-                spine.Length = ini.GetValueFloat(0);
-                spine.Width = ini.GetValueFloat(1);
+                spine.Length = ini.GetFloat(0);
+                spine.Width = ini.GetFloat(1);
                 spine.InnerColor = StarEffects.ReadColor(ini, 2);
                 spine.OuterColor = StarEffects.ReadColor(ini, 5);
-                spine.Alpha = ini.GetValueFloat(8);
+                spine.Alpha = ini.GetFloat(8);
                 Spines.Add(spine);
             }
         });

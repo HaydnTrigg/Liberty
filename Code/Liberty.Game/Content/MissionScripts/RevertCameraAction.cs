@@ -1,10 +1,11 @@
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
 public class RevertCameraAction : TriggerAction
 {
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
     }
 

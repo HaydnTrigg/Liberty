@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Server.Space;
 
 public class DamageRootAction : ServerFuseAction
@@ -18,7 +20,7 @@ public class DamageRootAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -29,11 +31,11 @@ public class DamageRootAction : ServerFuseAction
 
             if (ini.IsValue("damage_type"))
             {
-                Relative = IsRelative(ini.GetValueString(), true);
+                Relative = IsRelative(ini.Value, true);
             }
             else if (ini.IsValue("hitpoints"))
             {
-                Hitpoints = ini.GetValueInt(0);
+                Hitpoints = ini.GetInt(0);
             }
         }
         return true;

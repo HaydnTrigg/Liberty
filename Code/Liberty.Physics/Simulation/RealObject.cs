@@ -46,14 +46,12 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		return _cacheObject;
 	}
 
-	public const int NoCollisionGroupStringLength = 8;
-
 	public SurfaceManager SurfaceManager;
 
 	public int SerialNumber;
 	int ISerialNumbered.SerialNumber => SerialNumber;
 
-	public string NoCollisionGroupIdentifier = "";
+	public CollisionGroup Group;
 	private Material? _defaultMaterial;
 
 	public Material DefaultMaterial
@@ -213,7 +211,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		_cacheObject = null;
 		ControllerPhantom = null;
 
-		NoCollisionGroupIdentifier = realObjectTemplate.NoCollisionGroupIdentifier;
+		Group = realObjectTemplate.Group;
 		PhysicalCore = new Core(this, in worldFromObjectRotation, in position, realObjectTemplate.PhysicallyUnmovable);
 		this.FrictionCore = PhysicalCore;
 		this.OriginalCore = PhysicalCore;

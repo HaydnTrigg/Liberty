@@ -1,4 +1,5 @@
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -11,9 +12,9 @@ public class InSpaceCondition : TriggerCondition
 
     public bool InSpace;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        InSpace = ini.GetValueBool(0);
+        InSpace = ini.GetBool(0);
     }
 
     public override bool Test(ControllerMessage? message)

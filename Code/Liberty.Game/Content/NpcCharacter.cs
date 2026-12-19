@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Bases;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -19,55 +20,55 @@ public class NpcCharacter
         Affiliation = ReputationGroupId.None;
     }
 
-    public bool ReadValue(IniFileReader ini, ref IdString nickname)
+    public bool ReadValue(IniReader ini, ref IdString nickname)
     {
         if (ini.IsValue("base_appr"))
         {
             int id = 0;
-            if (GameApi.GetCostumeId(ref id, ini.GetValueString()))
+            if (GameApi.GetCostumeId(ref id, ini.Value))
             {
                 Gameflow.GetCostumeById(id, ref Costume);
             }
         }
         else if (ini.IsValue("head"))
         {
-            Costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(), CostumePart.Head);
+            Costume.Head = (uint)Gameflow.GetBodyPart(ini.Value, CostumePart.Head);
         }
         else if (ini.IsValue("body"))
         {
-            Costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(), CostumePart.Body);
+            Costume.Body = (uint)Gameflow.GetBodyPart(ini.Value, CostumePart.Body);
         }
         else if (ini.IsValue("lefthand"))
         {
-            Costume.LeftHand = (uint)Gameflow.GetBodyPart(ini.GetValueString(), CostumePart.LeftHand);
+            Costume.LeftHand = (uint)Gameflow.GetBodyPart(ini.Value, CostumePart.LeftHand);
         }
         else if (ini.IsValue("righthand"))
         {
-            Costume.RightHand = (uint)Gameflow.GetBodyPart(ini.GetValueString(), CostumePart.RightHand);
+            Costume.RightHand = (uint)Gameflow.GetBodyPart(ini.Value, CostumePart.RightHand);
         }
         else if (ini.IsValue("accessory"))
         {
             if (Costume.AccessoryCount < Costume.MaxAccessories)
             {
-                Costume.AddAccessory((uint)Gameflow.GetAccessory(ini.GetValueString()));
+                Costume.AddAccessory((uint)Gameflow.GetAccessory(ini.Value));
             }
         }
         else if (ini.IsValue("nickname"))
         {
-            nickname = ini.GetValueString();
+            nickname = ini.Value;
             this.Nickname = nickname;
         }
         else if (ini.IsValue("voice"))
         {
-            GameApi.GetVoiceId(ref Voice, ini.GetValueString());
+            GameApi.GetVoiceId(ref Voice, ini.Value);
         }
         else if (ini.IsValue("individual_name"))
         {
-            IndividualName = (StringId)ini.GetValueInt(0);
+            IndividualName = (StringId)ini.GetInt(0);
         }
         else if (ini.IsValue("affiliation"))
         {
-            Reputations.GetReputationGroup(ref Affiliation, ini.GetValueString());
+            Reputations.GetReputationGroup(ref Affiliation, ini.Value);
         }
         else
         {
@@ -76,7 +77,7 @@ public class NpcCharacter
         return true;
     }
 
-    public static void Read(ref IdString nickname, NpcCharacter npc, IniFileReader ini)
+    public static void Read(ref IdString nickname, NpcCharacter npc, IniReader ini)
     {
         while (ini.ReadValue())
         {

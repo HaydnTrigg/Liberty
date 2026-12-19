@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Liberty.Game.Content.Players;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -18,25 +19,25 @@ public class TimerCondition : TriggerCondition
         RunOnBase = true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Duration = ini.GetValueFloat(0);
+        Duration = ini.GetFloat(0);
 
-        if (!ini.IsValueEmpty(1))
+        if (!ini.IsEmpty(1))
         {
-            float max = ini.GetValueFloat(1);
+            float max = ini.GetFloat(1);
             float min = Duration;
 
             Duration = GameRandom.Between(min, max);
         }
 
-        if (!ini.IsValueEmpty(2))
+        if (!ini.IsEmpty(2))
         {
-            if (string.Equals(ini.GetValueString(2), "RUN_ON_BASE", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(ini.GetString(2), "RUN_ON_BASE", StringComparison.OrdinalIgnoreCase))
             {
                 RunOnBase = true;
             }
-            else if (string.Equals(ini.GetValueString(2), "RUN_IN_SPACE_ONLY", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(2), "RUN_IN_SPACE_ONLY", StringComparison.OrdinalIgnoreCase))
             {
                 RunOnBase = false;
             }
@@ -66,13 +67,13 @@ public class TimerCondition : TriggerCondition
         file.WriteLine(Invariant($"Cnd_Timer = {Elapsed:F6}"));
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("Cnd_Timer"))
             {
-                Elapsed = ini.GetValueFloat(0);
+                Elapsed = ini.GetFloat(0);
             }
         }
     }

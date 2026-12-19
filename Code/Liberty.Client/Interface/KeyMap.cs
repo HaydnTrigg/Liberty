@@ -6,6 +6,7 @@ using System.Text;
 using Liberty.Client.Common;
 using Liberty.Files;
 using Liberty.Platform;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -461,7 +462,7 @@ public static class KeyMap
         uint count = 0;
         string path = DataFolder.Path(name);
 
-        IniFileReader reader = new IniFileReader();
+        IniReader reader = new IniReader();
         if (!reader.Open(path))
         {
             return 0;
@@ -488,7 +489,7 @@ public static class KeyMap
             {
                 if (reader.IsValue("nickname"))
                 {
-                    command = FindCommand(reader.GetValueString());
+                    command = FindCommand(reader.Value);
                 }
                 else if (reader.IsValue("key") && command != null)
                 {
@@ -597,7 +598,7 @@ public static class KeyMap
         return false;
     }
 
-    internal static void ReadSet(IniFileReader reader)
+    internal static void ReadSet(IniReader reader)
     {
         KeySet set = new();
         s_keySets.Add(set);
@@ -605,11 +606,11 @@ public static class KeyMap
         {
             if (reader.IsValue("nickname"))
             {
-                set.Name = reader.GetValueString();
+                set.Name = reader.Value;
             }
             else if (reader.IsValue("key"))
             {
-                if (FindCommand(reader.GetValueString(0)) is { } command)
+                if (FindCommand(reader.GetString(0)) is { } command)
                 {
                     set.Commands.Add(command);
                 }
@@ -617,7 +618,7 @@ public static class KeyMap
         }
     }
 
-    internal static bool ReadVersion(IniFileReader reader) => reader.ReadHeader() && reader.IsHeader(KeymapVersion);
+    internal static bool ReadVersion(IniReader reader) => reader.ReadHeader() && reader.IsHeader(KeymapVersion);
 
     internal static KeySet? FindSet(string? name)
     {
@@ -636,7 +637,7 @@ public static class KeyMap
         int count = 0;
         string path = DataFolder.Path(name);
 
-        IniFileReader reader = new IniFileReader();
+        IniReader reader = new IniReader();
         if (reader.Open(path))
         {
             if (!ReadVersion(reader))

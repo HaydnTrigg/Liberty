@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Common;
 
 public static class LoadingProgress
@@ -5,6 +7,7 @@ public static class LoadingProgress
     public static void Register(ILoadingScreen? screen)
     {
         s_screen = screen;
+        IniReader.Opening = screen != null ? Refresh : null;
     }
 
     internal static ILoadingScreen? s_screen;

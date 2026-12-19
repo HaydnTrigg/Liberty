@@ -40,11 +40,6 @@ public static class DisplayManager
 
     public static void Activate(bool active)
     {
-        if (s_windowFullscreen && !s_windowActive && active)
-        {
-            IsDeviceReady = false;
-        }
-
         s_windowActive = active;
         Mouse.SetWindowActive(active, ScreenWidth, ScreenHeight, s_windowFullscreen);
     }

@@ -1,4 +1,5 @@
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,9 +11,9 @@ public class AdjustAccountAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Amount = ini.GetValueInt(0);
+        Amount = ini.GetInt(0);
     }
 
     public override void Execute()

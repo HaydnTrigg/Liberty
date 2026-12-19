@@ -1,4 +1,5 @@
 using Liberty.Game.Common.Ai;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -14,10 +15,10 @@ public class EnableManeuverAction : TriggerAction
         Enable = true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Maneuver = BehaviorTypes.GetBehaviorId(ini.GetValueString(0));
-        Enable = ini.GetValueBool(1);
+        Maneuver = BehaviorTypes.GetBehaviorId(ini.GetString(0));
+        Enable = ini.GetBool(1);
     }
 
     public override void Execute()

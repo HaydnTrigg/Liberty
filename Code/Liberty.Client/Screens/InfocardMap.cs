@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Screens;
 
@@ -60,7 +61,7 @@ public static class InfocardMap
     {
         string path = DataFolder.Path("interface\\InfocardMap.ini");
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return;
@@ -79,23 +80,23 @@ public static class InfocardMap
                     continue;
                 }
 
-                StringId ids = (StringId)FloatToInt(ini.GetValueFloat(0));
+                StringId ids = (StringId)FloatToInt(ini.GetFloat(0));
                 InfocardMapEntry entry = new();
-                entry.Infocard = (StringId)FloatToInt(ini.GetValueFloat(1));
+                entry.Infocard = (StringId)FloatToInt(ini.GetFloat(1));
                 entry.TradesEquipment = 1;
                 entry.TradesGoods = 1;
                 entry.TradesShips = 1;
-                if (!ini.IsValueEmpty(2))
+                if (!ini.IsEmpty(2))
                 {
-                    entry.TradesEquipment = FloatToInt(ini.GetValueFloat(2));
+                    entry.TradesEquipment = FloatToInt(ini.GetFloat(2));
                 }
-                if (!ini.IsValueEmpty(3))
+                if (!ini.IsEmpty(3))
                 {
-                    entry.TradesGoods = FloatToInt(ini.GetValueFloat(3));
+                    entry.TradesGoods = FloatToInt(ini.GetFloat(3));
                 }
-                if (!ini.IsValueEmpty(4))
+                if (!ini.IsEmpty(4))
                 {
-                    entry.TradesShips = FloatToInt(ini.GetValueFloat(4));
+                    entry.TradesShips = FloatToInt(ini.GetFloat(4));
                 }
                 entries.TryAdd(ids, entry);
             }

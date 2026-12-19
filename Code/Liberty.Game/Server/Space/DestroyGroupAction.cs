@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Space;
 
@@ -19,7 +20,7 @@ public class DestroyGroupAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -30,11 +31,11 @@ public class DestroyGroupAction : ServerFuseAction
 
             if (ini.IsValue("group_name"))
             {
-                GroupName = new CacheString(ini.GetValueString());
+                GroupName = new CacheString(ini.Value);
             }
             else if (ini.IsValue("fate"))
             {
-                ReadFate(ini.GetValueString(), ref Fate, false);
+                ReadFate(ini.Value, ref Fate, false);
             }
         }
         return true;

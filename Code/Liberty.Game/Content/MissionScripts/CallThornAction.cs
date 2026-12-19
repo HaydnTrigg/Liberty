@@ -1,5 +1,6 @@
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -21,24 +22,24 @@ public class CallThornAction : TriggerAction
         Mode = SpaceScriptKind.None;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Script = ini.GetValueString(0);
+        Script = ini.GetString(0);
 
-        if (!ini.IsValueEmpty(2))
+        if (!ini.IsEmpty(2))
         {
             Object = PlayerShip.ScriptNickname;
-            float z = (float)ini.GetValueInt(3);
-            float y = (float)ini.GetValueInt(2);
-            float x = (float)ini.GetValueInt(1);
+            float z = (float)ini.GetInt(3);
+            float y = (float)ini.GetInt(2);
+            float x = (float)ini.GetInt(1);
             Position = new Vector(x, y, z);
             Mode = SpaceScriptKind.Offset;
         }
         else
         {
-            if (!ini.IsValueEmpty(1))
+            if (!ini.IsEmpty(1))
             {
-                Object = ini.GetValueString(1);
+                Object = ini.GetString(1);
             }
             else
             {

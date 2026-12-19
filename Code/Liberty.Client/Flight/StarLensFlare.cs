@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -21,30 +22,30 @@ public class StarLensFlare
     }
 
     public SectionLoadResult Load(string file, string? nickname) =>
-        StarEffects.ReadSection(file, "lens_flare", nickname, (IniFileReader ini) =>
+        StarEffects.ReadSection(file, "lens_flare", nickname, (IniReader ini) =>
         {
             if (ini.IsValue("bead"))
             {
                 StarFlareBead bead = new StarFlareBead();
-                bead.Position = ini.GetValueFloat(0);
-                bead.Size = ini.GetValueFloat(1);
-                bead.R = ini.GetValueFloat(2);
-                bead.G = ini.GetValueFloat(3);
-                bead.B = ini.GetValueFloat(4);
-                bead.A = ini.GetValueFloat(5);
+                bead.Position = ini.GetFloat(0);
+                bead.Size = ini.GetFloat(1);
+                bead.R = ini.GetFloat(2);
+                bead.G = ini.GetFloat(3);
+                bead.B = ini.GetFloat(4);
+                bead.A = ini.GetFloat(5);
                 Beads.Add(bead);
             }
             else if (ini.IsValue("min_radius"))
             {
-                MinRadius = ini.GetValueFloat(0);
+                MinRadius = ini.GetFloat(0);
             }
             else if (ini.IsValue("max_radius"))
             {
-                MaxRadius = ini.GetValueFloat(0);
+                MaxRadius = ini.GetFloat(0);
             }
             else if (ini.IsValue("shape"))
             {
-                ShapeName = ini.GetValueString() ?? "";
+                ShapeName = ini.Value ?? "";
             }
         });
 

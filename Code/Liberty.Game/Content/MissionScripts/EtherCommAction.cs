@@ -1,5 +1,6 @@
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -26,14 +27,14 @@ public class EtherCommAction : TriggerAction
         Priority = -1;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        GameApi.GetVoiceId(ref Voice, ini.GetValueString(0));
-        SenderNameIds = (StringId)ini.GetValueInt(1);
-        Sender = ini.GetValueString(2);
-        Line = GameApi.GetNicknameId(ini.GetValueString(3));
+        GameApi.GetVoiceId(ref Voice, ini.GetString(0));
+        SenderNameIds = (StringId)ini.GetInt(1);
+        Sender = ini.GetString(2);
+        Line = GameApi.GetNicknameId(ini.GetString(3));
 
-        Priority = ini.GetValueInt(4);
+        Priority = ini.GetInt(4);
         if (Priority < -1 || Priority == 0 || Priority > 10)
         {
             Priority = -1;

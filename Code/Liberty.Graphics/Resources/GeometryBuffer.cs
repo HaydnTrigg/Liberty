@@ -10,7 +10,6 @@ internal sealed class GeometryBuffer : IDisposable
 {
     private readonly GraphicsDevice _device;
     private readonly ushort[] _indices;
-    private byte[]? _copy;
 
     private GeometryBuffer(GraphicsDevice device, ID3D11Buffer buffer, VertexFormat vertexFormat, int stride, uint count)
     {
@@ -32,10 +31,7 @@ internal sealed class GeometryBuffer : IDisposable
 
     public ReadOnlySpan<ushort> Indices => _indices;
 
-    public ReadOnlySpan<byte> CopiedVertex(uint index) =>
-        _copy == null || index >= Count ? default : _copy.AsSpan((int)index * Stride, Stride);
-
-    public static GeometryBuffer? Create<T>(GraphicsDevice device, VertexFormat vertexFormat, ReadOnlySpan<T> contents, bool keepCopy) where T : unmanaged
+    public static GeometryBuffer? Create<T>(GraphicsDevice device, VertexFormat vertexFormat, ReadOnlySpan<T> contents) where T : unmanaged
     {
         bool isIndexBuffer = vertexFormat == VertexFormat.None;
         int stride = isIndexBuffer ? sizeof(ushort) : vertexFormat.Size();
@@ -52,21 +48,16 @@ internal sealed class GeometryBuffer : IDisposable
             return null;
         }
         GeometryBuffer created = new(device, buffer, vertexFormat, stride, length / (uint)stride);
-        created.Update(contents, keepCopy);
+        created.Update(contents);
         return created;
     }
 
-    public void Update<T>(ReadOnlySpan<T> elements, bool keepCopy) where T : unmanaged
+    public void Update<T>(ReadOnlySpan<T> elements) where T : unmanaged
     {
         ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(elements);
         if (VertexFormat == VertexFormat.None)
         {
             MemoryMarshal.Cast<byte, ushort>(bytes).CopyTo(_indices);
-        }
-        else if (keepCopy)
-        {
-            _copy ??= new byte[Count * Stride];
-            bytes.CopyTo(_copy);
         }
         _device.Context.UpdateBuffer(Buffer, 0, bytes);
     }

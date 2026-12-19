@@ -1,6 +1,7 @@
 using System;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -19,16 +20,16 @@ public class LockDockAction : TriggerAction
         Lock = null;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        Gate = ini.GetValueString(1);
+        Object = ini.GetString(0);
+        Gate = ini.GetString(1);
 
-        if (string.Equals(ini.GetValueString(2), "lock", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ini.GetString(2), "lock", StringComparison.OrdinalIgnoreCase))
         {
             Lock = true;
         }
-        else if (string.Equals(ini.GetValueString(2), "unlock", StringComparison.OrdinalIgnoreCase))
+        else if (string.Equals(ini.GetString(2), "unlock", StringComparison.OrdinalIgnoreCase))
         {
             Lock = false;
         }

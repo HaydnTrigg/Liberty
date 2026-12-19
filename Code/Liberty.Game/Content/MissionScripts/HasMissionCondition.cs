@@ -1,4 +1,5 @@
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -11,9 +12,9 @@ public class HasMissionCondition : TriggerCondition
 
     public bool ExpectsMission;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        string name = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
+        string name = NameLimits.Cut(ini.GetString(0), NameLimits.LongName);
 
         if (name == "yes")
         {

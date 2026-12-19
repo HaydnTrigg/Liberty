@@ -5,7 +5,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Engine.Scene;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Rendering.Characters;
 
 namespace Liberty.Client.Bases;

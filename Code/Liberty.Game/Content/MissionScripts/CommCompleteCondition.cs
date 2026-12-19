@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class CommCompleteCondition : TriggerCondition
@@ -15,12 +17,12 @@ public class CommCompleteCondition : TriggerCondition
 
     public ObjectId SenderId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        CommLineId = GameApi.GetNicknameId(ini.GetValueString(0));
-        if (!ini.IsValueEmpty(1))
+        CommLineId = GameApi.GetNicknameId(ini.GetString(0));
+        if (!ini.IsEmpty(1))
         {
-            Sender = ini.GetValueString(1);
+            Sender = ini.GetString(1);
         }
     }
 

@@ -2,6 +2,7 @@ using System;
 using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
 using Liberty.Graphics;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -173,15 +174,15 @@ public class StarLensGlow
 
     public SectionLoadResult Load(string file, string? nickname)
     {
-        SectionLoadResult result = StarEffects.ReadSection(file, "lens_glow", nickname, (IniFileReader ini) =>
+        SectionLoadResult result = StarEffects.ReadSection(file, "lens_glow", nickname, (IniReader ini) =>
         {
             if (ini.IsValue("shape"))
             {
-                ShapeName = ini.GetValueString() ?? "";
+                ShapeName = ini.Value ?? "";
             }
             else if (ini.IsValue("radius_scale"))
             {
-                RadiusScale = (float)ini.GetValueNumber(0);
+                RadiusScale = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("inner_color"))
             {
@@ -193,23 +194,23 @@ public class StarLensGlow
             }
             else if (ini.IsValue("glow_fade_in_seconds"))
             {
-                FadeInSeconds = (float)ini.GetValueNumber(0);
+                FadeInSeconds = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("glow_fade_out_seconds"))
             {
-                FadeOutSeconds = (float)ini.GetValueNumber(0);
+                FadeOutSeconds = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("interior_tween"))
             {
-                InteriorTween = (float)ini.GetValueNumber(0);
+                InteriorTween = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("interior_ray_tween"))
             {
-                InteriorRayTween = (float)ini.GetValueNumber(0);
+                InteriorRayTween = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("max_LOD"))
             {
-                MaxDetail = DoubleToInt(ini.GetValueNumber(0));
+                MaxDetail = DoubleToInt(ini.GetNumber(0));
             }
         });
         MixedColor = InnerColor * (float)(1.0 - InteriorTween) + OuterColor * InteriorTween;

@@ -8,6 +8,7 @@ using Liberty.Files;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Server;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Systems;
 
@@ -152,7 +153,7 @@ public static class SystemPaths
     internal static void Save()
     {
         Dictionary<SystemId, string> names = new();
-        IniFileReader ini = new();
+        IniReader ini = new();
         ContentData.OpenIni("Universe\\universe.ini", ini);
         while (ini.ReadHeader())
         {
@@ -164,7 +165,7 @@ public static class SystemPaths
             {
                 if (ini.IsValue("nickname"))
                 {
-                    string nickname = ini.GetValueString(0);
+                    string nickname = ini.GetString(0);
                     SystemId id = SystemId.None;
                     GameApi.GetSystemId(ref id, nickname);
                     names.TryAdd(id, nickname);
@@ -277,7 +278,7 @@ public static class SystemPaths
         return true;
     }
 
-    internal static void Read(IniFileReader ini, SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> table)
+    internal static void Read(IniReader ini, SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> table)
     {
         SystemId from = SystemId.None;
         SystemId destination = SystemId.None;
@@ -287,12 +288,12 @@ public static class SystemPaths
         {
             if (ini.IsValue("Path"))
             {
-                GameApi.GetSystemId(ref from, ini.GetValueString(0));
-                GameApi.GetSystemId(ref destination, ini.GetValueString(1));
-                for (uint valueIndex = 2; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                GameApi.GetSystemId(ref from, ini.GetString(0));
+                GameApi.GetSystemId(ref destination, ini.GetString(1));
+                for (uint valueIndex = 2; !ini.IsEmpty(valueIndex); valueIndex++)
                 {
                     SystemId system = SystemId.None;
-                    GameApi.GetSystemId(ref system, ini.GetValueString(valueIndex));
+                    GameApi.GetSystemId(ref system, ini.GetString(valueIndex));
                     path.Add(system);
                 }
             }
@@ -310,7 +311,7 @@ public static class SystemPaths
     internal static void ReadFile(string folder, string file, SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> table)
     {
         string path = Path.Combine(folder, file);
-        IniFileReader ini = new();
+        IniReader ini = new();
         ini.Open(path);
         while (ini.ReadHeader())
         {

@@ -83,7 +83,7 @@ public class GameCamera : EngineCamera
 
     public void Setup()
     {
-        Letterbox.Update(this, (float)FrameTiming.GetDelta());
+        Letterbox.Update(this);
         if (ClearColor || ClearDepth)
         {
             Clear();

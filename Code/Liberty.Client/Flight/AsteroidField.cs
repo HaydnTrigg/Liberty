@@ -11,6 +11,7 @@ using Liberty.Platform;
 using Liberty.Rendering;
 using Liberty.Rendering.Materials;
 using Liberty.Rendering.Meshes;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -152,7 +153,7 @@ public class AsteroidField
 
     public void Load(string? file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         string path = DataFolder.Path(file);
         CubeSize = 250;
         EmptyCubeFrequency = 0.0f;
@@ -180,8 +181,8 @@ public class AsteroidField
         if (ini.Open(path))
         {
             Loaded = true;
-            IniFileReader.State fileStart = new();
-            ini.GetState(fileStart);
+            IniPosition fileStart = IniPosition.Start;
+            fileStart = ini.Position;
             while (ini.ReadHeader())
             {
                 if (ini.IsHeader("TexturePanels"))
@@ -190,7 +191,7 @@ public class AsteroidField
                     {
                         if (ini.IsValue("file"))
                         {
-                            Shapes.Load(DataFolder.FullPath(ini.GetValueString()));
+                            Shapes.Load(DataFolder.FullPath(ini.Value));
                         }
                     }
                 }
@@ -200,53 +201,53 @@ public class AsteroidField
                     {
                         if (ini.IsValue("cube_size"))
                         {
-                            CubeSize = FloatToInt(ini.GetValueFloat(0));
+                            CubeSize = FloatToInt(ini.GetFloat(0));
                         }
                         else if (ini.IsValue("fill_dist"))
                         {
-                            FillDistance = FloatToInt(ini.GetValueFloat(0));
+                            FillDistance = FloatToInt(ini.GetFloat(0));
                         }
                         else if (ini.IsValue("LOD"))
                         {
-                            lod = FloatToInt(ini.GetValueFloat(0));
+                            lod = FloatToInt(ini.GetFloat(0));
                         }
                         else if (ini.IsValue("tint_field"))
                         {
-                            float blue = ini.GetValueFloat(2);
-                            float green = ini.GetValueFloat(1);
-                            float red = ini.GetValueFloat(0);
+                            float blue = ini.GetFloat(2);
+                            float green = ini.GetFloat(1);
+                            float red = ini.GetFloat(0);
                             Vector color = new Vector(red, green, blue);
                             AmbientColor = DiffuseColor = color / 255.0f;
                         }
                         else if (ini.IsValue("diffuse_color"))
                         {
-                            float blue = ini.GetValueFloat(2);
-                            float green = ini.GetValueFloat(1);
-                            float red = ini.GetValueFloat(0);
+                            float blue = ini.GetFloat(2);
+                            float green = ini.GetFloat(1);
+                            float red = ini.GetFloat(0);
                             Vector color = new Vector(red, green, blue);
                             DiffuseColor = color / 255.0f;
                         }
                         else if (ini.IsValue("ambient_color"))
                         {
-                            float blue = ini.GetValueFloat(2);
-                            float green = ini.GetValueFloat(1);
-                            float red = ini.GetValueFloat(0);
+                            float blue = ini.GetFloat(2);
+                            float green = ini.GetFloat(1);
+                            float red = ini.GetFloat(0);
                             Vector color = new Vector(red, green, blue);
                             AmbientColor = color / 255.0f;
                         }
                         else if (ini.IsValue("ambient_increase"))
                         {
-                            AmbientIncrease.R = (byte)FloatToInt(ini.GetValueFloat(0));
-                            AmbientIncrease.G = (byte)FloatToInt(ini.GetValueFloat(1));
-                            AmbientIncrease.B = (byte)FloatToInt(ini.GetValueFloat(2));
+                            AmbientIncrease.R = (byte)FloatToInt(ini.GetFloat(0));
+                            AmbientIncrease.G = (byte)FloatToInt(ini.GetFloat(1));
+                            AmbientIncrease.B = (byte)FloatToInt(ini.GetFloat(2));
                         }
                         else if (ini.IsValue("empty_cube_frequency"))
                         {
-                            EmptyCubeFrequency = ini.GetValueFloat(0);
+                            EmptyCubeFrequency = ini.GetFloat(0);
                         }
                         else if (ini.IsValue("max_alpha"))
                         {
-                            MaxAlpha = ini.GetValueFloat(0);
+                            MaxAlpha = ini.GetFloat(0);
                         }
                         else if (ini.IsValue("test_asteroid_placement"))
                         {
@@ -267,17 +268,17 @@ public class AsteroidField
                 }
                 else if (ini.IsHeader("ExclusionBand"))
                 {
-                    IniFileReader.State state = new();
-                    ini.GetState(state);
+                    IniPosition state = IniPosition.Start;
+                    state = ini.Position;
                     PieceGroup group = new PieceGroup();
                     ExclusionBands.Add(group);
                     group.Load(ini, Shapes);
-                    ini.SetState(state);
+                    ini.Position = state;
                     while (ini.ReadValue())
                     {
                         if (ini.IsValue("zone"))
                         {
-                            string? name = ini.GetValueString();
+                            string? name = ini.Value;
                             Universe.Zone? bandZone = Universe.GetZone(name);
                             if (bandZone == null)
                             {
@@ -300,20 +301,20 @@ public class AsteroidField
                 }
                 else if (ini.IsHeader("DynamicAsteroids"))
                 {
-                    IniFileReader.State state = new();
-                    ini.GetState(state);
+                    IniPosition state = IniPosition.Start;
+                    state = ini.Position;
                     DynamicAsteroidManager manager = new DynamicAsteroidManager(CommonField);
                     Managers.Add(manager);
                     manager.Density = (1.0f - AsteroidFields.s_detail) * 0.5f + AsteroidFields.s_detail;
                     manager.InverseDensity = 1.0f / manager.Density;
                     manager.Load(ini);
-                    ini.SetState(state);
+                    ini.Position = state;
                     bool hasZone = false;
                     while (ini.ReadValue())
                     {
                         if (ini.IsValue("zone"))
                         {
-                            string? name = ini.GetValueString();
+                            string? name = ini.Value;
                             Universe.Zone? managerZone = Universe.GetZone(name);
                             if (managerZone == null)
                             {
@@ -337,7 +338,7 @@ public class AsteroidField
 
             if (CommonField != null)
             {
-                ini.SetState(fileStart);
+                ini.Position = fileStart;
                 CommonField.Load(ini, CubeSize);
                 CommonField.FillDistance = FloatToInt(FillDistance * DetailScale);
                 CommonField.EmptyFrequency = EmptyCubeFrequency;

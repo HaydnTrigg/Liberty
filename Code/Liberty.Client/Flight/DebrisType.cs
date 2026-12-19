@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -25,7 +26,7 @@ public class DebrisType
 
     public static void Load(string file, bool quiet)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (ini.Open(file))
         {
             while (ini.ReadHeader())
@@ -65,7 +66,7 @@ public class DebrisType
     internal static readonly SortedDictionary<uint, DebrisType> s_types = [];
     internal static readonly DebrisType s_default = new();
 
-    internal static void ReadSection(IniFileReader ini, bool quiet)
+    internal static void ReadSection(IniReader ini, bool quiet)
     {
         DebrisType type = new DebrisType();
         IdString nickname = new IdString();
@@ -74,18 +75,18 @@ public class DebrisType
         {
             if (ini.IsValue("nickname"))
             {
-                nickname = new IdString(ini.GetValueString());
+                nickname = new IdString(ini.Value);
             }
             else if (ini.IsValue("trail"))
             {
-                type.Trail = new IdString(ini.GetValueString());
+                type.Trail = new IdString(ini.Value);
             }
             else if (ini.IsValue("lifetime"))
             {
-                type.LifetimeMin = ini.GetValueFloat(0);
-                if (!ini.IsValueEmpty(1))
+                type.LifetimeMin = ini.GetFloat(0);
+                if (!ini.IsEmpty(1))
                 {
-                    float lifetimeMax = ini.GetValueFloat(1);
+                    float lifetimeMax = ini.GetFloat(1);
                     type.LifetimeMax = type.LifetimeMin < lifetimeMax ? lifetimeMax : type.LifetimeMin;
                 }
                 else
@@ -95,11 +96,11 @@ public class DebrisType
             }
             else if (ini.IsValue("explosion"))
             {
-                type.Explosion = new IdString(ini.GetValueString());
+                type.Explosion = new IdString(ini.Value);
             }
             else if (ini.IsValue("death_method"))
             {
-                string method = ini.GetValueString() ?? "";
+                string method = ini.Value ?? "";
                 if (string.Equals(method, "exploding", StringComparison.OrdinalIgnoreCase))
                 {
                     type.DeathMethod = DebrisDeath.Exploding;
@@ -111,13 +112,13 @@ public class DebrisType
             }
             else if (ini.IsValue("linear_drag"))
             {
-                type.LinearDrag = ini.GetValueFloat(0);
+                type.LinearDrag = ini.GetFloat(0);
             }
             else if (ini.IsValue("angular_drag"))
             {
-                float z = ini.GetValueFloat(2);
-                float y = ini.GetValueFloat(1);
-                float x = ini.GetValueFloat(0);
+                float z = ini.GetFloat(2);
+                float y = ini.GetFloat(1);
+                float x = ini.GetFloat(0);
                 type.AngularDrag = new Vector(x, y, z);
             }
         }

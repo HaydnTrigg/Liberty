@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Server.Space;
 
 public class ServerFuse : Fuse
@@ -27,7 +29,7 @@ public class ServerFuse : Fuse
 
     public bool DestroyRoot;
 
-    public bool Read(IniFileReader ini)
+    public bool Read(IniReader ini)
     {
         if (!ReadFuseValues(ini))
         {

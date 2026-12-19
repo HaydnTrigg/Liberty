@@ -17,7 +17,7 @@ public abstract class MissionObjective
 
     public void Delete() => Destruct();
 
-    public abstract void Read(IniFileReader ini);
+    public abstract void Read(IniReader ini);
 
     public abstract void Write(TextWriter file);
 
@@ -119,7 +119,7 @@ public abstract class MissionObjective
         return objective != null;
     }
 
-    public static void Read(IniFileReader ini, Mission? mission, ObjectiveList objectives)
+    public static void Read(IniReader ini, Mission? mission, ObjectiveList objectives)
     {
         IdString id = new();
         bool hidden = false;
@@ -130,34 +130,34 @@ public abstract class MissionObjective
         {
             if (ini.IsValue("nickname"))
             {
-                id.Id = (uint)Numbers.ParseInt(ini.GetValueString(0));
+                id.Id = (uint)Numbers.ParseInt(ini.GetString(0));
                 if (id.Id == 0)
                 {
-                    id.Id = NicknameId.Create(ini.GetValueString(0));
+                    id.Id = NicknameId.Create(ini.GetString(0));
                 }
             }
             else if (ini.IsValue("type"))
             {
-                string value = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
+                string value = NameLimits.Cut(ini.GetString(0), NameLimits.LongName);
                 MissionObjectiveType type = MissionObjectiveType.None;
 
                 if (StartsLikeNumber(value))
                 {
-                    type = (MissionObjectiveType)ini.GetValueInt(0);
+                    type = (MissionObjectiveType)ini.GetInt(0);
                 }
-                else if (string.Equals(ini.GetValueString(0), "navmarker", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(ini.GetString(0), "navmarker", StringComparison.OrdinalIgnoreCase))
                 {
                     type = MissionObjectiveType.NavMarker;
                 }
-                else if (string.Equals(ini.GetValueString(0), "base", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(ini.GetString(0), "base", StringComparison.OrdinalIgnoreCase))
                 {
                     type = MissionObjectiveType.Base;
                 }
-                else if (string.Equals(ini.GetValueString(0), "ids", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(ini.GetString(0), "ids", StringComparison.OrdinalIgnoreCase))
                 {
                     type = MissionObjectiveType.Ids;
                 }
-                else if (string.Equals(ini.GetValueString(0), "rep_inst", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(ini.GetString(0), "rep_inst", StringComparison.OrdinalIgnoreCase))
                 {
                     type = MissionObjectiveType.ReputationInstance;
                 }
@@ -174,19 +174,19 @@ public abstract class MissionObjective
             }
             else if (ini.IsValue("state"))
             {
-                string value = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
+                string value = NameLimits.Cut(ini.GetString(0), NameLimits.LongName);
                 if (StartsLikeNumber(value))
                 {
-                    state = ObjectiveState.FromNumber((uint)ini.GetValueInt(0));
+                    state = ObjectiveState.FromNumber((uint)ini.GetInt(0));
                 }
                 else
                 {
                     state = new() { Kind = ObjectiveKind.Step };
-                    if (string.Equals("ACTIVE", ini.GetValueString(0), StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals("ACTIVE", ini.GetString(0), StringComparison.OrdinalIgnoreCase))
                     {
                         hidden = false;
                     }
-                    else if (string.Equals("HIDDEN", ini.GetValueString(0), StringComparison.OrdinalIgnoreCase))
+                    else if (string.Equals("HIDDEN", ini.GetString(0), StringComparison.OrdinalIgnoreCase))
                     {
                         hidden = true;
                     }
@@ -194,7 +194,7 @@ public abstract class MissionObjective
             }
             else if (ini.IsValue("hidden"))
             {
-                hidden = ini.GetValueBool(0);
+                hidden = ini.GetBool(0);
             }
         }
 
@@ -227,22 +227,22 @@ public abstract class MissionObjective
         return !string.IsNullOrEmpty(text) && (char.IsAsciiDigit(text[0]) || text[0] == '-');
     }
 
-    internal static void ReadNavMarker(IniFileReader ini, FormattedText.NavigationMarker marker, ref StringId ids)
+    internal static void ReadNavMarker(IniReader ini, FormattedText.NavigationMarker marker, ref StringId ids)
     {
-        string value = NameLimits.Cut(ini.GetValueString(1), NameLimits.LongName);
+        string value = NameLimits.Cut(ini.GetString(1), NameLimits.LongName);
         if (StartsLikeNumber(value))
         {
-            marker.System = new SystemId((uint)ini.GetValueInt(1));
+            marker.System = new SystemId((uint)ini.GetInt(1));
         }
         else
         {
             GameApi.GetSystemId(ref marker.System, value);
         }
-        ids = (StringId)ini.GetValueInt(2);
-        marker.IdsName = (StringId)ini.GetValueInt(3);
-        float z = (float)ini.GetValueNumber(6);
-        float y = (float)ini.GetValueNumber(5);
-        float x = (float)ini.GetValueNumber(4);
+        ids = (StringId)ini.GetInt(2);
+        marker.IdsName = (StringId)ini.GetInt(3);
+        float z = (float)ini.GetNumber(6);
+        float y = (float)ini.GetNumber(5);
+        float x = (float)ini.GetNumber(4);
         marker.Position = new Vector(x, y, z);
     }
 

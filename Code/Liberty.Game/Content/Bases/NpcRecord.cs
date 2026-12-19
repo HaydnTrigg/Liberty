@@ -3,6 +3,7 @@ using Liberty.Game.Content.Players;
 using Liberty.Game.Content.RandomMissions;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Bases;
 
@@ -144,7 +145,7 @@ public class NpcRecord : NpcCharacter
         }
     }
 
-    public static void ReadNpc(ref IdString nickname, NpcRecord npc, IniFileReader ini, BaseId @base)
+    public static void ReadNpc(ref IdString nickname, NpcRecord npc, IniReader ini, BaseId @base)
     {
         while (ini.ReadValue())
         {
@@ -156,9 +157,9 @@ public class NpcRecord : NpcCharacter
             if (ini.IsValue("misn"))
             {
                 NpcMission mission = new();
-                mission.SetType(ini.GetValueString(0));
-                mission.MinDifficulty = Difficulty.Clamp(ini.GetValueFloat(1));
-                mission.MaxDifficulty = Difficulty.Clamp(ini.GetValueFloat(2));
+                mission.SetType(ini.GetString(0));
+                mission.MinDifficulty = Difficulty.Clamp(ini.GetFloat(1));
+                mission.MaxDifficulty = Difficulty.Clamp(ini.GetFloat(2));
                 npc.Missions.Add(mission);
             }
             else if (ini.IsValue("bribe"))
@@ -187,7 +188,7 @@ public class NpcRecord : NpcCharacter
             }
             else if (ini.IsValue("room"))
             {
-                npc.Rooms.Add(Gameflow.FindLocation(@base, ini.GetValueString()));
+                npc.Rooms.Add(Gameflow.FindLocation(@base, ini.Value));
             }
         }
     }

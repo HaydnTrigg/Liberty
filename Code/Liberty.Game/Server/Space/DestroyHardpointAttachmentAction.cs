@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Space;
 
@@ -19,7 +20,7 @@ public class DestroyHardpointAttachmentAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -30,11 +31,11 @@ public class DestroyHardpointAttachmentAction : ServerFuseAction
 
             if (ini.IsValue("hardpoint"))
             {
-                Hardpoint = new CacheString(ini.GetValueString());
+                Hardpoint = new CacheString(ini.Value);
             }
             else if (ini.IsValue("fate"))
             {
-                ReadFate(ini.GetValueString(), ref Fate, true);
+                ReadFate(ini.Value, ref Fate, true);
             }
         }
         return true;

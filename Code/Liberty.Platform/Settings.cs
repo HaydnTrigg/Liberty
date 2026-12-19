@@ -30,6 +30,12 @@ public static class Settings
     public static double Number(string section, string key, double defaultValue) =>
         double.TryParse(GetValue(section, key), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ? value : defaultValue;
 
+    public static bool Flag(string section, string key, bool defaultValue) => GetValue(section, key) switch
+    {
+        null => defaultValue,
+        string value => value != "0" && !value.Equals("false", StringComparison.OrdinalIgnoreCase),
+    };
+
     private static List<(string Section, string Key, string Value)> ReadValues()
     {
         List<(string Section, string Key, string Value)> values = [];

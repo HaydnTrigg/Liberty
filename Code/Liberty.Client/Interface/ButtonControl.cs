@@ -3,6 +3,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Screens;
 using Liberty.Client.Flight;
 using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -102,7 +103,7 @@ public class ButtonControl : WindowControl
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
+        IniReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         SetupOwn(parent);
 
@@ -112,15 +113,15 @@ public class ButtonControl : WindowControl
             {
                 if (ini.IsValue("mesh"))
                 {
-                    SetModel(ini.GetValueString(), null);
+                    SetModel(ini.Value, null);
                 }
                 else if (ini.IsValue("mesh2"))
                 {
-                    SecondMesh = ini.GetValueString();
+                    SecondMesh = ini.Value;
                 }
                 else if (ini.IsValue("button_sound"))
                 {
-                    string? name = ini.GetValueString();
+                    string? name = ini.Value;
                     if (name.Length != 0)
                     {
                         SoundName = name;
@@ -129,7 +130,7 @@ public class ButtonControl : WindowControl
                 }
                 else if (ini.IsValue("event"))
                 {
-                    string? name = ini.GetValueString();
+                    string? name = ini.Value;
                     if (name.Length != 0)
                     {
                         GetEventCommand(name, ref Event, ref ToolTip);
@@ -146,7 +147,7 @@ public class ButtonControl : WindowControl
                 }
                 else if (ini.IsValue("hardpoint"))
                 {
-                    GetParentHardpoint(ini.GetValueString(), ref HardpointTransform);
+                    GetParentHardpoint(ini.Value, ref HardpointTransform);
                 }
                 else if (ini.IsValue("mouse_size"))
                 {
@@ -154,25 +155,25 @@ public class ButtonControl : WindowControl
                 }
                 else if (ini.IsValue("no_mesh_render"))
                 {
-                    NoMeshRender = ini.GetValueNumber(0) != 0;
+                    NoMeshRender = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("action_button"))
                 {
                 }
                 else if (ini.IsValue("no_color_change"))
                 {
-                    NoColorChange = ini.GetValueNumber(0) != 0;
+                    NoColorChange = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("no_z_enable"))
                 {
                 }
                 else if (ini.IsValue("tooltip"))
                 {
-                    ToolTip = (StringId)DoubleToInt(ini.GetValueNumber(0));
+                    ToolTip = (StringId)DoubleToInt(ini.GetNumber(0));
                 }
                 else if (ini.IsValue("tooltip2"))
                 {
-                    SecondToolTip = (StringId)DoubleToInt(ini.GetValueNumber(0));
+                    SecondToolTip = (StringId)DoubleToInt(ini.GetNumber(0));
                 }
             }
             FindIcon();

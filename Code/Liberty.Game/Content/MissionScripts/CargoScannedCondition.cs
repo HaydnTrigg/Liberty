@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class CargoScannedCondition : TriggerCondition
@@ -18,12 +20,12 @@ public class CargoScannedCondition : TriggerCondition
 
     public ObjectId ScannedId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        if (!ini.IsValueEmpty(0) && !ini.IsValueEmpty(1))
+        if (!ini.IsEmpty(0) && !ini.IsEmpty(1))
         {
-            Scanner = ini.GetValueString(0);
-            Scanned = ini.GetValueString(1);
+            Scanner = ini.GetString(0);
+            Scanned = ini.GetString(1);
         }
     }
 

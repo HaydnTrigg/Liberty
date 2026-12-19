@@ -1,19 +1,20 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
 public class HudButton : WindowButton, IHudItem
 {
-    public HudButton(IniFileReader ini)
+    public HudButton(IniReader ini)
     {
         Transform.Translation = new Vector(0.0f, 0.0f, -5.0f);
         while (ini.ReadValue())
         {
             if (ini.IsValue("action"))
-                SetAction(ini.GetValueString());
+                SetAction(ini.Value);
             else if (ini.IsValue("object"))
-                Create(null, ini.GetValueString(), null);
+                Create(null, ini.Value, null);
             else if (ini.IsValue("object_pos"))
             {
                 Vector position = ini.GetVector();
@@ -22,7 +23,7 @@ public class HudButton : WindowButton, IHudItem
                 SetTransform(Base);
             }
             else if (ini.IsValue("tool_tip_id"))
-                ItemState.ToolTipIds = (StringId)FloatToInt(ini.GetValueFloat(0));
+                ItemState.ToolTipIds = (StringId)FloatToInt(ini.GetFloat(0));
         }
     }
 

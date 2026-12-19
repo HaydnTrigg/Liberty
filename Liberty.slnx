@@ -60,6 +60,10 @@
       <Platform Solution="*|x86" Project="x86" />
       <Platform Solution="*|x64" Project="x64" />
     </Project>
+    <Project Path="Code/Liberty.Thorn/Liberty.Thorn.csproj">
+      <Platform Solution="*|x86" Project="x86" />
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
     <Project Path="Code/Liberty.Video/Liberty.Video.csproj">
       <Platform Solution="*|x86" Project="x86" />
       <Platform Solution="*|x64" Project="x64" />

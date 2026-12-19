@@ -1,6 +1,7 @@
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -19,18 +20,18 @@ public class SetReputationAction : TriggerAction
         Value = 0.0f;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        Reputations.GetReputationGroup(ref Faction, ini.GetValueString(1));
+        Object = ini.GetString(0);
+        Reputations.GetReputationGroup(ref Faction, ini.GetString(1));
 
-        if (ini.IsNumber(ini.GetValueString(2)))
+        if (Numbers.IsNumber(ini.GetString(2)))
         {
-            Value = ini.GetValueFloat(2);
+            Value = ini.GetFloat(2);
         }
         else
         {
-            Value = Mission.GetReputationValue(NameLimits.Cut(ini.GetValueString(2), NameLimits.LongName));
+            Value = Mission.GetReputationValue(NameLimits.Cut(ini.GetString(2), NameLimits.LongName));
         }
     }
 

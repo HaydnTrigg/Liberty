@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Encounters;
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -19,7 +20,7 @@ public class VignetteDecisionTree : VignetteGenerator
     {
         _root = unchecked((uint)-1);
 
-        IniFileReader ini = new();
+        IniReader ini = new();
 
         if (ContentData.OpenIni("RandomMissions\\NpcRankToDiff.ini", ini))
         {
@@ -64,7 +65,7 @@ public class VignetteDecisionTree : VignetteGenerator
         }
     }
 
-    public void Load(IniFileReader ini)
+    public void Load(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -504,7 +505,7 @@ public class VignetteDecisionTree : VignetteGenerator
         return 1.0f < rounded ? rounded : 1.0f;
     }
 
-    internal static void ReadDifficultyToMoney(IniFileReader ini)
+    internal static void ReadDifficultyToMoney(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -517,8 +518,8 @@ public class VignetteDecisionTree : VignetteGenerator
             {
                 if (ini.IsValue("Diff2Money"))
                 {
-                    float difficulty = ini.GetValueFloat(0);
-                    int money = ini.GetValueInt(1);
+                    float difficulty = ini.GetFloat(0);
+                    int money = ini.GetInt(1);
                     ContentModule.Current._difficultyMoney.TryAdd(difficulty, money);
                 }
             }

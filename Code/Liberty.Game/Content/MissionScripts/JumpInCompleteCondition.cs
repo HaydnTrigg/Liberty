@@ -1,4 +1,5 @@
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,9 +11,9 @@ public class JumpInCompleteCondition : TriggerCondition
 
     public SystemId System;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        TriggerCondition.ReadSystem(ini.GetValueString(0), ref System);
+        TriggerCondition.ReadSystem(ini.GetString(0), ref System);
     }
 
     public override bool Test(ControllerMessage? message)

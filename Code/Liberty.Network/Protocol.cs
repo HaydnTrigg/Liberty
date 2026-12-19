@@ -2,7 +2,7 @@ namespace Liberty.Network;
 
 public static class Protocol
 {
-    public const int DefaultServerPort = 14041;
+    public const int DefaultPort = 15051;
 
     public const int DefaultMaxPlayers = 16;
 
@@ -27,8 +27,6 @@ public static class Protocol
     internal const int CompressMinimum = 32;
 
     internal const int MaxTextLength = 259;
-
-    internal const ushort DefaultPort = 2302;
 
     internal const int DiscoveryPort = 14040;
 

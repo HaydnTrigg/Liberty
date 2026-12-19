@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.Directives;
 
 public class NpcStayInRangeDirective : NpcDirective
@@ -23,7 +25,7 @@ public class NpcStayInRangeDirective : NpcDirective
         Parameters.Mode = ZoneMode.KeepIn;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         string name = TargetName;
         NpcDirective.ReadZone(ini, ZoneMode.KeepIn, Parameters, ref name);

@@ -2,7 +2,7 @@ using System;
 using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Platform;
 
 namespace Liberty.Client.Bases;

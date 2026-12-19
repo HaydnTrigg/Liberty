@@ -2,6 +2,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Engine.Cameras;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -38,7 +39,7 @@ public class TurretCamera : HudCamera
 
     public void Load(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             Log.Warning($"turret camera file not found '{file}'");
@@ -55,22 +56,22 @@ public class TurretCamera : HudCamera
                 {
                     if (ini.IsValue("tether"))
                     {
-                        float z = ini.GetValueFloat(2);
-                        float y = ini.GetValueFloat(1);
-                        float x = ini.GetValueFloat(0);
+                        float z = ini.GetFloat(2);
+                        float y = ini.GetFloat(1);
+                        float x = ini.GetFloat(0);
                         Offset = new Vector(x, y, z);
                     }
                     else if (ini.IsValue("yaw_rotate_speed"))
                     {
-                        YawRotateSpeed = ini.GetValueFloat(0);
+                        YawRotateSpeed = ini.GetFloat(0);
                     }
                     else if (ini.IsValue("pitch_rotate_speed"))
                     {
-                        PitchRotateSpeed = ini.GetValueFloat(0);
+                        PitchRotateSpeed = ini.GetFloat(0);
                     }
                     else if (ini.IsValue("accel_speed"))
                     {
-                        AccelerationSpeed = ini.GetValueFloat(0);
+                        AccelerationSpeed = ini.GetFloat(0);
                     }
                 }
             }

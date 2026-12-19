@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -17,13 +18,13 @@ public class LightFuseAction : TriggerAction
         Delay = 0.0f;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        Fuse = ini.GetValueString(1);
-        if (!ini.IsValueEmpty(2))
+        Object = ini.GetString(0);
+        Fuse = ini.GetString(1);
+        if (!ini.IsEmpty(2))
         {
-            Delay = ini.GetValueFloat(2);
+            Delay = ini.GetFloat(2);
         }
     }
 

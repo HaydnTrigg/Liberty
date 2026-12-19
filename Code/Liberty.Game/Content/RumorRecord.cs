@@ -1,6 +1,7 @@
 using System;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -24,23 +25,23 @@ public class RumorRecord : IOfferContent
         Array.Clear(Texts);
     }
 
-    public bool Read(IniFileReader ini)
+    public bool Read(IniReader ini)
     {
-        if (!StoryStates.Find(ini.GetValueString(0), ref FirstStoryState) ||
-            !StoryStates.Find(ini.GetValueString(1), ref LastStoryState))
+        if (!StoryStates.Find(ini.GetString(0), ref FirstStoryState) ||
+            !StoryStates.Find(ini.GetString(1), ref LastStoryState))
         {
             return false;
         }
-        ReputationLevel = (OfferReputationLevel)ini.GetValueInt(2);
+        ReputationLevel = (OfferReputationLevel)ini.GetInt(2);
         if (ReputationLevel is < OfferReputationLevel.Level0 or > OfferReputationLevel.Level3)
         {
             return false;
         }
 
         uint count = 0;
-        for (uint valueIndex = 3; count < (uint)Texts.Length && !ini.IsValueEmpty(valueIndex); valueIndex++)
+        for (uint valueIndex = 3; count < (uint)Texts.Length && !ini.IsEmpty(valueIndex); valueIndex++)
         {
-            Texts[count++] = (StringId)ini.GetValueInt(valueIndex);
+            Texts[count++] = (StringId)ini.GetInt(valueIndex);
         }
         return true;
     }

@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 namespace Liberty.Client.Flight;
 
 public abstract class ClientFuseAction : FuseAction
@@ -9,12 +10,12 @@ public abstract class ClientFuseAction : FuseAction
         set;
     }
 
-    internal static Vector ReadVector(IniFileReader ini)
+    internal static Vector ReadVector(IniReader ini)
     {
         Vector offset = default;
-        offset.X = ini.GetValueFloat(0);
-        offset.Y = ini.GetValueFloat(1);
-        offset.Z = ini.GetValueFloat(2);
+        offset.X = ini.GetFloat(0);
+        offset.Y = ini.GetFloat(1);
+        offset.Z = ini.GetFloat(2);
         return offset;
     }
 }

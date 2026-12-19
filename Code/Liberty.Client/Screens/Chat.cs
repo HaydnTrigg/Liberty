@@ -965,8 +965,8 @@ public static class Chat
 
     internal static int CompareSystemDescending(GroupRow left, GroupRow right) => -CompareSystem(left, right);
 
-    internal static readonly Func<GroupRow, GroupRow, int>[] s_ascendingComparers = [CompareName, CompareGroupId, CompareRank, CompareSystem];
-    internal static readonly Func<GroupRow, GroupRow, int>[] s_descendingComparers = [CompareNameDescending, CompareGroupIdDescending,
+    internal static readonly Comparison<GroupRow>[] s_ascendingComparers = [CompareName, CompareGroupId, CompareRank, CompareSystem];
+    internal static readonly Comparison<GroupRow>[] s_descendingComparers = [CompareNameDescending, CompareGroupIdDescending,
         CompareRankDescending, CompareSystemDescending];
 
     internal const StringId IdsNewPlayer = (StringId)0x60052;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -32,7 +33,7 @@ public class BeamArchetype
     public float HeadWidth;
     public float FlashSize;
 
-    public static void ReadSection(IniFileReader ini)
+    public static void ReadSection(IniReader ini)
     {
         BeamArchetype? beam = null;
 
@@ -40,7 +41,7 @@ public class BeamArchetype
         {
             if (ini.IsValue("nickname"))
             {
-                CacheString nickname = new(ini.GetValueString());
+                CacheString nickname = new(ini.Value);
                 if (!BeamArchetype.s_beams.TryGetValue(nickname.Value, out beam))
                 {
                     beam = new BeamArchetype();
@@ -88,7 +89,7 @@ public class BeamArchetype
         FlashSize = 1.0f;
     }
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         if (ini.IsValue("tip_color"))
         {
@@ -116,47 +117,47 @@ public class BeamArchetype
         }
         else if (ini.IsValue("tip_length"))
         {
-            TipLength = ini.GetValueFloat(0);
+            TipLength = ini.GetFloat(0);
         }
         else if (ini.IsValue("tail_length"))
         {
-            TailLength = ini.GetValueFloat(0);
+            TailLength = ini.GetFloat(0);
         }
         else if (ini.IsValue("core_length"))
         {
-            CoreLength = ini.GetValueFloat(0);
+            CoreLength = ini.GetFloat(0);
         }
         else if (ini.IsValue("core_width"))
         {
-            CoreWidth = ini.GetValueFloat(0);
+            CoreWidth = ini.GetFloat(0);
         }
         else if (ini.IsValue("sec_core_width"))
         {
-            SecondaryCoreWidth = ini.GetValueFloat(0);
+            SecondaryCoreWidth = ini.GetFloat(0);
         }
         else if (ini.IsValue("head_brightness"))
         {
-            HeadBrightness = ini.GetValueFloat(0);
+            HeadBrightness = ini.GetFloat(0);
         }
         else if (ini.IsValue("trail_brightness"))
         {
-            TrailBrightness = ini.GetValueFloat(0);
+            TrailBrightness = ini.GetFloat(0);
         }
         else if (ini.IsValue("flash_size"))
         {
-            FlashSize = ini.GetValueFloat(0);
+            FlashSize = ini.GetFloat(0);
         }
         else if (ini.IsValue("head_width"))
         {
-            HeadWidth = ini.GetValueFloat(0);
+            HeadWidth = ini.GetFloat(0);
         }
         else if (ini.IsValue("head_texture"))
         {
-            HeadTexture = string.CompareOrdinal(ini.GetValueString(), "ball") == 0 ? BeamHeadTexture.Ball : BeamHeadTexture.Star;
+            HeadTexture = string.CompareOrdinal(ini.Value, "ball") == 0 ? BeamHeadTexture.Ball : BeamHeadTexture.Star;
         }
         else if (ini.IsValue("trail_texture"))
         {
-            TrailTexture = string.CompareOrdinal(ini.GetValueString(), "thin") == 0 ? BeamTrailTexture.Thin : BeamTrailTexture.Wide;
+            TrailTexture = string.CompareOrdinal(ini.Value, "thin") == 0 ? BeamTrailTexture.Thin : BeamTrailTexture.Wide;
         }
     }
 

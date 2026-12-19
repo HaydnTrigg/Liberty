@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
-public sealed class IniFields<T> : Dictionary<string, Action<T, IniFileReader>>
+public sealed class IniFields<T> : Dictionary<string, Action<T, IniReader>>
 {
     public IniFields() : base(StringComparer.OrdinalIgnoreCase)
     {
@@ -13,9 +14,9 @@ public sealed class IniFields<T> : Dictionary<string, Action<T, IniFileReader>>
     {
     }
 
-    public bool Read(IniFileReader ini, T target)
+    public bool Read(IniReader ini, T target)
     {
-        if (!TryGetValue(ini.GetValueName(), out Action<T, IniFileReader>? read))
+        if (!TryGetValue(ini.Name, out Action<T, IniReader>? read))
         {
             return false;
         }

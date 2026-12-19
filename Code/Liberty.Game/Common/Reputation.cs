@@ -44,7 +44,7 @@ public static class Reputation
 
     public static void Startup(string file)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(file))
         {
             return;
@@ -58,7 +58,7 @@ public static class Reputation
             }
 
             ini.ReadValue();
-            string nickname = ini.GetValueString() ?? "";
+            string nickname = ini.Value ?? "";
 
             ReputationGroupId id = ReputationGroupId.FromNickname(nickname);
             if (!s_groups.TryGetValue(id, out ReputationGroup? group))
@@ -68,11 +68,11 @@ public static class Reputation
             }
             group.Nickname = nickname;
             ini.ReadValue();
-            group.Name = (StringId)FloatToInt(ini.GetValueFloat(0));
+            group.Name = (StringId)FloatToInt(ini.GetFloat(0));
             ini.ReadValue();
-            group.InfoCard = ini.IsValue("ids_info") ? (StringId)FloatToInt(ini.GetValueFloat(0)) : StringId.None;
+            group.InfoCard = ini.IsValue("ids_info") ? (StringId)FloatToInt(ini.GetFloat(0)) : StringId.None;
             ini.ReadValue();
-            group.ShortName = ini.IsValue("ids_short_name") ? (StringId)FloatToInt(ini.GetValueFloat(0)) : StringId.None;
+            group.ShortName = ini.IsValue("ids_short_name") ? (StringId)FloatToInt(ini.GetFloat(0)) : StringId.None;
         }
     }
 
@@ -90,7 +90,7 @@ public static class Reputation
         }
     }
 
-    public static void LoadFeelings(IniFileReader ini)
+    public static void LoadFeelings(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -100,7 +100,7 @@ public static class Reputation
             }
 
             ini.ReadValue();
-            string nickname = ini.GetValueString() ?? "";
+            string nickname = ini.Value ?? "";
 
             if (!s_groups.TryGetValue(ReputationGroupId.FromNickname(nickname), out ReputationGroup? group))
             {
@@ -113,8 +113,8 @@ public static class Reputation
                 if (ini.IsValue("rep"))
                 {
                     count++;
-                    string other = ini.GetValueString(1) ?? "";
-                    float feelings = (float)ini.GetValueNumber(0);
+                    string other = ini.GetString(1) ?? "";
+                    float feelings = (float)ini.GetNumber(0);
                     ReputationGroupId id = ReputationGroupId.FromNickname(other);
                     group.Feelings.TryAdd(id, feelings);
                 }

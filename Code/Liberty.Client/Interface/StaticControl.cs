@@ -5,6 +5,7 @@ using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
 using Liberty.Graphics;
 using Liberty.Rendering.Meshes;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -32,7 +33,7 @@ public class StaticControl : WindowControl
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
+        IniReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         SetupOwn(parent);
 
@@ -42,7 +43,7 @@ public class StaticControl : WindowControl
             {
                 if (ini.IsValue("mesh"))
                 {
-                    SetModel(ini.GetValueString(), null);
+                    SetModel(ini.Value, null);
                 }
                 else if (ini.IsValue("mouse_size"))
                 {
@@ -59,46 +60,46 @@ public class StaticControl : WindowControl
                 }
                 else if (ini.IsValue("hardpoint"))
                 {
-                    Hardpoint = ini.GetValueString();
+                    Hardpoint = ini.Value;
                     HardpointTransform = Transform.Identity;
                     if (parent != null)
                     {
                         if (parent.AsControl() is { } control)
                         {
-                            HardpointFound = control.GetHardpointTransform(ini.GetValueString(), ref HardpointTransform);
+                            HardpointFound = control.GetHardpointTransform(ini.Value, ref HardpointTransform);
                         }
                     }
                 }
                 else if (ini.IsValue("no_z_enable"))
                 {
-                    ZEnable = ini.GetValueNumber(0) != 0;
+                    ZEnable = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("zclear"))
                 {
-                    ZClear = ini.GetValueNumber(0) != 0;
+                    ZClear = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("no_mesh_render"))
                 {
-                    NoMeshRender = ini.GetValueNumber(0) != 0;
+                    NoMeshRender = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("no_wire_render"))
                 {
-                    NoWireRender = ini.GetValueNumber(0) != 0;
+                    NoWireRender = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("no_coloring"))
                 {
-                    NoColoring = ini.GetValueNumber(0) != 0;
+                    NoColoring = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("render_to_window"))
                 {
-                    RenderToWindow = ini.GetValueNumber(0) != 0;
+                    RenderToWindow = ini.GetNumber(0) != 0;
                 }
                 else if (ini.IsValue("no_clear_render"))
                 {
                 }
                 else if (ini.IsValue("force_radius"))
                 {
-                    ForceRadius = (float)ini.GetValueNumber(0);
+                    ForceRadius = (float)ini.GetNumber(0);
                 }
                 else if (ini.IsValue("rotation_speed") || ini.IsValue("enable_rotation") ||
                     ini.IsValue("starting_yaw_pitch_roll"))

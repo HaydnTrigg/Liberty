@@ -1,6 +1,7 @@
 using System;
 using Liberty.Game.Content.Missions;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -27,31 +28,31 @@ public class WatchVibeCondition : TriggerCondition
         Value = 0.0f;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        OtherObject = ini.GetValueString(1);
+        Object = ini.GetString(0);
+        OtherObject = ini.GetString(1);
 
-        if (MissionObjective.StartsLikeNumber(ini.GetValueString(2)))
+        if (MissionObjective.StartsLikeNumber(ini.GetString(2)))
         {
-            Value = ini.GetValueFloat(2);
+            Value = ini.GetFloat(2);
         }
         else
         {
-            Value = Mission.GetReputationValue(NameLimits.Cut(ini.GetIndexedValue(2), NameLimits.LongName));
+            Value = Mission.GetReputationValue(NameLimits.Cut(ini.GetString(2), NameLimits.LongName));
         }
 
-        if (!ini.IsValueEmpty(3))
+        if (!ini.IsEmpty(3))
         {
-            if (string.Equals(ini.GetValueString(3), "lt", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(ini.GetString(3), "lt", StringComparison.OrdinalIgnoreCase))
             {
                 Comparison = AttitudeComparison.AtMost;
             }
-            else if (string.Equals(ini.GetValueString(3), "gt", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(3), "gt", StringComparison.OrdinalIgnoreCase))
             {
                 Comparison = AttitudeComparison.AtLeast;
             }
-            else if (string.Equals(ini.GetValueString(3), "eq", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(3), "eq", StringComparison.OrdinalIgnoreCase))
             {
                 Comparison = AttitudeComparison.Exactly;
             }

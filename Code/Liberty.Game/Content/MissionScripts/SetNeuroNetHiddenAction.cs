@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class SetNeuroNetHiddenAction : TriggerAction
@@ -11,10 +13,10 @@ public class SetNeuroNetHiddenAction : TriggerAction
         Objective = new("");
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Objective.Id = NicknameId.Create(ini.GetValueString(0));
-        Show = !ini.GetValueBool(1);
+        Objective.Id = NicknameId.Create(ini.GetString(0));
+        Show = !ini.GetBool(1);
     }
 
     public override void Execute()

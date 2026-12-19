@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.Directives;
 
 public class NpcGotoSplineDirective : NpcGotoDirective
@@ -14,41 +16,41 @@ public class NpcGotoSplineDirective : NpcGotoDirective
         return NpcDirective.ExecuteGotoPosition(npc, PaceName, Operation);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         Report = FormattedStringIds.IdsSpace;
-        NpcDirective.ReadGotoKind(ini.GetValueString(0), Operation);
+        NpcDirective.ReadGotoKind(ini.GetString(0), Operation);
 
         Operation.GotoType = GotoType.Spline;
         {
-            float z = ini.GetValueFloat(3);
-            float y = ini.GetValueFloat(2);
-            float x = ini.GetValueFloat(1);
+            float z = ini.GetFloat(3);
+            float y = ini.GetFloat(2);
+            float x = ini.GetFloat(1);
             Operation.Spline.Points[2] = new Vector(x, y, z);
         }
         {
-            float z = ini.GetValueFloat(6);
-            float y = ini.GetValueFloat(5);
-            float x = ini.GetValueFloat(4);
+            float z = ini.GetFloat(6);
+            float y = ini.GetFloat(5);
+            float x = ini.GetFloat(4);
             Operation.Spline.Points[0] = new Vector(x, y, z);
         }
         {
-            float z = ini.GetValueFloat(9);
-            float y = ini.GetValueFloat(8);
-            float x = ini.GetValueFloat(7);
+            float z = ini.GetFloat(9);
+            float y = ini.GetFloat(8);
+            float x = ini.GetFloat(7);
             Operation.Spline.Points[1] = new Vector(x, y, z);
         }
         {
-            float z = ini.GetValueFloat(12);
-            float y = ini.GetValueFloat(11);
-            float x = ini.GetValueFloat(10);
+            float z = ini.GetFloat(12);
+            float y = ini.GetFloat(11);
+            float x = ini.GetFloat(10);
             Operation.Spline.Points[3] = new Vector(x, y, z);
         }
-        Operation.Range = ini.GetValueFloat(13);
-        Operation.KeepMoving = ini.GetValueBool(14);
-        if (!ini.IsValueEmpty(15))
+        Operation.Range = ini.GetFloat(13);
+        Operation.KeepMoving = ini.GetBool(14);
+        if (!ini.IsEmpty(15))
         {
-            Operation.Thrust = (float)ini.GetValueInt(15);
+            Operation.Thrust = (float)ini.GetInt(15);
         }
         string pace = PaceName;
         NpcDirective.ReadGotoPace(ini, 16, ref pace, Operation, ref Report);

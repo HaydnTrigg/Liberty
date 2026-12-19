@@ -4,6 +4,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Screens;
 using Liberty.Engine.Cameras;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -607,7 +608,7 @@ public static class CurrentSystem
 
     internal static void PreloadSolars(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             return;
@@ -622,7 +623,7 @@ public static class CurrentSystem
             {
                 if (ini.IsValue("archetype"))
                 {
-                    PreloadArchetype(ini.GetValueString(), Archetype.ClassType.Solar);
+                    PreloadArchetype(ini.Value, Archetype.ClassType.Solar);
                 }
             }
         }
@@ -637,11 +638,11 @@ public static class CurrentSystem
         archetypes.Clear();
     }
 
-    internal static void PreloadArchetypes(IniFileReader ini)
+    internal static void PreloadArchetypes(IniReader ini)
     {
         while (ini.ReadValue())
         {
-            string? name = ini.GetValueString();
+            string? name = ini.Value;
             if (ini.IsValue("snd"))
             {
                 Sound.AddArchetypeReference(new IdString(name));
@@ -650,8 +651,8 @@ public static class CurrentSystem
             }
             if (ini.IsValue("voice"))
             {
-                uint voice = NicknameId.Create(ini.GetValueString(0));
-                uint line = NicknameId.Create(ini.GetValueString(1));
+                uint voice = NicknameId.Create(ini.GetString(0));
+                uint line = NicknameId.Create(ini.GetString(1));
                 CurrentSystem.PreloadVoiceLine(voice, line);
                 continue;
             }
@@ -680,7 +681,7 @@ public static class CurrentSystem
             }
             else
             {
-                Log.Warning($"unknown (or old-style) preload archetype\n  ({ini.GetLine()})");
+                Log.Warning($"unknown (or old-style) preload archetype\n  ({ini.Line})");
             }
 
             if (archetype != null)
@@ -691,7 +692,7 @@ public static class CurrentSystem
             }
             else
             {
-                Log.Warning($"Failed to preload archetype\n  {ini.GetLine()}");
+                Log.Warning($"Failed to preload archetype\n  {ini.Line}");
             }
         }
     }
@@ -796,7 +797,7 @@ public static class CurrentSystem
 
         bool asteroidsLoaded = false;
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             Log.Warning($"unknown system ({file})");
@@ -812,13 +813,13 @@ public static class CurrentSystem
                 {
                     if (ini.IsValue("space_color"))
                     {
-                        s_spaceColor.R = (byte)FloatToInt(ini.GetValueFloat(0));
-                        s_spaceColor.G = (byte)FloatToInt(ini.GetValueFloat(1));
-                        s_spaceColor.B = (byte)FloatToInt(ini.GetValueFloat(2));
+                        s_spaceColor.R = (byte)FloatToInt(ini.GetFloat(0));
+                        s_spaceColor.G = (byte)FloatToInt(ini.GetFloat(1));
+                        s_spaceColor.B = (byte)FloatToInt(ini.GetFloat(2));
                     }
                     else if (ini.IsValue("space_farclip"))
                     {
-                        CameraDistances.SetFarDistance(ini.GetValueFloat(0));
+                        CameraDistances.SetFarDistance(ini.GetFloat(0));
                     }
                 }
             }
@@ -828,15 +829,15 @@ public static class CurrentSystem
                 {
                     if (ini.IsValue("space"))
                     {
-                        s_musicSpace = NicknameId.Create(ini.GetValueString());
+                        s_musicSpace = NicknameId.Create(ini.Value);
                     }
                     else if (ini.IsValue("danger"))
                     {
-                        s_musicDanger = NicknameId.Create(ini.GetValueString());
+                        s_musicDanger = NicknameId.Create(ini.Value);
                     }
                     else if (ini.IsValue("battle"))
                     {
-                        s_musicBattle = NicknameId.Create(ini.GetValueString());
+                        s_musicBattle = NicknameId.Create(ini.Value);
                     }
                     else if (ini.IsValue("explore"))
                     {
@@ -854,9 +855,9 @@ public static class CurrentSystem
                 {
                     if (ini.IsValue("color"))
                     {
-                        s_systemAmbient[0] = (byte)FloatToInt(ini.GetValueFloat(0));
-                        s_systemAmbient[1] = (byte)FloatToInt(ini.GetValueFloat(1));
-                        s_systemAmbient[2] = (byte)FloatToInt(ini.GetValueFloat(2));
+                        s_systemAmbient[0] = (byte)FloatToInt(ini.GetFloat(0));
+                        s_systemAmbient[1] = (byte)FloatToInt(ini.GetFloat(1));
+                        s_systemAmbient[2] = (byte)FloatToInt(ini.GetFloat(2));
                     }
                 }
             }
@@ -871,7 +872,7 @@ public static class CurrentSystem
                 {
                     if (ini.IsValue("spacedust"))
                     {
-                        dust = ini.GetValueString();
+                        dust = ini.Value;
                     }
                 }
                 SpaceDust.SetSystem(dust);
@@ -892,7 +893,7 @@ public static class CurrentSystem
                 {
                     if (ini.IsValue("file"))
                     {
-                        s_texturePanels.Load(DataFolder.FullPath(ini.GetValueString()));
+                        s_texturePanels.Load(DataFolder.FullPath(ini.Value));
                     }
                 }
             }
@@ -910,11 +911,11 @@ public static class CurrentSystem
                 {
                     if (ini.IsValue("file"))
                     {
-                        fieldName = ini.GetValueString() ?? "";
+                        fieldName = ini.Value ?? "";
                     }
                     else if (ini.IsValue("zone"))
                     {
-                        zone = ini.GetValueString() ?? "";
+                        zone = ini.Value ?? "";
                     }
                 }
                 AsteroidFields.Create(fieldName, zone);
@@ -928,7 +929,7 @@ public static class CurrentSystem
                 {
                     if (ini.IsValue("file"))
                     {
-                        fieldName = ini.GetValueString() ?? "";
+                        fieldName = ini.Value ?? "";
                         if (nebula == null)
                         {
                             nebula = Nebulae.Create();
@@ -936,7 +937,7 @@ public static class CurrentSystem
                     }
                     else if (ini.IsValue("zone"))
                     {
-                        zone = ini.GetValueString() ?? "";
+                        zone = ini.Value ?? "";
                     }
                 }
                 if (nebula != null)

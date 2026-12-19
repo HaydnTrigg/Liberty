@@ -1,4 +1,5 @@
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -17,7 +18,7 @@ public static class DataConfig
             return true;
         }
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(file))
         {
             return true;
@@ -38,45 +39,45 @@ public static class DataConfig
                 }
                 else if (ini.IsValue("universe"))
                 {
-                    Universe.Startup(ini.GetValueString());
+                    Universe.Startup(ini.Value);
                 }
                 else if (ini.IsValue("constants"))
                 {
-                    GameConstants.Read(ini.GetValueString());
+                    GameConstants.Read(ini.Value);
                 }
                 else if (ini.IsValue("equipment"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     WarnIfNothingNew(Archetype.LoadEquipment(path, false, factory) != 0, "EQUIPMENT", path);
                 }
                 else if (ini.IsValue("solar"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     WarnIfNothingNew(Archetype.LoadSolar(path, false, factory) != 0, "SOLAR", path);
                 }
                 else if (ini.IsValue("ships"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     WarnIfNothingNew(Archetype.LoadShips(path, false, factory) != 0, "SHIPS", path);
                 }
                 else if (ini.IsValue("asteroids"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     WarnIfNothingNew(Archetype.LoadAsteroids(path, factory) != 0, "ASTEROIDS", path);
                 }
                 else if (ini.IsValue("loadouts"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     WarnIfNothingNew(Loadout.Load(path) != 0, "LOADOUTS", path);
                 }
                 else if (ini.IsValue("bodyparts"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     CostumeDescriptions.LoadBodypartFile(path);
                 }
                 else if (ini.IsValue("costumes"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     CostumeDescriptions.LoadCostumeFile(path);
                 }
                 else if (ini.IsValue("bases"))
@@ -85,44 +86,44 @@ public static class DataConfig
                 }
                 else if (ini.IsValue("goods"))
                 {
-                    GoodList.Load(ini.GetValueString());
+                    GoodList.Load(ini.Value);
                 }
                 else if (ini.IsValue("markets"))
                 {
-                    BaseDataList.LoadMarkets(ini.GetValueString());
+                    BaseDataList.LoadMarkets(ini.Value);
                 }
                 else if (ini.IsValue("PetalDB"))
                 {
-                    PetalDatabase.Load(ini.GetValueString());
+                    PetalDatabase.Load(ini.Value);
                 }
                 else if (ini.IsValue("Groups"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     Reputation.Startup(path);
                 }
                 else if (ini.IsValue("explosions"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     WarnIfNothingNew(Archetype.LoadSimples(path, false, factory) != 0, "Explosion", path);
                 }
                 else if (ini.IsValue("fuses"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     FuseDatabase.AddFuseIniFile(path);
                 }
                 else if (ini.IsValue("WeaponModDB"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     WeaponModifierDatabase.Load(path);
                 }
                 else if (ini.IsValue("NewCharDB"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     NewCharacterOptions.TheDatabase.Load(path);
                 }
                 else if (ini.IsValue("RtcSlider"))
                 {
-                    path = DataFolder.Path(ini.GetValueString());
+                    path = DataFolder.Path(ini.Value);
                     RtcSlider.Load(path);
                 }
             }

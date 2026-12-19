@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -40,7 +41,7 @@ public class Formation
         return index < (uint)Positions.Count && Positions[(int)index].Player;
     }
 
-    public static void Read(IniFileReader ini)
+    public static void Read(IniReader ini)
     {
         Formation formation = new();
         IdString nickname = new();
@@ -50,7 +51,7 @@ public class Formation
         {
             if (ini.IsValue("nickname"))
             {
-                nickname = new IdString(ini.GetValueString());
+                nickname = new IdString(ini.Value);
                 formation.Id = nickname;
             }
             else if (ini.IsValue("pos") || ini.IsValue("pl_pos"))

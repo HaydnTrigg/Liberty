@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Liberty.Files;
 using Liberty.Files.Text;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -87,7 +88,7 @@ public static class RichText
     public static void LoadFonts(string? name)
     {
         string path = DataFolder.Path(name);
-        IniFileReader reader = new();
+        IniReader reader = new();
         if (!reader.Open(path))
         {
             return;
@@ -102,11 +103,11 @@ public static class RichText
                 {
                     if (reader.IsValue("font"))
                     {
-                        uint index = (uint)reader.GetValueInt(0);
-                        face = reader.GetIndexedValue(1);
+                        uint index = (uint)reader.GetInt(0);
+                        face = reader.GetString(1);
                         TextRenderContext.FontDescription fontDescription = new();
                         fontDescription.Name = face;
-                        fontDescription.Height = reader.GetValueInt(2);
+                        fontDescription.Height = reader.GetInt(2);
                         fontDescription.Bold = false;
                         fontDescription.Italic = false;
                         fontDescription.Underline = false;
@@ -127,11 +128,11 @@ public static class RichText
                 {
                     if (reader.IsValue("name"))
                     {
-                        id = StyleId(reader.GetValueText());
+                        id = StyleId(reader.Value);
                     }
                     else if (reader.IsValue("font"))
                     {
-                        attributes.Face = (byte)reader.GetValueInt(0);
+                        attributes.Face = (byte)reader.GetInt(0);
                         mask |= 0xF8;
                     }
                     else if (reader.IsValue("bold"))
@@ -151,14 +152,14 @@ public static class RichText
                     }
                     else if (reader.IsValue("color"))
                     {
-                        attributes.R = (byte)reader.GetValueInt(0);
-                        attributes.G = (byte)reader.GetValueInt(1);
-                        attributes.B = (byte)reader.GetValueInt(2);
+                        attributes.R = (byte)reader.GetInt(0);
+                        attributes.G = (byte)reader.GetInt(1);
+                        attributes.B = (byte)reader.GetInt(2);
                         mask |= 0xFFFFFF00;
                     }
                     else if (reader.IsValue("justify"))
                     {
-                        string? value = reader.GetValueText();
+                        string? value = reader.Value;
                         if (string.Equals(value, "left", StringComparison.OrdinalIgnoreCase))
                         {
                             list.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Left)));

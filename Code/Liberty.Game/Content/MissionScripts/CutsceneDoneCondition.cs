@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,9 +11,9 @@ public class CutsceneDoneCondition : TriggerCondition
 
     public string Rtc { get; set => field = NameLimits.Cut(value, NameLimits.FileName); } = "";
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Rtc = ini.GetValueString(0);
+        Rtc = ini.GetString(0);
     }
 
     public override bool Test(ControllerMessage? message)

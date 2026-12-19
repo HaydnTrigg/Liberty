@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -14,10 +15,10 @@ public class GiveObjectiveListAction : TriggerAction
         Ship = "";
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Ship = ini.GetValueString(0);
-        List.Id = NicknameId.Create(ini.GetValueString(1));
+        Ship = ini.GetString(0);
+        List.Id = NicknameId.Create(ini.GetString(1));
     }
 
     public override void Execute()

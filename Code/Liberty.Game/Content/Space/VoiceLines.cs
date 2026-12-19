@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Space;
 
@@ -37,7 +38,7 @@ public static class VoiceLines
         return -1.0f;
     }
 
-    public static void LoadLengths(IniFileReader ini)
+    public static void LoadLengths(IniReader ini)
     {
         uint voice = 0;
 
@@ -49,7 +50,7 @@ public static class VoiceLines
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        GameApi.GetVoiceId(ref voice, ini.GetValueString());
+                        GameApi.GetVoiceId(ref voice, ini.Value);
                     }
                 }
             }
@@ -62,11 +63,11 @@ public static class VoiceLines
                 {
                     if (ini.IsValue("msg"))
                     {
-                        line = GameApi.GetNicknameId(ini.GetValueString());
+                        line = GameApi.GetNicknameId(ini.Value);
                     }
                     else if (ini.IsValue("duration"))
                     {
-                        duration = ini.GetValueFloat(0);
+                        duration = ini.GetFloat(0);
                     }
                 }
                 if (duration != -1.0)

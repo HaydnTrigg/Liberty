@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -107,7 +108,7 @@ public class Fuse
         return index;
     }
 
-    protected bool ReadFuseValues(IniFileReader ini)
+    protected bool ReadFuseValues(IniReader ini)
     {
         FreeActions();
         Name.Clear();
@@ -118,15 +119,15 @@ public class Fuse
         {
             if (ini.IsValue("name"))
             {
-                Name = new IdString(ini.GetValueString());
+                Name = new IdString(ini.Value);
             }
             else if (ini.IsValue("lifetime"))
             {
-                Lifetime = ini.GetValueFloat(0);
+                Lifetime = ini.GetFloat(0);
             }
             else if (ini.IsValue("death_fuse"))
             {
-                DeathFuse = ini.GetValueBool(0);
+                DeathFuse = ini.GetBool(0);
             }
         }
         return true;

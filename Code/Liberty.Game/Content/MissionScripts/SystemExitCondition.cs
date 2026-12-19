@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -12,13 +13,13 @@ public class SystemExitCondition : TriggerCondition
 
     public SystemId ToSystem;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        TriggerCondition.ReadSystem(ini.GetValueString(0), ref System);
+        TriggerCondition.ReadSystem(ini.GetString(0), ref System);
 
-        if (!ini.IsValueEmpty(1))
+        if (!ini.IsEmpty(1))
         {
-            TriggerCondition.ReadSystem(ini.GetValueString(1), ref ToSystem);
+            TriggerCondition.ReadSystem(ini.GetString(1), ref ToSystem);
         }
     }
 

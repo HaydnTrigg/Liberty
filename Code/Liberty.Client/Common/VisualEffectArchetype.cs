@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Client.Flight;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -39,7 +40,7 @@ public class VisualEffectArchetype
 
     public readonly List<ModelLibraries> TextureLibraries = [];
 
-    public static void ReadSection(IniFileReader ini)
+    public static void ReadSection(IniReader ini)
     {
         VisualEffectArchetype? effect = null;
 
@@ -47,7 +48,7 @@ public class VisualEffectArchetype
         {
             if (ini.IsValue("nickname"))
             {
-                CacheString nickname = new(ini.GetValueString());
+                CacheString nickname = new(ini.Value);
                 if (!VisualEffectArchetype.s_effects.TryGetValue(nickname.Value, out effect))
                 {
                     effect = new VisualEffectArchetype();
@@ -131,19 +132,19 @@ public class VisualEffectArchetype
 
     internal static readonly SortedDictionary<string, VisualEffectArchetype> s_effects = new(StringComparer.Ordinal);
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         if (ini.IsValue("effect_crc"))
         {
-            EffectCrc = ini.GetValueInt(0);
+            EffectCrc = ini.GetInt(0);
         }
         else if (ini.IsValue("alchemy"))
         {
-            Alchemy = new UniqueCacheString(ini.GetValueString());
+            Alchemy = new UniqueCacheString(ini.Value);
         }
         else if (ini.IsValue("textures"))
         {
-            Textures.Add(new UniqueCacheString(ini.GetValueString()));
+            Textures.Add(new UniqueCacheString(ini.Value));
         }
     }
 

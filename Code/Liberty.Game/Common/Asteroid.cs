@@ -66,7 +66,7 @@ public class Asteroid : SimpleObject
     public override void InitializePhysics(in Vector velocity, in Vector angularVelocity)
     {
         PhysicsSystem.CreateParameters parameters = new();
-        parameters.CollisionGroup = "Asteroid";
+        parameters.CollisionGroup = PhysicsSystem.AsteroidGroup;
         parameters.Unmovable = true;
         parameters.Mass = 1000.0f;
         parameters.LinearDamping = 1000000.0f;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Liberty.Game.Content.Encounters;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -27,15 +28,15 @@ public class ZonePopulation
         ReliefTime = 15.0f;
     }
 
-    public void Read(IniFileReader ini, SystemInfo system, SystemZone zone)
+    public void Read(IniReader ini, SystemInfo system, SystemZone zone)
     {
         this.System = system;
 
         if (ini.IsValue("encounter"))
         {
-            uint id = NicknameId.Create(ini.GetValueString(0));
-            int difficulty = FloatToInt(ini.GetValueFloat(1));
-            float weight = ini.GetValueFloat(2);
+            uint id = NicknameId.Create(ini.GetString(0));
+            int difficulty = FloatToInt(ini.GetFloat(1));
+            float weight = ini.GetFloat(2);
 
             Encounter encounter = new();
             system.GetZoneEncounter(id, encounter);
@@ -45,23 +46,23 @@ public class ZonePopulation
             if (encounter.Factions.Count == 0)
             {
                 WeightedVector<ReputationGroupId> factions = [];
-                IniFileReader.State state = new();
+                IniPosition state = IniPosition.Start;
                 for (;;)
                 {
-                    ini.GetState(state);
+                    state = ini.Position;
                     if (!ini.ReadValue())
                     {
                         break;
                     }
                     if (!ini.IsValue("faction"))
                     {
-                        ini.SetState(state);
+                        ini.Position = state;
                         break;
                     }
 
                     ReputationGroupId group = default;
-                    Reputations.GetReputationGroup(ref group, ini.GetValueString(0));
-                    factions.Add((group, ini.GetValueFloat(1)));
+                    Reputations.GetReputationGroup(ref group, ini.GetString(0));
+                    factions.Add((group, ini.GetFloat(1)));
                 }
                 encounter.Factions.CopyFrom(factions);
             }
@@ -71,25 +72,25 @@ public class ZonePopulation
         else if (ini.IsValue("density_restriction"))
         {
             EncounterDensity restriction = new();
-            restriction.MostShips = ini.GetValueInt(0);
-            restriction.ShipClass = ini.GetValueString(1);
+            restriction.MostShips = ini.GetInt(0);
+            restriction.ShipClass = ini.GetString(1);
             DensityRestrictions.Add(restriction);
         }
         else if (ini.IsValue("population_additive"))
         {
-            PopulationAdditive = ini.GetValueBool(0);
+            PopulationAdditive = ini.GetBool(0);
         }
         else if (ini.IsValue("tradelane_attack"))
         {
-            TradeLaneAttackWeight = (float)(ini.GetValueFloat(0) * 0.01);
+            TradeLaneAttackWeight = (float)(ini.GetFloat(0) * 0.01);
         }
         else if (ini.IsValue("max_battle_size"))
         {
-            MaxBattleSize = ini.GetValueInt(0);
+            MaxBattleSize = ini.GetInt(0);
         }
         else if (ini.IsValue("relief_time"))
         {
-            ReliefTime = ini.GetValueFloat(0);
+            ReliefTime = ini.GetFloat(0);
             if (ReliefTime < 0.0f)
             {
                 ReliefTime = 0.0f;

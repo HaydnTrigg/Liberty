@@ -1,5 +1,6 @@
 using Liberty.Game.Common;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Encounters;
 
@@ -24,14 +25,14 @@ public class EncounterText
         Parameters.AddRange(other.Parameters);
     }
 
-    public virtual void Read(IniFileReader ini, uint firstValue)
+    public virtual void Read(IniReader ini, uint firstValue)
     {
-        StringId = (StringId)ini.GetValueInt(firstValue++);
+        StringId = (StringId)ini.GetInt(firstValue++);
 
         EncounterTextParameter parameter = EncounterTextParameter.None;
-        while (!ini.IsValueEmpty(firstValue))
+        while (!ini.IsEmpty(firstValue))
         {
-            Archetype.FindName(EncounterTextParameterNames.s_all.AsSpan(), ini.GetValueString(firstValue++), ref parameter);
+            Archetype.FindName(EncounterTextParameterNames.s_all.AsSpan(), ini.GetString(firstValue++), ref parameter);
             Parameters.Add(parameter);
         }
     }

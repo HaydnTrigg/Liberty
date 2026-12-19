@@ -1,5 +1,6 @@
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -17,7 +18,7 @@ public class CharacterSelectCondition : TriggerCondition
 
     public BaseId Base;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         string fixture = Fixture;
 

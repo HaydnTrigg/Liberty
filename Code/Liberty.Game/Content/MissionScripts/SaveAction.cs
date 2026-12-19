@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -13,12 +14,12 @@ public class SaveAction : TriggerAction
         Text = FormattedStringIds.IdsSpace;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        SavePoint.Id = NicknameId.Create(ini.GetValueString(0));
-        if (!ini.IsValueEmpty(1))
+        SavePoint.Id = NicknameId.Create(ini.GetString(0));
+        if (!ini.IsEmpty(1))
         {
-            Text = (StringId)ini.GetValueInt(1);
+            Text = (StringId)ini.GetInt(1);
         }
     }
 

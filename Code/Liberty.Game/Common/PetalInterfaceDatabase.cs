@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -36,7 +37,7 @@ public class PetalInterfaceDatabase
         string mesh = "";
         string[] hardpoints = Arrays.Text(MaxHardpoints);
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(path))
         {
             Log.Error($"Cannot open petal database file {path}");
@@ -51,7 +52,7 @@ public class PetalInterfaceDatabase
             }
             while (ini.ReadValue())
             {
-                string? name = ini.GetValueName();
+                string? name = ini.Name;
                 PetalCategory category = PetalCategory.None;
                 if (string.Equals(name, "room", StringComparison.OrdinalIgnoreCase))
                 {
@@ -70,18 +71,18 @@ public class PetalInterfaceDatabase
                     Log.Error($"Invalid category '{name}' in petal database file {path}");
                 }
 
-                if (ini.IsValueEmpty(0) || ini.IsValueEmpty(1))
+                if (ini.IsEmpty(0) || ini.IsEmpty(1))
                 {
-                    Log.Error($"Invalid PetalDB entry {ini.GetValueString()} in .ini file {path}, cannot find nickname and mesh");
+                    Log.Error($"Invalid PetalDB entry {ini.Value} in .ini file {path}, cannot find nickname and mesh");
                 }
 
-                nickname = ini.GetValueString(0);
-                mesh = ini.GetValueString(1);
+                nickname = ini.GetString(0);
+                mesh = ini.GetString(1);
 
                 int count = 0;
-                for (int index = 2; count < MaxHardpoints && !ini.IsValueEmpty((uint)index); index++)
+                for (int index = 2; count < MaxHardpoints && !ini.IsEmpty((uint)index); index++)
                 {
-                    hardpoints[count++] = ini.GetValueString((uint)index);
+                    hardpoints[count++] = ini.GetString((uint)index);
                 }
                 if (category != PetalCategory.None)
                 {

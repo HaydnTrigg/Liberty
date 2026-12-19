@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Content.Docking;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -37,12 +38,12 @@ public class NpcLaunchDirective : NpcDirective
         Operation.Terminal = terminal;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Operation.Target = ObjectId.FromNickname(ini.GetValueString(0));
-        Operation.Index = ini.GetValueInt(1);
+        Operation.Target = ObjectId.FromNickname(ini.GetString(0));
+        Operation.Index = ini.GetInt(1);
 
-        string typeName = ini.GetValueString(2);
+        string typeName = ini.GetString(2);
         foreach (LaunchType launchType in NpcDirective.s_launchTypes)
         {
             if (string.Equals(typeName, launchType.Name, StringComparison.OrdinalIgnoreCase))

@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System;
 using System.IO;
 using System.Linq;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server;
 
@@ -169,7 +170,7 @@ public static class Controllers
 
     public static void Load(string iniFile)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(iniFile))
         {
             return;
@@ -188,13 +189,13 @@ public static class Controllers
             {
                 if (ini.IsValue("path"))
                 {
-                    ServerModule.Current._dllPath = ini.GetValueString();
+                    ServerModule.Current._dllPath = ini.Value;
                 }
                 else if (ini.IsValue("DLL"))
                 {
-                    string dll = ini.GetValueString(0);
-                    string? name = ini.GetValueString(1);
-                    string? order = ini.GetValueString(2);
+                    string dll = ini.GetString(0);
+                    string? name = ini.GetString(1);
+                    string? order = ini.GetString(2);
 
                     Controllers.Priority priority = Controllers.Priority.PriorityNormal;
                     foreach (PriorityName entry in s_priorityNames)
@@ -248,7 +249,7 @@ public static class Controllers
         new() { Name = "LOWEST", Priority = Controllers.Priority.PriorityLowest },
     ];
 
-    internal static ControllerEntry? FindController(uint id)
+    public static ControllerEntry? FindController(uint id)
     {
         return ServerModule.Current._controllerIndex.GetValueOrDefault(id);
     }

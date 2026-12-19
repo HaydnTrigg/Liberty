@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.IO;
 using Liberty.Game.Content.Systems;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -10,15 +11,15 @@ public abstract class NpcDirective
 {
     public abstract bool Execute(NpcDirectives npc);
 
-    public virtual void Read(IniFileReader ini)
+    public virtual void Read(IniReader ini)
     {
     }
 
     public abstract NpcDirectiveType GetDirectiveType();
 
-    public void SetSourceLine(IniFileReader ini)
+    public void SetSourceLine(IniReader ini)
     {
-        SourceLine = ini.GetLine();
+        SourceLine = ini.Line;
     }
 
     public string SourceLine { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Line); } = "";
@@ -91,38 +92,38 @@ public abstract class NpcDirective
         }
     }
 
-    internal static void ReadZone(IniFileReader ini, ZoneMode mode, ShipAi.SetZoneBehaviorParameters parameters, ref string targetName)
+    internal static void ReadZone(IniReader ini, ZoneMode mode, ShipAi.SetZoneBehaviorParameters parameters, ref string targetName)
     {
         uint valueIndex = 0;
 
         parameters.Mode = mode;
 
-        if (!ini.IsValueEmpty(5))
+        if (!ini.IsEmpty(5))
         {
             parameters.ZoneType = UserZoneType.Box;
-            parameters.Corner.X = ini.GetValueFloat(valueIndex++);
-            parameters.Corner.Y = ini.GetValueFloat(valueIndex++);
-            parameters.Corner.Z = ini.GetValueFloat(valueIndex++);
-            parameters.OppositeCorner.X = ini.GetValueFloat(valueIndex++);
-            parameters.OppositeCorner.Y = ini.GetValueFloat(valueIndex++);
-            parameters.OppositeCorner.Z = ini.GetValueFloat(valueIndex++);
+            parameters.Corner.X = ini.GetFloat(valueIndex++);
+            parameters.Corner.Y = ini.GetFloat(valueIndex++);
+            parameters.Corner.Z = ini.GetFloat(valueIndex++);
+            parameters.OppositeCorner.X = ini.GetFloat(valueIndex++);
+            parameters.OppositeCorner.Y = ini.GetFloat(valueIndex++);
+            parameters.OppositeCorner.Z = ini.GetFloat(valueIndex++);
         }
-        else if (!ini.IsValueEmpty(3))
+        else if (!ini.IsEmpty(3))
         {
             parameters.ZoneType = UserZoneType.Sphere;
-            parameters.Position.X = (float)ini.GetValueInt(valueIndex++);
-            parameters.Position.Y = (float)ini.GetValueInt(valueIndex++);
-            parameters.Position.Z = (float)ini.GetValueInt(valueIndex++);
-            parameters.Radius = (float)ini.GetValueInt(valueIndex++);
+            parameters.Position.X = (float)ini.GetInt(valueIndex++);
+            parameters.Position.Y = (float)ini.GetInt(valueIndex++);
+            parameters.Position.Z = (float)ini.GetInt(valueIndex++);
+            parameters.Radius = (float)ini.GetInt(valueIndex++);
         }
         else
         {
             parameters.ZoneType = UserZoneType.ObjectSphere;
-            targetName = NameLimits.Cut(ini.GetValueString(valueIndex++), NameLimits.Nickname);
-            parameters.Radius = (float)ini.GetValueInt(valueIndex++);
+            targetName = NameLimits.Cut(ini.GetString(valueIndex++), NameLimits.Nickname);
+            parameters.Radius = (float)ini.GetInt(valueIndex++);
         }
 
-        if (!ini.IsValueEmpty(valueIndex) && !ini.GetValueBool(valueIndex))
+        if (!ini.IsEmpty(valueIndex) && !ini.GetBool(valueIndex))
         {
             parameters.Mode = ZoneMode.Clear;
         }
@@ -172,51 +173,51 @@ public abstract class NpcDirective
         new() { Name = "JUMP_GATE", Type = TerminalType.Jump },
     ];
 
-    internal static void ReadGotoPace(IniFileReader ini, uint firstValueIndex, ref string paceName, ShipAi.GotoDirective operation, ref StringId report)
+    internal static void ReadGotoPace(IniReader ini, uint firstValueIndex, ref string paceName, ShipAi.GotoDirective operation, ref StringId report)
     {
-        if (ini.IsValueEmpty(firstValueIndex))
+        if (ini.IsEmpty(firstValueIndex))
         {
             return;
         }
 
-        paceName = NameLimits.Cut(ini.GetValueString(firstValueIndex), NameLimits.Nickname);
-        operation.PaceNearDistance = (float)ini.GetValueInt(firstValueIndex + 1);
-        operation.PaceFarDistance = (float)ini.GetValueInt(firstValueIndex + 2);
-        if (!ini.IsValueEmpty(firstValueIndex + 3))
+        paceName = NameLimits.Cut(ini.GetString(firstValueIndex), NameLimits.Nickname);
+        operation.PaceNearDistance = (float)ini.GetInt(firstValueIndex + 1);
+        operation.PaceFarDistance = (float)ini.GetInt(firstValueIndex + 2);
+        if (!ini.IsEmpty(firstValueIndex + 3))
         {
-            operation.PaceSpeedRatio = ini.GetValueFloat(firstValueIndex + 3);
+            operation.PaceSpeedRatio = ini.GetFloat(firstValueIndex + 3);
         }
-        if (!ini.IsValueEmpty(firstValueIndex + 4))
+        if (!ini.IsEmpty(firstValueIndex + 4))
         {
-            report = (StringId)ini.GetValueInt(firstValueIndex + 4);
+            report = (StringId)ini.GetInt(firstValueIndex + 4);
         }
     }
 
-    internal static void ReadGuideOptions(IniFileReader ini, uint firstValueIndex, ShipAi.GuideDirective operation, ref StringId report)
+    internal static void ReadGuideOptions(IniReader ini, uint firstValueIndex, ShipAi.GuideDirective operation, ref StringId report)
     {
-        if (!ini.IsValueEmpty(firstValueIndex))
+        if (!ini.IsEmpty(firstValueIndex))
         {
-            operation.Lead = ini.GetValueBool(firstValueIndex);
+            operation.Lead = ini.GetBool(firstValueIndex);
         }
-        if (!ini.IsValueEmpty(firstValueIndex + 2))
+        if (!ini.IsEmpty(firstValueIndex + 2))
         {
-            operation.Period = ini.GetValueFloat(firstValueIndex + 2);
+            operation.Period = ini.GetFloat(firstValueIndex + 2);
         }
-        if (!ini.IsValueEmpty(firstValueIndex + 3))
+        if (!ini.IsEmpty(firstValueIndex + 3))
         {
-            operation.MaxClosing = ini.GetValueFloat(firstValueIndex + 3);
+            operation.MaxClosing = ini.GetFloat(firstValueIndex + 3);
         }
-        if (!ini.IsValueEmpty(firstValueIndex + 4))
+        if (!ini.IsEmpty(firstValueIndex + 4))
         {
-            operation.MinClosing = ini.GetValueFloat(firstValueIndex + 4);
+            operation.MinClosing = ini.GetFloat(firstValueIndex + 4);
         }
-        if (!ini.IsValueEmpty(firstValueIndex + 5))
+        if (!ini.IsEmpty(firstValueIndex + 5))
         {
-            operation.MaxAngle = ini.GetValueFloat(firstValueIndex + 5);
+            operation.MaxAngle = ini.GetFloat(firstValueIndex + 5);
         }
-        if (!ini.IsValueEmpty(firstValueIndex + 6))
+        if (!ini.IsEmpty(firstValueIndex + 6))
         {
-            report = (StringId)ini.GetValueInt(firstValueIndex + 6);
+            report = (StringId)ini.GetInt(firstValueIndex + 6);
         }
     }
 
@@ -318,7 +319,7 @@ public abstract class NpcDirective
         return result;
     }
 
-    public static void ReadObjectiveList(IniFileReader ini, DirectiveList directives, ref IdString nickname)
+    public static void ReadObjectiveList(IniReader ini, DirectiveList directives, ref IdString nickname)
     {
         nickname.Id = NicknameId.Create("");
 
@@ -326,7 +327,7 @@ public abstract class NpcDirective
         {
             if (ini.IsValue("nickname"))
             {
-                nickname.Id = NicknameId.Create(ini.GetValueString());
+                nickname.Id = NicknameId.Create(ini.Value);
                 continue;
             }
 

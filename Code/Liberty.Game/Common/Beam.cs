@@ -1,3 +1,5 @@
+using Liberty.Physics.World;
+
 namespace Liberty.Game.Common;
 
 public class Beam : Munition
@@ -27,7 +29,7 @@ public class Beam : Munition
         Velocity = velocity;
     }
 
-    public string CollisionGroup = "";
+    public CollisionGroup CollisionGroup;
     public Vector Velocity;
     public Vector LastPosition;
     public bool Moved;
@@ -71,6 +73,6 @@ public class Beam : Munition
 
     public override void ExpireSafeTime()
     {
-        CollisionGroup = "";
+        CollisionGroup = CollisionGroup.None;
     }
 }

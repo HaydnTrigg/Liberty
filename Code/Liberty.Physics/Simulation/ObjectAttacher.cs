@@ -1,6 +1,7 @@
 using System;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
+using Liberty.Physics.World;
 using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
@@ -92,9 +93,9 @@ internal static class ObjectAttacher
 
 		float coreShiftLength = attachedObject.ShiftCoreFromObject.Length();
 
-		if (realObjectTemplate.NoCollisionGroupIdentifier.Length != 0)
+		if (realObjectTemplate.Group != CollisionGroup.None)
 		{
-			attachedObject.NoCollisionGroupIdentifier = realObjectTemplate.NoCollisionGroupIdentifier;
+			attachedObject.Group = realObjectTemplate.Group;
 		}
 		bool oldCoreSimulated = oldCore.MovementState.IsSimulated();
 		int oldObjectCount = oldCore.Objects.Count;

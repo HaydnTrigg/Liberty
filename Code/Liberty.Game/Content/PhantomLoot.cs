@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -16,7 +17,7 @@ public class PhantomLoot
 
     public int MaxDrop;
 
-    public static void ReadAll(IniFileReader ini)
+    public static void ReadAll(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -30,12 +31,12 @@ public class PhantomLoot
             {
                 if (ini.IsValue("nickname"))
                 {
-                    loot.Nickname = ini.GetValueString();
+                    loot.Nickname = ini.Value;
                 }
                 else if (ini.IsValue("toughness_range"))
                 {
-                    loot.MinToughness = ini.GetValueInt(0);
-                    loot.MaxToughness = ini.GetValueInt(1);
+                    loot.MinToughness = ini.GetInt(0);
+                    loot.MaxToughness = ini.GetInt(1);
                     if (loot.MaxToughness == -1)
                     {
                         loot.MaxToughness = int.MaxValue;
@@ -43,12 +44,12 @@ public class PhantomLoot
                 }
                 else if (ini.IsValue("percent_chance"))
                 {
-                    loot.Chance = ini.GetValueFloat(0) * 0.01f;
+                    loot.Chance = ini.GetFloat(0) * 0.01f;
                 }
                 else if (ini.IsValue("num_to_drop"))
                 {
-                    loot.MinDrop = ini.GetValueInt(0);
-                    loot.MaxDrop = ini.GetValueInt(1);
+                    loot.MinDrop = ini.GetInt(0);
+                    loot.MaxDrop = ini.GetInt(1);
                 }
             }
             ContentModule.Current._phantomLoot.Add(loot);

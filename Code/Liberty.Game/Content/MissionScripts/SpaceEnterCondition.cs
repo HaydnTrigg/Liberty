@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class SpaceEnterCondition : TriggerCondition
@@ -8,13 +10,13 @@ public class SpaceEnterCondition : TriggerCondition
 
     public SystemId System;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        string name = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
+        string name = NameLimits.Cut(ini.GetString(0), NameLimits.LongName);
 
-        if (!ini.IsValueEmpty(0) && name != "no_params")
+        if (!ini.IsEmpty(0) && name != "no_params")
         {
-            GameApi.GetSystemId(ref System, ini.GetValueString(0));
+            GameApi.GetSystemId(ref System, ini.GetString(0));
         }
     }
 

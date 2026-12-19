@@ -418,37 +418,6 @@ internal sealed class FixedFunctionState : IDisposable
         constants.LightCount = (uint)count;
     }
 
-    public string Hashes()
-    {
-        ulong lightHash = Fnv.Start;
-        foreach (PipelineLight light in _lightSlots)
-        {
-            if (light.Enabled)
-            {
-                Light values = light.Values;
-                lightHash = Fnv.Append(lightHash, MemoryMarshal.AsBytes(new ReadOnlySpan<Light>(ref values)));
-            }
-        }
-        ReadOnlySpan<ulong> parts =
-        [
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<RenderStates>(ref Render))),
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(Stages.AsSpan())),
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Matrix4x4>(ref _view))),
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Matrix4x4>(ref _projection))),
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Matrix4x4>(ref _world))),
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(_textureTransforms.AsSpan())),
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Material>(ref _material))),
-            Fnv.Append(Fnv.Start, MemoryMarshal.AsBytes(new ReadOnlySpan<Interop.Viewport>(ref _viewport))),
-            lightHash,
-        ];
-        StringBuilder text = new();
-        foreach (ulong part in parts)
-        {
-            text.Append(text.Length == 0 ? "" : "/").Append(((uint)(part ^ (part >> 32))).ToString("X8"));
-        }
-        return text.ToString();
-    }
-
     public string Describe()
     {
         StringBuilder text = new("render");

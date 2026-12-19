@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -18,7 +19,7 @@ public abstract class FuseAction
 
     public abstract FuseAction Clone();
 
-    public abstract bool Read(IniFileReader ini);
+    public abstract bool Read(IniReader ini);
 
     public virtual bool IsTriggered()
     {
@@ -75,17 +76,17 @@ public abstract class FuseAction
         TriggerTimeMax = action.TriggerTimeMax;
     }
 
-    protected bool ReadFuseActionValue(IniFileReader ini)
+    protected bool ReadFuseActionValue(IniReader ini)
     {
         if (!ini.IsValue("at_t"))
         {
             return false;
         }
 
-        TriggerTime = ini.GetValueFloat(0);
-        if (!ini.IsValueEmpty(1))
+        TriggerTime = ini.GetFloat(0);
+        if (!ini.IsEmpty(1))
         {
-            TriggerTimeMax = ini.GetValueFloat(1);
+            TriggerTimeMax = ini.GetFloat(1);
         }
         return true;
     }

@@ -3,8 +3,10 @@ using Liberty.Engine.Scene;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
 using Liberty.Game.Common.Ai;
+using Liberty.Physics.World;
 using System;
 using System.Runtime.InteropServices;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server;
 
@@ -104,7 +106,7 @@ public class StarSystem : SpaceObjectDatabase
             CommonAsteroids.Load(id);
             AsteroidFields.Load(id, file);
 
-            IniFileReader ini = new();
+            IniReader ini = new();
             if (ini.Open(file))
             {
                 while (ini.ReadHeader())
@@ -746,7 +748,7 @@ public class StarSystem : SpaceObjectDatabase
         return mine;
     }
 
-    public void ReadSolar(IniFileReader ini)
+    public void ReadSolar(IniReader ini)
     {
         Solar.CreateParameters parameters = new();
         Archetype.Solar? archetype = null;
@@ -940,8 +942,7 @@ public class StarSystem : SpaceObjectDatabase
         List<GameObject?> objects = new(count);
         for (int collisionIndex = 0; collisionIndex < count; collisionIndex++)
         {
-            string? group = PhysicsSystem.GetCollisionGroup(collisions[collisionIndex]);
-            if (@event.CollisionGroup == null || group == null || !string.Equals(@event.CollisionGroup, group, StringComparison.OrdinalIgnoreCase))
+            if (@event.CollisionGroup == CollisionGroup.None || @event.CollisionGroup != PhysicsSystem.GetCollisionGroup(collisions[collisionIndex]))
             {
                 objects.Add(Hierarchy.GetRoot(collisions[collisionIndex]));
             }

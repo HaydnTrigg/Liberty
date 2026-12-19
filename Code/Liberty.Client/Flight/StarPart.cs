@@ -1,5 +1,6 @@
 using Liberty.Client.Common;
 using Liberty.Graphics;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -22,15 +23,15 @@ public class StarPart
     }
 
     public SectionLoadResult Load(string file, string? nickname) =>
-        StarEffects.ReadSection(file, "star_glow", nickname, (IniFileReader ini) =>
+        StarEffects.ReadSection(file, "star_glow", nickname, (IniReader ini) =>
         {
             if (ini.IsValue("shape"))
             {
-                ShapeName = ini.GetValueString() ?? "";
+                ShapeName = ini.Value ?? "";
             }
             else if (ini.IsValue("scale"))
             {
-                Radius = (float)ini.GetValueNumber(0);
+                Radius = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("inner_color"))
             {

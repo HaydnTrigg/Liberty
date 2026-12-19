@@ -1,6 +1,7 @@
 using System.IO;
 using Liberty.Game.Content.Players;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Missions;
 
@@ -42,16 +43,16 @@ public class ObjectObjective : MissionObjective
         Marker.CopyFrom(other.Marker);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        TextId = (StringId)ini.GetValueInt(1);
-        System = new SystemId((uint)ini.GetValueInt(2));
-        Reputation = ini.GetValueInt(3);
-        Marker.IdsName = (StringId)ini.GetValueInt(4);
-        Marker.System = new SystemId((uint)ini.GetValueInt(5));
-        float z = (float)ini.GetValueNumber(8);
-        float y = (float)ini.GetValueNumber(7);
-        float x = (float)ini.GetValueNumber(6);
+        TextId = (StringId)ini.GetInt(1);
+        System = new SystemId((uint)ini.GetInt(2));
+        Reputation = ini.GetInt(3);
+        Marker.IdsName = (StringId)ini.GetInt(4);
+        Marker.System = new SystemId((uint)ini.GetInt(5));
+        float z = (float)ini.GetNumber(8);
+        float y = (float)ini.GetNumber(7);
+        float x = (float)ini.GetNumber(6);
         Marker.Position = new Vector(x, y, z);
     }
 
