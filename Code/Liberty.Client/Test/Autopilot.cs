@@ -69,6 +69,9 @@ internal static class Autopilot
 
     internal static ClientGameObject PlayerObject() => Require(Space.GetPlayer());
 
+    internal static PlayerWaypoint? SystemWaypoint(int index) =>
+        Player.GetWaypoint(index) is { } waypoint && waypoint.SystemId == Player.System ? waypoint : null;
+
     internal static void Protect() => Protect(PlayerObject().GetId());
 
     internal static void ProtectFromLaunch() => TestHooks.ShipLaunched += Protect;
@@ -173,7 +176,7 @@ internal static class Autopilot
             return false;
         }
 
-        PlayerWaypoint? next = Player.GetWaypoint(0);
+        PlayerWaypoint? next = SystemWaypoint(0);
         if ((next == null || next.ObjectId == @object || Player.WaypointCount == 1) &&
             ObjectDatabase.FindById(@object, ObjectKind.Solar) != null)
         {
@@ -187,7 +190,7 @@ internal static class Autopilot
         ClientGameObject? gate = next.ObjectId != ObjectId.None ? ObjectDatabase.FindById(next.ObjectId, ObjectKind.Solar) : null;
         if (gate != null && IsGate(gate))
         {
-            ClientGameObject? entry = RingToward(gate, Player.GetWaypoint(1)?.Position ?? destination);
+            ClientGameObject? entry = RingToward(gate, SystemWaypoint(1)?.Position ?? destination);
             ClientGameObject? down = entry == null ? null : DownRing(entry);
             if (entry == null)
             {

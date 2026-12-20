@@ -3,6 +3,7 @@ using System.Globalization;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Platform;
 
 namespace Liberty.Client.Flight;
 
@@ -29,6 +30,8 @@ public class HudWaypoint : WindowControl, IHudItem
     public bool Targeted;
 
     public HudItemState ItemState { get; } = new();
+
+    private static readonly float s_reachedDistance = (float)Settings.Number("Hud", "WaypointReachedDistance", 300.0);
 
     public HudWaypoint()
     {
@@ -134,7 +137,7 @@ public class HudWaypoint : WindowControl, IHudItem
                             Liberty.Client.Screens.Player.RemoveWaypoint(removedIndex);
                         }
                         RemoveObject();
-                        if (Liberty.Client.Screens.Player.GetWaypoint(0) is { } next)
+                        if (Liberty.Client.Screens.Player.GetWaypoint(0) is { } next && next.SystemId == Liberty.Client.Screens.Player.System)
                         {
                             SetWaypoint(next.Position, true, 0, next.Number);
                         }
@@ -152,7 +155,7 @@ public class HudWaypoint : WindowControl, IHudItem
             for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
             {
                 PlayerWaypoint? waypoint = Liberty.Client.Screens.Player.GetWaypoint(waypointIndex);
-                if (waypoint != null && (ship.GetPosition() - waypoint.Position).Magnitude() < 300.0f)
+                if (waypoint != null && waypoint.SystemId == Liberty.Client.Screens.Player.System && (ship.GetPosition() - waypoint.Position).Magnitude() < s_reachedDistance)
                 {
                     Messaging.Say(ObjectiveReachedLine);
                     for (int removedIndex = waypointIndex; removedIndex >= 0; removedIndex--)
