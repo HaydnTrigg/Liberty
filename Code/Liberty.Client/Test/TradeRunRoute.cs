@@ -194,7 +194,7 @@ public static class TradeRunRoute
         if (GameNow - s_lastStatus >= StatusInterval)
         {
             s_lastStatus = GameNow;
-            PlayerWaypoint? next = Player.GetWaypoint(0);
+            PlayerWaypoint? next = SystemWaypoint(0);
             TestDriver.Report(next == null ? "flying; no waypoint" : string.Create(CultureInfo.InvariantCulture,
                 $"flying; {Player.WaypointCount} waypoint(s), the next {(next.Position - PlayerObject().GetPosition()).Magnitude():F0} m away"));
         }
@@ -214,11 +214,11 @@ public static class TradeRunRoute
             s_systemLimit = 0.0;
         }
         string? name = Universe.GetSystem(s_system)?.GetNickname();
-        if (s_systemLimit == 0.0 && TestDriver.InControlInSpace() && Player.GetWaypoint(0) != null)
+        if (s_systemLimit == 0.0 && TestDriver.InControlInSpace() && SystemWaypoint(0) != null)
         {
             Vector from = PlayerObject().GetPosition();
             float length = 0.0f;
-            for (int index = 0; Player.GetWaypoint(index) is PlayerWaypoint waypoint; index++)
+            for (int index = 0; SystemWaypoint(index) is PlayerWaypoint waypoint; index++)
             {
                 length += (waypoint.Position - from).Magnitude();
                 from = waypoint.Position;

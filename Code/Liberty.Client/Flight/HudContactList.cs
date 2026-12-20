@@ -99,7 +99,7 @@ public class HudContactList : WindowControl, IHudItem, Event.IHandler
 
     public static bool IsWaypointOrObjective(ObjectId id)
     {
-        if (Player.GetWaypoint(0) is { } waypoint)
+        if (Player.GetWaypoint(0) is { } waypoint && waypoint.SystemId == Player.System)
         {
             if (HudWaypoint.Required.IsAt(waypoint.Position))
                 return true;

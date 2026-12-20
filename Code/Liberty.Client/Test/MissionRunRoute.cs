@@ -458,7 +458,7 @@ public static class MissionRunRoute
             string route = "";
             for (int waypointIndex = 0; waypointIndex < Player.WaypointCount; waypointIndex++)
             {
-                if (Player.GetWaypoint(waypointIndex) is not PlayerWaypoint waypoint)
+                if (SystemWaypoint(waypointIndex) is not PlayerWaypoint waypoint)
                 {
                     continue;
                 }

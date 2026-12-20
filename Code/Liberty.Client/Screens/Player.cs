@@ -109,12 +109,6 @@ public static class Player
             return null;
         }
 
-        PlayerWaypoint waypoint = s_waypoints[index];
-        if (System != waypoint.SystemId)
-        {
-            return null;
-        }
-
         return s_waypoints[index];
     }
 

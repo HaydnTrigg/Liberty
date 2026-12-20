@@ -57,7 +57,7 @@ internal static class Surroundings
             }
         }
 
-        Vector toward = Player.GetWaypoint(0) is PlayerWaypoint next ? next.Position - at : -ship.GetOrientation().GetK() * Ahead;
+        Vector toward = Autopilot.SystemWaypoint(0) is PlayerWaypoint next ? next.Position - at : -ship.GetOrientation().GetK() * Ahead;
         float length = toward.Magnitude();
         if (length < 1.0f)
         {
