@@ -39,6 +39,7 @@ public class StarSystem : SpaceObjectDatabase
     }
 
     private Universe.StarSystem? _system;
+    private readonly EquipmentItem _damagedItem = new();
 
     public Universe.StarSystem System => _system ?? throw new InvalidOperationException("The star system is linked to no universe system.");
     public List<Observer> Observers = new();
@@ -1036,11 +1037,10 @@ public class StarSystem : SpaceObjectDatabase
                 {
                     if (entry.Fate == DamageEntry.SubObjectFate.Alive)
                     {
-                        EquipmentItem item = new();
                         Equip? equipment = eqobj.EquipManager.FindById(entry.SubObjectId);
-                        if (equipment != null && equipment.GetEquipmentItem(item))
+                        if (equipment != null && equipment.GetEquipmentItem(_damagedItem))
                         {
-                            player.ModifyItem(item.Id, item.Hardpoint, item.Count, item.Status, item.Equipped);
+                            player.ModifyItem(_damagedItem.Id, _damagedItem.Hardpoint, _damagedItem.Count, _damagedItem.Status, _damagedItem.Equipped);
                         }
                     }
                     else

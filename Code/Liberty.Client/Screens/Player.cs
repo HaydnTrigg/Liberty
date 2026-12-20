@@ -380,10 +380,9 @@ public static class Player
             return false;
         }
 
-        EquipmentItem removed = item.Clone();
         EquipmentVersion++;
         ItemRemoval result = Equipment.RemoveEquipmentItem(id, count);
-        ShipObject.GetPlayer()?.RemoveItem(result, removed.Hardpoint);
+        ShipObject.GetPlayer()?.RemoveItem(result, item.Hardpoint);
         return true;
     }
 

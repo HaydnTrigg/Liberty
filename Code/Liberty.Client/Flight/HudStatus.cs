@@ -1058,10 +1058,9 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 {
                     Archetype.Equipment archetype = launcher.GetArchetype();
                     string? hardpoint = null;
-                    EquipmentItem description = new();
-                    if (launcher.GetEquipmentItem(description))
+                    if (!launcher.IsDestroyed())
                     {
-                        hardpoint = description.GetHardpoint().Value;
+                        hardpoint = launcher.GetParentHardpointName().Value;
                     }
                     int group = FindWeaponGroup(hardpoint);
                     unordered.Add(new WeaponEntry(launcher.GetId(), launcher.GetAmmoCount(), archetype.IdsName,
