@@ -33,7 +33,7 @@ internal sealed class DiscoveryResponder : IDisposable
         try
         {
             gamePort.ExclusiveAddressUse = true;
-            gamePort.Bind(new IPEndPoint(IPAddress.Any, port));
+            gamePort.Bind(new IPEndPoint(NetworkAddress.Any(gamePort), port));
         }
         catch (SocketException exception)
         {
@@ -46,7 +46,18 @@ internal sealed class DiscoveryResponder : IDisposable
         try
         {
             sharedPort.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            sharedPort.Bind(new IPEndPoint(IPAddress.Any, Protocol.DiscoveryPort));
+            sharedPort.Bind(new IPEndPoint(NetworkAddress.Any(sharedPort), Protocol.DiscoveryPort));
+            foreach (IPAddress group in NetworkAddress.DiscoveryGroups(sharedPort))
+            {
+                try
+                {
+                    sharedPort.SetSocketOption(SocketOptionLevel.IPv6, SocketOptionName.AddMembership, new IPv6MulticastOption(group, group.ScopeId));
+                }
+                catch (SocketException exception)
+                {
+                    Log.Warning($"Cannot answer IPv6 enumerations on interface {group.ScopeId}: {exception.Message}");
+                }
+            }
         }
         catch (SocketException exception)
         {

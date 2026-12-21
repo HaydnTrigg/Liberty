@@ -12,6 +12,7 @@ public class RemoteGameServer : ServerStub, IClientHandler
     private IClient? _client;
 
     internal const string AddressPrefix = "tcpip, ";
+    internal const char HostSeparator = '|';
     internal const uint MaxPacketSize = 0x2800;
 
     public static ushort SourcePort { get; set; }
@@ -86,7 +87,7 @@ public class RemoteGameServer : ServerStub, IClientHandler
             end = first - 1;
         }
 
-        _session.Connect(host, ports.ToArray(), password ?? "", SourcePort);
+        _session.Connect(host.Split(HostSeparator), ports.ToArray(), password ?? "", SourcePort);
     }
 
     public override void Disconnect(ClientId client) => Disconnected();

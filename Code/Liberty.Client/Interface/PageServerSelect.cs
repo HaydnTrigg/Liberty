@@ -860,7 +860,7 @@ public class PageServerSelect : UIPage.MasterWindow
         base.Delete();
     }
 
-    internal static bool ServerGreaterAddress(ServerInfo left, ServerInfo right) => left.IpAddress > right.IpAddress;
+    internal static bool ServerGreaterAddress(ServerInfo left, ServerInfo right) => LoginManager.CompareAddresses(left.IpAddress, right.IpAddress) > 0;
 
     internal static bool ServerGreaterLan(ServerInfo left, ServerInfo right)
     {
@@ -914,7 +914,7 @@ public class PageServerSelect : UIPage.MasterWindow
 
     internal static bool ServerGreaterVersion(ServerInfo left, ServerInfo right) => left.Version > right.Version;
 
-    internal static bool ServerLessAddress(ServerInfo left, ServerInfo right) => left.IpAddress < right.IpAddress;
+    internal static bool ServerLessAddress(ServerInfo left, ServerInfo right) => LoginManager.CompareAddresses(left.IpAddress, right.IpAddress) < 0;
 
     internal static bool ServerLessLan(ServerInfo left, ServerInfo right)
     {

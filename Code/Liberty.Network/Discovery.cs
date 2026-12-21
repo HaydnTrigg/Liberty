@@ -60,17 +60,18 @@ internal static class Discovery
 
     public static async Task<IPAddress> ResolveAsync(string host, CancellationToken cancellation)
     {
-        if (IPAddress.TryParse(host, out IPAddress? address) && address.AddressFamily == AddressFamily.InterNetwork)
+        if (IPAddress.TryParse(host, out IPAddress? address))
         {
-            return address;
+            return NetworkAddress.Normalize(address);
         }
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(host, AddressFamily.InterNetwork, cancellation).ConfigureAwait(false);
-        return addresses.FirstOrDefault() ?? throw new SocketException((int)SocketError.HostNotFound);
+        IPAddress[] addresses = await Dns.GetHostAddressesAsync(host, cancellation).ConfigureAwait(false);
+        return addresses.Select(NetworkAddress.Normalize).FirstOrDefault(found => found.AddressFamily == AddressFamily.InterNetwork || Socket.OSSupportsIPv6) ??
+            throw new SocketException((int)SocketError.HostNotFound);
     }
 
     public static Socket CreateUdpSocket()
     {
-        Socket socket = new(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        Socket socket = NetworkAddress.CreateSocket(SocketType.Dgram, ProtocolType.Udp);
         const int SioUdpConnectionReset = -1744830452;
         socket.IOControl(SioUdpConnectionReset, [0, 0, 0, 0], null);
         return socket;
@@ -79,7 +80,7 @@ internal static class Discovery
     public static async Task ReceiveAsync(Socket socket, int bufferSize, Action<ReadOnlySpan<byte>, EndPoint> received)
     {
         byte[] buffer = new byte[bufferSize];
-        EndPoint anywhere = new IPEndPoint(IPAddress.Any, 0);
+        EndPoint anywhere = new IPEndPoint(NetworkAddress.Any(socket), 0);
         while (true)
         {
             SocketReceiveFromResult result;
