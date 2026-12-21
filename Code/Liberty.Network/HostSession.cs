@@ -63,10 +63,11 @@ public sealed class HostSession : IDisposable
             {
                 port = Protocol.DefaultPort;
             }
-            Socket socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ExclusiveAddressUse = true };
+            Socket socket = NetworkAddress.CreateSocket(SocketType.Stream, ProtocolType.Tcp);
+            socket.ExclusiveAddressUse = true;
             try
             {
-                socket.Bind(new IPEndPoint(IPAddress.Any, port));
+                socket.Bind(new IPEndPoint(NetworkAddress.Any(socket), port));
                 socket.Listen();
             }
             catch (SocketException exception)

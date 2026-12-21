@@ -129,7 +129,7 @@ public sealed class ServerFinder(Guid application) : IDisposable
         try
         {
             udp.EnableBroadcast = true;
-            udp.Bind(new IPEndPoint(IPAddress.Any, 0));
+            udp.Bind(new IPEndPoint(NetworkAddress.Any(udp), 0));
         }
         catch (SocketException exception)
         {
@@ -151,7 +151,11 @@ public sealed class ServerFinder(Guid application) : IDisposable
                 byte[] query = Discovery.WriteQuery(Application, new Query(nonce, Now()));
                 foreach (IPAddress address in BroadcastAddresses())
                 {
-                    await Discovery.SendAsync(udp, query, new IPEndPoint(address, Protocol.DiscoveryPort)).ConfigureAwait(false);
+                    await Discovery.SendAsync(udp, query, new IPEndPoint(NetworkAddress.For(udp, address), Protocol.DiscoveryPort)).ConfigureAwait(false);
+                }
+                foreach (IPAddress group in NetworkAddress.DiscoveryGroups(udp))
+                {
+                    await Discovery.SendAsync(udp, query, new IPEndPoint(group, Protocol.DiscoveryPort)).ConfigureAwait(false);
                 }
                 await Task.Delay(LanInterval, token).ConfigureAwait(false);
             }
@@ -172,7 +176,8 @@ public sealed class ServerFinder(Guid application) : IDisposable
                 {
                     await Task.Delay(HostInterval, token).ConfigureAwait(false);
                 }
-                await Discovery.SendAsync(udp, Discovery.WriteQuery(Application, new Query(nonce, Now())), new IPEndPoint(address, port)).ConfigureAwait(false);
+                await Discovery.SendAsync(udp, Discovery.WriteQuery(Application, new Query(nonce, Now())),
+                    new IPEndPoint(NetworkAddress.For(udp, address), port)).ConfigureAwait(false);
             }
             await Task.Delay(AnswerWait, token).ConfigureAwait(false);
         }
@@ -227,7 +232,7 @@ public sealed class ServerFinder(Guid application) : IDisposable
         }
         _found.Enqueue(host with
         {
-            Address = ((IPEndPoint)sender).Address.ToString(),
+            Address = NetworkAddress.Normalize(((IPEndPoint)sender).Address).ToString(),
             RoundTrip = Now() - query.Sent,
             IsLan = fromLan,
         });

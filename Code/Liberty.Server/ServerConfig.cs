@@ -10,9 +10,9 @@ namespace Liberty.Server;
 public sealed class ServerConfig
 {
     private const int MinPlayerCount = 1;
-    private const int MaxPlayerCount = 128;
-    private const int MaxNameCharacters = 32;
-    private const int MaxDescriptionCharacters = 128;
+    private const int MaxPlayerCount = Protocol.MaxPlayers;
+    private const int MaxNameCharacters = Protocol.MaxServerNameLength;
+    private const int MaxDescriptionCharacters = Protocol.MaxServerDescriptionLength;
     private const int MaxPasswordCharacters = 16;
     private const string ConfigFile = "LibertyServer.ini";
     private const string ConfigSection = "Server";

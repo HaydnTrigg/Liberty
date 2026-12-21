@@ -1,11 +1,11 @@
 using System;
-using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
-using System.Net.Sockets;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Network;
@@ -48,6 +48,8 @@ public class LoginManager
     public readonly LoginList Logins = new();
     public uint PendingEnumerationCount;
     private ServerFinder _finder = new(NetworkApplication.ApplicationId);
+    private CancellationTokenSource _listingStop = new();
+    private Task<ListedServer[]>? _listing;
 
     public LoginManager() => Logins.Load();
 
@@ -98,7 +100,7 @@ public class LoginManager
         else
         {
             Log.Notice($"MP Connect: Server {Server.Name}, IP {Server.Address}");
-            address = $"tcpip, {Server.Address}:";
+            address = $"tcpip, {string.Join(RemoteServer.RemoteGameServer.HostSeparator, Server.Hosts)}:";
             if (Server.Port == 0)
             {
                 address += string.Join(",", Server.Ports);
@@ -142,7 +144,8 @@ public class LoginManager
         }
 
         Server.Address = "localpass";
-        Server.IpAddress = NoIPv4Address;
+        Server.IpAddress = IPAddress.None;
+        Server.FallbackAddress = "";
         Server.Valid = true;
         Server.Ping = 0;
         Server.Players = 0;
@@ -417,6 +420,70 @@ public class LoginManager
             server.Enumerating = false;
             Enumerations.Add(server.Clone());
         }
+
+        _listingStop.Cancel();
+        _listingStop.Dispose();
+        _listingStop = new CancellationTokenSource();
+        _listing = UseInternet && ListServerClient.Create(ListServerAddress) is { } client ? FetchListAsync(client, _listingStop.Token) : null;
+    }
+
+    private static async Task<ListedServer[]> FetchListAsync(ListServerClient client, CancellationToken cancellation)
+    {
+        using (client)
+        {
+            try
+            {
+                return await client.FetchAsync(cancellation).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (ListServerClient.IsFailure(exception))
+            {
+                if (!cancellation.IsCancellationRequested)
+                {
+                    Log.Warning($"Cannot read the server list of the list server {client.Address}: {exception.Message}");
+                }
+                return [];
+            }
+        }
+    }
+
+    private void AddListedServers()
+    {
+        if (_listing is not { IsCompleted: true } listing)
+        {
+            return;
+        }
+        _listing = null;
+        foreach (ListedServer listed in listing.IsCompletedSuccessfully ? listing.Result : [])
+        {
+            ServerInfo server = new()
+            {
+                Valid = true,
+                Guid = listed.Guid,
+                Port = listed.Port,
+                Name = listed.Name ?? "",
+                Description = listed.Description ?? "",
+                Players = (uint)Math.Max(listed.Players, 0),
+                MaxPlayers = (uint)Math.Max(listed.MaxPlayers, 0),
+                RequiresPassword = listed.HasPassword,
+                AllowPvp = listed.AllowPvp,
+                AllowNewPlayers = listed.AllowNewPlayers,
+                Version = listed.Version,
+                Id = listed.Id,
+                Key = listed.Key ?? "",
+            };
+            server.SetAddress(listed.Ipv4 ?? "");
+            server.SetAddress(listed.Ipv6 ?? "");
+            server.Ports.Add(listed.Port);
+            if (server.IpAddress.Equals(IPAddress.None) || server.Id == ServerInfo.InvalidId || FindServer(server.Key, server.Id) != null)
+            {
+                continue;
+            }
+            AddServer(server);
+            if (!Enumerations.Exists(enumeration => SameServer(enumeration, server)))
+            {
+                Enumerations.Add(server.Clone());
+            }
+        }
     }
 
     public ServerInfo? FindServer(uint id)
@@ -452,7 +519,11 @@ public class LoginManager
         }
     }
 
-    public void Cleanup() => _finder.Dispose();
+    public void Cleanup()
+    {
+        _listingStop.Cancel();
+        _finder.Dispose();
+    }
 
     private void AddServer(ServerInfo server)
     {
@@ -563,11 +634,14 @@ public class LoginManager
             }
 
             bool enumerated = false;
-            foreach (uint port in enumeration.Ports)
+            foreach (string host in enumeration.Hosts)
             {
-                if (_finder.EnumerateHost(enumeration.Address, (ushort)port, 2))
+                foreach (uint port in enumeration.Ports)
                 {
-                    enumerated = true;
+                    if (_finder.EnumerateHost(host, (ushort)port, 2))
+                    {
+                        enumerated = true;
+                    }
                 }
             }
             if (enumerated)
@@ -591,16 +665,10 @@ public class LoginManager
             return;
         }
 
-        string host = address;
-        int colon = host.LastIndexOf(':');
-        if (colon != -1)
+        if (NetworkAddress.TrySplit(address, out string host, out int port) && port != 0)
         {
-            int port = Numbers.ParseClampedInt(host.AsSpan(colon + 1));
-            host = host.Substring(0, colon);
-
             ServerInfo server = new ServerInfo();
-            server.Address = host;
-            server.IpAddress = AddressToIP(host);
+            server.SetAddress(host);
             server.Ports.Add((uint)port);
             AddressServers.Add(server);
         }
@@ -609,6 +677,7 @@ public class LoginManager
     public bool UpdateServerLists()
     {
         _finder.Poll(AddHost);
+        AddListedServers();
         UpdateEnumerations();
 
         if (ListsChanged && Environment.TickCount64 - s_lastListChangeTime >= 1000)
@@ -645,10 +714,9 @@ public class LoginManager
         server.Version = 0;
         server.Lan = host.IsLan;
         server.Name = host.Name;
-        server.Address = host.Address;
-        server.IpAddress = AddressToIP(server.Address);
+        server.SetAddress(host.Address);
 
-        if (server.IpAddress == NoIPv4Address)
+        if (server.IpAddress.Equals(IPAddress.None))
         {
             return;
         }
@@ -720,6 +788,7 @@ public class LoginManager
         known.EnumerationTime = server.EnumerationTime;
         known.Version = server.Version;
         known.Lan = server.Lan;
+        known.SetAddress(server.Address);
         ListsChanged = true;
         known.Enumerating = false;
     }
@@ -727,6 +796,7 @@ public class LoginManager
     public const float AnswerNoticeTime = 5.0f;
     public const float AnswerTimeout = 60.0f;
     public static bool UseInternet = true;
+    public static string ListServerAddress = "";
     public static bool EnumerateLan = true;
     public static ConnectResult ConnectError;
     public static LoginManager Instance { get => field ?? throw new InvalidOperationException("There is no login manager."); private set; }
@@ -819,7 +889,6 @@ public class LoginManager
         return server.Valid;
     }
 
-    internal const uint NoIPv4Address = 0xFFFFFFFF;
     internal const uint MaxEnumerationTries = 5;
     internal const uint MaxEnumerations = 5;
     internal static long s_lastListChangeTime;
@@ -838,13 +907,18 @@ public class LoginManager
     }
 
     internal static bool SameServer(ServerInfo first, ServerInfo second) =>
+        (first.Guid != Guid.Empty && first.Guid == second.Guid) ||
         (first.Key.Length != 0 && first.Key == second.Key && first.Id == second.Id) ||
             (first.Port != 0 && first.Address == second.Address && first.Port == second.Port);
 
-    internal static uint AddressToIP(string address) =>
-        IPAddress.TryParse(address, out IPAddress? parsed) && parsed.AddressFamily == AddressFamily.InterNetwork
-            ? BinaryPrimitives.ReadUInt32BigEndian(parsed.GetAddressBytes())
-            : NoIPv4Address;
+    internal static IPAddress AddressToIP(string address) =>
+        IPAddress.TryParse(address, out IPAddress? parsed) ? NetworkAddress.Normalize(parsed) : IPAddress.None;
+
+    internal static int CompareAddresses(IPAddress first, IPAddress second)
+    {
+        int family = first.AddressFamily.CompareTo(second.AddressFamily);
+        return family != 0 ? family : first.GetAddressBytes().AsSpan().SequenceCompareTo(second.GetAddressBytes());
+    }
 
     public static void Create() => Instance = new LoginManager();
 

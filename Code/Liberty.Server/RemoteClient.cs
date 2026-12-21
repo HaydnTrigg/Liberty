@@ -23,6 +23,8 @@ public sealed class RemoteClient : ClientStub
 
     private uint _nextSlot;
 
+    private ListedServer _listing = new(Guid.Empty, "", "", 0, "", "", 0, 0, false, false, false, 0, 0, "");
+
     public RemoteClient(ServerConfig config)
     {
         _config = config;
@@ -30,6 +32,8 @@ public sealed class RemoteClient : ClientStub
     }
 
     public IReadOnlyDictionary<ClientId, Connection> Connections => _connections;
+
+    public ListedServer Listing => _listing with { Players = _session.Players };
 
     public override bool Startup(uint maxPlayers, uint port)
     {
@@ -172,6 +176,9 @@ public sealed class RemoteClient : ClientStub
         int length = Math.Min(head.Length, Protocol.MaxEnumerationResponse - sizeof(char));
         int characters = Math.Min(_config.Description.Length, (Protocol.MaxEnumerationResponse - length) / sizeof(char) - 1);
         _session.EnumerationResponse = [.. head.AsSpan(0, length), .. Text.ToUtf16(_config.Description[..characters] + "\0")];
+        _listing = new ListedServer(Guid.Empty, "", "", _session.Port, _config.Name, _config.Description, 0, (int)_session.MaxPlayers,
+            _config.Password.Length != 0, _config.AllowPvp, _config.AllowNewPlayers, (uint)ServerVersion.Packed, GameServer.GetServerId(),
+            GameServer.GetServerSignature() ?? "");
     }
 
     private sealed class Handler(RemoteClient owner, Connection connection, ClientId client) : IConnectionHandler

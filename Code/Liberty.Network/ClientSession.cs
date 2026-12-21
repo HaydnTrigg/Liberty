@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -29,12 +30,12 @@ public sealed class ClientSession : IDisposable
 
     public ClientSession(Guid application) => _applicationId = application;
 
-    public bool Connect(string host, ushort[] ports, string password, ushort sourcePort)
+    public bool Connect(string[] hosts, ushort[] ports, string password, ushort sourcePort)
     {
         int thisAttempt;
         lock (_sync)
         {
-            if (_disposed || _connecting || _connection != null || ports.Length == 0)
+            if (_disposed || _connecting || _connection != null || hosts.Length == 0 || ports.Length == 0)
             {
                 return false;
             }
@@ -42,7 +43,7 @@ public sealed class ClientSession : IDisposable
             thisAttempt = ++_attemptNumber;
             _ping = PingState.Fresh;
         }
-        _ = ConnectAsync(thisAttempt, host, ports, password, sourcePort);
+        _ = ConnectAsync(thisAttempt, hosts, ports, password, sourcePort);
         return true;
     }
 
@@ -119,14 +120,18 @@ public sealed class ClientSession : IDisposable
         }
     }
 
-    private async Task ConnectAsync(int thisAttempt, string host, ushort[] ports, string password, ushort sourcePort)
+    private async Task ConnectAsync(int thisAttempt, string[] hosts, ushort[] ports, string password, ushort sourcePort)
     {
         ConnectResult result = ConnectResult.Failed;
-        foreach (ushort port in ports)
+        foreach ((string host, ushort port) in Attempts(hosts, ports))
         {
             (result, Connection? made) = await AttemptAsync(host, port, password, sourcePort).ConfigureAwait(false);
             if (made == null)
             {
+                if (result != ConnectResult.Failed)
+                {
+                    break;
+                }
                 continue;
             }
             lock (_sync)
@@ -154,19 +159,30 @@ public sealed class ClientSession : IDisposable
         }
     }
 
+    private static IEnumerable<(string Host, ushort Port)> Attempts(string[] hosts, ushort[] ports)
+    {
+        foreach (string host in hosts)
+        {
+            foreach (ushort port in ports)
+            {
+                yield return (host, port);
+            }
+        }
+    }
+
     private async Task<(ConnectResult Result, Connection? Made)> AttemptAsync(string host, ushort port, string password, ushort sourcePort)
     {
         using CancellationTokenSource timeout = new(Protocol.ConnectTimeout);
-        Socket socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        Socket socket = NetworkAddress.CreateSocket(SocketType.Stream, ProtocolType.Tcp);
         try
         {
             IPAddress address = await Discovery.ResolveAsync(host, timeout.Token).ConfigureAwait(false);
             if (sourcePort != 0)
             {
                 socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-                socket.Bind(new IPEndPoint(IPAddress.Any, sourcePort));
+                socket.Bind(new IPEndPoint(NetworkAddress.Any(socket), sourcePort));
             }
-            await socket.ConnectAsync(new IPEndPoint(address, port), timeout.Token).ConfigureAwait(false);
+            await socket.ConnectAsync(new IPEndPoint(NetworkAddress.For(socket, address), port), timeout.Token).ConfigureAwait(false);
 
             Connection made = new(socket);
             await made.WriteAsync(FrameCodec.WriteHello(new Hello(Protocol.Version, _applicationId, password)), timeout.Token).ConfigureAwait(false);
@@ -178,14 +194,14 @@ public sealed class ClientSession : IDisposable
             made.Abort();
             ConnectResult refused = kind == FrameKind.Reject && body.Length >= 1 && (ConnectResult)body[0] is not ConnectResult.Ok and
                 var reason && Enum.IsDefined(reason) ? reason : ConnectResult.Failed;
-            Log.Notice($"{host}:{port} refused the connection ({refused}).");
+            Log.Notice($"{NetworkAddress.Join(host, port)} refused the connection ({refused}).");
             return (refused, null);
         }
         catch (Exception exception) when (exception is SocketException or IOException or OperationCanceledException
             or InvalidDataException)
         {
             socket.Dispose();
-            Log.Notice($"Could not connect to {host}:{port}: {(exception is OperationCanceledException ? "timed out" : exception.Message)}");
+            Log.Notice($"Could not connect to {NetworkAddress.Join(host, port)}: {(exception is OperationCanceledException ? "timed out" : exception.Message)}");
             return (ConnectResult.Failed, null);
         }
     }

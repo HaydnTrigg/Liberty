@@ -113,6 +113,8 @@ public static class ListServer
     {
         Guid guid = default;
         bool hasGuid = false;
+        string host = "";
+        int port = Protocol.ListServerPort;
         IniReader ini = new IniReader();
         ini.Open(file);
         while (ini.ReadHeader())
@@ -134,6 +136,20 @@ public static class ListServer
                     }
                 }
             }
+            else if (ini.IsHeader("ListServer"))
+            {
+                while (ini.ReadValue())
+                {
+                    if (ini.IsValue("hostname"))
+                    {
+                        host = ini.Value;
+                    }
+                    else if (ini.IsValue("port"))
+                    {
+                        port = ini.GetInt(0);
+                    }
+                }
+            }
             else if (ini.IsHeader("Login"))
             {
                 while (ini.ReadValue())
@@ -149,6 +165,7 @@ public static class ListServer
                 }
             }
         }
+        LoginManager.ListServerAddress = host.Length != 0 ? NetworkAddress.Join(host, port) : "";
         if (hasGuid)
         {
             LoginManager.Instance.SetApplicationGuid(guid);

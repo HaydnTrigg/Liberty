@@ -6,6 +6,7 @@ using Liberty.Engine.Scene;
 using Liberty.Engine.Scene.Animation;
 using Liberty.Files;
 using Liberty.Files.Ini;
+using Liberty.Network;
 using Liberty.Platform;
 using static System.FormattableString;
 
@@ -25,6 +26,7 @@ public sealed class DedicatedServer
     private const string IniName = "Liberty.ini";
     private const string LocalIniPrefix = "SrvLocal-";
     private const string IniHeaderGame = "Liberty";
+    private const string IniHeaderListServer = "ListServer";
     private const string ErrorLogFile = "LibertyServer-errors.log";
 
     private static readonly ManualResetEventSlim s_stop = new(false);
@@ -38,6 +40,9 @@ public sealed class DedicatedServer
     private BandwidthLog? _bandwidthLog;
     private string _bandwidthLogPath = "";
     private string _censusPath = "";
+    private string? _listServerArgument;
+    private string _listServerHost = "";
+    private int _listServerPort = Protocol.ListServerPort;
     private int _port;
     private int _loadIndex;
     private int _frameCount;
@@ -87,6 +92,10 @@ public sealed class DedicatedServer
             if (option.Equals("census", StringComparison.OrdinalIgnoreCase) && index + 1 < arguments.Length)
             {
                 _censusPath = arguments[++index];
+            }
+            else if (option.Equals("listserver", StringComparison.OrdinalIgnoreCase) && index + 1 < arguments.Length)
+            {
+                _listServerArgument = arguments[++index];
             }
             else if (!_config.TrySet(option) && !TrySetConsoleOption(option))
             {
@@ -162,7 +171,10 @@ public sealed class DedicatedServer
                     _logicThread = new Thread(RunLogicThread) { IsBackground = true };
                     _logicThread.Start();
                     Log.Write(LogSeverity.Trace1, "Press Ctrl+C to shut the server down.");
-                    s_stop.Wait();
+                    using (StartAnnouncer())
+                    {
+                        s_stop.Wait();
+                    }
                 }
             }
             else
@@ -187,7 +199,31 @@ public sealed class DedicatedServer
         EngineHost.Engine = engine;
     }
 
-    private static void LoadIni(string path)
+    private ListServerAnnouncer? StartAnnouncer()
+    {
+        if (!_config.InternetAccessible)
+        {
+            return null;
+        }
+        string host = _listServerHost;
+        int port = _listServerPort;
+        if (_listServerArgument != null && NetworkAddress.TrySplit(_listServerArgument, out host, out port) && port == 0)
+        {
+            port = Protocol.ListServerPort;
+        }
+        if (host.Length == 0)
+        {
+            return null;
+        }
+        ListServerAnnouncer? announcer = ListServerAnnouncer.Start(host, port, () => _remote.Listing);
+        if (announcer == null)
+        {
+            Log.Write(LogSeverity.Warning, $"Not a list server address: {_listServerArgument ?? NetworkAddress.Join(host, port)}");
+        }
+        return announcer;
+    }
+
+    private void LoadIni(string path)
     {
         IniReader ini = new();
         if (!ini.Open(path))
@@ -203,6 +239,20 @@ public sealed class DedicatedServer
                     if (ini.IsValue("Data path"))
                     {
                         DataFolder.Open(ini.Value);
+                    }
+                }
+            }
+            else if (ini.IsHeader(IniHeaderListServer))
+            {
+                while (ini.ReadValue())
+                {
+                    if (ini.IsValue("hostname"))
+                    {
+                        _listServerHost = ini.Value;
+                    }
+                    else if (ini.IsValue("port"))
+                    {
+                        _listServerPort = ini.GetInt(0);
                     }
                 }
             }
@@ -363,6 +413,9 @@ public sealed class DedicatedServer
             "  -l<file>              copy the log to a file\n" +
             "  -b[file]              write per-second transport statistics\n" +
             "  -p<port>              listen port\n" +
+            "  -listserver <host[:port]>\n" +
+            "                        announce the server to a list server (default:\n" +
+            "                        [ListServer] of Liberty.ini; needs internet = true)\n" +
             "  -census <file>        write the data census to the file once started, then stop\n" +
             "\n" +
             "Press Ctrl+C to shut the server down.\n").Replace("\n", "\r\n"));

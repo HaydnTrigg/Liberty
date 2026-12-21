@@ -441,24 +441,27 @@ public static class TestDriver
             return false;
         }
         bool lan = Environment.GetEnvironmentVariable("LIBERTY_TEST_LAN") != null;
+        string? listServer = Environment.GetEnvironmentVariable("LIBERTY_TEST_LIST_SERVER");
         if (s_findStart == 0)
         {
             LoginManager.EnumerateLan = lan;
+            LoginManager.UseInternet = listServer != null;
+            LoginManager.ListServerAddress = listServer ?? "";
             Intro.BeginMultiplayer();
-            if (!lan)
+            if (listServer == null && !lan)
             {
                 string address = $"127.0.0.1:{port}";
                 LoginManager.Instance.AddServerAddress(address);
             }
             LoginManager.Instance.ResetServerLists();
             s_findStart = (ulong)Environment.TickCount64;
-            Report($"enumerating {(lan ? "the local network" : "127.0.0.1")}");
+            Report($"enumerating {(listServer != null ? $"the list server {listServer}" : lan ? "the local network" : "127.0.0.1")}");
         }
 
         LoginManager.Instance.UpdateServerLists();
         foreach (ServerInfo server in LoginManager.Instance.Servers)
         {
-            if (server.Port != port || (lan && !server.Lan) || server.Name != TestServerName())
+            if (server.Port != port || (lan && !server.Lan) || server.Name != TestServerName() || server.Ping >= ServerInfo.PingNotAsked)
             {
                 continue;
             }
@@ -492,7 +495,7 @@ public static class TestDriver
         ServerInfo server = s_foundServer.Clone();
         if (!s_serverFound)
         {
-            server.Address = "127.0.0.1";
+            server.SetAddress("127.0.0.1");
             server.Port = TestPort();
             server.Valid = true;
             if (server.Port == 0)
