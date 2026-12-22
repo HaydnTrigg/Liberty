@@ -953,11 +953,12 @@ impl RenderPipeline {
 
     fn try_get_mode(&self, index: u32, mode: &mut DisplayMode) -> bool {
         *mode = DisplayMode::default();
-        let count = self.device.modes().len() as u32;
+        let modes = self.device.modes();
+        let count = modes.len() as u32;
         if index >= count * 2 {
             return false;
         }
-        let output = self.device.modes()[(index % count) as usize];
+        let output = modes[(index % count) as usize];
         *mode = DisplayMode {
             width: output.width,
             height: output.height,
