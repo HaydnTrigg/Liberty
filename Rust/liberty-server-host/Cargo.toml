@@ -1,0 +1,23 @@
+[package]
+name = "liberty-server-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "LibertyServer"
+path = "src/main.rs"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+liberty-files = { path = "../liberty-files" }
+liberty-platform = { path = "../liberty-platform" }
+liberty-server = { path = "../liberty-server" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Console"] }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[lints]
+workspace = true

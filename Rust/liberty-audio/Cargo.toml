@@ -1,0 +1,28 @@
+[package]
+name = "liberty-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+liberty-platform = { path = "../liberty-platform" }
+indexmap.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal.workspace = true
+
+[features]
+testing = []
+
+[lints]
+workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = ["MessagePort", "MessageEvent"] }
+
+[[bin]]
+name = "liberty-audio-check"
+path = "src/bin/liberty-audio-check.rs"
+required-features = ["testing"]

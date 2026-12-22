@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
-    <ProjectReference Include="..\Liberty.Engine\Liberty.Engine.csproj" />
-    <InternalsVisibleTo Include="PhysicsReplay" />
-  </ItemGroup>
-</Project>

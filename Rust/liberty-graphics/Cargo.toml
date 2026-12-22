@@ -1,0 +1,26 @@
+[package]
+name = "liberty-graphics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "liberty-graphics-scenes"
+path = "src/bin/scenes.rs"
+required-features = ["testing"]
+
+[dependencies]
+liberty-platform = { path = "../liberty-platform" }
+liberty-files = { path = "../liberty-files" }
+wgpu.workspace = true
+bytemuck.workspace = true
+indexmap.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster.workspace = true
+
+[features]
+testing = ["liberty-files/testing"]
+
+[lints]
+workspace = true

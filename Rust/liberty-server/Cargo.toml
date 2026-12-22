@@ -1,0 +1,18 @@
+[package]
+name = "liberty-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+liberty-engine = { path = "../liberty-engine" }
+liberty-game = { path = "../liberty-game" }
+liberty-network = { path = "../liberty-network" }
+liberty-acme = { path = "../liberty-acme" }
+liberty-platform = { path = "../liberty-platform" }
+liberty-files = { path = "../liberty-files" }
+indexmap.workspace = true
+uuid = { workspace = true, features = ["v4"] }
+
+[lints]
+workspace = true

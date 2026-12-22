@@ -1,7 +1,7 @@
 """Runs the tests, many clients at once, from one queue: a finished client's place goes to the next case,
 whatever its kind.
 
-    python tests/run_tests.py [SELECTOR ...] [--list] [--exe Exe-x64-Debug] [--jobs N]
+    python tests/run_tests.py [SELECTOR ...] [--list] [--exe target/release] [--jobs N]
                               [--tick-rate HZ] [--draw-every N] [--repeat N] [--story-runs N] [--seed N]
                               [--timeout SECONDS] [--grid] [--use-sound] [--verbose] [--tag TEXT]
 
@@ -82,7 +82,8 @@ def main():
     parser = argparse.ArgumentParser(description="Runs the tests.")
     parser.add_argument("selectors", nargs="*", help="the tests to run (all)")
     parser.add_argument("--list", action="store_true", help="list the selected tests and stop")
-    parser.add_argument("--exe", default="Exe-x64-Debug", help="the folder the programs are in")
+    parser.add_argument("--exe", default=os.path.join("target", "release"),
+                        help="the folder the programs are in (cargo build --release --features liberty-host/testing makes it)")
     parser.add_argument("--jobs", type=int, default=os.cpu_count(), help="clients at once (%(default)s)")
     parser.add_argument("--tick-rate", type=float, default=0.0,
                         help="frames per second of game time, at full speed (0: the real clock)")
@@ -112,7 +113,7 @@ def main():
 
     exe_folder = os.path.join(client.REPOSITORY, options.exe)
     if not os.path.exists(os.path.join(exe_folder, "Lancer.exe")):
-        sys.exit(f"no Lancer.exe in {exe_folder}: build first (--exe)")
+        sys.exit(f"no Lancer.exe in {exe_folder}: run cargo build --release --features liberty-host/testing first (--exe)")
     runs_folder = os.path.join(client.REPOSITORY, "build", "test-runs",
                                os.path.basename(exe_folder) + "-suite" + (f"-{options.tag}" if options.tag else ""))
     os.makedirs(runs_folder, exist_ok=True)

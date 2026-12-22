@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Liberty</title>
+<link rel="icon" href="liberty.ico">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<div id="stage">
+<canvas id="screen" width="1024" height="768" tabindex="0" aria-label="Liberty"></canvas>
+<main id="panel">
+<h1>Liberty</h1>
+<p id="text" role="status">Loading</p>
+<progress id="progress" max="1" hidden></progress>
+<div id="buttons">
+<button id="play" hidden>Play</button>
+<button id="download" hidden>Download the game data</button>
+<button id="update" hidden>Update the game data</button>
+<button id="reload" hidden>Reload</button>
+</div>
+<details id="advanced">
+<summary>Advanced</summary>
+<div>
+<label>Build <select id="build"><option value="release">Release</option><option value="debug">Debug</option></select></label>
+<label><input id="movies" type="checkbox" checked> Intro movies</label>
+<button id="replace" class="link" hidden>Replace the game data</button>
+</div>
+</details>
+</main>
+</div>
+<noscript>Liberty needs JavaScript.</noscript>
+</body>
+</html>

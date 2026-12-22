@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Liberty probes</title>
+<pre id="status">starting</pre>
+<script type="module">
+import { attachAudio } from "./audio.js";
+
+const status = document.getElementById("status");
+const parameters = new URLSearchParams(location.search);
+const report = text => { status.textContent += "\n" + text; };
+const worker = new Worker("./worker.js", { type: "module" });
+worker.onmessage = event => {
+    if (event.data.text) {
+        report(event.data.text);
+    }
+};
+worker.onerror = event => report("error: " + event.message);
+if (parameters.has("server")) {
+    worker.postMessage({ kind: "probeNetwork", server: parameters.get("server"), list: parameters.get("list") });
+}
+if (parameters.has("seconds")) {
+    const audio = await attachAudio(statistics => { status.dataset.audio = JSON.stringify(statistics); });
+    worker.postMessage({ kind: "probeAudio", seconds: Number(parameters.get("seconds")), ...audio }, [audio.audioPort]);
+}
+</script>
+</html>

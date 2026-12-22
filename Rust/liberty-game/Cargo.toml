@@ -1,0 +1,70 @@
+[package]
+name = "liberty-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "liberty-game-a1-dump"
+path = "src/bin/game_a1_dump/main.rs"
+required-features = ["testing"]
+
+[dependencies]
+liberty-platform = { path = "../liberty-platform" }
+liberty-files = { path = "../liberty-files" }
+liberty-engine = { path = "../liberty-engine" }
+liberty-thorn = { path = "../liberty-thorn" }
+liberty-physics = { path = "../liberty-physics" }
+liberty-network = { path = "../liberty-network" }
+indexmap.workspace = true
+regex.workspace = true
+quick-xml.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Registry"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+chrono.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+
+[features]
+testing = ["liberty-physics/testing"]
+
+[lints]
+workspace = true
+
+[[example]]
+name = "packet_round_trip"
+required-features = ["testing"]
+
+[[bin]]
+name = "game-a2-check"
+path = "src/bin/game_a2_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "game-a5-check"
+path = "src/bin/game_a5_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "game-a3-check"
+path = "src/bin/game_a3_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "game-a8-check"
+path = "src/bin/game_a8_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "game-a6-check"
+path = "src/bin/game_a6_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "game-a7-check"
+path = "src/bin/game_a7_check/main.rs"
+required-features = ["testing"]

@@ -2,9 +2,6 @@
 .vs/
 .code/
 .idea/
-*.sln
-*.slnx
-!/Liberty.slnx
 
 # Build Dirs
 [Bb]uild*/
@@ -16,3 +13,8 @@ launchSettings.json
 /[Dd][Aa][Tt][Aa]
 /Tools
 __pycache__/
+
+# Rust
+/target/
+/Rust/liberty-web/www/pkg/
+/Rust/liberty-web/www/pkg-debug/

@@ -25,7 +25,7 @@ _lock = threading.Lock()
 
 @dataclasses.dataclass
 class Case:
-    """One test: a client playing a route of Code/Liberty.Client/Test on a save."""
+    """One test: a client playing a route of Rust/liberty-client/src/test on a save."""
 
     name: str            # its place in the suite, such as tradelanes:li01:<lane>; selectors match its start
     route: str           # LIBERTY_TEST
@@ -287,8 +287,8 @@ def run_client(case, exe_folder, run_folder, options, windows, say):
         file.write(case.save())
 
     environment = dict(os.environ, **case.environment)
-    environment.update(LIBERTY_USER_DATA=user_data, LIBERTY_TEST=case.route, LIBERTY_TEST_NAME=case.name,
-                       LIBERTY_TEST_SAVE=SAVE_NAME,
+    environment.update(LIBERTY_DATA=DATA, LIBERTY_USER_DATA=user_data, LIBERTY_TEST=case.route,
+                       LIBERTY_TEST_NAME=case.name, LIBERTY_TEST_SAVE=SAVE_NAME,
                        LIBERTY_TEST_TIME=str(int(case.timeout)),
                        # The runtime's own dumps (with the heap), which it writes for native faults too: the
                        # game's handler sees only .NET exceptions.

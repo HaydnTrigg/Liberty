@@ -1,0 +1,53 @@
+[package]
+name = "liberty-files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "liberty-files-dump"
+path = "src/bin/dump.rs"
+required-features = ["testing"]
+
+[dependencies]
+liberty-platform = { path = "../liberty-platform" }
+liberty-text = { path = "../liberty-text" }
+indexmap.workspace = true
+bytemuck.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+ruzstd.workspace = true
+tar.workspace = true
+web-sys = { workspace = true, features = [
+    "Blob",
+    "Crypto",
+    "File",
+    "FileSystemDirectoryHandle",
+    "FileSystemFileHandle",
+    "FileSystemGetDirectoryOptions",
+    "FileSystemGetFileOptions",
+    "FileSystemHandle",
+    "FileSystemHandleKind",
+    "FileSystemReadWriteOptions",
+    "FileSystemRemoveOptions",
+    "FileSystemSyncAccessHandle",
+    "ReadableStream",
+    "ReadableStreamDefaultReader",
+    "RequestCache",
+    "RequestInit",
+    "Response",
+    "StorageManager",
+    "SubtleCrypto",
+    "Url",
+    "WorkerGlobalScope",
+    "WorkerNavigator",
+] }
+
+[features]
+testing = []
+
+[lints]
+workspace = true
