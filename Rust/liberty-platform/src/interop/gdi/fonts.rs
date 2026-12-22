@@ -98,9 +98,36 @@ pub fn set_font_source(list: FontList, read: FontReader) {
     });
 }
 
+/** Finds the folder on a case-sensitive file system, as the game asks for `..\Data\FONTS` but the folder is `DATA`. */
+#[cfg(not(target_arch = "wasm32"))]
+fn resolve_ignoring_case(path: &str) -> std::path::PathBuf {
+    let mut current = std::path::PathBuf::new();
+    for component in std::path::Path::new(path).components() {
+        let name = component.as_os_str();
+        let exact = current.join(name);
+        if exact.exists() {
+            current = exact;
+            continue;
+        }
+        let folder = if current.as_os_str().is_empty() {
+            std::path::Path::new(".")
+        } else {
+            current.as_path()
+        };
+        let found = std::fs::read_dir(folder).ok().and_then(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.file_name())
+                .find(|entry| eq_ignore_case(&entry.to_string_lossy(), &name.to_string_lossy()))
+        });
+        current.push(found.as_deref().unwrap_or(name));
+    }
+    current
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub fn set_font_folder(path: &str) {
-    let folder = std::path::PathBuf::from(path.replace('\\', std::path::MAIN_SEPARATOR_STR));
+    let folder = resolve_ignoring_case(&path.replace('\\', std::path::MAIN_SEPARATOR_STR));
     let listed = folder.clone();
     set_font_source(
         Box::new(move || {

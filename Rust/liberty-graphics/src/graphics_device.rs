@@ -77,7 +77,6 @@ pub(crate) struct GraphicsDevice {
     clear_values: wgpu::Buffer,
 
     max_texture_size: u32,
-    modes: Vec<OutputMode>,
     width: u32,
     height: u32,
 }
@@ -95,8 +94,9 @@ impl GraphicsDevice {
         self.max_texture_size
     }
 
-    pub fn modes(&self) -> &[OutputMode] {
-        &self.modes
+    /** Lists the video modes of the main window's monitor, empty until the window exists. */
+    pub fn modes(&self) -> Vec<OutputMode> {
+        Self::read_modes()
     }
 
     pub fn color_format(&self) -> wgpu::TextureFormat {
@@ -387,7 +387,6 @@ impl GraphicsDevice {
             linear_sampler,
             clear_values,
             max_texture_size,
-            modes: Vec::new(),
             width: 0,
             height: 0,
         }
@@ -458,20 +457,24 @@ impl GraphicsDevice {
                 .all(|format| flags(format).sample_count_supported(samples))
     }
 
-    fn read_modes(&mut self) {
+    /** Lists the distinct video modes of the main window's monitor. */
+    fn read_modes() -> Vec<OutputMode> {
         let Some(window) = GameWindow::main() else {
-            return;
+            return Vec::new();
         };
+        let mut modes = Vec::new();
         for mode in window.video_modes() {
             let entry = OutputMode {
                 width: mode.width,
                 height: mode.height,
                 refresh_rate: mode.refresh_rate,
             };
-            if !self.modes.contains(&entry) {
-                self.modes.push(entry);
+            if !modes.contains(&entry) {
+                modes.push(entry);
             }
         }
+
+        modes
     }
 
     pub fn create_targets(
@@ -649,7 +652,6 @@ impl GraphicsDevice {
 
     fn create_swap_chain(&mut self, target_window: isize) -> bool {
         self.window = target_window;
-        self.read_modes();
         let (width, height) = self.client_size();
         if self.surface.is_none() {
             self.surface = Self::create_window_surface(&self.context.instance, target_window);

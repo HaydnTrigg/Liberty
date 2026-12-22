@@ -535,22 +535,43 @@ impl Backend {
     }
 
     pub fn video_modes(&self) -> Vec<VideoMode> {
-        let Some(monitor) = self
+        // Wayland reports no current monitor until the window is mapped, so list every monitor then.
+        let monitors: Vec<_> = match self
             .window
             .current_monitor()
             .or_else(|| self.window.primary_monitor())
-        else {
-            return Vec::new();
+        {
+            Some(monitor) => vec![monitor],
+            None => self.window.available_monitors().collect(),
         };
         let mut modes = Vec::new();
-        for mode in monitor.video_modes() {
-            let entry = VideoMode {
-                width: mode.size().width,
-                height: mode.size().height,
-                refresh_rate: (mode.refresh_rate_millihertz() as f64 / 1000.0).round() as u32,
-            };
-            if !modes.contains(&entry) {
-                modes.push(entry);
+        for monitor in monitors {
+            let mut found = false;
+            for mode in monitor.video_modes() {
+                found = true;
+                let entry = VideoMode {
+                    width: mode.size().width,
+                    height: mode.size().height,
+                    refresh_rate: (mode.refresh_rate_millihertz() as f64 / 1000.0).round() as u32,
+                };
+                if !modes.contains(&entry) {
+                    modes.push(entry);
+                }
+            }
+            if !found {
+                // Some compositors report no video modes, so use the monitor's current size.
+                let size = monitor.size();
+                let refresh_rate = monitor
+                    .refresh_rate_millihertz()
+                    .map_or(60, |rate| (rate as f64 / 1000.0).round() as u32);
+                let entry = VideoMode {
+                    width: size.width,
+                    height: size.height,
+                    refresh_rate,
+                };
+                if !modes.contains(&entry) {
+                    modes.push(entry);
+                }
             }
         }
         modes
