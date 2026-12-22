@@ -1,0 +1,45 @@
+use crate::common::ObjectId;
+use crate::network::Packet;
+use crate::network::PacketBase;
+use crate::network::PacketType;
+use crate::network::transfer_cell;
+use liberty_engine::mathematics::Vector;
+use std::cell::Cell;
+use std::rc::Rc;
+use std::rc::Weak;
+
+pub struct ExplodeAsteroidMinePacket {
+    pub this: Weak<Self>,
+    pub base: PacketBase,
+    pub asteroid_id: Cell<ObjectId>,
+    pub position: Cell<Vector>,
+}
+
+impl ExplodeAsteroidMinePacket {
+    pub fn new() -> Rc<Self> {
+        Rc::new_cyclic(|this| Self {
+            this: this.clone(),
+            base: PacketBase::new_type(PacketType::ExplodeAsteroidMine),
+            asteroid_id: Cell::new(Default::default()),
+            position: Cell::new(Default::default()),
+        })
+    }
+    pub fn rc(&self) -> Rc<Self> {
+        self.this
+            .upgrade()
+            .expect("The object is no longer shared.")
+    }
+}
+
+impl Packet for ExplodeAsteroidMinePacket {
+    fn packet_base(&self) -> &PacketBase {
+        &self.base
+    }
+    fn packet_rc(&self) -> Rc<dyn Packet> {
+        self.rc()
+    }
+    fn transfer(&self) {
+        transfer_cell(&self.asteroid_id, |value| self.transfer_id(value));
+        transfer_cell(&self.position, |value| self.transfer_vector(value));
+    }
+}

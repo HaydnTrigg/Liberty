@@ -1,0 +1,27 @@
+[package]
+name = "liberty-rendering"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "liberty-rendering-scenes"
+path = "src/bin/scenes.rs"
+required-features = ["testing"]
+
+[dependencies]
+liberty-platform = { path = "../liberty-platform" }
+liberty-files = { path = "../liberty-files" }
+liberty-engine = { path = "../liberty-engine" }
+liberty-thorn = { path = "../liberty-thorn" }
+liberty-graphics = { path = "../liberty-graphics" }
+indexmap.workspace = true
+bytemuck.workspace = true
+regex.workspace = true
+flate2 = { workspace = true, optional = true }
+
+[features]
+testing = ["dep:flate2", "liberty-files/testing", "liberty-engine/testing", "liberty-thorn/testing", "liberty-graphics/testing"]
+
+[lints]
+workspace = true

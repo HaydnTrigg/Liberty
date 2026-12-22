@@ -1,0 +1,22 @@
+[package]
+name = "liberty-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "liberty-engine-dump"
+path = "src/bin/dump.rs"
+required-features = ["testing"]
+
+[dependencies]
+liberty-platform = { path = "../liberty-platform" }
+liberty-files = { path = "../liberty-files" }
+indexmap.workspace = true
+bytemuck.workspace = true
+
+[features]
+testing = ["liberty-files/testing"]
+
+[lints]
+workspace = true

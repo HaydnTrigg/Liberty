@@ -1,0 +1,720 @@
+use crate::common::BaseId;
+use crate::common::ClientId;
+use crate::common::CounterMeasure;
+use crate::common::DamageCause;
+use crate::common::DamageList;
+use crate::common::Equip;
+use crate::common::EquipType;
+use crate::common::EquipmentItemVector;
+use crate::common::EquippedObject;
+use crate::common::GameMode;
+use crate::common::GameObject;
+use crate::common::Guided;
+use crate::common::GunEquip;
+use crate::common::Loot;
+use crate::common::Mine;
+use crate::common::ObjectId;
+use crate::common::Projectile;
+use crate::common::ReadOnlySpaceObject;
+use crate::common::Ship;
+use crate::common::SimpleObject;
+use crate::common::Solar;
+use crate::common::SpaceObject;
+use crate::common::SubObjectIds;
+use crate::common::ai::BehaviorType;
+use crate::server::CommMessage;
+use crate::server::CreateGuidedPacket;
+use crate::server::CreateLootItem;
+use crate::server::CreateLootPacket;
+use crate::server::CreateMinePacket;
+use crate::server::DestroyObjectPacket;
+use crate::server::DestroyType;
+use crate::server::ExplodeAsteroidMinePacket;
+use crate::server::LandPacket;
+use crate::server::ServerModule;
+use crate::server::SetTargetRequest;
+use crate::server::ShipCreateInfo;
+use crate::server::SimpleObjectUpdateInfo;
+use crate::server::SolarCreateInfo;
+use crate::server::StarSystem;
+use crate::server::SystemSwitchOutPacket;
+use crate::server::space::LootKind;
+use crate::server::space::RemoteObject;
+use crate::server::space::ServerObject;
+use crate::server::space::ServerSpace;
+use liberty_engine::mathematics::Quaternion;
+use liberty_engine::mathematics::Vector;
+use liberty_platform::Log;
+use std::any::Any;
+use std::cell::Cell;
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::rc::Rc;
+use std::rc::Weak;
+
+#[derive(Default)]
+pub struct Observer {
+    pub this: Weak<Self>,
+    pub remotes: RefCell<Vec<Rc<RemoteObject>>>,
+    pub damaged: RefCell<BTreeSet<ObjectId>>,
+    pub leaving: Cell<bool>,
+    pub time: Cell<f64>,
+    pub client: ClientId,
+    pub position: Cell<Vector>,
+}
+
+fn common_as<T: GameObject>(object: &Rc<dyn ServerObject>) -> Option<Rc<T>> {
+    let common = ReadOnlySpaceObject::get_common_object(object.as_ref())?;
+    (common as Rc<dyn Any>).downcast::<T>().ok()
+}
+
+impl Observer {
+    pub const LINK_SATURATED: f64 = 0.9;
+    pub const RANGE_SQUARED: f32 = 6250000.0;
+    pub const PLAYER_RANGE_SQUARED: f32 = 25000000.0;
+    pub const GROUP_RANGE_SQUARED: f32 = 100000000.0;
+    pub fn new(client: ClientId) -> Rc<Self> {
+        Rc::new_cyclic(|this| Self {
+            this: this.clone(),
+            remotes: RefCell::new(Default::default()),
+            damaged: RefCell::new(Default::default()),
+            leaving: Cell::new(Default::default()),
+            time: Cell::new(Default::default()),
+            client,
+            position: Cell::new(Default::default()),
+        })
+    }
+    pub fn rc(&self) -> Rc<Self> {
+        self.this
+            .upgrade()
+            .expect("The object is no longer shared.")
+    }
+    pub fn update(&self, delta: f64) {
+        if GameMode::is_single_player() {
+            return;
+        }
+
+        self.time.set(self.time.get() + delta);
+
+        let module = ServerModule::current();
+        let ship = ServerSpace::find_game_object(module.players.get(self.client).ship.get());
+        if let Some(ship) = ship {
+            self.position.set(ship.get_position());
+        }
+
+        let mut known: Vec<Rc<RemoteObject>> = Vec::new();
+        let mut uncreated: Vec<Rc<RemoteObject>> = Vec::new();
+        let remotes = self.remotes.borrow().clone();
+        for remote in remotes {
+            if remote.created.get() {
+                remote.simulation.advance(delta);
+                known.push(remote);
+            } else {
+                uncreated.push(remote);
+            }
+        }
+
+        let client = self.client;
+        let saturated =
+            || ServerModule::current().client().get_link_saturation(client) >= Self::LINK_SATURATED;
+        if saturated() {
+            return;
+        }
+
+        for remote in &uncreated {
+            let object = remote.object.clone();
+            if !self.in_range(Some(&object)) {
+                continue;
+            }
+            if saturated() {
+                return;
+            }
+
+            if let Some(loot) = common_as::<Loot>(&object) {
+                let item = CreateLootItem::new();
+                StarSystem::fill_loot_info(&item, &loot);
+                item.flagged.set(object.has_flag(self.client));
+
+                let packet = CreateLootPacket::new();
+                packet.owner_id.set(loot.owner.get());
+                packet.kind.set(LootKind::Existing);
+                *packet.items.borrow_mut() = vec![item];
+                packet.count.set(1);
+                module.client().send_create_loot(self.client, &packet);
+            } else if let Some(common_ship) = common_as::<Ship>(&object) {
+                let creation = ShipCreateInfo::new();
+                StarSystem::fill_ship_info(&creation, &common_ship);
+                creation
+                    .player_vibe
+                    .set(module.players.get(self.client).get_reputation());
+                creation.base.flagged.set(object.has_flag(self.client));
+                module.client().send_create_ship(self.client, &creation);
+
+                let target = common_ship.get_target();
+                if let Some(target) = target {
+                    Self::send_target(
+                        self.client,
+                        common_ship.get_id(),
+                        &target,
+                        common_ship.sub_target.get(),
+                    );
+                }
+
+                let mut walk = common_ship
+                    .equipped_object_base()
+                    .equip_manager
+                    .equipment(EquipType::Gun, false);
+                while walk.move_next() {
+                    let gun = (walk.current() as Rc<dyn Any>)
+                        .downcast::<GunEquip>()
+                        .expect("The equipment is a gun.");
+                    let mut gun_target: Option<Rc<dyn SimpleObject>> = None;
+                    let mut gun_sub_target = SubObjectIds::NONE;
+                    gun.get_target(&mut gun_target, &mut gun_sub_target);
+                    if let Some(gun_target) = gun_target {
+                        Self::send_target_slot_target(
+                            self.client,
+                            creation.base.id.get(),
+                            gun.get_id(),
+                            &gun_target,
+                            gun_sub_target,
+                        );
+                    }
+                }
+            } else if let Some(counter_measure) = common_as::<CounterMeasure>(&object) {
+                let packet = CreateMinePacket::new();
+                StarSystem::fill_projectile_info(&packet, &(counter_measure as Rc<dyn Projectile>));
+                module
+                    .client()
+                    .send_create_counter_measure(self.client, &packet);
+            } else if let Some(mine) = common_as::<Mine>(&object) {
+                let packet = CreateMinePacket::new();
+                StarSystem::fill_projectile_info(&packet, &(mine as Rc<dyn Projectile>));
+                module.client().send_create_mine(self.client, &packet);
+            } else if let Some(guided) = common_as::<Guided>(&object) {
+                let packet = CreateGuidedPacket::new();
+                StarSystem::fill_guided_info(&packet, &guided);
+                module.client().send_create_guided(self.client, &packet);
+
+                let target = guided.get_target();
+                if let Some(target) = target {
+                    Self::send_target(
+                        self.client,
+                        guided.get_id(),
+                        &target,
+                        guided.sub_target.get(),
+                    );
+                }
+            }
+
+            remote.created.set(true);
+            known.push(remote.clone());
+            remote.simulation.reset();
+        }
+
+        let mut sync: Vec<Rc<RemoteObject>> = Vec::new();
+        for remote in &known {
+            if saturated() {
+                return;
+            }
+
+            let object = remote.object.clone();
+            if !self.in_range(Some(&object)) {
+                let packet = DestroyObjectPacket::new();
+                packet.id.set(object.get_id());
+                packet.destruction.set(DestroyType::Vanish);
+                module.client().send_destroy_object(self.client, &packet);
+                remote.created.set(false);
+                continue;
+            }
+
+            if object.common_simple_object().get_owner_player() != ClientId::none() {
+                continue;
+            }
+
+            let orientation = Quaternion::from_matrix(object.get_orientation());
+            if remote.simulation.check_for_sync(
+                self.position.get(),
+                object.get_position(),
+                orientation,
+            ) {
+                let simulation_time = remote.simulation.get_simulation_time();
+                let mut position = 0;
+                while position < sync.len()
+                    && simulation_time < sync[position].simulation.get_simulation_time()
+                {
+                    position += 1;
+                }
+                sync.insert(position, remote.clone());
+            }
+        }
+
+        for remote in &sync {
+            if saturated() {
+                return;
+            }
+
+            let object = remote.object.clone();
+            let object_position = object.get_position();
+            let orientation = Quaternion::from_matrix(object.get_orientation());
+
+            let update = SimpleObjectUpdateInfo::new();
+            update.object_id.set(object.get_id());
+            update.direction.set(orientation);
+            update.position.set(object_position);
+            update.timestamp.set(self.time.get() as f32);
+            update.state.set(BehaviorType::None);
+
+            let common_ship = common_as::<Ship>(&object);
+            if let Some(common_ship) = common_ship {
+                update.throttle.set(common_ship.throttle.get());
+                update.state.set(object.get_behavior_id());
+            } else {
+                update.throttle.set(0.0);
+            }
+
+            module.client().send_update_object(self.client, &update);
+            remote
+                .simulation
+                .remote_update(object_position, orientation, self.time.get());
+        }
+
+        if saturated() {
+            return;
+        }
+
+        let mut objects: Vec<Rc<dyn ServerObject>> = Vec::new();
+        let damaged = self.damaged.borrow().clone();
+        for id in damaged {
+            let object = ServerSpace::find_game_object(id);
+            if let Some(object) = object
+                && self.in_range(Some(&object))
+            {
+                objects.push(object);
+            }
+        }
+
+        for object in &objects {
+            if saturated() {
+                return;
+            }
+
+            let damage = DamageList::new();
+            damage.cause.set(DamageCause::State);
+            object.limit_damage(&damage, 2.0);
+            if !damage.damage_entries.borrow().is_empty() {
+                module
+                    .client()
+                    .send_damage_object(self.client, object.get_id(), &damage);
+            }
+            self.damaged.borrow_mut().remove(&object.get_id());
+        }
+    }
+    pub fn update_object(&self, update: &Rc<SimpleObjectUpdateInfo>) {
+        if GameMode::is_single_player() {
+            return;
+        }
+
+        let remotes = self.remotes.borrow().clone();
+        for remote in &remotes {
+            if remote.object.get_id() == update.object_id.get() {
+                if remote.created.get() {
+                    ServerModule::current()
+                        .client()
+                        .send_update_object(self.client, update);
+                }
+                remote.simulation.remote_update(
+                    update.position.get(),
+                    update.direction.get(),
+                    update.timestamp.get() as f64,
+                );
+                return;
+            }
+        }
+    }
+    pub fn create_ship(&self, creation: &Rc<ShipCreateInfo>, object: &Rc<dyn ServerObject>) {
+        if object.common_simple_object().get_owner_player() == self.client || self.leaving.get() {
+            return;
+        }
+
+        if object.is_dead() {
+            Log::warning(&format!(
+                "Ship({}) 'dead' before creation packet sent.",
+                object.get_id()
+            ));
+            return;
+        }
+
+        self.add_object(object.clone());
+        if GameMode::is_single_player() {
+            let module = ServerModule::current();
+            creation
+                .player_vibe
+                .set(module.players.get(self.client).get_reputation());
+            module.client().send_create_ship(self.client, creation);
+        }
+    }
+    pub fn create_solar(
+        &self,
+        creation: &Rc<SolarCreateInfo>,
+        object: Option<&Rc<dyn ServerObject>>,
+    ) {
+        if !self.leaving.get() && (self.in_range(object) || creation.dynamic.get()) {
+            ServerModule::current()
+                .client()
+                .send_create_solar(self.client, creation);
+        }
+    }
+    pub fn send_equipment(&self, object: &Rc<dyn ServerObject>) {
+        let remotes = self.remotes.borrow().clone();
+        for remote in &remotes {
+            if !Rc::ptr_eq(&remote.object, object) {
+                continue;
+            }
+
+            if remote.created.get() {
+                let equipment = EquipmentItemVector::new();
+                let ship = (object.common_simple_object() as Rc<dyn Any>)
+                    .downcast::<Ship>()
+                    .expect("The object is a ship.");
+                ship.get_equipment_items(&equipment);
+                ServerModule::current()
+                    .client()
+                    .send_remote_object_cargo_update(self.client, ship.get_id(), &equipment);
+            }
+            return;
+        }
+    }
+    pub fn destroy_object(&self, object: &Rc<dyn ServerObject>, r#type: DestroyType) {
+        let packet = DestroyObjectPacket::new();
+        packet.id.set(object.get_id());
+        packet.destruction.set(r#type);
+
+        let found = self
+            .remotes
+            .borrow()
+            .iter()
+            .find(|remote| remote.object.get_id() == packet.id.get())
+            .cloned();
+        if let Some(remote) = found {
+            if remote.created.get() {
+                ServerModule::current()
+                    .client()
+                    .send_destroy_object(self.client, &packet);
+            }
+            let index = self
+                .remotes
+                .borrow()
+                .iter()
+                .position(|listed| Rc::ptr_eq(listed, &remote));
+            if let Some(index) = index {
+                self.remotes.borrow_mut().remove(index);
+            }
+            return;
+        }
+
+        if object.common_simple_object().get_owner_player() == self.client
+            || object.get_object_type().is_solar()
+        {
+            ServerModule::current()
+                .client()
+                .send_destroy_object(self.client, &packet);
+        }
+    }
+    pub fn damage_object(&self, id: ObjectId, damage: &Rc<DamageList>, state: &Rc<DamageList>) {
+        let Some(object) = ServerSpace::find_game_object(id) else {
+            return;
+        };
+
+        let solar = common_as::<Solar>(&object);
+        if self.knows_object(Some(&object))
+            || solar.as_ref().is_some_and(|solar| solar.is_lane_ring())
+        {
+            ServerModule::current()
+                .client()
+                .send_damage_object(self.client, id, damage);
+        } else if !GameMode::is_single_player() && solar.is_some() {
+            if !state.damage_entries.borrow().is_empty() {
+                ServerModule::current()
+                    .client()
+                    .send_damage_object(self.client, id, state);
+            } else {
+                self.damaged.borrow_mut().insert(id);
+            }
+        }
+    }
+    pub fn send_comm(&self, comm: &CommMessage) {
+        if self.knows(comm.sender) && self.knows(comm.receiver) {
+            let module = ServerModule::current();
+            let to_player_ship = comm.receiver == module.players.get(self.client).ship.get();
+            module.client().send_comm(self.client, comm, to_player_ship);
+        }
+    }
+    pub fn create_countermeasure(
+        &self,
+        packet: &Rc<CreateMinePacket>,
+        object: &Rc<dyn ServerObject>,
+    ) {
+        if self.leaving.get() {
+            return;
+        }
+
+        if object.is_dead() {
+            Log::warning(&format!(
+                "CounterMeasure({}) 'dead' before creation packet sent.",
+                object.get_id()
+            ));
+            return;
+        }
+
+        let remote = self.add_object(object.clone());
+        if GameMode::is_single_player() || self.in_range(Some(object)) {
+            remote.created.set(true);
+            ServerModule::current()
+                .client()
+                .send_create_counter_measure(self.client, packet);
+        }
+    }
+    pub fn create_loot(&self, packet: &Rc<CreateLootPacket>, objects: &[Rc<dyn ServerObject>]) {
+        if self.leaving.get() {
+            return;
+        }
+
+        for object in objects {
+            if object.is_dead() {
+                Log::error(&format!(
+                    "Loot({}) 'dead' before creation packet sent.",
+                    object.get_id()
+                ));
+                return;
+            }
+
+            self.add_object(object.clone());
+        }
+
+        if GameMode::is_single_player() {
+            ServerModule::current()
+                .client()
+                .send_create_loot(self.client, packet);
+        }
+    }
+    pub fn create_guided(&self, packet: &Rc<CreateGuidedPacket>, objects: &[Rc<dyn ServerObject>]) {
+        if self.leaving.get() || objects.is_empty() {
+            return;
+        }
+
+        let remote = self.add_object(objects[0].clone());
+        if GameMode::is_single_player() || self.in_range(Some(&objects[0])) {
+            remote.created.set(true);
+            ServerModule::current()
+                .client()
+                .send_create_guided(self.client, packet);
+        }
+    }
+    pub fn create_mine(&self, packet: &Rc<CreateMinePacket>, object: &Rc<dyn ServerObject>) {
+        if self.leaving.get() {
+            return;
+        }
+
+        if object.is_dead() {
+            Log::warning(&format!(
+                "Mine({}) 'dead' before creation packet sent.",
+                object.get_id()
+            ));
+            return;
+        }
+
+        let remote = self.add_object(object.clone());
+        if GameMode::is_single_player() || self.in_range(Some(object)) {
+            remote.created.set(true);
+            ServerModule::current()
+                .client()
+                .send_create_mine(self.client, packet);
+        }
+    }
+    pub fn explode_asteroid_mine(&self, explosion: &Rc<ExplodeAsteroidMinePacket>) {
+        if self.knows(explosion.asteroid_id.get()) {
+            ServerModule::current()
+                .client()
+                .send_explode_asteroid_mine(self.client, explosion);
+        }
+    }
+    pub fn switch_out(&self, object: ObjectId, gate: ObjectId) {
+        let mut created = false;
+        let index = self
+            .remotes
+            .borrow()
+            .iter()
+            .position(|remote| remote.object.get_id() == object);
+        if let Some(index) = index {
+            created = self.remotes.borrow()[index].created.get();
+            self.remotes.borrow_mut().remove(index);
+        }
+
+        self.damaged.borrow_mut().clear();
+
+        let module = ServerModule::current();
+        if object == module.players.get(self.client).ship.get() {
+            self.leaving.set(true);
+        }
+
+        if created || self.leaving.get() {
+            let packet = SystemSwitchOutPacket::new();
+            packet.ship.set(object);
+            packet.gate.set(gate);
+            module.client().send_system_switch_out(self.client, &packet);
+        }
+    }
+    pub fn land(&self, ship: ObjectId, host: ObjectId, target: BaseId) {
+        let mut created = false;
+        let index = self
+            .remotes
+            .borrow()
+            .iter()
+            .position(|remote| remote.object.get_id() == ship);
+        if let Some(index) = index {
+            created = self.remotes.borrow()[index].created.get();
+            self.remotes.borrow_mut().remove(index);
+        }
+
+        let packet = LandPacket::new();
+        packet.ship.set(ship);
+        packet.dock_object.set(host);
+        packet.base_2.set(target);
+
+        let module = ServerModule::current();
+        let own = ship == module.players.get(self.client).ship.get();
+        if created || own {
+            if !GameMode::is_single_player() && own {
+                module.players.get(self.client).save();
+            }
+            module.client().send_land(self.client, &packet);
+        }
+    }
+    pub fn ship_group_changed(&self, ship: ObjectId) {
+        let object = ServerSpace::find_game_object(ship);
+        if let Some(object) = object
+            && self.knows_object(Some(&object))
+            && let Some(common_ship) = common_as::<Ship>(&object)
+        {
+            ServerModule::current().client().send_ship_group(
+                self.client,
+                ship,
+                common_ship.player_group_id.get(),
+            );
+        }
+    }
+    pub fn add_object(&self, object: Rc<dyn ServerObject>) -> Rc<RemoteObject> {
+        let remote = RemoteObject::new_object(object);
+        self.remotes.borrow_mut().push(remote.clone());
+        remote.created.set(GameMode::is_single_player());
+
+        if !GameMode::is_single_player() {
+            let orientation = Quaternion::from_matrix(remote.object.get_orientation());
+            remote.simulation.remote_update(
+                remote.object.get_position(),
+                orientation,
+                self.time.get(),
+            );
+        }
+        remote
+    }
+    pub fn in_range(&self, object: Option<&Rc<dyn ServerObject>>) -> bool {
+        let Some(object) = object else {
+            return true;
+        };
+        if GameMode::is_single_player() {
+            return true;
+        }
+
+        let owner = object.common_simple_object().get_owner_player();
+        if owner == self.client {
+            return true;
+        }
+
+        let distance_squared = (object.get_position() - self.position.get()).magnitude_squared();
+        if owner != ClientId::none() {
+            let players = &ServerModule::current().players;
+            let group = players.get(self.client).group.borrow().clone();
+            if let Some(group) = group {
+                let owner_group = players.get(owner).group.borrow().clone();
+                if owner_group.is_some_and(|owner_group| Rc::ptr_eq(&group, &owner_group))
+                    && distance_squared <= Self::GROUP_RANGE_SQUARED
+                {
+                    return true;
+                }
+            }
+            return distance_squared <= Self::PLAYER_RANGE_SQUARED;
+        }
+        distance_squared <= Self::RANGE_SQUARED
+    }
+    pub fn knows(&self, id: ObjectId) -> bool {
+        if GameMode::is_single_player() {
+            return true;
+        }
+        self.knows_object(ServerSpace::find_game_object(id).as_ref())
+    }
+    pub fn knows_object(&self, object: Option<&Rc<dyn ServerObject>>) -> bool {
+        let Some(object) = object else {
+            return true;
+        };
+        if GameMode::is_single_player() {
+            return true;
+        }
+
+        if object.common_simple_object().get_owner_player() == self.client {
+            return true;
+        }
+
+        let found = self
+            .remotes
+            .borrow()
+            .iter()
+            .find(|remote| Rc::ptr_eq(&remote.object, object))
+            .cloned();
+        if let Some(remote) = found {
+            return remote.created.get();
+        }
+        self.in_range(Some(object))
+    }
+    pub fn get_known_players(&self, players: &mut BTreeSet<ClientId>) {
+        let remotes = self.remotes.borrow().clone();
+        for remote in &remotes {
+            let owner = remote.object.common_simple_object().get_owner_player();
+            if owner != ClientId::none() && remote.created.get() {
+                players.insert(owner);
+            }
+        }
+    }
+    pub fn send_target_slot_target(
+        client: ClientId,
+        object: ObjectId,
+        slot: u16,
+        target: &Rc<dyn SimpleObject>,
+        sub_object: u16,
+    ) {
+        let set = SetTargetRequest::new();
+        set.ship.set(object);
+        set.slot.set(slot);
+        set.target.set(target.get_id());
+        set.sub_object_id.set(sub_object);
+        ServerModule::current()
+            .client()
+            .send_set_target(client, &set);
+    }
+    pub fn send_target(
+        client: ClientId,
+        object: ObjectId,
+        target: &Rc<dyn SpaceObject>,
+        sub_object: u16,
+    ) {
+        let set = SetTargetRequest::new();
+        set.ship.set(object);
+        set.slot.set(SubObjectIds::NONE);
+        set.target.set(target.get_id());
+        set.sub_object_id.set(sub_object);
+        ServerModule::current()
+            .client()
+            .send_set_target(client, &set);
+    }
+}

@@ -1,0 +1,85 @@
+use liberty_platform::FogMode;
+
+use crate::{
+    BlendFactor, BlendOperation, CompareFunction, CullMode, FillMode, MaterialColorSource,
+    StencilOperation,
+};
+
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct RenderStates {
+    pub z_enable: bool,
+    pub fill_mode: FillMode,
+    pub z_write_enable: bool,
+    pub alpha_test_enable: bool,
+    pub source_blend: BlendFactor,
+    pub destination_blend: BlendFactor,
+    pub cull_mode: CullMode,
+    pub z_function: CompareFunction,
+    pub alpha_reference: u32,
+    pub alpha_function: CompareFunction,
+    pub dither_enable: bool,
+    pub alpha_blend_enable: bool,
+    pub fog_enable: bool,
+    pub specular_enable: bool,
+    pub fog_color: u32,
+    pub fog_table_mode: FogMode,
+    pub fog_start: f32,
+    pub fog_end: f32,
+    pub fog_density: f32,
+    pub z_bias: u32,
+    pub range_fog_enable: bool,
+    pub stencil_enable: bool,
+    pub stencil_fail: StencilOperation,
+    pub stencil_z_fail: StencilOperation,
+    pub stencil_pass: StencilOperation,
+    pub stencil_function: CompareFunction,
+    pub stencil_reference: u32,
+    pub stencil_mask: u32,
+    pub stencil_write_mask: u32,
+    pub texture_factor: u32,
+    pub clipping: bool,
+    pub lighting: bool,
+    pub ambient: u32,
+    pub fog_vertex_mode: FogMode,
+    pub color_vertex: bool,
+    pub local_viewer: bool,
+    pub normalize_normals: bool,
+    pub diffuse_material_source: MaterialColorSource,
+    pub specular_material_source: MaterialColorSource,
+    pub ambient_material_source: MaterialColorSource,
+    pub emissive_material_source: MaterialColorSource,
+    pub color_write_enable: u32,
+    pub blend_operation: BlendOperation,
+}
+
+impl RenderStates {
+    pub fn default_states() -> RenderStates {
+        RenderStates {
+            z_enable: true,
+            fill_mode: FillMode::Solid,
+            z_write_enable: true,
+            source_blend: BlendFactor::One,
+            destination_blend: BlendFactor::Zero,
+            cull_mode: CullMode::None,
+            z_function: CompareFunction::Less,
+            alpha_function: CompareFunction::Always,
+            fog_table_mode: FogMode::Exponential,
+            stencil_fail: StencilOperation::Keep,
+            stencil_z_fail: StencilOperation::Keep,
+            stencil_pass: StencilOperation::Keep,
+            stencil_function: CompareFunction::Always,
+            stencil_reference: 0xFFFFFFFF,
+            stencil_mask: 0xFFFFFFFF,
+            stencil_write_mask: 0xFFFFFFFF,
+            clipping: true,
+            fog_vertex_mode: FogMode::None,
+            diffuse_material_source: MaterialColorSource::Diffuse,
+            specular_material_source: MaterialColorSource::Specular,
+            ambient_material_source: MaterialColorSource::Specular,
+            emissive_material_source: MaterialColorSource::Material,
+            color_write_enable: 0xF,
+            blend_operation: BlendOperation::Add,
+            ..RenderStates::default()
+        }
+    }
+}

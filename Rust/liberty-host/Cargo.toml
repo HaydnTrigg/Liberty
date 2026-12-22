@@ -1,0 +1,20 @@
+[package]
+name = "liberty-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "Lancer"
+path = "src/main.rs"
+
+[dependencies]
+liberty-platform = { path = "../liberty-platform" }
+liberty-client = { path = "../liberty-client" }
+liberty-files = { path = "../liberty-files" }
+
+[features]
+testing = ["liberty-client/testing"]
+
+[lints]
+workspace = true

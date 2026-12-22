@@ -1,0 +1,231 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    paths-ignore:
+      - "*.md"
+      - "LICENSE*"
+      - "CNAME"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install libasound2-dev libudev-dev pkg-config
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Cache Rust workspace
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Cargo check
+        run: cargo check --all-targets --all-features --workspace --locked
+      - name: Cargo clippy
+        run: cargo clippy --all-targets --all-features --workspace --locked
+
+  fmt:
+    name: Format
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Cargo fmt
+        run: cargo fmt --all --check
+
+  deny:
+    name: Deny
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        checks:
+          # - advisories
+          - bans licenses sources
+    # Prevent new advisories from failing CI
+    continue-on-error: ${{ matrix.checks == 'advisories' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Cargo deny
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check ${{ matrix.checks }}
+
+  build:
+    name: Build ${{ matrix.platform.name }} ${{ matrix.profile }}
+    strategy:
+      matrix:
+        platform:
+          - { name: windows-x86_64, runner: windows-2025, target: x86_64-pc-windows-msvc }
+          - { name: windows-arm64, runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+          - { name: linux-x86_64, runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
+          - { name: linux-arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { name: macos-x86_64, runner: macos-15-intel, target: x86_64-apple-darwin }
+          - { name: macos-arm64, runner: macos-15, target: aarch64-apple-darwin }
+          - { name: wasm, runner: ubuntu-24.04, target: wasm32-unknown-unknown }
+        profile: [ debug, release ]
+      fail-fast: false
+    runs-on: ${{ matrix.platform.runner }}
+    env:
+      WASM: ${{ matrix.platform.target == 'wasm32-unknown-unknown' }}
+    steps:
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+      - name: Install dependencies
+        if: runner.os == 'Linux' && env.WASM == 'false'
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install libasound2-dev libudev-dev pkg-config
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform.target }}
+      - name: Cache Rust workspace
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform.target }}-${{ matrix.profile }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Cargo build with the test framework
+        if: env.WASM == 'false'
+        run: >
+          cargo build --workspace --locked --target ${{ matrix.platform.target }}
+          ${{ matrix.profile == 'release' && '--release' || '' }} --features liberty-host/testing
+      - name: Cargo build
+        if: env.WASM == 'false'
+        run: >
+          cargo build --workspace --locked --target ${{ matrix.platform.target }}
+          ${{ matrix.profile == 'release' && '--release' || '' }}
+      - name: Install wasm-pack
+        if: env.WASM == 'true'
+        run: cargo install wasm-pack --locked
+      - name: Build the page with the test framework
+        if: env.WASM == 'true'
+        run: python3 Rust/liberty-web/web.py build site-testing --builds ${{ matrix.profile }} --testing
+      - name: Build the page
+        if: env.WASM == 'true'
+        run: python3 Rust/liberty-web/web.py build site --builds ${{ matrix.profile }}
+      - name: Upload the programs
+        if: env.WASM == 'false' && matrix.profile == 'release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Liberty-${{ matrix.platform.name }}
+          path: |
+            target/${{ matrix.platform.target }}/release/Lancer
+            target/${{ matrix.platform.target }}/release/Lancer.exe
+            target/${{ matrix.platform.target }}/release/LibertyServer
+            target/${{ matrix.platform.target }}/release/LibertyServer.exe
+          if-no-files-found: error
+      - name: Upload the page program
+        if: env.WASM == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Liberty-wasm-${{ matrix.profile }}
+          path: site/${{ matrix.profile == 'release' && 'pkg' || 'pkg-debug' }}
+          if-no-files-found: error
+
+  release-github:
+    name: Release (GitHub)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+    needs: [ check, fmt, deny, build ]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Liberty-*
+          path: artifacts
+      - name: Package artifacts
+        working-directory: artifacts
+        run: |
+          set -euo pipefail
+          mkdir ../out
+          for dir in */; do
+            name="${dir%/}"
+            [[ "$name" == Liberty-wasm-* ]] && continue
+            if ls "$dir"*.exe > /dev/null 2>&1; then
+              (cd "$dir" && zip -q "../../out/$name.zip" *)
+            else
+              chmod +x "$dir"*
+              tar -czf "../out/$name.tar.gz" -C "$dir" .
+            fi
+          done
+          ls -R ../out
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: release-${{ github.run_number }}
+          name: Liberty release ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: out/*
+          generate_release_notes: true
+          make_latest: true
+
+  pages:
+    name: Build the page for GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+    needs: [ check, fmt, deny, build ]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Assemble the page
+        env:
+          LIBERTY_DATA_URL: ${{ vars.LIBERTY_DATA_URL }}
+          LIBERTY_LIST_SERVER: ${{ vars.LIBERTY_LIST_SERVER }}
+        run: python3 Rust/liberty-web/web.py build site --builds --data-url "$LIBERTY_DATA_URL" --list-server "$LIBERTY_LIST_SERVER"
+      - name: Download the release page program
+        uses: actions/download-artifact@v4
+        with:
+          name: Liberty-wasm-release
+          path: site/pkg
+      - name: Download the debug page program
+        uses: actions/download-artifact@v4
+        with:
+          name: Liberty-wasm-debug
+          path: site/pkg-debug
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: [ pages, release-github ]
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5

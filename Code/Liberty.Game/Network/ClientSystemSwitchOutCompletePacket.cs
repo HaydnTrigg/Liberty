@@ -1,9 +1,0 @@
-namespace Liberty.Game.Network;
-
-public class ClientSystemSwitchOutCompletePacket : ValuePacket
-{
-    public ClientSystemSwitchOutCompletePacket()
-    {
-        SetType(PacketType.SystemSwitchOutComplete);
-    }
-}

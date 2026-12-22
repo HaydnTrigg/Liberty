@@ -1,0 +1,25 @@
+liberty_platform::open_enum! {
+    pub struct ThornEventType(i32) {
+        Undefined = 0,
+        UserEvent = 1,
+        SetCamera = 2,
+        StartSound = 3,
+        StartLightPropertyAnimation = 4,
+        StartCameraPropertyAnimation = 5,
+        StartPathAnimation = 6,
+        StartSpatialPropertyAnimation = 7,
+        AttachEntity = 8,
+        ConnectHardpoints = 9,
+        StartMotion = 10,
+        StartIK = 11,
+        StartSubScene = 12,
+        StartParticleSystem = 13,
+        StartParticleSystemPropertyAnimation = 14,
+        StartAudioPropertyAnimation = 15,
+        StartFogPropertyAnimation = 16,
+        StartReverbPropertyAnimation = 17,
+        StartFloorHeightAnimation = 18,
+        Subtitle = 19,
+        Last = 20,
+    }
+}

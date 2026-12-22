@@ -1,0 +1,62 @@
+[package]
+name = "liberty-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "client-c2-check"
+path = "src/bin/client_c2_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "client-c1-check"
+path = "src/bin/client_c1_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "client-c3-check"
+path = "src/bin/client_c3_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "client-c4-check"
+path = "src/bin/client_c4_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "client-c6-check"
+path = "src/bin/client_c6_check/main.rs"
+required-features = ["testing"]
+
+[[bin]]
+name = "client-c5-check"
+path = "src/bin/client_c5_check/main.rs"
+required-features = ["testing"]
+
+[dependencies]
+liberty-game = { path = "../liberty-game" }
+liberty-rendering = { path = "../liberty-rendering" }
+liberty-graphics = { path = "../liberty-graphics" }
+liberty-audio = { path = "../liberty-audio" }
+liberty-video = { path = "../liberty-video" }
+liberty-engine = { path = "../liberty-engine" }
+liberty-thorn = { path = "../liberty-thorn" }
+liberty-platform = { path = "../liberty-platform" }
+liberty-files = { path = "../liberty-files" }
+liberty-network = { path = "../liberty-network" }
+liberty-physics = { path = "../liberty-physics" }
+indexmap.workspace = true
+bytemuck.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+
+[features]
+testing = ["liberty-files/testing", "liberty-audio/testing", "liberty-network/testing", "liberty-engine/testing", "liberty-graphics/testing", "liberty-thorn/testing", "liberty-game/testing", "liberty-rendering/testing", "liberty-physics/testing"]
+
+[lints]
+workspace = true

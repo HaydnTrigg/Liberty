@@ -1,0 +1,22 @@
+[package]
+name = "liberty-physics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "physics-replay"
+path = "src/bin/physics_replay.rs"
+required-features = ["testing"]
+
+[dependencies]
+liberty-platform = { path = "../liberty-platform" }
+liberty-engine = { path = "../liberty-engine" }
+indexmap.workspace = true
+liberty-files = { path = "../liberty-files", optional = true }
+
+[features]
+testing = ["liberty-engine/testing", "dep:liberty-files"]
+
+[lints]
+workspace = true

@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\Liberty.Audio\Liberty.Audio.csproj" />
-    <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
-  </ItemGroup>
-</Project>
