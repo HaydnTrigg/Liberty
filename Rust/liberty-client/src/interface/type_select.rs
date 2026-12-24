@@ -1,5 +1,6 @@
 use crate::ClientMain;
 use crate::Modal;
+use crate::common::DisplayManager;
 use crate::common::Font;
 use crate::common::FrameTiming;
 use crate::common::ResourceStrings;
@@ -59,6 +60,7 @@ pub struct TypeSelect {
 
 impl TypeSelect {
     pub const BUTTON_COUNT: i32 = 5;
+    const REFERENCE_LINES: f32 = 768.0;
     fn with_open_labels<R>(f: impl FnOnce(&RefCell<Vec<StringId>>) -> R) -> R {
         TYPE_SELECT_OPEN_LABELS.with(f)
     }
@@ -115,7 +117,9 @@ impl TypeSelect {
         self.closing.set(false);
         self.pending.set(IntroState::None);
         self.setup(None, None);
-        let height = Font::require_font("Normal").get_height() as u32 as f32 * 0.002f32;
+        let height =
+            Font::require_font("Normal").get_height() as f32 * 0.002 * Self::REFERENCE_LINES
+                / DisplayManager::layout_height() as f32;
         let this = self.window3_d_rc();
         for frame_index in 0..Self::BUTTON_COUNT {
             let frame = WindowManager::require_new_window::<StaticControl>(
