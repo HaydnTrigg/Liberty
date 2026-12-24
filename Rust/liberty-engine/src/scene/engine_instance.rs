@@ -9,7 +9,7 @@ use super::{
     ArchetypePart, BoundingSphere, ComponentSlot, EngineArchetypeRef, IInstanceHandler,
     InstanceJoint, JointInfo, PartName, SceneEngine,
 };
-use crate::mathematics::{Matrix3, Transform, Vector};
+use glam::{Affine3, Mat3, Vec3};
 
 const DIRTY_RADIUS: f32 = -1.0;
 
@@ -18,9 +18,9 @@ pub type EngineInstanceRef = Rc<EngineInstance>;
 pub type DestroyedHandler = Rc<dyn Fn(&EngineInstanceRef)>;
 
 pub struct EngineInstance {
-    joint_transform: Cell<Transform>,
+    joint_transform: Cell<Affine3>,
     bounding_sphere_radius: Cell<f32>,
-    bounding_sphere_center: Cell<Vector>,
+    bounding_sphere_center: Cell<Vec3>,
     slots: RefCell<SlotValues>,
     engine: Weak<SceneEngine>,
     handler: RefCell<Rc<dyn IInstanceHandler>>,
@@ -46,9 +46,9 @@ impl EngineInstance {
         handler: Rc<dyn IInstanceHandler>,
     ) -> EngineInstance {
         EngineInstance {
-            joint_transform: Cell::new(Transform::identity()),
+            joint_transform: Cell::new(Affine3::IDENTITY),
             bounding_sphere_radius: Cell::new(DIRTY_RADIUS),
-            bounding_sphere_center: Cell::new(Vector::default()),
+            bounding_sphere_center: Cell::new(Vec3::default()),
             slots: RefCell::new(Vec::new()),
             engine,
             handler: RefCell::new(handler),
@@ -153,27 +153,27 @@ impl EngineInstance {
         }
     }
 
-    pub fn position(&self) -> Vector {
+    pub fn position(&self) -> Vec3 {
         self.handler().get_position()
     }
 
-    pub fn set_position(&self, value: Vector) {
+    pub fn set_position(&self, value: Vec3) {
         self.handler().set_position(value);
     }
 
-    pub fn orientation(&self) -> Matrix3 {
+    pub fn orientation(&self) -> Mat3 {
         self.handler().get_orientation()
     }
 
-    pub fn set_orientation(&self, value: Matrix3) {
+    pub fn set_orientation(&self, value: Mat3) {
         self.handler().set_orientation(value);
     }
 
-    pub fn transform(&self) -> Transform {
+    pub fn transform(&self) -> Affine3 {
         self.handler().get_transform()
     }
 
-    pub fn set_transform(&self, value: Transform) {
+    pub fn set_transform(&self, value: Affine3) {
         self.handler().set_transform(value);
     }
 
@@ -293,11 +293,11 @@ impl EngineInstance {
         true
     }
 
-    pub fn set_bounding_sphere(&self, radius: f32, center: Vector, recurse: bool) {
+    pub fn set_bounding_sphere(&self, radius: f32, center: Vec3, recurse: bool) {
         self.apply_bounding_sphere(radius, center, !recurse);
     }
 
-    pub fn get_bounding_sphere(&self, recurse: bool) -> (f32, Vector) {
+    pub fn get_bounding_sphere(&self, recurse: bool) -> (f32, Vec3) {
         self.compute_bounding_sphere(recurse)
     }
 
@@ -354,7 +354,7 @@ impl EngineInstance {
         *child.previous.borrow_mut() = Weak::new();
     }
 
-    pub(crate) fn apply_bounding_sphere(&self, radius: f32, center: Vector, dont_recurse: bool) {
+    pub(crate) fn apply_bounding_sphere(&self, radius: f32, center: Vec3, dont_recurse: bool) {
         if dont_recurse {
             self.handler()
                 .set_bounds(BoundingSphere::new(radius, center));
@@ -384,7 +384,7 @@ impl EngineInstance {
         }
     }
 
-    pub(crate) fn compute_bounding_sphere(&self, recursive: bool) -> (f32, Vector) {
+    pub(crate) fn compute_bounding_sphere(&self, recursive: bool) -> (f32, Vec3) {
         if !recursive {
             let bounds = self.handler().bounds();
             return (bounds.radius, bounds.center);
@@ -404,7 +404,7 @@ impl EngineInstance {
         let root_radius = bounds.radius;
         let mut root_center = bounds.center;
 
-        root_center = root_transform * root_center;
+        root_center = root_transform.transform_point3(root_center);
 
         let mut min_x = root_center.x - root_radius;
         let mut max_x = root_center.x + root_radius;
@@ -419,7 +419,7 @@ impl EngineInstance {
 
             let (child_radius, mut child_center) = current.compute_bounding_sphere(true);
 
-            child_center = child_transform * child_center;
+            child_center = child_transform.transform_point3(child_center);
 
             min_x = min(min_x, child_center.x - child_radius);
             max_x = max(max_x, child_center.x + child_radius);
@@ -433,10 +433,10 @@ impl EngineInstance {
             child = current.next();
         }
 
-        let mut compound_center = 0.5 * Vector::new(max_x + min_x, max_y + min_y, max_z + min_z);
+        let mut compound_center = 0.5 * Vec3::new(max_x + min_x, max_y + min_y, max_z + min_z);
         let mut compound_radius = 0.5 * max(max(max_x - min_x, max_y - min_y), max_z - min_z);
 
-        let root_reach = (compound_center - root_center).magnitude() + root_radius;
+        let root_reach = (compound_center - root_center).length() + root_radius;
         if root_reach > compound_radius {
             compound_radius = root_reach;
         }
@@ -447,7 +447,8 @@ impl EngineInstance {
 
             let (mut child_radius, child_center) = current.compute_bounding_sphere(true);
 
-            child_radius += ((child_transform * child_center) - compound_center).magnitude();
+            child_radius +=
+                (child_transform.transform_point3(child_center) - compound_center).length();
 
             if child_radius > compound_radius {
                 compound_radius = child_radius;
@@ -456,7 +457,7 @@ impl EngineInstance {
             child = current.next();
         }
 
-        compound_center = root_transform.inverse_rotate_translate(compound_center);
+        compound_center = root_transform.inverse().transform_point3(compound_center);
 
         self.bounding_sphere_radius.set(compound_radius);
         self.bounding_sphere_center.set(compound_center);

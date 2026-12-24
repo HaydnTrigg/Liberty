@@ -1,10 +1,10 @@
 use crate::Setup;
 use crate::text::{TextCamera, b, dump_vertices, f, fnv, frame, start_engine, stop_engine};
+use glam::Vec3;
 use liberty_client::PerformanceOptions;
 use liberty_client::common::*;
 use liberty_client::flight::EffectType;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
@@ -264,7 +264,7 @@ fn effect_types() -> Vec<EffectType> {
 }
 
 fn dump_effect_scales(out: &mut String) {
-    let camera = TextCamera::shared(Vector::default(), 800, 600);
+    let camera = TextCamera::shared(Vec3::default(), 800, 600);
     for effect_type in effect_types() {
         for distance in [0.0, 0.000001, 1.0, 33.3, 250.0, 2000.0, 40000.0] {
             let mut scale = 7.0;
@@ -632,7 +632,7 @@ fn dump_beams(out: &mut String) {
     frame(out, "beams", 800, 600, |out| {
         OpenGl::init();
         OpenGl::set_camera(Some(&TextCamera::shared(
-            Vector::new(0.0, 0.0, 50.0),
+            Vec3::new(0.0, 0.0, 50.0),
             800,
             600,
         )));
@@ -645,11 +645,11 @@ fn dump_beams(out: &mut String) {
             } else {
                 texture.texture()
             };
-            beam.start.set(Vector::new(-10.0 - offset, 1.0, 0.5));
-            beam.end.set(Vector::new(4.0, 9.0 + offset, -3.0));
-            beam.center.set(Vector::new(0.0, -2.0, 1.0));
-            beam.eye.set(Vector::new(0.0, 0.0, 50.0));
-            beam.color.set(Vector::new(0.25, 0.5, 1.0));
+            beam.start.set(Vec3::new(-10.0 - offset, 1.0, 0.5));
+            beam.end.set(Vec3::new(4.0, 9.0 + offset, -3.0));
+            beam.center.set(Vec3::new(0.0, -2.0, 1.0));
+            beam.eye.set(Vec3::new(0.0, 0.0, 50.0));
+            beam.color.set(Vec3::new(0.25, 0.5, 1.0));
             beam.piece_length.set(2.5 + offset * 0.3);
             beam.wander.set(if variant >= 2 { 0.2 } else { 0.0 });
             beam.thickness.set(1.5);

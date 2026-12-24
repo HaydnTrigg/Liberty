@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::BaseDataList;
 use liberty_game::common::BaseId;
 use liberty_game::common::CacheString;
@@ -27,7 +27,7 @@ fn b(value: bool) -> i32 {
     value as i32
 }
 
-fn v(value: Vector) -> String {
+fn v(value: Vec3) -> String {
     format!("{} {} {}", f(value.x), f(value.y), f(value.z))
 }
 
@@ -53,15 +53,15 @@ fn dump_zone(out: &mut String, zone: &Rc<dyn UniverseZone>) {
         b(found.is_some_and(|found| std::ptr::addr_eq(Rc::as_ptr(&found), Rc::as_ptr(zone))))
     );
     let offsets = [
-        Vector::new(0.0, 0.0, 0.0),
-        Vector::new(radius * 0.5, 0.0, 0.0),
-        Vector::new(0.0, radius * 0.5, 0.0),
-        Vector::new(0.0, 0.0, radius * 0.5),
-        Vector::new(radius * 0.9, 0.0, 0.0),
-        Vector::new(0.0, 0.0, radius * 1.1),
-        Vector::new(radius * 0.3, radius * 0.3, radius * 0.3),
-        Vector::new(radius * 2.0, radius, 0.0),
-        Vector::new(size.x * 0.45, size.y * 0.45, size.z * 0.45),
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(radius * 0.5, 0.0, 0.0),
+        Vec3::new(0.0, radius * 0.5, 0.0),
+        Vec3::new(0.0, 0.0, radius * 0.5),
+        Vec3::new(radius * 0.9, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, radius * 1.1),
+        Vec3::new(radius * 0.3, radius * 0.3, radius * 0.3),
+        Vec3::new(radius * 2.0, radius, 0.0),
+        Vec3::new(size.x * 0.45, size.y * 0.45, size.z * 0.45),
     ];
     for offset in offsets {
         let point = center + orientation * offset;
@@ -79,10 +79,10 @@ fn dump_zone(out: &mut String, zone: &Rc<dyn UniverseZone>) {
         );
     }
     for direction in [
-        Vector::new(1.0, 0.0, 0.0),
-        Vector::new(0.0, 1.0, 0.0),
-        Vector::new(0.0, 0.0, 1.0),
-        Vector::new(0.6, 0.8, 0.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(0.0, 1.0, 0.0),
+        Vec3::new(0.0, 0.0, 1.0),
+        Vec3::new(0.6, 0.8, 0.0),
     ] {
         let _ = writeln!(
             out,
@@ -93,20 +93,20 @@ fn dump_zone(out: &mut String, zone: &Rc<dyn UniverseZone>) {
     }
     let segments = [
         (
-            center + orientation * Vector::new(radius * 2.0, 0.0, 0.0),
-            center - orientation * Vector::new(radius * 2.0, 0.0, 0.0),
+            center + orientation * Vec3::new(radius * 2.0, 0.0, 0.0),
+            center - orientation * Vec3::new(radius * 2.0, 0.0, 0.0),
         ),
         (
-            center + orientation * Vector::new(0.0, radius * 2.0, radius * 0.1),
-            center + orientation * Vector::new(0.0, -radius * 2.0, radius * 0.1),
+            center + orientation * Vec3::new(0.0, radius * 2.0, radius * 0.1),
+            center + orientation * Vec3::new(0.0, -radius * 2.0, radius * 0.1),
         ),
         (
-            center + orientation * Vector::new(radius * 3.0, radius * 3.0, 0.0),
-            center + orientation * Vector::new(radius * 3.0, -radius * 3.0, 0.0),
+            center + orientation * Vec3::new(radius * 3.0, radius * 3.0, 0.0),
+            center + orientation * Vec3::new(radius * 3.0, -radius * 3.0, 0.0),
         ),
     ];
     for (start, end) in segments {
-        let mut intersection = Vector::new(0.0, 0.0, 0.0);
+        let mut intersection = Vec3::new(0.0, 0.0, 0.0);
         let hit = zone.intersect(start, end, &mut intersection);
         let _ = writeln!(out, "    intersect {} {}", b(hit), v(intersection));
     }

@@ -1,4 +1,3 @@
-use liberty_graphics::numerics::Vector4;
 use liberty_graphics::{PipelineTexture, ScopedState};
 use liberty_platform::PrimitiveType;
 
@@ -8,6 +7,7 @@ use crate::materials::{
     DrawOptions, MaterialBase, MaterialContext, MaterialFields, MaterialReader, MaterialStates,
     MeshEdges,
 };
+use glam::Vec4;
 
 pub struct WireMaterial {
     parent: WireMaterialFields,
@@ -18,7 +18,7 @@ impl WireMaterial {
         let material = WireMaterial {
             parent: WireMaterialFields::new(),
         };
-        material.set_color(Vector4::new(1.0, 1.0, 1.0, 1.0));
+        material.set_color(Vec4::new(1.0, 1.0, 1.0, 1.0));
         material
     }
 }
@@ -37,7 +37,7 @@ impl WireMaterialBase for WireMaterial {
     fn color_changed(&self) {
         let color = self.color();
         self.base().with_material(|material| {
-            material.ambient = Vector4::new(color.x, color.y, color.z, material.diffuse.w);
+            material.ambient = Vec4::new(color.x, color.y, color.z, material.diffuse.w);
             material.diffuse.w = color.w;
         });
     }

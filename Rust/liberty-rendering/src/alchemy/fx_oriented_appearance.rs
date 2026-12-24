@@ -1,7 +1,6 @@
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{FastMath, Transform, Vector};
 use liberty_platform::PrimitiveType;
 
 use super::{
@@ -9,6 +8,7 @@ use super::{
     FxParticleKind, FxParticleMotion, FxPooledAppearance, FxRectAppearance, FxSphere,
     FxTextureInfo, OrientedParticle,
 };
+use glam::{Affine3, Vec3};
 
 pub(crate) struct FxOrientedAppearance {
     pub pooled: FxPooledAppearance<OrientedParticle>,
@@ -144,10 +144,10 @@ impl FxOrientedAppearance {
         let per_particle_frame =
             texture.frame_count() != 1 && !properties.use_common_texture_frame.get();
 
-        let mut world_to_appearance = Transform::default();
-        let mut camera = Vector::default();
+        let mut world_to_appearance = Affine3::default();
+        let mut camera = Vec3::default();
         if angle_fade {
-            world_to_appearance = node.world.get().general_inverse();
+            world_to_appearance = node.world.get().inverse();
             camera = renderer.camera().position();
         }
         let mut frame = texture.frame();
@@ -176,22 +176,19 @@ impl FxOrientedAppearance {
                     .sample(parameter, age_fraction);
                 position += orientation.translation;
             } else {
-                orientation = Transform::identity();
+                orientation = Affine3::IDENTITY;
             }
             if angle_fade {
-                let normal = Vector::cross(
-                    orientation.orientation.get_i(),
-                    orientation.orientation.get_j(),
-                );
-                let mut to_camera = world_to_appearance.rotate_translate(camera) - position;
-                let distance = FastMath::length(to_camera);
+                let normal = Vec3::cross(orientation.matrix3.x_axis, orientation.matrix3.y_axis);
+                let mut to_camera = world_to_appearance.transform_point3(camera) - position;
+                let distance = to_camera.length();
                 to_camera = if distance <= 0.000001 {
-                    Vector::new(0.0, 1.0, 0.0)
+                    Vec3::new(0.0, 1.0, 0.0)
                 } else {
                     to_camera / distance
                 };
 
-                let edge_on = (1.0 - f64::from(Vector::dot(normal, to_camera).abs())) as f32;
+                let edge_on = (1.0 - f64::from(Vec3::dot(normal, to_camera).abs())) as f32;
                 if edge_on > FxRectAppearance::FADE_END {
                     continue;
                 }
@@ -220,8 +217,8 @@ impl FxOrientedAppearance {
                     FxAppearance::flip_frame(&mut frame, properties);
                 }
             }
-            let across = orientation.orientation.get_i() * width;
-            let upward = orientation.orientation.get_j() * height;
+            let across = orientation.matrix3.x_axis * width;
+            let upward = orientation.matrix3.y_axis * height;
             let bottom_left = position - across - upward;
             let bottom_right = across + position - upward;
             let top_left = position - across + upward;

@@ -5,9 +5,7 @@ use crate::common::PhysicsSystem;
 use crate::common::PhysicsSystemCollisionEvent;
 use crate::common::PhysicsSystemRayHit;
 use crate::common::SystemId;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Quat, Vec3};
 use liberty_engine::scene::IInstanceHandler;
 use liberty_physics::world::IPhysicsObjectUser;
 use liberty_physics::world::IPhysicsWorldUser;
@@ -100,7 +98,7 @@ impl StarSystemPhysics {
     pub fn update_object(object: &Rc<dyn GameObject>) {
         let (position, rotation) = object.required_physical().get_transform();
         object.set_position(position);
-        object.set_orientation(Matrix3::from_quaternion(rotation));
+        object.set_orientation(Mat3::from_quat(rotation));
         let instance = object.engine_object_base().instance.borrow().clone();
         if let Some(instance) = instance {
             let (radius, center) = instance.get_bounding_sphere(false);
@@ -117,7 +115,7 @@ impl StarSystemPhysics {
         body_parameters: PhysicsBodyParameters,
     ) {
         let position = object.get_position();
-        let rotation = Quaternion::from_matrix(object.get_orientation());
+        let rotation = Quat::from_mat3(&object.get_orientation());
         let multipart = object
             .game_object_base()
             .multipart
@@ -138,14 +136,14 @@ impl StarSystemPhysics {
     }
     pub fn create_ball(
         &self,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
         radius: f32,
         body_parameters: PhysicsBodyParameters,
         object: Option<&Rc<dyn GameObject>>,
     ) -> Rc<PhysicsBody> {
         let ball_position = position;
-        let rotation = Quaternion::from_matrix(orientation);
+        let rotation = Quat::from_mat3(&orientation);
         let user: Option<Rc<dyn IPhysicsObjectUser>> = object.map(|object| {
             let user: Rc<dyn IPhysicsObjectUser> = object.clone();
             user
@@ -194,7 +192,7 @@ impl StarSystemPhysics {
 
         self.update_moving_objects();
     }
-    pub fn generate_collisions(&self, beam: Rc<Beam>, direction: Vector, length: f32) {
+    pub fn generate_collisions(&self, beam: Rc<Beam>, direction: Vec3, length: f32) {
         let mut length = length;
         let group = beam.collision_group.get();
         let mut start = beam.get_last_position();
@@ -231,13 +229,13 @@ impl StarSystemPhysics {
     }
     pub fn find_ray_collisions(
         &self,
-        ray_start: Vector,
-        ray_end: Vector,
+        ray_start: Vec3,
+        ray_end: Vec3,
         hits: &[Rc<PhysicsSystemRayHit>],
     ) -> i32 {
         let max_hits = hits.len();
         let mut unit_direction = ray_end - ray_start;
-        let length = unit_direction.magnitude();
+        let length = unit_direction.length();
         unit_direction /= length;
 
         let mut ray_hits = std::mem::take(&mut *self.ray_hits.borrow_mut());
@@ -268,7 +266,7 @@ impl StarSystemPhysics {
     }
     pub fn find_sphere_collisions(
         &self,
-        center: Vector,
+        center: Vec3,
         radius: f32,
         objects: &mut [Option<Rc<dyn GameObject>>],
     ) -> i32 {

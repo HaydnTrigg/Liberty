@@ -11,8 +11,7 @@ use crate::content::missions::write_line;
 use crate::server::ControllerMessage;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -24,7 +23,7 @@ use std::rc::Weak;
 pub struct DistanceToPositionCondition {
     pub this: Weak<Self>,
     pub base: TriggerConditionBase,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub object: RefCell<String>,
     pub distance_squared: Cell<f32>,
     pub inside: Cell<bool>,
@@ -40,7 +39,7 @@ impl DistanceToPositionCondition {
         let condition = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: TriggerConditionBase::new(mission.clone()),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             object: RefCell::new(String::new()),
             distance_squared: Cell::new(0.0),
             inside: Cell::new(false),
@@ -111,8 +110,8 @@ impl TriggerCondition for DistanceToPositionCondition {
             return false;
         }
         self.object_id.set(mission.find_object_id(&self.object()));
-        let mut location = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut location = Vec3::default();
+        let mut orientation = Mat3::default();
         if !self.object_id.get().is_valid()
             || !SpaceObjects::get_location_orientation(
                 self.object_id.get(),

@@ -1,11 +1,11 @@
 use crate::collisions::{Solver3D, Solver3DBase};
-use crate::utility::{FloatPoint, TransformMatrix};
+use glam::{Affine3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct VectorParallelAreaSolver {
     pub base: Solver3DBase,
-    pub edge_direction_object: FloatPoint,
-    pub hesse_of_area_object: FloatPoint,
+    pub edge_direction_object: Vec3,
+    pub hesse_of_area_object: Vec3,
 }
 
 impl Solver3D for VectorParallelAreaSolver {
@@ -19,18 +19,15 @@ impl Solver3D for VectorParallelAreaSolver {
 
     fn get_value(
         &mut self,
-        first_world_from_object: &mut TransformMatrix,
-        second_world_from_object: &mut TransformMatrix,
+        first_world_from_object: &mut Affine3,
+        second_world_from_object: &mut Affine3,
     ) -> f32 {
         let solver = self;
-        let mut edge_direction_world = FloatPoint::default();
-        first_world_from_object
-            .transform_vector(&solver.edge_direction_object, &mut edge_direction_world);
+        let edge_direction_world =
+            first_world_from_object.transform_vector3(solver.edge_direction_object);
+        let hesse_of_area_world =
+            second_world_from_object.transform_vector3(solver.hesse_of_area_object);
 
-        let mut hesse_of_area_world = FloatPoint::default();
-        second_world_from_object
-            .transform_vector(&solver.hesse_of_area_object, &mut hesse_of_area_world);
-
-        edge_direction_world.dot_product(&hesse_of_area_world)
+        edge_direction_world.dot(hesse_of_area_world)
     }
 }

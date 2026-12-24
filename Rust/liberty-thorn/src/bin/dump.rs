@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Quaternion, Transform, Vector};
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_platform::{EaxEnvironment, FogMode, Log, LogSeverity};
@@ -89,11 +89,11 @@ fn s(text: Option<&str>) -> String {
     }
 }
 
-fn v(value: Vector) -> String {
+fn v(value: Vec3) -> String {
     format!("({} {} {})", h(value.x), h(value.y), h(value.z))
 }
 
-fn q(value: Quaternion) -> String {
+fn q(value: Quat) -> String {
     format!(
         "({} {} {} {})",
         h(value.w),
@@ -103,18 +103,18 @@ fn q(value: Quaternion) -> String {
     )
 }
 
-fn m(value: Matrix3) -> String {
+fn m(value: Mat3) -> String {
     let mut parts = Vec::new();
     for row in 0..3 {
         for column in 0..3 {
-            parts.push(h(value.get(row, column)));
+            parts.push(h(value.col(column)[row]));
         }
     }
     format!("({})", parts.join(" "))
 }
 
-fn t(value: Transform) -> String {
-    format!("({} {})", m(value.orientation), v(value.translation))
+fn t(value: Affine3) -> String {
+    format!("({} {})", m(value.matrix3), v(value.translation))
 }
 
 fn rgb(value: LightRgb) -> String {
@@ -232,11 +232,11 @@ struct Recorder {
     entity: String,
     calls: Rc<CallLog>,
     events: Rc<Vec<ThornEventRef>>,
-    position: Cell<Vector>,
-    orientation: Cell<Matrix3>,
+    position: Cell<Vec3>,
+    orientation: Cell<Mat3>,
     floor_height: Cell<f32>,
     camera: Cell<ThornCameraProperties>,
-    direction: Cell<Vector>,
+    direction: Cell<Vec3>,
     is_on: Cell<bool>,
     light: Cell<D3DLight>,
     audio: Cell<ThornAudioProperties>,
@@ -251,11 +251,11 @@ impl Recorder {
             entity,
             calls,
             events,
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Matrix3::identity()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Mat3::IDENTITY),
             floor_height: Cell::new(0.0),
             camera: Cell::new(ThornCameraProperties::default()),
-            direction: Cell::new(Vector::default()),
+            direction: Cell::new(Vec3::default()),
             is_on: Cell::new(false),
             light: Cell::new(D3DLight::default()),
             audio: Cell::new(ThornAudioProperties::default()),
@@ -283,17 +283,17 @@ impl Recorder {
 }
 
 impl ThornControl for Recorder {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.position.set(position);
         self.record("SetPosition", &v(position));
     }
 
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.orientation.set(orientation);
         self.record("SetOrientation", &m(orientation));
     }
 
-    fn get_position(&self, position: Vector) -> Vector {
+    fn get_position(&self, position: Vec3) -> Vec3 {
         self.record(
             "GetPosition",
             &format!("{} {}", v(position), v(self.position.get())),
@@ -301,7 +301,7 @@ impl ThornControl for Recorder {
         self.position.get()
     }
 
-    fn get_orientation(&self, orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, orientation: Mat3) -> Mat3 {
         self.record(
             "GetOrientation",
             &format!("{} {}", m(orientation), m(self.orientation.get())),
@@ -340,11 +340,11 @@ impl ThornControl for Recorder {
         &self,
         target_type: ThornTargetType,
         target_part: Option<&str>,
-        transform: Transform,
-    ) -> Transform {
-        let result = Transform::new(
-            transform.orientation,
-            transform.translation + Vector::new(1.5, 2.25, -3.0),
+        transform: Affine3,
+    ) -> Affine3 {
+        let result = Affine3::from_mat3_translation(
+            transform.matrix3,
+            transform.translation + Vec3::new(1.5, 2.25, -3.0),
         );
         self.record(
             "GetPartTransform",
@@ -364,12 +364,7 @@ impl ThornControl for Recorder {
         self.floor_height.get()
     }
 
-    fn start_ik(
-        &self,
-        ik_event: &Rc<ThornIKEvent>,
-        position: Vector,
-        orientation: Matrix3,
-    ) -> bool {
+    fn start_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vec3, orientation: Mat3) -> bool {
         self.record(
             "StartIK",
             &format!(
@@ -386,7 +381,7 @@ impl ThornControl for Recorder {
         self.record("StopIK", &self.event(ik_event).to_string());
     }
 
-    fn update_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vector, orientation: Matrix3) {
+    fn update_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vec3, orientation: Mat3) {
         self.record(
             "UpdateIK",
             &format!(
@@ -465,7 +460,7 @@ impl ThornControl for Recorder {
         self.record("SetLight", &light(light_value));
     }
 
-    fn set_direction(&self, direction: Vector) {
+    fn set_direction(&self, direction: Vec3) {
         self.direction.set(direction);
         self.record("SetDirection", &v(direction));
     }
@@ -483,7 +478,7 @@ impl ThornControl for Recorder {
         self.light.get()
     }
 
-    fn get_direction(&self, direction: Vector) -> Vector {
+    fn get_direction(&self, direction: Vec3) -> Vec3 {
         self.record(
             "GetDirection",
             &format!("{} {}", v(direction), v(self.direction.get())),
@@ -745,9 +740,9 @@ fn dump_path(out: &mut String, entity: &ThornEntityRef) {
         progresses.push(index as f32 / 64.0);
     }
     for progress in progresses {
-        let mut position = Vector::default();
-        let mut tangent = Vector::default();
-        let mut orientation = Quaternion::default();
+        let mut position = Vec3::default();
+        let mut tangent = Vec3::default();
+        let mut orientation = Quat::default();
         let has_position = path.get_position(progress, &mut position);
         let has_tangent = path.get_tangent(progress, &mut tangent);
         let has_orientation = path.get_orientation(progress, &mut orientation);
@@ -1192,16 +1187,16 @@ fn dump_script(out: &Output, path: &str, bytes: &[u8]) {
     looping.set_looping(true);
     let calls = CallLog::new(out.clone());
     let bound = bind(&calls, &looping);
-    looping.set_position(Vector::new(10.0, -5.0, 2.5));
-    let mut orientation = Matrix3::identity();
-    orientation.y_rotate_left(0.75);
-    orientation.x_rotate_left(0.25);
+    looping.set_position(Vec3::new(10.0, -5.0, 2.5));
+    let mut orientation = Mat3::IDENTITY;
+    orientation = Mat3::from_rotation_y(0.75) * orientation;
+    orientation = Mat3::from_rotation_x(0.25) * orientation;
     looping.set_orientation(orientation);
     let _ = writeln!(
         out.borrow_mut(),
         "  SCENE {} {}",
-        v(looping.get_position(Vector::default())),
-        m(looping.get_orientation(Matrix3::identity()))
+        v(looping.get_position(Vec3::default())),
+        m(looping.get_orientation(Mat3::IDENTITY))
     );
     looping.start(0);
     for step in 0..64 {

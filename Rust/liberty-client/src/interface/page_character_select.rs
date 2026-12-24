@@ -43,7 +43,7 @@ use crate::interface::WindowControl;
 use crate::screens::Chat;
 use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNetLoadSave;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::text::AsciiLowerCaseComparer;
 use liberty_game::common::CharacterId;
 use liberty_game::common::JustifyNode;
@@ -100,9 +100,9 @@ pub struct PageCharacterSelect {
     pub loading: Cell<bool>,
     pub first: Cell<i32>,
     pub table_state: Rc<UITableState>,
-    pub character_box_position: Cell<Vector>,
-    pub motd_box_position: Cell<Vector>,
-    pub server_details_box_position: Cell<Vector>,
+    pub character_box_position: Cell<Vec3>,
+    pub motd_box_position: Cell<Vec3>,
+    pub server_details_box_position: Cell<Vec3>,
     pub time: Cell<f64>,
     pub closing: Cell<bool>,
     pub choice: Cell<CharacterPageChoice>,
@@ -190,9 +190,9 @@ impl PageCharacterSelect {
             loading: Cell::new(false),
             first: Cell::new(0),
             table_state: UITableState::new(),
-            character_box_position: Cell::new(Vector::default()),
-            motd_box_position: Cell::new(Vector::default()),
-            server_details_box_position: Cell::new(Vector::default()),
+            character_box_position: Cell::new(Vec3::default()),
+            motd_box_position: Cell::new(Vec3::default()),
+            server_details_box_position: Cell::new(Vec3::default()),
             time: Cell::new(0.0),
             closing: Cell::new(false),
             choice: Cell::new(CharacterPageChoice::default()),
@@ -565,9 +565,9 @@ impl PageCharacterSelect {
     pub fn slide(&self) {
         let controls = self.controls();
         let time = self.time.get();
-        let right = Vector::new(time as f32, 0.0, 0.0);
-        let left = Vector::new((-time) as f32, 0.0, 0.0);
-        let upward = Vector::new(0.0, time as f32, 0.0);
+        let right = Vec3::new(time as f32, 0.0, 0.0);
+        let left = Vec3::new((-time) as f32, 0.0, 0.0);
+        let upward = Vec3::new(0.0, time as f32, 0.0);
         Intro::set_offset(&control(&controls.load_character), right);
         Intro::set_offset(&control(&controls.new_character), right);
         Intro::set_offset(&control(&controls.delete_character), right);
@@ -933,7 +933,7 @@ impl Window3D for PageCharacterSelect {
             if self.time.get() < 0.0 {
                 self.slide();
             } else if self.time.get() > 0.0 {
-                let none = Vector::new(0.0, 0.0, 0.0);
+                let none = Vec3::new(0.0, 0.0, 0.0);
                 Intro::set_offset(&control(&controls.load_character), none);
                 Intro::set_offset(&control(&controls.new_character), none);
                 Intro::set_offset(&control(&controls.delete_character), none);

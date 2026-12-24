@@ -10,6 +10,7 @@ path = "src/bin/dump.rs"
 required-features = ["testing"]
 
 [dependencies]
+glam.workspace = true
 liberty-platform = { path = "../liberty-platform" }
 liberty-files = { path = "../liberty-files" }
 indexmap.workspace = true

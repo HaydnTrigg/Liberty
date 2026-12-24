@@ -17,8 +17,8 @@ use crate::flight::StarLensFlare;
 use crate::flight::StarLensGlow;
 use crate::flight::StarPart;
 use crate::flight::StarSpineSet;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -110,8 +110,8 @@ impl StarEffects {
         }
         SectionLoadResult::NoSection
     }
-    pub fn read_color(ini: &mut IniReader, first: u32) -> Vector {
-        Vector::new(
+    pub fn read_color(ini: &mut IniReader, first: u32) -> Vec3 {
+        Vec3::new(
             ini.get_number(first) as f32,
             ini.get_number(first + 1) as f32,
             ini.get_number(first + 2) as f32,
@@ -146,9 +146,9 @@ pub struct StarEffectsStar {
     pub glow_hidden: Cell<f32>,
     pub frame_time: Cell<f32>,
     pub visibility: Cell<f32>,
-    pub view_position: Cell<Vector>,
+    pub view_position: Cell<Vec3>,
     pub screen_depth: Cell<f32>,
-    pub screen_point: Cell<Vector>,
+    pub screen_point: Cell<Vec3>,
     pub screen_radius: Cell<f32>,
 }
 
@@ -186,9 +186,9 @@ impl StarEffectsStar {
             glow_hidden: Cell::new(0.0),
             frame_time: Cell::new(0.0),
             visibility: Cell::new(1.0),
-            view_position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            view_position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             screen_depth: Cell::new(0.0),
-            screen_point: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            screen_point: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             screen_radius: Cell::new(0.0),
         });
         star.lens_glow.set_detail(StarEffects::sun_detail());
@@ -282,10 +282,10 @@ impl StarEffectsStar {
 
         let position = self.solar_object.get_position();
         let mut view = position - camera.position();
-        view.normalize();
-        let mut right = Vector::cross(view, camera.orientation().get_j());
-        right.normalize();
-        let up_axis = Vector::cross(right, view);
+        view = view.normalize();
+        let mut right = Vec3::cross(view, camera.orientation().y_axis);
+        right = right.normalize();
+        let up_axis = Vec3::cross(right, view);
         let part_size = self.scale.get() * size;
         self.glow_part
             .draw(position, part_size, up_axis, right, alpha);
@@ -314,7 +314,7 @@ impl StarEffectsStar {
 
         let from = camera.position();
         let star_position = self.solar_object.get_position();
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         for nebula in CurrentSystem::get_nebulae() {
             if nebula
                 .required_zone()
@@ -364,7 +364,7 @@ impl StarEffectsStar {
 
         let position = self.solar_object.get_position();
         self.view_position
-            .set(camera.inverse_transform() * position);
+            .set(camera.inverse_transform().transform_point3(position));
         self.glow_hidden.set(1.0 - self.lens_glow.get_value());
         let mut point = self.screen_point.get();
         let mut screen_depth = self.screen_depth.get();
@@ -486,7 +486,7 @@ impl StarEffectsStar {
             OpenGl::set_camera(Some(camera));
         }
     }
-    pub fn get_center(&self) -> Vector {
+    pub fn get_center(&self) -> Vec3 {
         self.solar_object.get_position()
     }
     pub fn get_radius(&self) -> f32 {

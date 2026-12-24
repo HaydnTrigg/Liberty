@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ObjectId;
 use liberty_game::common::SystemId;
 use std::cell::Cell;
@@ -8,7 +8,7 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct PlayerWaypoint {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub system_id: Cell<SystemId>,
     pub object_id: Cell<ObjectId>,
     pub number: Cell<i32>,

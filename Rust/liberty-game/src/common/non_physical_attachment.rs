@@ -11,7 +11,7 @@ use crate::common::GameObjectSlotTrait;
 use crate::common::Hierarchy;
 use crate::common::PhysicsSystem;
 use crate::common::PhysicsSystemCreateParameters;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_platform::DacomCrc;
@@ -184,7 +184,7 @@ impl EquipmentAttachment for NonPhysicalAttachment {
                             .set(archetype.archetype_root_base().rotation_inertia.get());
                     }
                     parameters.linear_damping.set(0.0);
-                    parameters.angular_damping.set(Vector::new(0.0, 0.0, 0.0));
+                    parameters.angular_damping.set(Vec3::new(0.0, 0.0, 0.0));
                     parameters.collision_state.set(true);
                     PhysicsSystem::make_physical(created.clone(), &parameters);
                     if created.game_object_base().physical.borrow().is_some() {

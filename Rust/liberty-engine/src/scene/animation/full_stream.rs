@@ -2,7 +2,9 @@ use std::rc::Rc;
 
 use super::channel_object::{ChannelBase, required_archetype};
 use super::{ChannelArchetype, StartParameters, TargetType};
-use crate::mathematics::{Matrix3, Pose, Quaternion, Vector};
+use crate::mathematics::Pose;
+use crate::mathematics::{quat_from_wxyz, quat_to_wxyz};
+use glam::{Mat3, Quat, Vec3};
 
 const ORIENTATION_OFFSET: usize = Pose::ORIENTATION_OFFSET as usize;
 const FLOAT_COUNT: usize = Pose::FLOAT_COUNT as usize;
@@ -10,33 +12,33 @@ const FLOAT_COUNT: usize = Pose::FLOAT_COUNT as usize;
 #[derive(Clone, Debug)]
 pub(crate) struct FullStream {
     pub(crate) last_result: [f32; FLOAT_COUNT],
-    start_orientation: Matrix3,
-    start_position: Vector,
+    start_orientation: Mat3,
+    start_position: Vec3,
 }
 
 impl FullStream {
     pub(crate) fn new() -> FullStream {
         FullStream {
             last_result: [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
-            start_orientation: Matrix3::identity(),
-            start_position: Vector::default(),
+            start_orientation: Mat3::IDENTITY,
+            start_position: Vec3::default(),
         }
     }
 
-    pub(crate) fn position(&self) -> Vector {
-        Vector::from(&self.last_result)
+    pub(crate) fn position(&self) -> Vec3 {
+        Vec3::from_slice(&self.last_result)
     }
 
-    fn set_position(&mut self, value: Vector) {
-        value.copy_to(&mut self.last_result);
+    fn set_position(&mut self, value: Vec3) {
+        value.write_to_slice(&mut self.last_result);
     }
 
-    pub(crate) fn orientation(&self) -> Quaternion {
-        Quaternion::from(&self.last_result[ORIENTATION_OFFSET..])
+    pub(crate) fn orientation(&self) -> Quat {
+        quat_from_wxyz(&self.last_result[ORIENTATION_OFFSET..])
     }
 
-    fn set_orientation(&mut self, value: Quaternion) {
-        value.copy_to(&mut self.last_result[ORIENTATION_OFFSET..]);
+    fn set_orientation(&mut self, value: Quat) {
+        quat_to_wxyz(value, &mut self.last_result[ORIENTATION_OFFSET..]);
     }
 
     fn interpolate_relative(
@@ -50,12 +52,11 @@ impl FullStream {
         self.blend(base, destination, base_value, next_value, ratio);
 
         if base.weight != 1.0 {
-            Quaternion::slerp(
-                Quaternion::identity(),
-                Quaternion::from(&destination[ORIENTATION_OFFSET..]),
+            let weighted = Quat::IDENTITY.slerp(
+                quat_from_wxyz(&destination[ORIENTATION_OFFSET..]),
                 base.weight,
-            )
-            .copy_to(&mut destination[ORIENTATION_OFFSET..]);
+            );
+            quat_to_wxyz(weighted, &mut destination[ORIENTATION_OFFSET..]);
         }
     }
 
@@ -69,15 +70,13 @@ impl FullStream {
         let mut frame = [0.0f32; FLOAT_COUNT];
         self.interpolate_relative(base, &mut frame, base_value, next_value, ratio);
 
-        let frame_position = Vector::from(&frame);
-        let frame_orientation = Quaternion::from(&frame[ORIENTATION_OFFSET..]);
+        let frame_position = Vec3::from_slice(&frame);
+        let frame_orientation = quat_from_wxyz(&frame[ORIENTATION_OFFSET..]);
 
         if base.target.r#type == TargetType::Object {
             let offset = frame_position * (base.translation_scale * base.weight);
             self.set_position(self.start_orientation * offset + self.start_position);
-            self.set_orientation(
-                Quaternion::from_matrix(self.start_orientation) * frame_orientation,
-            );
+            self.set_orientation(Quat::from_mat3(&self.start_orientation) * frame_orientation);
         } else if base.target.r#type == TargetType::Joint {
             self.set_position(frame_position);
             self.set_orientation(frame_orientation);
@@ -92,19 +91,16 @@ impl FullStream {
         next_value: &[f32],
         ratio: f32,
     ) {
-        Vector::lerp(Vector::from(base_value), Vector::from(next_value), ratio)
-            .copy_to(destination);
-        Quaternion::slerp(
-            Quaternion::from(&base_value[ORIENTATION_OFFSET..]),
-            Quaternion::from(&next_value[ORIENTATION_OFFSET..]),
-            ratio,
-        )
-        .copy_to(&mut destination[ORIENTATION_OFFSET..]);
+        Vec3::from_slice(base_value)
+            .lerp(Vec3::from_slice(next_value), ratio)
+            .write_to_slice(destination);
+        let orientation = quat_from_wxyz(&base_value[ORIENTATION_OFFSET..])
+            .slerp(quat_from_wxyz(&next_value[ORIENTATION_OFFSET..]), ratio);
+        quat_to_wxyz(orientation, &mut destination[ORIENTATION_OFFSET..]);
     }
 
-    fn between(base_value: &[f32], next_value: &[f32], ratio: f32) -> Vector {
-        let base_vector = Vector::from(base_value);
-        base_vector + (Vector::from(next_value) - base_vector) * ratio
+    fn between(base_value: &[f32], next_value: &[f32], ratio: f32) -> Vec3 {
+        Vec3::from_slice(base_value).lerp(Vec3::from_slice(next_value), ratio)
     }
 
     pub(crate) fn get_translation(
@@ -112,14 +108,14 @@ impl FullStream {
         base: &ChannelBase,
         archetype: Option<&Rc<ChannelArchetype>>,
         interval: f32,
-    ) -> Vector {
+    ) -> Vec3 {
         let archetype = required_archetype(archetype);
 
         let interval = interval * base.time_scale;
 
         let duration = archetype.duration();
 
-        let mut total = Vector::new(0.0, 0.0, 0.0);
+        let mut total = Vec3::new(0.0, 0.0, 0.0);
 
         let start_time = base.playback_head;
         let mut end_time = if base.is_backwards() {
@@ -146,14 +142,15 @@ impl FullStream {
                 .get_data_at_extreme(!base.is_backwards())
                 .unwrap_or_default();
 
-            let last_offset = Vector::from(&last_value) * base.weight * base.translation_scale;
+            let last_offset = Vec3::from_slice(&last_value) * base.weight * base.translation_scale;
             total = last_offset - start_offset;
 
             let first_value = archetype
                 .get_data_at_extreme(base.is_backwards())
                 .unwrap_or_default();
 
-            let first_offset = Vector::from(&first_value) * base.weight * base.translation_scale;
+            let first_offset =
+                Vec3::from_slice(&first_value) * base.weight * base.translation_scale;
 
             if base.is_backwards() {
                 end_time = duration - end_time;
@@ -173,7 +170,7 @@ impl FullStream {
 
             total = end_offset - start_offset;
         } else {
-            total = Vector::new(0.0, 0.0, 0.0);
+            total = Vec3::new(0.0, 0.0, 0.0);
         }
 
         self.start_orientation * total
@@ -183,17 +180,17 @@ impl FullStream {
         &self,
         base: &ChannelBase,
         archetype: Option<&Rc<ChannelArchetype>>,
-    ) -> (Vector, Vector) {
+    ) -> (Vec3, Vec3) {
         let archetype = required_archetype(archetype);
 
         let (base_value, next_value, ratio) = if base.is_finished {
             let Some(base_value) = archetype.get_data_at_extreme(!base.is_backwards()) else {
-                return (Vector::default(), Vector::default());
+                return (Vec3::default(), Vec3::default());
             };
             (base_value, base_value, 0.0)
         } else {
             let Some(pair) = archetype.get_data_pair(base.playback_head) else {
-                return (Vector::default(), Vector::default());
+                return (Vec3::default(), Vec3::default());
             };
             pair
         };
@@ -201,12 +198,12 @@ impl FullStream {
         let mut frame = [0.0f32; FLOAT_COUNT];
         self.interpolate_relative(base, &mut frame, &base_value, &next_value, ratio);
 
-        let offset = Vector::from(&frame);
+        let offset = Vec3::from_slice(&frame);
         let absolute = self.start_position + self.start_orientation * offset;
         (absolute, offset)
     }
 
-    pub(crate) fn adjust_start_position(&mut self, delta: Vector) {
+    pub(crate) fn adjust_start_position(&mut self, delta: Vec3) {
         self.start_position += delta;
     }
 
@@ -217,8 +214,8 @@ impl FullStream {
         parameters: &StartParameters,
     ) {
         if base.target.r#type != TargetType::Object {
-            self.start_orientation = Matrix3::identity();
-            self.start_position = Vector::default();
+            self.start_orientation = Mat3::IDENTITY;
+            self.start_position = Vec3::default();
             return;
         }
 
@@ -231,39 +228,40 @@ impl FullStream {
         match pair {
             None => {
                 if let Some(start) = parameters.transform {
-                    self.start_orientation = start.orientation;
+                    self.start_orientation = start.matrix3;
                     self.start_position = start.translation;
                 } else {
                     let live = base.target.live_instance();
                     self.start_orientation = live
                         .as_ref()
-                        .map_or(Matrix3::identity(), |instance| instance.orientation());
+                        .map_or(Mat3::IDENTITY, |instance| instance.orientation());
                     let live = base.target.live_instance();
                     self.start_position = live
                         .as_ref()
-                        .map_or(Vector::default(), |instance| instance.position());
+                        .map_or(Vec3::default(), |instance| instance.position());
                 }
             }
             Some((base_value, next_value, ratio)) => {
                 let mut data = [0.0f32; FLOAT_COUNT];
                 self.interpolate_relative(base, &mut data, &base_value, &next_value, ratio);
-                let position_offset = Vector::from(&data) * (base.translation_scale * base.weight);
-                let orientation_offset = Quaternion::from(&data[ORIENTATION_OFFSET..]);
+                let position_offset =
+                    Vec3::from_slice(&data) * (base.translation_scale * base.weight);
+                let orientation_offset = quat_from_wxyz(&data[ORIENTATION_OFFSET..]);
 
                 if let Some(start) = parameters.transform {
-                    self.start_orientation = start.orientation;
+                    self.start_orientation = start.matrix3;
                     self.start_position =
                         start.translation - self.start_orientation * position_offset;
                 } else {
                     let live = base.target.live_instance();
                     self.start_orientation = live
                         .as_ref()
-                        .map_or(Matrix3::identity(), |instance| instance.orientation())
-                        * Matrix3::from_quaternion(orientation_offset).transpose();
+                        .map_or(Mat3::IDENTITY, |instance| instance.orientation())
+                        * Mat3::from_quat(orientation_offset).transpose();
                     let live = base.target.live_instance();
                     self.start_position = live
                         .as_ref()
-                        .map_or(Vector::default(), |instance| instance.position())
+                        .map_or(Vec3::default(), |instance| instance.position())
                         - self.start_orientation * position_offset;
                 }
             }
@@ -274,7 +272,7 @@ impl FullStream {
         &mut self,
         base: &ChannelBase,
         archetype: Option<&Rc<ChannelArchetype>>,
-        position: Vector,
+        position: Vec3,
     ) {
         if base.target.r#type != TargetType::Object {
             return;
@@ -298,7 +296,7 @@ impl FullStream {
         &mut self,
         base: &ChannelBase,
         archetype: Option<&Rc<ChannelArchetype>>,
-        orientation: Matrix3,
+        orientation: Mat3,
     ) {
         if base.target.r#type != TargetType::Object {
             return;
@@ -313,14 +311,14 @@ impl FullStream {
         let mut frame = [0.0f32; FLOAT_COUNT];
         self.interpolate_relative(base, &mut frame, &base_value, &next_value, ratio);
 
-        let position_offset = Vector::from(&frame);
-        let orientation_offset = Quaternion::from(&frame[ORIENTATION_OFFSET..]);
+        let position_offset = Vec3::from_slice(&frame);
+        let orientation_offset = quat_from_wxyz(&frame[ORIENTATION_OFFSET..]);
 
         let live = base.target.live_instance();
         let relative = orientation
             * live
                 .as_ref()
-                .map_or(Matrix3::identity(), |instance| instance.orientation())
+                .map_or(Mat3::IDENTITY, |instance| instance.orientation())
                 .transpose();
 
         let new_start_orientation = relative * self.start_orientation;
@@ -332,8 +330,8 @@ impl FullStream {
         self.start_orientation = new_start_orientation;
 
         self.set_position(self.start_position + self.start_orientation * position_offset);
-        self.set_orientation(Quaternion::from_matrix(
-            new_start_orientation * Matrix3::from_quaternion(orientation_offset),
+        self.set_orientation(Quat::from_mat3(
+            &(new_start_orientation * Mat3::from_quat(orientation_offset)),
         ));
     }
 }

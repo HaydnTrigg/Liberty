@@ -20,7 +20,7 @@ use crate::interface::window3_d_delete;
 use crate::interface::window3_d_draw;
 use crate::interface::window3_d_setup;
 use crate::interface::window3_d_update;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::server::CharacterSetCharacterInfo;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
@@ -318,7 +318,7 @@ pub fn list_box_draw<This: ListBox + ?Sized>(this: &This) {
     window3_d_draw(this);
 }
 
-pub fn list_box_hit_test<This: ListBox + ?Sized>(this: &This, mouse: Vector) -> bool {
+pub fn list_box_hit_test<This: ListBox + ?Sized>(this: &This, mouse: Vec3) -> bool {
     let base = this.list_box_base();
     let translation = this.window3_d_base().transform.get().translation;
     let hit_point = mouse * (translation.z / mouse.z);
@@ -382,7 +382,7 @@ impl Window3D for ListBoxBase {
     fn delete(&self) {
         list_box_delete(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         list_box_hit_test(self, mouse)
     }
     fn setup(

@@ -1,14 +1,14 @@
 use super::EngineInstanceRef;
-use crate::mathematics::{Matrix3, Transform, Vector};
+use glam::{Affine3, Mat3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BoundingSphere {
     pub radius: f32,
-    pub center: Vector,
+    pub center: Vec3,
 }
 
 impl BoundingSphere {
-    pub const fn new(radius: f32, center: Vector) -> BoundingSphere {
+    pub const fn new(radius: f32, center: Vec3) -> BoundingSphere {
         BoundingSphere { radius, center }
     }
 }
@@ -24,17 +24,17 @@ pub trait IInstanceHandler {
 
     fn destroy_instance(&self);
 
-    fn set_position(&self, position: Vector);
+    fn set_position(&self, position: Vec3);
 
-    fn get_position(&self) -> Vector;
+    fn get_position(&self) -> Vec3;
 
-    fn set_orientation(&self, orientation: Matrix3);
+    fn set_orientation(&self, orientation: Mat3);
 
-    fn get_orientation(&self) -> Matrix3;
+    fn get_orientation(&self) -> Mat3;
 
-    fn set_transform(&self, transform: Transform);
+    fn set_transform(&self, transform: Affine3);
 
-    fn get_transform(&self) -> Transform;
+    fn get_transform(&self) -> Affine3;
 
     fn joint_changed(&self) -> bool;
 }

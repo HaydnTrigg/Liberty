@@ -7,9 +7,7 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowKey;
 use crate::interface::WindowManager;
 use crate::interface::WindowManagerDrawList;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_platform::VirtualKey;
 use std::any::Any;
 use std::cell::Cell;
@@ -23,7 +21,7 @@ pub struct Window3DBase {
     pub r#type: RefCell<Option<String>>,
     pub name: RefCell<Option<String>>,
     pub next_capture: RefCell<Option<Rc<dyn Window3D>>>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub active: Cell<bool>,
     pub visible: Cell<bool>,
     pub is_closed: Cell<bool>,
@@ -40,7 +38,7 @@ impl Window3DBase {
             r#type: RefCell::new(None),
             name: RefCell::new(Some(String::new())),
             next_capture: RefCell::new(None),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             active: Cell::new(false),
             visible: Cell::new(false),
             is_closed: Cell::new(false),
@@ -153,21 +151,21 @@ pub trait Window3D: Any {
     fn is_descendant_of(&self, window: Option<&Rc<dyn Window3D>>) -> bool {
         window3_d_is_descendant_of(self, window)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         window3_d_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         window3_d_move_to(self, position)
     }
-    fn move_to_own(&self, position: Vector) {
+    fn move_to_own(&self, position: Vec3) {
         let mut transform = self.window3_d_base().transform.get();
         transform.translation = position;
         self.window3_d_base().transform.set(transform);
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         window3_d_turn_to(self, orientation)
     }
-    fn place(&self, placement: Transform) {
+    fn place(&self, placement: Affine3) {
         window3_d_place(self, placement)
     }
     fn setup(
@@ -221,13 +219,13 @@ pub trait Window3D: Any {
     fn update_disabled(&self) {
         window3_d_update_disabled(self)
     }
-    fn on_mouse_over(&self, mouse: Vector) {
+    fn on_mouse_over(&self, mouse: Vec3) {
         window3_d_on_mouse_over(self, mouse)
     }
-    fn on_mouse_enter(&self, mouse: Vector) {
+    fn on_mouse_enter(&self, mouse: Vec3) {
         window3_d_on_mouse_enter(self, mouse)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         window3_d_on_mouse_leave(self, mouse)
     }
     fn on_mouse_wheel(&self) -> bool {
@@ -313,22 +311,22 @@ pub fn window3_d_is_descendant_of<This: Window3D + ?Sized>(
     false
 }
 
-pub fn window3_d_hit_test<This: Window3D + ?Sized>(_this: &This, _mouse: Vector) -> bool {
+pub fn window3_d_hit_test<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) -> bool {
     false
 }
 
-pub fn window3_d_move_to<This: Window3D + ?Sized>(this: &This, position: Vector) {
+pub fn window3_d_move_to<This: Window3D + ?Sized>(this: &This, position: Vec3) {
     this.move_to_own(position);
 }
 
-pub fn window3_d_turn_to<This: Window3D + ?Sized>(this: &This, orientation: Matrix3) {
+pub fn window3_d_turn_to<This: Window3D + ?Sized>(this: &This, orientation: Mat3) {
     let mut transform = this.window3_d_base().transform.get();
-    transform.orientation = orientation;
+    transform.matrix3 = orientation;
     this.window3_d_base().transform.set(transform);
 }
 
-pub fn window3_d_place<This: Window3D + ?Sized>(this: &This, placement: Transform) {
-    this.turn_to(placement.orientation);
+pub fn window3_d_place<This: Window3D + ?Sized>(this: &This, placement: Affine3) {
+    this.turn_to(placement.matrix3);
     this.move_to(placement.translation);
 }
 
@@ -358,11 +356,11 @@ pub fn window3_d_update_disabled<This: Window3D + ?Sized>(this: &This) {
     }
 }
 
-pub fn window3_d_on_mouse_over<This: Window3D + ?Sized>(_this: &This, _mouse: Vector) {}
+pub fn window3_d_on_mouse_over<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
 
-pub fn window3_d_on_mouse_enter<This: Window3D + ?Sized>(_this: &This, _mouse: Vector) {}
+pub fn window3_d_on_mouse_enter<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
 
-pub fn window3_d_on_mouse_leave<This: Window3D + ?Sized>(_this: &This, _mouse: Vector) {}
+pub fn window3_d_on_mouse_leave<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
 
 pub fn window3_d_on_mouse_wheel<This: Window3D + ?Sized>(_this: &This) -> bool {
     false

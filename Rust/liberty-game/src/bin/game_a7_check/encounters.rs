@@ -5,8 +5,7 @@ use crate::out::f;
 use crate::out::scenario;
 use crate::out::text;
 use crate::out::v;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
 use liberty_game::common::BaseId;
@@ -799,7 +798,7 @@ fn enc_density(out: &mut String) {
     for (zone, encounter, _) in zone_encounters() {
         let copy = Encounter::duplicate(&encounter);
         let restrictions = zone.population.density_restrictions.borrow().clone();
-        let place = Transform::from_translation(Zones::get_position(zone.zone));
+        let place = Affine3::from_translation(Zones::get_position(zone.zone));
         let mut results = Vec::new();
         for formation in copy.formations.borrow().iter() {
             choose_archetypes(formation);
@@ -919,11 +918,11 @@ fn enc_battle(out: &mut String) {
             .main_battle
             .battle_ship_spawner_base()
             .position
-            .set(Vector::new(100.0, -200.5, 3000.25));
+            .set(Vec3::new(100.0, -200.5, 3000.25));
         description
             .main_solars
             .position
-            .set(Vector::new(-7.0, 8.0, 9.0));
+            .set(Vec3::new(-7.0, 8.0, 9.0));
         let _ = writeln!(out, " main {}", v(description.main_position()));
         description.main_solars.base.active.set(true);
         let _ = writeln!(out, " main {}", v(description.main_position()));
@@ -990,9 +989,9 @@ fn objectives(out: &mut String, description: &Rc<BattleEncounterDescription>) {
             .get()
             .to_number()
     );
-    place.set_target(SystemId::new(5), StringId(1101), Vector::new(1.0, 2.0, 3.0));
+    place.set_target(SystemId::new(5), StringId(1101), Vec3::new(1.0, 2.0, 3.0));
     let mut system = SystemId::none();
-    let mut position = Vector::default();
+    let mut position = Vec3::default();
     let _ = writeln!(
         out,
         " place system {} {:08x} position {} {}",
@@ -1002,7 +1001,7 @@ fn objectives(out: &mut String, description: &Rc<BattleEncounterDescription>) {
         v(position)
     );
     let _ = writeln!(out, " place text {}", text(&place.get_text(&parameters)));
-    place.set_position(Vector::new(4.0, 5.0, 6.0));
+    place.set_position(Vec3::new(4.0, 5.0, 6.0));
     let _ = writeln!(out, " place cached {}", text(&place.get_text(&parameters)));
     let timed = EncounterTimedObjective::new();
     timed.encounter_text_base().string_id.set(StringId(13051));
@@ -1017,10 +1016,10 @@ fn objectives(out: &mut String, description: &Rc<BattleEncounterDescription>) {
             .to_number()
     );
     for (seconds, target) in [
-        (30, Vector::new(0.0, 0.0, 0.0)),
-        (45, Vector::new(0.5, -0.5, 0.9)),
-        (60, Vector::new(10.0, 0.0, 0.0)),
-        (-3, Vector::new(0.0, 0.0, 2.0)),
+        (30, Vec3::new(0.0, 0.0, 0.0)),
+        (45, Vec3::new(0.5, -0.5, 0.9)),
+        (60, Vec3::new(10.0, 0.0, 0.0)),
+        (-3, Vec3::new(0.0, 0.0, 2.0)),
     ] {
         timed.set_target_i32_system_id_string_id_vector(
             seconds,
@@ -1028,7 +1027,7 @@ fn objectives(out: &mut String, description: &Rc<BattleEncounterDescription>) {
             StringId(1101),
             target,
         );
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         let found = timed.get_position(&mut position);
         let _ = writeln!(
             out,
@@ -1063,7 +1062,7 @@ fn objectives(out: &mut String, description: &Rc<BattleEncounterDescription>) {
         &list,
         &mut Vec::new(),
         SystemId::new(8),
-        Vector::new(1.5, 2.5, 3.5),
+        Vec3::new(1.5, 2.5, 3.5),
     );
     let marked: Vec<String> = objects
         .marked_object_ids
@@ -1071,7 +1070,7 @@ fn objectives(out: &mut String, description: &Rc<BattleEncounterDescription>) {
         .iter()
         .map(|id| id.value.to_string())
         .collect();
-    let mut position = Vector::default();
+    let mut position = Vec3::default();
     let found = objects.get_position(&mut position);
     let _ = writeln!(
         out,

@@ -3,10 +3,9 @@ use crate::common::GameObjectBase;
 use crate::common::GameObjectCreationOrder;
 use crate::common::GameObjectSlotTrait;
 use crate::common::Hierarchy;
+use glam::{Quat, Vec3};
 use indexmap::IndexSet;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::animation::ScriptInstance;
 use liberty_engine::scene::animation::TargetType;
@@ -334,13 +333,13 @@ impl AnimationDatabase {
     }
     pub fn move_physics(object: &Rc<dyn GameObject>) {
         let position = object.get_position();
-        let orientation = Quaternion::from_matrix(object.get_orientation());
+        let orientation = Quat::from_mat3(&object.get_orientation());
 
         let technique = object.game_object_base().anim_technique.get() as i32;
         if technique == GameObjectBase::ANIM_GOLEM {
             let controller = object.game_object_base().controller.borrow().clone();
             if let Some(controller) = controller {
-                let velocity = Vector::new(0.0, 0.0, 0.0);
+                let velocity = Vec3::new(0.0, 0.0, 0.0);
                 controller
                     .physics_system_object_controller_base()
                     .golem()

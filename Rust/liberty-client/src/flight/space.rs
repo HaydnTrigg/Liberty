@@ -73,13 +73,11 @@ use crate::screens::NeuroNet;
 use crate::screens::NeuroNetArrivalText;
 use crate::screens::NeuroNetExit;
 use crate::screens::Player;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::AnimationDatabase;
@@ -207,7 +205,7 @@ impl Space {
             .transform
             .get();
         death.set_transform(view);
-        death.rotation.set(view.orientation);
+        death.rotation.set(view.matrix3);
         death.place.set(view.translation);
         death.time_left.set(death.duration);
         death.drift_factor.set(1.0);
@@ -268,7 +266,7 @@ impl Space {
     }
     pub fn set_script_camera(
         object: Option<&Rc<dyn SpaceObject>>,
-        transform: Option<Transform>,
+        transform: Option<Affine3>,
         script: Option<&str>,
     ) {
         let space = Self::instance();
@@ -281,14 +279,14 @@ impl Space {
     pub fn is_script_camera_set() -> bool {
         Self::instance().script_camera_set.get()
     }
-    pub fn set_static_camera(transform: Transform) {
+    pub fn set_static_camera(transform: Affine3) {
         let space = Self::instance();
         space.static_camera.set_transform(transform);
         if space.active.get() {
             space.set_camera("static", None);
         }
     }
-    pub fn set_docking_camera(transform: Transform) {
+    pub fn set_docking_camera(transform: Affine3) {
         let space = Self::instance();
         space.docking.set_transform(transform);
         if space.active.get() {
@@ -364,9 +362,9 @@ impl Drop for SpaceScopedFlag<'_> {
 pub struct SpaceDeathCamera {
     pub this: Weak<Self>,
     pub base: GameCameraBase,
-    pub velocity: Cell<Vector>,
-    pub rotation: Cell<Matrix3>,
-    pub place: Cell<Vector>,
+    pub velocity: Cell<Vec3>,
+    pub rotation: Cell<Mat3>,
+    pub place: Cell<Vec3>,
     pub drift_factor: Cell<f32>,
     pub time_left: Cell<f32>,
     pub duration: f32,
@@ -403,7 +401,7 @@ impl EngineCamera for SpaceDeathCamera {
     fn engine_camera_rc(&self) -> Rc<dyn EngineCamera> {
         self.rc()
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         crate::flight::game_camera_get_velocity(self)
     }
     fn set_parameter(&self, name: Option<&str>, value: Option<&str>) -> bool {
@@ -432,13 +430,13 @@ impl GameCamera for SpaceDeathCamera {
                 self.slowdown.set(0.85);
             }
             self.velocity.set(self.required_target().get_velocity());
-            let magnitude = self.velocity.get().magnitude();
+            let magnitude = self.velocity.get().length();
             if magnitude > self.max_speed.get() {
                 self.velocity
                     .set(self.velocity.get() * (1.0 / magnitude) * self.max_speed.get());
             }
         } else {
-            self.velocity.set(Vector::new(-1.0, 0.0, 0.0));
+            self.velocity.set(Vec3::new(-1.0, 0.0, 0.0));
         }
     }
     fn update(&self, delta: f32) {
@@ -458,12 +456,12 @@ impl GameCamera for SpaceDeathCamera {
             let fade = (Space::DEATH_SHAKE_TIME - elapsed) * 0.5;
             let angle = fade * fade * 0.03;
             let mut rotation = self.rotation.get();
-            rotation.y_rotate_left(SpaceRandom::range(-angle, angle));
-            rotation.z_rotate_left(SpaceRandom::range(-angle, angle));
+            rotation = Mat3::from_rotation_y(SpaceRandom::range(-angle, angle)) * rotation;
+            rotation = Mat3::from_rotation_z(SpaceRandom::range(-angle, angle)) * rotation;
             self.rotation.set(rotation);
         }
         camera.inverse_out_of_date.set(true);
-        camera.transform.set(Transform::new(
+        camera.transform.set(Affine3::from_mat3_translation(
             self.rotation.get(),
             camera.transform.get().translation,
         ));
@@ -476,8 +474,8 @@ impl GameCamera for SpaceDeathCamera {
         self.place
             .set(self.place.get() + self.velocity.get() * (delta * self.drift_factor.get()));
         camera.inverse_out_of_date.set(true);
-        camera.transform.set(Transform::new(
-            camera.transform.get().orientation,
+        camera.transform.set(Affine3::from_mat3_translation(
+            camera.transform.get().matrix3,
             self.place.get(),
         ));
     }
@@ -508,7 +506,7 @@ impl IRenderCamera for SpaceDeathCamera {
     fn vertical_projection_constant(&self) -> f32 {
         crate::common::engine_camera_vertical_projection_constant(self)
     }
-    fn object_visibility(&self, view_position: Vector, radius: f32) -> Visibility {
+    fn object_visibility(&self, view_position: Vec3, radius: f32) -> Visibility {
         crate::common::engine_camera_object_visibility(self, view_position, radius)
     }
     fn point_to_screen(
@@ -516,23 +514,23 @@ impl IRenderCamera for SpaceDeathCamera {
         screen_x: &mut f32,
         screen_y: &mut f32,
         depth: &mut f32,
-        world_vector: Vector,
+        world_vector: Vec3,
     ) -> bool {
         crate::common::engine_camera_point_to_screen(self, screen_x, screen_y, depth, world_vector)
     }
-    fn screen_to_point(&self, world_vector: &mut Vector, screen_x: f32, screen_y: f32) -> f32 {
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
         crate::common::engine_camera_screen_to_point(self, world_vector, screen_x, screen_y)
     }
 }
 
 impl IFxCamera for SpaceDeathCamera {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         crate::common::engine_camera_position(self)
     }
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         crate::common::engine_camera_orientation(self)
     }
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         crate::common::engine_camera_inverse_transform(self)
     }
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {
@@ -672,8 +670,8 @@ impl SpaceSpaceEnvironment {
 
         let last_direction = camera
             .as_ref()
-            .map_or(Matrix3::identity(), |camera| camera.orientation())
-            .get_k();
+            .map_or(Mat3::IDENTITY, |camera| camera.orientation())
+            .z_axis;
         let had_no_camera = camera.is_none();
         if let Some(camera) = camera {
             camera.deactivate();
@@ -696,9 +694,9 @@ impl SpaceSpaceEnvironment {
 
         let current_direction = next
             .as_ref()
-            .map_or(Matrix3::identity(), |next| next.orientation())
-            .get_k();
-        if (Vector::dot(last_direction, current_direction) < Space::CUT_COSINE || had_no_camera)
+            .map_or(Mat3::IDENTITY, |next| next.orientation())
+            .z_axis;
+        if (Vec3::dot(last_direction, current_direction) < Space::CUT_COSINE || had_no_camera)
             && let Some(camera) = self.current_camera()
         {
             camera.engine_camera_base().cut.set(true);
@@ -865,7 +863,7 @@ impl SpaceSpaceEnvironment {
                     if let Some(port) = port {
                         port.query_object_type(&mut r#type);
                         if r#type == ObjectType::DockingRing || r#type == ObjectType::Station {
-                            let mut view = Transform::identity();
+                            let mut view = Affine3::IDENTITY;
                             if ClientShip::get_dock_camera(
                                 &port.require_client_game_object(),
                                 index as u32,

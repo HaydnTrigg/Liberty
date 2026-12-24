@@ -5,8 +5,7 @@ use crate::common::Costume;
 use crate::common::EquipmentItemVector;
 use crate::common::ObjectId;
 use crate::common::ShieldState;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -19,8 +18,8 @@ pub struct EquippedObjectCreateInfoBase {
     pub vibe: Cell<i32>,
     pub costume: RefCell<Costume>,
     pub voice_id: Cell<u32>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Quaternion>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Quat>,
     pub hit_points: Cell<i32>,
     pub shield: Cell<Option<ShieldState>>,
     pub loadout: Cell<u32>,
@@ -38,8 +37,8 @@ impl EquippedObjectCreateInfoBase {
             vibe: Cell::new(-1),
             costume: RefCell::new(Costume::default()),
             voice_id: Cell::new(0),
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Quaternion::default()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Quat::default()),
             hit_points: Cell::new(-1),
             shield: Cell::new(None),
             loadout: Cell::new(0),

@@ -1,8 +1,7 @@
 use crate::common::ArchetypeId;
 use crate::common::ObjectId;
 use crate::common::StringId;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -17,9 +16,9 @@ pub struct CreateLootItem {
     pub archetype_id: Cell<ArchetypeId>,
     pub hit_points: Cell<f32>,
     pub name: Cell<StringId>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Quaternion>,
-    pub velocity: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Quat>,
+    pub velocity: Cell<Vec3>,
     pub temporary: Cell<bool>,
     pub flagged: Cell<bool>,
 }

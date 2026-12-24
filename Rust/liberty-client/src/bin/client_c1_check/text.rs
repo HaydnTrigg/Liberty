@@ -1,5 +1,6 @@
 use crate::Setup;
 use bytemuck::Pod;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_client::ClientCensus;
 use liberty_client::ClientConfig;
 use liberty_client::ConfigOption;
@@ -8,7 +9,6 @@ use liberty_client::images::{BigImageRectangle, BigImageUv};
 use liberty_client::interface::KeyMapState;
 use liberty_engine::cameras::{IFxCamera, IRenderCamera, ViewPane, Visibility};
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::{Matrix3, Transform, Vector};
 use liberty_engine::scene::{EngineInstance, IEngineComponent, PartName, SceneEngine};
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
@@ -137,15 +137,15 @@ impl IFont for FakeFont {
 }
 
 pub struct TextCamera {
-    transform: Transform,
+    transform: Affine3,
     width: i32,
     height: i32,
 }
 
 impl TextCamera {
-    pub fn shared(position: Vector, width: i32, height: i32) -> Rc<dyn IRenderCamera> {
+    pub fn shared(position: Vec3, width: i32, height: i32) -> Rc<dyn IRenderCamera> {
         Rc::new(Self {
-            transform: Transform::new(Matrix3::identity(), position),
+            transform: Affine3::from_mat3_translation(Mat3::IDENTITY, position),
             width,
             height,
         })
@@ -153,15 +153,15 @@ impl TextCamera {
 }
 
 impl IFxCamera for TextCamera {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         self.transform.translation
     }
 
-    fn orientation(&self) -> Matrix3 {
-        self.transform.orientation
+    fn orientation(&self) -> Mat3 {
+        self.transform.matrix3
     }
 
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         self.transform.inverse()
     }
 
@@ -203,7 +203,7 @@ impl IRenderCamera for TextCamera {
         -self.height as f32 * 1.1
     }
 
-    fn object_visibility(&self, _view_position: Vector, _radius: f32) -> Visibility {
+    fn object_visibility(&self, _view_position: Vec3, _radius: f32) -> Visibility {
         Visibility::FullyVisible
     }
 
@@ -212,12 +212,12 @@ impl IRenderCamera for TextCamera {
         _screen_x: &mut f32,
         _screen_y: &mut f32,
         _depth: &mut f32,
-        _world_vector: Vector,
+        _world_vector: Vec3,
     ) -> bool {
         false
     }
 
-    fn screen_to_point(&self, _world_vector: &mut Vector, _screen_x: f32, _screen_y: f32) -> f32 {
+    fn screen_to_point(&self, _world_vector: &mut Vec3, _screen_x: f32, _screen_y: f32) -> f32 {
         0.0
     }
 }
@@ -305,7 +305,7 @@ fn dump_rgba(out: &mut String) {
         let mut c = Rgba::new();
         c.set(v, v * 0.5, 1.0 - v, v);
         let vector = c.get_vector();
-        let from_vector = Rgba::new_color(Vector::new(v * 255.0, v * 100.0, -v));
+        let from_vector = Rgba::new_color(Vec3::new(v * 255.0, v * 100.0, -v));
         let scaled = Rgba::scale(Rgba::from_argb(0x80FF4020), v);
         let rgb: Rgb = c.into();
         let _ = writeln!(
@@ -764,7 +764,7 @@ fn dump_quads(out: &mut String) {
         }
     }
 
-    let camera = TextCamera::shared(Vector::new(0.0, 0.0, 0.0), 800, 600);
+    let camera = TextCamera::shared(Vec3::new(0.0, 0.0, 0.0), 800, 600);
     let image = QuadImage::new();
     image.uv.set(QuadRect {
         x0: 0.1,
@@ -786,14 +786,14 @@ fn dump_quads(out: &mut String) {
             let number = step as f32;
             QuadCache::add_billboard(
                 &camera,
-                Vector::new(number * 3.0 - 8.0, number * 2.0 - 5.0, -10.0 - number),
+                Vec3::new(number * 3.0 - 8.0, number * 2.0 - 5.0, -10.0 - number),
                 0x80402010 + step as u32,
                 2.0 + number,
                 number * 0.4,
             );
             QuadCache::add_billboard(
                 &camera,
-                Vector::new(number * 3.0 - 8.0, 1.0, -20.0),
+                Vec3::new(number * 3.0 - 8.0, 1.0, -20.0),
                 0xFF00FF00,
                 30.0,
                 0.0,
@@ -806,7 +806,7 @@ fn dump_quads(out: &mut String) {
             let number = step as f32;
             QuadCache::add_flare(
                 Some(&camera),
-                Vector::new(number * 2.0 - 5.0, number - 2.0, -6.0 - number * 4.0),
+                Vec3::new(number * 2.0 - 5.0, number - 2.0, -6.0 - number * 4.0),
                 &red,
                 &dark,
                 1.0 + number,
@@ -815,7 +815,7 @@ fn dump_quads(out: &mut String) {
         }
         QuadCache::add_flare(
             Some(&camera),
-            Vector::new(0.0, 0.0, 5.0),
+            Vec3::new(0.0, 0.0, 5.0),
             &red,
             &red,
             1.0,
@@ -859,11 +859,11 @@ fn dump_fades(out: &mut String) {
         }
     }
     state(out, "start");
-    ScreenFade::fade_in_from(Vector::new(1.0, 0.5, 0.0), 2.0, true);
+    ScreenFade::fade_in_from(Vec3::new(1.0, 0.5, 0.0), 2.0, true);
     run(out, "in", 30, 0.07);
     ScreenFade::fade_out();
     run(out, "out", 15, 0.09);
-    ScreenFade::fade_out_to(Vector::new(0.0, 0.0, 0.2), 0.5);
+    ScreenFade::fade_out_to(Vec3::new(0.0, 0.0, 0.2), 0.5);
     run(out, "outto", 8, 0.25);
     ScreenFade::fade_in(false);
     run(out, "in2", 4, 0.3);
@@ -1234,9 +1234,11 @@ fn shapes(out: &mut String) {
 
 fn dump_draws(setup: &Setup) {
     let mut out = String::new();
-    let camera = TextCamera::shared(Vector::new(5.0, 2.0, 30.0), 800, 600);
-    let mut world = Transform::new(Matrix3::identity(), Vector::new(1.0, -2.0, 3.0));
-    world.orientation.set_orientation(10.0, 20.0, 30.0);
+    let camera = TextCamera::shared(Vec3::new(5.0, 2.0, 30.0), 800, 600);
+    let mut world = Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(1.0, -2.0, 3.0));
+    world.matrix3 = Mat3::from_rotation_z(20.0f32.to_radians())
+        * Mat3::from_rotation_x(10.0f32.to_radians())
+        * Mat3::from_rotation_y(30.0f32.to_radians());
     let map: Rc<dyn ShapeMap> = ShapeMapBase::new_rc();
     map.load("mouse.ini");
     let shape = map.get_enumerator().next().expect("a shape").1;
@@ -1267,9 +1269,9 @@ fn dump_draws(setup: &Setup) {
         ] {
             OpenGl::enable(capability);
             OpenGl::begin(PrimitiveMode::Triangles);
-            OpenGl::vertex3fv(Vector::new(1.0, 2.0, 3.0));
-            OpenGl::vertex3fv(Vector::new(4.0, 2.0, 3.0));
-            OpenGl::vertex3fv(Vector::new(4.0, 6.0, 3.0));
+            OpenGl::vertex3fv(Vec3::new(1.0, 2.0, 3.0));
+            OpenGl::vertex3fv(Vec3::new(4.0, 2.0, 3.0));
+            OpenGl::vertex3fv(Vec3::new(4.0, 6.0, 3.0));
             OpenGl::end();
             OpenGl::disable(capability);
             OpenGl::begin(PrimitiveMode::LineStrip);
@@ -1316,7 +1318,7 @@ fn dump_draws(setup: &Setup) {
         for alpha in [0.0f32, 0.4, 0.9995, 1.0] {
             ScreenFade::set_alpha_f32(alpha);
             ScreenFade::draw(None);
-            ScreenFade::fade_in_from(Vector::new(0.25, 0.5, 0.75), 1.0, false);
+            ScreenFade::fade_in_from(Vec3::new(0.25, 0.5, 0.75), 1.0, false);
             ScreenFade::set_alpha(alpha);
             ScreenFade::draw(Some(&camera));
         }
@@ -1332,7 +1334,7 @@ fn dump_draws(setup: &Setup) {
                 &points.borrow()[..12 * 7]
             )))
         );
-        WireSphere::draw(None, Transform::identity(), 2.5, 3, 3);
+        WireSphere::draw(None, Affine3::IDENTITY, 2.5, 3, 3);
         let _ = writeln!(
             out,
             "points {:016x}",
@@ -1353,7 +1355,7 @@ fn dump_draws(setup: &Setup) {
             let number = step as f32;
             QuadCache::add_billboard(
                 &camera,
-                Vector::new(number * 3.0 - 8.0, number * 2.0 - 5.0, number),
+                Vec3::new(number * 3.0 - 8.0, number * 2.0 - 5.0, number),
                 0x80402010 + step as u32,
                 2.0 + number,
                 number * 0.4,
@@ -1427,7 +1429,7 @@ fn dump_draws(setup: &Setup) {
 fn dump_wires(setup: &Setup, engine: &Rc<SceneEngine>) {
     let mut out = String::new();
     let mut libraries: Vec<Box<dyn FnOnce()>> = Vec::new();
-    let camera = TextCamera::shared(Vector::new(0.0, 5.0, 60.0), 800, 600);
+    let camera = TextCamera::shared(Vec3::new(0.0, 5.0, 60.0), 800, 600);
     for model in [
         r"ships\liberty\li_elite\li_elite.cmp",
         r"solar\dockable\station_large_b_lod.cmp",
@@ -1449,9 +1451,12 @@ fn dump_wires(setup: &Setup, engine: &Rc<SceneEngine>) {
         let instance = engine
             .create_instance(Some(lease.archetype()), None)
             .expect("the instance is made");
-        let mut orientation = Matrix3::identity();
-        orientation.set_orientation(15.0, 0.0, 35.0);
-        instance.set_transform(Transform::new(orientation, Vector::new(1.0, 2.0, 3.0)));
+        let orientation = Mat3::from_rotation_x(15.0f32.to_radians())
+            * Mat3::from_rotation_y(35.0f32.to_radians());
+        instance.set_transform(Affine3::from_mat3_translation(
+            orientation,
+            Vec3::new(1.0, 2.0, 3.0),
+        ));
         let mut parts: Vec<Rc<EngineInstance>> = vec![instance.clone()];
         parts.extend(instance.descendants());
         let _ = writeln!(out, "model {model} parts {}", parts.len());

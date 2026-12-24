@@ -178,7 +178,7 @@ impl<TParticle: FxParticleKind> FxPooledAppearance<TParticle> {
                 particle = entry.next;
             }
         }
-        sphere.center = node.world.get().rotate_translate(sphere.center);
+        sphere.center = node.world.get().transform_point3(sphere.center);
         Some(sphere)
     }
 }

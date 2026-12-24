@@ -5,7 +5,7 @@ use crate::flight::ObjectKind;
 use crate::flight::Space;
 use crate::flight::same_client_object;
 use crate::screens::Player;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::BaseWatcher;
 use liberty_game::common::ObjectId;
 use liberty_game::common::SpaceObject;
@@ -18,7 +18,7 @@ use std::rc::Rc;
 use std::rc::Weak;
 
 thread_local! {
-    static CONTACT_ENTRY_LIST_POSITION: Cell<Vector> = Cell::new(Default::default());
+    static CONTACT_ENTRY_LIST_POSITION: Cell<Vec3> = Cell::new(Default::default());
     static CONTACT_ENTRY_LIST_TARGET_ID: Cell<ObjectId> = Cell::new(Default::default());
     static CONTACT_ENTRY_LIST_TARGET_FOUND: Cell<bool> = Cell::new(Default::default());
 }
@@ -34,10 +34,10 @@ pub struct ContactEntry {
 }
 
 impl ContactEntry {
-    pub fn list_position() -> Vector {
+    pub fn list_position() -> Vec3 {
         CONTACT_ENTRY_LIST_POSITION.with(Cell::get)
     }
-    pub fn set_list_position(value: Vector) {
+    pub fn set_list_position(value: Vec3) {
         CONTACT_ENTRY_LIST_POSITION.with(|cell| cell.set(value));
     }
     pub fn list_target_id() -> ObjectId {
@@ -74,24 +74,24 @@ impl ContactEntry {
                 Self::set_list_target_found(true);
             }
             if !same_client_object(Some(&own), Space::get_player().as_ref()) {
-                let mut center = Vector::default();
+                let mut center = Vec3::default();
                 let radius = own
                     .required_common_object()
                     .get_physical_radius(&mut center);
                 entry
                     .distance
-                    .set((center - Self::list_position()).magnitude() - radius);
+                    .set((center - Self::list_position()).length() - radius);
             }
         } else if kind == ContactKind::Waypoint {
             if let Some(waypoint) = Player::get_waypoint(index) {
                 entry
                     .distance
-                    .set((waypoint.position.get() - Self::list_position()).magnitude());
+                    .set((waypoint.position.get() - Self::list_position()).length());
                 if waypoint.object_id.get() != ObjectId::none()
                     && let Some(target) =
                         ObjectDatabase::find_by_id(waypoint.object_id.get(), ObjectKind::Any)
                 {
-                    let mut center = Vector::default();
+                    let mut center = Vec3::default();
                     let radius = target
                         .required_common_object()
                         .get_physical_radius(&mut center);
@@ -111,16 +111,16 @@ impl ContactEntry {
             }
             if index < Player::get_objective_count() {
                 let objective = Player::require_objective(index);
-                let mut position = Vector::default();
+                let mut position = Vec3::default();
                 let mut system = SystemId::none();
                 if objective.get_location(&mut position, &mut system)
                     && system == Universe::require_system(Player::system()).get_id()
                 {
                     entry
                         .distance
-                        .set((position - Self::list_position()).magnitude());
+                        .set((position - Self::list_position()).length());
                     if let Some(target) = objective.get_object() {
-                        let mut center = Vector::default();
+                        let mut center = Vec3::default();
                         let radius = target
                             .required_common_object()
                             .get_physical_radius(&mut center);
@@ -168,7 +168,7 @@ impl ContactEntry {
             && entry.waypoint_or_objective_index < Player::get_objective_count()
         {
             let objective = Player::require_objective(entry.waypoint_or_objective_index);
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             let mut system = SystemId::none();
             if objective.get_location(&mut position, &mut system)
                 && HudWaypoint::required().is_at(position)

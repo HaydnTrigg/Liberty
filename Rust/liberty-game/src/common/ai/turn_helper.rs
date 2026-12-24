@@ -8,11 +8,8 @@ use crate::common::ai::BoxExtents;
 use crate::common::ai::IntersectionTests;
 use crate::common::ai::ShipInfo;
 use crate::game_random::GameRandom;
-use liberty_engine::mathematics::FastMath;
+use glam::{Mat3, Quat, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
 use std::rc::Rc;
 
 pub struct TurnHelper;
@@ -20,21 +17,21 @@ pub struct TurnHelper;
 impl TurnHelper {
     pub const COAST_TIME: f32 = 1000.0;
     pub const LEVEL_COSINE: f32 = 0.707;
-    pub fn clamped_dot(first: Vector, second: Vector) -> f32 {
-        Vector::dot(first, second).clamp(-1.0, 1.0)
+    pub fn clamped_dot(first: Vec3, second: Vec3) -> f32 {
+        Vec3::dot(first, second).clamp(-1.0, 1.0)
     }
-    pub fn project(vector: Vector, onto: Vector) -> Vector {
+    pub fn project(vector: Vec3, onto: Vec3) -> Vec3 {
         let unit_vector = TurnHelper::normalized(vector);
         let unit_onto = TurnHelper::normalized(onto);
-        unit_onto * (vector.magnitude() * TurnHelper::clamped_dot(unit_vector, unit_onto))
+        unit_onto * (vector.length() * TurnHelper::clamped_dot(unit_vector, unit_onto))
     }
     pub fn get_collision_time(
         first_radius: f32,
-        first_start: Vector,
-        first_end: Vector,
+        first_start: Vec3,
+        first_end: Vec3,
         second_radius: f32,
-        second_start: Vector,
-        second_end: Vector,
+        second_start: Vec3,
+        second_end: Vec3,
         fraction: &mut f32,
     ) -> bool {
         let first_move = first_end - first_start;
@@ -42,9 +39,9 @@ impl TurnHelper {
         let start_offset = second_start - first_start;
         let relative_move = second_move - first_move;
         let touch_distance = first_radius + second_radius;
-        let quadratic_a = Vector::dot(relative_move, relative_move);
-        let quadratic_b = 2.0 * Vector::dot(relative_move, start_offset);
-        let quadratic_c = Vector::dot(start_offset, start_offset);
+        let quadratic_a = Vec3::dot(relative_move, relative_move);
+        let quadratic_b = 2.0 * Vec3::dot(relative_move, start_offset);
+        let quadratic_c = Vec3::dot(start_offset, start_offset);
         if quadratic_c <= touch_distance * touch_distance {
             *fraction = 0.0;
             return true;
@@ -83,7 +80,7 @@ impl TurnHelper {
     }
     pub fn get_angle_game_object_position(
         game_object: Option<&Rc<dyn SpaceObject>>,
-        position: Vector,
+        position: Vec3,
     ) -> f32 {
         let Some(game_object) = game_object else {
             return 0.0;
@@ -94,25 +91,20 @@ impl TurnHelper {
             position,
         )
     }
-    pub fn get_angle_orientation_target_from(
-        orientation: Matrix3,
-        target: Vector,
-        from: Vector,
-    ) -> f32 {
+    pub fn get_angle_orientation_target_from(orientation: Mat3, target: Vec3, from: Vec3) -> f32 {
         let direction = TurnHelper::normalized(target - from);
-        TurnHelper::clamped_dot(direction, orientation.get_k())
+        TurnHelper::clamped_dot(direction, orientation.z_axis)
             .acos()
             .abs()
     }
     pub fn get_orientation_orientation_direction_up_direction(
-        orientation: Matrix3,
-        direction: Vector,
-        up_direction: Option<Vector>,
-    ) -> Matrix3 {
+        orientation: Mat3,
+        direction: Vec3,
+        up_direction: Option<Vec3>,
+    ) -> Mat3 {
         let mut axis_k = -direction;
-        let result = Matrix3::default();
-        if axis_k.magnitude_squared() < 0.0001 {
-            return result;
+        if axis_k.length_squared() < 0.0001 {
+            return Mat3::ZERO;
         }
         let mut axis_i;
         let mut axis_j;
@@ -120,55 +112,45 @@ impl TurnHelper {
         if let Some(up_vector) = up_direction
             && TurnHelper::clamped_dot(up_vector, axis_k).abs() < 0.999
         {
-            axis_i = TurnHelper::normalized(Vector::cross(up_vector, axis_k));
-            axis_j = Vector::cross(axis_k, axis_i);
-            return Matrix3::new(
-                [axis_i.x, axis_j.x, axis_k.x],
-                [axis_i.y, axis_j.y, axis_k.y],
-                [axis_i.z, axis_j.z, axis_k.z],
-            );
+            axis_i = TurnHelper::normalized(Vec3::cross(up_vector, axis_k));
+            axis_j = Vec3::cross(axis_k, axis_i);
+            return Mat3::from_cols(axis_i, axis_j, axis_k);
         }
-        axis_i = orientation.get_i();
-        axis_j = orientation.get_j();
+        axis_i = orientation.x_axis;
+        axis_j = orientation.y_axis;
         let cosine_i = TurnHelper::clamped_dot(axis_i, axis_k);
         let cosine_j = TurnHelper::clamped_dot(axis_j, axis_k);
         if cosine_j.abs() < 0.9999 {
             axis_j -= axis_k * cosine_j;
             axis_j = TurnHelper::normalized(axis_j);
-            axis_i = TurnHelper::normalized(Vector::cross(axis_j, axis_k));
-            if Vector::dot(axis_i, orientation.get_i()) < 0.0 {
+            axis_i = TurnHelper::normalized(Vec3::cross(axis_j, axis_k));
+            if Vec3::dot(axis_i, orientation.x_axis) < 0.0 {
                 axis_i *= -1.0;
-                axis_j = TurnHelper::normalized(Vector::cross(axis_k, axis_i));
+                axis_j = TurnHelper::normalized(Vec3::cross(axis_k, axis_i));
             }
         } else {
             axis_i -= axis_k * cosine_i;
             axis_i = TurnHelper::normalized(axis_i);
-            axis_j = TurnHelper::normalized(Vector::cross(axis_k, axis_i));
-            if Vector::dot(axis_j, orientation.get_j()) < 0.0 {
+            axis_j = TurnHelper::normalized(Vec3::cross(axis_k, axis_i));
+            if Vec3::dot(axis_j, orientation.y_axis) < 0.0 {
                 axis_i *= -1.0;
                 axis_j *= -1.0;
             }
         }
-        Matrix3::new(
-            [axis_i.x, axis_j.x, axis_k.x],
-            [axis_i.y, axis_j.y, axis_k.y],
-            [axis_i.z, axis_j.z, axis_k.z],
-        )
+        Mat3::from_cols(axis_i, axis_j, axis_k)
     }
-    pub fn get_random_orientation(
-        orientation: Matrix3,
-        cone_angle: f32,
-        roll_angle: f32,
-    ) -> Matrix3 {
-        let start_rotation = Quaternion::from_matrix(orientation);
-        let cone_rotation =
-            Quaternion::from_axis_angle(RandomPoints::vector_of_length(1.0), cone_angle);
-        let mut result = Matrix3::from_quaternion(start_rotation * cone_rotation);
+    pub fn get_random_orientation(orientation: Mat3, cone_angle: f32, roll_angle: f32) -> Mat3 {
+        let start_rotation = Quat::from_mat3(&orientation);
+        let cone_rotation = Quat::from_axis_angle(
+            (RandomPoints::vector_of_length(1.0)).normalize(),
+            cone_angle,
+        );
+        let mut result = Mat3::from_quat(start_rotation * cone_rotation);
         if roll_angle > 0.0 {
-            let up_direction = orientation.get_j();
+            let up_direction = orientation.y_axis;
             result = TurnHelper::get_orientation_orientation_direction_up_direction(
                 result,
-                -result.get_k(),
+                -result.z_axis,
                 Some(up_direction),
             );
 
@@ -179,32 +161,32 @@ impl TurnHelper {
             };
             TurnHelper::roll_orientation(&mut result, angle);
         } else {
-            let up_direction = Vector::new(0.0, 1.0, 0.0);
+            let up_direction = Vec3::new(0.0, 1.0, 0.0);
             result = TurnHelper::get_orientation_orientation_direction_up_direction(
                 result,
-                -result.get_k(),
+                -result.z_axis,
                 Some(up_direction),
             );
         }
         result
     }
-    pub fn get_angular_throttle(orientation: Matrix3, target: Matrix3) -> (Vector, f32) {
+    pub fn get_angular_throttle(orientation: Mat3, target: Mat3) -> (Vec3, f32) {
         let delta = target * orientation.transpose();
-        let rotation = Quaternion::from_matrix(delta);
+        let rotation = Quat::from_mat3(&delta);
 
         let mut angle = 2.0 * rotation.w.clamp(-1.0, 1.0).acos();
 
-        let mut axis = Vector::new(
+        let mut axis = Vec3::new(
             rotation.x.clamp(-1.0, 1.0).asin(),
             rotation.y.clamp(-1.0, 1.0).asin(),
             rotation.z.clamp(-1.0, 1.0).asin(),
         );
-        let length_squared = axis.magnitude_squared();
+        let length_squared = axis.length_squared();
         if length_squared > 1e-5 {
             axis /= length_squared.sqrt();
         }
 
-        let mut throttle = Matrix3::transpose_multiply(orientation, axis);
+        let mut throttle = orientation.transpose() * axis;
         let throttle_x = throttle.x.abs();
         let throttle_y = throttle.y.abs();
         let biggest = (if throttle_x < throttle_y {
@@ -232,32 +214,32 @@ impl TurnHelper {
 
         (result, angle)
     }
-    pub fn rotate(orientation: Matrix3, x: f32, y: f32, z: f32) -> Vector {
-        orientation * Vector::new(x, y, z)
+    pub fn rotate(orientation: Mat3, x: f32, y: f32, z: f32) -> Vec3 {
+        orientation * Vec3::new(x, y, z)
     }
     pub fn get_turn_throttle(
         ship: Option<&Rc<dyn SpaceObject>>,
-        throttle: Vector,
-        target: Matrix3,
+        throttle: Vec3,
+        target: Mat3,
         target_angular_speed: f32,
         ease_angle: f32,
         with_roll: bool,
-    ) -> Vector {
+    ) -> Vec3 {
         let Some(ship) = ship else {
             return throttle;
         };
 
         let orientation = ship.get_orientation();
-        let pitch_axis = TurnHelper::project(throttle, orientation.get_i());
-        let yaw_axis = TurnHelper::project(throttle, orientation.get_j());
-        let mut roll_axis = TurnHelper::project(throttle, orientation.get_k());
-        let angle_k = TurnHelper::clamped_dot(target.get_k(), orientation.get_k()).acos();
-        let angle_j = TurnHelper::clamped_dot(target.get_j(), orientation.get_j()).acos();
+        let pitch_axis = TurnHelper::project(throttle, orientation.x_axis);
+        let yaw_axis = TurnHelper::project(throttle, orientation.y_axis);
+        let mut roll_axis = TurnHelper::project(throttle, orientation.z_axis);
+        let angle_k = TurnHelper::clamped_dot(target.z_axis, orientation.z_axis).acos();
+        let angle_j = TurnHelper::clamped_dot(target.y_axis, orientation.y_axis).acos();
 
         let mut max_throttle = 1.0f32;
-        let mut spin = Matrix3::transpose_multiply(orientation, ship.get_angular_velocity());
+        let mut spin = orientation.transpose() * ship.get_angular_velocity();
         spin.z = 0.0;
-        let mut speed = spin.magnitude();
+        let mut speed = spin.length();
         if speed < 0.01 {
             speed = 0.0;
         }
@@ -288,12 +270,12 @@ impl TurnHelper {
             1.0
         };
 
-        let mut current = Vector::new(0.0, 0.0, 0.0);
+        let mut current = Vec3::new(0.0, 0.0, 0.0);
         ship.get_axis_throttle(&mut current);
-        let requested_turn = (pitch_axis + yaw_axis).magnitude();
-        let current_j = TurnHelper::project(current, orientation.get_j());
-        let current_i = TurnHelper::project(current, orientation.get_i());
-        let current_turn = (current_i + current_j).magnitude();
+        let requested_turn = (pitch_axis + yaw_axis).length();
+        let current_j = TurnHelper::project(current, orientation.y_axis);
+        let current_i = TurnHelper::project(current, orientation.x_axis);
+        let current_turn = (current_i + current_j).length();
         if requested_turn + 0.4 > current_turn && scale > current_turn + 0.4 {
             scale = current_turn + 0.4;
         }
@@ -303,7 +285,7 @@ impl TurnHelper {
 
         let mut roll_scale = 1.0f32;
         if with_roll {
-            if roll_axis.magnitude_squared() > 0.01 {
+            if roll_axis.length_squared() > 0.01 {
                 roll_axis = TurnHelper::normalized(roll_axis);
             }
             if angle_j < MathConstants::PI / 8.0 {
@@ -320,34 +302,30 @@ impl TurnHelper {
         (pitch_axis + yaw_axis) * scale + roll_axis * roll_scale
     }
     pub fn try_build_level_orientation(
-        direction: Vector,
-        orientation: &mut Matrix3,
+        direction: Vec3,
+        orientation: &mut Mat3,
         cosine: f32,
-        up_direction: Option<Vector>,
+        up_direction: Option<Vec3>,
     ) -> bool {
-        if direction.magnitude_squared() < 0.00001 {
+        if direction.length_squared() < 0.00001 {
             return false;
         }
         let axis_k = TurnHelper::normalized(-direction);
-        let up_vector = up_direction.unwrap_or(Vector::new(0.0, 1.0, 0.0));
+        let up_vector = up_direction.unwrap_or(Vec3::new(0.0, 1.0, 0.0));
         if TurnHelper::clamped_dot(axis_k, up_vector).abs() < cosine {
-            let axis_i = TurnHelper::normalized(Vector::cross(up_vector, axis_k));
-            orientation.set_i(axis_i);
-            orientation.set_j(Vector::cross(axis_k, axis_i));
-            orientation.set_k(axis_k);
+            let axis_i = TurnHelper::normalized(Vec3::cross(up_vector, axis_k));
+            orientation.x_axis = axis_i;
+            orientation.y_axis = Vec3::cross(axis_k, axis_i);
+            orientation.z_axis = axis_k;
             return true;
         }
         false
     }
-    pub fn get_level_orientation(
-        orientation: Matrix3,
-        direction: Vector,
-        up_direction: Vector,
-    ) -> Matrix3 {
-        let mut level = Matrix3::default();
+    pub fn get_level_orientation(orientation: Mat3, direction: Vec3, up_direction: Vec3) -> Mat3 {
+        let mut level = Mat3::default();
         if TurnHelper::try_build_level_orientation(direction, &mut level, 0.999, Some(up_direction))
         {
-            let level_up = level.get_j();
+            let level_up = level.y_axis;
             return TurnHelper::get_orientation_orientation_direction_up_direction(
                 orientation,
                 direction,
@@ -358,9 +336,9 @@ impl TurnHelper {
     }
     pub fn add_roll(
         ship: &Rc<ShipInfo>,
-        up_direction: Vector,
-        target: &mut Matrix3,
-        throttle: &mut Vector,
+        up_direction: Vec3,
+        target: &mut Mat3,
+        throttle: &mut Vec3,
         check: bool,
     ) {
         if !ship.get_object_type().is_fighter_or_freighter() {
@@ -369,34 +347,34 @@ impl TurnHelper {
 
         let mut turn;
         if check {
-            if Vector::dot(ship.get_orientation().get_k(), target.get_k()) >= 0.98 {
+            if Vec3::dot(ship.get_orientation().z_axis, target.z_axis) >= 0.98 {
                 return;
             }
-            turn = Matrix3::transpose_multiply(ship.get_orientation(), *throttle);
+            turn = ship.get_orientation().transpose() * (*throttle);
         } else {
             turn = *throttle;
         }
 
         let mut roll_target = *target;
         let ship_orientation = ship.get_orientation();
-        let nose_up_cosine = Vector::dot(ship_orientation.get_k(), up_direction).abs();
-        let upright = Vector::dot(ship_orientation.get_j(), up_direction);
+        let nose_up_cosine = Vec3::dot(ship_orientation.z_axis, up_direction).abs();
+        let upright = Vec3::dot(ship_orientation.y_axis, up_direction);
         if !(nose_up_cosine > 0.999 || (upright < 0.0 && !ship.is_player())) {
             let mut side = turn.y;
             let mut roll = 0.0f32;
-            let mut level = Matrix3::default();
+            let mut level = Mat3::default();
             if TurnHelper::try_build_level_orientation(
-                -ship_orientation.get_k(),
+                -ship_orientation.z_axis,
                 &mut level,
                 TurnHelper::LEVEL_COSINE,
                 Some(up_direction),
             ) {
-                let level_side = Matrix3::transpose_multiply(ship_orientation, level.get_i());
+                let level_side = ship_orientation.transpose() * level.x_axis;
                 let along = -TurnHelper::clamped_dot(
                     level_side,
-                    TurnHelper::normalized(Vector::new(-turn.y, turn.x, 0.0)),
+                    TurnHelper::normalized(Vec3::new(-turn.y, turn.x, 0.0)),
                 );
-                roll = (along * turn.magnitude()).clamp(-1.0, 1.0);
+                roll = (along * turn.length()).clamp(-1.0, 1.0);
             }
 
             let mut bank = 0.0f32;
@@ -418,28 +396,26 @@ impl TurnHelper {
             }
             let cosine = bank.abs().cos();
 
-            if Vector::dot(ship_orientation.get_k(), up_direction).abs() < 0.9999 && amount > 0.01 {
+            if Vec3::dot(ship_orientation.z_axis, up_direction).abs() < 0.9999 && amount > 0.01 {
                 let side_i =
-                    TurnHelper::normalized(Vector::cross(up_direction, ship_orientation.get_k()));
+                    TurnHelper::normalized(Vec3::cross(up_direction, ship_orientation.z_axis));
                 let side_cosine = TurnHelper::clamped_dot(
                     TurnHelper::normalized(side_i),
-                    ship_orientation.get_i(),
+                    ship_orientation.x_axis,
                 );
-                roll_target.set_i(side_i);
-                roll_target.set_j(TurnHelper::normalized(Vector::cross(
-                    ship_orientation.get_k(),
-                    side_i,
-                )));
-                roll_target.set_k(ship_orientation.get_k());
+                roll_target.x_axis = side_i;
+                roll_target.y_axis =
+                    TurnHelper::normalized(Vec3::cross(ship_orientation.z_axis, side_i));
+                roll_target.z_axis = ship_orientation.z_axis;
                 TurnHelper::roll_orientation(&mut roll_target, bank);
                 let error =
-                    TurnHelper::clamped_dot(roll_target.get_i(), ship_orientation.get_i()).acos();
+                    TurnHelper::clamped_dot(roll_target.x_axis, ship_orientation.x_axis).acos();
 
                 let mut up_side = 0.0f32;
-                if Vector::dot(ship_orientation.get_j(), up_direction).abs() < 0.9999 {
-                    up_side = Vector::dot(
-                        Vector::cross(ship_orientation.get_j(), up_direction),
-                        ship_orientation.get_k(),
+                if Vec3::dot(ship_orientation.y_axis, up_direction).abs() < 0.9999 {
+                    up_side = Vec3::dot(
+                        Vec3::cross(ship_orientation.y_axis, up_direction),
+                        ship_orientation.z_axis,
                     );
                 }
 
@@ -462,9 +438,9 @@ impl TurnHelper {
                 let roll_rate = TurnHelper::get_roll_ratio(error, range) * side;
                 turn.z = if flip { roll_rate } else { -roll_rate };
             } else {
-                turn.z = -Vector::dot(ship_orientation.get_i(), up_direction);
+                turn.z = -Vec3::dot(ship_orientation.x_axis, up_direction);
                 TurnHelper::try_build_level_orientation(
-                    -ship_orientation.get_k(),
+                    -ship_orientation.z_axis,
                     &mut roll_target,
                     TurnHelper::LEVEL_COSINE,
                     Some(up_direction),
@@ -472,10 +448,10 @@ impl TurnHelper {
             }
         }
 
-        let roll_target_up = roll_target.get_j();
+        let roll_target_up = roll_target.y_axis;
         *target = TurnHelper::get_orientation_orientation_direction_up_direction(
             ship.get_orientation(),
-            -target.get_k(),
+            -target.z_axis,
             Some(roll_target_up),
         );
         *throttle = TurnHelper::rotate(ship.get_orientation(), turn.x, turn.y, turn.z);
@@ -498,10 +474,10 @@ impl TurnHelper {
     pub fn get_box_distance(ship: &Rc<ShipInfo>, target: &Rc<dyn SpaceObject>) -> f32 {
         let transform = ship.get_transform();
         let mut direction = target.get_position() - transform.translation;
-        direction.normalize();
+        direction = direction.normalize();
         let surface_point = transform.translation + direction * ship.get_radius();
-        let mut low_corner = Vector::default();
-        let mut high_corner = Vector::default();
+        let mut low_corner = Vec3::default();
+        let mut high_corner = Vec3::default();
         target.get_archetype_extents(&mut low_corner, &mut high_corner);
         let extents = BoxExtents {
             low_x: low_corner.x,
@@ -511,7 +487,7 @@ impl TurnHelper {
             high_y: high_corner.y,
             high_z: high_corner.z,
         };
-        let mut hit = Vector::default();
+        let mut hit = Vec3::default();
         let (intersects, inside) = IntersectionTests::intersect_box(
             surface_point,
             direction,
@@ -521,14 +497,14 @@ impl TurnHelper {
         );
         if !intersects {
             let mut radius = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             target.get_physical_radius(&mut radius, &mut center);
-            return FastMath::length(center - transform.translation);
+            return (center - transform.translation).length();
         }
         if inside {
             return 0.0;
         }
-        FastMath::length(hit - surface_point)
+        (hit - surface_point).length()
     }
     pub fn get_distance(ship: &Rc<ShipInfo>, target: &Rc<dyn SpaceObject>) -> f32 {
         let mut r#type = ObjectType::None;
@@ -540,7 +516,7 @@ impl TurnHelper {
             || r#type == ObjectType::Waypoint
         {
             let mut radius = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             target.get_physical_radius(&mut radius, &mut center);
             return TurnHelper::get_surface_distance(ship, center, radius);
         }
@@ -556,16 +532,16 @@ impl TurnHelper {
         }
         TurnHelper::get_box_distance(ship, &other.get_ship())
     }
-    pub fn get_clearance(ship: &Rc<ShipInfo>, position: Vector) -> f32 {
-        (ship.get_center() - position).magnitude() - ship.get_radius()
+    pub fn get_clearance(ship: &Rc<ShipInfo>, position: Vec3) -> f32 {
+        (ship.get_center() - position).length() - ship.get_radius()
     }
-    pub fn get_distance_first_second(first: Vector, second: Vector) -> f32 {
-        (first - second).magnitude()
+    pub fn get_distance_first_second(first: Vec3, second: Vec3) -> f32 {
+        (first - second).length()
     }
     pub fn is_closing(ship: &Rc<ShipInfo>, other: &Rc<ShipInfo>, cosine: f32) -> bool {
         let other_heading = other.get_heading();
         let ship_heading = ship.get_heading();
-        let heading_cosine = Vector::dot(ship_heading, other_heading);
+        let heading_cosine = Vec3::dot(ship_heading, other_heading);
         let other_center = other.get_center();
         let ship_center = ship.get_center();
         let to_ship = TurnHelper::normalized(ship_center - other_center);
@@ -578,7 +554,7 @@ impl TurnHelper {
     ) -> bool {
         let other_heading = TurnHelper::get_heading(other);
         let ship_heading = ship.get_heading();
-        let heading_cosine = Vector::dot(ship_heading, other_heading);
+        let heading_cosine = Vec3::dot(ship_heading, other_heading);
         let other_center = TurnHelper::get_center(other);
         let ship_center = ship.get_center();
         let to_ship = TurnHelper::normalized(ship_center - other_center);
@@ -586,51 +562,49 @@ impl TurnHelper {
             && TurnHelper::clamped_dot(to_ship, TurnHelper::get_heading(other)) < cosine
     }
     pub fn is_clear(
-        position: Vector,
+        position: Vec3,
         game_object: Option<&Rc<dyn SpaceObject>>,
         cosine: f32,
     ) -> bool {
         let to_position = TurnHelper::normalized(position - TurnHelper::get_center(game_object));
         TurnHelper::clamped_dot(to_position, TurnHelper::get_heading(game_object)) < cosine
     }
-    pub fn get_away_direction(
-        ship: &Rc<ShipInfo>,
-        obstacle: Option<&Rc<dyn SpaceObject>>,
-    ) -> Vector {
-        let mut result = Vector::new(0.0, 0.0, 0.0);
+    pub fn get_away_direction(ship: &Rc<ShipInfo>, obstacle: Option<&Rc<dyn SpaceObject>>) -> Vec3 {
+        let mut result = Vec3::new(0.0, 0.0, 0.0);
         let Some(obstacle) = obstacle else {
             return result;
         };
         let mut radius = 0.0f32;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         obstacle.get_physical_radius(&mut radius, &mut center);
         let mut local_center = ship
             .get_ship()
             .get_transform()
-            .inverse_rotate_translate(center);
-        let distance_squared = local_center.magnitude_squared();
-        if FastMath::inverse_square_root(distance_squared) * distance_squared < 0.00001 {
-            return Vector::new(1.0, 0.0, 0.0);
+            .inverse()
+            .transform_point3(center);
+        let distance_squared = local_center.length_squared();
+        if distance_squared.sqrt().recip() * distance_squared < 0.00001 {
+            return Vec3::new(1.0, 0.0, 0.0);
         }
-        let mut low_corner = Vector::default();
-        let mut high_corner = Vector::default();
+        let mut low_corner = Vec3::default();
+        let mut high_corner = Vec3::default();
         obstacle.get_archetype_extents(&mut low_corner, &mut high_corner);
         let width = ((high_corner.x - low_corner.x) + (high_corner.z - low_corner.z)) * 0.5;
         let height = high_corner.y - low_corner.y;
         if width / height > 2.0 {
             local_center.x *= 0.3;
-            local_center.normalize();
+            local_center = local_center.normalize();
         }
         if height / width > 2.0 {
             local_center.y *= 0.3;
-            local_center.normalize();
+            local_center = local_center.normalize();
         }
-        result = Vector::new(-local_center.x, -local_center.y, 0.0);
-        if result.magnitude_squared() == 0.0 {
+        result = Vec3::new(-local_center.x, -local_center.y, 0.0);
+        if result.length_squared() == 0.0 {
             result.x = 1.0;
         }
-        result.normalize();
-        ship.get_ship().get_transform().rotate(result)
+        result = result.normalize();
+        ship.get_ship().get_transform().transform_vector3(result)
     }
     pub fn get_time_to_accelerate(
         ship: Option<&Rc<dyn SpaceObject>>,
@@ -780,7 +754,7 @@ impl TurnHelper {
     }
     pub fn get_approach_throttle(
         ship: &Rc<dyn SpaceObject>,
-        position: Vector,
+        position: Vec3,
         turn_speed: f32,
         speed: f32,
     ) -> f32 {
@@ -788,12 +762,12 @@ impl TurnHelper {
         let mut speed = speed;
         let mut result = 1.0f32;
         let mut radius = 0.0f32;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         ship.get_physical_radius(&mut radius, &mut center);
         let mut transform = ship.get_transform();
         transform.translation = center;
         let mut to_position = position - transform.translation;
-        let distance = FastMath::length(to_position);
+        let distance = to_position.length();
         let radius_range = radius * 5.0;
         let range = if radius_range < 100.0 {
             100.0
@@ -801,7 +775,7 @@ impl TurnHelper {
             radius_range
         };
         if distance > 0.01 && distance < range {
-            to_position.normalize();
+            to_position = to_position.normalize();
             if turn_speed == 0.0 {
                 turn_speed = ship.get_angular_speed_xy(0.0, 1.0);
             }
@@ -810,10 +784,10 @@ impl TurnHelper {
             }
             let circle = speed / turn_speed;
             if circle > 0.01 {
-                let right = transform.rotate_translate(Vector::new(circle, 0.0, 0.0));
-                let left = transform.rotate_translate(Vector::new(-circle, 0.0, 0.0));
-                let to_left = FastMath::length(position - left);
-                let to_right = FastMath::length(position - right);
+                let right = transform.transform_point3(Vec3::new(circle, 0.0, 0.0));
+                let left = transform.transform_point3(Vec3::new(-circle, 0.0, 0.0));
+                let to_left = (position - left).length();
+                let to_right = (position - right).length();
                 let inner = if to_left < to_right {
                     to_left
                 } else {
@@ -821,7 +795,7 @@ impl TurnHelper {
                 };
                 if inner < circle {
                     let limit = inner * turn_speed;
-                    let along = Vector::dot(-transform.orientation.get_k(), to_position);
+                    let along = Vec3::dot(-transform.matrix3.z_axis, to_position);
                     let forward_along = if along < 0.0 { 0.0 } else { along };
                     result = forward_along * forward_along * limit / speed;
                 }
@@ -831,7 +805,7 @@ impl TurnHelper {
     }
     pub fn get_radius(game_object: &Rc<dyn SpaceObject>) -> f32 {
         let mut radius = 1.0f32;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         game_object.get_physical_radius(&mut radius, &mut center);
         let mut range = 0.0f32;
         game_object.get_atmosphere_range(&mut range);
@@ -843,29 +817,29 @@ impl TurnHelper {
         ship.get_ship().get_atmosphere_range(&mut range);
         if range < radius { radius } else { range }
     }
-    pub fn get_center(game_object: Option<&Rc<dyn SpaceObject>>) -> Vector {
+    pub fn get_center(game_object: Option<&Rc<dyn SpaceObject>>) -> Vec3 {
         if let Some(game_object) = game_object {
             let mut radius = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             if game_object.get_physical_radius(&mut radius, &mut center) == ObjectResult::Ok {
                 return center;
             }
         }
-        Vector::new(0.0, 0.0, 0.0)
+        Vec3::new(0.0, 0.0, 0.0)
     }
-    pub fn get_heading(game_object: Option<&Rc<dyn SpaceObject>>) -> Vector {
+    pub fn get_heading(game_object: Option<&Rc<dyn SpaceObject>>) -> Vec3 {
         if let Some(game_object) = game_object {
-            return -game_object.get_orientation().get_k();
+            return -game_object.get_orientation().z_axis;
         }
-        Vector::new(0.0, 0.0, 0.0)
+        Vec3::new(0.0, 0.0, 0.0)
     }
     pub fn get_current_speed(game_object: Option<&Rc<dyn SpaceObject>>) -> f32 {
         if let Some(game_object) = game_object {
-            return game_object.get_velocity().magnitude();
+            return game_object.get_velocity().length();
         }
         0.0
     }
-    pub fn get_orientation(game_object: &Rc<dyn SpaceObject>) -> Matrix3 {
+    pub fn get_orientation(game_object: &Rc<dyn SpaceObject>) -> Mat3 {
         game_object.get_orientation()
     }
     pub fn get_object_type(game_object: Option<&Rc<dyn SpaceObject>>) -> ObjectType {
@@ -887,8 +861,8 @@ impl TurnHelper {
     }
     pub fn get_input_turn_throttle(
         manager: &Rc<BehaviorManager>,
-        direction: Vector,
-        turn: &mut Vector,
+        direction: Vec3,
+        turn: &mut Vec3,
     ) {
         turn.x = -direction.y;
         turn.y = -direction.x;
@@ -922,14 +896,13 @@ impl TurnHelper {
         }
         ship.get_time_to_accelerate_angularly(throttle_x, throttle_y, start_speed, end_speed)
     }
-    pub fn roll_orientation(orientation: &mut Matrix3, angle: f32) {
+    pub fn roll_orientation(orientation: &mut Mat3, angle: f32) {
         let cosine = angle.cos();
         let sine = angle.sin();
-        for row in 0..3 {
-            let column_i = orientation.get(row, 0);
-            orientation.set(row, 0, column_i * cosine + orientation.get(row, 1) * sine);
-            orientation.set(row, 1, orientation.get(row, 1) * cosine - column_i * sine);
-        }
+        let column_i = orientation.x_axis;
+        let column_j = orientation.y_axis;
+        orientation.x_axis = column_i * cosine + column_j * sine;
+        orientation.y_axis = column_j * cosine - column_i * sine;
     }
     pub fn get_roll_ratio(error: f32, range: f32) -> f32 {
         let range = range + MathConstants::PI * 0.1;
@@ -943,19 +916,18 @@ impl TurnHelper {
         }
         ratio
     }
-    pub fn get_surface_distance(ship: &Rc<ShipInfo>, center: Vector, radius: f32) -> f32 {
-        let distance_squared = (ship.get_center() - center).magnitude_squared();
-        let gap = FastMath::inverse_square_root(distance_squared) * distance_squared
-            - (ship.get_radius() + radius);
+    pub fn get_surface_distance(ship: &Rc<ShipInfo>, center: Vec3, radius: f32) -> f32 {
+        let distance_squared = (ship.get_center() - center).length_squared();
+        let gap = distance_squared.sqrt().recip() * distance_squared - (ship.get_radius() + radius);
         if gap < 0.0 { 0.0 } else { gap }
     }
-    pub fn normalized(vector: Vector) -> Vector {
+    pub fn normalized(vector: Vec3) -> Vec3 {
         let mut result = vector;
-        let length = result.magnitude();
+        let length = result.length();
         if length > 0.01 {
             result /= length;
         } else {
-            result = Vector::new(0.0, 0.0, 0.0);
+            result = Vec3::new(0.0, 0.0, 0.0);
         }
         result
     }

@@ -27,7 +27,7 @@ use crate::screens::current;
 use crate::screens::draw_popup;
 use crate::screens::same_object;
 use crate::screens::write_neuro_net_text;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusWriter;
@@ -52,7 +52,7 @@ pub struct Rollover {
     pub shown_tip: Rc<ToolTipInfo>,
     pub rollover_table: RefCell<BTreeMap<StringId, StringId>>,
     pub show_time_left: Cell<f32>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub was_shown: Cell<bool>,
     pub quick_show_time_left: Cell<f32>,
     pub hover_time: Cell<f32>,
@@ -93,7 +93,7 @@ impl Rollover {
             shown_tip: ToolTipInfo::new(),
             rollover_table: RefCell::new(BTreeMap::new()),
             show_time_left: Cell::new(0.0),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             was_shown: Cell::new(false),
             quick_show_time_left: Cell::new(0.0),
             hover_time: Cell::new(0.0),
@@ -256,8 +256,7 @@ impl Rollover {
     }
     pub fn show_position_x(&self, tip: &Rc<ToolTipInfo>, time: f32, position_x: f32) {
         self.show_placed(tip, time, || {
-            self.position
-                .set(Vector::new(position_x, Self::TOP_Y, -1.0))
+            self.position.set(Vec3::new(position_x, Self::TOP_Y, -1.0))
         });
     }
     pub fn show_at(ids: StringId, time: f32, position_x: f32) {
@@ -327,7 +326,7 @@ impl Rollover {
         };
         window
             .position
-            .set(Vector::new(position_x, Self::TOP_Y, -1.0));
+            .set(Vec3::new(position_x, Self::TOP_Y, -1.0));
     }
     pub fn can_show(window: &Rc<Rollover>, tip: &Rc<ToolTipInfo>) -> bool {
         if tip.text_id.get() == StringId::None {
@@ -375,7 +374,7 @@ impl Window3D for Rollover {
         self.shown_tip.delete();
         text_window_delete(self);
     }
-    fn hit_test(&self, _mouse: Vector) -> bool {
+    fn hit_test(&self, _mouse: Vec3) -> bool {
         false
     }
     fn setup(

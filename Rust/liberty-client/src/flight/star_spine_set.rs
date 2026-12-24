@@ -6,8 +6,8 @@ use crate::flight::SectionLoadResult;
 use crate::flight::StarEffects;
 use crate::flight::StarEffectsStar;
 use crate::flight::StarSpine;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::BlendFactor;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -106,7 +106,7 @@ impl StarSpineSet {
         let spines = self.spines.borrow().clone();
         let count = spines.len() as i32;
 
-        let vertex = |u: f32, v: f32, color: Vector, alpha: f32, corner: Vector| {
+        let vertex = |u: f32, v: f32, color: Vec3, alpha: f32, corner: Vec3| {
             OpenGl::tex_coord2f(u, v);
             OpenGl::color4f(color.x, color.y, color.z, alpha);
             OpenGl::vertex3fv(corner);
@@ -128,7 +128,7 @@ impl StarSpineSet {
             let spine_outer = spine.outer_color.get();
 
             let corner = |along: f32, across: f32| {
-                Vector::new(
+                Vec3::new(
                     point.x + along * x + across * y,
                     point.y + across * x - along * y,
                     0.0,

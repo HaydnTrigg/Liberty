@@ -89,10 +89,8 @@ use crate::screens::element;
 use crate::screens::same_object;
 use crate::screens::size_to_model;
 use crate::screens::styled_list;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::ResourceFormat;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeClassType;
@@ -179,15 +177,15 @@ pub(crate) fn first_material_library(equipment: &Rc<dyn ArchetypeEquipment>) -> 
     libraries.first().map(|library| library.file.value())
 }
 
-pub(crate) fn control_world<This: WindowControl + ?Sized>(this: &This) -> Transform {
+pub(crate) fn control_world<This: WindowControl + ?Sized>(this: &This) -> Affine3 {
     let transform = this.window3_d_base().transform.get();
-    Transform::new(
-        transform.orientation,
+    Affine3::from_mat3_translation(
+        transform.matrix3,
         transform.translation + this.window_control_base().offset.get(),
     )
 }
 
-pub(crate) fn dim_box(world: Transform, from: f32, to: f32, height: f32, depth: f32) {
+pub(crate) fn dim_box(world: Affine3, from: f32, to: f32, height: f32, depth: f32) {
     let pipeline = RenderHost::pipeline();
     pipeline.borrow_mut().states().z_enable = true;
     pipeline.borrow_mut().states().z_function = CompareFunction::Always;
@@ -569,7 +567,7 @@ impl NeuroNetInventoryBase {
             window.hide();
             created = true;
         }
-        NeuroNet::set_window_position(UserCommand::Inventory, Vector::new(-0.64, 0.33, -1.288));
+        NeuroNet::set_window_position(UserCommand::Inventory, Vec3::new(-0.64, 0.33, -1.288));
         NeuroNetMainButton::required().use_big_infocard();
 
         let inventory = window
@@ -3166,7 +3164,7 @@ pub fn neuro_net_inventory_delete<This: NeuroNetInventory + ?Sized>(this: &This)
         *base.dealer.borrow_mut() = None;
         NavBar::restore_entries();
     }
-    NeuroNet::set_window_position(UserCommand::Inventory, Vector::new(0.0, 0.076, -1.288));
+    NeuroNet::set_window_position(UserCommand::Inventory, Vec3::new(0.0, 0.076, -1.288));
     base.opening_equipment.delete();
     base.items.delete();
     window_control_delete(this);
@@ -3177,8 +3175,8 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
     let dealer = base.dealer();
     let mut show_tabs = true;
     let mut commodity_tab = true;
-    let mut origin = Vector::new(0.0, 0.0, 0.0);
-    let mut tab_origin = Vector::new(0.0, 0.0, 0.0);
+    let mut origin = Vec3::new(0.0, 0.0, 0.0);
+    let mut tab_origin = Vec3::new(0.0, 0.0, 0.0);
     let mut standalone = false;
     let mut price_offset = 0.025;
     if let Some(dealer) = &dealer {
@@ -3189,7 +3187,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         base.base.size.set(WindowSize::new_x_y_z(0.66, 0.397, 0.0));
         base.base
             .mouse_area_offset
-            .set(Vector::new(0.64, -0.398, 0.0));
+            .set(Vec3::new(0.64, -0.398, 0.0));
         if dealer.mode.get() == DealerKind::Commodities {
             show_tabs = false;
             commodity_tab = false;
@@ -3209,9 +3207,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.401, 0.237, 0.0),
+                offset: Vec3::new(0.401, 0.237, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -3220,8 +3218,8 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             UserCommand::None,
         ));
         size_to_model(this);
-        origin = Vector::new(-0.43, 0.258, 0.0);
-        tab_origin = Vector::new(-0.43, 0.244, 0.0);
+        origin = Vec3::new(-0.43, 0.258, 0.0);
+        tab_origin = Vec3::new(-0.43, 0.244, 0.0);
         standalone = true;
     }
     if Player::ship_archetype() == ArchetypeId::none() && dealer.is_none() {
@@ -3233,7 +3231,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some("PlayerTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.42, 0.261, 0.0),
+                position: Vec3::new(-0.42, 0.261, 0.0),
                 hardpoint: None,
                 width: 0.839,
                 height: 0.03,
@@ -3248,7 +3246,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some("PlayerTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: origin + Vector::new(0.219, -0.039, 0.0),
+                position: origin + Vec3::new(0.219, -0.039, 0.0),
                 hardpoint: None,
                 width: 0.394,
                 height: 0.03,
@@ -3263,7 +3261,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         Some("PlayerCash"),
         TextSpec {
             font: Some("SubHeader"),
-            position: origin + Vector::new(0.219, -0.072, 0.0),
+            position: origin + Vec3::new(0.219, -0.072, 0.0),
             hardpoint: None,
             width: 0.394,
             height: 0.03,
@@ -3281,8 +3279,8 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some(&name),
             WireButtonSpec {
                 sound: Some("ui_item_select"),
-                position: origin + Vector::new(0.067, row_offset - 0.131, 0.0),
-                size: Vector::new(0.035, 0.0335, 0.0),
+                position: origin + Vec3::new(0.067, row_offset - 0.131, 0.0),
+                size: Vec3::new(0.035, 0.0335, 0.0),
                 white: false,
                 tool_tip: StringId::None,
                 command: UserCommand::None,
@@ -3294,8 +3292,8 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some(&name),
             WireButtonSpec {
                 sound: Some("ui_item_select"),
-                position: origin + Vector::new(0.248, row_offset - 0.131, 0.0),
-                size: Vector::new(0.138, 0.034, 0.0),
+                position: origin + Vec3::new(0.248, row_offset - 0.131, 0.0),
+                size: Vec3::new(0.138, 0.034, 0.0),
                 white: false,
                 tool_tip: StringId::None,
                 command: UserCommand::None,
@@ -3307,9 +3305,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some(&name),
             StaticSpec {
                 model: Some("equipment\\models\\weapons\\li_rad_launcher.cmp"),
-                position: origin + Vector::new(0.067, row_offset - 0.131, 0.0),
+                position: origin + Vec3::new(0.067, row_offset - 0.131, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.036, 0.041, 0.0),
+                size: Vec3::new(0.036, 0.041, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -3324,7 +3322,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some(&name),
             TextSpec {
                 font: Some("ItemName"),
-                position: origin + Vector::new(0.256, row_offset - 0.118, 0.0),
+                position: origin + Vec3::new(0.256, row_offset - 0.118, 0.0),
                 hardpoint: None,
                 width: 0.27,
                 height: 0.04,
@@ -3339,7 +3337,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some(&name),
             TextSpec {
                 font: Some("ItemName"),
-                position: origin + Vector::new(0.171, row_offset - 0.148, 0.0),
+                position: origin + Vec3::new(0.171, row_offset - 0.148, 0.0),
                 hardpoint: None,
                 width: 0.1,
                 height: 0.04,
@@ -3357,9 +3355,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 toggled_model: Some("Interface\\neuronet\\inventory\\mount.3db"),
                 sound: None,
                 event_name: None,
-                offset: origin + Vector::new(0.047, row_offset - 0.11, 0.001),
+                offset: origin + Vec3::new(0.047, row_offset - 0.11, 0.001),
                 hardpoint: None,
-                size: Vector::new(0.012, 0.012, 0.0),
+                size: Vec3::new(0.012, 0.012, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetInventoryBase::IDS_UNMOUNTED_TIP,
@@ -3371,9 +3369,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some(&name),
             CargoBarSpec {
                 model: "",
-                offset: origin + Vector::new(0.067, row_offset - 0.158, 0.001),
+                offset: origin + Vec3::new(0.067, row_offset - 0.158, 0.001),
                 hardpoint_name: None,
-                mouse_size: Vector::new(0.03, 0.003, 0.0),
+                mouse_size: Vec3::new(0.03, 0.003, 0.0),
                 label_ids: NeuroNetRepair::IDS_HEALTH_TIP,
                 color: InterfaceColors::green(),
             },
@@ -3383,7 +3381,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some(&name),
             TextSpec {
                 font: Some("ItemName"),
-                position: origin + Vector::new(price_offset + 0.293, row_offset - 0.152, 0.0),
+                position: origin + Vec3::new(price_offset + 0.293, row_offset - 0.152, 0.0),
                 hardpoint: None,
                 width: 0.12,
                 height: 0.04,
@@ -3402,9 +3400,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 Some(&name),
                 StaticSpec {
                     model: Some("Interface\\NeuroNet\\Inventory\\INV_green_square.3db"),
-                    position: origin + Vector::new(0.365, row_offset - 0.148, 0.001),
+                    position: origin + Vec3::new(0.365, row_offset - 0.148, 0.001),
                     hardpoint: None,
-                    size: Vector::new(0.012, 0.012, 0.0),
+                    size: Vec3::new(0.012, 0.012, 0.0),
                     z_enable: false,
                     z_clear: false,
                     no_mesh_render: false,
@@ -3420,7 +3418,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some(&name),
             TextSpec {
                 font: Some("ItemName"),
-                position: origin + Vector::new(0.183, row_offset - 0.131, 0.0),
+                position: origin + Vec3::new(0.183, row_offset - 0.131, 0.0),
                 hardpoint: None,
                 width: 0.17,
                 height: 0.04,
@@ -3437,13 +3435,13 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some("InfoCard_Info"),
             0.36,
             0.31,
-            Vector::new(0.027, 0.151, 0.0),
+            Vec3::new(0.027, 0.151, 0.0),
             true,
         );
     }
     this.create_scroll(
         Some("Inventory_Scroll"),
-        origin + Vector::new(0.3989, -0.099, 0.0),
+        origin + Vec3::new(0.3989, -0.099, 0.0),
         0.019,
         0.335,
         ScrollRange {
@@ -3461,9 +3459,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: tab_origin + Vector::new(0.226, -0.463, 0.0),
+                offset: tab_origin + Vec3::new(0.226, -0.463, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.017, 0.017, 0.0),
+                size: Vec3::new(0.017, 0.017, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetInventoryBase::IDS_WEAPONS_TIP,
@@ -3478,9 +3476,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: tab_origin + Vector::new(0.26, -0.463, 0.0),
+                offset: tab_origin + Vec3::new(0.26, -0.463, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.017, 0.017, 0.0),
+                size: Vec3::new(0.017, 0.017, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetInventoryBase::IDS_AMMUNITION_TIP,
@@ -3495,9 +3493,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: tab_origin + Vector::new(0.294, -0.463, 0.0),
+                offset: tab_origin + Vec3::new(0.294, -0.463, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.017, 0.017, 0.0),
+                size: Vec3::new(0.017, 0.017, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetInventoryBase::IDS_EXTERNAL_EQUIPMENT_TIP,
@@ -3512,9 +3510,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: tab_origin + Vector::new(0.33, -0.463, 0.0),
+                offset: tab_origin + Vec3::new(0.33, -0.463, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.017, 0.017, 0.0),
+                size: Vec3::new(0.017, 0.017, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetInventoryBase::IDS_INTERNAL_EQUIPMENT_TIP,
@@ -3531,9 +3529,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: tab_origin + Vector::new(0.364, -0.463, 0.0),
+                offset: tab_origin + Vec3::new(0.364, -0.463, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.017, 0.017, 0.0),
+                size: Vec3::new(0.017, 0.017, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetInventoryBase::IDS_COMMODITIES_TIP,
@@ -3547,8 +3545,8 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some("TradeRouteButton"),
             WireButtonSpec {
                 sound: Some("ui_item_select"),
-                position: origin + Vector::new(0.641, -0.455, 0.0),
-                size: Vector::new(0.146, 0.026, 0.0),
+                position: origin + Vec3::new(0.641, -0.455, 0.0),
+                size: Vec3::new(0.146, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetInventoryBase::IDS_TRADE_ROUTES_TIP,
                 command: UserCommand::None,
@@ -3559,7 +3557,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some("TradeRouteText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: origin + Vector::new(0.54, -0.433, 0.0),
+                position: origin + Vec3::new(0.54, -0.433, 0.0),
                 hardpoint: None,
                 width: 0.201,
                 height: 0.06,
@@ -3571,14 +3569,14 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         ));
     }
     if Player::ship_archetype() != ArchetypeId::none() {
-        let bar_position = tab_origin + Vector::new(0.0984, -0.453, 0.0);
+        let bar_position = tab_origin + Vec3::new(0.0984, -0.453, 0.0);
         let full_cargo_bar = this.create_static(
             Some("Full_Cargobar"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\Inventory\\cargofull.3db"),
                 position: bar_position,
                 hardpoint: None,
-                size: Vector::new(0.06, 0.014, 0.0),
+                size: Vec3::new(0.06, 0.014, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -3599,7 +3597,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 model: Some("Interface\\NeuroNet\\Inventory\\cargoempty.3db"),
                 position: bar_position,
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -3617,7 +3615,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 model: Some("Interface\\NeuroNet\\Inventory\\cargoselected.3db"),
                 position: bar_position,
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -3633,7 +3631,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             Some("CargoLabel"),
             TextSpec {
                 font: Some("Normal"),
-                position: tab_origin + Vector::new(0.166, -0.489, 0.0),
+                position: tab_origin + Vec3::new(0.166, -0.489, 0.0),
                 hardpoint: None,
                 width: 0.26,
                 height: 0.06,
@@ -3647,10 +3645,10 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
     this.create_ship_view(
         Some("ShipView_Control"),
         ShipViewSpec {
-            rotation_speed: Vector::new(0.0, 0.0, 0.0),
-            offset: origin + Vector::new(0.25, -0.245, 0.0),
-            ypr: Vector::new(0.0, 0.0, 0.0),
-            view_size: Vector::new(0.13, -0.147, 0.0),
+            rotation_speed: Vec3::new(0.0, 0.0, 0.0),
+            offset: origin + Vec3::new(0.25, -0.245, 0.0),
+            ypr: Vec3::new(0.0, 0.0, 0.0),
+            view_size: Vec3::new(0.13, -0.147, 0.0),
             hardpoint: None,
             rectangle_color: InterfaceColors::light_blue_alpha(),
             wire_color: Rgba::new_u8_u8_u8_u8(0xFF, 0xFF, 0xFF, 0xFF),
@@ -3663,7 +3661,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                 Some("Infocard_Title"),
                 TextSpec {
                     font: Some("SubHeader"),
-                    position: Vector::new(0.027, 0.202, 0.0),
+                    position: Vec3::new(0.027, 0.202, 0.0),
                     hardpoint: None,
                     width: 0.364,
                     height: 0.016,
@@ -3684,9 +3682,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
                     toggled_model: None,
                     sound: Some("ui_open_infocard"),
                     event_name: None,
-                    offset: Vector::new(0.478, -0.424, 0.388),
+                    offset: Vec3::new(0.478, -0.424, 0.388),
                     hardpoint: None,
-                    size: Vector::new(0.012, 0.012, 0.0),
+                    size: Vec3::new(0.012, 0.012, 0.0),
                     no_mesh_render: false,
                     no_color_change: false,
                     tool_tip: NeuroNetInventoryBase::IDS_SHIP_INFOCARD_TIP,
@@ -3706,9 +3704,9 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             toggled_model: None,
             sound: Some("ui_item_select"),
             event_name: None,
-            offset: origin + Vector::new(0.42, -0.076, 0.0),
+            offset: origin + Vec3::new(0.42, -0.076, 0.0),
             hardpoint: None,
-            size: Vector::new(0.014, 0.014, 0.0),
+            size: Vec3::new(0.014, 0.014, 0.0),
             no_mesh_render: false,
             no_color_change: false,
             tool_tip: NeuroNetInventoryBase::IDS_JETTISON_TIP,
@@ -3721,7 +3719,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         Some("Inv_Jettison_Title"),
         TextSpec {
             font: Some("SubHeader"),
-            position: origin + Vector::new(0.62, -0.121, 0.0),
+            position: origin + Vec3::new(0.62, -0.121, 0.0),
             hardpoint: None,
             width: 0.26,
             height: 0.016,
@@ -3733,7 +3731,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
     ));
     let slider = this.create_scroll(
         Some("JettisonQuantitySlider"),
-        origin + Vector::new(0.494, -0.182, 0.0),
+        origin + Vec3::new(0.494, -0.182, 0.0),
         0.253,
         0.019,
         ScrollRange {
@@ -3750,7 +3748,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         Some("JettisonQuantityText"),
         TextSpec {
             font: Some("Normal"),
-            position: origin + Vector::new(0.706, -0.258, 0.0),
+            position: origin + Vec3::new(0.706, -0.258, 0.0),
             hardpoint: None,
             width: 0.384,
             height: 0.06,
@@ -3764,7 +3762,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         Some("JettisonQuantityEdit"),
         TextSpec {
             font: Some("Normal"),
-            position: origin + Vector::new(0.864, -0.258, 0.0),
+            position: origin + Vec3::new(0.864, -0.258, 0.0),
             hardpoint: None,
             width: 0.384,
             height: 0.06,
@@ -3780,8 +3778,8 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         Some("JettisonCancelButton"),
         WireButtonSpec {
             sound: Some("ui_item_select"),
-            position: origin + Vector::new(0.621, -0.319, 0.0),
-            size: Vector::new(0.104, 0.026, 0.0),
+            position: origin + Vec3::new(0.621, -0.319, 0.0),
+            size: Vec3::new(0.104, 0.026, 0.0),
             white: false,
             tool_tip: NeuroNetInventoryBase::IDS_CANCEL_JETTISON_TIP,
             command: UserCommand::None,
@@ -3792,7 +3790,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         Some("JettisonCancelText"),
         TextSpec {
             font: Some("ButtonText"),
-            position: origin + Vector::new(0.52, -0.297, 0.0),
+            position: origin + Vec3::new(0.52, -0.297, 0.0),
             hardpoint: None,
             width: 0.201,
             height: 0.06,
@@ -3806,8 +3804,8 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         Some("JettisonAcceptButton"),
         WireButtonSpec {
             sound: Some("ui_item_select"),
-            position: origin + Vector::new(0.621, -0.391, 0.0),
-            size: Vector::new(0.104, 0.026, 0.0),
+            position: origin + Vec3::new(0.621, -0.391, 0.0),
+            size: Vec3::new(0.104, 0.026, 0.0),
             white: false,
             tool_tip: NeuroNetInventoryBase::IDS_ACCEPT_JETTISON_TIP,
             command: UserCommand::None,
@@ -3818,7 +3816,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
         Some("JettisonAcceptText"),
         TextSpec {
             font: Some("ButtonText"),
-            position: origin + Vector::new(0.52, -0.369, 0.0),
+            position: origin + Vec3::new(0.52, -0.369, 0.0),
             hardpoint: None,
             width: 0.201,
             height: 0.06,
@@ -3972,7 +3970,7 @@ pub fn neuro_net_inventory_handle_message<This: NeuroNetInventory + ?Sized>(
     let base = this.neuro_net_inventory_base();
     match message {
         ControlNotification::HandlesToolTip => {
-            let request_tip = |text: &str, id: StringId, position: Vector, offset: WindowSize| {
+            let request_tip = |text: &str, id: StringId, position: Vec3, offset: WindowSize| {
                 let tip = ToolTipInfo::new();
                 tip.text.copy_from_text(Some(text));
                 tip.id.set(id.0 as i32);
@@ -4001,7 +3999,7 @@ pub fn neuro_net_inventory_handle_message<This: NeuroNetInventory + ?Sized>(
                 let position = bar_base
                     .object
                     .instance()
-                    .map_or(Transform::identity(), |instance| instance.transform())
+                    .map_or(Affine3::IDENTITY, |instance| instance.transform())
                     .translation;
                 request_tip(
                     &text,
@@ -4267,10 +4265,7 @@ pub fn neuro_net_inventory_setup<This: NeuroNetInventory + ?Sized>(
     true
 }
 
-pub fn neuro_net_inventory_move_to<This: NeuroNetInventory + ?Sized>(
-    this: &This,
-    position: Vector,
-) {
+pub fn neuro_net_inventory_move_to<This: NeuroNetInventory + ?Sized>(this: &This, position: Vec3) {
     window_control_move_to(this, position);
     if let Some(dealer) = this.neuro_net_inventory_base().dealer() {
         dealer.move_to(position);
@@ -4299,13 +4294,13 @@ impl Window3D for NeuroNetInventoryBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         neuro_net_inventory_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(

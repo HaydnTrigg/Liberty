@@ -2,11 +2,12 @@ use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use crate::collisions::{CompactLedgeTreeNode, CompactTriangle};
-use crate::utility::{FloatPoint, OptWeakLink};
+use crate::utility::OptWeakLink;
+use glam::{Vec3, Vec4};
 
 pub struct CompactLedge {
     this: Weak<CompactLedge>,
-    points: Rc<[FloatPoint]>,
+    points: Rc<[Vec4]>,
     first_point: i32,
     triangles: Vec<Rc<CompactTriangle>>,
     ledge_tree_node: OptWeakLink<CompactLedgeTreeNode>,
@@ -19,18 +20,14 @@ impl CompactLedge {
     pub const BOUNDING_BOX_STEP_SIZE: f32 = 1.0 / 250.0;
     pub const BOUNDING_BOX_DIRECTION_COUNT: i32 = 3;
 
-    pub fn new(
-        triangle_count: i32,
-        points: Rc<[FloatPoint]>,
-        first_point: i32,
-    ) -> Rc<CompactLedge> {
+    pub fn new(triangle_count: i32, points: Rc<[Vec4]>, first_point: i32) -> Rc<CompactLedge> {
         CompactLedge::new_allocated(triangle_count, triangle_count, points, first_point)
     }
 
     pub fn new_allocated(
         triangle_count: i32,
         allocated_triangle_count: i32,
-        points: Rc<[FloatPoint]>,
+        points: Rc<[Vec4]>,
         first_point: i32,
     ) -> Rc<CompactLedge> {
         Rc::new_cyclic(|this: &Weak<CompactLedge>| CompactLedge {
@@ -71,8 +68,12 @@ impl CompactLedge {
         self.ledge_tree_node.require("The ledge is not a hull.")
     }
 
-    pub fn get_point(&self, index: i32) -> FloatPoint {
-        self.points[(self.first_point + index) as usize]
+    pub fn get_point(&self, index: i32) -> Vec3 {
+        self.points[(self.first_point + index) as usize].truncate()
+    }
+
+    pub fn get_point_client_data(&self, index: i32) -> u32 {
+        self.points[(self.first_point + index) as usize].w.to_bits()
     }
 
     pub fn get_triangle(&self, index: i32) -> Rc<CompactTriangle> {

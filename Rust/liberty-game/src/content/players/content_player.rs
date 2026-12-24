@@ -42,7 +42,7 @@ use crate::server::Reputations;
 use crate::server::ShipTypeKills;
 use crate::server::bases::Gameflow;
 use crate::server::players::Player;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
@@ -190,8 +190,8 @@ impl ContentPlayer {
             self.stats.visit_base(base);
         }
     }
-    pub fn get_position(&self) -> Vector {
-        let mut position = Vector::new(0.0, 0.0, 0.0);
+    pub fn get_position(&self) -> Vec3 {
+        let mut position = Vec3::new(0.0, 0.0, 0.0);
         if let Some(ship) = self.get_ship() {
             position = ship.get_position();
         } else {

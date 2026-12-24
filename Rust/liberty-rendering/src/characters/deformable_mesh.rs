@@ -2,10 +2,10 @@ use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::PartName;
 
 use super::{DeformableComponent, DeformablePart, SkeletonInstance};
+use glam::Vec3;
 
 pub type DeformableMeshRef = Rc<dyn DeformableMesh>;
 
@@ -65,7 +65,7 @@ pub trait DeformableMesh {
         false
     }
 
-    fn get_bounding_sphere(&self) -> Option<(f32, Vector)> {
+    fn get_bounding_sphere(&self) -> Option<(f32, Vec3)> {
         None
     }
 

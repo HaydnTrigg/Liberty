@@ -22,8 +22,7 @@ use crate::common::equipment_archetype_as;
 use crate::common::internal_equip_destruct;
 use crate::common::notifications::Notification;
 use crate::common::notifications::TractorRefusedNotification;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_engine::scene::IInstanceHandler;
@@ -34,7 +33,7 @@ use std::rc::Weak;
 pub struct TractorEquip {
     pub this: Weak<Self>,
     pub base: InternalEquipBase,
-    pub source: Transform,
+    pub source: Affine3,
     pub arms: RefCell<Vec<Rc<TractorArm>>>,
 }
 
@@ -48,7 +47,7 @@ impl TractorEquip {
         let owner: Rc<dyn EquippedObject> = ship.clone();
         let equipment: Rc<dyn ArchetypeEquipment> = archetype.clone();
         let base = InternalEquipBase::new(EquipType::Tractor, &owner, id, &equipment, temporary);
-        let mut source = Transform::identity();
+        let mut source = Affine3::IDENTITY;
         let mut hardpoint: Option<Rc<EngineInstance>> = None;
         let mut hardpoint_info = HardpointInfo::default();
         let instance = owner.engine_object_base().instance.borrow().clone();
@@ -64,10 +63,10 @@ impl TractorEquip {
             &mut hardpoint,
             &mut hardpoint_info,
         ) {
-            source.orientation = hardpoint_info.orientation;
+            source.matrix3 = hardpoint_info.orientation;
             source.translation = hardpoint_info.point;
         } else {
-            source = Transform::identity();
+            source = Affine3::IDENTITY;
         }
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -195,9 +194,9 @@ impl TractorEquip {
     pub fn can_see_target(&self, loot: &Rc<Loot>) -> bool {
         let reach = loot.get_position() - self.get_source_position();
         let max_length = self.tractor_archetype().max_length.get();
-        !(max_length != 0.0 && reach.magnitude_squared() > max_length * max_length)
+        !(max_length != 0.0 && reach.length_squared() > max_length * max_length)
     }
-    pub fn get_source_position(&self) -> Vector {
+    pub fn get_source_position(&self) -> Vec3 {
         (self.get_owner().get_transform() * self.source).translation
     }
     pub fn get_range(&self) -> f32 {

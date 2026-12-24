@@ -35,6 +35,7 @@ path = "src/bin/client_c5_check/main.rs"
 required-features = ["testing"]
 
 [dependencies]
+glam.workspace = true
 liberty-game = { path = "../liberty-game" }
 liberty-rendering = { path = "../liberty-rendering" }
 liberty-graphics = { path = "../liberty-graphics" }

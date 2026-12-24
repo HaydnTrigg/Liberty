@@ -1,5 +1,6 @@
 use crate::Random;
 use crate::Setup;
+use glam::{Affine3, Vec3};
 use liberty_client::interface::EventIHandler;
 use liberty_client::interface::HardpointTypes;
 use liberty_client::interface::InterfaceColors;
@@ -13,8 +14,6 @@ use liberty_client::interface::TgaHeader;
 use liberty_client::interface::UserCommand;
 use liberty_client::interface::WindowManager;
 use liberty_client::interface::WindowSize;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusWriter;
@@ -335,8 +334,8 @@ fn tables(out: &mut String) {
             number().abs() * 0.4,
             number().abs() * 0.4,
         );
-        let place = Transform::from_translation(Vector::new(number(), number(), number() - 1.0));
-        let mouse = Vector::new(number(), number(), -1.0);
+        let place = Affine3::from_translation(Vec3::new(number(), number(), number() - 1.0));
+        let mouse = Vec3::new(number(), number(), -1.0);
         let _ = write!(out, "{}", size.hit(place, mouse) as u8);
     }
     out.push('\n');

@@ -1,13 +1,12 @@
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Matrix3;
 use liberty_graphics::TextureTransformFlags;
-use liberty_graphics::numerics::Matrix4x4;
 
 use crate::materials::{
     MaterialBase, MaterialContext, MaterialFields, MaterialReader, MaterialStates, MaterialTexture,
     UVBone, UVBoneContext, load_lighting,
 };
+use glam::{Mat4, Vec4};
 
 pub struct EyeMaterial {
     base: MaterialFields,
@@ -28,14 +27,14 @@ impl EyeMaterial {
         u_offset: &mut f32,
         v_offset: &mut f32,
     ) -> bool {
-        let mut look = bone_context.bone_transform.get().orientation.get_k();
+        let mut look = bone_context.bone_transform.get().matrix3.z_axis;
         if let Some(parent) = bone_context
             .bone_instance
             .borrow()
             .as_ref()
             .and_then(|instance| instance.parent())
         {
-            look = Matrix3::transpose_multiply(parent.transform().orientation, look);
+            look = parent.transform().matrix3.transpose() * look;
         }
         bone.get_uv_offset(look, u_offset, v_offset)
     }
@@ -94,11 +93,12 @@ impl MaterialBase for EyeMaterial {
             pipeline.stage(0).texture_transform_flags = TextureTransformFlags::Count2;
             pipeline.set_texture_transform(
                 0,
-                Matrix4x4 {
-                    m31: u_offset,
-                    m32: v_offset,
-                    ..Matrix4x4::IDENTITY
-                },
+                Mat4::from_cols(
+                    Vec4::X,
+                    Vec4::Y,
+                    Vec4::new(u_offset, v_offset, 1.0, 0.0),
+                    Vec4::W,
+                ),
             );
         }
     }

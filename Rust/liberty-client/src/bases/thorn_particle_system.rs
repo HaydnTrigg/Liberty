@@ -3,9 +3,8 @@ use crate::bases::ThornComponent;
 use crate::bases::ThornComponentBase;
 use crate::bases::ThornScript;
 use crate::common::VisualEffectArchetype;
+use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::CacheString;
 use liberty_game::common::Csys;
@@ -86,16 +85,16 @@ impl ThornComponent for ThornParticleSystem {
 }
 
 impl ThornControl for ThornParticleSystem {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.frame.position.set(position);
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.frame.orientation.set(orientation);
     }
-    fn get_position(&self, _position: Vector) -> Vector {
+    fn get_position(&self, _position: Vec3) -> Vec3 {
         self.frame.position.get()
     }
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
         self.frame.orientation.get()
     }
     fn start_particle_system(&self) -> bool {

@@ -17,7 +17,6 @@ mod sound_source_state;
 mod source_pcm;
 mod stream_status;
 mod streamer;
-mod vector3;
 mod voice;
 
 pub(crate) mod decoding;
@@ -48,5 +47,4 @@ pub use sound_source_state::*;
 pub use source_pcm::*;
 pub use stream_status::*;
 pub use streamer::*;
-pub use vector3::*;
 pub(crate) use voice::*;

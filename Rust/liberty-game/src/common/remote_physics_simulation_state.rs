@@ -1,7 +1,6 @@
 use crate::common::DeadReckonedVector;
 use crate::common::IRemotePhysicsSimulation;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,11 +11,11 @@ pub struct RemotePhysicsSimulationState {
     pub position: RefCell<Rc<DeadReckonedVector>>,
     pub orientation_x: RefCell<Rc<DeadReckonedVector>>,
     pub orientation_y: RefCell<Rc<DeadReckonedVector>>,
-    pub predicted_velocity: Cell<Vector>,
-    pub blend_start_velocity: Cell<Vector>,
-    pub blend_end_velocity: Cell<Vector>,
-    pub predicted_orientation: Cell<Quaternion>,
-    pub predicted_position: Cell<Vector>,
+    pub predicted_velocity: Cell<Vec3>,
+    pub blend_start_velocity: Cell<Vec3>,
+    pub blend_end_velocity: Cell<Vec3>,
+    pub predicted_orientation: Cell<Quat>,
+    pub predicted_position: Cell<Vec3>,
     pub sample_count: Cell<u32>,
     pub simulation_time: Cell<f64>,
     pub converge_time: Cell<f64>,
@@ -33,11 +32,11 @@ impl RemotePhysicsSimulationState {
             position: RefCell::new(DeadReckonedVector::new()),
             orientation_x: RefCell::new(DeadReckonedVector::new()),
             orientation_y: RefCell::new(DeadReckonedVector::new()),
-            predicted_velocity: Cell::new(Vector::default()),
-            blend_start_velocity: Cell::new(Vector::default()),
-            blend_end_velocity: Cell::new(Vector::default()),
-            predicted_orientation: Cell::new(Quaternion::default()),
-            predicted_position: Cell::new(Vector::default()),
+            predicted_velocity: Cell::new(Vec3::default()),
+            blend_start_velocity: Cell::new(Vec3::default()),
+            blend_end_velocity: Cell::new(Vec3::default()),
+            predicted_orientation: Cell::new(Quat::default()),
+            predicted_position: Cell::new(Vec3::default()),
             sample_count: Cell::new(0),
             simulation_time: Cell::new(0.0),
             converge_time: Cell::new(0.0),

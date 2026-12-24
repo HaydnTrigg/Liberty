@@ -1,9 +1,8 @@
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
-use liberty_graphics::numerics::Matrix4x4;
-
 use crate::materials::{MaterialAnimation, MaterialAnimationData, MaterialAnimationKey};
+use glam::Mat4;
 
 pub struct MaterialAnimationInstance {
     library: Weak<MaterialAnimation>,
@@ -41,8 +40,8 @@ impl MaterialAnimationInstance {
         }
     }
 
-    pub fn try_get_transform(&self, transform: &mut Matrix4x4) -> bool {
-        *transform = Matrix4x4::IDENTITY;
+    pub fn try_get_transform(&self, transform: &mut Mat4) -> bool {
+        *transform = Mat4::IDENTITY;
         if self.animation.deltas.is_empty() {
             return false;
         }
@@ -54,10 +53,10 @@ impl MaterialAnimationInstance {
         };
         let delta = self.animation.deltas[frame as usize];
         let time = self.time.get();
-        transform.m11 = delta.u_scale * time + key.u_scale + 1.0;
-        transform.m22 = delta.v_scale * time + key.v_scale + 1.0;
-        transform.m31 = delta.u_offset * time + key.u_offset;
-        transform.m32 = delta.v_offset * time + key.v_offset;
+        transform.x_axis.x = delta.u_scale * time + key.u_scale + 1.0;
+        transform.y_axis.y = delta.v_scale * time + key.v_scale + 1.0;
+        transform.z_axis.x = delta.u_offset * time + key.u_offset;
+        transform.z_axis.y = delta.v_offset * time + key.v_offset;
         true
     }
 

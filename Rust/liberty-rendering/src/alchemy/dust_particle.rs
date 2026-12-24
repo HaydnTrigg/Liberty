@@ -1,12 +1,11 @@
 use std::cell::RefCell;
 
-use liberty_engine::mathematics::Vector;
-
 use super::{AlchemyRenderer, FxParticleKind, FxPool};
+use glam::Vec3;
 
 #[derive(Default)]
 pub(crate) struct DustParticle {
-    pub view_position: Vector,
+    pub view_position: Vec3,
 }
 
 impl FxParticleKind for DustParticle {

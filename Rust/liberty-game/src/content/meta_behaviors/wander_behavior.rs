@@ -19,7 +19,7 @@ use crate::content::meta_behaviors::RouteBehaviorBase;
 use crate::content::space::SpawnPlaces;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::Zones;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -72,7 +72,7 @@ impl WanderBehavior {
     pub fn duplicate(&self) -> Rc<WanderBehavior> {
         WanderBehavior::new(&self.rc())
     }
-    pub fn set_wander_goto(position: Vector, range: f32) -> Rc<dyn NpcGotoDirective> {
+    pub fn set_wander_goto(position: Vec3, range: f32) -> Rc<dyn NpcGotoDirective> {
         let goto_directive = NpcDirectiveBase::create_with_priority_npc_directive_type_npc_goto_directive_directive_priority(NpcDirectiveType::GotoPosition, ShipAiDirectivePriority::MayFight);
         goto_directive.set_target_vector_f32_f32_object_id_bool_bool(
             position,
@@ -106,7 +106,7 @@ impl MetaBehavior for WanderBehavior {
     }
     fn apply(&self) {
         let position = self.required_owner().get_position();
-        let mut nearest = Vector::default();
+        let mut nearest = Vec3::default();
 
         if SpawnPlaces::find_near_object(
             self.required_owner().required_system().get_id(),
@@ -115,14 +115,14 @@ impl MetaBehavior for WanderBehavior {
             &mut nearest,
         ) {
             let mut away = position - nearest;
-            away.normalize();
+            away = away.normalize();
             away *= 200.0;
 
             self.set_directive(Self::set_wander_goto(position + away, 100.0));
         } else {
             let mut center = position;
             center.y = self.height;
-            let mut points = [Vector::default(); 16];
+            let mut points = [Vec3::default(); 16];
             SpawnPlaces::get_wander_points(
                 center,
                 self.radius.get(),
@@ -182,8 +182,8 @@ impl MetaBehavior for WanderBehavior {
                         let zone_center = Zones::get_position(zone[0]);
                         let mut delta = zone_center - position;
 
-                        let target = if delta.magnitude_squared() > 1000000.0 {
-                            delta.normalize();
+                        let target = if delta.length_squared() > 1000000.0 {
+                            delta = delta.normalize();
                             delta *= 1000.0;
                             position + delta
                         } else {
@@ -214,7 +214,7 @@ impl MetaBehavior for WanderBehavior {
     fn get_destination(
         &self,
         kind: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         radius: &mut f32,
     ) -> bool {

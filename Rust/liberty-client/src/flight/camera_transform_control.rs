@@ -1,5 +1,4 @@
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_thorn::ThornControl;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -8,8 +7,8 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct CameraTransformControl {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
 }
 
 impl CameraTransformControl {
@@ -28,16 +27,16 @@ impl CameraTransformControl {
 }
 
 impl ThornControl for CameraTransformControl {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.position.set(position);
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.orientation.set(orientation);
     }
-    fn get_position(&self, _position: Vector) -> Vector {
+    fn get_position(&self, _position: Vec3) -> Vec3 {
         self.position.get()
     }
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
         self.orientation.get()
     }
 }

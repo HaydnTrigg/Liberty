@@ -8,9 +8,7 @@ use crate::common::PhysicsSystem;
 use crate::common::PhysicsSystemCreateParameters;
 use crate::common::SystemId;
 use crate::common::UpdateLevel;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -56,7 +54,7 @@ impl DynamicAsteroid {
         parameters.unmovable.set(false);
         parameters.mass.set(1.0);
         parameters.linear_damping.set(0.00001);
-        parameters.angular_damping.set(Vector::default());
+        parameters.angular_damping.set(Vec3::default());
         parameters.system.set(system);
         PhysicsSystem::make_physical(self.rc(), &parameters);
     }
@@ -104,22 +102,22 @@ impl IInstanceHandler for DynamicAsteroid {
     fn destroy_instance(&self) {
         crate::common::game_object_destroy_instance(self)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         crate::common::engine_object_set_position(self, position)
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         crate::common::engine_object_get_position(self)
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         crate::common::engine_object_set_orientation(self, orientation)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         crate::common::engine_object_get_orientation(self)
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         crate::common::engine_object_set_transform(self, transform)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         crate::common::engine_object_get_transform(self)
     }
     fn joint_changed(&self) -> bool {

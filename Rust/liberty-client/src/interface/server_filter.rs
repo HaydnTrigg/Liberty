@@ -38,8 +38,7 @@ use crate::interface::WindowEventType;
 use crate::interface::WindowKey;
 use crate::interface::WindowManager;
 use crate::interface::WireButtonSpec;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::Numbers;
 use liberty_game::common::JustifyNode;
 use liberty_game::common::RdlEntry;
@@ -386,9 +385,9 @@ impl ServerFilterFilterItem {
                 toggled_model: Some("Interface\\NeuroNet\\Inventory\\repairblackbox.3db"),
                 sound: Some("ui_shipview_select"),
                 event_name: None,
-                offset: Vector::new(description.check_x, description.y, description.z),
+                offset: Vec3::new(description.check_x, description.y, description.z),
                 hardpoint: None,
-                size: Vector::new(0.012, 0.012, 0.0),
+                size: Vec3::new(0.012, 0.012, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: description.tool_tip,
@@ -415,7 +414,7 @@ impl ServerFilterFilterItem {
         }
         let offset = parent.window_control_base().offset.get();
         label.set_position(
-            Vector::new(
+            Vec3::new(
                 description.label_x,
                 ServerFilter::ROW_HEIGHT * 0.5 + description.y,
                 description.z,
@@ -448,7 +447,7 @@ impl ServerFilterFilterItem {
             *self.edit_box.borrow_mut() = Some(edit_box.clone());
             let offset = parent.window_control_base().offset.get();
             edit_box.set_position(
-                Vector::new(
+                Vec3::new(
                     description.edit_box_x,
                     ServerFilter::ROW_HEIGHT * 0.5 + description.y,
                     description.z,
@@ -565,13 +564,13 @@ impl Window3D for ServerFilterServerFilterDialog {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -592,9 +591,9 @@ impl Window3D for ServerFilterServerFilterDialog {
             Some("Filter_BG"),
             StaticSpec {
                 model: Some("Interface\\intro\\objects\\MULTI_attentionreq'd.cmp"),
-                position: offset + Vector::new(0.0, 0.0, 0.01),
+                position: offset + Vec3::new(0.0, 0.0, 0.01),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -618,7 +617,7 @@ impl Window3D for ServerFilterServerFilterDialog {
         );
         *self.title.borrow_mut() = Some(title.clone());
         let offset = self.window_control_base().offset.get();
-        title.set_position(Vector::new(ServerFilter::TITLE_X, ServerFilter::TITLE_Y, 0.0) + offset);
+        title.set_position(Vec3::new(ServerFilter::TITLE_X, ServerFilter::TITLE_Y, 0.0) + offset);
         title.set_size(ServerFilter::TITLE_WIDTH, ServerFilter::TITLE_HEIGHT);
         {
             let text: Rc<dyn RenderDisplayList> = RenderDisplayListBase::new_rc();
@@ -636,9 +635,9 @@ impl Window3D for ServerFilterServerFilterDialog {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.225, 0.175, -1.0),
+                offset: Vec3::new(0.225, 0.175, -1.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -651,8 +650,8 @@ impl Window3D for ServerFilterServerFilterDialog {
             Some("FilterOk"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(0.0, -0.17, -1.0),
-                size: Vector::new(0.05, 0.017, 0.0),
+                position: Vec3::new(0.0, -0.17, -1.0),
+                size: Vec3::new(0.05, 0.017, 0.0),
                 white: false,
                 tool_tip: ServerFilter::IDS_ACCEPT,
                 command: UserCommand::None,

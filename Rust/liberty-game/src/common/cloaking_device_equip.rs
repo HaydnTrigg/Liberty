@@ -12,8 +12,7 @@ use crate::common::ExternalEquipBase;
 use crate::common::UpdateLevel;
 use crate::common::equip_activate;
 use crate::common::equipment_archetype_as;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -155,11 +154,7 @@ impl Equip for CloakingDeviceEquip {
     fn set_hit_points(&self, hit_points: f32) {
         crate::common::attached_equip_set_hit_points(self, hit_points)
     }
-    fn get_connection_position_orientation(
-        &self,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-    ) {
+    fn get_connection_position_orientation(&self, position: &mut Vec3, orientation: &mut Mat3) {
         crate::common::external_equip_get_connection_position_orientation(
             self,
             position,
@@ -184,10 +179,10 @@ impl ExternalEquip for CloakingDeviceEquip {
     fn disconnect(&self) {
         crate::common::attached_equip_disconnect(self)
     }
-    fn get_velocity(&self, velocity: &mut Vector) -> bool {
+    fn get_velocity(&self, velocity: &mut Vec3) -> bool {
         crate::common::attached_equip_get_velocity(self, velocity)
     }
-    fn get_center_of_mass(&self, center: &mut Vector) -> bool {
+    fn get_center_of_mass(&self, center: &mut Vec3) -> bool {
         crate::common::attached_equip_get_center_of_mass(self, center)
     }
 }

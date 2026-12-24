@@ -2,8 +2,7 @@ use crate::common::EffectArchetype;
 use crate::common::SoundSource;
 use crate::flight::Effect;
 use crate::flight::GameLight;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::SpaceObject;
 use std::cell::RefCell;
@@ -93,7 +92,7 @@ impl EffectInstance {
         }
         let sound = self.sound.borrow().clone();
         if let Some(sound) = sound {
-            sound.attach(None, Transform::identity());
+            sound.attach(None, Affine3::IDENTITY);
             sound.stop();
         }
         let light = self.light.borrow().clone();
@@ -103,7 +102,7 @@ impl EffectInstance {
         }
         self.release();
     }
-    pub fn set_transform(&self, transform: Transform) {
+    pub fn set_transform(&self, transform: Affine3) {
         let effect = self.effect.borrow().clone();
         if let Some(effect) = effect {
             effect.set_transform(transform);
@@ -117,7 +116,7 @@ impl EffectInstance {
             light.place(transform);
         }
     }
-    pub fn set_velocity(&self, velocity: Vector) {
+    pub fn set_velocity(&self, velocity: Vec3) {
         let effect = self.effect.borrow().clone();
         if let Some(effect) = effect {
             effect.set_velocity(velocity);
@@ -135,7 +134,7 @@ impl EffectInstance {
         &self,
         object: Option<&Rc<dyn SpaceObject>>,
         instance: Option<&Rc<EngineInstance>>,
-        transform: Transform,
+        transform: Affine3,
     ) {
         let effect = self.effect.borrow().clone();
         if let Some(effect) = effect {

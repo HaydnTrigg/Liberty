@@ -12,7 +12,7 @@ use crate::server::space::ServerEquippedObject;
 use crate::server::space::ServerLauncher;
 use crate::server::space::ServerLauncherBase;
 use crate::server::space::connect_server_equipment;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -36,7 +36,7 @@ impl ServerMineDropper {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn launch(&self, target: Vector) {
+    pub fn launch(&self, target: Vec3) {
         let dropper = self.dropper_equipment();
         let owner = self.base.base.owner.clone();
 
@@ -81,7 +81,7 @@ impl ServerLauncher for ServerMineDropper {
     fn server_launcher_rc(&self) -> Rc<dyn ServerLauncher> {
         self.rc()
     }
-    fn fire(&self, target: Vector) -> bool {
+    fn fire(&self, target: Vec3) -> bool {
         let equipment = self.base.base.equipment.borrow().clone();
         match equipment {
             Some(equipment) if !equipment.is_destroyed() && !self.base.base.owner.is_dead() => {}
@@ -96,7 +96,7 @@ impl ServerLauncher for ServerMineDropper {
         self.launch(target);
         true
     }
-    fn fire_remote(&self, target: Vector) -> bool {
+    fn fire_remote(&self, target: Vec3) -> bool {
         if !self.can_fire_remote() {
             return false;
         }

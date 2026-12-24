@@ -1,7 +1,7 @@
 use crate::common::BeamHeadTexture;
 use crate::common::BeamTrailTexture;
 use crate::common::BeamType;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CacheString;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -22,12 +22,12 @@ pub struct BeamArchetype {
     pub r#type: Cell<BeamType>,
     pub head_texture: Cell<BeamHeadTexture>,
     pub trail_texture: Cell<BeamTrailTexture>,
-    pub tip_color: Cell<Vector>,
-    pub tail_color: Cell<Vector>,
-    pub core_color: Cell<Vector>,
-    pub secondary_core_color: Cell<Vector>,
-    pub outer_color: Cell<Vector>,
-    pub secondary_outer_color: Cell<Vector>,
+    pub tip_color: Cell<Vec3>,
+    pub tail_color: Cell<Vec3>,
+    pub core_color: Cell<Vec3>,
+    pub secondary_core_color: Cell<Vec3>,
+    pub outer_color: Cell<Vec3>,
+    pub secondary_outer_color: Cell<Vec3>,
     pub head_brightness: Cell<f32>,
     pub trail_brightness: Cell<f32>,
     pub tip_length: Cell<f32>,
@@ -44,7 +44,7 @@ impl BeamArchetype {
         BEAM_ARCHETYPE_BEAMS.with(f)
     }
     pub fn new() -> Rc<Self> {
-        let white = Vector::new(1.0, 1.0, 1.0);
+        let white = Vec3::new(1.0, 1.0, 1.0);
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             nickname: RefCell::new(CacheString::new()),

@@ -1,7 +1,5 @@
 use std::rc::{Rc, Weak};
 
-use liberty_engine::mathematics::Vector;
-
 use liberty_platform::Log;
 
 use crate::collisions::{MinDistance, RealSynapse, SynapsePolygonStatus};
@@ -9,11 +7,12 @@ use crate::simulation::{
     ObjectAttacher, ObjectType, PhantomController, RealObject, RealObjectTemplate, SurfaceManager,
 };
 use crate::surface_managers::PolygonSurfaceManager;
-use crate::utility::{FloatPoint, FloatQuaternion, SerialSetEnumerator, ShortestDistanceUtility};
+use crate::utility::{SerialSetEnumerator, ShortestDistanceUtility};
 use crate::world::{
     CollisionGroup, IPhysicsPhantomUser, PhysicsBody, PhysicsIntruder, PhysicsPhantomParameters,
     PhysicsSurface, PhysicsWorld,
 };
+use glam::{Quat, Vec3};
 
 pub struct PhysicsPhantom {
     this: Weak<PhysicsPhantom>,
@@ -88,22 +87,21 @@ impl PhysicsPhantom {
         );
     }
 
-    pub fn position(&self) -> Vector {
-        let mut orientation = FloatQuaternion::default();
-        let mut point = FloatPoint::default();
+    pub fn position(&self) -> Vec3 {
+        let mut orientation = Quat::default();
+        let mut point = Vec3::default();
         self.real_object
             .get_world_from_object_rotation_at(&mut orientation, &mut point);
-        point.into()
+        point
     }
 
-    pub fn set_position(&self, value: Vector) {
-        let point = FloatPoint::from(value);
-        let mut orientation = FloatQuaternion::default();
-        let mut old_position = FloatPoint::default();
+    pub fn set_position(&self, value: Vec3) {
+        let mut orientation = Quat::default();
+        let mut old_position = Vec3::default();
         self.real_object
             .get_world_from_object_rotation_at(&mut orientation, &mut old_position);
         self.real_object
-            .beam_object_to_new_position(&orientation, &point, false);
+            .beam_object_to_new_position(&orientation, &value, false);
     }
 
     pub fn collision_enabled(&self) -> bool {
@@ -120,7 +118,7 @@ impl PhysicsPhantom {
             return 0;
         }
 
-        let mut center = FloatPoint::default();
+        let mut center = Vec3::default();
         phantom_object.get_geometric_center_world_space(&mut center);
         let intruding_min_distances = &self.controller.intruding_min_distances;
         let mut count = 0;
@@ -145,15 +143,15 @@ impl PhysicsPhantom {
             }
 
             if count < intruders.len() {
-                let mut point = FloatPoint::default();
+                let mut point = Vec3::default();
                 PhysicsPhantom::calculate_closest_point_on_synapse(&center, &synapse, &mut point);
                 let center_to_point = point - center;
 
                 let intruder = &mut intruders[count];
                 *intruder = PhysicsIntruder::default();
                 intruder.user = other_object.client_data.get();
-                intruder.closest_point = point.into();
-                intruder.squared_distance = center_to_point.squared_length();
+                intruder.closest_point = point;
+                intruder.squared_distance = center_to_point.length_squared();
             }
             count += 1;
         }
@@ -165,9 +163,9 @@ impl PhysicsPhantom {
     }
 
     fn calculate_closest_point_on_synapse(
-        point: &FloatPoint,
+        point: &Vec3,
         synapse: &Rc<RealSynapse>,
-        closest: &mut FloatPoint,
+        closest: &mut Vec3,
     ) {
         let cache = synapse.linked_object().get_cache_object();
 
@@ -180,8 +178,8 @@ impl PhysicsPhantom {
             }
             SynapsePolygonStatus::Edge => {
                 let edge = synapse.edge();
-                let mut edge_start = FloatPoint::default();
-                let mut edge_end = FloatPoint::default();
+                let mut edge_start = Vec3::default();
+                let mut edge_end = Vec3::default();
                 cache.transform_position_to_world_coords(
                     &edge.get_start_point(&synapse.ledge()),
                     &mut edge_start,
@@ -200,9 +198,9 @@ impl PhysicsPhantom {
             SynapsePolygonStatus::Triangle => {
                 let ledge = synapse.ledge();
                 let triangle = synapse.edge().triangle();
-                let mut first_corner = FloatPoint::default();
-                let mut second_corner = FloatPoint::default();
-                let mut third_corner = FloatPoint::default();
+                let mut first_corner = Vec3::default();
+                let mut second_corner = Vec3::default();
+                let mut third_corner = Vec3::default();
                 cache.transform_position_to_world_coords(
                     &triangle.get_edge(0).get_start_point(&ledge),
                     &mut first_corner,
@@ -225,25 +223,21 @@ impl PhysicsPhantom {
             }
             SynapsePolygonStatus::Ball => {
                 let ball = synapse.linked_object();
-                closest.set(
-                    &ball
-                        .physical_core
-                        .get()
-                        .world_from_core_last_psi
-                        .get()
-                        .translation,
-                );
-                let mut direction = *closest - *point;
-                direction.normalize();
-                let current = *closest;
-                closest.add_multiple(&current, &direction, -ball.get_geometric_radius());
+                *closest = ball
+                    .physical_core
+                    .get()
+                    .world_from_core_last_psi
+                    .get()
+                    .translation;
+                let direction = (*closest - *point).normalize_or_zero();
+                *closest += direction * -ball.get_geometric_radius();
             }
             status => {
                 Log::error(&format!(
                     "CalculateClosestPointOnSynapse: unknown synapse status ({}).",
                     status as i32
                 ));
-                closest.set_to_zero();
+                *closest = Vec3::ZERO;
             }
         }
         cache.remove_reference();

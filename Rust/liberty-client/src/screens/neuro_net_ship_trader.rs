@@ -47,8 +47,7 @@ use crate::screens::same_object;
 use crate::screens::share_button_sides;
 use crate::screens::styled_list;
 use crate::screens::to_upper_invariant;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::ResourceFormat;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
@@ -99,7 +98,7 @@ impl NeuroNetShipTrader {
     pub const IDS_NOT_ENOUGH_MONEY: StringId = StringId(1178);
     pub const IDS_LEVEL_NEEDED: StringId = StringId(1563);
     pub const IDS_RANK_TOO_LOW: StringId = StringId(1564);
-    pub const VIEW_YPR: Vector = Vector::new(162.581, -71.6442, 0.0);
+    pub const VIEW_YPR: Vec3 = Vec3::new(162.581, -71.6442, 0.0);
     pub const CHOSEN_OWN_SHIP: i32 = -2;
     pub const SHIP_CLASS_COUNT: i32 = 4;
     pub fn new() -> Rc<Self> {
@@ -368,13 +367,13 @@ impl Window3D for NeuroNetShipTrader {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -398,9 +397,7 @@ impl Window3D for NeuroNetShipTrader {
             None,
         );
         self.base.size.set(WindowSize::new_x_y_z(0.66, 0.64, 0.0));
-        self.base
-            .mouse_area_offset
-            .set(Vector::new(0.64, -0.27, 0.0));
+        self.base.mouse_area_offset.set(Vec3::new(0.64, -0.27, 0.0));
         self.set_controls(NeuroNetShipTraderControlSet::new(
             &self.rc(),
             &market,
@@ -416,7 +413,7 @@ impl Window3D for NeuroNetShipTrader {
             .wrapping_add(InventoryItems::get_ship_value(Player::ship_archetype()));
         self.spendable_money.set(spendable_money);
         self.window3_d_base().z_order.set(100);
-        self.set_offset(Vector::new(-0.64, 0.33, -1.288));
+        self.set_offset(Vec3::new(-0.64, 0.33, -1.288));
         self.move_to(self.window3_d_base().transform.get().translation);
         self.base_feeling
             .set(NeuroNetInventoryBase::get_base_feeling());
@@ -645,7 +642,7 @@ impl NeuroNetShipTraderControlSet {
         let mut price_texts = Vec::new();
         let mut class_texts = Vec::new();
         let mut buffer = String::new();
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
 
         let close_button = window.create_button_control(
             Some("ShipTraderCancelButton"),
@@ -654,9 +651,9 @@ impl NeuroNetShipTraderControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(1.25, -0.04, 0.0),
+                offset: Vec3::new(1.25, -0.04, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CANCEL,
@@ -710,13 +707,9 @@ impl NeuroNetShipTraderControlSet {
                         Some(&name),
                         StaticSpec {
                             model: Some(&item_icon),
-                            position: Vector::new(
-                                0.277,
-                                0.13 - package_index as f32 * 0.068,
-                                -1.288,
-                            ),
+                            position: Vec3::new(0.277, 0.13 - package_index as f32 * 0.068, -1.288),
                             hardpoint: None,
-                            size: Vector::new(0.036, 0.041, 0.0),
+                            size: Vec3::new(0.036, 0.041, 0.0),
                             z_enable: false,
                             z_clear: false,
                             no_mesh_render: false,
@@ -739,8 +732,8 @@ impl NeuroNetShipTraderControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(0.916, -0.2 - row_offset, 0.0),
-                    size: Vector::new(0.035, 0.0335, 0.0),
+                    position: Vec3::new(0.916, -0.2 - row_offset, 0.0),
+                    size: Vec3::new(0.035, 0.0335, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -752,8 +745,8 @@ impl NeuroNetShipTraderControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(1.098, -0.2 - row_offset, 0.0),
-                    size: Vector::new(0.138, 0.034, 0.0),
+                    position: Vec3::new(1.098, -0.2 - row_offset, 0.0),
+                    size: Vec3::new(0.138, 0.034, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -765,7 +758,7 @@ impl NeuroNetShipTraderControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(0.97, -0.167 - row_offset, 0.0),
+                    position: Vec3::new(0.97, -0.167 - row_offset, 0.0),
                     hardpoint: None,
                     width: 0.264,
                     height: 0.03,
@@ -781,7 +774,7 @@ impl NeuroNetShipTraderControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(0.97, -0.195 - row_offset, 0.0),
+                    position: Vec3::new(0.97, -0.195 - row_offset, 0.0),
                     hardpoint: None,
                     width: 0.15,
                     height: 0.03,
@@ -796,7 +789,7 @@ impl NeuroNetShipTraderControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(1.078, -0.195 - row_offset, 0.0),
+                    position: Vec3::new(1.078, -0.195 - row_offset, 0.0),
                     hardpoint: None,
                     width: 0.153,
                     height: 0.03,
@@ -820,9 +813,9 @@ impl NeuroNetShipTraderControlSet {
             Some("ShipTrader3DShip"),
             ShipViewSpec {
                 rotation_speed: zero,
-                offset: Vector::new(0.005, 0.078, -1.288),
+                offset: Vec3::new(0.005, 0.078, -1.288),
                 ypr: zero,
-                view_size: Vector::new(0.18, -0.162, 0.0),
+                view_size: Vec3::new(0.18, -0.162, 0.0),
                 hardpoint: None,
                 rectangle_color: Rgba::new_u8_u8_u8_u8(12, 220, 255, 255),
                 wire_color: Rgba::new_u8_u8_u8_u8(255, 255, 255, 255),
@@ -832,7 +825,7 @@ impl NeuroNetShipTraderControlSet {
             Some("ShipTraderViewName"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(0.647, -0.031, 0.0),
+                position: Vec3::new(0.647, -0.031, 0.0),
                 hardpoint: None,
                 width: 0.367,
                 height: 0.03,
@@ -846,7 +839,7 @@ impl NeuroNetShipTraderControlSet {
             Some("ShipTraderViewClass"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(0.647, -0.07, 0.0),
+                position: Vec3::new(0.647, -0.07, 0.0),
                 hardpoint: None,
                 width: 0.367,
                 height: 0.03,
@@ -860,8 +853,8 @@ impl NeuroNetShipTraderControlSet {
             Some("ShipTraderBuyButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(0.642, -0.472, 0.0),
-                size: Vector::new(0.15, 0.026, 0.0),
+                position: Vec3::new(0.642, -0.472, 0.0),
+                size: Vec3::new(0.15, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetShipTrader::IDS_BUY_TIP,
                 command: UserCommand::None,
@@ -872,7 +865,7 @@ impl NeuroNetShipTraderControlSet {
             Some("ShipTraderBuytext"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(0.64, -0.465, 0.0),
+                position: Vec3::new(0.64, -0.465, 0.0),
                 hardpoint: None,
                 width: 0.198,
                 height: 0.03,
@@ -886,28 +879,28 @@ impl NeuroNetShipTraderControlSet {
             Some("ShipInfoCard_Facts"),
             0.4,
             0.2,
-            Vector::new(-0.42, -0.164, -1.0),
+            Vec3::new(-0.42, -0.164, -1.0),
             true,
         );
         let statistics = window.create_rich_text(
             Some("ShipInfoCard_Stats"),
             0.24,
             0.2,
-            Vector::new(0.01, -0.164, -1.0),
+            Vec3::new(0.01, -0.164, -1.0),
             true,
         );
         let values = window.create_rich_text(
             Some("ShipInfoCard_Values"),
             0.14,
             0.2,
-            Vector::new(0.27, -0.164, -1.0),
+            Vec3::new(0.27, -0.164, -1.0),
             true,
         );
         let cash = window.create_text(
             Some("PlayerCash"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.23, -0.137, 0.0),
+                position: Vec3::new(0.23, -0.137, 0.0),
                 hardpoint: None,
                 width: 0.413,
                 height: 0.03,
@@ -927,7 +920,7 @@ impl NeuroNetShipTraderControlSet {
             Some("ShipTraderTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(1.07, -0.085, 0.0),
+                position: Vec3::new(1.07, -0.085, 0.0),
                 hardpoint: None,
                 width: 0.422,
                 height: 0.03,
@@ -945,7 +938,7 @@ impl NeuroNetShipTraderControlSet {
                 Some("ShipTraderCurrentShipText"),
                 TextSpec {
                     font: Some("PageHeader"),
-                    position: Vector::new(0.235, -0.085, 0.0),
+                    position: Vec3::new(0.235, -0.085, 0.0),
                     hardpoint: None,
                     width: 0.41,
                     height: 0.03,
@@ -962,9 +955,9 @@ impl NeuroNetShipTraderControlSet {
                         Some("ShipTraderCurrentShipMesh"),
                         StaticSpec {
                             model: Some(&item_icon),
-                            position: Vector::new(-0.557, 0.13, -1.288),
+                            position: Vec3::new(-0.557, 0.13, -1.288),
                             hardpoint: None,
-                            size: Vector::new(0.035, 0.041, 0.0),
+                            size: Vec3::new(0.035, 0.041, 0.0),
                             z_enable: false,
                             z_clear: false,
                             no_mesh_render: false,
@@ -981,8 +974,8 @@ impl NeuroNetShipTraderControlSet {
                         Some("ShipTraderCurrentShip"),
                         WireButtonSpec {
                             sound: Some("ui_item_select"),
-                            position: Vector::new(0.082, -0.2, 0.0),
-                            size: Vector::new(0.035, 0.0335, 0.0),
+                            position: Vec3::new(0.082, -0.2, 0.0),
+                            size: Vec3::new(0.035, 0.0335, 0.0),
                             white: false,
                             tool_tip: StringId::None,
                             command: UserCommand::None,
@@ -993,8 +986,8 @@ impl NeuroNetShipTraderControlSet {
                         Some("ShipTraderCurrentShipFrame"),
                         WireButtonSpec {
                             sound: Some("ui_item_select"),
-                            position: Vector::new(0.264, -0.2, 0.0),
-                            size: Vector::new(0.138, 0.034, 0.0),
+                            position: Vec3::new(0.264, -0.2, 0.0),
+                            size: Vec3::new(0.138, 0.034, 0.0),
                             white: false,
                             tool_tip: StringId::None,
                             command: UserCommand::None,
@@ -1006,7 +999,7 @@ impl NeuroNetShipTraderControlSet {
                     Some("ShipTraderCurrentShipName"),
                     TextSpec {
                         font: Some("ItemName"),
-                        position: Vector::new(0.135, -0.167, 0.0),
+                        position: Vec3::new(0.135, -0.167, 0.0),
                         hardpoint: None,
                         width: 0.26,
                         height: 0.03,
@@ -1023,7 +1016,7 @@ impl NeuroNetShipTraderControlSet {
                     Some("ShipTraderCurrentShipClass"),
                     TextSpec {
                         font: Some("ItemName"),
-                        position: Vector::new(0.135, -0.198, 0.0),
+                        position: Vec3::new(0.135, -0.198, 0.0),
                         hardpoint: None,
                         width: 0.146,
                         height: 0.03,
@@ -1039,7 +1032,7 @@ impl NeuroNetShipTraderControlSet {
                     Some("ShipTraderCurrentShipPrice"),
                     TextSpec {
                         font: Some("ItemName"),
-                        position: Vector::new(0.258, -0.198, 0.0),
+                        position: Vec3::new(0.258, -0.198, 0.0),
                         hardpoint: None,
                         width: 0.14,
                         height: 0.03,
@@ -1067,7 +1060,7 @@ impl NeuroNetShipTraderControlSet {
             Some("WelcomeText"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(0.645, -0.061, 0.0),
+                position: Vec3::new(0.645, -0.061, 0.0),
                 hardpoint: None,
                 width: 0.37,
                 height: 0.06,
@@ -1082,7 +1075,7 @@ impl NeuroNetShipTraderControlSet {
             Some("WelcomeLine"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\Inventory\\partitionline.3db"),
-                position: Vector::new(0.0, 0.159, -1.288),
+                position: Vec3::new(0.0, 0.159, -1.288),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -1098,7 +1091,7 @@ impl NeuroNetShipTraderControlSet {
             Some("WelcomeHelp"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.657, -0.217, 0.0),
+                position: Vec3::new(0.657, -0.217, 0.0),
                 hardpoint: None,
                 width: 0.35,
                 height: 0.06,
@@ -1121,7 +1114,7 @@ impl NeuroNetShipTraderControlSet {
             Some("ErrorHelp"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.657, -0.438, 0.0),
+                position: Vec3::new(0.657, -0.438, 0.0),
                 hardpoint: None,
                 width: 0.37,
                 height: 0.06,

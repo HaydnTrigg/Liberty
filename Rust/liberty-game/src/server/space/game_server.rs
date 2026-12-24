@@ -136,8 +136,7 @@ use crate::server::space::ServerShip;
 use crate::server::space::ServerSolar;
 use crate::server::space::ServerSpace;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
@@ -1026,8 +1025,8 @@ impl IServer for GameServer {
         destination.enter(client);
 
         let arrival_object = destination.find_solar(arrival.id);
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         if let Some(arrival_object) = &arrival_object {
             (arrival_object.clone() as Rc<dyn Any>)
                 .downcast::<ServerSolar>()
@@ -1038,8 +1037,8 @@ impl IServer for GameServer {
                 "Couldn't find arrival gate {}.",
                 arrival.get_string()
             ));
-            position = Vector::new(0.0, 0.0, 0.0);
-            orientation = Matrix3::identity();
+            position = Vec3::new(0.0, 0.0, 0.0);
+            orientation = Mat3::IDENTITY;
         }
 
         destination.add_ship(&object, &parameters, position, orientation);
@@ -1098,7 +1097,7 @@ impl IServer for GameServer {
         let archetype = Archetype::require_ship(create.info.base.archetype_id.get());
         archetype.load();
 
-        let mut mount = Vector::new(0.0, 0.0, 0.0);
+        let mut mount = Vec3::new(0.0, 0.0, 0.0);
         Hierarchy::archetype_hardpoint_position(
             archetype.engine_archetype().as_ref(),
             Some("HpMount"),
@@ -1118,7 +1117,7 @@ impl IServer for GameServer {
         );
         create.info.base.position.set(position);
         create.info.base.orientation.set(orientation);
-        mount = Matrix3::from_quaternion(create.info.base.orientation.get()) * mount;
+        mount = Mat3::from_quat(create.info.base.orientation.get()) * mount;
         create
             .info
             .base
@@ -1146,10 +1145,10 @@ impl IServer for GameServer {
                 .send_ship_affiliation(client, ship, affiliation);
         }
 
-        create.info.velocity.set(Vector::new(0.0, 0.0, 0.0));
+        create.info.velocity.set(Vec3::new(0.0, 0.0, 0.0));
         create.info.base.id.set(ship);
         create.info.owner_player.set(client);
-        create.info.angular_velocity.set(Vector::new(0.0, 0.0, 0.0));
+        create.info.angular_velocity.set(Vec3::new(0.0, 0.0, 0.0));
         create.info.base.vibe.set(player.reputation_id.get());
         *create.info.base.costume.borrow_mut() = player.comm_costume.borrow().clone();
         let voice = player.voice.borrow().clone();
@@ -1197,7 +1196,7 @@ impl IServer for GameServer {
             crate::common::GameObject::beam_object(
                 &*new_ship.common_ship(),
                 create.info.base.position.get(),
-                Matrix3::from_quaternion(create.info.base.orientation.get()),
+                Mat3::from_quat(create.info.base.orientation.get()),
                 false,
             );
         }
@@ -1416,7 +1415,7 @@ impl IServer for GameServer {
     fn mine_asteroid(
         &self,
         system_id: SystemId,
-        position: Vector,
+        position: Vec3,
         crate_id: ArchetypeId,
         loot_id: ArchetypeId,
         count: u32,

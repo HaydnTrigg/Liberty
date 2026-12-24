@@ -1,7 +1,6 @@
 use std::rc::Rc;
 
 use liberty_graphics::ScopedState;
-use liberty_graphics::numerics::Vector4;
 use liberty_platform::PrimitiveType;
 
 use crate::materials::freelancer::StandardMaterial;
@@ -9,6 +8,7 @@ use crate::materials::{
     DrawOptions, MaterialBase, MaterialContext, MaterialFields, MaterialReader, MaterialStates,
     MaterialTexture,
 };
+use glam::Vec4;
 
 pub struct ExclusionZoneMaterial {
     parent: StandardMaterial,
@@ -81,7 +81,7 @@ impl MaterialBase for ExclusionZoneMaterial {
         {
             base.with_material(|material| {
                 material.diffuse.w = color.opacity;
-                material.ambient = Vector4::new(
+                material.ambient = Vec4::new(
                     color.color.x,
                     color.color.y,
                     color.color.z,

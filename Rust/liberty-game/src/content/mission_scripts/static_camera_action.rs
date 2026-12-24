@@ -2,9 +2,7 @@ use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
 use crate::server::players::Player;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
+use glam::{Affine3, Mat3, Quat};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -14,7 +12,7 @@ use std::rc::Weak;
 pub struct StaticCameraAction {
     pub this: Weak<Self>,
     pub base: TriggerActionBase,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
 }
 
 impl StaticCameraAction {
@@ -22,7 +20,7 @@ impl StaticCameraAction {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: TriggerActionBase::new(mission.clone()),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -48,9 +46,9 @@ impl TriggerAction for StaticCameraAction {
         let y = ini.get_float(5);
         let x = ini.get_float(4);
         let w = ini.get_float(3);
-        let mut orientation = Quaternion::new(w, x, y, z);
-        orientation.normalize();
-        transform.orientation = Matrix3::from_quaternion(orientation);
+        let mut orientation = Quat::from_xyzw(x, y, z, w);
+        orientation = orientation.normalize();
+        transform.matrix3 = Mat3::from_quat(orientation);
         self.transform.set(transform);
     }
     fn execute(&self) {

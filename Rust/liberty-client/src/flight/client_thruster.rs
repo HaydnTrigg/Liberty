@@ -9,7 +9,7 @@ use crate::flight::connect_client_equipment;
 use crate::flight::notification_as;
 use crate::screens::Messaging;
 use crate::screens::Player;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::common::AttachedEquip;
 use liberty_game::common::Equip;
@@ -64,7 +64,7 @@ impl ClientThruster {
                     client_archetype.particles.get(),
                     Some(&owner.space_object_rc()),
                     index.as_ref(),
-                    Transform::new(placement.orientation, placement.point),
+                    Affine3::from_mat3_translation(placement.orientation, placement.point),
                     Some(&client.flame),
                 );
             } else {

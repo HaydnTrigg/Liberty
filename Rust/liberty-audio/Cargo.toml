@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+glam.workspace = true
 liberty-platform = { path = "../liberty-platform" }
 indexmap.workspace = true
 

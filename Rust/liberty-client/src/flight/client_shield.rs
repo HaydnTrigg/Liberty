@@ -18,7 +18,7 @@ use crate::flight::connect_client_equipment;
 use crate::flight::notification_as;
 use crate::flight::same_client_object;
 use crate::screens::Messaging;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_game::common::ArchetypeMunition;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::AttachedEquip;
@@ -83,14 +83,14 @@ impl ClientShield {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    fn root_transform(&self) -> Transform {
+    fn root_transform(&self) -> Affine3 {
         let shield = self
             .required_equipment()
             .downcast::<ShieldEquip>()
             .expect("Specified cast is not valid.");
         shield
             .get_root_instance()
-            .map_or(Transform::identity(), |instance| instance.transform())
+            .map_or(Affine3::IDENTITY, |instance| instance.transform())
     }
     pub fn client_archetype(&self) -> Option<Rc<ArchetypeClientShieldGenerator>> {
         let equipment = self.base.equipment.borrow().clone()?;
@@ -136,7 +136,7 @@ impl ClientShield {
     pub fn hit(&self, collision: &Rc<CollisionContact>, other: &Rc<dyn ClientGameObject>) {
         if let Some(client_archetype) = self.client_archetype() {
             let owner = &self.base.owner;
-            let speed = (other.get_velocity() - owner.get_velocity()).magnitude();
+            let speed = (other.get_velocity() - owner.get_velocity()).length();
             let damage = other.get_mass() * GameConstants::collision_damage_factor() * speed;
             let effect = client_archetype.get_hit_effect_f32(damage);
 
@@ -204,7 +204,7 @@ impl ClientShield {
     }
     pub fn play_sound_at(
         sound: Option<&Rc<dyn ArchetypeClientSoundArchetype>>,
-        transform: Transform,
+        transform: Affine3,
     ) {
         let parameters = PlayOptions::new();
         parameters.position.set(transform.translation);

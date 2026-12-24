@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -6,7 +6,7 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct SpawnObstacle {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub radius: Cell<f32>,
 }
 
@@ -18,7 +18,7 @@ impl SpawnObstacle {
             radius: Cell::new(Default::default()),
         })
     }
-    pub fn new_position_radius(position: Vector, radius: f32) -> Rc<Self> {
+    pub fn new_position_radius(position: Vec3, radius: f32) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             position: Cell::new(position),

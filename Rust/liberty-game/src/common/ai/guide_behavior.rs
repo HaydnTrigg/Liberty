@@ -21,8 +21,8 @@ use crate::server::ShipAiGotoDirective;
 use crate::server::ShipAiGuideDirective;
 use crate::server::ShipAiIContentCallbackLeadProgressType;
 use crate::server::ShipAiOperation;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -36,7 +36,7 @@ pub struct GuideBehavior {
     pub lead: Cell<bool>,
     pub min_range: Cell<f32>,
     pub follow_range: Cell<f32>,
-    pub goal: Cell<Vector>,
+    pub goal: Cell<Vec3>,
     pub arrive_range: Cell<f32>,
     pub closing_distance: Cell<f32>,
     pub heading_angle: Cell<f32>,
@@ -72,7 +72,7 @@ impl GuideBehavior {
             lead: Cell::new(true),
             min_range: Cell::new(0.0),
             follow_range: Cell::new(0.0),
-            goal: Cell::new(Vector::default()),
+            goal: Cell::new(Vec3::default()),
             arrive_range: Cell::new(0.0),
             closing_distance: Cell::new(0.0),
             heading_angle: Cell::new(0.0),
@@ -178,7 +178,7 @@ impl Behavior for GuideBehavior {
             self.closing_distance
                 .set(self.last_goal_distance.get() - goal_distance);
             self.heading_angle.set(f64::acos(TurnHelper::clamped_dot(
-                -guided.get_orientation().get_k(),
+                -guided.get_orientation().z_axis,
                 TurnHelper::normalized(goal - guided_center),
             ) as f64) as f32);
             self.last_goal_distance.set(goal_distance);
@@ -346,7 +346,7 @@ impl Behavior for GuideBehavior {
             );
             if self.guided_ship.get().is_some() {
                 self.min_range.set(guide.goto.pace_near_distance.get());
-                let offset = guide.follow.offset.get().magnitude();
+                let offset = guide.follow.offset.get().length();
                 self.follow_range.set(if offset > 0.0 {
                     offset + 100.0
                 } else {
@@ -406,7 +406,7 @@ impl Behavior for GuideBehavior {
         self.following_guided_ship.set(self.lead.get());
         self.closing_distance.set(0.0);
         self.heading_angle.set(0.0);
-        self.last_goal_distance.set(target_to_goal.magnitude());
+        self.last_goal_distance.set(target_to_goal.length());
     }
     fn deactivate(&self) {
         let goto = self.base.manager().goto();

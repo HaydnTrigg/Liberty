@@ -17,7 +17,7 @@ use crate::flight::effect::Effect;
 use crate::flight::notification_as;
 use crate::flight::same_client_object;
 use crate::screens::Messaging;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_game::common::Equip;
 use liberty_game::common::GameMode;
 use liberty_game::common::INotify;
@@ -185,7 +185,7 @@ impl INotify for ClientTractor {
                     self.operating_effect.as_ref(),
                     Some(&owner.space_object_rc()),
                     owner.get_instance().as_ref(),
-                    Transform::identity(),
+                    Affine3::IDENTITY,
                     Some(&self.operating),
                 );
             }

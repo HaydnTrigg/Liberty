@@ -3,7 +3,7 @@ use crate::content::NpcShip;
 use crate::content::NpcShipEventKind;
 use crate::server::ShipAiIContentCallbackLeadProgressType;
 use crate::server::ShipAiIContentCallbackTetherStatusType;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -17,7 +17,7 @@ pub struct NpcShipEvent {
     pub lead: Cell<ShipAiIContentCallbackLeadProgressType>,
     pub tether: Cell<ShipAiIContentCallbackTetherStatusType>,
     pub distance: Cell<f32>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub kind: Cell<NpcShipEventKind>,
 }
 

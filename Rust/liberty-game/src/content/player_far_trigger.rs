@@ -11,14 +11,14 @@ use crate::content::StateTriggerBase;
 use crate::content::StateTriggerTriggerState;
 use crate::content::encounters::BattleTrigger;
 use crate::content::players::ContentPlayer;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::rc::Rc;
 use std::rc::Weak;
 
 pub struct PlayerFarTrigger {
     pub this: Weak<Self>,
     pub base: StateTriggerBase,
-    pub position: Vector,
+    pub position: Vec3,
     pub radius_squared: f32,
     pub system: SystemId,
     pub players: Vec<Rc<ContentPlayer>>,
@@ -29,7 +29,7 @@ impl PlayerFarTrigger {
         id: BattleTrigger,
         receiver: u32,
         system: SystemId,
-        position: Vector,
+        position: Vec3,
         radius: f32,
         players: Vec<Rc<ContentPlayer>>,
     ) -> Rc<Self> {

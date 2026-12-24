@@ -7,6 +7,7 @@ use crate::collisions::*;
 use crate::simulation::*;
 use crate::utility::*;
 use crate::world::*;
+use glam::{Affine3, Quat, Vec3};
 
 pub struct PhysicsEnvironment {
     this: Weak<PhysicsEnvironment>,
@@ -24,7 +25,7 @@ pub struct PhysicsEnvironment {
     static_object: Link<RealObject>,
     inverse_delta_psi_time: Cell<f32>,
     delta_psi_time: Cell<f32>,
-    pub gravity: Cell<FloatPoint>,
+    pub gravity: Cell<Vec3>,
     pub gravity_length: Cell<f32>,
     pub current_time: Cell<PhysicsTime>,
     pub time_of_next_psi: Cell<PhysicsTime>,
@@ -61,7 +62,7 @@ impl PhysicsEnvironment {
             static_object: Link::empty(),
             inverse_delta_psi_time: Cell::new(0.0),
             delta_psi_time: Cell::new(0.0),
-            gravity: Cell::new(FloatPoint::default()),
+            gravity: Cell::new(Vec3::ZERO),
             gravity_length: Cell::new(0.0),
             current_time: Cell::new(PhysicsTime::default()),
             time_of_next_psi: Cell::new(PhysicsTime::default()),
@@ -77,7 +78,7 @@ impl PhysicsEnvironment {
             next_movement_check: Cell::new(PhysicsEnvironment::MOVEMENT_CHECK_COUNT as i16),
         });
 
-        let mut default_gravity = FloatPoint::new(0.0, 9.83, 0.0);
+        let mut default_gravity = Vec3::new(0.0, 9.83, 0.0);
         environment.set_gravity(&mut default_gravity);
         environment.set_delta_psi_time(1.0 / 66.0);
         environment.root_cluster.set(Cluster::new(&environment));
@@ -90,18 +91,12 @@ impl PhysicsEnvironment {
 
         let mut real_object_template = RealObjectTemplate::new();
         real_object_template.physically_unmovable = true;
-        let mut mass_center_override = TransformMatrix::default();
-        mass_center_override.set_identity();
-        mass_center_override.translation.set_to_zero();
-        real_object_template.mass_center_override = Some(mass_center_override);
-        let position = FloatPoint::default();
-        let mut rotation = FloatQuaternion::default();
-        rotation.set_identity();
+        real_object_template.mass_center_override = Some(Affine3::IDENTITY);
         environment.static_object.set(environment.create_ball(
             1.0,
             &real_object_template,
-            &rotation,
-            &position,
+            &Quat::IDENTITY,
+            &Vec3::ZERO,
         ));
         environment
     }
@@ -187,10 +182,8 @@ impl PhysicsEnvironment {
         self.cache_object_manager.delete();
     }
 
-    pub fn set_gravity(&self, gravity: &mut FloatPoint) {
-        let mut own_gravity = self.gravity.get();
-        own_gravity.set(gravity);
-        self.gravity.set(own_gravity);
+    pub fn set_gravity(&self, gravity: &mut Vec3) {
+        self.gravity.set(*gravity);
         self.gravity_length.set(gravity.length());
         self.standard_gravity_controller
             .set_standard_gravity(gravity);
@@ -206,8 +199,8 @@ impl PhysicsEnvironment {
         &self,
         surface_manager: Rc<dyn SurfaceManager>,
         real_object_template: &RealObjectTemplate,
-        rotation: &FloatQuaternion,
-        position: &FloatPoint,
+        rotation: &Quat,
+        position: &Vec3,
     ) -> Rc<RealObject> {
         RealObject::new_polygon(
             &self.root_cluster.get(),
@@ -222,8 +215,8 @@ impl PhysicsEnvironment {
         &self,
         radius: f32,
         real_object_template: &RealObjectTemplate,
-        rotation: &FloatQuaternion,
-        position: &FloatPoint,
+        rotation: &Quat,
+        position: &Vec3,
     ) -> Rc<RealObject> {
         RealObject::new_ball(
             &self.root_cluster.get(),

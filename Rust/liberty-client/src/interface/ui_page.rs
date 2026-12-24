@@ -12,9 +12,7 @@ use crate::interface::WindowManager;
 use crate::interface::window3_d_delete;
 use crate::interface::window3_d_on_close;
 use crate::interface::window3_d_setup;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_files::ini::Numbers;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
@@ -180,7 +178,7 @@ impl UIPage {
     }
     pub fn create_page(
         page_description: &Rc<UIPagePageDescription>,
-        page_transform: Transform,
+        page_transform: Affine3,
         parent: Option<&Rc<dyn Window3D>>,
     ) -> Option<Rc<dyn UIPageIUIPage>> {
         let page = UIPagePage::new();
@@ -1125,9 +1123,9 @@ pub fn ui_page_master_window_setup<This: UIPageMasterWindow + ?Sized>(
     };
 
     let camera = WindowManager::get_camera();
-    let mut top_left = Vector::default();
+    let mut top_left = Vec3::default();
     camera.screen_to_point(&mut top_left, 0.0, 0.0);
-    let mut bottom_right = Vector::default();
+    let mut bottom_right = Vec3::default();
     camera.screen_to_point(
         &mut bottom_right,
         DisplayManager::layout_width() as f32,
@@ -1135,11 +1133,15 @@ pub fn ui_page_master_window_setup<This: UIPageMasterWindow + ?Sized>(
     );
 
     let height = top_left.y - bottom_right.y;
-    let mut page_transform = Transform::new(
-        Matrix3::new([height, 0.0, 0.0], [0.0, height, 0.0], [0.0, 0.0, 1.0]),
-        Vector::new(0.0, 0.0, 0.0),
+    let mut page_transform = Affine3::from_mat3_translation(
+        Mat3::from_cols(
+            Vec3::new(height, 0.0, 0.0),
+            Vec3::new(0.0, height, 0.0),
+            Vec3::new(0.0, 0.0, 1.0),
+        ),
+        Vec3::new(0.0, 0.0, 0.0),
     );
-    page_transform.translation = Vector::new(0.0, 0.0, UIPage::PAGE_DEPTH_OFFSET + top_left.z);
+    page_transform.translation = Vec3::new(0.0, 0.0, UIPage::PAGE_DEPTH_OFFSET + top_left.z);
     let page = UIPage::create_page(&description, page_transform, Some(&this.window3_d_rc()));
     let created = page.is_some();
     *this.ui_page_master_window_base().page.borrow_mut() = page;
@@ -1232,7 +1234,7 @@ impl UIPagePage {
     pub fn initialize(
         &self,
         page_description: &Rc<UIPagePageDescription>,
-        page_transform: Transform,
+        page_transform: Affine3,
         parent: Option<&Rc<dyn Window3D>>,
     ) -> bool {
         self.clear();
@@ -1250,7 +1252,7 @@ impl UIPagePage {
         &self,
         descriptions: Option<&[Option<Rc<UIPageControlDescription>>]>,
         parent: Option<&Rc<dyn Window3D>>,
-        page_transform: Transform,
+        page_transform: Affine3,
     ) -> bool {
         let Some(descriptions) = descriptions else {
             return true;
@@ -1271,8 +1273,8 @@ impl UIPagePage {
                 return false;
             };
 
-            let mut place = Transform::identity();
-            place.translation = Vector::new(
+            let mut place = Affine3::IDENTITY;
+            place.translation = Vec3::new(
                 control_description.x.get(),
                 control_description.y.get(),
                 0.0,

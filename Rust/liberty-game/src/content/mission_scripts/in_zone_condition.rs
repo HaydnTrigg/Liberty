@@ -9,8 +9,7 @@ use crate::server::ControllerMessage;
 use crate::server::space::SpaceObjects;
 use crate::server::space::StarSystems;
 use crate::server::space::Zones;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -92,8 +91,8 @@ impl TriggerCondition for InZoneCondition {
         let Some(info) = mission.required_owner_player().get_system() else {
             return false;
         };
-        let mut location = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut location = Vec3::default();
+        let mut orientation = Mat3::default();
         if !SpaceObjects::get_location_orientation(
             self.object_id.get(),
             &mut location,

@@ -1,15 +1,14 @@
+use glam::{Vec3, Vec4};
 use liberty_platform::LightType;
-
-use crate::numerics::{Vector3, Vector4};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Light {
     pub r#type: LightType,
-    pub diffuse: Vector4,
-    pub specular: Vector4,
-    pub ambient: Vector4,
-    pub position: Vector3,
-    pub direction: Vector3,
+    pub diffuse: Vec4,
+    pub specular: Vec4,
+    pub ambient: Vec4,
+    pub position: Vec3,
+    pub direction: Vec3,
     pub range: f32,
     pub falloff: f32,
     pub constant_attenuation: f32,

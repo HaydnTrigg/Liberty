@@ -23,7 +23,7 @@ use crate::server::GameApi;
 use crate::server::ObjectiveKind;
 use crate::server::ObjectiveState;
 use crate::server::players::PlayerMissionObjective;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_files::ini::Numbers;
 use liberty_platform::eq_ignore_case;
@@ -230,7 +230,7 @@ impl MissionObjectiveBase {
         let z = ini.get_number(6) as f32;
         let y = ini.get_number(5) as f32;
         let x = ini.get_number(4) as f32;
-        marker.position.set(Vector::new(x, y, z));
+        marker.position.set(Vec3::new(x, y, z));
     }
     pub fn write_nav_marker(
         file: &mut String,

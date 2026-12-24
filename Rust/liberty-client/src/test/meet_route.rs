@@ -105,7 +105,7 @@ impl MeetRoute {
                 && let Some(ship) = ObjectDatabase::find_by_id(other_ship, ObjectKind::Ship)
             {
                 let start = *other_ship_start.get_or_insert_with(|| ship.get_position());
-                if (ship.get_position() - start).magnitude() > Self::MOVE_DISTANCE {
+                if (ship.get_position() - start).length() > Self::MOVE_DISTANCE {
                     other_moved = true;
                     TestDriver::report("the other's ship moved");
                 }

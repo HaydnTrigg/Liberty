@@ -1,5 +1,5 @@
 use crate::common::OpenGl;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -48,7 +48,7 @@ impl StarLensGlowEntry {
         visibility = visibility.clamp(0.0, 1.0);
         self.visibility.set(visibility);
     }
-    pub fn draw(&self, position: Vector, size: f32, color: Vector, alpha: f32) {
+    pub fn draw(&self, position: Vec3, size: f32, color: Vec3, alpha: f32) {
         OpenGl::color4f(
             color.x,
             color.y,

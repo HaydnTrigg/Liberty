@@ -3,9 +3,9 @@ use crate::common::ObjectHandleBase;
 use crate::common::Rgba;
 use crate::interface::ModelCache;
 use crate::interface::ObjectColor;
+use glam::Affine3;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Transform;
 use liberty_engine::scene::EngineArchetype;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::PartName;
@@ -113,8 +113,8 @@ impl Object3D {
 
         let instance = self.instance();
         if scale != 1.0 {
-            let mut modifier = Transform::identity();
-            modifier.orientation.scale(scale);
+            let mut modifier = Affine3::IDENTITY;
+            modifier.matrix3 *= scale;
             RenderHost::renderer().render_instance(
                 camera.as_ref(),
                 instance.as_ref(),

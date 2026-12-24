@@ -5,7 +5,7 @@ use crate::content::mission_scripts::TriggerActionBase;
 use crate::content::players::PlayerShip;
 use crate::server::SpaceScriptKind;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -18,7 +18,7 @@ pub struct CallThornAction {
     pub base: TriggerActionBase,
     pub object: RefCell<String>,
     pub script: RefCell<String>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub mode: Cell<SpaceScriptKind>,
 }
 
@@ -29,7 +29,7 @@ impl CallThornAction {
             base: TriggerActionBase::new(mission.clone()),
             object: RefCell::new(String::new()),
             script: RefCell::new(String::new()),
-            position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             mode: Cell::new(SpaceScriptKind::None),
         })
     }
@@ -68,7 +68,7 @@ impl TriggerAction for CallThornAction {
             let z = ini.get_int(3) as f32;
             let y = ini.get_int(2) as f32;
             let x = ini.get_int(1) as f32;
-            self.position.set(Vector::new(x, y, z));
+            self.position.set(Vec3::new(x, y, z));
             self.mode.set(SpaceScriptKind::Offset);
         } else {
             if !ini.is_empty(1) {

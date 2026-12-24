@@ -43,8 +43,7 @@ use crate::server::messages::TradelaneEnterMessage;
 use crate::server::messages::TradelaneLeaveMessage;
 use crate::server::space::CommSpeaker;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -55,8 +54,8 @@ use std::rc::Weak;
 pub struct GotoGuideBehaviorBase {
     pub this: Weak<Self>,
     pub base: GuideBehaviorBase,
-    pub offset: Vector,
-    pub destination: Cell<Vector>,
+    pub offset: Vec3,
+    pub destination: Cell<Vec3>,
     pub radius: f32,
     pub target_name: RefCell<String>,
     pub target: Cell<ObjectId>,
@@ -66,7 +65,7 @@ pub struct GotoGuideBehaviorBase {
     pub last_state: Cell<GuideState>,
     pub priority: ShipAiDirectivePriority,
     pub waypoints: RefCell<Vec<Rc<GuideWaypoint>>>,
-    pub join_point: Cell<Vector>,
+    pub join_point: Cell<Vec3>,
     pub time_since_get_going_call: Cell<f32>,
     pub get_going_call_count: Cell<i32>,
     pub attackers: RefCell<Vec<ObjectId>>,
@@ -148,7 +147,7 @@ impl GotoGuideBehaviorBase {
                     .map(|waypoint| GuideWaypoint::duplicate(waypoint))
                     .collect(),
             ),
-            join_point: Cell::new(Vector::default()),
+            join_point: Cell::new(Vec3::default()),
             time_since_get_going_call: Cell::new(0.0),
             get_going_call_count: Cell::new(0),
             attackers: RefCell::new(Vec::new()),
@@ -187,8 +186,8 @@ impl GotoGuideBehaviorBase {
     }
     pub fn plan_guide_waypoints(
         system: &Rc<SystemInfo>,
-        origin: Vector,
-        destination: Vector,
+        origin: Vec3,
+        destination: Vec3,
         waypoints: &mut Vec<Rc<GuideWaypoint>>,
     ) {
         waypoints.clear();
@@ -196,8 +195,8 @@ impl GotoGuideBehaviorBase {
     }
     pub fn plan_guide_waypoints_into(
         system: &Rc<SystemInfo>,
-        origin: Vector,
-        destination: Vector,
+        origin: Vec3,
+        destination: Vec3,
         waypoints: &RefCell<Vec<Rc<GuideWaypoint>>>,
     ) {
         let mut planned = std::mem::take(&mut *waypoints.borrow_mut());
@@ -313,8 +312,8 @@ pub trait GotoGuideBehavior: GuideBehavior {
             return false;
         }
 
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         SpaceObjects::get_location_orientation(base.target.get(), &mut position, &mut orientation);
 
         let Some(system) = self.required_owner().get_system() else {
@@ -327,7 +326,7 @@ pub trait GotoGuideBehavior: GuideBehavior {
         }
 
         let ring = LaneRingFinder::find_nearest_ring(position, &rings, None);
-        if (position - ring.position.get()).magnitude_squared()
+        if (position - ring.position.get()).length_squared()
             < GotoGuideBehaviorBase::LANE_ENTRY_RANGE * GotoGuideBehaviorBase::LANE_ENTRY_RANGE
         {
             base.join_point.set(ring.position.get());
@@ -341,8 +340,8 @@ pub trait GotoGuideBehavior: GuideBehavior {
             return false;
         }
 
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         SpaceObjects::get_location_orientation(base.target.get(), &mut position, &mut orientation);
 
         let range_squared =
@@ -351,16 +350,14 @@ pub trait GotoGuideBehavior: GuideBehavior {
         while index < base.waypoints.borrow().len() {
             let waypoint = base.waypoints.borrow()[index].clone();
             if index != 0
-                && (position - waypoint.start.get()).magnitude_squared() < range_squared
-                && (self.required_owner().get_position() - position).magnitude_squared()
-                    >= 4000000.0
+                && (position - waypoint.start.get()).length_squared() < range_squared
+                && (self.required_owner().get_position() - position).length_squared() >= 4000000.0
             {
                 base.join_point.set(waypoint.start.get());
                 return true;
             }
-            if (position - waypoint.end.get()).magnitude_squared() < range_squared
-                && (self.required_owner().get_position() - position).magnitude_squared()
-                    >= 4000000.0
+            if (position - waypoint.end.get()).length_squared() < range_squared
+                && (self.required_owner().get_position() - position).length_squared() >= 4000000.0
             {
                 base.join_point.set(waypoint.end.get());
                 return true;
@@ -438,7 +435,7 @@ pub fn goto_guide_behavior_eset<This: GotoGuideBehavior + ?Sized>(this: &This) {
 pub fn goto_guide_behavior_get_destination<This: GotoGuideBehavior + ?Sized>(
     this: &This,
     kind: &mut FleeDestinationType,
-    position: &mut Vector,
+    position: &mut Vec3,
     _object_id: &mut ObjectId,
     radius: &mut f32,
 ) -> bool {
@@ -454,7 +451,7 @@ pub fn goto_guide_behavior_get_destination<This: GotoGuideBehavior + ?Sized>(
     while !found && !base.waypoints.borrow().is_empty() {
         match base.last_state.get() {
             GuideState::ToWaypoint => {
-                if (this.required_owner().get_position() - waypoint.start.get()).magnitude()
+                if (this.required_owner().get_position() - waypoint.start.get()).length()
                     < GotoGuideBehaviorBase::GUIDE_RANGE
                 {
                     if base.state.get() == GuideState::ToFreeWaypointEnd {
@@ -475,7 +472,7 @@ pub fn goto_guide_behavior_get_destination<This: GotoGuideBehavior + ?Sized>(
                 found = true;
             }
             GuideState::ToFreeWaypointEnd => {
-                if (this.required_owner().get_position() - waypoint.end.get()).magnitude()
+                if (this.required_owner().get_position() - waypoint.end.get()).length()
                     < GotoGuideBehaviorBase::GUIDE_RANGE
                 {
                     if base.state.get() == GuideState::AtWaypointEnd {
@@ -562,8 +559,7 @@ pub fn goto_guide_behavior_handle_event<This: GotoGuideBehavior + ?Sized>(
         match state {
             GuideState::Start => this.set_state(GuideState::ToWaypoint),
             GuideState::ToWaypoint => {
-                if (owner.get_position() - waypoint.start.get()).magnitude_squared() < range_squared
-                {
+                if (owner.get_position() - waypoint.start.get()).length_squared() < range_squared {
                     if kind == GuideWaypointKind::TradeLane {
                         if let Some(player) = ContentPlayer::find_by_ship(target) {
                             if this
@@ -627,7 +623,7 @@ pub fn goto_guide_behavior_handle_event<This: GotoGuideBehavior + ?Sized>(
                         this.check_target(player.maneuver.get(), player.maneuver_target.get())
                     }) {
                         this.set_state(GuideState::ThroughLane);
-                    } else if (owner.get_position() - waypoint.end.get()).magnitude_squared()
+                    } else if (owner.get_position() - waypoint.end.get()).length_squared()
                         < range_squared
                     {
                         this.set_state(GuideState::AtWaypointEnd);
@@ -637,14 +633,12 @@ pub fn goto_guide_behavior_handle_event<This: GotoGuideBehavior + ?Sized>(
                 }
             }
             GuideState::ToFreeWaypointEnd | GuideState::ThroughLane => {
-                if (owner.get_position() - waypoint.end.get()).magnitude_squared() < range_squared {
+                if (owner.get_position() - waypoint.end.get()).length_squared() < range_squared {
                     this.set_state(GuideState::AtWaypointEnd);
                 }
             }
             GuideState::ToJoinPoint => {
-                if (owner.get_position() - base.join_point.get()).magnitude_squared()
-                    < range_squared
-                {
+                if (owner.get_position() - base.join_point.get()).length_squared() < range_squared {
                     if let Some(system) = owner.get_system() {
                         GotoGuideBehaviorBase::plan_guide_waypoints_into(
                             &system,
@@ -666,7 +660,7 @@ pub fn goto_guide_behavior_handle_event<This: GotoGuideBehavior + ?Sized>(
                     base.node_end_called.set(false);
                     this.set_state(GuideState::ToJoinPoint);
                 } else if ship.is_some_and(|ship| {
-                    (ship.get_position() - owner.get_position()).magnitude_squared() < 4000000.0
+                    (ship.get_position() - owner.get_position()).length_squared() < 4000000.0
                 }) {
                     base.node_end_called.set(false);
                     base.waypoints.borrow_mut().remove(0);
@@ -690,7 +684,7 @@ pub fn goto_guide_behavior_handle_event<This: GotoGuideBehavior + ?Sized>(
         }
         if lane.base.ship.get() == owner.get_id()
             && base.state.get() == GuideState::ThroughLane
-            && (owner.get_position() - waypoint.end.get()).magnitude_squared() > range * range
+            && (owner.get_position() - waypoint.end.get()).length_squared() > range * range
         {
             this.set_state(GuideState::Waiting);
         }
@@ -876,7 +870,7 @@ impl MetaBehavior for GotoGuideBehaviorBase {
     fn get_destination(
         &self,
         kind: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         radius: &mut f32,
     ) -> bool {

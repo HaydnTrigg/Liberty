@@ -1,13 +1,12 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Transform;
-
 use crate::thorn_event::{get_step, interpolate_f32};
 use crate::{
     ThornCompoundEntity, ThornEntity, ThornEntityRef, ThornEntityType, ThornEvent, ThornEventBase,
     ThornEventType, ThornTargetType,
 };
+use glam::Affine3;
 
 pub struct ThornFloorHeightAnimationEvent {
     base: ThornEventBase,
@@ -74,7 +73,7 @@ impl ThornEvent for ThornFloorHeightAnimationEvent {
             if let Some(target) = self.base.target() {
                 self.floor_height.set(target.base().get_position().y);
 
-                let mut part = Transform::identity();
+                let mut part = Affine3::IDENTITY;
                 let target_part = self.target_part.borrow().clone();
                 if self.base.get_part_transform(
                     target,

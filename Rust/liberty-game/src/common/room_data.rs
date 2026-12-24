@@ -23,8 +23,7 @@ use crate::common::SetpointInfo;
 use crate::common::ShipPlacementInfo;
 use crate::common::TextConversions;
 use crate::common::ThornScripts;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
@@ -67,12 +66,12 @@ pub struct RoomData {
     pub ambient_sound: Cell<IdString>,
     pub music_looped: Cell<bool>,
     pub ambient_sound_looped: Cell<bool>,
-    pub ambient_color: Cell<Vector>,
+    pub ambient_color: Cell<Vec3>,
     pub has_shadow_source: Cell<bool>,
     pub has_glare_source: Cell<bool>,
     pub glare_source_directional: Cell<bool>,
-    pub glare_source_position: Cell<Vector>,
-    pub glare_source_direction: Cell<Vector>,
+    pub glare_source_position: Cell<Vec3>,
+    pub glare_source_direction: Cell<Vec3>,
     pub cameras: Rc<OwnerVector<RoomCameraInfo>>,
     pub lights: Rc<OwnerVector<RoomLightInfo>>,
     pub props: Rc<OwnerVector<RoomPropInfo>>,
@@ -293,12 +292,12 @@ impl RoomData {
             ambient_sound: Cell::new(IdString::default()),
             music_looped: Cell::new(false),
             ambient_sound_looped: Cell::new(false),
-            ambient_color: Cell::new(Vector::default()),
+            ambient_color: Cell::new(Vec3::default()),
             has_shadow_source: Cell::new(false),
             has_glare_source: Cell::new(false),
             glare_source_directional: Cell::new(false),
-            glare_source_position: Cell::new(Vector::default()),
-            glare_source_direction: Cell::new(Vector::default()),
+            glare_source_position: Cell::new(Vec3::default()),
+            glare_source_direction: Cell::new(Vec3::default()),
             cameras: OwnerVector::new(),
             lights: OwnerVector::new(),
             props: OwnerVector::new(),
@@ -348,9 +347,9 @@ impl RoomData {
         let mut ambient_sound = self.ambient_sound.get();
         ambient_sound.clear();
         self.ambient_sound.set(ambient_sound);
-        self.ambient_color.set(Vector::new(1.0, 1.0, 1.0));
-        self.glare_source_position.set(Vector::new(0.0, 0.0, 0.0));
-        self.glare_source_direction.set(Vector::new(0.0, 1.0, 0.0));
+        self.ambient_color.set(Vec3::new(1.0, 1.0, 1.0));
+        self.glare_source_position.set(Vec3::new(0.0, 0.0, 0.0));
+        self.glare_source_direction.set(Vec3::new(0.0, 1.0, 0.0));
         self.ambient_sound_looped.set(true);
         self.has_shadow_source.set(false);
         self.has_glare_source.set(false);
@@ -685,13 +684,9 @@ impl RoomData {
             }
         }
     }
-    fn set_debug_camera(&self, position: Vector, i: Vector, j: Vector, k: Vector) {
+    fn set_debug_camera(&self, position: Vec3, i: Vec3, j: Vec3, k: Vec3) {
         self.camera.csys.position.set(position);
-        let mut orientation = Matrix3::default();
-        orientation.set_i(i);
-        orientation.set_j(j);
-        orientation.set_k(k);
-        self.camera.csys.orientation.set(orientation);
+        self.camera.csys.orientation.set(Mat3::from_cols(i, j, k));
     }
     fn setup_camera(&self) {
         self.camera.clear();
@@ -701,24 +696,24 @@ impl RoomData {
 
         if eq_ignore_case(&camera_name, "debug_detailtest") {
             self.set_debug_camera(
-                Vector::new(-1.002, 1.418, 2.807),
-                Vector::new(0.985, -0.0013, -0.1724),
-                Vector::new(-0.0308, 0.9826, -0.1828),
-                Vector::new(0.1696, 0.1853, 0.9679),
+                Vec3::new(-1.002, 1.418, 2.807),
+                Vec3::new(0.985, -0.0013, -0.1724),
+                Vec3::new(-0.0308, 0.9826, -0.1828),
+                Vec3::new(0.1696, 0.1853, 0.9679),
             );
         } else if eq_ignore_case(&camera_name, "debug_straight_up") {
             self.set_debug_camera(
-                Vector::new(0.0, 0.0, 0.0),
-                Vector::new(1.0, 0.0, 0.0),
-                Vector::new(0.0, 0.0, 1.0),
-                Vector::new(0.0, -1.0, 0.0),
+                Vec3::new(0.0, 0.0, 0.0),
+                Vec3::new(1.0, 0.0, 0.0),
+                Vec3::new(0.0, 0.0, 1.0),
+                Vec3::new(0.0, -1.0, 0.0),
             );
         } else if eq_ignore_case(&camera_name, "debug_anim") {
             self.set_debug_camera(
-                Vector::new(-2.816, 1.19, 4.999),
-                Vector::new(0.040315, -0.10296, -0.99387),
-                Vector::new(-0.17504, 0.97857, -0.10848),
-                Vector::new(0.98374, 0.17834, 0.021429),
+                Vec3::new(-2.816, 1.19, 4.999),
+                Vec3::new(0.040315, -0.10296, -0.99387),
+                Vec3::new(-0.17504, 0.97857, -0.10848),
+                Vec3::new(0.98374, 0.17834, 0.021429),
             );
         } else {
             let mut camera_index = 0;

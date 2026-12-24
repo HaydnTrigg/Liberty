@@ -5,7 +5,7 @@ use crate::flight::CreateEffectFactory;
 use crate::flight::JumpEffect;
 use crate::flight::JumpGateEffectDescriptor;
 use crate::flight::JumpGateGlow;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::common::Hierarchy;
 use liberty_game::common::NicknameId;
@@ -117,7 +117,7 @@ impl JumpGateEffect {
                     effect,
                     Some(&object),
                     solar.get_instance().as_ref(),
-                    Transform::from_translation(glow.position.get()),
+                    Affine3::from_translation(glow.position.get()),
                     Some(&glow.effect),
                 ) {
                     Log::warning(&format!(

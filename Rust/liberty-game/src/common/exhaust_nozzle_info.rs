@@ -1,7 +1,5 @@
 use crate::common::SubObjectIds;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -13,8 +11,8 @@ pub struct ExhaustNozzleInfo {
     pub this: Weak<Self>,
     pub sub_object_id: Cell<u16>,
     pub hardpoint: RefCell<Option<Rc<EngineInstance>>>,
-    pub orientation: Cell<Matrix3>,
-    pub position: Cell<Vector>,
+    pub orientation: Cell<Mat3>,
+    pub position: Cell<Vec3>,
 }
 
 impl ExhaustNozzleInfo {
@@ -32,11 +30,11 @@ impl ExhaustNozzleInfo {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn get_object_space_frame(&self, offset: &mut Transform) -> bool {
+    pub fn get_object_space_frame(&self, offset: &mut Affine3) -> bool {
         if self.sub_object_id.get() == SubObjectIds::NONE {
             return false;
         }
-        offset.orientation = self.orientation.get();
+        offset.matrix3 = self.orientation.get();
         offset.translation = self.position.get();
         true
     }

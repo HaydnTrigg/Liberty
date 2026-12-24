@@ -4,9 +4,9 @@ use std::fmt::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{
-    EulerAngles, FastMath, MathConstants, Matrix3, Quaternion, Transform, Vector,
-};
+use glam::{Affine3, Mat3, Quat, Vec3};
+use liberty_engine::mathematics::{EulerAngles, MathConstants};
+use liberty_engine::mathematics::{affine_to_floats, spline_squad, squad};
 use liberty_engine::meshes::{
     MeshBoundsComponent, MeshElement, SphereMeshData, TriangleMeshData, TriangleMeshItem,
     VMeshData, VMeshRef, VWireData,
@@ -62,7 +62,7 @@ struct LoopHandler {
 }
 
 impl IAnimationEventHandler for LoopHandler {
-    fn on_loop(&self, channel: &ChannelObjectRef, transform: &mut Transform) {
+    fn on_loop(&self, channel: &ChannelObjectRef, transform: &mut Affine3) {
         let target = channel.target();
         let line = format!(
             "      LOOP {} {} {}\n",
@@ -271,11 +271,11 @@ fn hs(values: &[f32]) -> String {
         .join(",")
 }
 
-fn v(vector: &Vector) -> String {
+fn v(vector: &Vec3) -> String {
     format!("{},{},{}", h(vector.x), h(vector.y), h(vector.z))
 }
 
-fn q(quaternion: &Quaternion) -> String {
+fn q(quaternion: &Quat) -> String {
     format!(
         "{},{},{},{}",
         h(quaternion.w),
@@ -285,15 +285,15 @@ fn q(quaternion: &Quaternion) -> String {
     )
 }
 
-fn m(matrix: &Matrix3) -> String {
+fn m(matrix: &Mat3) -> String {
     let mut floats = [0.0f32; 9];
-    matrix.copy_to(&mut floats);
+    matrix.transpose().write_cols_to_slice(&mut floats);
     hs(&floats)
 }
 
-fn tr(transform: &Transform) -> String {
+fn tr(transform: &Affine3) -> String {
     let mut floats = [0.0f32; 12];
-    transform.copy_to(&mut floats);
+    affine_to_floats(transform, &mut floats);
     hs(&floats)
 }
 
@@ -347,19 +347,19 @@ impl Random {
         ((self.next() >> 8) as i32 - 0x800000) as f32 / 0x800000 as f32 * scale
     }
 
-    fn vector(&mut self, scale: f32) -> Vector {
+    fn vector(&mut self, scale: f32) -> Vec3 {
         let x = self.float(scale);
         let y = self.float(scale);
         let z = self.float(scale);
-        Vector::new(x, y, z)
+        Vec3::new(x, y, z)
     }
 
-    fn quaternion(&mut self) -> Quaternion {
+    fn quaternion(&mut self) -> Quat {
         let w = self.float(1.0);
         let x = self.float(1.0);
         let y = self.float(1.0);
         let z = self.float(1.0);
-        Quaternion::new(w, x, y, z)
+        Quat::from_xyzw(x, y, z, w)
     }
 }
 
@@ -381,12 +381,8 @@ fn dump_math(out: &Output) {
             o,
             "F {} {} {}",
             h(special),
-            h(FastMath::inverse_square_root(special)),
-            h(FastMath::length(Vector::new(
-                special,
-                special * 0.5,
-                -special
-            )))
+            h(special.sqrt().recip()),
+            h((Vec3::new(special, special * 0.5, -special)).length())
         )
         .unwrap();
     }
@@ -401,39 +397,29 @@ fn dump_math(out: &Output) {
         let a = random.vector(scale);
         let b = random.vector(scale);
         let s = random.float(4.0);
-        let mut normalized = a;
-        normalized.normalize();
-        let mut resized = a;
-        resized.resize(s);
+        let normalized = a.normalize();
+        let resized = normalized * s;
         writeln!(
             o,
-            "V {} {} {} | {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
+            "V {} {} {} | {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
             v(&a),
             v(&b),
             h(s),
-            h(a.magnitude()),
-            h(a.magnitude_squared()),
+            h(a.length()),
+            h(a.length_squared()),
             v(&normalized),
             v(&resized),
-            h(Vector::dot(a, b)),
-            v(&Vector::cross(a, b)),
+            h(Vec3::dot(a, b)),
+            v(&Vec3::cross(a, b)),
             v(&(a + b)),
             v(&(a - b)),
             v(&(a * s)),
             v(&(s * a)),
             v(&(a / s)),
             v(&-a),
-            v(&Vector::lerp(a, b, s)),
-            v(&Vector::reflection(normalized, b)),
-            a.equal(b, s.abs() * scale) as i32,
-            a.get_hash_code()
-        )
-        .unwrap();
-        writeln!(
-            o,
-            "FM {} {}",
-            h(FastMath::inverse_square_root(a.magnitude_squared())),
-            h(FastMath::length(a))
+            v(&Vec3::lerp(a, b, s)),
+            v(&-b.reflect(normalized)),
+            a.abs_diff_eq(b, s.abs() * scale) as i32
         )
         .unwrap();
 
@@ -444,36 +430,34 @@ fn dump_math(out: &Output) {
         let fraction = random.float(1.0).abs();
         let axis = random.vector(1.0);
         let angle = random.float(7.0);
-        let axis_angle = Quaternion::from_axis_angle(axis, angle);
+        let axis_angle = Quat::from_axis_angle(axis.normalize(), angle);
         writeln!(
             o,
-            "Q {} {} {} | {} {} {} {} {} {} {} {} {} {} {} {} {} {}",
+            "Q {} {} {} | {} {} {} {} {} {} {} {} {} {} {} {}",
             q(&qa),
             q(&qb),
             h(fraction),
-            h(qa.magnitude_squared()),
+            h(qa.length_squared()),
             q(&qa.conjugate()),
             q(&qa.inverse()),
-            q(&qa.log()),
-            q(&qa.exp()),
             q(&(qa + qb)),
             q(&(qa - qb)),
             q(&(qa * qb)),
             q(&(qa * fraction)),
-            q(&Quaternion::slerp(qa, qb, fraction)),
-            q(&Quaternion::slerp(qa, qa * -1.0, fraction)),
-            q(&Quaternion::slerp(qa, qa, fraction)),
-            q(&Quaternion::squad(qa, qb, qc, qd, fraction)),
-            q(&Quaternion::spline_squad(qa, qb, qc, qd, fraction))
+            q(&Quat::slerp(qa, qb, fraction)),
+            q(&Quat::slerp(qa, qa * -1.0, fraction)),
+            q(&Quat::slerp(qa, qa, fraction)),
+            q(&squad(qa, qb, qc, qd, fraction)),
+            q(&spline_squad(qa, qb, qc, qd, fraction))
         )
         .unwrap();
-        qa.normalize();
-        let matrix = Matrix3::from_quaternion(qa);
-        let back = Quaternion::from_matrix(matrix);
-        let random_matrix = Matrix3::new(
-            [random.float(2.0), random.float(2.0), random.float(2.0)],
-            [random.float(2.0), random.float(2.0), random.float(2.0)],
-            [random.float(2.0), random.float(2.0), random.float(2.0)],
+        qa = qa.normalize();
+        let matrix = Mat3::from_quat(qa);
+        let back = Quat::from_mat3(&matrix);
+        let random_matrix = Mat3::from_cols(
+            Vec3::new(random.float(2.0), random.float(2.0), random.float(2.0)),
+            Vec3::new(random.float(2.0), random.float(2.0), random.float(2.0)),
+            Vec3::new(random.float(2.0), random.float(2.0), random.float(2.0)),
         );
         writeln!(
             o,
@@ -483,7 +467,7 @@ fn dump_math(out: &Output) {
             q(&back),
             q(&axis_angle),
             m(&random_matrix),
-            q(&Quaternion::from_matrix(random_matrix)),
+            q(&Quat::from_mat3(&random_matrix)),
             m(&(matrix * random_matrix)),
             v(&(random_matrix * a))
         )
@@ -507,33 +491,30 @@ fn dump_math(out: &Output) {
         .unwrap();
 
         let mut rotations = Vec::new();
-        let mut work = random_matrix;
-        work.set_x_rotation(angle);
-        rotations.push(work);
-        work.set_y_rotation(angle);
-        rotations.push(work);
-        work.set_z_rotation(angle);
-        rotations.push(work);
-        for axis in 0..4u32 {
-            let mut composed = random_matrix;
-            composed.compose_rotation(axis, angle * 57.0);
-            rotations.push(composed);
-        }
-        let mut oriented = random_matrix;
-        oriented.set_orientation(s * 30.0, angle * 20.0, fraction * 90.0);
+        rotations.push(Mat3::from_rotation_x(angle));
+        rotations.push(Mat3::from_rotation_y(angle));
+        rotations.push(Mat3::from_rotation_z(angle));
+        let degrees = angle * 57.0;
+        rotations.push(Mat3::from_rotation_x(degrees.to_radians()));
+        rotations.push(Mat3::from_rotation_y(degrees.to_radians()));
+        rotations.push(Mat3::from_rotation_z(degrees.to_radians()));
+        rotations.push(random_matrix);
+        let oriented = Mat3::from_rotation_z((angle * 20.0).to_radians())
+            * Mat3::from_rotation_x((s * 30.0).to_radians())
+            * Mat3::from_rotation_y((fraction * 90.0).to_radians());
         rotations.push(oriented);
         let mut rotated = random_matrix;
-        rotated.x_rotate_left(angle);
+        rotated = Mat3::from_rotation_x(angle) * rotated;
         rotations.push(rotated);
-        rotated.y_rotate_left(s);
+        rotated = Mat3::from_rotation_y(s) * rotated;
         rotations.push(rotated);
-        rotated.z_rotate_left(fraction);
+        rotated = Mat3::from_rotation_z(fraction) * rotated;
         rotations.push(rotated);
-        rotated.x_rotate_right(angle * 0.5);
+        rotated *= Mat3::from_rotation_x(angle * 0.5);
         rotations.push(rotated);
-        rotated.y_rotate_right(s * 0.5);
+        rotated *= Mat3::from_rotation_y(s * 0.5);
         rotations.push(rotated);
-        rotated.scale(s);
+        rotated *= s;
         rotations.push(rotated);
         rotations.push(random_matrix.transpose());
         let mut text = String::new();
@@ -545,26 +526,26 @@ fn dump_math(out: &Output) {
             o,
             "R {}{} {} {} {}",
             text,
-            v(&Matrix3::transpose_multiply(random_matrix, b)),
-            v(&random_matrix.get_i()),
-            v(&random_matrix.get_j()),
-            v(&random_matrix.get_k())
+            v(&(random_matrix.transpose() * b)),
+            v(&random_matrix.x_axis),
+            v(&random_matrix.y_axis),
+            v(&random_matrix.z_axis)
         )
         .unwrap();
 
-        let transform = Transform::new(random_matrix, b);
-        let other = Transform::new(matrix, a);
+        let transform = Affine3::from_mat3_translation(random_matrix, b);
+        let other = Affine3::from_mat3_translation(matrix, a);
         writeln!(
             o,
             "T {} {} {} {} {} {} {} {}",
-            tr(&transform.general_inverse()),
             tr(&transform.inverse()),
-            v(&transform.inverse_rotate_translate(a)),
-            v(&transform.rotate(a)),
-            v(&transform.rotate_translate(a)),
-            v(&(transform * a)),
+            tr(&transform.inverse()),
+            v(&transform.inverse().transform_point3(a)),
+            v(&transform.transform_vector3(a)),
+            v(&transform.transform_point3(a)),
+            v(&(transform.matrix3 * a)),
             tr(&(transform * other)),
-            tr(&Transform::from_translation(a).general_inverse())
+            tr(&Affine3::from_translation(a).inverse())
         )
         .unwrap();
     }
@@ -916,8 +897,8 @@ fn dump_model(
             JointType::Revolute | JointType::Prismatic => vec![phase - 1.0],
             JointType::Cylindrical => vec![phase, phase * 0.5],
             JointType::Spherical => {
-                let mut rotation = Quaternion::new(1.0, phase * 0.1, -phase * 0.2, 0.3);
-                rotation.normalize();
+                let mut rotation = Quat::from_xyzw(phase * 0.1, -phase * 0.2, 0.3, 1.0);
+                rotation = rotation.normalize();
                 vec![rotation.w, rotation.x, rotation.y, rotation.z]
             }
             JointType::Translational => vec![phase, 1.0, -phase],
@@ -1299,11 +1280,9 @@ fn run_script(
         translation_scale: 1.0,
         transform: None,
     });
-    script.change_position(Vector::new(1.0, 2.0, 3.0));
-    let mut orientation = Matrix3::identity();
-    orientation.set_y_rotation(0.5);
-    script.change_orientation(orientation);
-    script.adjust_start_position(Vector::new(-0.5, 0.25, 0.125));
+    script.change_position(Vec3::new(1.0, 2.0, 3.0));
+    script.change_orientation(Mat3::from_rotation_y(0.5));
+    script.adjust_start_position(Vec3::new(-0.5, 0.25, 0.125));
     run(out, engine, &script, root, "B", started);
 
     let options = AnimationOptions {
@@ -1318,7 +1297,7 @@ fn run_script(
         transition_duration: 0.0,
         weight: 1.0,
         translation_scale: 2.0,
-        transform: Some(Transform::from_translation(Vector::new(5.0, 0.0, -5.0))),
+        transform: Some(Affine3::from_translation(Vec3::new(5.0, 0.0, -5.0))),
     });
     run(out, engine, &script, root, "C", started);
 

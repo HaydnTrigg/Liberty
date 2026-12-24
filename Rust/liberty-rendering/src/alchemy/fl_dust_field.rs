@@ -34,7 +34,11 @@ impl FLDustField {
     pub fn affect(&self, node: &FxNode, particle: &mut FxParticleMotion, particle_age: &mut f32) {
         let radius = self.radius.get();
         let radius_squared = self.radius_squared.get();
-        let local = node.world.get().inverse_rotate_translate(particle.position);
+        let local = node
+            .world
+            .get()
+            .inverse()
+            .transform_point3(particle.position);
         let distance_squared = local.z * local.z + local.x * local.x + local.y * local.y;
         if distance_squared > radius_squared {
             *particle_age = f32::MAX;

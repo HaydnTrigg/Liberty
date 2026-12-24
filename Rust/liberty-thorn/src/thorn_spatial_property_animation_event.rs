@@ -1,13 +1,14 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{MathConstants, Matrix3, Quaternion, Transform};
+use liberty_engine::mathematics::MathConstants;
 
 use crate::thorn_event::{get_step, interpolate_vector};
 use crate::{
     Axis, PropertySet, SpatialPropertyIndex, ThornEntityRef, ThornEvent, ThornEventBase,
     ThornEventType, ThornSpatialProperties, ThornTargetType,
 };
+use glam::{Affine3, Mat3, Quat};
 
 pub struct ThornSpatialPropertyAnimationEvent {
     base: ThornEventBase,
@@ -61,10 +62,10 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
         start.transform.translation = entity.base().get_position();
         self.start_properties.set(start);
         let mut start = self.start_properties.get();
-        start.transform.orientation = entity.base().get_orientation();
+        start.transform.matrix3 = entity.base().get_orientation();
         self.start_properties.set(start);
         let mut start = self.start_properties.get();
-        start.orientation = Quaternion::from_matrix(entity.base().get_orientation());
+        start.orientation = Quat::from_mat3(&entity.base().get_orientation());
         self.start_properties.set(start);
 
         if let Some(target) = self.base.target() {
@@ -89,7 +90,7 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
             start.transform.translation = entity.base().get_position();
             self.start_properties.set(start);
             let mut start = self.start_properties.get();
-            start.orientation = Quaternion::from_matrix(entity.base().get_orientation());
+            start.orientation = Quat::from_mat3(&entity.base().get_orientation());
             self.start_properties.set(start);
 
             if let Some(target) = self.base.target() {
@@ -97,11 +98,10 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
                 target_properties.transform.translation = target.base().get_position();
                 self.target_properties.set(target_properties);
                 let mut target_properties = self.target_properties.get();
-                target_properties.orientation =
-                    Quaternion::from_matrix(target.base().get_orientation());
+                target_properties.orientation = Quat::from_mat3(&target.base().get_orientation());
                 self.target_properties.set(target_properties);
 
-                let mut part = Transform::identity();
+                let mut part = Affine3::IDENTITY;
                 let target_part = self.target_part.borrow().clone();
                 if self.base.get_part_transform(
                     target,
@@ -112,7 +112,7 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
                     let mut target_properties = self.target_properties.get();
                     target_properties.transform = part;
                     target_properties.orientation =
-                        Quaternion::from_matrix(target_properties.transform.orientation);
+                        Quat::from_mat3(&target_properties.transform.matrix3);
                     self.target_properties.set(target_properties);
                 }
             }
@@ -126,7 +126,7 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
             }
 
             if animated.contains(SpatialPropertyIndex::Orientation) {
-                entity.set_orientation(Matrix3::from_quaternion(Quaternion::slerp(
+                entity.set_orientation(Mat3::from_quat(Quat::slerp(
                     self.start_properties.get().orientation,
                     self.target_properties.get().orientation,
                     step,
@@ -137,27 +137,32 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
                 let step_angle = percent * self.axis_rotation_angle.get() - self.axis_angle.get();
                 self.axis_angle.set(self.axis_angle.get() + step_angle);
 
-                let mut rotation = Matrix3::identity();
+                let mut rotation = Mat3::IDENTITY;
                 let mut around_own_axis = true;
                 let axis = self.axis_rotation_axis.get();
                 match axis {
                     Axis::X | Axis::NegativeX => {
                         around_own_axis = axis == Axis::NegativeX;
-                        rotation.x_rotate_left(step_angle * MathConstants::DEGREES_TO_RADIANS);
+                        rotation =
+                            Mat3::from_rotation_x(step_angle * MathConstants::DEGREES_TO_RADIANS)
+                                * rotation;
                     }
                     Axis::Y | Axis::NegativeY => {
                         around_own_axis = axis == Axis::NegativeY;
-                        rotation.y_rotate_left(step_angle * MathConstants::DEGREES_TO_RADIANS);
+                        rotation =
+                            Mat3::from_rotation_y(step_angle * MathConstants::DEGREES_TO_RADIANS)
+                                * rotation;
                     }
                     Axis::Z | Axis::NegativeZ => {
                         around_own_axis = axis == Axis::NegativeZ;
-                        rotation.z_rotate_left(step_angle * MathConstants::DEGREES_TO_RADIANS);
+                        rotation =
+                            Mat3::from_rotation_z(step_angle * MathConstants::DEGREES_TO_RADIANS)
+                                * rotation;
                     }
                     _ => {}
                 }
 
-                let start_orientation =
-                    Matrix3::from_quaternion(self.start_properties.get().orientation);
+                let start_orientation = Mat3::from_quat(self.start_properties.get().orientation);
                 entity.set_orientation(if around_own_axis {
                     start_orientation * rotation
                 } else {

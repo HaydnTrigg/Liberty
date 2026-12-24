@@ -19,8 +19,7 @@ use crate::content::meta_behaviors::MetaBehaviorInfo;
 use crate::content::personalities::Pilots;
 use crate::content::random_missions::FactionProperties;
 use crate::server::ShipAiPersonality;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -31,8 +30,8 @@ pub struct NpcShipInfo {
     pub base: NpcDirectivesInfoBase,
     pub loadout: Cell<u32>,
     pub cargo: RefCell<Vec<GoodCount>>,
-    pub orientation: Cell<Matrix3>,
-    pub position: Cell<Vector>,
+    pub orientation: Cell<Mat3>,
+    pub position: Cell<Vec3>,
     pub state_graph: Cell<i32>,
     pub costume: RefCell<Costume>,
     pub voice: Cell<u32>,
@@ -55,8 +54,8 @@ impl NpcShipInfo {
             base: NpcDirectivesInfoBase::new(),
             loadout: Cell::new(0),
             cargo: RefCell::new(Vec::new()),
-            orientation: Cell::new(Matrix3::identity()),
-            position: Cell::new(Vector::default()),
+            orientation: Cell::new(Mat3::IDENTITY),
+            position: Cell::new(Vec3::default()),
             state_graph: Cell::new(-1),
             costume: RefCell::new(Costume::new()),
             voice: Cell::new(0),

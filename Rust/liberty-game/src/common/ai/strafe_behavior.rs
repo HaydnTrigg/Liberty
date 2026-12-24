@@ -26,9 +26,8 @@ use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiOperation;
 use crate::server::ShipAiStrafeDirective;
-use liberty_engine::mathematics::FastMath;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -40,10 +39,10 @@ pub struct StrafeBehavior {
     pub base: BehaviorBase,
     pub turn_distance: Cell<f32>,
     pub run_away_distance: Cell<f32>,
-    pub run_away_direction: Cell<Vector>,
+    pub run_away_direction: Cell<Vec3>,
     pub nose_z: Cell<f32>,
     pub strafe_state: Cell<StrafeState>,
-    pub strafe_position: Cell<Vector>,
+    pub strafe_position: Cell<Vec3>,
     pub attack_throttle: Cell<f32>,
     pub turn_throttle: Cell<f32>,
     pub r#move: Rc<MoveIdea>,
@@ -66,10 +65,10 @@ impl StrafeBehavior {
             base,
             turn_distance: Cell::new(0.0),
             run_away_distance: Cell::new(0.0),
-            run_away_direction: Cell::new(Vector::default()),
+            run_away_direction: Cell::new(Vec3::default()),
             nose_z: Cell::new(0.0),
             strafe_state: Cell::new(StrafeState::NotStarted),
-            strafe_position: Cell::new(Vector::default()),
+            strafe_position: Cell::new(Vec3::default()),
             attack_throttle: Cell::new(0.0),
             turn_throttle: Cell::new(0.0),
             r#move,
@@ -97,7 +96,7 @@ impl StrafeBehavior {
         {
             return false;
         }
-        if target.get_velocity().magnitude_squared() > 400.0 {
+        if target.get_velocity().length_squared() > 400.0 {
             return false;
         }
         true
@@ -108,7 +107,7 @@ impl StrafeBehavior {
             StrafeState::Approach => {
                 self.strafe_position
                     .set(TurnHelper::get_center(Some(target)));
-                let mut subtarget_center = Vector::default();
+                let mut subtarget_center = Vec3::default();
                 if pilot.own_ship.get_subtarget() != SubObjectIds::NONE
                     && pilot.required_ship().get_sub_object_center_of_mass(
                         pilot.own_ship.get_subtarget(),
@@ -116,8 +115,8 @@ impl StrafeBehavior {
                     ) == ObjectResult::Ok
                 {
                     let mut subtarget_to_target = target.get_center_of_mass() - subtarget_center;
-                    subtarget_to_target.normalize();
-                    if Vector::dot(subtarget_to_target, pilot.own_ship.get_heading()) as f64 > 0.2 {
+                    subtarget_to_target = subtarget_to_target.normalize();
+                    if Vec3::dot(subtarget_to_target, pilot.own_ship.get_heading()) as f64 > 0.2 {
                         self.strafe_position.set(subtarget_center);
                     }
                 }
@@ -130,21 +129,21 @@ impl StrafeBehavior {
                 let ship_position = pilot.required_ship().get_position();
                 let target_position = target.get_position();
                 let radius = TurnHelper::get_radius(target);
-                let distance = (ship_position - target_position).magnitude();
+                let distance = (ship_position - target_position).length();
                 let mut to_target = target_position - ship_position;
-                to_target.normalize();
+                to_target = to_target.normalize();
                 let mut run_away_direction;
                 if distance < radius {
                     run_away_direction =
                         RandomPoints::in_cone(to_target, 0.0, MathConstants::PI / 20.0);
                 } else {
-                    run_away_direction = Vector::cross(to_target, Vector::new(0.0, 1.0, 0.0));
-                    run_away_direction.normalize();
+                    run_away_direction = Vec3::cross(to_target, Vec3::new(0.0, 1.0, 0.0));
+                    run_away_direction = run_away_direction.normalize();
                     run_away_direction =
                         RandomPoints::in_cone(run_away_direction, 0.0, MathConstants::PI / 9.0);
                 }
                 run_away_direction.y = 0.0;
-                run_away_direction.normalize();
+                run_away_direction = run_away_direction.normalize();
                 self.run_away_direction.set(run_away_direction);
                 self.strafe_position
                     .set(run_away_direction * self.run_away_distance.get() + ship_position);
@@ -195,14 +194,10 @@ impl Behavior for StrafeBehavior {
             match self.strafe_state.get() {
                 StrafeState::RunAway => {
                     let mut to_target = target.get_position() - center;
-                    let distance_squared = to_target.magnitude_squared();
-                    let distance =
-                        FastMath::inverse_square_root(distance_squared) * distance_squared;
+                    let distance_squared = to_target.length_squared();
+                    let distance = distance_squared.sqrt().recip() * distance_squared;
                     to_target /= distance;
-                    if (Vector::dot(
-                        to_target,
-                        -pilot.own_ship.get_transform().orientation.get_k(),
-                    ) as f64)
+                    if (Vec3::dot(to_target, -pilot.own_ship.get_transform().matrix3.z_axis) as f64)
                         < 0.0
                     {
                         let limit = TurnHelper::get_radius(&target) + self.run_away_distance.get();
@@ -222,10 +217,10 @@ impl Behavior for StrafeBehavior {
                             self.turn_throttle.get()
                         },
                     );
-                    let nose = Vector::new(0.0, 0.0, (self.nose_z.get() as f64 * 1.2) as f32);
-                    let ray_start = pilot.own_ship.get_transform().rotate_translate(nose);
+                    let nose = Vec3::new(0.0, 0.0, (self.nose_z.get() as f64 * 1.2) as f32);
+                    let ray_start = pilot.own_ship.get_transform().transform_point3(nose);
                     let ray_end =
-                        ray_start + -pilot.own_ship.get_transform().orientation.get_k() * 10000.0;
+                        ray_start + -pilot.own_ship.get_transform().matrix3.z_axis * 10000.0;
                     let hits = Arrays::new_make(1, &mut || PhysicsSystemRayHit::new());
                     let distance_squared = if PhysicsSystem::find_ray_collisions(
                         pilot
@@ -238,12 +233,11 @@ impl Behavior for StrafeBehavior {
                         &hits,
                     ) > 0
                     {
-                        (ray_start - hits[0].position.get()).magnitude_squared()
+                        (ray_start - hits[0].position.get()).length_squared()
                     } else {
-                        (center - target.get_position()).magnitude_squared()
+                        (center - target.get_position()).length_squared()
                     };
-                    if FastMath::inverse_square_root(distance_squared) * distance_squared
-                        < self.turn_distance.get()
+                    if distance_squared.sqrt().recip() * distance_squared < self.turn_distance.get()
                     {
                         self.set_strafe_state(StrafeState::RunAway, &target);
                     }
@@ -305,14 +299,14 @@ impl Behavior for StrafeBehavior {
             (TurnHelper::get_speed(Some(&owner), 1.0, MotionEstimateThrustEquipType::Normal) as f64
                 * (time as f64 + 1.0)) as f32,
         );
-        let mut low_corner = Vector::default();
-        let mut high_corner = Vector::default();
+        let mut low_corner = Vec3::default();
+        let mut high_corner = Vec3::default();
         pilot
             .required_ship()
             .get_archetype_extents(&mut low_corner, &mut high_corner);
         self.nose_z.set(low_corner.z);
         self.run_away_direction
-            .set(-pilot.own_ship.get_orientation().get_k());
+            .set(-pilot.own_ship.get_orientation().z_axis);
         self.run_away_distance
             .set(pilot.personality.strafe.strafe_run_away_distance.get());
         self.attack_throttle

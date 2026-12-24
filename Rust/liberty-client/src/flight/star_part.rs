@@ -6,7 +6,7 @@ use crate::common::Shape;
 use crate::flight::SectionLoadResult;
 use crate::flight::StarEffects;
 use crate::flight::StarEffectsStar;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_graphics::BlendFactor;
 use std::cell::Cell;
@@ -19,8 +19,8 @@ pub struct StarPart {
     pub this: Weak<Self>,
     pub shape_name: RefCell<String>,
     pub radius: Cell<f32>,
-    pub inner_color: Cell<Vector>,
-    pub outer_color: Cell<Vector>,
+    pub inner_color: Cell<Vec3>,
+    pub outer_color: Cell<Vec3>,
     pub shape: RefCell<Option<Rc<Shape>>>,
     pub texture_alpha: Cell<bool>,
 }
@@ -30,8 +30,8 @@ impl StarPart {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             radius: Cell::new(1.0),
-            inner_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            outer_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            inner_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            outer_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             ..Default::default()
         })
     }
@@ -59,7 +59,7 @@ impl StarPart {
             }
         })
     }
-    pub fn draw(&self, position: Vector, size: f32, up_axis: Vector, right: Vector, alpha: f32) {
+    pub fn draw(&self, position: Vec3, size: f32, up_axis: Vec3, right: Vec3, alpha: f32) {
         let Some(shape) = self.shape.borrow().clone() else {
             return;
         };

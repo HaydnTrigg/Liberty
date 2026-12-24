@@ -12,7 +12,7 @@ use crate::content::space::SpawnLocation;
 use crate::content::systems::SystemInfo;
 use crate::server::GameApi;
 use crate::server::Reputations;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
@@ -143,7 +143,7 @@ impl ZonePopulation {
         }
         picked + spawned
     }
-    pub fn check_spawn(&self, place: Transform, scale: f32, density: u32) -> bool {
+    pub fn check_spawn(&self, place: Affine3, scale: f32, density: u32) -> bool {
         let most = if density == u32::MAX {
             self.density.get()
         } else {

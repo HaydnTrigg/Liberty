@@ -5,13 +5,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::collisions::{CompactLedgeTreeNode, OctreeManager, OctreeNode};
 use crate::simulation::{ObjectType, PhysicsEnvironment, RealObject};
 use crate::surface_managers::PolygonSurfaceManager;
-use crate::utility::FloatPoint;
+use glam::Vec3;
 
 pub static FOUND_VALID_SPHERE_NODE: AtomicBool = AtomicBool::new(false);
 
 pub struct SphereSolver {
     pub intruding_objects: Vec<Rc<RealObject>>,
-    pub center: FloatPoint,
+    pub center: Vec3,
     pub radius: f32,
     pub max_traversal_depth: i32,
 }
@@ -20,32 +20,32 @@ impl SphereSolver {
     pub fn new() -> SphereSolver {
         SphereSolver {
             intruding_objects: Vec::with_capacity(128),
-            center: FloatPoint::default(),
+            center: Vec3::default(),
             radius: 0.0,
             max_traversal_depth: 0,
         }
     }
 
     pub fn aabb_overlaps_aabb(
-        first_half_extents: &mut FloatPoint,
-        first_center: &mut FloatPoint,
-        second_half_extents: &mut FloatPoint,
-        second_center: &mut FloatPoint,
+        first_half_extents: &mut Vec3,
+        first_center: &mut Vec3,
+        second_half_extents: &mut Vec3,
+        second_center: &mut Vec3,
     ) -> bool {
-        if (first_center.coordinates[0] - second_center.coordinates[0]).abs()
-            > (first_half_extents.coordinates[0] + second_half_extents.coordinates[0])
+        if (first_center[0] - second_center[0]).abs()
+            > (first_half_extents[0] + second_half_extents[0])
         {
             return false;
         }
 
-        if (first_center.coordinates[1] - second_center.coordinates[1]).abs()
-            > (first_half_extents.coordinates[1] + second_half_extents.coordinates[1])
+        if (first_center[1] - second_center[1]).abs()
+            > (first_half_extents[1] + second_half_extents[1])
         {
             return false;
         }
 
-        if (first_center.coordinates[2] - second_center.coordinates[2]).abs()
-            > (first_half_extents.coordinates[2] + second_half_extents.coordinates[2])
+        if (first_center[2] - second_center[2]).abs()
+            > (first_half_extents[2] + second_half_extents[2])
         {
             return false;
         }
@@ -54,14 +54,14 @@ impl SphereSolver {
     }
 
     pub fn sphere_overlaps_sphere(
-        first_center: &mut FloatPoint,
+        first_center: &mut Vec3,
         first_radius: f32,
-        second_center: &FloatPoint,
+        second_center: &Vec3,
         second_radius: f32,
     ) -> bool {
         let center_offset = *first_center - *second_center;
 
-        let squared_center_distance = center_offset.squared_length();
+        let squared_center_distance = center_offset.length_squared();
 
         squared_center_distance
             .partial_cmp(&((first_radius + second_radius) * (first_radius + second_radius)))
@@ -70,16 +70,12 @@ impl SphereSolver {
 
     pub fn sphere_against_ledge_tree_node(
         node: &Rc<CompactLedgeTreeNode>,
-        query_center: &mut FloatPoint,
+        query_center: &mut Vec3,
         query_radius: f32,
         current_depth: i32,
         max_depth: i32,
     ) {
-        let node_center = FloatPoint::new(
-            node.center.coordinates[0],
-            node.center.coordinates[1],
-            node.center.coordinates[2],
-        );
+        let node_center = Vec3::new(node.center[0], node.center[1], node.center[2]);
         let node_radius = node.radius;
 
         if Self::sphere_overlaps_sphere(query_center, query_radius, &node_center, node_radius) {
@@ -106,7 +102,7 @@ impl SphereSolver {
 
     pub fn sphere_against_object(
         real_object: &Rc<RealObject>,
-        query_center: &mut FloatPoint,
+        query_center: &mut Vec3,
         query_radius: f32,
         max_depth: i32,
     ) -> bool {
@@ -145,26 +141,19 @@ impl SphereSolver {
 
     pub fn check_sphere_against_environment(
         &mut self,
-        center: &FloatPoint,
+        center: &Vec3,
         radius: f32,
         max_traversal_depth: i32,
         environment: &Rc<PhysicsEnvironment>,
     ) {
-        self.center.set(center);
+        self.center = *center;
         self.radius = radius;
         self.max_traversal_depth = max_traversal_depth;
 
         let tree_manager = environment.octree_manager.clone();
 
-        let mut sphere_half_extents = FloatPoint::default();
-        let mut sphere_box_center = FloatPoint::default();
-
-        sphere_half_extents.set_xyz(self.radius, self.radius, self.radius);
-        sphere_box_center.set_xyz(
-            self.center.coordinates[0],
-            self.center.coordinates[1],
-            self.center.coordinates[2],
-        );
+        let mut sphere_half_extents = Vec3::splat(self.radius);
+        let mut sphere_box_center = self.center;
 
         let root = tree_manager.root();
         self.recursively_collect_intruding_objects(
@@ -179,12 +168,10 @@ impl SphereSolver {
         &mut self,
         tree_manager: &Rc<OctreeManager>,
         node: &Rc<OctreeNode>,
-        query_half_extents: &mut FloatPoint,
-        query_box_center: &mut FloatPoint,
+        query_half_extents: &mut Vec3,
+        query_box_center: &mut Vec3,
     ) {
-        let mut node_corner = FloatPoint::default();
-        let mut node_half_extents = FloatPoint::default();
-        let mut node_center = FloatPoint::default();
+        let mut node_corner = Vec3::default();
         let mut node_size = 0.0f32;
 
         tree_manager.get_left_upper_front_corner_world_space(
@@ -192,12 +179,8 @@ impl SphereSolver {
             &mut node_corner,
             &mut node_size,
         );
-        node_half_extents.set_xyz(node_size / 2.0f32, node_size / 2.0f32, node_size / 2.0f32);
-        node_center.set_xyz(
-            node_corner.coordinates[0] + (node_size / 2.0f32),
-            node_corner.coordinates[1] + (node_size / 2.0f32),
-            node_corner.coordinates[2] + (node_size / 2.0f32),
-        );
+        let mut node_half_extents = Vec3::splat(node_size / 2.0f32);
+        let mut node_center = node_corner + node_half_extents;
 
         if Self::aabb_overlaps_aabb(
             &mut node_half_extents,
@@ -219,7 +202,7 @@ impl SphereSolver {
                     &object_center,
                     object_radius,
                 ) {
-                    let mut query_center_object_space = FloatPoint::default();
+                    let mut query_center_object_space = Vec3::default();
 
                     let object_cache = query_object.get_cache_object();
                     object_cache.transform_position_to_object_coords(

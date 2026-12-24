@@ -13,9 +13,7 @@ use crate::common::equip_destruct;
 use crate::common::equip_get_equipment_item;
 use crate::common::equip_is_destroyed;
 use crate::common::equip_update;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_engine::scene::PartName;
@@ -90,10 +88,10 @@ pub trait ExternalEquip: Equip {
     fn get_hardpoint_info(&self, hardpoint_info: &mut HardpointInfo) -> bool {
         external_equip_get_hardpoint_info(self, hardpoint_info)
     }
-    fn get_velocity(&self, velocity: &mut Vector) -> bool {
+    fn get_velocity(&self, velocity: &mut Vec3) -> bool {
         external_equip_get_velocity(self, velocity)
     }
-    fn get_center_of_mass(&self, center: &mut Vector) -> bool {
+    fn get_center_of_mass(&self, center: &mut Vec3) -> bool {
         external_equip_get_center_of_mass(self, center)
     }
 }
@@ -169,8 +167,8 @@ pub fn external_equip_destroy<This: ExternalEquip + ?Sized>(this: &This) {
 
 pub fn external_equip_get_connection_position_orientation<This: ExternalEquip + ?Sized>(
     this: &This,
-    position: &mut Vector,
-    orientation: &mut Matrix3,
+    position: &mut Vec3,
+    orientation: &mut Mat3,
 ) {
     if !this.is_connected() {
         return;
@@ -180,9 +178,9 @@ pub fn external_equip_get_connection_position_orientation<This: ExternalEquip + 
         return;
     }
     let connector = this.external_equip_base().parent_connector.borrow().clone();
-    let parent = connector.map_or(Transform::identity(), |connector| connector.transform());
-    *position = parent * hardpoint_info.point;
-    *orientation = parent.orientation * hardpoint_info.orientation;
+    let parent = connector.map_or(Affine3::IDENTITY, |connector| connector.transform());
+    *position = parent.transform_point3(hardpoint_info.point);
+    *orientation = parent.matrix3 * hardpoint_info.orientation;
 }
 
 pub fn external_equip_get_parent_connector<This: ExternalEquip + ?Sized>(
@@ -246,9 +244,9 @@ pub fn external_equip_get_hardpoint_info<This: ExternalEquip + ?Sized>(
 
 pub fn external_equip_get_velocity<This: ExternalEquip + ?Sized>(
     this: &This,
-    velocity: &mut Vector,
+    velocity: &mut Vec3,
 ) -> bool {
-    *velocity = Vector::default();
+    *velocity = Vec3::default();
     if this.is_connected() {
         *velocity = this.get_owner().get_velocity();
     }
@@ -257,13 +255,13 @@ pub fn external_equip_get_velocity<This: ExternalEquip + ?Sized>(
 
 pub fn external_equip_get_center_of_mass<This: ExternalEquip + ?Sized>(
     this: &This,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> bool {
-    *center = Vector::default();
+    *center = Vec3::default();
     if this.is_connected() {
         *center = this
             .get_parent_connector(false)
-            .map_or(Vector::default(), |connector| connector.position());
+            .map_or(Vec3::default(), |connector| connector.position());
     }
     false
 }

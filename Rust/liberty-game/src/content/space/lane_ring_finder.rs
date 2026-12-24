@@ -10,9 +10,7 @@ use crate::content::space::SpawnZoneKind;
 use crate::content::systems::SystemInfo;
 use crate::server::space::SpaceObjects;
 use crate::server::space::Zones;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
@@ -26,14 +24,14 @@ impl LaneRingFinder {
     pub const LANE_SHIP_GAP: f32 = 15000.0;
     pub const LANE_IDLE_TIME: f32 = 7.0;
     pub const LANE_SPAWN_OFFSET: f32 = 255.0;
-    pub fn find_nearest_lane_ring(system: &Rc<SystemInfo>, position: Vector) -> Rc<TradeLaneRing> {
+    pub fn find_nearest_lane_ring(system: &Rc<SystemInfo>, position: Vec3) -> Rc<TradeLaneRing> {
         let lanes = system.get_trade_lanes();
         let nearest = TradeLaneRing::new();
         let mut nearest_distance = -1.0f32;
         for lane in &lanes {
             let rings = lane.rings.base.borrow().clone();
             let ring = Self::find_nearest_ring(position, &rings, None);
-            let distance = (ring.position.get() - position).magnitude_squared();
+            let distance = (ring.position.get() - position).length_squared();
             if nearest_distance == -1.0 || distance < nearest_distance {
                 nearest_distance = distance;
                 nearest.copy_from(&ring);
@@ -41,7 +39,7 @@ impl LaneRingFinder {
         }
         nearest
     }
-    pub fn find_nearest_lane_end(system: &Rc<SystemInfo>, position: Vector) -> Rc<TradeLaneRing> {
+    pub fn find_nearest_lane_end(system: &Rc<SystemInfo>, position: Vec3) -> Rc<TradeLaneRing> {
         let lanes = system.get_trade_lanes();
         let nearest = TradeLaneRing::new();
         let mut nearest_distance = -1.0f32;
@@ -50,8 +48,8 @@ impl LaneRingFinder {
                 let rings = lane.rings.base.borrow();
                 (rings[0].clone(), rings[rings.len() - 1].clone())
             };
-            let first_distance = (first.position.get() - position).magnitude_squared();
-            let last_distance = (last.position.get() - position).magnitude_squared();
+            let first_distance = (first.position.get() - position).length_squared();
+            let last_distance = (last.position.get() - position).length_squared();
             if nearest_distance == -1.0 || first_distance < nearest_distance {
                 nearest_distance = first_distance;
                 nearest.copy_from(&first);
@@ -64,29 +62,28 @@ impl LaneRingFinder {
         nearest
     }
     pub fn find_nearest_ring(
-        position: Vector,
+        position: Vec3,
         rings: &[Rc<TradeLaneRing>],
-        destination: Option<Vector>,
+        destination: Option<Vec3>,
     ) -> Rc<TradeLaneRing> {
         let nearest = TradeLaneRing::new();
         let mut nearest_distance = -1.0f32;
         let between = TradeLaneRing::new();
         let mut between_distance = -1.0f32;
         for ring in rings {
-            let distance = (ring.position.get() - position).magnitude_squared();
+            let distance = (ring.position.get() - position).length_squared();
             if distance < nearest_distance || nearest_distance == -1.0 {
                 nearest.copy_from(ring);
                 nearest_distance = distance;
             }
             if let Some(target) = destination {
-                let mut normal = ring.transform.get().orientation * Vector::new(0.0, 0.0, -1.0);
-                let length = normal.magnitude();
+                let mut normal = ring.transform.get().matrix3 * Vec3::new(0.0, 0.0, -1.0);
+                let length = normal.length();
                 normal.x /= length;
                 normal.y /= length;
                 normal.z /= length;
-                let plane = -Vector::dot(normal, ring.position.get());
-                if (Vector::dot(normal, target) + plane) * (Vector::dot(normal, position) + plane)
-                    < 0.0
+                let plane = -Vec3::dot(normal, ring.position.get());
+                if (Vec3::dot(normal, target) + plane) * (Vec3::dot(normal, position) + plane) < 0.0
                     && (distance < between_distance || between_distance == -1.0)
                 {
                     between.copy_from(ring);
@@ -131,7 +128,7 @@ impl LaneRingFinder {
         spawn: &Rc<SpawnLocation>,
         entry: &mut ObjectId,
         exit: &mut ObjectId,
-        placement: &mut Transform,
+        placement: &mut Affine3,
         distance_behind_ring: f32,
     ) {
         let found = VectorSet::<Rc<TradeLaneRings>>::new();
@@ -181,10 +178,10 @@ impl LaneRingFinder {
                 return;
             }
             let lane = lanes[lane_index as usize].base.borrow().clone();
-            let mut entry_position = Vector::default();
-            let mut entry_orientation = Matrix3::default();
-            let mut exit_position = Vector::default();
-            let mut exit_orientation = Matrix3::default();
+            let mut entry_position = Vec3::default();
+            let mut entry_orientation = Mat3::default();
+            let mut exit_position = Vec3::default();
+            let mut exit_orientation = Mat3::default();
             SpaceObjects::get_location_orientation(
                 lane[entry_index as usize].ring.get(),
                 &mut entry_position,
@@ -202,7 +199,7 @@ impl LaneRingFinder {
             let near_end = (exit_index < entry_ring && (entry_ring == 1 || entry_ring == 2))
                 || (exit_index > entry_ring && (entry_ring == size - 2 || entry_ring == size - 3));
             let direction =
-                if Vector::dot(exit_position - entry_position, entry_orientation.get_k()) < 0.0 {
+                if Vec3::dot(exit_position - entry_position, entry_orientation.z_axis) < 0.0 {
                     PathDirection::Forward
                 } else {
                     PathDirection::Backward
@@ -212,24 +209,24 @@ impl LaneRingFinder {
             } else {
                 distance_behind_ring
             };
-            let start = entry_position + entry_orientation * Vector::new(0.0, 0.0, side);
+            let start = entry_position + entry_orientation * Vec3::new(0.0, 0.0, side);
             let idle = system.get_lane_idle_time(direction, *entry);
             let mut gap = 0.0f32;
             if (!system.get_nearest_lane_ship(direction, *entry, start, &mut gap)
                 || (gap as f64).abs() > Self::LANE_SHIP_GAP as f64)
                 && (!near_end || idle >= Self::LANE_IDLE_TIME || idle < 0.0)
             {
-                placement.orientation = entry_orientation;
+                placement.matrix3 = entry_orientation;
                 if direction == PathDirection::Forward {
                     placement.translation = entry_position
-                        + entry_orientation * Vector::new(0.0, Self::LANE_SPAWN_OFFSET, side);
+                        + entry_orientation * Vec3::new(0.0, Self::LANE_SPAWN_OFFSET, side);
                 } else {
-                    let i = placement.orientation.get_i();
-                    placement.orientation.set_i(-i);
-                    let k = placement.orientation.get_k();
-                    placement.orientation.set_k(-k);
+                    let i = placement.matrix3.x_axis;
+                    placement.matrix3.x_axis = -i;
+                    let k = placement.matrix3.z_axis;
+                    placement.matrix3.z_axis = -k;
                     placement.translation = entry_position
-                        + entry_orientation * Vector::new(0.0, -Self::LANE_SPAWN_OFFSET, side);
+                        + entry_orientation * Vec3::new(0.0, -Self::LANE_SPAWN_OFFSET, side);
                 }
                 return;
             }
@@ -240,7 +237,7 @@ impl LaneRingFinder {
         lane: &[Rc<TradeLaneRing>],
         index: u32,
         direction: PathDirection,
-        position: Vector,
+        position: Vec3,
         found: &mut u32,
         previous: &mut i32,
     ) -> bool {
@@ -249,7 +246,7 @@ impl LaneRingFinder {
         while index < lane.len() as u32 {
             if ((direction == PathDirection::Forward && index > 0)
                 || (direction == PathDirection::Backward && index < (lane.len() as i32 - 1) as u32))
-                && (lane[index as usize].position.get() - position).magnitude()
+                && (lane[index as usize].position.get() - position).length()
                     > Self::MIN_LANE_SPAWN_DISTANCE
             {
                 *found = index;
@@ -262,7 +259,7 @@ impl LaneRingFinder {
         *previous = -1;
         false
     }
-    pub fn is_hidden_from_players(system: &Rc<SystemInfo>, position: Vector) -> bool {
+    pub fn is_hidden_from_players(system: &Rc<SystemInfo>, position: Vec3) -> bool {
         let mut nearest = 0.0;
         !(system.is_near_player(position, Self::PLAYER_NEAR_RANGE, &mut nearest)
             || system.is_seen_by_player(position, Self::PLAYER_NEAR_RANGE, Self::PLAYER_VIEW_ANGLE)
@@ -281,7 +278,7 @@ impl LaneRingFinder {
         let mut nearest: i32 = -1;
         let mut index = 0;
         while index < lane.len() {
-            let distance = (origin - lane[index].position.get()).magnitude_squared();
+            let distance = (origin - lane[index].position.get()).length_squared();
             if nearest_distance == -1.0 || nearest_distance > distance {
                 nearest = index as i32;
                 nearest_distance = distance;

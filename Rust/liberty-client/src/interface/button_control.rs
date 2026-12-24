@@ -42,9 +42,8 @@ use crate::interface::window_control_handle_message;
 use crate::interface::window_control_move_to;
 use crate::interface::window3_d_turn_to;
 use crate::screens::ToolTip;
+use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::IdString;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::OrientationMatrices;
@@ -62,9 +61,9 @@ pub struct ButtonSpec<'a> {
     pub toggled_model: Option<&'a str>,
     pub sound: Option<&'a str>,
     pub event_name: Option<&'a str>,
-    pub offset: Vector,
+    pub offset: Vec3,
     pub hardpoint: Option<&'a str>,
-    pub size: Vector,
+    pub size: Vec3,
     pub no_mesh_render: bool,
     pub no_color_change: bool,
     pub tool_tip: StringId,
@@ -222,7 +221,7 @@ impl ButtonControlBase {
             );
             instance.update_joints();
             if let Some(model) = button.window_control_base().object.instance() {
-                instance.set_orientation(model.transform().orientation);
+                instance.set_orientation(model.transform().matrix3);
                 instance.update_joints();
             }
         }
@@ -233,9 +232,7 @@ impl ButtonControlBase {
         let position = base
             .object
             .instance()
-            .map_or(Vector::default(), |instance| {
-                instance.transform().translation
-            });
+            .map_or(Vec3::default(), |instance| instance.transform().translation);
         request_text_tip(
             tool_tip,
             UserCommand::None,
@@ -440,7 +437,7 @@ pub fn button_control_draw<This: ButtonControl + ?Sized>(this: &This) {
         ));
 
         if let Some(instance) = base.object.instance() {
-            instance.set_orientation(OrientationMatrices::from_yaw_pitch_roll(Vector::new(
+            instance.set_orientation(OrientationMatrices::from_yaw_pitch_roll(Vec3::new(
                 0.0,
                 button.angle.get(),
                 0.0,
@@ -513,13 +510,13 @@ pub fn button_control_draw<This: ButtonControl + ?Sized>(this: &This) {
     button.selected.set(was_selected);
 }
 
-pub fn button_control_move_to<This: ButtonControl + ?Sized>(this: &This, position: Vector) {
+pub fn button_control_move_to<This: ButtonControl + ?Sized>(this: &This, position: Vec3) {
     this.window_control_base().hardpoint_found.set(true);
     window_control_move_to(this, position + this.get_hardpoint_position());
     ButtonControlBase::place_model(&this.window_control_rc());
 }
 
-pub fn button_control_turn_to<This: ButtonControl + ?Sized>(this: &This, orientation: Matrix3) {
+pub fn button_control_turn_to<This: ButtonControl + ?Sized>(this: &This, orientation: Mat3) {
     this.window_control_base().hardpoint_found.set(true);
     let orientation = orientation * this.get_hardpoint_orientation();
     window3_d_turn_to(this, orientation);
@@ -534,7 +531,7 @@ pub fn button_control_update<This: ButtonControl + ?Sized>(this: &This) {
 
     let button = this.button_control_base();
     if button.pressed.get() {
-        let mut direction = Vector::default();
+        let mut direction = Vec3::default();
         MouseRay::pixel_direction(&mut direction);
         if this.hit_test(direction) {
             if !button.inside.get() {
@@ -548,7 +545,7 @@ pub fn button_control_update<This: ButtonControl + ?Sized>(this: &This) {
     }
 }
 
-pub fn button_control_on_mouse_enter<This: ButtonControl + ?Sized>(this: &This, _mouse: Vector) {
+pub fn button_control_on_mouse_enter<This: ButtonControl + ?Sized>(this: &This, _mouse: Vec3) {
     this.notify_enter();
     this.button_control_base().hover.set(true);
     if this.button_control_base().enabled.get() {
@@ -556,7 +553,7 @@ pub fn button_control_on_mouse_enter<This: ButtonControl + ?Sized>(this: &This, 
     }
 }
 
-pub fn button_control_on_mouse_leave<This: ButtonControl + ?Sized>(this: &This, _mouse: Vector) {
+pub fn button_control_on_mouse_leave<This: ButtonControl + ?Sized>(this: &This, _mouse: Vec3) {
     if this.window_control_base().tool_tip.get() != StringId::None {
         ToolTip::hide_window();
     }
@@ -592,7 +589,7 @@ pub fn button_control_on_mouse_button<This: ButtonControl + ?Sized>(
         button.inside.set(false);
         WindowManager::release_capture(Some(&this.window3_d_rc()));
 
-        let mut direction = Vector::default();
+        let mut direction = Vec3::default();
         MouseRay::direction(&mut direction);
         if this.hit_test(direction) {
             let sound_name = button.sound_name.borrow().clone();
@@ -710,13 +707,13 @@ impl Window3D for ButtonControlBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         button_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         button_control_turn_to(self, orientation)
     }
     fn setup(
@@ -732,10 +729,10 @@ impl Window3D for ButtonControlBase {
     fn update(&self) {
         button_control_update(self)
     }
-    fn on_mouse_enter(&self, mouse: Vector) {
+    fn on_mouse_enter(&self, mouse: Vec3) {
         button_control_on_mouse_enter(self, mouse)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         button_control_on_mouse_leave(self, mouse)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {

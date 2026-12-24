@@ -1,13 +1,12 @@
 use std::rc::{Rc, Weak};
 
-use liberty_engine::mathematics::{Quaternion, Vector};
-
 use crate::controllers::{
     GolemController, GolemControllerOverrides, GolemProblem, SimulationEvent,
 };
 use crate::simulation::Core;
-use crate::utility::{FloatPoint, FloatQuaternion, OptWeakLink, ResultCode};
+use crate::utility::{OptWeakLink, ResultCode};
 use crate::world::{IPhysicsGolemUser, PhysicsBody, PhysicsGolemParameters};
+use glam::{Quat, Vec3};
 
 pub struct PhysicsGolem {
     this: Weak<PhysicsGolem>,
@@ -39,7 +38,7 @@ impl PhysicsGolem {
         self.controller.delete();
     }
 
-    pub fn set_target(&self, position: &Vector, velocity: &Vector, orientation: &Quaternion) {
+    pub fn set_target(&self, position: &Vec3, velocity: &Vec3, orientation: &Quat) {
         self.overrides
             .set_target(&self.controller, position, velocity, orientation);
     }
@@ -74,9 +73,9 @@ impl PhysicsGolemController {
     pub fn set_target(
         &self,
         controller: &GolemController,
-        position: &Vector,
-        velocity: &Vector,
-        orientation: &Quaternion,
+        position: &Vec3,
+        velocity: &Vec3,
+        orientation: &Quat,
     ) {
         let current_time = controller
             .controlled_core
@@ -84,11 +83,8 @@ impl PhysicsGolemController {
             .get()
             .current_time
             .get();
-        let physics_position = FloatPoint::from(position);
-        let physics_orientation = FloatQuaternion::from(orientation);
-        let physics_velocity = FloatPoint::from(velocity);
-        controller.set_prime_position(&physics_position, &physics_velocity, &current_time);
-        controller.set_prime_orientation(&physics_orientation);
+        controller.set_prime_position(position, velocity, &current_time);
+        controller.set_prime_orientation(orientation);
     }
 
     pub fn wake(&self, controller: &GolemController) {
@@ -119,16 +115,9 @@ impl GolemControllerOverrides for PhysicsGolemController {
             .unwrap()
             .predict(simulation_event.delta_time);
 
-        let mut target_position_world_space = controller.target_position_world_space.get();
-        target_position_world_space.set(&FloatPoint::from(position));
-        controller
-            .target_position_world_space
-            .set(target_position_world_space);
-        let physics_velocity = FloatPoint::from(velocity);
-        controller.velocity_world_space.set(physics_velocity);
-        controller
-            .target_rotation_world_from_core
-            .set(FloatQuaternion::from(orientation));
+        controller.target_position_world_space.set(position);
+        controller.velocity_world_space.set(velocity);
+        controller.target_rotation_world_from_core.set(orientation);
 
         controller.beam_object_to_target_position();
         true

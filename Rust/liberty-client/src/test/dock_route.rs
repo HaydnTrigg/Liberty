@@ -35,7 +35,7 @@ impl DockRoute {
             if !system.get_object(index as i32, &object) || !accepts(&object) {
                 continue;
             }
-            let distance = (object.position.get() - position).magnitude();
+            let distance = (object.position.get() - position).length();
             if nearest == ObjectId::none() || distance < nearest_distance {
                 nearest = ObjectId::from_nickname(Some(&object.nickname.borrow()));
                 nearest_distance = distance;

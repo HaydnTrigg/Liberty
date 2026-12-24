@@ -10,7 +10,7 @@ use crate::content::encounters::EncounterText;
 use crate::content::encounters::EncounterTextBase;
 use crate::content::encounters::EncounterTimedObjective;
 use crate::content::encounters::IEncounterTextParameters;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -79,13 +79,13 @@ pub trait EncounterObjective: EncounterObjectiveBase {
         *system = self.encounter_objective_base().marker.system.get();
         true
     }
-    fn set_target(&self, system: SystemId, ids_name: StringId, position: Vector) {
+    fn set_target(&self, system: SystemId, ids_name: StringId, position: Vec3) {
         encounter_objective_set_target(self, system, ids_name, position)
     }
-    fn get_position(&self, position: &mut Vector) -> bool {
+    fn get_position(&self, position: &mut Vec3) -> bool {
         encounter_objective_get_position(self, position)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.encounter_objective_base()
             .marker
             .position
@@ -116,7 +116,7 @@ pub fn encounter_objective_set_target<This: EncounterObjective + ?Sized>(
     this: &This,
     system: SystemId,
     ids_name: StringId,
-    position: Vector,
+    position: Vec3,
 ) {
     let marker = &this.encounter_objective_base().marker;
     marker.system.set(system);
@@ -126,7 +126,7 @@ pub fn encounter_objective_set_target<This: EncounterObjective + ?Sized>(
 
 pub fn encounter_objective_get_position<This: EncounterObjective + ?Sized>(
     this: &This,
-    position: &mut Vector,
+    position: &mut Vec3,
 ) -> bool {
     *position = this.encounter_objective_base().marker.position.get();
     true

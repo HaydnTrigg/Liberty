@@ -19,8 +19,7 @@ use crate::flight::notification_as;
 use crate::flight::same_client_object;
 use crate::screens::Messaging;
 use crate::screens::Player;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_game::common::ArchetypeMunition;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::AttachedEquip;
@@ -78,7 +77,7 @@ impl ClientGun {
                     .expect("Specified cast is not valid.")
                     .get_root_instance()
                     .as_ref(),
-                Transform::identity(),
+                Affine3::IDENTITY,
             );
             turret_sound = Some(source);
         }
@@ -93,7 +92,7 @@ impl ClientGun {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn launch_beams(&self, target: Vector) {
+    pub fn launch_beams(&self, target: Vec3) {
         let launches = self.required_launcher().compute_launch_info(target);
         for (barrel_index, launch) in launches.iter().enumerate() {
             let beam = ClientBeam::new();
@@ -117,8 +116,8 @@ impl ClientGun {
             );
 
             let mut is_player_shot = false;
-            let mut position = Vector::default();
-            let mut velocity = Vector::default();
+            let mut position = Vec3::default();
+            let mut velocity = Vec3::default();
             if same_client_object(Some(&self.base.base.owner), Space::get_player().as_ref()) {
                 is_player_shot = true;
                 self.required_launcher()
@@ -180,7 +179,7 @@ impl ClientEquip for ClientGun {
                 );
             } else {
                 turret_sound.stop();
-                turret_sound.attach(None, Transform::identity());
+                turret_sound.attach(None, Affine3::IDENTITY);
             }
         }
 
@@ -195,14 +194,14 @@ impl ClientLauncher for ClientGun {
     fn client_launcher_rc(&self) -> Rc<dyn ClientLauncher> {
         self.rc()
     }
-    fn fire(&self, target: Vector) -> bool {
+    fn fire(&self, target: Vec3) -> bool {
         let fired = crate::flight::client_launcher_fire(self, target);
         if fired && !self.required_munition().is_guided() {
             self.launch_beams(target);
         }
         fired
     }
-    fn fired(&self, target: Vector) {
+    fn fired(&self, target: Vec3) {
         if self.client_equip_base().equipment.borrow().is_some() {
             self.fire_effects();
             if !GameMode::is_single_player() {
@@ -235,7 +234,7 @@ impl INotify for ClientGun {
             }
             if let Some(turret_sound) = &self.turret_sound {
                 turret_sound.stop();
-                turret_sound.attach(None, Transform::identity());
+                turret_sound.attach(None, Affine3::IDENTITY);
                 let turret_sound_name = Self::required_client_archetype(self).turret_sound.get();
                 if !turret_sound_name.is_empty() {
                     Sound::release_archetype(turret_sound_name);

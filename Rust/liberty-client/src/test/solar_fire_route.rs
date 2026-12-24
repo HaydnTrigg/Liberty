@@ -8,7 +8,7 @@ use crate::test::Autopilot;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::TestHooks;
 use liberty_game::common::Beam;
@@ -36,9 +36,9 @@ thread_local! {
 struct SolarFireShot {
     number: i32,
     owner: ObjectId,
-    start: Vector,
-    velocity: Vector,
-    last: Vector,
+    start: Vec3,
+    velocity: Vec3,
+    last: Vec3,
     fired: f64,
     closest: f32,
     crossed_hull: Option<u32>,
@@ -115,15 +115,15 @@ impl SolarFireRoute {
             common_at.x,
             common_at.y,
             common_at.z,
-            orientation.m00,
-            orientation.m01,
-            orientation.m02,
-            orientation.m10,
-            orientation.m11,
-            orientation.m12,
-            orientation.m20,
-            orientation.m21,
-            orientation.m22,
+            orientation.x_axis.x,
+            orientation.y_axis.x,
+            orientation.z_axis.x,
+            orientation.x_axis.y,
+            orientation.y_axis.y,
+            orientation.z_axis.y,
+            orientation.x_axis.z,
+            orientation.y_axis.z,
+            orientation.z_axis.z,
             ship.get_archetype()
                 .archetype_root_base()
                 .nickname
@@ -175,7 +175,7 @@ impl SolarFireRoute {
             let solar_id = solar.get_id();
             for gun in Autopilot::guns(&solar) {
                 let origin = gun.get_turret_origin();
-                let distance = (origin - ship.get_position()).magnitude();
+                let distance = (origin - ship.get_position()).length();
                 if distance < 3000.0 {
                     TestDriver::report(&format!(
                         "turret {} of {solar_id} at {:.1} {:.1} {:.1}, {distance:.1} m from the ship, muzzle velocity {:.0} m/s",
@@ -280,16 +280,16 @@ impl SolarFireRoute {
 }
 
 impl SolarFireShot {
-    fn step(&mut self, ship: &Rc<Ship>, center: Vector, to: Vector) {
+    fn step(&mut self, ship: &Rc<Ship>, center: Vec3, to: Vec3) {
         let from = self.last;
         self.last = to;
         let along = to - from;
-        let length = along.magnitude();
-        let mut closest = (from - center).magnitude();
+        let length = along.length();
+        let mut closest = (from - center).length();
         if length >= 0.001 {
             let direction = along * (1.0 / length);
-            let reached = Vector::dot(center - from, direction).clamp(0.0, length);
-            closest = (from + direction * reached - center).magnitude();
+            let reached = Vec3::dot(center - from, direction).clamp(0.0, length);
+            closest = (from + direction * reached - center).length();
             if self.crossed_hull.is_none() && closest < ship.get_radius() * 2.0 {
                 let hits: Vec<Rc<PhysicsSystemRayHit>> =
                     (0..8).map(|_| PhysicsSystemRayHit::new()).collect();

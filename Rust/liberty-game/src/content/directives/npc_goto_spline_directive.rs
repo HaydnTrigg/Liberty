@@ -7,7 +7,7 @@ use crate::content::directives::NpcDirectiveType;
 use crate::content::directives::NpcGotoDirective;
 use crate::content::directives::NpcGotoDirectiveBase;
 use crate::server::GotoType;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -61,25 +61,25 @@ impl NpcDirective for NpcGotoSplineDirective {
             let z = ini.get_float(3);
             let y = ini.get_float(2);
             let x = ini.get_float(1);
-            operation.spline.points.borrow_mut()[2] = Vector::new(x, y, z);
+            operation.spline.points.borrow_mut()[2] = Vec3::new(x, y, z);
         }
         {
             let z = ini.get_float(6);
             let y = ini.get_float(5);
             let x = ini.get_float(4);
-            operation.spline.points.borrow_mut()[0] = Vector::new(x, y, z);
+            operation.spline.points.borrow_mut()[0] = Vec3::new(x, y, z);
         }
         {
             let z = ini.get_float(9);
             let y = ini.get_float(8);
             let x = ini.get_float(7);
-            operation.spline.points.borrow_mut()[1] = Vector::new(x, y, z);
+            operation.spline.points.borrow_mut()[1] = Vec3::new(x, y, z);
         }
         {
             let z = ini.get_float(12);
             let y = ini.get_float(11);
             let x = ini.get_float(10);
-            operation.spline.points.borrow_mut()[3] = Vector::new(x, y, z);
+            operation.spline.points.borrow_mut()[3] = Vec3::new(x, y, z);
         }
         operation.range.set(ini.get_float(13));
         operation.keep_moving.set(ini.get_bool(14));

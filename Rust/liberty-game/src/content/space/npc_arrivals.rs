@@ -31,10 +31,8 @@ use crate::content::systems::DockFilter;
 use crate::content::systems::SystemInfo;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::SpaceObjects;
+use glam::{Affine3, Mat3, Vec3};
 use indexmap::IndexSet;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -71,7 +69,7 @@ impl NpcArrivals {
         let wander = parameters.base.r#type.get() == MetaBehaviorType::Wander;
         let classes = info.base.members.clone();
         let affiliation = info.base.base.reputation.required().get_affiliation();
-        let anywhere = Vector::new(0.0, 0.0, 0.0);
+        let anywhere = Vec3::new(0.0, 0.0, 0.0);
         let mut home = ObjectId::none();
         let mut destination = ObjectId::none();
         let types = Self::route_object_types();
@@ -118,7 +116,7 @@ impl NpcArrivals {
                     system.pick_dock_target(&classes, affiliation, home, anywhere, -1.0, types);
             }
         } else if route.r#type.get() == ArrivalMethod::TradeLane {
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             let direction = system.get_lane_direction(route.ring.get(), route.next_ring.get());
             if direction == PathDirection::None {
                 return;
@@ -181,8 +179,8 @@ impl NpcArrivals {
                 while destination == ObjectId::none() && !lanes.is_empty() {
                     let index = GameRandom::index(lanes.len() as i32) as usize;
                     let near_lane = lanes[index].clone();
-                    let start_nearer = (near_lane.start.get() - position).magnitude_squared()
-                        < (near_lane.end.get() - position).magnitude_squared();
+                    let start_nearer = (near_lane.start.get() - position).length_squared()
+                        < (near_lane.end.get() - position).length_squared();
                     destination = system.pick_dock_target(
                         &classes,
                         affiliation,
@@ -336,8 +334,8 @@ impl NpcArrivals {
         }
         Self::collect_obstacles(spawn, system, &mut obstacles, false);
         let placed;
-        let mut place = Vector::default();
-        let mut target = Vector::default();
+        let mut place = Vec3::default();
+        let mut target = Vec3::default();
         let path = match zone {
             Some(zone) if Self::behavior_type(&ships[0]) == MetaBehaviorType::PatrolPath => {
                 zone.get_path()
@@ -536,20 +534,20 @@ impl NpcArrivals {
             obstacles.extend(spawn.obstacles.iter().cloned());
         }
     }
-    pub fn facing_orientation(place: Vector, target: Vector) -> Matrix3 {
+    pub fn facing_orientation(place: Vec3, target: Vec3) -> Mat3 {
         let mut back = place - target;
-        back.normalize();
-        let mut right = Vector::cross(Vector::new(0.0, 1.0, 0.0), back);
-        right.normalize();
-        let mut up_vector = Vector::cross(back, right);
-        up_vector.normalize();
-        Matrix3::new(
-            [right.x, up_vector.x, back.x],
-            [right.y, up_vector.y, back.y],
-            [right.z, up_vector.z, back.z],
+        back = back.normalize();
+        let mut right = Vec3::cross(Vec3::new(0.0, 1.0, 0.0), back);
+        right = right.normalize();
+        let mut up_vector = Vec3::cross(back, right);
+        up_vector = up_vector.normalize();
+        Mat3::from_cols(
+            Vec3::new(right.x, right.y, right.z),
+            Vec3::new(up_vector.x, up_vector.y, up_vector.z),
+            Vec3::new(back.x, back.y, back.z),
         )
     }
-    pub fn add_first_goto(ships: &[Rc<NpcShipInfo>], target: Vector, range: f32) {
+    pub fn add_first_goto(ships: &[Rc<NpcShipInfo>], target: Vec3, range: f32) {
         let directive = NpcDirectiveBase::create_with_priority_npc_directive_type_npc_goto_directive_directive_priority(NpcDirectiveType::GotoPosition, ShipAiDirectivePriority::MayFight);
         directive.set_target_vector_f32_f32_object_id_bool_bool(
             target,
@@ -586,25 +584,25 @@ impl NpcArrivals {
         let mut start;
         let end;
         let distance;
-        if spawn.velocity.magnitude() <= 5.0 {
+        if spawn.velocity.length() <= 5.0 {
             start = origin;
             distance = (GameRandom::fraction() * 50.0 + 2500.0) as f32;
             end = origin;
         } else {
             let mut direction = spawn.velocity;
-            direction.normalize();
-            start = origin + direction * (spawn.velocity.magnitude() as f64 * 2.5 + 2500.0) as f32;
+            direction = direction.normalize();
+            start = origin + direction * (spawn.velocity.length() as f64 * 2.5 + 2500.0) as f32;
             end = origin - direction * 5000.0;
             let mut way = start - end;
-            way.normalize();
-            let mut side = Vector::cross(Vector::new(0.0, 1.0, 0.0), way);
+            way = way.normalize();
+            let mut side = Vec3::cross(Vec3::new(0.0, 1.0, 0.0), way);
             if side.x as f64 == 0.0 && side.y as f64 == 0.0 && side.z as f64 == 0.0 {
                 start = origin;
                 distance = (GameRandom::fraction() * 50.0 + 2500.0) as f32;
             } else {
-                side.normalize();
-                let mut offset = Vector::cross(way, side);
-                offset.normalize();
+                side = side.normalize();
+                let mut offset = Vec3::cross(way, side);
+                offset = offset.normalize();
                 start += offset * 150.0;
                 distance = 45.0;
             }
@@ -615,8 +613,8 @@ impl NpcArrivals {
                 Self::PLAYER_CLEARANCE,
             ));
         }
-        let mut position = Vector::default();
-        let mut target = Vector::default();
+        let mut position = Vec3::default();
+        let mut target = Vec3::default();
         if !SpawnPlaces::find_open_spawn_place(
             SpawnArea {
                 system,
@@ -641,21 +639,21 @@ impl NpcArrivals {
         arrival.r#type.set(ArrivalMethod::Buzz);
         ships[0].position.set(position);
         let mut back = position - target;
-        back.normalize();
-        let mut right = Vector::cross(Vector::new(0.0, 1.0, 0.0), back);
-        right.normalize();
-        let mut up_vector = Vector::cross(back, right);
-        up_vector.normalize();
-        let orientation = Matrix3::new(
-            [right.x, up_vector.x, back.x],
-            [right.y, up_vector.y, back.y],
-            [right.z, up_vector.z, back.z],
+        back = back.normalize();
+        let mut right = Vec3::cross(Vec3::new(0.0, 1.0, 0.0), back);
+        right = right.normalize();
+        let mut up_vector = Vec3::cross(back, right);
+        up_vector = up_vector.normalize();
+        let orientation = Mat3::from_cols(
+            Vec3::new(right.x, right.y, right.z),
+            Vec3::new(up_vector.x, up_vector.y, up_vector.z),
+            Vec3::new(back.x, back.y, back.z),
         );
         for ship in ships {
             ship.orientation.set(orientation);
         }
-        let mut above = Vector::cross(back, right);
-        above.normalize();
+        let mut above = Vec3::cross(back, right);
+        above = above.normalize();
         ships[0]
             .position
             .set(ships[0].position.get() + above * 50.0);
@@ -737,8 +735,8 @@ impl NpcArrivals {
                 tries += 1;
                 continue;
             }
-            let mut position = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut position = Vec3::default();
+            let mut orientation = Mat3::default();
             SpaceObjects::get_location_orientation(
                 arrival.home.get(),
                 &mut position,
@@ -751,7 +749,7 @@ impl NpcArrivals {
                 tries += 1;
                 continue;
             }
-            let distance = (position - origin).magnitude_squared();
+            let distance = (position - origin).length_squared();
             if if near_only {
                 distance > near_squared
             } else if spawn.nearby {
@@ -781,7 +779,7 @@ impl NpcArrivals {
         };
         let mut entry = ObjectId::none();
         let mut exit = ObjectId::none();
-        let mut placement = Transform::default();
+        let mut placement = Affine3::default();
         LaneRingFinder::find_lane_spawn(
             system,
             zone,
@@ -794,8 +792,8 @@ impl NpcArrivals {
         if entry == ObjectId::none() {
             return;
         }
-        let mut entry_position = Vector::default();
-        let mut entry_orientation = Matrix3::default();
+        let mut entry_position = Vec3::default();
+        let mut entry_orientation = Mat3::default();
         SpaceObjects::get_location_orientation(entry, &mut entry_position, &mut entry_orientation);
         if !SpawnPlaces::check_obstacles(entry_position, Some(&spawn.obstacles), true, false) {
             return;
@@ -804,7 +802,7 @@ impl NpcArrivals {
         arrival.next_ring.set(exit);
         arrival.r#type.set(ArrivalMethod::TradeLane);
         ships[0].position.set(placement.translation);
-        ships[0].orientation.set(placement.orientation);
+        ships[0].orientation.set(placement.matrix3);
         let directive = NpcInstantTradelaneDirective::new();
         directive.set_target(entry, exit);
         ships[0]

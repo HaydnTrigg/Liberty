@@ -4,8 +4,8 @@ use crate::common::PrimitiveMode;
 use crate::common::Rgba;
 use crate::interface::InterfaceSound;
 use crate::interface::InterfaceSoundId;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::SubObjectIds;
 use liberty_graphics::BlendFactor;
 use liberty_platform::FloatConversion;
@@ -66,7 +66,7 @@ impl SubObjectFlash {
             }
         }
     }
-    pub fn draw_ring(&self, position: Vector, size: f32) {
+    pub fn draw_ring(&self, position: Vec3, size: f32) {
         let corner_side = size * self.corner_size * 2.0;
         let triangle_half_base = size * self.triangle_width;
         let triangle_depth = size * self.triangle_depth * 2.0;
@@ -143,7 +143,7 @@ impl SubObjectFlash {
 
         OpenGl::end();
     }
-    pub fn draw(&self, camera: Option<&Rc<dyn IRenderCamera>>, position: &mut Vector) {
+    pub fn draw(&self, camera: Option<&Rc<dyn IRenderCamera>>, position: &mut Vec3) {
         OpenGl::disable(GlCapability::Texture2D);
         OpenGl::disable(GlCapability::DepthTest);
         OpenGl::ortho_camera(camera);

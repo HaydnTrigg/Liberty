@@ -24,8 +24,7 @@ use crate::common::attached_equip_update;
 use crate::common::equip_get_status;
 use crate::common::launcher_archetype_of;
 use crate::common::projectile_archetype_of;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_platform::Log;
@@ -112,38 +111,38 @@ pub trait LauncherEquip: AttachedEquip {
     fn get_power_draw_per_fire(&self) -> f32 {
         launcher_equip_get_power_draw_per_fire(self)
     }
-    fn fire(&self, target: Vector) -> FireResult {
+    fn fire(&self, target: Vec3) -> FireResult {
         launcher_equip_fire(self, target)
     }
     fn consume_fire_resources(&self) {
         launcher_equip_consume_fire_resources(self)
     }
-    fn compute_launch_info(&self, target: Vector) -> Vec<Rc<ProjectileLaunchInfo>> {
+    fn compute_launch_info(&self, target: Vec3) -> Vec<Rc<ProjectileLaunchInfo>> {
         launcher_equip_compute_launch_info(self, target)
     }
     fn compute_launch_info_one_barrel(
         &self,
         launch: &Rc<ProjectileLaunchInfo>,
         barrel: i32,
-        target: Vector,
+        target: Vec3,
     ) {
         launcher_equip_compute_launch_info_one_barrel(self, launch, barrel, target)
     }
     fn compute_projectile_position_and_velocity_one_barrel(
         &self,
-        position: &mut Vector,
-        velocity: &mut Vector,
+        position: &mut Vec3,
+        velocity: &mut Vec3,
         barrel: i32,
-        target: Vector,
+        target: Vec3,
     ) {
         let barrel_position = self.get_barrel_world_position(barrel as u32);
         let mut direction = target - barrel_position;
-        direction.resize(
-            self.launcher_archetype()
+        direction = direction.normalize()
+            * (self
+                .launcher_archetype()
                 .archetype_launcher_base()
                 .muzzle_velocity
-                .get(),
-        );
+                .get());
         *position = barrel_position;
         *velocity = direction;
     }
@@ -165,25 +164,25 @@ pub trait LauncherEquip: AttachedEquip {
     fn refire_delay_elapsed(&self) -> bool {
         launcher_equip_efire_delay_elapsed(self)
     }
-    fn get_barrel_world_position(&self, barrel: u32) -> Vector {
+    fn get_barrel_world_position(&self, barrel: u32) -> Vec3 {
         let barrels = self.launcher_equip_base().barrels.borrow().clone();
         if self.is_destroyed() || barrel >= barrels.len() as u32 {
-            return Vector::new(0.0, 0.0, 0.0);
+            return Vec3::new(0.0, 0.0, 0.0);
         }
         let transform = barrels[barrel as usize].hardpoint.transform();
-        transform.rotate_translate(barrels[barrel as usize].position)
+        transform.transform_point3(barrels[barrel as usize].position)
     }
-    fn get_barrel_world_direction(&self, barrel: u32) -> Vector {
+    fn get_barrel_world_direction(&self, barrel: u32) -> Vec3 {
         let barrels = self.launcher_equip_base().barrels.borrow().clone();
         if self.is_destroyed() || barrel >= barrels.len() as u32 {
-            return Vector::new(0.0, 0.0, 0.0);
+            return Vec3::new(0.0, 0.0, 0.0);
         }
         let orientation =
             barrels[barrel as usize].hardpoint.orientation() * barrels[barrel as usize].orientation;
-        -orientation.get_k()
+        -orientation.z_axis
     }
-    fn get_average_barrel_world_position(&self) -> Vector {
-        let mut sum = Vector::new(0.0, 0.0, 0.0);
+    fn get_average_barrel_world_position(&self) -> Vec3 {
+        let mut sum = Vec3::new(0.0, 0.0, 0.0);
         let count = self.get_projectiles_per_fire() as i32;
         for barrel in 0..count {
             sum += self.get_barrel_world_position(barrel as u32);
@@ -191,8 +190,8 @@ pub trait LauncherEquip: AttachedEquip {
         sum /= count as f32;
         sum
     }
-    fn get_average_barrel_world_direction(&self) -> Vector {
-        let mut sum = Vector::new(0.0, 0.0, 0.0);
+    fn get_average_barrel_world_direction(&self) -> Vec3 {
+        let mut sum = Vec3::new(0.0, 0.0, 0.0);
         let count = self.get_projectiles_per_fire() as i32;
         for barrel in 0..count {
             sum += self.get_barrel_world_direction(barrel as u32);
@@ -203,7 +202,7 @@ pub trait LauncherEquip: AttachedEquip {
     fn get_projectiles_per_fire(&self) -> u32 {
         self.launcher_equip_base().barrels.borrow().len() as u32
     }
-    fn can_fire(&self, target: Vector) -> FireResult {
+    fn can_fire(&self, target: Vec3) -> FireResult {
         launcher_equip_can_fire(self, target)
     }
 }
@@ -309,10 +308,7 @@ pub fn launcher_equip_get_power_draw_per_fire<This: LauncherEquip + ?Sized>(this
             .get()
 }
 
-pub fn launcher_equip_fire<This: LauncherEquip + ?Sized>(
-    this: &This,
-    target: Vector,
-) -> FireResult {
+pub fn launcher_equip_fire<This: LauncherEquip + ?Sized>(this: &This, target: Vec3) -> FireResult {
     let result = this.can_fire(target);
     if result != FireResult::RefireDelay {
         this.launcher_equip_base().time_since_fire.set(0.0);
@@ -328,7 +324,7 @@ pub fn launcher_equip_consume_fire_resources<This: LauncherEquip + ?Sized>(this:
 
 pub fn launcher_equip_compute_launch_info<This: LauncherEquip + ?Sized>(
     this: &This,
-    target: Vector,
+    target: Vec3,
 ) -> Vec<Rc<ProjectileLaunchInfo>> {
     let count = this.get_projectiles_per_fire();
     let mut launches: Vec<Rc<ProjectileLaunchInfo>> = Vec::new();
@@ -344,10 +340,10 @@ pub fn launcher_equip_compute_launch_info_one_barrel<This: LauncherEquip + ?Size
     this: &This,
     launch: &Rc<ProjectileLaunchInfo>,
     barrel: i32,
-    target: Vector,
+    target: Vec3,
 ) {
     let owner_velocity = this.get_owner().get_velocity();
-    let mut velocity = Vector::default();
+    let mut velocity = Vec3::default();
     let mut position = launch.position.get();
     this.compute_projectile_position_and_velocity_one_barrel(
         &mut position,
@@ -463,7 +459,7 @@ pub fn launcher_equip_efire_delay_elapsed<This: LauncherEquip + ?Sized>(this: &T
 
 pub fn launcher_equip_can_fire<This: LauncherEquip + ?Sized>(
     this: &This,
-    _target: Vector,
+    _target: Vec3,
 ) -> FireResult {
     if this.is_destroyed() {
         return FireResult::ObjectDestroyed;
@@ -496,12 +492,12 @@ pub fn launcher_equip_can_fire<This: LauncherEquip + ?Sized>(
 pub struct LauncherEquipBarrel {
     pub this: Weak<Self>,
     pub hardpoint: Rc<EngineInstance>,
-    pub orientation: Matrix3,
-    pub position: Vector,
+    pub orientation: Mat3,
+    pub position: Vec3,
 }
 
 impl LauncherEquipBarrel {
-    pub fn new(hardpoint: Rc<EngineInstance>, orientation: Matrix3, position: Vector) -> Rc<Self> {
+    pub fn new(hardpoint: Rc<EngineInstance>, orientation: Mat3, position: Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             hardpoint,

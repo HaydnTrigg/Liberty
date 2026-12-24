@@ -21,7 +21,7 @@ use crate::test::DockingRoute;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::GameObject;
 use liberty_game::common::Loot;
@@ -280,7 +280,7 @@ impl MissionRun {
         {
             self.report_status(None);
             Autopilot::cruise_off(&Autopilot::player_ship());
-            if (enemy.get_position() - Autopilot::player_object().get_position()).magnitude()
+            if (enemy.get_position() - Autopilot::player_object().get_position()).length()
                 > Autopilot::FIRE_RANGE
             {
                 Autopilot::order(
@@ -406,7 +406,7 @@ impl MissionRun {
             self.loot_id = nearest.get_id();
             TestDriver::report(&format!(
                 "the mission's loot is {:.0} m away",
-                (nearest.get_position() - Autopilot::player_object().get_position()).magnitude()
+                (nearest.get_position() - Autopilot::player_object().get_position()).length()
             ));
         }
         Some(nearest)
@@ -459,7 +459,7 @@ impl MissionRun {
             self.launch_missiles(&ship, center);
         }
     }
-    fn launch_missiles(&mut self, ship: &Rc<Ship>, point: Vector) {
+    fn launch_missiles(&mut self, ship: &Rc<Ship>, point: Vec3) {
         let now = Autopilot::game_now();
         if now.wrapping_sub(self.last_missile) >= Self::MISSILE_INTERVAL {
             self.last_missile = now;
@@ -497,7 +497,7 @@ impl MissionRun {
                 };
                 route += &format!(
                     " {place} {:.0} m;",
-                    (waypoint.position.get() - position).magnitude()
+                    (waypoint.position.get() - position).length()
                 );
             }
             TestDriver::report(&format!("route to the base:{route}"));
@@ -506,7 +506,7 @@ impl MissionRun {
         if self.phase == MissionRunPhase::Return {
             TestDriver::report(&format!(
                 "the base is {:.0} m away{}; {} waypoint(s){}",
-                (self.home.position - position).magnitude(),
+                (self.home.position - position).length(),
                 if Player::system() == self.home.system {
                     ""
                 } else {
@@ -520,24 +520,24 @@ impl MissionRun {
                 }
             ));
         }
-        let mut place = Vector::default();
+        let mut place = Vec3::default();
         let mut distance = match objective
             .filter(|objective| objective.get_location(&mut place, &mut SystemId::none()))
         {
-            Some(_) => format!("{:.0} m", (place - position).magnitude()),
+            Some(_) => format!("{:.0} m", (place - position).length()),
             None => "no place".to_string(),
         };
         let hostile = Self::nearest_hostile(ObjectKind::Ship).map(|enemy| {
             format!(
                 "; hostile {:.0} m away",
-                (enemy.get_position() - position).magnitude()
+                (enemy.get_position() - position).length()
             )
         });
         if let Some(installation) = Self::nearest_hostile(ObjectKind::Solar)
             .and_then(|installation| Autopilot::common_object(&installation))
         {
-            let gap = (installation.get_center_of_mass() - position).magnitude()
-                - installation.get_radius();
+            let gap =
+                (installation.get_center_of_mass() - position).length() - installation.get_radius();
             distance += &format!("; installation {gap:.0} m from its hull");
         }
         TestDriver::report(&format!(

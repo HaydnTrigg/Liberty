@@ -12,7 +12,7 @@ use crate::test::FlyRoute;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::ArchetypeMunitionSeekerType;
 use liberty_game::common::Beam;
@@ -95,11 +95,11 @@ impl CombatRoute {
         }
         health
     }
-    pub fn aim_point(target_ship: &Rc<Ship>) -> Vector {
+    pub fn aim_point(target_ship: &Rc<Ship>) -> Vec3 {
         let mut point = target_ship.get_position();
         let mut fewest = 0.0;
         for group in Self::living_groups(target_ship) {
-            let mut middle = Vector::default();
+            let mut middle = Vec3::default();
             if group.get_center_of_mass(&mut middle)
                 && (fewest == 0.0 || group.get_hit_points() < fewest)
             {
@@ -126,7 +126,7 @@ impl CombatRoute {
             };
             if other.get_hit_points() <= 0.0
                 || NeuroNet::get_standing(player.as_ref(), Some(&object)) != Standing::Hostile
-                || other.get_velocity().magnitude() > Self::CRUISE_SPEED
+                || other.get_velocity().length() > Self::CRUISE_SPEED
                 || COMBAT_ROUTE_SKIPPED_TARGETS
                     .with(|skipped| skipped.borrow().contains(&object.get_id()))
             {
@@ -134,7 +134,7 @@ impl CombatRoute {
             }
             let distance = (object.get_position() + other.get_velocity() * Self::LOOK_AHEAD_TIME
                 - Autopilot::player_object().get_position())
-            .magnitude();
+            .length();
             if distance < nearest_distance {
                 nearest = Some(object);
                 nearest_distance = distance;
@@ -161,12 +161,12 @@ impl CombatRoute {
         trail.target.set(target);
         trail.distance.set(Self::TRAIL_DISTANCE);
         Autopilot::set_directive(ship, BehaviorType::Trail, Some(trail));
-        let away = (nearest.get_position() - Autopilot::player_object().get_position()).magnitude();
+        let away = (nearest.get_position() - Autopilot::player_object().get_position()).length();
         TestDriver::report(&format!(
             "target {target}, {away:.0} m away, {health:.0} hit points, {parts} parts"
         ));
     }
-    pub fn fire_at(ship: &Rc<Ship>, point: Vector, velocity: Vector) {
+    pub fn fire_at(ship: &Rc<Ship>, point: Vec3, velocity: Vec3) {
         for gun in Autopilot::guns(ship) {
             let mut time = 0.0;
             if gun.munition_archetype().seeker.get() != ArchetypeMunitionSeekerType::None
@@ -231,7 +231,7 @@ impl CombatRoute {
             TestDriver::report("a bullet hit the target");
         } else if !COMBAT_ROUTE_HIT.get()
             && (Autopilot::game_now().wrapping_sub(COMBAT_ROUTE_PICK_TIME.get()) > Self::HIT_TIME
-                || target_ship.get_velocity().magnitude() > Self::CRUISE_SPEED)
+                || target_ship.get_velocity().length() > Self::CRUISE_SPEED)
         {
             COMBAT_ROUTE_SKIPPED_TARGETS
                 .with(|skipped| skipped.borrow_mut().push(COMBAT_ROUTE_TARGET_ID.get()));
@@ -274,7 +274,7 @@ impl CombatRoute {
             RouteSteps::next().await;
         }
     }
-    pub fn face_position(ship: &Rc<Ship>, position: Vector, engine_kill: bool) {
+    pub fn face_position(ship: &Rc<Ship>, position: Vec3, engine_kill: bool) {
         let face = ShipAiFaceDirective::new();
         face.face_type.set(FaceType::Position);
         face.target.set(ObjectId::none());
@@ -282,7 +282,7 @@ impl CombatRoute {
         face.engine_kill.set(engine_kill);
         Autopilot::set_directive(ship, BehaviorType::Face, Some(face));
     }
-    fn in_sight(position: Vector, solar: &Rc<Solar>, gun: &Rc<GunEquip>) -> bool {
+    fn in_sight(position: Vec3, solar: &Rc<Solar>, gun: &Rc<GunEquip>) -> bool {
         let origin = gun.get_turret_origin();
         let hit = [PhysicsSystemRayHit::new()];
         let object: Rc<dyn GameObject> = solar.clone();
@@ -314,7 +314,7 @@ impl CombatRoute {
             .filter_map(Autopilot::solar_of)
         {
             for gun in Autopilot::guns(&solar) {
-                let distance = (gun.get_turret_origin() - position).magnitude();
+                let distance = (gun.get_turret_origin() - position).length();
                 if !gun.is_destroyed()
                     && (turret.is_none() || distance < nearest_distance)
                     && Self::in_sight(position, &solar, &gun)
@@ -368,13 +368,13 @@ impl CombatRoute {
         };
 
         let mut to_turret = turret.gun.get_turret_origin() - position;
-        let distance = to_turret.magnitude();
+        let distance = to_turret.length();
         if !turret.coasting && distance < Self::COAST_DISTANCE {
             turret.coasting = true;
             Self::face_position(&ship, turret.gun.get_turret_origin(), true);
         }
-        to_turret.normalize();
-        if Vector::dot(Autopilot::forward(&ship), to_turret) > Self::FIRE_FACING {
+        to_turret = to_turret.normalize();
+        if Vec3::dot(Autopilot::forward(&ship), to_turret) > Self::FIRE_FACING {
             Self::fire_at(&ship, turret.gun.get_turret_origin(), -ship.get_velocity());
         }
     }

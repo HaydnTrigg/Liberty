@@ -58,7 +58,7 @@ impl DockingRoute {
         let now = Autopilot::game_now();
         if now.wrapping_sub(DOCKING_ROUTE_LAST_STATUS.get()) >= Self::STATUS_INTERVAL {
             DOCKING_ROUTE_LAST_STATUS.set(now);
-            let distance = (place.position - Autopilot::player_object().get_position()).magnitude();
+            let distance = (place.position - Autopilot::player_object().get_position()).length();
             TestDriver::report(&format!(
                 "docking with the base; {}, {distance:.0} m away",
                 Autopilot::player_behavior().0

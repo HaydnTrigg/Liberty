@@ -15,9 +15,9 @@ use crate::simulation::{
     SimulationUnit, TimeEvent,
 };
 use crate::utility::{
-    FloatPoint, IIndexedVectorListElement, MinList, NumericLimits, OptLink, OptWeakLink,
-    PhysicsTime, same,
+    IIndexedVectorListElement, MinList, NumericLimits, OptLink, OptWeakLink, PhysicsTime, same,
 };
+use glam::Vec3;
 
 thread_local! {
     static CURRENT_IMPACT_MIN_DISTANCE: RefCell<Option<Rc<dyn Collision>>> = const { RefCell::new(None) };
@@ -44,7 +44,7 @@ pub struct MinDistance {
     pub length: Cell<f32>,
     pub contact_dot_center_difference: Cell<f32>,
     pub sum_angular_hull_time: Cell<f32>,
-    pub contact_plane: Cell<FloatPoint>,
+    pub contact_plane: Cell<Vec3>,
     pub recalculation_time_code: Cell<i32>,
     pub next: OptLink<MinDistance>,
     pub previous: OptWeakLink<MinDistance>,
@@ -245,7 +245,7 @@ impl MinDistance {
             length: Cell::new(0.0),
             contact_dot_center_difference: Cell::new(0.0),
             sum_angular_hull_time: Cell::new(0.0),
-            contact_plane: Cell::new(FloatPoint::default()),
+            contact_plane: Cell::new(Vec3::ZERO),
             recalculation_time_code: Cell::new(0),
             next: OptLink::none(),
             previous: OptWeakLink::none(),
@@ -420,17 +420,17 @@ impl MinDistance {
         }
 
         let contact_plane = self.contact_plane.get();
-        event_solver.projected_center_speed = second_core.speed.get().dot_product(&contact_plane)
-            - first_core.speed.get().dot_product(&contact_plane);
+        event_solver.projected_center_speed =
+            second_core.speed.get().dot(contact_plane) - first_core.speed.get().dot(contact_plane);
 
         let mut first_projected_rotation_speed =
-            contact_plane.dot_product(&first_core.rotation_axis_world_space.get());
+            contact_plane.dot(first_core.rotation_axis_world_space.get());
         first_projected_rotation_speed *= first_projected_rotation_speed;
         first_projected_rotation_speed = (1.001f32 - first_projected_rotation_speed).sqrt()
             * first_core.max_surface_rotation_speed.get();
 
         let mut second_projected_rotation_speed =
-            contact_plane.dot_product(&second_core.rotation_axis_world_space.get());
+            contact_plane.dot(second_core.rotation_axis_world_space.get());
         second_projected_rotation_speed *= second_projected_rotation_speed;
         second_projected_rotation_speed = (1.001f32 - second_projected_rotation_speed).sqrt()
             * second_core.max_surface_rotation_speed.get();
@@ -550,9 +550,9 @@ impl MinDistance {
         let second_core = second_object.physical_core.get();
 
         let current_time = first_object.environment.get().current_time.get();
-        let mut first_center = FloatPoint::default();
+        let mut first_center = Vec3::ZERO;
         first_core.calculate_position_at(current_time, &mut first_center);
-        let mut second_center = FloatPoint::default();
+        let mut second_center = Vec3::ZERO;
         second_core.calculate_position_at(current_time, &mut second_center);
 
         let center_difference = first_center - second_center;
@@ -566,8 +566,7 @@ impl MinDistance {
         let total_speed = first_speed + second_speed;
 
         if !self.disable_halfspace_optimization.get() {
-            let new_contact_dot_center_difference =
-                center_difference.dot_product(&self.contact_plane.get());
+            let new_contact_dot_center_difference = center_difference.dot(self.contact_plane.get());
             let delta_center_distance =
                 self.contact_dot_center_difference.get() - new_contact_dot_center_difference;
 

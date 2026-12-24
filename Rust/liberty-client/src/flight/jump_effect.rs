@@ -18,10 +18,8 @@ use crate::flight::JumpShipEffectDescriptor;
 use crate::flight::JumpState;
 use crate::flight::Space;
 use crate::flight::same_client_object;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::HardpointInfo;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
@@ -70,10 +68,10 @@ pub struct JumpEffect {
     pub ship: RefCell<Rc<ClientShip>>,
     pub tunnel_effect_stopped: Cell<bool>,
     pub time_in_state: Cell<f32>,
-    pub arrival_position: Cell<Vector>,
-    pub arrival_orientation: Cell<Matrix3>,
+    pub arrival_position: Cell<Vec3>,
+    pub arrival_orientation: Cell<Mat3>,
     pub destination_system: SystemId,
-    pub jump_out_transform: Transform,
+    pub jump_out_transform: Affine3,
     pub jumping_in: Cell<bool>,
 }
 
@@ -158,12 +156,13 @@ impl JumpEffect {
             &mut hardpoint,
         ) {
             Hierarchy::hardpoint_to_world(index.as_ref(), &mut hardpoint);
-            effect.jump_out_transform = Transform::new(hardpoint.orientation, hardpoint.point);
+            effect.jump_out_transform =
+                Affine3::from_mat3_translation(hardpoint.orientation, hardpoint.point);
         } else {
             Log::error(&format!(
                 "Hardpoint ({hardpoint_name}) not found on jumpgate"
             ));
-            effect.jump_out_transform = Transform::identity();
+            effect.jump_out_transform = Affine3::IDENTITY;
         }
 
         if same_client_object(Some(owner), Space::get_player().as_ref()) {
@@ -451,10 +450,10 @@ impl JumpEffect {
             ship: RefCell::new(owner),
             tunnel_effect_stopped: Cell::new(false),
             time_in_state: Cell::new(0.0),
-            arrival_position: Cell::new(Vector::default()),
-            arrival_orientation: Cell::new(Matrix3::default()),
+            arrival_position: Cell::new(Vec3::default()),
+            arrival_orientation: Cell::new(Mat3::default()),
             destination_system: SystemId::default(),
-            jump_out_transform: Transform::identity(),
+            jump_out_transform: Affine3::IDENTITY,
             jumping_in: Cell::new(false),
         }
     }
@@ -519,7 +518,7 @@ impl JumpEffect {
         if !Self::factory().create(
             self.tunnel_effect_name,
             self.jump_out_transform,
-            Vector::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 0.0),
             Some(&self.tunnel_effect),
         ) {
             Log::warning(&format!(
@@ -544,18 +543,18 @@ impl JumpEffect {
         self.tunnel_effect.attach(
             Some(&object),
             ship.get_instance().as_ref(),
-            Transform::identity(),
+            Affine3::IDENTITY,
         );
         if Self::factory().create(
             name,
-            Transform::from_translation(ship.get_position()),
-            Vector::new(0.0, 0.0, 0.0),
+            Affine3::from_translation(ship.get_position()),
+            Vec3::new(0.0, 0.0, 0.0),
             Some(&self.out_effect),
         ) {
             self.out_effect.attach(
                 Some(&object),
                 ship.get_instance().as_ref(),
-                Transform::identity(),
+                Affine3::IDENTITY,
             );
         } else {
             Log::warning(&format!(
@@ -572,14 +571,14 @@ impl JumpEffect {
         let name = self.ship_effect.borrow().jump_in_effect.get();
         if Self::factory().create(
             name,
-            Transform::from_translation(ship.get_position()),
-            Vector::new(0.0, 0.0, 0.0),
+            Affine3::from_translation(ship.get_position()),
+            Vec3::new(0.0, 0.0, 0.0),
             Some(&self.in_effect),
         ) {
             self.in_effect.attach(
                 Some(&object),
                 ship.get_instance().as_ref(),
-                Transform::identity(),
+                Affine3::IDENTITY,
             );
         } else {
             Log::warning(&format!(
@@ -592,7 +591,7 @@ impl JumpEffect {
     pub fn jump_done(&self) {
         self.set_tunnel_state(GateTunnelState::JumpDone);
 
-        let origin = Transform::from_translation(Vector::new(0.0, 0.0, 0.0));
+        let origin = Affine3::from_translation(Vec3::new(0.0, 0.0, 0.0));
         let ship = self.ship.borrow().clone();
         let object: Rc<dyn SpaceObject> = ship.clone();
         let (effect, kind) = if same_client_object(Some(&ship), Space::get_player().as_ref()) {

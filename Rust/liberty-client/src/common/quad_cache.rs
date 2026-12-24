@@ -10,10 +10,10 @@ use crate::images::BigImageRectangle;
 use crate::images::BigImageUv;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
+use glam::Vec3;
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CompareFunction;
 use liberty_graphics::CullMode;
@@ -108,7 +108,7 @@ impl QuadCache {
     }
     pub fn add_billboard(
         camera: &Rc<dyn IRenderCamera>,
-        position: Vector,
+        position: Vec3,
         color: u32,
         size: f32,
         angle: f32,
@@ -200,28 +200,28 @@ impl QuadCache {
             let current = list.required_current();
             let mut vertices = current.add_vertices(4);
             vertices[0].set(
-                Vector::new(corner_x[0], corner_y[0], depth),
+                Vec3::new(corner_x[0], corner_y[0], depth),
                 rhw,
                 color,
                 uv.x0,
                 uv.y0,
             );
             vertices[1].set(
-                Vector::new(corner_x[1], corner_y[1], depth),
+                Vec3::new(corner_x[1], corner_y[1], depth),
                 rhw,
                 color,
                 uv.x0,
                 uv.y1,
             );
             vertices[2].set(
-                Vector::new(corner_x[2], corner_y[2], depth),
+                Vec3::new(corner_x[2], corner_y[2], depth),
                 rhw,
                 color,
                 uv.x1,
                 uv.y1,
             );
             vertices[3].set(
-                Vector::new(corner_x[3], corner_y[3], depth),
+                Vec3::new(corner_x[3], corner_y[3], depth),
                 rhw,
                 color,
                 uv.x1,
@@ -231,14 +231,14 @@ impl QuadCache {
     }
     pub fn add_flare(
         view: Option<&Rc<dyn IRenderCamera>>,
-        position: Vector,
+        position: Vec3,
         first_color: &[f32],
         second_color: &[f32],
         first_size: f32,
         second_size: f32,
     ) {
         let camera = Required::require(view);
-        let mut view_point = camera.inverse_transform().rotate_translate(position);
+        let mut view_point = camera.inverse_transform().transform_point3(position);
         view_point.z = (f64::from(view_point.z) - f64::from(view_point.z) * 0.001) as f32;
         if view_point.z - camera.z_near() >= 0.0 {
             return;
@@ -444,10 +444,10 @@ impl QuadCache {
     }
     pub fn project(
         camera: &Rc<dyn IRenderCamera>,
-        position: Vector,
+        position: Vec3,
         radius: f32,
     ) -> Option<ProjectedQuad> {
-        let view_point = camera.inverse_transform().rotate_translate(position);
+        let view_point = camera.inverse_transform().transform_point3(position);
         if view_point.z - camera.z_near() >= 0.0 {
             return None;
         }
@@ -689,10 +689,10 @@ impl QuadCacheBatch {
             let rect = quad.rect.get();
             let uv = quad.uv.get();
             let (z, rhw, color) = (quad.z.get(), quad.rhw.get(), quad.color.get());
-            drawn[at].set(Vector::new(rect.x0, rect.y0, z), rhw, color, uv.x0, uv.y0);
-            drawn[at + 1].set(Vector::new(rect.x0, rect.y1, z), rhw, color, uv.x0, uv.y1);
-            drawn[at + 2].set(Vector::new(rect.x1, rect.y1, z), rhw, color, uv.x1, uv.y1);
-            drawn[at + 3].set(Vector::new(rect.x1, rect.y0, z), rhw, color, uv.x1, uv.y0);
+            drawn[at].set(Vec3::new(rect.x0, rect.y0, z), rhw, color, uv.x0, uv.y0);
+            drawn[at + 1].set(Vec3::new(rect.x0, rect.y1, z), rhw, color, uv.x0, uv.y1);
+            drawn[at + 2].set(Vec3::new(rect.x1, rect.y1, z), rhw, color, uv.x1, uv.y1);
+            drawn[at + 3].set(Vec3::new(rect.x1, rect.y0, z), rhw, color, uv.x1, uv.y0);
             at += 4;
         }
         let vertices = self.vertices.borrow();
@@ -789,7 +789,7 @@ pub struct QuadCacheVertex {
 }
 
 impl QuadCacheVertex {
-    pub fn set(&mut self, position: Vector, rhw: f32, diffuse: u32, u: f32, v: f32) {
+    pub fn set(&mut self, position: Vec3, rhw: f32, diffuse: u32, u: f32, v: f32) {
         self.x = position.x;
         self.y = position.y;
         self.z = position.z;

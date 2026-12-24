@@ -101,9 +101,7 @@ use crate::server::space::server_object_kill;
 use crate::server::space::server_object_limit_damage;
 use crate::server::space::server_object_process_damage_hit;
 use crate::server::space::server_object_update;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_platform::FloatConversion;
@@ -140,7 +138,7 @@ impl ServerEquippedObjectBase {
             fired: RefCell::new(None),
         }
     }
-    fn require_target(target: Option<Vector>) -> Vector {
+    fn require_target(target: Option<Vec3>) -> Vec3 {
         target.expect("A shot that needs a target has none.")
     }
     pub fn loot_allowed(client: ClientId, object: &Rc<dyn GameObject>) -> bool {
@@ -380,8 +378,8 @@ pub trait ServerEquippedObject: ServerObject {
                 .borrow()[value.dock_index.get() as usize]
                 .clone();
 
-            let mut position = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut position = Vec3::default();
+            let mut orientation = Mat3::default();
             equipped_object.get_launch_point(
                 &mut position,
                 &mut orientation,
@@ -396,15 +394,15 @@ pub trait ServerEquippedObject: ServerObject {
                 &mut hardpoint,
                 &mut mount_info,
             );
-            let mount = Transform::new(mount_info.orientation, mount_info.point);
+            let mount = Affine3::from_mat3_translation(mount_info.orientation, mount_info.point);
             let world = ship
                 .get_instance()
                 .map(|instance| instance.transform())
-                .unwrap_or(Transform::identity())
+                .unwrap_or(Affine3::IDENTITY)
                 * mount;
 
             let offset = world.translation - position;
-            if offset.magnitude_squared() >= dock.radius.get() * dock.radius.get() {
+            if offset.length_squared() >= dock.radius.get() * dock.radius.get() {
                 node = current.next();
                 continue;
             }
@@ -806,7 +804,7 @@ pub trait ServerEquippedObject: ServerObject {
             let attached = AttachedEquipBase::cast_equip(Some(&equipment))
                 .expect("Unable to cast the equipment to attached equipment.");
             let mut radius = 0.0;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             attached.get_radius(&mut radius);
             attached.get_center_of_mass(&mut center);
             let thirds = ServerObjectBase::explosion_thirds(
@@ -834,7 +832,7 @@ pub trait ServerEquippedObject: ServerObject {
         let mut group = manager.traverse(&groups);
         while let Some(current) = group {
             let mut radius = 0.0;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             current.get_radius(&mut radius);
             current.get_center_of_mass(&mut center);
             let thirds = ServerObjectBase::explosion_thirds(
@@ -866,7 +864,7 @@ pub trait ServerEquippedObject: ServerObject {
             return;
         }
 
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         let radius = equipped_object.get_physical_radius(&mut center);
         let thirds = ServerObjectBase::explosion_thirds(
             &explosion.explosion,
@@ -907,7 +905,7 @@ pub trait ServerEquippedObject: ServerObject {
             let shield = AttachedEquipBase::cast_equip(Some(&equipment))
                 .expect("Unable to cast the equipment to attached equipment.");
             let mut radius = 0.0;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             shield.get_radius(&mut radius);
             shield.get_center_of_mass(&mut center);
             let thirds = ServerObjectBase::explosion_thirds(
@@ -1727,9 +1725,9 @@ pub trait ServerEquippedObject: ServerObject {
 
             let orientation = launch.orientation.get();
             let spin =
-                orientation.get_i() * ((f64::from(GameRandom::next_single()) * 0.8 - 0.4) as f32);
+                orientation.x_axis * ((f64::from(GameRandom::next_single()) * 0.8 - 0.4) as f32);
             launch.angular_velocity.set(
-                orientation.get_k() * ((f64::from(GameRandom::next_single()) * 0.8 - 0.4) as f32)
+                orientation.z_axis * ((f64::from(GameRandom::next_single()) * 0.8 - 0.4) as f32)
                     + spin,
             );
 
@@ -1773,12 +1771,12 @@ pub trait ServerEquippedObject: ServerObject {
             index
                 .as_ref()
                 .map(|instance| instance.orientation())
-                .unwrap_or(Matrix3::identity()),
+                .unwrap_or(Mat3::IDENTITY),
         );
 
-        let mut linear = Vector::default();
-        let mut impulse = Vector::default();
-        let mut angular = Vector::default();
+        let mut linear = Vec3::default();
+        let mut impulse = Vec3::default();
+        let mut angular = Vec3::default();
         ExplosiveImpulses::compute(index.as_ref(), &mut linear, &mut impulse, &mut angular);
         let archetype = attached.attached_equipment_archetype();
         impulse *= archetype
@@ -1796,9 +1794,9 @@ pub trait ServerEquippedObject: ServerObject {
         let spin_z = GameRandom::next_single();
         let spin_y = GameRandom::next_single();
         let spin_x = GameRandom::next_single();
-        let mut angular_velocity = Vector::new(spin_x, spin_y, spin_z);
+        let mut angular_velocity = Vec3::new(spin_x, spin_y, spin_z);
         angular_velocity *= ((f64::from(GameRandom::next_single()) * 3.0 + 2.0)
-            / f64::from(angular_velocity.magnitude())) as f32;
+            / f64::from(angular_velocity.length())) as f32;
         loot.angular_velocity.set(angular_velocity);
         loot.temporary.set(equipment.is_temporary());
         true
@@ -1913,7 +1911,7 @@ pub fn server_equipped_object_fire_weapons<This: ServerEquippedObject + ?Sized>(
     this: &This,
     guns: &[u16],
     count: u32,
-    target: Option<Vector>,
+    target: Option<Vec3>,
     client: ClientId,
 ) {
     if this.get_system().is_none() || this.is_dead() {
@@ -1979,7 +1977,8 @@ pub fn server_equipped_object_fire_weapons<This: ServerEquippedObject + ?Sized>(
         {
             let transform = gun_target.get_transform();
             position = transform
-                .inverse_rotate_translate(ServerEquippedObjectBase::require_target(target));
+                .inverse()
+                .transform_point3(ServerEquippedObjectBase::require_target(target));
         }
         this.required_system()
             .guns_fired(this.get_id(), &fired, position, client);
@@ -2542,7 +2541,7 @@ pub fn server_equipped_object_process_explosion_damage_hull<This: ServerEquipped
     let equipped_object = this.common_equipped_object();
 
     let mut radius = 0.0;
-    let mut center = Vector::default();
+    let mut center = Vec3::default();
     equipped_object.get_explosion_damage_bounding_sphere(&mut radius, &mut center);
     let thirds = ServerObjectBase::explosion_thirds(
         &explosion.explosion,

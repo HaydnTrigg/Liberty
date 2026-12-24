@@ -25,8 +25,7 @@ use crate::interface::window_control_delete;
 use crate::interface::window3_d_update_disabled;
 use crate::screens::Messaging;
 use crate::screens::Player;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::BaseWatcher;
@@ -140,13 +139,7 @@ impl HudWaypoint {
         }
         false
     }
-    pub fn set_waypoint(
-        &self,
-        position: Vector,
-        is_player_waypoint: bool,
-        index: i32,
-        number: i32,
-    ) {
+    pub fn set_waypoint(&self, position: Vec3, is_player_waypoint: bool, index: i32, number: i32) {
         if self.solar.get().is_some()
             && is_player_waypoint == self.is_player_waypoint.get()
             && index == self.waypoint_index.get()
@@ -205,12 +198,12 @@ impl HudWaypoint {
         self.targeted.set(true);
         self.reached.set(false);
         if let Some(ship) = Space::get_player()
-            && (ship.get_position() - self.required_solar().get_position()).magnitude() <= 100.0
+            && (ship.get_position() - self.required_solar().get_position()).length() <= 100.0
         {
             self.reached.set(true);
         }
     }
-    pub fn is_at(&self, position: Vector) -> bool {
+    pub fn is_at(&self, position: Vec3) -> bool {
         self.solar.get().is_some()
             && self.targeted.get()
             && Self::is_near(self.required_solar().get_position(), position)
@@ -220,7 +213,7 @@ impl HudWaypoint {
             .get()
             .map(|solar| solar.require_client_game_object())
     }
-    pub fn is_near(first: Vector, second: Vector) -> bool {
+    pub fn is_near(first: Vec3, second: Vec3) -> bool {
         let offset = first - second;
         offset.x.abs() < 2.0 && offset.y.abs() < 2.0 && offset.z.abs() < 2.0
     }
@@ -263,13 +256,13 @@ impl Window3D for HudWaypoint {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -277,7 +270,7 @@ impl Window3D for HudWaypoint {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         self.move_to(self.base.base.transform.get().translation);
         self.setup_own(parent)
     }
@@ -366,12 +359,12 @@ impl IHudItem for HudWaypoint {
                     let count = Player::get_objective_count();
                     let position = self.required_solar().get_position();
                     for objective_index in 0..count {
-                        let mut location = Vector::default();
+                        let mut location = Vec3::default();
                         let mut system = SystemId::none();
                         if Player::require_objective(objective_index)
                             .get_location(&mut location, &mut system)
                             && Player::system() == system
-                            && (location - position).magnitude_squared() < 16.0
+                            && (location - position).length_squared() < 16.0
                         {
                             exists = true;
                             break;
@@ -386,7 +379,7 @@ impl IHudItem for HudWaypoint {
                     return;
                 }
 
-                let distance = (ship.get_position() - target.get_position()).magnitude();
+                let distance = (ship.get_position() - target.get_position()).length();
                 if distance < 15.0 {
                     self.fade.set(0.0);
                 } else if distance < 100.0 {
@@ -416,7 +409,7 @@ impl IHudItem for HudWaypoint {
             for waypoint_index in 0..count {
                 if let Some(waypoint) = Player::get_waypoint(waypoint_index)
                     && waypoint.system_id.get() == Player::system()
-                    && (ship.get_position() - waypoint.position.get()).magnitude()
+                    && (ship.get_position() - waypoint.position.get()).length()
                         < Self::reached_distance()
                 {
                     Messaging::say(Self::objective_reached_line());
@@ -430,8 +423,7 @@ impl IHudItem for HudWaypoint {
 
         if self.solar.get().is_some() {
             self.angle.set(self.angle.get() + delta * 250.0);
-            let mut orientation = Matrix3::default();
-            orientation.set_orientation(0.0, 0.0, self.angle.get());
+            let orientation = Mat3::from_rotation_y(self.angle.get().to_radians());
             if let Some(simple) =
                 SimpleObjectBase::cast(self.required_solar().common_object().as_ref())
             {

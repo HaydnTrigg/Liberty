@@ -30,8 +30,7 @@ use crate::flight::connect_client_equipment;
 use crate::flight::notification_as;
 use crate::flight::same_client_object;
 use crate::screens::Player;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_engine::scene::animation::{AnimationOptions, ScriptStart};
 use liberty_game::common::AnimationDatabase;
 use liberty_game::common::Archetype;
@@ -194,7 +193,7 @@ impl ClientLauncherBase {
 pub trait ClientLauncher: ClientEquip {
     fn client_launcher_base(&self) -> &ClientLauncherBase;
     fn client_launcher_rc(&self) -> Rc<dyn ClientLauncher>;
-    fn play_one_shot(&self, position: Vector, count: i32) {
+    fn play_one_shot(&self, position: Vec3, count: i32) {
         let base = self.client_launcher_base();
         let Some(shot_sound) = &base.shot_sound else {
             return;
@@ -311,7 +310,7 @@ pub trait ClientLauncher: ClientEquip {
             flash.attach(
                 Some(&owner.space_object_rc()),
                 Some(&barrel.hardpoint),
-                Transform::new(barrel.orientation, barrel.position),
+                Affine3::from_mat3_translation(barrel.orientation, barrel.position),
             );
             if flash.start_effect(flash_effect.as_ref()) {
                 base.flashes.borrow_mut().push(flash);
@@ -323,10 +322,10 @@ pub trait ClientLauncher: ClientEquip {
     fn fire_ahead(&self) -> bool {
         client_launcher_fire_ahead(self)
     }
-    fn fire(&self, target: Vector) -> bool {
+    fn fire(&self, target: Vec3) -> bool {
         client_launcher_fire(self, target)
     }
-    fn fired(&self, target: Vector) {
+    fn fired(&self, target: Vec3) {
         client_launcher_fired(self, target)
     }
     fn required_launcher(&self) -> Rc<dyn LauncherEquip> {
@@ -352,7 +351,7 @@ pub fn client_launcher_delete<This: ClientLauncher + ?Sized>(this: &This) {
     }
     let flashes = base.flashes.borrow().clone();
     for flash in flashes {
-        flash.attach(None, None, Transform::identity());
+        flash.attach(None, None, Affine3::IDENTITY);
         flash.stop();
         flash.release();
     }
@@ -417,7 +416,7 @@ pub fn client_launcher_update<This: ClientLauncher + ?Sized>(this: &This, delta_
                     EffectArchetype::find(ClientLauncherBase::multi_sparks()).as_ref(),
                     Some(&owner.space_object_rc()),
                     launcher.get_root_instance().as_ref(),
-                    Transform::identity(),
+                    Affine3::IDENTITY,
                     Some(sparks),
                 );
             }
@@ -434,7 +433,7 @@ pub fn client_launcher_fire_ahead<This: ClientLauncher + ?Sized>(this: &This) ->
     let mut direction = this
         .required_launcher()
         .get_average_barrel_world_direction();
-    direction.resize(ClientLauncherBase::FIRE_AHEAD_DISTANCE);
+    direction = direction.normalize() * (ClientLauncherBase::FIRE_AHEAD_DISTANCE);
     let target = position + direction;
     let fired = this.fire(target);
     if fired {
@@ -450,7 +449,7 @@ pub fn client_launcher_fire_ahead<This: ClientLauncher + ?Sized>(this: &This) ->
     fired
 }
 
-pub fn client_launcher_fire<This: ClientLauncher + ?Sized>(this: &This, target: Vector) -> bool {
+pub fn client_launcher_fire<This: ClientLauncher + ?Sized>(this: &This, target: Vec3) -> bool {
     let owner = &this.client_equip_base().owner;
     let launcher = this.required_launcher();
     let result = launcher.fire(target);
@@ -493,7 +492,7 @@ pub fn client_launcher_fire<This: ClientLauncher + ?Sized>(this: &This, target: 
     false
 }
 
-pub fn client_launcher_fired<This: ClientLauncher + ?Sized>(this: &This, _target: Vector) {
+pub fn client_launcher_fired<This: ClientLauncher + ?Sized>(this: &This, _target: Vec3) {
     if this.client_equip_base().equipment.borrow().is_some() {
         this.fire_effects();
         if !GameMode::is_single_player() {

@@ -28,8 +28,7 @@ use crate::interface::rich_text_window_delete;
 use crate::interface::rich_text_window_setup;
 use crate::interface::same_window;
 use crate::interface::window_control_turn_to;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::JustifyNode;
 use liberty_game::common::RdlEntry;
 use liberty_game::common::RdlNode;
@@ -135,12 +134,12 @@ impl Window3D for UITextMessageButton {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::base_rich_text_window_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
-        let center = self.window3_d_base().transform.get().orientation
-            * Vector::new(
+    fn move_to(&self, position: Vec3) {
+        let center = self.window3_d_base().transform.get().matrix3
+            * Vec3::new(
                 self.box_width.get() * 0.5,
                 self.box_height.get() * -0.5,
                 0.0,
@@ -155,11 +154,11 @@ impl Window3D for UITextMessageButton {
         offset_cell.set(offset);
         base_rich_text_window_move_to(self, position);
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         window_control_turn_to(self, orientation);
         let object = &self.window_control_base().object;
         if object.is_valid() {
-            let identity = Matrix3::identity();
+            let identity = Mat3::IDENTITY;
             let instance = object.base.instance.borrow().clone();
             if let Some(instance) = &instance {
                 instance.set_orientation(identity);
@@ -230,7 +229,7 @@ impl Window3D for UITextMessageButton {
     fn update_disabled(&self) {
         crate::interface::base_rich_text_window_update_disabled(self)
     }
-    fn on_mouse_enter(&self, _mouse: Vector) {
+    fn on_mouse_enter(&self, _mouse: Vec3) {
         if self.enabled.get() {
             InterfaceSound::play_rollover();
         }
@@ -297,7 +296,7 @@ impl WindowControl for UITextMessageButton {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         crate::interface::base_rich_text_window_set_model_offset(self, offset)
     }
 }

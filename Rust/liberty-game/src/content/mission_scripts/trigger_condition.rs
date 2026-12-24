@@ -13,7 +13,7 @@ use crate::server::bases::Gameflow;
 use crate::server::messages::LocationEnterMessage;
 use crate::server::messages::LocationExitMessage;
 use crate::server::messages::LocationMessage;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
@@ -152,7 +152,7 @@ impl TriggerConditionBase {
             && mission.required_owner_player().ship.borrow().is_some()
             && mission.required_owner_player().get_system().is_some()
     }
-    pub fn squared_distance(first: Vector, second: Vector) -> f32 {
+    pub fn squared_distance(first: Vec3, second: Vec3) -> f32 {
         let delta_x = first.x - second.x;
         let delta_y = first.y - second.y;
         let delta_z = first.z - second.z;

@@ -8,8 +8,9 @@ use super::{
     ChannelObjectRef, IAnimationEventHandler, PoseNode, ScriptArchetypeRef, ScriptStart,
     StartParameters, Target, TargetMap, TargetType,
 };
-use crate::mathematics::{Matrix3, Pose, Quaternion, Vector};
+use crate::mathematics::{Pose, quat_to_wxyz};
 use crate::scene::EngineInstanceRef;
+use glam::{Mat3, Quat, Vec3};
 
 pub type ScriptInstanceRef = Rc<ScriptInstance>;
 
@@ -137,7 +138,7 @@ impl ScriptInstance {
         transition_duration: f32,
         weight: f32,
         translation_scale: f32,
-    ) -> Option<Vector> {
+    ) -> Option<Vec3> {
         if self.start_channels(ScriptStart {
             options,
             time,
@@ -344,7 +345,7 @@ impl ScriptInstance {
         })
     }
 
-    pub fn get_root_data(&self) -> Option<(Vector, Vector)> {
+    pub fn get_root_data(&self) -> Option<(Vec3, Vec3)> {
         for channel in self.channels() {
             let data_type = channel.data_type();
             if data_type == ChannelDataType::Vector
@@ -356,7 +357,7 @@ impl ScriptInstance {
         None
     }
 
-    pub fn change_position(&self, position: Vector) {
+    pub fn change_position(&self, position: Vec3) {
         let Some(targets) = self.animation.targets_of(self.root().as_ref()) else {
             return;
         };
@@ -364,26 +365,29 @@ impl ScriptInstance {
         for channel in self.channels() {
             channel.change_position(new_position);
             Self::change_poses(&channel, &targets, |pose| {
-                new_position.copy_to(&mut *pose.data_mut())
+                new_position.write_to_slice(&mut *pose.data_mut())
             });
         }
     }
 
-    pub fn change_orientation(&self, orientation: Matrix3) {
+    pub fn change_orientation(&self, orientation: Mat3) {
         let Some(targets) = self.animation.targets_of(self.root().as_ref()) else {
             return;
         };
         let new_orientation = orientation;
-        let new_rotation = Quaternion::from_matrix(orientation);
+        let new_rotation = Quat::from_mat3(&orientation);
         for channel in self.channels() {
             channel.change_orientation(new_orientation);
             Self::change_poses(&channel, &targets, |pose| {
-                new_rotation.copy_to(&mut pose.data_mut()[Pose::ORIENTATION_OFFSET as usize..])
+                quat_to_wxyz(
+                    new_rotation,
+                    &mut pose.data_mut()[Pose::ORIENTATION_OFFSET as usize..],
+                )
             });
         }
     }
 
-    pub fn adjust_start_position(&self, delta: Vector) {
+    pub fn adjust_start_position(&self, delta: Vec3) {
         let Some(targets) = self.animation.targets_of(self.root().as_ref()) else {
             return;
         };

@@ -13,8 +13,7 @@ use crate::common::SubObjectIdsEquipmentIdMaker;
 use crate::common::SystemId;
 use crate::common::VisitState;
 use crate::server::InterfaceState;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -40,8 +39,8 @@ pub struct CharacterData {
     pub last_base: Cell<BaseId>,
     pub room: Cell<RoomId>,
     pub system: Cell<SystemId>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
     pub starting_ring: Cell<IdString>,
     pub rank: Cell<i32>,
     pub relations: RefCell<Vec<ReputationRelation>>,
@@ -77,8 +76,8 @@ impl CharacterData {
             last_base: Cell::new(BaseId::default()),
             room: Cell::new(RoomId::default()),
             system: Cell::new(SystemId::default()),
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Matrix3::identity()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Mat3::IDENTITY),
             starting_ring: Cell::new(IdString::new()),
             rank: Cell::new(0),
             relations: RefCell::new(Vec::new()),

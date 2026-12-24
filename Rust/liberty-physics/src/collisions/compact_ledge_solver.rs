@@ -4,7 +4,8 @@ use crate::collisions::{
     CompactEdge, CompactLedge, CompactTriangle, EdgeEdgeInput, LedgePointCache,
     UnscaledEdgeEdgeResult, UnscaledQrResult, UnscaledSValueResult,
 };
-use crate::utility::{FixedArray2, FloatPoint, NumericLimits, ResultCode};
+use crate::utility::{FixedArray2, NumericLimits, ResultCode};
+use glam::{Vec3, Vec4};
 
 pub struct CompactLedgeSolver;
 
@@ -14,7 +15,7 @@ impl CompactLedgeSolver {
     pub const PARALLEL_CHECK_OFFSET: f32 = 0.001;
     pub const PARALLEL_FINE_CHECK_OFFSET: f32 = 0.000001;
 
-    pub fn get_object_coordinates(edge: &Rc<CompactEdge>, ledge: &Rc<CompactLedge>) -> FloatPoint {
+    pub fn get_object_coordinates(edge: &Rc<CompactEdge>, ledge: &Rc<CompactLedge>) -> Vec3 {
         let point_index = edge.start_point_index();
         ledge.get_point(point_index)
     }
@@ -22,14 +23,14 @@ impl CompactLedgeSolver {
     pub fn get_object_coordinates_cache(
         edge: &Rc<CompactEdge>,
         point_cache: &Rc<LedgePointCache>,
-    ) -> FloatPoint {
+    ) -> Vec3 {
         let point_index = edge.start_point_index();
         point_cache.compact_ledge.get_point(point_index)
     }
 
     pub fn minimize_on_other_side(
         edge: &Rc<CompactEdge>,
-        partner_object_space_position: &FloatPoint,
+        partner_object_space_position: &Vec3,
     ) -> Rc<CompactEdge> {
         let ledge = edge.compact_ledge();
 
@@ -83,66 +84,59 @@ impl CompactLedgeSolver {
         point_edge: &Rc<CompactEdge>,
         point_cache: &Rc<LedgePointCache>,
         other_space_cache: &Rc<LedgePointCache>,
-        result: &mut FloatPoint,
+        result: &mut Vec3,
     ) {
         let object_point = Self::get_object_coordinates_cache(point_edge, point_cache);
-        let mut world_point = FloatPoint::default();
-        point_cache
-            .cache_object
-            .world_from_object
-            .get()
-            .transform_point(&object_point, &mut world_point);
-        other_space_cache
-            .cache_object
-            .world_from_object
-            .get()
-            .inverse_transform_point(&world_point, result);
+        Self::transform_position_to_other_space(
+            &object_point,
+            point_cache,
+            other_space_cache,
+            result,
+        );
     }
 
     pub fn transform_direction_to_other_space(
-        direction_in_object_space: &FloatPoint,
+        direction_in_object_space: &Vec3,
         direction_cache: &Rc<LedgePointCache>,
         other_space_cache: &Rc<LedgePointCache>,
-        result: &mut FloatPoint,
+        result: &mut Vec3,
     ) {
-        let mut world_direction = FloatPoint::default();
-        direction_cache
+        let world_direction = direction_cache
             .cache_object
             .world_from_object
             .get()
-            .transform_vector(direction_in_object_space, &mut world_direction);
-        other_space_cache
+            .transform_vector3(*direction_in_object_space);
+        *result = other_space_cache
             .cache_object
             .world_from_object
             .get()
-            .inverse_transform_vector(&world_direction, result);
+            .inverse()
+            .transform_vector3(world_direction);
     }
 
     pub fn transform_position_to_other_space(
-        position_in_object_space: &FloatPoint,
+        position_in_object_space: &Vec3,
         position_cache: &Rc<LedgePointCache>,
         other_space_cache: &Rc<LedgePointCache>,
-        result: &mut FloatPoint,
+        result: &mut Vec3,
     ) {
-        let mut world_position = FloatPoint::default();
-        let mut object_position = FloatPoint::default();
-        object_position.set(position_in_object_space);
-        position_cache
+        let world_position = position_cache
             .cache_object
             .world_from_object
             .get()
-            .transform_point(&object_position, &mut world_position);
-        other_space_cache
+            .transform_point3(*position_in_object_space);
+        *result = other_space_cache
             .cache_object
             .world_from_object
             .get()
-            .inverse_transform_point(&world_position, result);
+            .inverse()
+            .transform_point3(world_position);
     }
 
     pub fn calculate_unscaled_s_values_in_edge_space(
         ledge: &Rc<CompactLedge>,
         edge: &Rc<CompactEdge>,
-        object_point: &FloatPoint,
+        object_point: &Vec3,
         result: &mut UnscaledSValueResult,
     ) {
         let edge_start = Self::get_object_coordinates(edge, ledge);
@@ -150,8 +144,8 @@ impl CompactLedgeSolver {
         let edge_direction = edge_end - edge_start;
         let start_offset = edge_start - *object_point;
         let end_offset = edge_end - *object_point;
-        let start_check = -edge_direction.dot_product(&start_offset);
-        let end_check = edge_direction.dot_product(&end_offset);
+        let start_check = -edge_direction.dot(start_offset);
+        let end_check = edge_direction.dot(end_offset);
         result.checks[0] = start_check;
         result.checks[1] = end_check;
     }
@@ -159,7 +153,7 @@ impl CompactLedgeSolver {
     pub fn calculate_unscaled_qr_values_in_triangle_space(
         ledge: &Rc<CompactLedge>,
         triangle_edge: &Rc<CompactEdge>,
-        object_point: &FloatPoint,
+        object_point: &Vec3,
         result: &mut UnscaledQrResult,
     ) {
         let this_edge_index = triangle_edge.edge_index();
@@ -170,25 +164,22 @@ impl CompactLedgeSolver {
         let next_corner = Self::get_object_coordinates(&triangle.get_edge(1), ledge);
         let previous_corner = Self::get_object_coordinates(&triangle.get_edge(2), ledge);
 
-        let mut second_edge = FloatPoint::default();
-        let mut first_edge = FloatPoint::default();
-        let mut point_offset = FloatPoint::default();
-        first_edge.subtract(&corner, &next_corner);
-        second_edge.subtract(&previous_corner, &next_corner);
+        let first_edge = corner - next_corner;
+        let second_edge = previous_corner - next_corner;
 
-        let first_edge_squared_length = first_edge.squared_length();
-        let second_edge_squared_length = second_edge.squared_length();
+        let first_edge_squared_length = first_edge.length_squared();
+        let second_edge_squared_length = second_edge.length_squared();
 
-        point_offset.subtract(object_point, &next_corner);
+        let point_offset = *object_point - next_corner;
 
-        let edges_dot_product = second_edge.dot_product(&first_edge);
+        let edges_dot_product = second_edge.dot(first_edge);
 
         let squared_lengths_product = first_edge_squared_length * second_edge_squared_length;
         let squared_dot_product = edges_dot_product * edges_dot_product;
         let determinant = squared_lengths_product - squared_dot_product;
 
-        let offset_dot_first_edge = point_offset.dot_product(&first_edge);
-        let offset_dot_second_edge = point_offset.dot_product(&second_edge);
+        let offset_dot_first_edge = point_offset.dot(first_edge);
+        let offset_dot_second_edge = point_offset.dot(second_edge);
 
         let first_edge_coordinate = second_edge_squared_length * offset_dot_first_edge
             - offset_dot_second_edge * edges_dot_product;
@@ -207,8 +198,8 @@ impl CompactLedgeSolver {
         input: &EdgeEdgeInput,
         result: &mut UnscaledEdgeEdgeResult,
     ) -> ResultCode {
-        let normal = &input.edge_directions_cross_product;
-        let normal_squared_length = normal.squared_length();
+        let normal = input.edge_directions_cross_product;
+        let normal_squared_length = normal.length_squared();
 
         if normal_squared_length
             > (NumericLimits::DOUBLE_RESOLUTION
@@ -216,24 +207,20 @@ impl CompactLedgeSolver {
                 * NumericLimits::MAX_OBJECT_SIZE
                 * NumericLimits::MAX_OBJECT_SIZE)
         {
-            let mut first_edge_plane = FloatPoint::default();
-            let mut second_edge_plane = FloatPoint::default();
-            first_edge_plane
-                .calculate_cross_product(&input.first_edge_direction_in_second_space, normal);
-            second_edge_plane.calculate_cross_product(&input.second_edge_direction, normal);
+            let first_edge_plane = input.first_edge_direction_in_second_space.cross(normal);
+            let second_edge_plane = input.second_edge_direction.cross(normal);
 
-            let mut start_height = first_edge_plane.dot_product(&input.second_edge_points[0]);
-            let mut end_height = first_edge_plane.dot_product(&input.second_edge_points[1]);
+            let mut start_height = first_edge_plane.dot(input.second_edge_points[0]);
+            let mut end_height = first_edge_plane.dot(input.second_edge_points[1]);
             let mut other_plane_height =
-                first_edge_plane.dot_product(&input.first_edge_points_in_second_space[0]);
+                first_edge_plane.dot(input.first_edge_points_in_second_space[0]);
             let mut height_difference = start_height - end_height;
             result.second_edge_checks[0] = (start_height - other_plane_height) * height_difference;
             result.second_edge_checks[1] = (other_plane_height - end_height) * height_difference;
 
-            start_height =
-                second_edge_plane.dot_product(&input.first_edge_points_in_second_space[0]);
-            end_height = second_edge_plane.dot_product(&input.first_edge_points_in_second_space[1]);
-            other_plane_height = second_edge_plane.dot_product(&input.second_edge_points[0]);
+            start_height = second_edge_plane.dot(input.first_edge_points_in_second_space[0]);
+            end_height = second_edge_plane.dot(input.first_edge_points_in_second_space[1]);
+            other_plane_height = second_edge_plane.dot(input.second_edge_points[0]);
             height_difference = start_height - end_height;
             result.first_edge_checks[0] = (start_height - other_plane_height) * height_difference;
             result.first_edge_checks[1] = (other_plane_height - end_height) * height_difference;
@@ -260,12 +247,8 @@ impl CompactLedgeSolver {
 
         let second_ledge = input.second_edge_cache.compact_ledge.clone();
         for &position in &check_positions[..11] {
-            let mut first_edge_point = FloatPoint::default();
-            first_edge_point.set_interpolate(
-                &input.first_edge_points_in_second_space[0],
-                &input.first_edge_points_in_second_space[1],
-                position,
-            );
+            let first_edge_point = input.first_edge_points_in_second_space[0]
+                .lerp(input.first_edge_points_in_second_space[1], position);
             let squared_distance = Self::calculate_edge_point_squared_distance(
                 &second_ledge,
                 &input.second_edge,
@@ -287,7 +270,7 @@ impl CompactLedgeSolver {
                 result.second_edge_checks[1] = s_values.checks[1];
             }
         }
-        let mut second_edge_points_in_first_space: FixedArray2<FloatPoint> = Default::default();
+        let mut second_edge_points_in_first_space: FixedArray2<Vec3> = Default::default();
         Self::transform_position_to_other_space(
             &input.second_edge_points[0],
             &input.second_edge_cache,
@@ -303,12 +286,8 @@ impl CompactLedgeSolver {
 
         let first_ledge = input.first_edge_cache.compact_ledge.clone();
         for &position in &check_positions[..9] {
-            let mut second_edge_point = FloatPoint::default();
-            second_edge_point.set_interpolate(
-                &second_edge_points_in_first_space[0],
-                &second_edge_points_in_first_space[1],
-                position,
-            );
+            let second_edge_point = second_edge_points_in_first_space[0]
+                .lerp(second_edge_points_in_first_space[1], position);
             let squared_distance = Self::calculate_edge_point_squared_distance(
                 &first_ledge,
                 &input.first_edge,
@@ -336,44 +315,43 @@ impl CompactLedgeSolver {
     pub fn calculate_object_hesse(
         edge: &Rc<CompactEdge>,
         ledge: &Rc<CompactLedge>,
-        hesse_out: &mut FloatPoint,
+        hesse_out: &mut Vec4,
     ) {
         let start_point = Self::get_object_coordinates(edge, ledge);
         let next_point = Self::get_object_coordinates(&edge.next(), ledge);
         let previous_point = Self::get_object_coordinates(&edge.previous(), ledge);
-        hesse_out.calculate_hesse(&start_point, &previous_point, &next_point);
-        hesse_out.normalize_hesse();
+        let normal = (next_point - start_point).cross(previous_point - start_point);
+        *hesse_out = (normal.extend(-normal.dot(start_point))) / normal.length();
     }
 
     pub fn calculate_object_hesse_not_normalized(
         edge: &Rc<CompactEdge>,
         ledge: &Rc<CompactLedge>,
-        normal_out: &mut FloatPoint,
+        normal_out: &mut Vec3,
     ) {
         let start_point = Self::get_object_coordinates(edge, ledge);
         let next_point = Self::get_object_coordinates(&edge.next(), ledge);
         let previous_point = Self::get_object_coordinates(&edge.previous(), ledge);
-        normal_out.set_perpendicular_to_three_points(&start_point, &previous_point, &next_point);
+        *normal_out = (next_point - start_point).cross(previous_point - start_point);
     }
 
     pub fn calculate_edge_point_squared_distance(
         edge_ledge: &Rc<CompactLedge>,
         edge: &Rc<CompactEdge>,
-        object_point: &FloatPoint,
+        object_point: &Vec3,
     ) -> f32 {
         let edge_start = Self::get_object_coordinates(edge, edge_ledge);
         let edge_end = Self::get_object_coordinates(&edge.next(), edge_ledge);
-        let mut area_normal = FloatPoint::default();
-        area_normal.set_perpendicular_to_three_points(&edge_start, &edge_end, object_point);
+        let area_normal = (edge_end - edge_start).cross(*object_point - edge_start);
 
-        let inverse_edge_squared_length = 1.0 / edge_start.squared_distance_to(&edge_end);
-        area_normal.squared_length() * inverse_edge_squared_length
+        let inverse_edge_squared_length = 1.0 / edge_start.distance_squared(edge_end);
+        area_normal.length_squared() * inverse_edge_squared_length
     }
 
     pub fn calculate_point_face_squared_distance(
         ledge: &Rc<CompactLedge>,
         triangle: &Rc<CompactTriangle>,
-        object_point: &FloatPoint,
+        object_point: &Vec3,
     ) -> f32 {
         let mut edge = triangle.first_edge();
         let mut qr_result = UnscaledQrResult::default();
@@ -385,12 +363,11 @@ impl CompactLedgeSolver {
         );
 
         if !qr_result.is_outside() {
-            let mut normal = FloatPoint::default();
+            let mut normal = Vec3::default();
             let start_point = Self::get_object_coordinates(&edge, ledge);
             Self::calculate_object_hesse_not_normalized(&edge, ledge, &mut normal);
-            let inverse_normal_squared_length = 1.0 / normal.squared_length();
-            let plane_distance =
-                normal.dot_product(object_point) - normal.dot_product(&start_point);
+            let inverse_normal_squared_length = 1.0 / normal.length_squared();
+            let plane_distance = normal.dot(*object_point) - normal.dot(start_point);
             return plane_distance * plane_distance * inverse_normal_squared_length;
         }
         let mut min_squared_distance = NumericLimits::DOUBLE_MAX;
@@ -406,7 +383,7 @@ impl CompactLedgeSolver {
             );
             if s_values.checks[0] < 0.0 {
                 let edge_start = Self::get_object_coordinates(&edge, ledge);
-                let corner_squared_distance = object_point.squared_distance_to(&edge_start);
+                let corner_squared_distance = object_point.distance_squared(edge_start);
                 if corner_squared_distance < min_squared_distance {
                     min_squared_distance = corner_squared_distance;
                 }
@@ -430,14 +407,14 @@ impl CompactLedgeSolver {
     pub fn calculate_point_point_squared_distance(
         point_ledge: &Rc<CompactLedge>,
         point_edge: &Rc<CompactEdge>,
-        other_point: &FloatPoint,
+        other_point: &Vec3,
     ) -> f32 {
         let object_point = Self::get_object_coordinates(point_edge, point_ledge);
-        other_point.squared_distance_to(&object_point)
+        other_point.distance_squared(object_point)
     }
 
     pub fn calculate_point_edge_squared_distance(
-        point_in_edge_space: &FloatPoint,
+        point_in_edge_space: &Vec3,
         edge_ledge: &Rc<CompactLedge>,
         edge: &Rc<CompactEdge>,
     ) -> f32 {
@@ -470,7 +447,7 @@ impl CompactLedgeSolver {
     pub fn get_world_coordinates(
         edge: &Rc<CompactEdge>,
         point_cache: &Rc<LedgePointCache>,
-        world_point_out: &mut FloatPoint,
+        world_point_out: &mut Vec3,
     ) {
         let object_point = Self::get_object_coordinates_cache(edge, point_cache);
         point_cache
@@ -508,7 +485,7 @@ impl CompactLedgeSolver {
         }
         if !edge_edge_result.is_outside_first_edge() {
             if edge_edge_result.second_edge_checks[0] <= 0.0 {
-                let mut second_point_in_first_space = FloatPoint::default();
+                let mut second_point_in_first_space = Vec3::default();
                 Self::calculate_position_in_other_space(
                     second_edge,
                     second_edge_cache,
@@ -522,7 +499,7 @@ impl CompactLedgeSolver {
                 );
             }
             if edge_edge_result.second_edge_checks[1] <= 0.0 {
-                let mut second_point_in_first_space = FloatPoint::default();
+                let mut second_point_in_first_space = Vec3::default();
                 Self::calculate_position_in_other_space(
                     &second_edge.next(),
                     second_edge_cache,
@@ -544,7 +521,7 @@ impl CompactLedgeSolver {
         let mut min_squared_distance = NumericLimits::DOUBLE_MAX;
         let mut point_index = 0;
         while point_index <= 1 {
-            let mut second_point_in_first_space = FloatPoint::default();
+            let mut second_point_in_first_space = Vec3::default();
             Self::calculate_position_in_other_space(
                 &second_edge_points[point_index],
                 second_edge_cache,

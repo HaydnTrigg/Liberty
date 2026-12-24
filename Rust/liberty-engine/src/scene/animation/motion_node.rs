@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use super::{ChannelNode, MotionNodeType, MotionStack, PoseNode, TransitionNode};
-use crate::mathematics::Vector;
+use glam::Vec3;
 
 pub(crate) type MotionNodeRef = Rc<MotionNode>;
 
@@ -122,7 +122,7 @@ impl MotionNode {
             .is_some_and(|node| node.r#type() == MotionNodeType::Transition)
     }
 
-    pub(crate) fn get_translation(&self, interval: f32) -> Vector {
+    pub(crate) fn get_translation(&self, interval: f32) -> Vec3 {
         match &self.kind {
             MotionKind::Channel(node) => node.get_translation(interval),
             MotionKind::Transition(_) => self.required_previous().get_translation(interval),

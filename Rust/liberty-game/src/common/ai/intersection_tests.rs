@@ -1,8 +1,6 @@
 use crate::common::ai::BoxExtents;
 use crate::common::ai::PathfindManagerCapsule;
-use liberty_engine::mathematics::FastMath;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use std::cmp::Ordering;
 use std::ops::Index;
 use std::ops::IndexMut;
@@ -12,14 +10,14 @@ pub struct IntersectionTests;
 
 impl IntersectionTests {
     pub fn intersect_sphere(
-        origin: Vector,
-        direction: Vector,
-        center: Vector,
+        origin: Vec3,
+        direction: Vec3,
+        center: Vec3,
         radius: f32,
     ) -> (bool, f32) {
         let to_center = center - origin;
-        let along_ray = Vector::dot(to_center, direction);
-        let discriminant = along_ray * along_ray - to_center.magnitude_squared() + radius * radius;
+        let along_ray = Vec3::dot(to_center, direction);
+        let discriminant = along_ray * along_ray - to_center.length_squared() + radius * radius;
         if discriminant >= 0.0 {
             let root = discriminant.sqrt();
             let near_distance = along_ray - root;
@@ -44,11 +42,11 @@ impl IntersectionTests {
         (false, 0.0)
     }
     pub fn intersect_box(
-        origin: Vector,
-        direction: Vector,
-        transform: Transform,
+        origin: Vec3,
+        direction: Vec3,
+        transform: Affine3,
         extents: BoxExtents,
-        hit: &mut Vector,
+        hit: &mut Vec3,
     ) -> (bool, bool) {
         let r#box = IntersectionTestsOrientedBox::new(transform, extents);
 
@@ -56,9 +54,9 @@ impl IntersectionTests {
         let mut direction_dot_axis = [0.0f32; 3];
         let mut abs_direction_dot_axis = [0.0f32; 3];
         for axis in 0..3 {
-            direction_dot_axis[axis] = Vector::dot(direction, r#box.axes[axis]);
+            direction_dot_axis[axis] = Vec3::dot(direction, r#box.axes[axis]);
             abs_direction_dot_axis[axis] = direction_dot_axis[axis].abs();
-            let offset_dot_axis = Vector::dot(offset, r#box.axes[axis]);
+            let offset_dot_axis = Vec3::dot(offset, r#box.axes[axis]);
             if offset_dot_axis.abs() > r#box.half_extents[axis]
                 && offset_dot_axis * direction_dot_axis[axis] >= 0.0
             {
@@ -66,21 +64,21 @@ impl IntersectionTests {
             }
         }
 
-        let direction_cross_offset = Vector::cross(direction, offset);
+        let direction_cross_offset = Vec3::cross(direction, offset);
 
-        if Vector::dot(direction_cross_offset, r#box.axes[0]).abs()
+        if Vec3::dot(direction_cross_offset, r#box.axes[0]).abs()
             > r#box.half_extents[1] * abs_direction_dot_axis[2]
                 + r#box.half_extents[2] * abs_direction_dot_axis[1]
         {
             return (false, false);
         }
-        if Vector::dot(direction_cross_offset, r#box.axes[1]).abs()
+        if Vec3::dot(direction_cross_offset, r#box.axes[1]).abs()
             > r#box.half_extents[0] * abs_direction_dot_axis[2]
                 + r#box.half_extents[2] * abs_direction_dot_axis[0]
         {
             return (false, false);
         }
-        if Vector::dot(direction_cross_offset, r#box.axes[2]).abs()
+        if Vec3::dot(direction_cross_offset, r#box.axes[2]).abs()
             > r#box.half_extents[1] * abs_direction_dot_axis[0]
                 + r#box.half_extents[0] * abs_direction_dot_axis[1]
         {
@@ -88,7 +86,7 @@ impl IntersectionTests {
         }
 
         let mut point_count = 0;
-        let mut points = [Vector::default(); 2];
+        let mut points = [Vec3::default(); 2];
         IntersectionTests::find_ray_box_points(
             origin,
             direction,
@@ -103,7 +101,7 @@ impl IntersectionTests {
 
         let to_first = points[0] - origin;
         let to_second = points[1] - origin;
-        *hit = if to_first.magnitude_squared() < to_second.magnitude_squared() {
+        *hit = if to_first.length_squared() < to_second.length_squared() {
             points[0]
         } else {
             points[1]
@@ -111,9 +109,9 @@ impl IntersectionTests {
         (true, false)
     }
     pub fn boxes_collide(
-        transform_a: Transform,
+        transform_a: Affine3,
         extents_a: BoxExtents,
-        transform_b: Transform,
+        transform_b: Affine3,
         extents_b: BoxExtents,
     ) -> bool {
         let oriented_a = IntersectionTestsOrientedBox::new(transform_a, extents_a);
@@ -121,10 +119,10 @@ impl IntersectionTests {
         IntersectionTests::oriented_boxes_overlap(oriented_a, oriented_b)
     }
     pub fn intersect_capsule(
-        origin: Vector,
-        direction: Vector,
+        origin: Vec3,
+        direction: Vec3,
         capsule: &Rc<PathfindManagerCapsule>,
-        hit: &mut Vector,
+        hit: &mut Vec3,
     ) -> bool {
         let mut hit_parameters = [0.0f32; 2];
         let hit_count = IntersectionTests::find_capsule_intersections(
@@ -134,7 +132,7 @@ impl IntersectionTests {
             &mut hit_parameters,
         );
         let mut front_hit_count = 0usize;
-        let mut points = [Vector::default(); 2];
+        let mut points = [Vec3::default(); 2];
         for &parameter in &hit_parameters[..hit_count as usize] {
             if parameter >= 0.0 {
                 points[front_hit_count] = parameter * direction + origin;
@@ -144,13 +142,13 @@ impl IntersectionTests {
         *hit = points[0];
         front_hit_count > 0
     }
-    pub fn in_capsule(point: Vector, capsule: &Rc<PathfindManagerCapsule>) -> bool {
+    pub fn in_capsule(point: Vec3, capsule: &Rc<PathfindManagerCapsule>) -> bool {
         let start = capsule.axis.start.get();
         let delta = capsule.axis.delta.get();
         let mut offset = point - start;
-        let mut along_axis = Vector::dot(offset, delta);
+        let mut along_axis = Vec3::dot(offset, delta);
         if along_axis > 0.0 {
-            let axis_length_squared = delta.magnitude_squared();
+            let axis_length_squared = delta.length_squared();
             if along_axis >= axis_length_squared {
                 offset -= delta;
             } else {
@@ -159,7 +157,7 @@ impl IntersectionTests {
             }
         }
         let radius = capsule.radius.get();
-        offset.magnitude_squared() <= radius * radius
+        offset.length_squared() <= radius * radius
     }
     pub fn clip_to_slab(denominator: f32, numerator: f32, entry: &mut f32, exit: &mut f32) -> bool {
         if denominator > 0.0 {
@@ -183,8 +181,8 @@ impl IntersectionTests {
         numerator <= 0.0
     }
     pub fn clip_line_to_box(
-        origin: Vector,
-        direction: Vector,
+        origin: Vec3,
+        direction: Vec3,
         half_extents: &[f32],
         entry: &mut f32,
         exit: &mut f32,
@@ -228,22 +226,22 @@ impl IntersectionTests {
         not_entirely_clipped && (*entry != original_entry || *exit != original_exit)
     }
     pub fn find_ray_box_points(
-        origin: Vector,
-        direction: Vector,
+        origin: Vec3,
+        direction: Vec3,
         r#box: IntersectionTestsOrientedBox,
         point_count: &mut i32,
-        points: &mut [Vector],
+        points: &mut [Vec3],
     ) {
         let offset = origin - r#box.center;
-        let box_origin = Vector::new(
-            Vector::dot(offset, r#box.axes[0]),
-            Vector::dot(offset, r#box.axes[1]),
-            Vector::dot(offset, r#box.axes[2]),
+        let box_origin = Vec3::new(
+            Vec3::dot(offset, r#box.axes[0]),
+            Vec3::dot(offset, r#box.axes[1]),
+            Vec3::dot(offset, r#box.axes[2]),
         );
-        let box_direction = Vector::new(
-            Vector::dot(direction, r#box.axes[0]),
-            Vector::dot(direction, r#box.axes[1]),
-            Vector::dot(direction, r#box.axes[2]),
+        let box_direction = Vec3::new(
+            Vec3::dot(direction, r#box.axes[0]),
+            Vec3::dot(direction, r#box.axes[1]),
+            Vec3::dot(direction, r#box.axes[2]),
         );
 
         let mut entry = 0.0f32;
@@ -288,10 +286,10 @@ impl IntersectionTests {
         let mut center_distance;
 
         for axis_a in 0..3 {
-            axis_dots[axis_a * 3] = Vector::dot(axes_a[axis_a], axes_b[0]);
-            axis_dots[axis_a * 3 + 1] = Vector::dot(axes_a[axis_a], axes_b[1]);
-            axis_dots[axis_a * 3 + 2] = Vector::dot(axes_a[axis_a], axes_b[2]);
-            axis_dot_offset[axis_a] = Vector::dot(axes_a[axis_a], center_offset);
+            axis_dots[axis_a * 3] = Vec3::dot(axes_a[axis_a], axes_b[0]);
+            axis_dots[axis_a * 3 + 1] = Vec3::dot(axes_a[axis_a], axes_b[1]);
+            axis_dots[axis_a * 3 + 2] = Vec3::dot(axes_a[axis_a], axes_b[2]);
+            axis_dot_offset[axis_a] = Vec3::dot(axes_a[axis_a], center_offset);
             abs_axis_dots[axis_a * 3] = axis_dots[axis_a * 3].abs();
             abs_axis_dots[axis_a * 3 + 1] = axis_dots[axis_a * 3 + 1].abs();
             abs_axis_dots[axis_a * 3 + 2] = axis_dots[axis_a * 3 + 2].abs();
@@ -305,7 +303,7 @@ impl IntersectionTests {
         }
 
         for axis_b in 0..3 {
-            center_distance = Vector::dot(axes_b[axis_b], center_offset).abs();
+            center_distance = Vec3::dot(axes_b[axis_b], center_offset).abs();
             radius_a = extents_a[0] * abs_axis_dots[axis_b]
                 + extents_a[1] * abs_axis_dots[3 + axis_b]
                 + extents_a[2] * abs_axis_dots[2 * 3 + axis_b];
@@ -390,60 +388,60 @@ impl IntersectionTests {
             .is_none_or(Ordering::is_le)
     }
     pub fn generate_orthonormal_basis(
-        first_perpendicular: &mut Vector,
-        second_perpendicular: &mut Vector,
-        axis: &mut Vector,
+        first_perpendicular: &mut Vec3,
+        second_perpendicular: &mut Vec3,
+        axis: &mut Vec3,
         axis_is_unit_length: bool,
     ) {
         if !axis_is_unit_length {
-            axis.normalize();
+            *axis = axis.normalize();
         }
 
         if axis.x.abs() >= axis.y.abs() {
-            let inverse_length = FastMath::inverse_square_root(axis.x * axis.x + axis.z * axis.z);
+            let inverse_length = (axis.x * axis.x + axis.z * axis.z).sqrt().recip();
             first_perpendicular.x = -axis.z * inverse_length;
             first_perpendicular.y = 0.0;
             first_perpendicular.z = axis.x * inverse_length;
         } else {
-            let inverse_length = FastMath::inverse_square_root(axis.y * axis.y + axis.z * axis.z);
+            let inverse_length = (axis.y * axis.y + axis.z * axis.z).sqrt().recip();
             first_perpendicular.x = 0.0;
             first_perpendicular.y = axis.z * inverse_length;
             first_perpendicular.z = -axis.y * inverse_length;
         }
 
-        *second_perpendicular = Vector::cross(*axis, *first_perpendicular);
+        *second_perpendicular = Vec3::cross(*axis, *first_perpendicular);
     }
     pub fn find_capsule_intersections(
-        origin: Vector,
-        direction: Vector,
+        origin: Vec3,
+        direction: Vec3,
         capsule: &Rc<PathfindManagerCapsule>,
         hit_parameters: &mut [f32],
     ) -> i32 {
-        let mut first_perpendicular = Vector::default();
-        let mut second_perpendicular = Vector::default();
+        let mut first_perpendicular = Vec3::default();
+        let mut second_perpendicular = Vec3::default();
         let mut axis = capsule.axis.delta.get();
-        let axis_length_squared = axis.magnitude_squared();
-        let axis_length = axis_length_squared * FastMath::inverse_square_root(axis_length_squared);
-        axis.normalize();
+        let axis_length_squared = axis.length_squared();
+        let axis_length = axis_length_squared * axis_length_squared.sqrt().recip();
+        axis = axis.normalize();
         IntersectionTests::generate_orthonormal_basis(
             &mut first_perpendicular,
             &mut second_perpendicular,
             &mut axis,
             true,
         );
-        let local_direction = Vector::new(
-            Vector::dot(first_perpendicular, direction),
-            Vector::dot(second_perpendicular, direction),
-            Vector::dot(axis, direction),
+        let local_direction = Vec3::new(
+            Vec3::dot(first_perpendicular, direction),
+            Vec3::dot(second_perpendicular, direction),
+            Vec3::dot(axis, direction),
         );
-        let direction_length_squared = local_direction.magnitude_squared();
-        let inverse_direction_length = 1.0
-            / (direction_length_squared * FastMath::inverse_square_root(direction_length_squared));
+        let direction_length_squared = local_direction.length_squared();
+        let inverse_direction_length =
+            1.0 / (direction_length_squared * direction_length_squared.sqrt().recip());
         let offset = origin - capsule.axis.start.get();
-        let local_origin = Vector::new(
-            Vector::dot(first_perpendicular, offset),
-            Vector::dot(second_perpendicular, offset),
-            Vector::dot(axis, offset),
+        let local_origin = Vec3::new(
+            Vec3::dot(first_perpendicular, offset),
+            Vec3::dot(second_perpendicular, offset),
+            Vec3::dot(axis, offset),
         );
         let radius_squared = capsule.radius.get() * capsule.radius.get();
 
@@ -584,18 +582,18 @@ impl IntersectionTests {
 
 #[derive(Clone, Copy, Default)]
 pub struct IntersectionTestsBoxAxes {
-    pub element: [Vector; 3],
+    pub element: [Vec3; 3],
 }
 
 impl Index<usize> for IntersectionTestsBoxAxes {
-    type Output = Vector;
-    fn index(&self, index: usize) -> &Vector {
+    type Output = Vec3;
+    fn index(&self, index: usize) -> &Vec3 {
         &self.element[index]
     }
 }
 
 impl IndexMut<usize> for IntersectionTestsBoxAxes {
-    fn index_mut(&mut self, index: usize) -> &mut Vector {
+    fn index_mut(&mut self, index: usize) -> &mut Vec3 {
         &mut self.element[index]
     }
 }
@@ -620,24 +618,24 @@ impl IndexMut<usize> for IntersectionTestsBoxHalfExtents {
 
 #[derive(Clone, Copy, Default)]
 pub struct IntersectionTestsOrientedBox {
-    pub center: Vector,
+    pub center: Vec3,
     pub axes: IntersectionTestsBoxAxes,
     pub half_extents: IntersectionTestsBoxHalfExtents,
 }
 
 impl IntersectionTestsOrientedBox {
-    pub fn new(transform: Transform, extents: BoxExtents) -> Self {
+    pub fn new(transform: Affine3, extents: BoxExtents) -> Self {
         let mut this = Self::default();
-        this.axes[0] = transform.orientation.get_i();
-        this.axes[1] = transform.orientation.get_j();
-        this.axes[2] = transform.orientation.get_k();
+        this.axes[0] = transform.matrix3.x_axis;
+        this.axes[1] = transform.matrix3.y_axis;
+        this.axes[2] = transform.matrix3.z_axis;
         this.half_extents[0] = (extents.high_x - extents.low_x).abs() * 0.5;
         this.half_extents[1] = (extents.high_y - extents.low_y).abs() * 0.5;
         this.half_extents[2] = (extents.high_z - extents.low_z).abs() * 0.5;
-        let low_corner = Vector::new(extents.low_x, extents.low_y, extents.low_z);
-        this.center = transform.rotate_translate(
+        let low_corner = Vec3::new(extents.low_x, extents.low_y, extents.low_z);
+        this.center = transform.transform_point3(
             low_corner
-                + Vector::new(
+                + Vec3::new(
                     this.half_extents[0],
                     this.half_extents[1],
                     this.half_extents[2],

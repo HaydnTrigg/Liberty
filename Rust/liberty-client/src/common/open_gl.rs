@@ -8,14 +8,12 @@ use crate::common::Required;
 use crate::common::Rgba;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
+use glam::{Affine3, Mat4, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CompareFunction;
 use liberty_graphics::CullMode;
 use liberty_graphics::PipelineTexture;
-use liberty_graphics::numerics::Matrix4x4;
 use liberty_platform::FloatConversion;
 use liberty_platform::FogMode;
 use liberty_platform::Log;
@@ -32,7 +30,7 @@ use std::rc::Weak;
 thread_local! {
     static OPEN_GL_LAST_OVERFLOW_WARNING_TIME: Cell<f32> = Cell::new(Default::default());
     static OPEN_GL_STATE: Rc<OpenGlLayerState> = OpenGl::initial_state();
-    static OPEN_GL_SAVED_PROJECTION: Cell<Matrix4x4> = Cell::new(Default::default());
+    static OPEN_GL_SAVED_PROJECTION: Cell<Mat4> = Cell::new(Default::default());
     static OPEN_GL_CACHE_PROJECTION: Cell<bool> = const { Cell::new(true) };
     static OPEN_GL_VIEWPORT_X: Cell<i32> = Cell::new(Default::default());
     static OPEN_GL_VIEWPORT_Y: Cell<i32> = Cell::new(Default::default());
@@ -59,10 +57,10 @@ impl OpenGl {
     pub fn state() -> Rc<OpenGlLayerState> {
         OPEN_GL_STATE.with(Clone::clone)
     }
-    pub fn saved_projection() -> Matrix4x4 {
+    pub fn saved_projection() -> Mat4 {
         OPEN_GL_SAVED_PROJECTION.with(Cell::get)
     }
-    pub fn set_saved_projection(value: Matrix4x4) {
+    pub fn set_saved_projection(value: Mat4) {
         OPEN_GL_SAVED_PROJECTION.with(|cell| cell.set(value));
     }
     pub fn static_cache_projection() -> bool {
@@ -363,7 +361,7 @@ impl OpenGl {
             Log::warning("GL: Vertex3f overflow");
         }
     }
-    pub fn vertex3fv(point: Vector) {
+    pub fn vertex3fv(point: Vec3) {
         OpenGl::vertex3f(point.x, point.y, point.z);
     }
     pub fn enable(capability: GlCapability) {
@@ -451,7 +449,7 @@ impl OpenGl {
         OpenGl::apply_depth();
     }
     pub fn ortho(left: f32, right: f32, bottom: f32, top: f32, near_plane: f32, far_plane: f32) {
-        let identity = Transform::identity();
+        let identity = Affine3::IDENTITY;
         OpenGl::state().model_view.set(identity);
 
         RenderHost::pipeline()
@@ -540,7 +538,7 @@ impl OpenGl {
             height,
         );
     }
-    pub fn world_transform(camera: Option<&Rc<dyn IRenderCamera>>, world: Transform) {
+    pub fn world_transform(camera: Option<&Rc<dyn IRenderCamera>>, world: Affine3) {
         let state = OpenGl::state();
         if let Some(camera) = camera {
             state.model_view.set(camera.inverse_transform() * world);
@@ -556,13 +554,13 @@ impl OpenGl {
             if let Some(camera) = camera {
                 pipeline.set_view_transform(&camera.inverse_transform());
             } else {
-                pipeline.set_view_transform(&Transform::identity());
+                pipeline.set_view_transform(&Affine3::IDENTITY);
             }
 
             pipeline.set_world_transform(&world);
         }
     }
-    pub fn begin_flat_draw(transform: Transform) {
+    pub fn begin_flat_draw(transform: Affine3) {
         OpenGl::world_transform(None, transform);
         MaterialStates::flat_blend(RenderHost::pipeline().borrow_mut().states());
     }
@@ -722,7 +720,7 @@ pub struct OpenGlLayerState {
     pub texture_enabled: Cell<bool>,
     pub texture: RefCell<PipelineTexture>,
     pub lighting: Cell<bool>,
-    pub model_view: Cell<Transform>,
+    pub model_view: Cell<Affine3>,
     pub cached_projection: Cell<OpenGlProjectionType>,
     pub cached_projection_parameters: RefCell<Vec<f32>>,
     pub saved_projection: Cell<OpenGlProjectionType>,
@@ -753,7 +751,7 @@ impl OpenGlLayerState {
             texture_enabled: Cell::new(false),
             texture: RefCell::new(PipelineTexture::none()),
             lighting: Cell::new(false),
-            model_view: Cell::new(Transform::identity()),
+            model_view: Cell::new(Affine3::IDENTITY),
             cached_projection: Cell::new(OpenGlProjectionType::None),
             cached_projection_parameters: RefCell::new(vec![0.0; 6]),
             saved_projection: Cell::new(OpenGlProjectionType::None),
@@ -774,7 +772,7 @@ impl OpenGlLayerState {
         self.uses_caller_indices.set(false);
         self.max_indices.set(OpenGl::VERTEX_CAPACITY);
         self.index_count.set(0);
-        self.model_view.set(Transform::identity());
+        self.model_view.set(Affine3::IDENTITY);
         self.source_blend.set(BlendFactor::One);
         self.destination_blend.set(BlendFactor::One);
         self.blend_enable.set(false);

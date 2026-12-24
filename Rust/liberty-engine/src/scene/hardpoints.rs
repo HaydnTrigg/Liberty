@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::mathematics::mat3_from_rows;
 use liberty_files::utf::UtfEntry;
 use liberty_platform::Log;
 
@@ -145,11 +146,17 @@ impl IEngineComponent for Hardpoints {
                         point.read_value("Min", &mut info.min);
                         point.read_value("Max", &mut info.max);
                         point.read_value("Position", &mut info.point);
-                        point.read_value("Orientation", &mut info.orientation);
+                        let mut rows = [0.0f32; 9];
+                        if point.read_value("Orientation", &mut rows) {
+                            info.orientation = mat3_from_rows(&rows);
+                        }
                     }
                     JointType::Fixed => {
                         point.read_value("Position", &mut info.point);
-                        point.read_value("Orientation", &mut info.orientation);
+                        let mut rows = [0.0f32; 9];
+                        if point.read_value("Orientation", &mut rows) {
+                            info.orientation = mat3_from_rows(&rows);
+                        }
                     }
                     _ => {
                         Log::warning("Hardpoint: unknown hardpoint type, probably random garbage");

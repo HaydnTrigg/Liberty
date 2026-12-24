@@ -3,11 +3,8 @@ use crate::out::b;
 use crate::out::f;
 use crate::out::m;
 use crate::out::v;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::meshes::MeshBoundsComponent;
 use liberty_engine::scene::EngineArchetypeRef;
 use liberty_engine::scene::EngineInstanceRef;
@@ -181,7 +178,7 @@ fn make_ship(
     archetype: &str,
     loadout: &str,
     reputation: &str,
-    placement: Transform,
+    placement: Affine3,
     enemy: Option<&str>,
 ) -> Rc<ServerShip> {
     let info = NewShipInfo::new();
@@ -196,8 +193,7 @@ fn make_ship(
         .set(ArchetypeId::from_nickname(Some(archetype)));
     base.loadout.set(NicknameId::create(Some(loadout)));
     base.position.set(placement.translation);
-    base.orientation
-        .set(Quaternion::from_matrix(placement.orientation));
+    base.orientation.set(Quat::from_mat3(&placement.matrix3));
     let mut vibe = 0;
     Reputations::alloc(&mut vibe, &FormattedText::new(), &FormattedText::new());
     Reputations::set_affiliation(vibe, Reputation::get_id(reputation));
@@ -281,9 +277,9 @@ fn print(out: &mut Out, tick: i32, ship: &Rc<ServerShip>) {
     };
     let mut throttle = 0.0f32;
     ship.get_throttle(&mut throttle);
-    let mut axis = Vector::default();
+    let mut axis = Vec3::default();
     ship.get_axis_throttle(&mut axis);
-    let mut nudge = Vector::default();
+    let mut nudge = Vec3::default();
     ship.get_nudge_vector(&mut nudge);
     let mut cruise = false;
     let mut charging = false;
@@ -393,11 +389,15 @@ pub fn run(out: &mut Out) {
     }
 }
 
-fn yaw(cosine: f32, sine: f32) -> Matrix3 {
-    Matrix3::new([cosine, 0.0, sine], [0.0, 1.0, 0.0], [-sine, 0.0, cosine])
+fn yaw(cosine: f32, sine: f32) -> Mat3 {
+    Mat3::from_cols(
+        Vec3::new(cosine, 0.0, -sine),
+        Vec3::new(0.0, 1.0, 0.0),
+        Vec3::new(sine, 0.0, cosine),
+    )
 }
 
-fn goto_directive(position: Vector, range: f32, thrust: f32) -> Rc<dyn ShipAiOperation> {
+fn goto_directive(position: Vec3, range: f32, thrust: f32) -> Rc<dyn ShipAiOperation> {
     let directive = ShipAiGotoDirective::new();
     directive.goto_type.set(GotoType::Position);
     directive.position.set(position);
@@ -416,10 +416,10 @@ fn goto_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-30000.0, 0.0, -25000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-30000.0, 0.0, -25000.0)),
         None,
     );
-    let operation = goto_directive(Vector::new(-30000.0, 400.0, -28000.0), 100.0, 1.0);
+    let operation = goto_directive(Vec3::new(-30000.0, 400.0, -28000.0), 100.0, 1.0);
     out.line(&format!(
         "submit {}",
         ShipAi::submit_directive(ship.get_id(), &operation) as i32
@@ -437,10 +437,10 @@ fn goto_cruise_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(yaw(0.6, 0.8), Vector::new(-30000.0, 0.0, -25000.0)),
+        Affine3::from_mat3_translation(yaw(0.6, 0.8), Vec3::new(-30000.0, 0.0, -25000.0)),
         None,
     );
-    let operation = goto_directive(Vector::new(-36000.0, 200.0, -31000.0), 200.0, 1.0);
+    let operation = goto_directive(Vec3::new(-36000.0, 200.0, -31000.0), 200.0, 1.0);
     out.line(&format!(
         "submit {}",
         ShipAi::submit_directive(ship.get_id(), &operation) as i32
@@ -458,7 +458,7 @@ fn attack_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-34000.0, 0.0, -20000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-34000.0, 0.0, -20000.0)),
         Some("fc_lr_grp"),
     );
     let second = make_ship(
@@ -467,7 +467,7 @@ fn attack_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "fc_lr_grp",
-        Transform::new(yaw(-0.8, 0.6), Vector::new(-34000.0, 50.0, -20600.0)),
+        Affine3::from_mat3_translation(yaw(-0.8, 0.6), Vec3::new(-34000.0, 50.0, -20600.0)),
         Some("li_n_grp"),
     );
     let mut attitude = 0.0f32;
@@ -494,7 +494,7 @@ fn follow_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-38000.0, 0.0, -22000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-38000.0, 0.0, -22000.0)),
         None,
     );
     let follower = make_ship(
@@ -503,17 +503,17 @@ fn follow_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(yaw(0.8, 0.6), Vector::new(-38200.0, 30.0, -21800.0)),
+        Affine3::from_mat3_translation(yaw(0.8, 0.6), Vec3::new(-38200.0, 30.0, -21800.0)),
         None,
     );
-    let operation = goto_directive(Vector::new(-38000.0, 0.0, -25000.0), 100.0, 60.0);
+    let operation = goto_directive(Vec3::new(-38000.0, 0.0, -25000.0), 100.0, 60.0);
     out.line(&format!(
         "submit {}",
         ShipAi::submit_directive(leader.get_id(), &operation) as i32
     ));
     let follow = ShipAiFollowDirective::new();
     follow.target.set(leader.get_id());
-    follow.offset.set(Vector::new(-60.0, 0.0, 40.0));
+    follow.offset.set(Vec3::new(-60.0, 0.0, 40.0));
     follow.distance.set(100.0);
     let operation: Rc<dyn ShipAiOperation> = follow;
     out.line(&format!(
@@ -558,9 +558,9 @@ fn dock_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(
+        Affine3::from_mat3_translation(
             yaw(-0.6, 0.8),
-            ring.get_position() + Vector::new(1500.0, 200.0, 1200.0),
+            ring.get_position() + Vec3::new(1500.0, 200.0, 1200.0),
         ),
         None,
     );
@@ -591,7 +591,7 @@ fn formation_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-26000.0, 0.0, -22000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-26000.0, 0.0, -22000.0)),
         None,
     );
     let left = make_ship(
@@ -600,7 +600,7 @@ fn formation_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-26150.0, 0.0, -21900.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-26150.0, 0.0, -21900.0)),
         None,
     );
     let right = make_ship(
@@ -609,24 +609,16 @@ fn formation_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(yaw(0.8, -0.6), Vector::new(-25850.0, 20.0, -21850.0)),
+        Affine3::from_mat3_translation(yaw(0.8, -0.6), Vec3::new(-25850.0, 20.0, -21850.0)),
         None,
     );
     submit(
         out,
         &leader,
-        goto_directive(Vector::new(-24000.0, 300.0, -26000.0), 150.0, 1.0),
+        goto_directive(Vec3::new(-24000.0, 300.0, -26000.0), 150.0, 1.0),
     );
-    ShipAi::update_formation_state(
-        left.get_id(),
-        leader.get_id(),
-        Vector::new(-50.0, 0.0, 30.0),
-    );
-    ShipAi::update_formation_state(
-        right.get_id(),
-        leader.get_id(),
-        Vector::new(50.0, 0.0, 30.0),
-    );
+    ShipAi::update_formation_state(left.get_id(), leader.get_id(), Vec3::new(-50.0, 0.0, 30.0));
+    ShipAi::update_formation_state(right.get_id(), leader.get_id(), Vec3::new(50.0, 0.0, 30.0));
     submit(out, &left, ShipAiFormationDirective::new());
     submit(out, &right, ShipAiFormationDirective::new());
     run_ticks(out, &system, &[leader, left, right], 900, 10);
@@ -642,7 +634,7 @@ fn trail_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-22000.0, 0.0, -18000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-22000.0, 0.0, -18000.0)),
         None,
     );
     let trailer = make_ship(
@@ -651,13 +643,13 @@ fn trail_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(yaw(0.6, -0.8), Vector::new(-22300.0, 0.0, -17600.0)),
+        Affine3::from_mat3_translation(yaw(0.6, -0.8), Vec3::new(-22300.0, 0.0, -17600.0)),
         None,
     );
     submit(
         out,
         &leader,
-        goto_directive(Vector::new(-20000.0, -200.0, -21000.0), 150.0, 1.0),
+        goto_directive(Vec3::new(-20000.0, -200.0, -21000.0), 150.0, 1.0),
     );
     let trail = ShipAiTrailDirective::new();
     trail.target.set(leader.get_id());
@@ -676,12 +668,12 @@ fn face_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(yaw(0.6, 0.8), Vector::new(-18000.0, 0.0, -18000.0)),
+        Affine3::from_mat3_translation(yaw(0.6, 0.8), Vec3::new(-18000.0, 0.0, -18000.0)),
         None,
     );
     let face = ShipAiFaceDirective::new();
     face.face_type.set(FaceType::Position);
-    face.position.set(Vector::new(-19000.0, 500.0, -17000.0));
+    face.position.set(Vec3::new(-19000.0, 500.0, -17000.0));
     submit(out, &ship, face);
     run_ticks(out, &system, &[ship], 300, 3);
 }
@@ -696,7 +688,7 @@ fn strafe_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-16000.0, 0.0, -14000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-16000.0, 0.0, -14000.0)),
         Some("fc_lr_grp"),
     );
     let second = make_ship(
@@ -705,7 +697,7 @@ fn strafe_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "fc_lr_grp",
-        Transform::new(yaw(-1.0, 0.0), Vector::new(-16000.0, 0.0, -14800.0)),
+        Affine3::from_mat3_translation(yaw(-1.0, 0.0), Vec3::new(-16000.0, 0.0, -14800.0)),
         Some("li_n_grp"),
     );
     let target = second.get_id();
@@ -728,7 +720,7 @@ fn delay_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-14000.0, 0.0, -10000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-14000.0, 0.0, -10000.0)),
         None,
     );
     let delay = ShipAiDelayDirective::new();
@@ -749,7 +741,7 @@ fn guide_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-12000.0, 0.0, -8000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-12000.0, 0.0, -8000.0)),
         None,
     );
     let guided = make_ship(
@@ -758,7 +750,7 @@ fn guide_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-12100.0, 0.0, -7800.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-12100.0, 0.0, -7800.0)),
         None,
     );
     let directive = ShipAiGuideDirective::new();
@@ -766,7 +758,7 @@ fn guide_scenario(out: &mut Out) {
     directive
         .goto
         .position
-        .set(Vector::new(-12000.0, 0.0, -11000.0));
+        .set(Vec3::new(-12000.0, 0.0, -11000.0));
     directive.goto.range.set(150.0);
     directive.goto.thrust.set(1.0);
     directive.follow.target.set(guided.get_id());
@@ -774,7 +766,7 @@ fn guide_scenario(out: &mut Out) {
     submit(
         out,
         &guided,
-        goto_directive(Vector::new(-12000.0, 0.0, -11000.0), 150.0, 0.5),
+        goto_directive(Vec3::new(-12000.0, 0.0, -11000.0), 150.0, 0.5),
     );
     run_ticks(out, &system, &[guide, guided], 900, 10);
 }
@@ -817,9 +809,9 @@ fn tradelane_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(
+        Affine3::from_mat3_translation(
             yaw(0.6, 0.8),
-            first.get_position() + Vector::new(600.0, 100.0, 900.0),
+            first.get_position() + Vec3::new(600.0, 100.0, 900.0),
         ),
         None,
     );
@@ -843,9 +835,9 @@ fn battle_scenario(out: &mut Out) {
             "li_elite",
             "li_n_li_elite_loadout01",
             "li_n_grp",
-            Transform::new(
-                Matrix3::identity(),
-                Vector::new(-8000.0 + index as f32 * 80.0, index as f32 * 20.0, -6000.0),
+            Affine3::from_mat3_translation(
+                Mat3::IDENTITY,
+                Vec3::new(-8000.0 + index as f32 * 80.0, index as f32 * 20.0, -6000.0),
             ),
             Some("fc_lr_grp"),
         ));
@@ -855,9 +847,9 @@ fn battle_scenario(out: &mut Out) {
             "li_elite",
             "li_n_li_elite_loadout01",
             "fc_lr_grp",
-            Transform::new(
+            Affine3::from_mat3_translation(
                 yaw(-1.0, 0.0),
-                Vector::new(
+                Vec3::new(
                     -8000.0 + index as f32 * 90.0,
                     -(index as f32) * 25.0,
                     -7200.0,
@@ -915,7 +907,7 @@ fn ship_ai_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-6000.0, 0.0, -4000.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-6000.0, 0.0, -4000.0)),
         Some("fc_lr_grp"),
     );
     let other = make_ship(
@@ -924,7 +916,7 @@ fn ship_ai_scenario(out: &mut Out) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "fc_lr_grp",
-        Transform::new(Matrix3::identity(), Vector::new(-6000.0, 0.0, -5500.0)),
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(-6000.0, 0.0, -5500.0)),
         Some("li_n_grp"),
     );
     out.line(&format!("start {}", state(&ship)));
@@ -949,12 +941,12 @@ fn ship_ai_scenario(out: &mut Out) {
     }
     let result = submitted(
         &ship,
-        goto_directive(Vector::new(-6000.0, 0.0, -2000.0), 100.0, 1.0),
+        goto_directive(Vec3::new(-6000.0, 0.0, -2000.0), 100.0, 1.0),
     );
     out.line(&format!("goto {} {}", result, state(&ship)));
     let result = submitted(
         &ship,
-        goto_directive(Vector::new(-6000.0, 0.0, -1000.0), 100.0, 1.0),
+        goto_directive(Vec3::new(-6000.0, 0.0, -1000.0), 100.0, 1.0),
     );
     out.line(&format!("busy {} {}", result, state(&ship)));
     ShipAi::set_directive_priority(ship.get_id(), ShipAiDirectivePriority::MayFight);
@@ -977,7 +969,7 @@ fn ship_ai_scenario(out: &mut Out) {
     let zone = ShipAiSetZoneBehaviorParameters::new();
     zone.zone_type.set(UserZoneType::Sphere);
     zone.mode.set(ZoneMode::KeepIn);
-    zone.position.set(Vector::new(-6000.0, 0.0, -4000.0));
+    zone.position.set(Vec3::new(-6000.0, 0.0, -4000.0));
     zone.radius.set(3000.0);
     let operation: Rc<dyn ShipAiOperation> = zone;
     ShipAi::submit_state(ship.get_id(), &operation);

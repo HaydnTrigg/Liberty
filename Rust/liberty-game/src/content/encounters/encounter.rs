@@ -53,7 +53,7 @@ use crate::content::space::SpawnLocation;
 use crate::content::systems::SystemInfo;
 use crate::server::GameApi;
 use crate::server::Reputations;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use std::any::Any;
@@ -346,7 +346,7 @@ impl Encounter {
         }
         let start_position = ships[0].position.get();
         let start_orientation = ships[0].orientation.get();
-        let start = Transform::new(start_orientation, start_position);
+        let start = Affine3::from_mat3_translation(start_orientation, start_position);
         let mut formation_id = IdString::new();
         if !formation.formation_by_class.get().is_empty() {
             FactionProperties::require(formation.faction.get())
@@ -549,7 +549,7 @@ impl Encounter {
     }
     pub fn check_density(
         &self,
-        spawn_transform: Transform,
+        spawn_transform: Affine3,
         density: &[Rc<EncounterDensity>],
         formation: &Rc<EncounterFormation>,
     ) -> bool {

@@ -4,7 +4,7 @@ use crate::flight::ClientImpulseAction;
 use crate::flight::StartCameraParticlesAction;
 use crate::flight::StartEffectAction;
 use crate::flight::StartExplosionAction;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_game::common::FuseAction;
 use liberty_game::common::FuseActionBase;
@@ -24,8 +24,8 @@ impl ClientFuseActionBase {
             owner: RefCell::new(None),
         }
     }
-    pub fn read_vector(ini: &mut IniReader) -> Vector {
-        Vector::new(ini.get_float(0), ini.get_float(1), ini.get_float(2))
+    pub fn read_vector(ini: &mut IniReader) -> Vec3 {
+        Vec3::new(ini.get_float(0), ini.get_float(1), ini.get_float(2))
     }
 }
 

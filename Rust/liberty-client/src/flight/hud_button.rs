@@ -23,8 +23,7 @@ use crate::interface::window_button_draw;
 use crate::interface::window_button_update;
 use crate::interface::window_object_delete;
 use crate::interface::window_object_on_close;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::StringId;
@@ -53,7 +52,7 @@ impl HudButton {
         });
         let transform = &button.base.base.base.transform;
         let mut placement = transform.get();
-        placement.translation = Vector::new(0.0, 0.0, -5.0);
+        placement.translation = Vec3::new(0.0, 0.0, -5.0);
         transform.set(placement);
         while ini.read_value() {
             if ini.is_value("action") {
@@ -120,13 +119,13 @@ impl Window3D for HudButton {
         self.item_state.delete();
         window_object_delete(self);
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_button_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_button_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_button_turn_to(self, orientation)
     }
     fn on_close(&self) {
@@ -143,10 +142,10 @@ impl Window3D for HudButton {
         }
         window_button_update(self);
     }
-    fn on_mouse_over(&self, mouse: Vector) {
+    fn on_mouse_over(&self, mouse: Vec3) {
         crate::interface::window_button_on_mouse_over(self, mouse)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         crate::interface::window_button_on_mouse_leave(self, mouse)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {

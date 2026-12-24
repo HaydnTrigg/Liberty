@@ -11,7 +11,7 @@ use crate::content::encounters::EncounterTextBase;
 use crate::content::encounters::IEncounterTextParameters;
 use crate::server::ObjectiveKind;
 use crate::server::ObjectiveState;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -48,7 +48,7 @@ impl EncounterTimedObjective {
         seconds: i32,
         system: SystemId,
         ids_name: StringId,
-        position: Vector,
+        position: Vec3,
     ) {
         self.encounter_text_base().text.clear();
         if !Self::is_near_origin(position) {
@@ -56,8 +56,8 @@ impl EncounterTimedObjective {
         }
         self.seconds.set(seconds);
     }
-    pub fn is_near_origin(position: Vector) -> bool {
-        position.equal(Vector::new(0.0, 0.0, 0.0), 1.0)
+    pub fn is_near_origin(position: Vec3) -> bool {
+        position.abs_diff_eq(Vec3::new(0.0, 0.0, 0.0), 1.0)
     }
 }
 
@@ -105,7 +105,7 @@ impl EncounterObjective for EncounterTimedObjective {
     fn get_kind(&self) -> EncounterObjectiveClass {
         EncounterObjectiveClass::Timed
     }
-    fn get_position(&self, position: &mut Vector) -> bool {
+    fn get_position(&self, position: &mut Vec3) -> bool {
         let marker = self.base.marker.position.get();
         if Self::is_near_origin(marker) {
             return false;

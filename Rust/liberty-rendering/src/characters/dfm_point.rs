@@ -1,8 +1,8 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DfmPoint {
-    pub position: Vector,
+    pub position: Vec3,
 
-    pub normal: Vector,
+    pub normal: Vec3,
 }

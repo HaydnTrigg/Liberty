@@ -1,6 +1,5 @@
 use crate::common::ObjectId;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -9,8 +8,8 @@ use std::rc::Weak;
 pub struct TradeLaneRingInfo {
     pub this: Weak<Self>,
     pub ring_id: Cell<ObjectId>,
-    pub position: Cell<Vector>,
-    pub transform: Cell<Transform>,
+    pub position: Cell<Vec3>,
+    pub transform: Cell<Affine3>,
     pub previous_ring: Cell<ObjectId>,
     pub next_ring: Cell<ObjectId>,
 }
@@ -20,8 +19,8 @@ impl TradeLaneRingInfo {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             ring_id: Cell::new(ObjectId::default()),
-            position: Cell::new(Vector::default()),
-            transform: Cell::new(Transform::identity()),
+            position: Cell::new(Vec3::default()),
+            transform: Cell::new(Affine3::IDENTITY),
             previous_ring: Cell::new(ObjectId::default()),
             next_ring: Cell::new(ObjectId::default()),
         })

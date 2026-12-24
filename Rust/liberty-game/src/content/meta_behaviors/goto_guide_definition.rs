@@ -7,7 +7,7 @@ use crate::content::meta_behaviors::MetaBehaviorInfo;
 use crate::content::meta_behaviors::MetaBehaviorInfoBase;
 use crate::content::meta_behaviors::MetaBehaviorType;
 use crate::server::ShipAiDirectivePriority;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
@@ -22,8 +22,8 @@ pub struct GotoGuideDefinitionBase {
     pub base: MetaBehaviorDefinitionBase,
     pub priority: Cell<ShipAiDirectivePriority>,
     pub waypoints: RefCell<Vec<Rc<GuideWaypoint>>>,
-    pub offset: Cell<Vector>,
-    pub destination: Cell<Vector>,
+    pub offset: Cell<Vec3>,
+    pub destination: Cell<Vec3>,
     pub radius: Cell<f32>,
     pub target: RefCell<String>,
     pub lead: Cell<bool>,
@@ -36,8 +36,8 @@ impl GotoGuideDefinitionBase {
             base: MetaBehaviorDefinitionBase::new(MetaBehaviorType::GotoGuide, None),
             priority: Cell::new(ShipAiDirectivePriority::HoldFire),
             waypoints: RefCell::new(Vec::new()),
-            offset: Cell::new(Vector::default()),
-            destination: Cell::new(Vector::default()),
+            offset: Cell::new(Vec3::default()),
+            destination: Cell::new(Vec3::default()),
             radius: Cell::new(0.0),
             target: RefCell::new(String::new()),
             lead: Cell::new(true),
@@ -78,12 +78,12 @@ pub fn goto_guide_definition_ead<This: GotoGuideDefinition + ?Sized>(
     let offset_z = ini.get_float(3);
     let offset_y = ini.get_float(2);
     let offset_x = ini.get_float(1);
-    base.offset.set(Vector::new(offset_x, offset_y, offset_z));
+    base.offset.set(Vec3::new(offset_x, offset_y, offset_z));
     let destination_z = ini.get_float(6);
     let destination_y = ini.get_float(5);
     let destination_x = ini.get_float(4);
     base.destination
-        .set(Vector::new(destination_x, destination_y, destination_z));
+        .set(Vec3::new(destination_x, destination_y, destination_z));
     base.radius.set(ini.get_int(7) as f32);
     if !ini.is_empty(8) {
         base.lead.set(ini.get_bool(8));

@@ -13,9 +13,7 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::ship_view_control_setup;
 use crate::interface::window3_d_place;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -30,7 +28,7 @@ thread_local! {
 pub struct UIShipViewControl {
     pub this: Weak<Self>,
     pub base: ShipViewControlBase,
-    pub half: Cell<Vector>,
+    pub half: Cell<Vec3>,
 }
 
 impl UIShipViewControl {
@@ -44,7 +42,7 @@ impl UIShipViewControl {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: ShipViewControlBase::new(),
-            half: Cell::new(Vector::default()),
+            half: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -76,18 +74,18 @@ impl Window3D for UIShipViewControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::ship_view_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::ship_view_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
-    fn place(&self, placement: Transform) {
+    fn place(&self, placement: Affine3) {
         let mut placed = placement;
-        let to_middle = placement.orientation * self.half.get();
+        let to_middle = placement.matrix3 * self.half.get();
         placed.translation = placement.translation + to_middle;
         window3_d_place(self, placed);
         self.set_view_size(to_middle);
@@ -104,15 +102,15 @@ impl Window3D for UIShipViewControl {
         if result {
             if let Some(size_parameters) = size_parameters {
                 let size = size_parameters.ui_page_size_parameters_base();
-                self.half.set(Vector::new(
+                self.half.set(Vec3::new(
                     size.width.get() * 0.5,
                     size.height.get() * -0.5,
                     0.0,
                 ));
             }
-            self.set_rotation_speed(Vector::new(0.0, 0.0, 30.0));
-            self.set_ypr(Vector::new(0.0, 270.0, 0.0));
-            self.set_hardpoint_position(Vector::new(0.0, 0.0, 0.0));
+            self.set_rotation_speed(Vec3::new(0.0, 0.0, 30.0));
+            self.set_ypr(Vec3::new(0.0, 270.0, 0.0));
+            self.set_hardpoint_position(Vec3::new(0.0, 0.0, 0.0));
             let rectangle_color = Self::with_rectangle_color(|color| color.borrow().clone());
             self.set_rectangle_color(&rectangle_color);
             let wire_color = Self::with_wire_color(|color| color.borrow().clone());

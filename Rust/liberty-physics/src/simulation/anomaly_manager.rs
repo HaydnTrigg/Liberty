@@ -6,6 +6,7 @@ use liberty_engine::mathematics::MathConstants;
 use crate::collisions::*;
 use crate::simulation::*;
 use crate::utility::*;
+use glam::Vec3;
 
 pub struct AnomalyManager {
     this: Weak<AnomalyManager>,
@@ -26,20 +27,16 @@ impl AnomalyManager {
         self.this.upgrade().unwrap()
     }
 
-    pub fn max_velocity_exceeded(&self, velocity_in_out: &mut FloatPoint) {
-        let square_speed = velocity_in_out.squared_length();
-        velocity_in_out.multiply(0.99 * self.max_velocity.get() / square_speed.sqrt());
+    pub fn max_velocity_exceeded(&self, velocity_in_out: &mut Vec3) {
+        let square_speed = velocity_in_out.length_squared();
+        *velocity_in_out *= 0.99 * self.max_velocity.get() / square_speed.sqrt();
     }
 
-    pub fn max_angular_velocity_exceeded(
-        &self,
-        core: &Core,
-        angular_velocity_in_out: &mut FloatPoint,
-    ) {
-        let square_rotation_speed = angular_velocity_in_out.squared_length();
+    pub fn max_angular_velocity_exceeded(&self, core: &Core, angular_velocity_in_out: &mut Vec3) {
+        let square_rotation_speed = angular_velocity_in_out.length_squared();
         let max_rotation_speed = self.max_angular_velocity_per_psi.get()
             * core.environment.get().inverse_delta_psi_time();
-        angular_velocity_in_out.multiply(0.9 * max_rotation_speed / square_rotation_speed.sqrt());
+        *angular_velocity_in_out *= 0.9 * max_rotation_speed / square_rotation_speed.sqrt();
     }
 
     fn solve_inter_penetration_simple(
@@ -56,8 +53,11 @@ impl AnomalyManager {
 
         let mut first_to_second_direction =
             second_world_from_core.translation - first_world_from_core.translation;
-        if first_to_second_direction.get_length_and_normalize() < 0.01 {
-            first_to_second_direction.set_xyz(1.0, 0.0, 0.0);
+        let first_to_second_length = first_to_second_direction.length();
+        if first_to_second_length < 0.01 {
+            first_to_second_direction = Vec3::X;
+        } else {
+            first_to_second_direction /= first_to_second_length;
         }
 
         let speed_change = Self::get_push_speed_penetration(first_object);
@@ -68,7 +68,7 @@ impl AnomalyManager {
                 &first_core.world_from_core_last_psi.get().translation,
                 &first_impulse,
             );
-            let rotation_speed = FloatPoint::new(delta_time, 0.0, 0.0);
+            let rotation_speed = Vec3::new(delta_time, 0.0, 0.0);
             first_object.async_add_rotation_speed_object_core(&rotation_speed);
         }
 
@@ -78,7 +78,7 @@ impl AnomalyManager {
                 &first_core.world_from_core_last_psi.get().translation,
                 &second_impulse,
             );
-            let rotation_speed = FloatPoint::new(delta_time, 0.0, 0.0);
+            let rotation_speed = Vec3::new(delta_time, 0.0, 0.0);
             second_object.async_add_rotation_speed_object_core(&rotation_speed);
         }
     }
@@ -112,67 +112,54 @@ impl AnomalyManager {
         }
 
         let moving_object = objects[1 - unmovable_index].clone();
-        let mut moving_position_world_space = FloatPoint::default();
         let moving_world_from_core = moving_object
             .physical_core
             .get()
             .world_from_core_last_psi
             .get();
-        moving_position_world_space.set(&moving_world_from_core.translation);
+        let moving_position_world_space = moving_world_from_core.translation;
 
         let unmovable_cache = objects[unmovable_index].get_cache_object_no_lock();
-        let mut moving_position_object_space = FloatPoint::default();
-        unmovable_cache
+        let moving_position_object_space = unmovable_cache
             .world_from_object
             .get()
-            .inverse_transform_point(
-                &moving_position_world_space,
-                &mut moving_position_object_space,
-            );
+            .inverse()
+            .transform_point3(moving_position_world_space);
 
         let unmovable_ledge = min_distance.synapses[unmovable_index].ledge();
-        let mut push_direction = FloatPoint::default();
-        push_direction.set_xyz(1.0, 0.0, 0.0);
+        let mut push_direction = Vec3::X;
         let mut biggest_distance = -NumericLimits::DOUBLE_MAX;
 
         let mut triangle_index = 0;
         while triangle_index < unmovable_ledge.triangle_count() {
             let ledge_triangle = unmovable_ledge.get_triangle(triangle_index);
-            let mut triangle_points: [FloatPoint; 3] = Default::default();
-            triangle_points[0].set(&ledge_triangle.get_edge(0).get_start_point(&unmovable_ledge));
-            triangle_points[1].set(&ledge_triangle.get_edge(1).get_start_point(&unmovable_ledge));
-            triangle_points[2].set(&ledge_triangle.get_edge(2).get_start_point(&unmovable_ledge));
+            let triangle_points: [Vec3; 3] = std::array::from_fn(|edge| {
+                ledge_triangle
+                    .get_edge(edge as i32)
+                    .get_start_point(&unmovable_ledge)
+            });
 
-            let mut hesse_plane = FloatPoint::default();
-            hesse_plane.calculate_hesse(
-                &triangle_points[0],
-                &triangle_points[2],
-                &triangle_points[1],
-            );
-            hesse_plane.normalize_hesse();
-
-            let distance = hesse_plane.get_distance(&moving_position_object_space);
+            let normal = (triangle_points[1] - triangle_points[0])
+                .cross(triangle_points[2] - triangle_points[0])
+                .normalize();
+            let distance = normal.dot(moving_position_object_space - triangle_points[0]);
             if distance > biggest_distance {
                 biggest_distance = distance;
-                push_direction.set(&hesse_plane);
+                push_direction = normal;
             }
             triangle_index += 1;
         }
 
-        let mut world_push_direction = FloatPoint::default();
-        unmovable_cache
+        let mut world_push_velocity = unmovable_cache
             .world_from_object
             .get()
-            .transform_vector(&push_direction, &mut world_push_direction);
-
-        let mut world_push_velocity = FloatPoint::default();
-        world_push_velocity.set(&world_push_direction);
+            .transform_vector3(push_direction);
 
         let speed_change = Self::get_push_speed_penetration(first_object);
 
         let moving_core = moving_object.physical_core.get();
         if moving_core.movement_state.get().is_simulated() {
-            world_push_velocity.multiply(speed_change);
+            world_push_velocity *= speed_change;
             moving_object.async_add_speed_object_world(&world_push_velocity);
         }
     }

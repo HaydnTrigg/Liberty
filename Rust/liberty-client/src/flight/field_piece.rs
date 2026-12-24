@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -8,7 +8,7 @@ pub struct FieldPiece {
     pub this: Weak<Self>,
     pub start: Cell<i32>,
     pub end: Cell<i32>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub radius: Cell<f32>,
 }
 

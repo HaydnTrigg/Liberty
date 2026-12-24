@@ -1,5 +1,5 @@
 use super::{ChannelObject, ChannelObjectRef, MotionStack};
-use crate::mathematics::Vector;
+use glam::Vec3;
 
 pub(crate) struct ChannelNode {
     channel: ChannelObjectRef,
@@ -22,7 +22,7 @@ impl ChannelNode {
         self.channel.get_last_result(destination);
     }
 
-    pub(crate) fn get_translation(&self, interval: f32) -> Vector {
+    pub(crate) fn get_translation(&self, interval: f32) -> Vec3 {
         self.channel.get_translation(interval)
     }
 }

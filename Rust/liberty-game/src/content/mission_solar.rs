@@ -9,7 +9,7 @@ use crate::common::VisitState;
 use crate::content::MissionSolarState;
 use crate::content::NameLimits;
 use crate::server::ShipAiPersonality;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -24,7 +24,7 @@ pub struct MissionSolarBase {
     pub has_pilot: Cell<bool>,
     pub radius: Cell<f32>,
     pub name: RefCell<String>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub archetype: Cell<ArchetypeId>,
     pub system: Cell<SystemId>,
     pub loadout: Cell<u32>,
@@ -47,7 +47,7 @@ impl MissionSolarBase {
             has_pilot: Cell::new(false),
             radius: Cell::new(150.0),
             name: RefCell::new(String::new()),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             archetype: Cell::new(ArchetypeId::default()),
             system: Cell::new(SystemId::default()),
             loadout: Cell::new(0),

@@ -2,17 +2,16 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicI32, Ordering};
 
-use liberty_engine::mathematics::{Quaternion, Vector};
-
 use crate::collisions::{MinDistanceSettings, RayHit, RaySolverMinHash, SphereSolver};
 use crate::simulation::{
     ContactSituation, Material, PhysicsEnvironment, RealObject, RealObjectTemplate, SurfaceManager,
 };
-use crate::utility::{FloatPoint, FloatQuaternion, MinHash, OptLink, PhysicsRandom, WeakLink};
+use crate::utility::{MinHash, OptLink, PhysicsRandom, WeakLink};
 use crate::world::{
     CollisionGroup, IPhysicsObjectUser, IPhysicsWorldUser, PhysicsBeamHit, PhysicsCollision,
     PhysicsObjectEvent, PhysicsRayHit, PhysicsWorldParameters,
 };
+use glam::{Quat, Vec3};
 
 thread_local! {
     static MATERIAL: RefCell<Option<Rc<Material>>> = const { RefCell::new(None) };
@@ -91,16 +90,12 @@ impl PhysicsWorld {
         };
         if collision.first_user.is_some() && collision.second_user.is_some() {
             let mut edge = situation.compact_edges[0].get().unwrap();
-            collision.first_part = edge
-                .get_start_point(&edge.compact_ledge())
-                .get_client_data();
+            collision.first_part = edge.get_start_point_client_data(&edge.compact_ledge());
             edge = situation.compact_edges[1].get().unwrap();
-            collision.second_part = edge
-                .get_start_point(&edge.compact_ledge())
-                .get_client_data();
-            collision.position = situation.contact_point_world_space.get().into();
-            collision.normal = situation.surface_normal.get().into();
-            collision.speed = situation.speed.get().into();
+            collision.second_part = edge.get_start_point_client_data(&edge.compact_ledge());
+            collision.position = situation.contact_point_world_space.get();
+            collision.normal = situation.surface_normal.get();
+            collision.speed = situation.speed.get();
         }
         self.user.get().collided(&collision);
     }
@@ -176,7 +171,7 @@ impl PhysicsWorld {
             .look_ahead_min_seconds_intra
             .set(parameters.look_ahead_intra[4]);
 
-        let mut gravity = FloatPoint::new(0.0f32, 0.0f32, 0.0f32);
+        let mut gravity = Vec3::ZERO;
         environment.set_gravity(&mut gravity);
 
         environment
@@ -212,8 +207,8 @@ impl PhysicsWorld {
 
     pub fn ray_hits(
         &self,
-        start: &Vector,
-        direction: &Vector,
+        start: &Vec3,
+        direction: &Vec3,
         length: f32,
         hits: &mut [PhysicsRayHit],
     ) -> i32 {
@@ -225,8 +220,8 @@ impl PhysicsWorld {
 
     pub fn beam_hit(
         &self,
-        start: &Vector,
-        direction: &Vector,
+        start: &Vec3,
+        direction: &Vec3,
         length: f32,
         group: CollisionGroup,
     ) -> Option<PhysicsBeamHit> {
@@ -256,27 +251,22 @@ impl PhysicsWorld {
                     ..Default::default()
                 };
 
-                let mut normal = FloatPoint::default();
+                let mut normal = Vec3::ZERO;
                 let cache = hit_object.get_cache_object();
                 cache.transform_vector_to_world_coords(
                     &ray_hit.hit_surface_direction_object_space.get(),
                     &mut normal,
                 );
                 cache.remove_reference();
-                hit.normal_world_space = normal.into();
+                hit.normal_world_space = normal;
 
-                let mut point = FloatPoint::default();
-                point.set_xyz(
-                    start.x + direction.x * distance,
-                    start.y + direction.y * distance,
-                    start.z + direction.z * distance,
-                );
-                let mut speed = FloatPoint::default();
+                let point = *start + *direction * distance;
+                let mut speed = Vec3::ZERO;
                 hit_object
                     .physical_core
                     .get()
                     .get_surface_speed_world(&point, &mut speed);
-                hit.surface_speed_world_space = speed.into();
+                hit.surface_speed_world_space = speed;
                 return Some(hit);
             }
             solver.result_min_hash.borrow_mut().remove_min();
@@ -286,17 +276,12 @@ impl PhysicsWorld {
 
     pub fn get_objects_in_sphere(
         &self,
-        center: &Vector,
+        center: &Vec3,
         radius: f32,
         users: &mut [Option<Rc<dyn IPhysicsObjectUser>>],
     ) -> i32 {
         let mut solver = SphereSolver::new();
-        solver.check_sphere_against_environment(
-            &FloatPoint::from(center),
-            radius,
-            4,
-            &self.environment(),
-        );
+        solver.check_sphere_against_environment(center, radius, 4, &self.environment());
         let mut count = 0;
         let mut object_index = 0;
         while object_index < solver.intruding_objects.len() && count < users.len() {
@@ -314,39 +299,31 @@ impl PhysicsWorld {
         &self,
         radius: f32,
         object_template: &RealObjectTemplate,
-        position: &Vector,
-        orientation: &Quaternion,
+        position: &Vec3,
+        orientation: &Quat,
     ) -> Rc<RealObject> {
-        let physics_position = FloatPoint::from(position);
-        let rotation = FloatQuaternion::from(orientation);
         self.environment()
-            .create_ball(radius, object_template, &rotation, &physics_position)
+            .create_ball(radius, object_template, orientation, position)
     }
 
     pub fn create_polygon(
         &self,
         surface_manager: &Rc<dyn SurfaceManager>,
         object_template: &RealObjectTemplate,
-        position: &Vector,
-        orientation: &Quaternion,
+        position: &Vec3,
+        orientation: &Quat,
     ) -> Rc<RealObject> {
-        let physics_position = FloatPoint::from(position);
-        let rotation = FloatQuaternion::from(orientation);
         self.environment().create_polygon(
             surface_manager.clone(),
             object_template,
-            &rotation,
-            &physics_position,
+            orientation,
+            position,
         )
     }
 
-    pub fn start_ray(start: &Vector, direction: &Vector, length: f32) -> Rc<RaySolverMinHash> {
+    pub fn start_ray(start: &Vec3, direction: &Vec3, length: f32) -> Rc<RaySolverMinHash> {
         let ray_solver = PhysicsWorld::ray_solver();
-        ray_solver.reset(
-            &FloatPoint::from(start),
-            &FloatPoint::from(direction),
-            length,
-        );
+        ray_solver.reset(start, direction, length);
         ray_solver
     }
 
@@ -369,7 +346,7 @@ impl PhysicsWorld {
                 *output = PhysicsRayHit::default();
                 output.user = user;
                 output.distance = hit.hit_distance.get();
-                output.normal_object_space = hit.hit_surface_direction_object_space.get().into();
+                output.normal_object_space = hit.hit_surface_direction_object_space.get();
                 output.part = match hit.hit_compact_ledge.get() {
                     Some(ledge) => ledge.client_data() as u32,
                     None => 0,

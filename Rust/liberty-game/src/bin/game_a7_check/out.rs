@@ -1,6 +1,4 @@
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::FormattedText;
 use std::fmt::Write;
 use std::rc::Rc;
@@ -45,27 +43,27 @@ pub fn d(value: f64) -> String {
     format!("{:016x}", value.to_bits())
 }
 
-pub fn v(value: Vector) -> String {
+pub fn v(value: Vec3) -> String {
     format!("{} {} {}", f(value.x), f(value.y), f(value.z))
 }
 
-pub fn m(value: Matrix3) -> String {
+pub fn m(value: Mat3) -> String {
     format!(
         "{} {} {} {} {} {} {} {} {}",
-        f(value.m00),
-        f(value.m01),
-        f(value.m02),
-        f(value.m10),
-        f(value.m11),
-        f(value.m12),
-        f(value.m20),
-        f(value.m21),
-        f(value.m22)
+        f(value.x_axis.x),
+        f(value.y_axis.x),
+        f(value.z_axis.x),
+        f(value.x_axis.y),
+        f(value.y_axis.y),
+        f(value.z_axis.y),
+        f(value.x_axis.z),
+        f(value.y_axis.z),
+        f(value.z_axis.z)
     )
 }
 
-pub fn t(value: Transform) -> String {
-    format!("{} {}", m(value.orientation), v(value.translation))
+pub fn t(value: Affine3) -> String {
+    format!("{} {}", m(value.matrix3), v(value.translation))
 }
 
 pub fn b(value: bool) -> i32 {

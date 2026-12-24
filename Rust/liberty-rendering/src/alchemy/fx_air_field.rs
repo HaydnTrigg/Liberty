@@ -1,14 +1,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Vector;
-
 use super::{FxAirFieldProperties, FxNode, FxNodeProperties, FxParticleMotion};
+use glam::Vec3;
 
 pub(crate) struct FxAirField {
     magnitude: Cell<f32>,
     share: Cell<f32>,
-    target: Cell<Vector>,
+    target: Cell<Vec3>,
 }
 
 impl FxAirField {
@@ -16,7 +15,7 @@ impl FxAirField {
         FxAirField {
             magnitude: Cell::new(0.0),
             share: Cell::new(0.0),
-            target: Cell::new(Vector::default()),
+            target: Cell::new(Vec3::default()),
         }
     }
 
@@ -48,15 +47,13 @@ impl FxAirField {
     }
 
     pub fn prepare(&self, node: &FxNode, appearance: &FxNode) {
-        self.target
-            .set(node.get_relative_transform(appearance).rotate(Vector::new(
-                0.0,
-                self.magnitude.get(),
-                0.0,
-            )));
+        self.target.set(
+            node.get_relative_transform(appearance)
+                .transform_vector3(Vec3::new(0.0, self.magnitude.get(), 0.0)),
+        );
     }
 
     pub fn affect(&self, particle: &mut FxParticleMotion) {
-        particle.velocity = Vector::lerp(particle.velocity, self.target.get(), self.share.get());
+        particle.velocity = Vec3::lerp(particle.velocity, self.target.get(), self.share.get());
     }
 }

@@ -9,9 +9,8 @@ use crate::common::ai::IdeaStatus;
 use crate::common::ai::PilotState;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -20,17 +19,17 @@ pub struct FaceIdea {
     pub this: Weak<Self>,
     pub base: BaseIdeaBase,
     pub target: Rc<Watcher<Rc<dyn SpaceObject>>>,
-    pub position: Cell<Vector>,
-    pub direction: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
-    pub turn_throttle: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub direction: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
+    pub turn_throttle: Cell<Vec3>,
     pub tolerance: Cell<f32>,
     pub max_throttle: Cell<f32>,
     pub ease_angle: f32,
     pub face_mode: Cell<FaceMode>,
     pub remaining_angle: Cell<f32>,
     pub has_up_direction: Cell<bool>,
-    pub up_direction: Cell<Vector>,
+    pub up_direction: Cell<Vec3>,
 }
 
 impl FaceIdea {
@@ -54,17 +53,17 @@ impl FaceIdea {
             this: this.clone(),
             base: BaseIdeaBase::new(owner.clone(), pilot.clone(), manager.clone()),
             target,
-            position: Cell::new(Vector::default()),
-            direction: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            orientation: Cell::new(Matrix3::default()),
-            turn_throttle: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
+            direction: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            orientation: Cell::new(Mat3::default()),
+            turn_throttle: Cell::new(Vec3::default()),
             tolerance: Cell::new(MathConstants::PI / 32.0),
             max_throttle: Cell::new(1.0),
             ease_angle,
             face_mode: Cell::new(FaceMode::None),
             remaining_angle: Cell::new(MathConstants::PI),
             has_up_direction: Cell::new(false),
-            up_direction: Cell::new(Vector::default()),
+            up_direction: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -87,19 +86,19 @@ impl FaceIdea {
             self.target.set_t(None);
         }
     }
-    pub fn face_position(&self, position: Vector) {
+    pub fn face_position(&self, position: Vec3) {
         self.face_mode.set(FaceMode::Point);
         self.position.set(position);
     }
-    pub fn face_direction(&self, direction: Vector) {
+    pub fn face_direction(&self, direction: Vec3) {
         self.face_mode.set(FaceMode::Direction);
         self.direction.set(direction);
     }
-    pub fn face_orientation(&self, orientation: Matrix3) {
+    pub fn face_orientation(&self, orientation: Mat3) {
         self.face_mode.set(FaceMode::Orientation);
         self.orientation.set(orientation);
     }
-    pub fn turn(&self, turn_throttle: Vector) {
+    pub fn turn(&self, turn_throttle: Vec3) {
         self.face_mode.set(FaceMode::Turn);
         self.turn_throttle.set(turn_throttle);
     }
@@ -110,7 +109,7 @@ impl FaceIdea {
                 speed,
             ));
     }
-    pub fn set_up_direction(&self, up_direction: Vector) {
+    pub fn set_up_direction(&self, up_direction: Vec3) {
         if up_direction.x == 0.0 && up_direction.y == 0.0 && up_direction.z == 0.0 {
             self.has_up_direction.set(false);
         } else {
@@ -121,7 +120,7 @@ impl FaceIdea {
     pub fn set_throttle(&self, throttle: f32) {
         self.max_throttle.set(throttle);
     }
-    fn orientation_toward(&self, toward: Vector) -> Matrix3 {
+    fn orientation_toward(&self, toward: Vec3) -> Mat3 {
         let pilot = &self.base.pilot;
         if pilot.thrust().get_level_status() {
             TurnHelper::get_level_orientation(
@@ -257,7 +256,7 @@ impl BaseIdea for FaceIdea {
                 );
             }
         }
-        let throttle_squared = Vector::dot(throttle, throttle);
+        let throttle_squared = Vec3::dot(throttle, throttle);
         let max_throttle = self.max_throttle.get();
         if throttle_squared > max_throttle * max_throttle {
             throttle *= 1.0 / (throttle_squared as f64).sqrt() as f32;
@@ -284,6 +283,6 @@ impl BaseIdea for FaceIdea {
         self.base
             .pilot
             .thrust()
-            .set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
+            .set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
     }
 }

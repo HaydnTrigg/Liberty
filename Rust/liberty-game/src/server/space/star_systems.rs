@@ -14,7 +14,7 @@ use crate::common::UniverseZone;
 use crate::common::ZoneProperties;
 use crate::server::ConnectionType;
 use crate::server::space::ServerSpace;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::any::Any;
 use std::cell::Cell;
@@ -30,7 +30,7 @@ impl StarSystems {
         system: SystemId,
         objects: &mut [ObjectId],
         max_objects: u32,
-        position: Vector,
+        position: Vec3,
         radius: f32,
         types: ObjectTypeSet,
         count: &mut u32,
@@ -121,7 +121,7 @@ impl StarSystems {
     }
     pub fn in_zones(
         system: SystemId,
-        position: Vector,
+        position: Vec3,
         radius: f32,
         zones: &mut [u32],
         max_zones: u32,
@@ -179,7 +179,7 @@ impl StarSystems {
     }
     pub fn get_nested_properties(
         system: SystemId,
-        position: Vector,
+        position: Vec3,
         properties: &mut ZoneProperties,
     ) {
         let Some(universe_system) = Universe::get_system(system) else {
@@ -202,7 +202,7 @@ impl StarSystems {
 pub struct StarSystemsSystemObject {
     pub this: Weak<Self>,
     pub nickname: RefCell<String>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub dock_with: Cell<BaseId>,
 }
 
@@ -258,7 +258,7 @@ pub struct StarSystemsConnectionEnumerator {
     pub this: Weak<Self>,
     pub destination_systems: RefCell<Vec<SystemId>>,
     pub gates: RefCell<Vec<ObjectId>>,
-    pub position: RefCell<Vec<Vector>>,
+    pub position: RefCell<Vec<Vec3>>,
     pub count: Cell<u32>,
 }
 
@@ -269,7 +269,7 @@ impl StarSystemsConnectionEnumerator {
             this: this.clone(),
             destination_systems: RefCell::new(vec![SystemId::default(); Self::CAPACITY as usize]),
             gates: RefCell::new(vec![ObjectId::default(); Self::CAPACITY as usize]),
-            position: RefCell::new(vec![Vector::default(); Self::CAPACITY as usize]),
+            position: RefCell::new(vec![Vec3::default(); Self::CAPACITY as usize]),
             count: Cell::new(0),
         })
     }

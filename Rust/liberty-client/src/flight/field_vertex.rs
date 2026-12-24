@@ -1,15 +1,15 @@
 use crate::flight::FieldUv;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_graphics::VertexBufferDescription;
 use liberty_platform::VertexFormat;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct FieldVertex {
-    pub position: Vector,
-    pub normal: Vector,
+    pub position: Vec3,
+    pub normal: Vec3,
     pub diffuse: u32,
     pub uvs: FieldVertexUvArray,
 }

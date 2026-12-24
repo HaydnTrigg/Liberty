@@ -1,11 +1,11 @@
 use crate::collisions::{Solver3D, Solver3DBase};
-use crate::utility::{FloatPoint, TransformMatrix};
+use glam::{Affine3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EdgeEdgeParallelSolver {
     pub base: Solver3DBase,
-    pub first_edge_direction_object: FloatPoint,
-    pub second_edge_direction_object: FloatPoint,
+    pub first_edge_direction_object: Vec3,
+    pub second_edge_direction_object: Vec3,
 }
 
 impl Solver3D for EdgeEdgeParallelSolver {
@@ -19,24 +19,16 @@ impl Solver3D for EdgeEdgeParallelSolver {
 
     fn get_value(
         &mut self,
-        first_world_from_object: &mut TransformMatrix,
-        second_world_from_object: &mut TransformMatrix,
+        first_world_from_object: &mut Affine3,
+        second_world_from_object: &mut Affine3,
     ) -> f32 {
-        let mut first_edge_direction_world = FloatPoint::default();
-        let mut second_edge_direction_world = FloatPoint::default();
+        let first_edge_direction_world =
+            first_world_from_object.transform_vector3(self.first_edge_direction_object);
+        let second_edge_direction_world =
+            second_world_from_object.transform_vector3(self.second_edge_direction_object);
 
-        first_world_from_object.transform_vector(
-            &self.first_edge_direction_object,
-            &mut first_edge_direction_world,
-        );
-        second_world_from_object.transform_vector(
-            &self.second_edge_direction_object,
-            &mut second_edge_direction_world,
-        );
-
-        let mut unscaled_normal = FloatPoint::default();
-        unscaled_normal
-            .calculate_cross_product(&first_edge_direction_world, &second_edge_direction_world);
-        unscaled_normal.squared_length()
+        first_edge_direction_world
+            .cross(second_edge_direction_world)
+            .length_squared()
     }
 }

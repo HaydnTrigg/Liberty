@@ -12,9 +12,7 @@ use crate::interface::Window3DBase;
 use crate::interface::text_window_draw;
 use crate::interface::text_window_setup;
 use crate::interface::window3_d_place;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -41,14 +39,14 @@ impl UIStaticText {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn projected_width(orientation: Matrix3, width: f32, depth: f32) -> f32 {
-        ((orientation * Vector::new(width, 0.0, depth)).x
-            - (orientation * Vector::new(0.0, 0.0, depth)).x)
+    pub fn projected_width(orientation: Mat3, width: f32, depth: f32) -> f32 {
+        ((orientation * Vec3::new(width, 0.0, depth)).x
+            - (orientation * Vec3::new(0.0, 0.0, depth)).x)
             .abs()
     }
-    pub fn projected_height(orientation: Matrix3, height: f32, depth: f32) -> f32 {
-        ((orientation * Vector::new(0.0, height, depth)).y
-            - (orientation * Vector::new(0.0, 0.0, depth)).y)
+    pub fn projected_height(orientation: Mat3, height: f32, depth: f32) -> f32 {
+        ((orientation * Vec3::new(0.0, height, depth)).y
+            - (orientation * Vec3::new(0.0, 0.0, depth)).y)
             .abs()
     }
 }
@@ -72,13 +70,13 @@ impl Window3D for UIStaticText {
     fn delete(&self) {
         crate::interface::text_window_delete(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::text_window_hit_test(self, mouse)
     }
-    fn place(&self, placement: Transform) {
+    fn place(&self, placement: Affine3) {
         window3_d_place(self, placement);
 
-        let orientation = placement.orientation;
+        let orientation = placement.matrix3;
         let base = self.text_window_base();
         base.width.set(Self::projected_width(
             orientation,

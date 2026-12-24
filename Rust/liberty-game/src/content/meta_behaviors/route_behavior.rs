@@ -17,8 +17,7 @@ use crate::content::meta_behaviors::MetaBehaviorParameters;
 use crate::content::space::RoutePlanning;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -154,7 +153,7 @@ pub fn route_behavior_wait<This: RouteBehavior + ?Sized>(this: &This) {
 pub fn route_behavior_get_destination<This: RouteBehavior + ?Sized>(
     this: &This,
     kind: &mut FleeDestinationType,
-    position: &mut Vector,
+    position: &mut Vec3,
     object_id: &mut ObjectId,
     radius: &mut f32,
 ) -> bool {
@@ -163,19 +162,19 @@ pub fn route_behavior_get_destination<This: RouteBehavior + ?Sized>(
         return false;
     }
 
-    let mut home_position = Vector::default();
-    let mut orientation = Matrix3::default();
+    let mut home_position = Vec3::default();
+    let mut orientation = Mat3::default();
     SpaceObjects::get_location_orientation(base.home.get(), &mut home_position, &mut orientation);
-    let home_distance = (this.required_owner().get_position() - home_position).magnitude_squared();
+    let home_distance = (this.required_owner().get_position() - home_position).length_squared();
 
-    let mut destination_position = Vector::default();
+    let mut destination_position = Vec3::default();
     SpaceObjects::get_location_orientation(
         base.destination.get(),
         &mut destination_position,
         &mut orientation,
     );
     let destination_distance =
-        (this.required_owner().get_position() - destination_position).magnitude_squared();
+        (this.required_owner().get_position() - destination_position).length_squared();
 
     let directives = DirectiveList::new();
     const RANGE: f32 = 2500.0;

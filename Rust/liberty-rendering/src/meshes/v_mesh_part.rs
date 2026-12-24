@@ -2,7 +2,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_engine::meshes::VMeshRef;
 use liberty_engine::scene::EngineInstanceRef;
 use liberty_files::utf::UtfEntry;
@@ -15,6 +14,7 @@ use crate::materials::{
     MaterialVertexBuffer, MeshEdges,
 };
 use crate::meshes::{IMesh, MeshFaceGroup, MeshPart, RenderOptions, VMeshEntry, VMeshLibrary};
+use glam::{Affine3, Vec3};
 
 const DIRECTORY_NAME: &str = "VMeshPart";
 
@@ -98,7 +98,7 @@ impl VMeshPart {
 }
 
 impl MeshPart for VMeshPart {
-    fn centroid(&self) -> Vector {
+    fn centroid(&self) -> Vec3 {
         self.mesh_reference.center
     }
 
@@ -182,7 +182,7 @@ impl MeshPart for VMeshPart {
         camera: &dyn IRenderCamera,
         instance: &EngineInstanceRef,
         options: RenderOptions,
-        modifier: Option<Transform>,
+        modifier: Option<Affine3>,
         material: Option<&MaterialRef>,
     ) {
         let Some(mesh) = self.mesh() else {

@@ -1,10 +1,7 @@
 use crate::bases::BaseCamera;
 use crate::bases::BaseCameraImpl;
 use crate::bases::RoomCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_game::common::RoomCameraInfo;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,8 +10,8 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct RoomCameraState {
     pub this: Weak<Self>,
-    pub orientation: Cell<Quaternion>,
-    pub position: Cell<Vector>,
+    pub orientation: Cell<Quat>,
+    pub position: Cell<Vec3>,
     pub fov: Cell<f32>,
     pub near_clip: Cell<f32>,
     pub far_clip: Cell<f32>,
@@ -40,7 +37,7 @@ impl RoomCameraState {
         let state = RoomCameraState::new();
         state
             .orientation
-            .set(Quaternion::from_matrix(camera.get_orientation()));
+            .set(Quat::from_mat3(&camera.get_orientation()));
         state.position.set(camera.get_position());
         state.fov.set(camera.get_fovx());
         state.near_clip.set(camera.get_znear());
@@ -51,7 +48,7 @@ impl RoomCameraState {
         let state = RoomCameraState::new();
         state
             .orientation
-            .set(Quaternion::from_matrix(room_camera.csys.orientation.get()));
+            .set(Quat::from_mat3(&room_camera.csys.orientation.get()));
         state.position.set(room_camera.csys.position.get());
         state.fov.set(room_camera.fov.get());
         state.near_clip.set(room_camera.near_plane.get());
@@ -61,8 +58,8 @@ impl RoomCameraState {
     pub fn apply(camera: &Rc<BaseCamera>, state: &Rc<RoomCameraState>) {
         RoomCamera::set_transform(
             camera,
-            Transform::new(
-                Matrix3::from_quaternion(state.orientation.get()),
+            Affine3::from_mat3_translation(
+                Mat3::from_quat(state.orientation.get()),
                 state.position.get(),
             ),
         );

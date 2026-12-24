@@ -38,7 +38,7 @@ use crate::server::messages::TractoredMessage;
 use crate::server::players::Player;
 use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsLootInfo;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -161,12 +161,12 @@ impl IStateMachine for EncounterLootMachine {
             info.archetype_id
                 .set(GoodList::get_archetype_id(loot.good.get()));
             info.owner.set(player.get_ship_id());
-            let mut velocity = Vector::default();
-            let mut spin = Vector::default();
+            let mut velocity = Vec3::default();
+            let mut spin = Vec3::default();
             SpaceObjects::get_motion(info.owner.get(), &mut velocity, &mut spin);
             info.position
-                .set(player.required_ship().get_position() + Vector::new(0.0, 10.0, 0.0));
-            info.velocity.set(velocity + Vector::new(0.0, 10.0, 0.0));
+                .set(player.required_ship().get_position() + Vec3::new(0.0, 10.0, 0.0));
+            info.velocity.set(velocity + Vec3::new(0.0, 10.0, 0.0));
             info.angular_velocity.set(spin);
             info.count.set(1);
             info.hit_points_fraction

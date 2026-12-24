@@ -41,9 +41,8 @@ use crate::interface::WindowCast;
 use crate::interface::WindowManager;
 use crate::interface::window3_d_delete;
 use crate::screens::NeuroNetNavMap;
+use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
 use liberty_game::common::CommConstants;
@@ -80,9 +79,9 @@ pub struct HudReceiver {
     pub player_channel: Rc<CommChannel>,
     pub other_channel: Rc<CommChannel>,
     pub backdrop: Rc<dyn LibraryTexture>,
-    pub head_rotation: Matrix3,
-    pub male_offset: Vector,
-    pub female_offset: Vector,
+    pub head_rotation: Mat3,
+    pub male_offset: Vec3,
+    pub female_offset: Vec3,
     pub head_camera: Rc<dyn GameCamera>,
     pub head_light: RefCell<Option<Rc<dyn EngineLight>>>,
     pub low_end_button: RefCell<Option<Rc<dyn Window3D>>>,
@@ -120,11 +119,11 @@ impl HudReceiver {
         let other_speaker = CommSpeaker::new();
         let backdrop: Rc<dyn LibraryTexture> = LibraryTextureBase::new_rc();
         let head_camera: Rc<dyn GameCamera> = GameCameraBase::new_rc();
-        let mut head_rotation = Matrix3::default();
-        let mut male_offset = Vector::default();
-        let mut female_offset = Vector::default();
+        let mut head_rotation = Mat3::default();
+        let mut male_offset = Vec3::default();
+        let mut female_offset = Vec3::default();
         let read_vector =
-            |ini: &IniReader| Vector::new(ini.get_float(0), ini.get_float(1), ini.get_float(2));
+            |ini: &IniReader| Vec3::new(ini.get_float(0), ini.get_float(1), ini.get_float(2));
 
         head_camera.set_clip(1.4, 50.0);
         while ini.read_value() {
@@ -170,7 +169,7 @@ impl HudReceiver {
 
         let light: Rc<dyn EngineLight> = EngineLightBase::new_rc(LightType::Invalid);
         light.set_type(LightType::Point, false);
-        light.set_position(Vector::new(0.23, 0.31, -0.92));
+        light.set_position(Vec3::new(0.23, 0.31, -0.92));
         light.set_color_color(Rgb {
             r: 128,
             g: 128,
@@ -189,7 +188,7 @@ impl HudReceiver {
         player_speaker
             .view
             .window_position
-            .set(Vector::new(-1.068, 0.65, -2.392));
+            .set(Vec3::new(-1.068, 0.65, -2.392));
         Self::ducking().reset();
         Self::with_instance(|cell| *cell.borrow_mut() = Some(receiver.clone()));
 
@@ -208,9 +207,9 @@ impl HudReceiver {
                         toggled_model: None,
                         sound: None,
                         event_name: None,
-                        offset: Vector::new(-0.1617, 0.0986, -0.362),
+                        offset: Vec3::new(-0.1617, 0.0986, -0.362),
                         hardpoint: None,
-                        size: Vector::new(0.0, 0.0, 0.0),
+                        size: Vec3::new(0.0, 0.0, 0.0),
                         no_mesh_render: false,
                         no_color_change: false,
                         tool_tip: StringId::None,
@@ -371,7 +370,7 @@ impl HudReceiver {
         }
 
         let distance = (object.get_position() - self.item_state.required_target().get_position())
-            .magnitude()
+            .length()
             - object.get_radius();
         if message.to_player() {
             message

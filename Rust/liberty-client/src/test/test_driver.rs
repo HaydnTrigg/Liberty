@@ -71,7 +71,7 @@ use crate::test::TradeLaneRoute;
 use crate::test::TradeRunRoute;
 use crate::test::VendorsRoute;
 use crate::test::WreckRunRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::file_systems::FileSystem;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::CharacterId;
@@ -97,7 +97,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 thread_local! {
-    static TEST_DRIVER_GUN_AIM: Cell<Option<Vector>> = const { Cell::new(None) };
+    static TEST_DRIVER_GUN_AIM: Cell<Option<Vec3>> = const { Cell::new(None) };
     static TEST_DRIVER_MISSION_RESULT: Cell<Option<MissionMessageType>> = const { Cell::new(None) };
     static TEST_DRIVER_MISSION_RESULTS: RefCell<Vec<(MissionMessageType, String)>> = const { RefCell::new(Vec::new()) };
     static TEST_DRIVER_DIED: Cell<bool> = const { Cell::new(false) };
@@ -110,7 +110,7 @@ thread_local! {
     static TEST_DRIVER_ROUTE_START: Cell<u64> = const { Cell::new(0) };
     static TEST_DRIVER_FLY_STEP: Cell<TestDriverFlyStep> = const { Cell::new(TestDriverFlyStep::FlyToBase) };
     static TEST_DRIVER_FLY_STEP_START: Cell<u64> = const { Cell::new(0) };
-    static TEST_DRIVER_FLIGHT_START: Cell<Vector> = Cell::new(Vector::default());
+    static TEST_DRIVER_FLIGHT_START: Cell<Vec3> = Cell::new(Vec3::default());
     static TEST_DRIVER_BRIEFING_CONTINUED: Cell<bool> = const { Cell::new(false) };
     static TEST_DRIVER_FIND_START: Cell<Option<u64>> = const { Cell::new(None) };
     static TEST_DRIVER_FOUND_SERVER: RefCell<Option<Rc<ServerInfo>>> = const { RefCell::new(None) };
@@ -310,7 +310,7 @@ impl TestDriver {
             }
             TestDriverFlyStep::FlyFlying => {
                 if let Some(player) = Space::get_player()
-                    && (player.get_position() - TEST_DRIVER_FLIGHT_START.get()).magnitude()
+                    && (player.get_position() - TEST_DRIVER_FLIGHT_START.get()).length()
                         > Self::FLY_DISTANCE
                     && Self::scene_frame_count(TestDriverFrameScene::SceneSpace)
                         >= Self::fly_frames()
@@ -567,10 +567,10 @@ impl TestDriver {
     pub fn reach_idle_menu() -> bool {
         Intro::is_menu_idle()
     }
-    pub fn gun_aim() -> Option<Vector> {
+    pub fn gun_aim() -> Option<Vec3> {
         TEST_DRIVER_GUN_AIM.get()
     }
-    pub fn set_gun_aim(value: Option<Vector>) {
+    pub fn set_gun_aim(value: Option<Vec3>) {
         TEST_DRIVER_GUN_AIM.set(value);
     }
     pub fn mission_result() -> Option<MissionMessageType> {

@@ -21,9 +21,6 @@ use crate::screens::Player;
 use crate::screens::ShipEquipmentModels;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::PartName;
 use liberty_game::common::Archetype;
@@ -36,6 +33,7 @@ use liberty_game::common::CacheString;
 use liberty_game::common::CompoundInstances;
 use liberty_game::common::Csys;
 
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::HardpointSummary;
@@ -58,8 +56,8 @@ pub struct ShipObject {
     pub this: Weak<Self>,
     pub base: SupportObjectBase,
     pub ship: RefCell<Rc<ArchetypeShip>>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
     pub launch_script: RefCell<Option<String>>,
     pub casts_shadow: Cell<bool>,
     pub equipment_list: RefCell<Rc<EquipmentItemList>>,
@@ -80,8 +78,8 @@ impl ShipObject {
             this: this.clone(),
             base: SupportObjectBase::new(room.cloned()),
             ship: RefCell::new(description.ship.clone()),
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Matrix3::default()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Mat3::default()),
             launch_script: RefCell::new(None),
             casts_shadow: Cell::new(false),
             equipment_list: RefCell::new(EquipmentItemList::new()),
@@ -400,9 +398,10 @@ impl ShipObject {
 
         let part = hardpoints.get_instance(index);
         let hardpoint = hardpoints.get_info(index);
-        let hardpoint_transform = Transform::new(hardpoint.orientation, hardpoint.point);
-        let part_transform = part.map_or(Transform::identity(), |part| part.transform());
-        let transform = instance.map_or(Transform::identity(), |instance| instance.transform());
+        let hardpoint_transform =
+            Affine3::from_mat3_translation(hardpoint.orientation, hardpoint.point);
+        let part_transform = part.map_or(Affine3::IDENTITY, |part| part.transform());
+        let transform = instance.map_or(Affine3::IDENTITY, |instance| instance.transform());
         csys.set_transform(hardpoint_transform.inverse() * (part_transform.inverse() * transform));
         csys
     }

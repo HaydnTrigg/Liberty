@@ -2,11 +2,12 @@ use std::rc::Rc;
 
 use crate::simulation::*;
 use crate::utility::*;
+use glam::Vec3;
 
 #[derive(Default)]
 pub struct MutualEnergizer {
-    translation_direction_world_space: FloatPoint,
-    rotation_directions_object_space: [FloatPoint; 2],
+    translation_direction_world_space: Vec3,
+    rotation_directions_object_space: [Vec3; 2],
     translation_speed_potential: f32,
     translation_inertia: [f32; 2],
     inverse_translation_inertia: [f32; 2],
@@ -61,17 +62,24 @@ impl MutualEnergizer {
         0.5 * (current_energy - first_energy - second_energy)
     }
 
+    fn length_and_normalize(vector: &mut Vec3) -> f32 {
+        let squared_length = vector.length_squared();
+        if squared_length < NumericLimits::DOUBLE_EPSILON {
+            return 0.0;
+        }
+        let length = squared_length.sqrt();
+        *vector /= length;
+        length
+    }
+
     fn get_rotation_inertia(
         core: &Core,
-        rotation_direction_object_space: &mut FloatPoint,
+        rotation_direction_object_space: Vec3,
         rotation_inertia: &mut f32,
         inverse_rotation_inertia: &mut f32,
     ) {
-        let mut weighted_direction = FloatPoint::default();
-        weighted_direction.set_pairwise_product(
-            rotation_direction_object_space,
-            &core.rotation_inertia.get(),
-        );
+        let weighted_direction =
+            rotation_direction_object_space * core.rotation_inertia.get().truncate();
         *rotation_inertia = weighted_direction.length();
         if *rotation_inertia < NumericLimits::DOUBLE_EPSILON {
             *rotation_inertia = 1.0;
@@ -92,50 +100,33 @@ impl MutualEnergizer {
         let first = self.cores[0].clone().unwrap();
         let second = self.cores[1].clone().unwrap();
 
-        self.translation_direction_world_space
-            .subtract(&second.speed.get(), &first.speed.get());
-        self.translation_speed_potential = self
-            .translation_direction_world_space
-            .get_length_and_normalize();
-        let mut first_rotation_world_space = FloatPoint::default();
-        first
-            .world_from_core_last_psi
-            .get()
-            .transform_vector(&first.rotation_speed.get(), &mut first_rotation_world_space);
-        let mut second_rotation_world_space = FloatPoint::default();
-        second.world_from_core_last_psi.get().transform_vector(
-            &second.rotation_speed.get(),
-            &mut second_rotation_world_space,
-        );
+        self.translation_direction_world_space = second.speed.get() - first.speed.get();
+        self.translation_speed_potential =
+            Self::length_and_normalize(&mut self.translation_direction_world_space);
+        let first_world_from_core = first.world_from_core_last_psi.get();
+        let second_world_from_core = second.world_from_core_last_psi.get();
+        let first_rotation_world_space = first_world_from_core.matrix3 * first.rotation_speed.get();
+        let second_rotation_world_space =
+            second_world_from_core.matrix3 * second.rotation_speed.get();
         let mut rotation_difference_world_space =
             second_rotation_world_space - first_rotation_world_space;
 
-        self.rotation_speed_potential = rotation_difference_world_space.get_length_and_normalize();
-        first
-            .world_from_core_last_psi
-            .get()
-            .inverse_transform_vector(
-                &rotation_difference_world_space,
-                &mut self.rotation_directions_object_space[0],
-            );
-        rotation_difference_world_space.multiply(-1.0);
-        second
-            .world_from_core_last_psi
-            .get()
-            .inverse_transform_vector(
-                &rotation_difference_world_space,
-                &mut self.rotation_directions_object_space[1],
-            );
+        self.rotation_speed_potential =
+            Self::length_and_normalize(&mut rotation_difference_world_space);
+        self.rotation_directions_object_space[0] =
+            first_world_from_core.matrix3.transpose() * rotation_difference_world_space;
+        self.rotation_directions_object_space[1] =
+            second_world_from_core.matrix3.transpose() * -rotation_difference_world_space;
 
         Self::get_rotation_inertia(
             &first,
-            &mut self.rotation_directions_object_space[0],
+            self.rotation_directions_object_space[0],
             &mut self.rotation_inertia[0],
             &mut self.inverse_rotation_inertia[0],
         );
         Self::get_rotation_inertia(
             &second,
-            &mut self.rotation_directions_object_space[1],
+            self.rotation_directions_object_space[1],
             &mut self.rotation_inertia[1],
             &mut self.inverse_rotation_inertia[1],
         );
@@ -189,30 +180,22 @@ impl MutualEnergizer {
         let second = self.cores[1].clone().unwrap();
         if !first.physically_unmovable.get() {
             let mut speed_change = first.speed_change.get();
-            speed_change.add_multiple_in_place(
-                &self.translation_direction_world_space,
-                self.inverse_translation_inertia[0] * translation_impulse,
-            );
+            speed_change += self.translation_direction_world_space
+                * (self.inverse_translation_inertia[0] * translation_impulse);
             first.speed_change.set(speed_change);
             let mut rotation_speed_change = first.rotation_speed_change.get();
-            rotation_speed_change.add_multiple_in_place(
-                &self.rotation_directions_object_space[0],
-                self.inverse_rotation_inertia[0] * rotation_impulse,
-            );
+            rotation_speed_change += self.rotation_directions_object_space[0]
+                * (self.inverse_rotation_inertia[0] * rotation_impulse);
             first.rotation_speed_change.set(rotation_speed_change);
         }
-        self.translation_direction_world_space.multiply(-1.0);
+        self.translation_direction_world_space *= -1.0;
         let mut speed_change = second.speed_change.get();
-        speed_change.add_multiple_in_place(
-            &self.translation_direction_world_space,
-            self.inverse_translation_inertia[1] * translation_impulse,
-        );
+        speed_change += self.translation_direction_world_space
+            * (self.inverse_translation_inertia[1] * translation_impulse);
         second.speed_change.set(speed_change);
         let mut rotation_speed_change = second.rotation_speed_change.get();
-        rotation_speed_change.add_multiple_in_place(
-            &self.rotation_directions_object_space[1],
-            self.inverse_rotation_inertia[1] * rotation_impulse,
-        );
+        rotation_speed_change += self.rotation_directions_object_space[1]
+            * (self.inverse_rotation_inertia[1] * rotation_impulse);
         second.rotation_speed_change.set(rotation_speed_change);
     }
 }

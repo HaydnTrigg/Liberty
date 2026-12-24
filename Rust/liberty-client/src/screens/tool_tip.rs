@@ -31,7 +31,7 @@ use crate::screens::Rollover;
 use crate::screens::ToolTipInfo;
 use crate::screens::current;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::VirtualKey;
 use liberty_platform::interop::Point;
 use std::cell::Cell;
@@ -363,7 +363,7 @@ impl Window3D for ToolTip {
         self.shown_tip.delete();
         text_window_delete(self);
     }
-    fn hit_test(&self, _mouse: Vector) -> bool {
+    fn hit_test(&self, _mouse: Vec3) -> bool {
         false
     }
     fn setup(

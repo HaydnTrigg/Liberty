@@ -1,8 +1,7 @@
 use crate::common::CensusScope;
 use crate::common::Csys;
 use crate::common::StringId;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::Numbers;
 use liberty_platform::latin1_bytes;
@@ -165,7 +164,7 @@ impl CensusWriter {
     pub fn flag(&self, key: Option<&str>, value: bool) {
         self.line(key, if value { "true" } else { "false" });
     }
-    pub fn vector(&self, key: Option<&str>, value: Vector) {
+    pub fn vector(&self, key: Option<&str>, value: Vec3) {
         self.line(
             key,
             &format!(
@@ -176,11 +175,11 @@ impl CensusWriter {
             ),
         );
     }
-    pub fn matrix(&self, key: Option<&str>, value: Matrix3) {
+    pub fn matrix(&self, key: Option<&str>, value: Mat3) {
         let mut numbers = Vec::new();
         for row in 0..3 {
             for column in 0..3 {
-                numbers.push(CensusWriter::format_real(value.get(row, column)));
+                numbers.push(CensusWriter::format_real(value.col(column)[row]));
             }
         }
         self.line(key, &numbers.join(", "));

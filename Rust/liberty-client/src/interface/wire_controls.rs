@@ -5,8 +5,8 @@ use crate::interface::WindowManager;
 use crate::interface::WireStaticControl;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CullMode;
 use liberty_graphics::RenderPipelineRef;
@@ -45,7 +45,7 @@ impl WireControls {
     pub fn screen_lines() -> Rc<WireControlsLineBatch> {
         WIRE_CONTROLS_SCREEN_LINES.with(Clone::clone)
     }
-    pub fn add_screen_line(from: Vector, end: Vector, color: u32, edge_color: u32, width: f32) {
+    pub fn add_screen_line(from: Vec3, end: Vec3, color: u32, edge_color: u32, width: f32) {
         Self::screen_lines().add(from, end, color, edge_color, width);
     }
     pub fn startup() {
@@ -143,7 +143,7 @@ impl WireControls {
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct WireControlsLineVertex {
-    pub position: Vector,
+    pub position: Vec3,
     pub color: u32,
 }
 
@@ -198,7 +198,7 @@ impl WireControlsLineBatch {
             .clone()
             .expect(LINE_BATCH_NOT_INITIALIZED)
     }
-    pub fn add(&self, from: Vector, end: Vector, color: u32, edge_color: u32, width: f32) {
+    pub fn add(&self, from: Vec3, end: Vec3, color: u32, edge_color: u32, width: f32) {
         if self.index_count.get() + 12 >= Self::MAX_INDICES
             || self.vertex_count.get() + 8 >= Self::MAX_VERTICES
         {
@@ -222,31 +222,25 @@ impl WireControlsLineBatch {
         let across = angle as f64 + std::f64::consts::PI / 2.0;
         let sine = across.sin() as f32;
         let cosine = across.cos() as f32;
-        let side = Vector::new(sine * width, cosine * width, 0.0);
+        let side = Vec3::new(sine * width, cosine * width, 0.0);
 
         let mut vertices = self.vertices.borrow_mut();
         assert!(!vertices.is_empty(), "{LINE_BATCH_NOT_INITIALIZED}");
         for (position, color) in [
             (from, color),
             (
-                Vector::new(from.x + side.x, from.y + side.y, from.z),
+                Vec3::new(from.x + side.x, from.y + side.y, from.z),
                 edge_color,
             ),
             (end, color),
-            (
-                Vector::new(end.x + side.x, end.y + side.y, end.z),
-                edge_color,
-            ),
+            (Vec3::new(end.x + side.x, end.y + side.y, end.z), edge_color),
             (from, color),
             (
-                Vector::new(from.x - side.x, from.y - side.y, from.z),
+                Vec3::new(from.x - side.x, from.y - side.y, from.z),
                 edge_color,
             ),
             (end, color),
-            (
-                Vector::new(end.x - side.x, end.y - side.y, end.z),
-                edge_color,
-            ),
+            (Vec3::new(end.x - side.x, end.y - side.y, end.z), edge_color),
         ] {
             vertices[self.next_vertex.get() as usize] = WireControlsLineVertex { position, color };
             self.next_vertex.set(self.next_vertex.get() + 1);

@@ -22,9 +22,7 @@ use crate::interface::window_control_turn_to;
 use crate::interface::window3_d_update;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::StringId;
 use liberty_platform::FloatConversion;
 use std::any::Any;
@@ -35,9 +33,9 @@ use std::rc::Weak;
 #[derive(Clone, Copy)]
 pub struct CargoBarSpec<'a> {
     pub model: &'a str,
-    pub offset: Vector,
+    pub offset: Vec3,
     pub hardpoint_name: Option<&'a str>,
-    pub mouse_size: Vector,
+    pub mouse_size: Vec3,
     pub label_ids: StringId,
     pub color: Rgba,
 }
@@ -73,9 +71,9 @@ impl CargoBarControl {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    fn world(&self) -> Transform {
-        Transform::new(
-            self.window3_d_base().transform.get().orientation,
+    fn world(&self) -> Affine3 {
+        Affine3::from_mat3_translation(
+            self.window3_d_base().transform.get().matrix3,
             self.get_position(),
         )
     }
@@ -148,13 +146,13 @@ impl Window3D for CargoBarControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         self.base.size.get().hit(self.world(), mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         window_control_move_to(self, self.get_hardpoint_position() + position);
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         window_control_turn_to(self, orientation * self.get_hardpoint_orientation());
     }
     fn on_close(&self) {
@@ -179,11 +177,11 @@ impl Window3D for CargoBarControl {
         }
         window3_d_update(self);
     }
-    fn on_mouse_enter(&self, _mouse: Vector) {
+    fn on_mouse_enter(&self, _mouse: Vec3) {
         self.mouse_over.set(true);
         self.notify_parent(ControlNotification::MouseEnter, 0);
     }
-    fn on_mouse_leave(&self, _mouse: Vector) {
+    fn on_mouse_leave(&self, _mouse: Vec3) {
         self.mouse_over.set(false);
         self.notify_parent(ControlNotification::MouseLeave, 0);
     }
@@ -253,18 +251,18 @@ impl WindowControl for CargoBarControl {
         self.base.tool_tip.set(ids);
         self.has_tip.set(ids != StringId::None);
     }
-    fn get_hardpoint_orientation(&self) -> Matrix3 {
+    fn get_hardpoint_orientation(&self) -> Mat3 {
         if parent_control(self).is_some() {
-            self.base.hardpoint_transform.get().orientation
+            self.base.hardpoint_transform.get().matrix3
         } else {
-            Matrix3::identity()
+            Mat3::IDENTITY
         }
     }
-    fn get_hardpoint_position(&self) -> Vector {
+    fn get_hardpoint_position(&self) -> Vec3 {
         if parent_control(self).is_some() {
             self.base.hardpoint_transform.get().translation
         } else {
-            Vector::default()
+            Vec3::default()
         }
     }
 }

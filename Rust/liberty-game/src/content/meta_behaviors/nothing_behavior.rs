@@ -12,7 +12,7 @@ use crate::content::meta_behaviors::MetaBehaviorParameters;
 use crate::content::meta_behaviors::RouteBehavior;
 use crate::content::meta_behaviors::RouteBehaviorBase;
 use crate::server::ShipAiDirectivePriority;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -79,7 +79,7 @@ impl MetaBehavior for NothingBehavior {
     fn get_destination(
         &self,
         kind: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         radius: &mut f32,
     ) -> bool {

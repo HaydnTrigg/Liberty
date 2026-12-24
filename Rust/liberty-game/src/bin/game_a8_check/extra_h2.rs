@@ -1,5 +1,4 @@
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
 use liberty_game::common::ArchetypeId;
@@ -78,22 +77,22 @@ fn f(value: f32) -> String {
     format!("{:08x}", value.to_bits())
 }
 
-fn v(value: Vector) -> String {
+fn v(value: Vec3) -> String {
     format!("{} {} {}", f(value.x), f(value.y), f(value.z))
 }
 
-fn m(value: Matrix3) -> String {
+fn m(value: Mat3) -> String {
     format!(
         "{} {} {} {} {} {} {} {} {}",
-        f(value.m00),
-        f(value.m01),
-        f(value.m02),
-        f(value.m10),
-        f(value.m11),
-        f(value.m12),
-        f(value.m20),
-        f(value.m21),
-        f(value.m22)
+        f(value.x_axis.x),
+        f(value.y_axis.x),
+        f(value.z_axis.x),
+        f(value.x_axis.y),
+        f(value.y_axis.y),
+        f(value.z_axis.y),
+        f(value.x_axis.z),
+        f(value.y_axis.z),
+        f(value.z_axis.z)
     )
 }
 
@@ -469,8 +468,8 @@ fn formations(out: &mut String) {
         let count = formation.positions.borrow().len() as u32;
         line!(out, "formation {:08x} {}", id, count);
         for index in 0..=count {
-            let mut position = Vector::new(9.0, 9.0, 9.0);
-            let mut orientation = Matrix3::identity();
+            let mut position = Vec3::new(9.0, 9.0, 9.0);
+            let mut orientation = Mat3::IDENTITY;
             formation.get_placement(index, &mut position, &mut orientation);
             line!(
                 out,
@@ -512,7 +511,7 @@ fn solar(out: &mut String) {
                     b(entry.required),
                     entry.kind as i32,
                     v(entry.transform.translation),
-                    m(entry.transform.orientation)
+                    m(entry.transform.matrix3)
                 ),
             }
         }
@@ -681,7 +680,7 @@ fn directives(out: &mut String) {
     dump_directive(out, &(go as Rc<dyn NpcDirective>));
     let go = NpcDirectiveBase::create_with_priority_npc_directive_type_npc_goto_directive_directive_priority(NpcDirectiveType::GotoPosition, ShipAiDirectivePriority::HoldFire);
     go.set_target_vector_f32_f32_object_id_bool_bool(
-        Vector::new(1.5, 2.5, 3.5),
+        Vec3::new(1.5, 2.5, 3.5),
         50.0,
         -1.0,
         ObjectId::new(9),
@@ -691,7 +690,7 @@ fn directives(out: &mut String) {
     dump_directive(out, &(go as Rc<dyn NpcDirective>));
     let go = NpcDirectiveBase::create_with_priority_npc_directive_type_npc_goto_directive_directive_priority(NpcDirectiveType::GotoSpline, ShipAiDirectivePriority::HoldFire);
     go.set_target_vector_f32_f32_object_id_bool_bool(
-        Vector::new(1.5, 2.5, 3.5),
+        Vec3::new(1.5, 2.5, 3.5),
         50.0,
         -1.0,
         ObjectId::none(),
@@ -1025,7 +1024,7 @@ fn paths(out: &mut String) {
                 this: Weak::new(),
                 objects: VectorSet::new(),
                 points: (0..point_count)
-                    .map(|point| Vector::new(point as f32 * 100.0, 0.0, 0.0))
+                    .map(|point| Vec3::new(point as f32 * 100.0, 0.0, 0.0))
                     .collect(),
                 zones: BTreeMap::new(),
                 r#loop,
@@ -1173,9 +1172,9 @@ fn records(out: &mut String) {
     loot.set_name("loot_name".to_string());
     loot.id.set(ObjectId::new(44));
     loot.loot.count.set(12);
-    loot.loot.position.set(Vector::new(1.0, 2.0, 3.0));
+    loot.loot.position.set(Vec3::new(1.0, 2.0, 3.0));
     loot.set_relative_object("relative".to_string());
-    loot.relative_offset.set(Vector::new(4.0, 5.0, 6.0));
+    loot.relative_offset.set(Vec3::new(4.0, 5.0, 6.0));
     loot.relative_position.set(true);
     loot.labels.borrow_mut().extend([9u32, 8]);
     loot.is_mission_loot.set(true);
@@ -1205,7 +1204,7 @@ fn records(out: &mut String) {
         f(formation.relative_distance.get()),
         formation.arrival_index.get(),
         formation.formation.get().get_id(),
-        m(formation.transform.get().orientation)
+        m(formation.transform.get().matrix3)
     );
     formation.set_nickname("formation_name".to_string());
     formation.relative_angle.set(1.5);
@@ -1376,8 +1375,7 @@ fn records(out: &mut String) {
         formation_ship_copy.difficulty.get()
     );
 
-    let waypoint =
-        GuideWaypoint::new_start_end(Vector::new(1.0, 2.0, 3.0), Vector::new(4.0, 5.0, 6.0));
+    let waypoint = GuideWaypoint::new_start_end(Vec3::new(1.0, 2.0, 3.0), Vec3::new(4.0, 5.0, 6.0));
     waypoint.start_ring.set(ObjectId::new(7));
     let waypoint_copy = GuideWaypoint::duplicate(&waypoint);
     line!(

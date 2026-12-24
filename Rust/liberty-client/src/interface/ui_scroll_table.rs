@@ -16,9 +16,7 @@ use crate::interface::WindowEvent;
 use crate::interface::base_rich_text_window_handle_command;
 use crate::interface::ui_fast_table_setup;
 use crate::screens::ToolTipInfo;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -95,8 +93,7 @@ impl UIScrollTable {
         if let Some(scroll) = scroll {
             let transform = self.window3_d_base().transform.get();
             scroll.set_offset(
-                transform.orientation
-                    * Vector::new(distance + self.base.base.width.get(), 0.0, 0.0),
+                transform.matrix3 * Vec3::new(distance + self.base.base.width.get(), 0.0, 0.0),
             );
             scroll.place(transform);
         }
@@ -125,16 +122,16 @@ impl Window3D for UIScrollTable {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::ui_fast_table_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::ui_fast_table_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
-    fn place(&self, placement: Transform) {
+    fn place(&self, placement: Affine3) {
         crate::interface::ui_fast_table_place(self, placement)
     }
     fn setup(
@@ -161,7 +158,7 @@ impl Window3D for UIScrollTable {
     fn update_disabled(&self) {
         crate::interface::base_rich_text_window_update_disabled(self)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         crate::interface::ui_fast_table_on_mouse_leave(self, mouse)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
@@ -209,7 +206,7 @@ impl WindowControl for UIScrollTable {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         crate::interface::base_rich_text_window_set_model_offset(self, offset)
     }
 }

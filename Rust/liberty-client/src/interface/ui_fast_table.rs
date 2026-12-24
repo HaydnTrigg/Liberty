@@ -38,9 +38,7 @@ use crate::interface::window_control_on_mouse_button;
 use crate::interface::window3_d_place;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::ClipNode;
 use liberty_game::common::RdlEntry;
 use liberty_game::common::RdlNode;
@@ -86,7 +84,7 @@ pub struct UIFastTableBase {
     pub select_color: Vec<u8>,
     pub highlight_color: Vec<u8>,
     pub resize_columns: Cell<bool>,
-    pub inverse: Cell<Transform>,
+    pub inverse: Cell<Affine3>,
     pub over_edge: Cell<bool>,
     pub dragging: Cell<bool>,
     pub drag_index: Cell<u32>,
@@ -139,7 +137,7 @@ impl UIFastTableBase {
             select_color: Self::with_default_select_color(|color| color.borrow().clone()),
             highlight_color: Self::with_default_highlight_color(|color| color.borrow().clone()),
             resize_columns: Cell::new(true),
-            inverse: Cell::new(Transform::identity()),
+            inverse: Cell::new(Affine3::IDENTITY),
             over_edge: Cell::new(false),
             dragging: Cell::new(false),
             drag_index: Cell::new(0),
@@ -500,7 +498,7 @@ pub fn ui_fast_table_layout_lines<This: UIFastTable + ?Sized>(this: &This) {
 
     let transform = this.window3_d_base().transform.get();
     for column_index in 0..column_edges - 1 {
-        let column_point = transform * Vector::new(columns[column_index], 0.0, 0.0);
+        let column_point = transform.transform_point3(Vec3::new(columns[column_index], 0.0, 0.0));
         let column_clip = pipeline.borrow().project(column_point);
         if column_clip.w == 0.0 {
             column_pixels[column_index] = if column_index > 0 {
@@ -522,7 +520,7 @@ pub fn ui_fast_table_layout_lines<This: UIFastTable + ?Sized>(this: &This) {
     column_pixels[0] = 0;
 
     for row_index in 0..row_edges - 1 {
-        let row_point = transform * Vector::new(0.0, rows[row_index], 0.0);
+        let row_point = transform.transform_point3(Vec3::new(0.0, rows[row_index], 0.0));
         let row_clip = pipeline.borrow().project(row_point);
         if row_clip.w == 0.0 {
             row_pixels[row_index] = if row_index > 0 {
@@ -635,21 +633,21 @@ pub fn ui_fast_table_setup<This: UIFastTable + ?Sized>(
     result
 }
 
-pub fn ui_fast_table_place<This: UIFastTable + ?Sized>(this: &This, placement: Transform) {
+pub fn ui_fast_table_place<This: UIFastTable + ?Sized>(this: &This, placement: Affine3) {
     window3_d_place(this, placement);
 
     this.ui_fast_table_base()
         .inverse
-        .set(this.window3_d_base().transform.get().general_inverse());
+        .set(this.window3_d_base().transform.get().inverse());
     this.update_cell(0, 0);
 }
 
-pub fn ui_fast_table_move_to<This: UIFastTable + ?Sized>(this: &This, position: Vector) {
+pub fn ui_fast_table_move_to<This: UIFastTable + ?Sized>(this: &This, position: Vec3) {
     base_rich_text_window_move_to(this, position);
 
     this.ui_fast_table_base()
         .inverse
-        .set(this.window3_d_base().transform.get().general_inverse());
+        .set(this.window3_d_base().transform.get().inverse());
     this.update_cell(0, 0);
 }
 
@@ -662,7 +660,7 @@ pub fn ui_fast_table_update<This: UIFastTable + ?Sized>(this: &This) {
     if same_window(capture.as_ref(), Some(&this.window3_d_rc())) && base.dragging.get() {
         let mut mouse = WindowManager::mouse_position();
         mouse *= transform.translation.z / mouse.z;
-        let local = base.inverse.get().rotate_translate(mouse);
+        let local = base.inverse.get().transform_point3(mouse);
         this.set_column_position(base.drag_index.get(), local.x + base.drag_offset.get());
         Mouse::set_cursor(Some("Stretch"), false);
         return;
@@ -673,7 +671,7 @@ pub fn ui_fast_table_update<This: UIFastTable + ?Sized>(this: &This) {
 
     let mut mouse_at_table = WindowManager::mouse_position();
     mouse_at_table *= transform.translation.z / mouse_at_table.z;
-    let local_mouse = base.inverse.get().rotate_translate(mouse_at_table);
+    let local_mouse = base.inverse.get().transform_point3(mouse_at_table);
 
     base.mouse_row.set(u32::MAX);
     base.mouse_column.set(u32::MAX);
@@ -865,7 +863,7 @@ pub fn ui_fast_table_draw<This: UIFastTable + ?Sized>(this: &This) {
     }
 }
 
-pub fn ui_fast_table_on_mouse_leave<This: UIFastTable + ?Sized>(_this: &This, _mouse: Vector) {
+pub fn ui_fast_table_on_mouse_leave<This: UIFastTable + ?Sized>(_this: &This, _mouse: Vec3) {
     Mouse::set_cursor(Some("Arrow"), false);
 }
 
@@ -919,11 +917,11 @@ pub fn ui_fast_table_on_mouse_button<This: UIFastTable + ?Sized>(
     window_control_on_mouse_button(this, mouse_event)
 }
 
-pub fn ui_fast_table_hit_test<This: UIFastTable + ?Sized>(this: &This, mouse: Vector) -> bool {
+pub fn ui_fast_table_hit_test<This: UIFastTable + ?Sized>(this: &This, mouse: Vec3) -> bool {
     let base = this.ui_fast_table_base();
     let mut mouse_at_table = mouse;
     mouse_at_table *= this.window3_d_base().transform.get().translation.z / mouse_at_table.z;
-    let local = base.inverse.get().rotate_translate(mouse_at_table);
+    let local = base.inverse.get().transform_point3(mouse_at_table);
     local.x >= 0.0
         && local.x < base.table_width.get()
         && local.y <= 0.0
@@ -952,16 +950,16 @@ impl Window3D for UIFastTableBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         ui_fast_table_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         ui_fast_table_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
-    fn place(&self, placement: Transform) {
+    fn place(&self, placement: Affine3) {
         ui_fast_table_place(self, placement)
     }
     fn setup(
@@ -980,7 +978,7 @@ impl Window3D for UIFastTableBase {
     fn update_disabled(&self) {
         crate::interface::base_rich_text_window_update_disabled(self)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         ui_fast_table_on_mouse_leave(self, mouse)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
@@ -1006,7 +1004,7 @@ impl WindowControl for UIFastTableBase {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         crate::interface::base_rich_text_window_set_model_offset(self, offset)
     }
 }

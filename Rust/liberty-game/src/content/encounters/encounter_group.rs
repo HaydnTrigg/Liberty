@@ -102,9 +102,7 @@ use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsPositionSelectionType;
 use crate::server::space::SpaceObjectsSolarInfo;
 use crate::server::space::StarSystems;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -121,7 +119,7 @@ pub struct EncounterGroupBase {
     pub objectives: RefCell<Vec<Rc<dyn EncounterObjective>>>,
     pub mission: Option<Weak<dyn RandomMission>>,
     pub description: Rc<EncounterDescriptionReference>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub radius: Cell<f32>,
     pub defensive_spawned: Cell<bool>,
     pub big_ship_spawned: Cell<bool>,
@@ -158,7 +156,7 @@ impl EncounterGroupBase {
             objectives: RefCell::new(Vec::new()),
             mission: Some(Rc::downgrade(&mission)),
             description: reference,
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             radius: Cell::new(BattleEncounter::BATTLE_RADIUS),
             defensive_spawned: Cell::new(false),
             big_ship_spawned: Cell::new(false),
@@ -760,7 +758,7 @@ pub fn encounter_group_test_rule<This: EncounterGroup + ?Sized>(
             for other_player in this.get_players() {
                 if other_player.has_ship() {
                     let distance =
-                        (other_player.required_ship().get_position() - center).magnitude_squared();
+                        (other_player.required_ship().get_position() - center).length_squared();
                     if if in_range {
                         distance <= BattleEncounter::COMM_RANGE_SQUARED
                     } else {
@@ -837,7 +835,7 @@ pub fn encounter_group_update_player<This: EncounterGroup + ?Sized>(this: &This,
                 let objective = objective_at(&objectives, 0);
                 if objective.get_objective_type() == MissionObjectiveType::Object
                     && (owner.get_position() - object_objective_position(&objective))
-                        .magnitude_squared()
+                        .length_squared()
                         < 1000000.0
                 {
                     objectives.delete_front();
@@ -886,7 +884,7 @@ pub fn encounter_group_update_path<This: EncounterGroup + ?Sized>(
 ) {
     let base = this.encounter_group_base();
     let objectives: Rc<dyn ObjectiveList> = player.objectives.clone();
-    let mut target = Vector::default();
+    let mut target = Vec3::default();
     let first_objective = base.objectives.borrow().first().cloned();
     let Some(objective) = first_objective.filter(|objective| objective.get_position(&mut target))
     else {
@@ -897,7 +895,10 @@ pub fn encounter_group_update_path<This: EncounterGroup + ?Sized>(
     };
     let system = SystemInfo::require(this.get_system());
     let owner = player.required_record();
-    if owner.get_position().equal(Vector::new(0.0, 0.0, 0.0), 1.0) {
+    if owner
+        .get_position()
+        .abs_diff_eq(Vec3::new(0.0, 0.0, 0.0), 1.0)
+    {
         return;
     }
     let mut waypoints = Vec::new();
@@ -1024,7 +1025,7 @@ pub fn encounter_group_on_player_ship<This: EncounterGroup + ?Sized>(
         if objective.get_kind() == EncounterObjectiveClass::Objects {
             let objective = objective.as_objects_objective();
             let mut system = SystemId::none();
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             objective.get_system(&mut system);
             objective.get_position(&mut position);
             let mut ids = objective.marked_object_ids.borrow().clone();
@@ -1087,17 +1088,17 @@ pub fn encounter_group_spawn_loot<This: EncounterGroup + ?Sized>(
         SpaceObjects::create_loot(&mut id, loot);
         part.base.id.set(id);
     } else if loot.owner.get().is_valid() {
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
-        let mut velocity = Vector::default();
-        let mut angular_velocity = Vector::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
+        let mut velocity = Vec3::default();
+        let mut angular_velocity = Vec3::default();
         SpaceObjects::get_location_orientation(loot.owner.get(), &mut position, &mut orientation);
         SpaceObjects::get_motion(loot.owner.get(), &mut velocity, &mut angular_velocity);
         loot.position
             .set(position + part.base.relative_offset.get());
         loot.velocity.set(velocity);
         loot.angular_velocity.set(angular_velocity);
-        loot.orientation.set(Matrix3::identity());
+        loot.orientation.set(Mat3::IDENTITY);
         let mut id = part.base.id.get();
         SpaceObjects::create_loot(&mut id, loot);
         part.base.id.set(id);
@@ -1129,12 +1130,12 @@ pub fn encounter_group_spawn_ships<This: EncounterGroup + ?Sized>(
     let mut records: Vec<Rc<EncounterShip>> = Vec::with_capacity(ships.len());
     let system_id = group.system().get_id();
     let translation = group.transform.get().translation;
-    let mut formation_position = Vector::default();
+    let mut formation_position = Vec3::default();
     if !main_battle {
         let selection_type = SpaceObjectsPositionSelectionType::Box;
         if !SpaceObjects::get_empty_position(
             system_id,
-            Transform::from_translation(translation),
+            Affine3::from_translation(translation),
             350.0,
             50.0,
             selection_type,
@@ -1142,7 +1143,7 @@ pub fn encounter_group_spawn_ships<This: EncounterGroup + ?Sized>(
         ) {
             SpaceObjects::get_empty_position(
                 system_id,
-                Transform::from_translation(translation + Vector::new(0.0, 250.0, 0.0)),
+                Affine3::from_translation(translation + Vec3::new(0.0, 250.0, 0.0)),
                 350.0,
                 50.0,
                 selection_type,
@@ -1153,7 +1154,7 @@ pub fn encounter_group_spawn_ships<This: EncounterGroup + ?Sized>(
         let selection_type = SpaceObjectsPositionSelectionType::CircleXZ;
         if !SpaceObjects::get_empty_position(
             system_id,
-            Transform::from_translation(translation),
+            Affine3::from_translation(translation),
             2625.0,
             1000.0,
             selection_type,
@@ -1161,7 +1162,7 @@ pub fn encounter_group_spawn_ships<This: EncounterGroup + ?Sized>(
         ) {
             SpaceObjects::get_empty_position(
                 system_id,
-                Transform::from_translation(translation + Vector::new(0.0, 150.0, 0.0)),
+                Affine3::from_translation(translation + Vec3::new(0.0, 150.0, 0.0)),
                 2625.0,
                 250.0,
                 selection_type,
@@ -1208,7 +1209,7 @@ pub fn encounter_group_spawn_ships<This: EncounterGroup + ?Sized>(
         NpcShipInfo::set_archetype(&info, npc.npc_ship_archetype.get().id);
         NpcShipInfo::pick_looks(npc.affiliation.get(), name.gender.get(), &info);
         info.creation_type.set(NpcCreationType::Encounter);
-        info.orientation.set(group.transform.get().orientation);
+        info.orientation.set(group.transform.get().matrix3);
         info.npc_directives_info_base()
             .controller
             .set(mission.mission_base().id);
@@ -1268,7 +1269,7 @@ pub fn encounter_group_spawn_ships<This: EncounterGroup + ?Sized>(
         NpcGroups::form_up_ships(
             &created,
             Some(Formation::require(group.formation.get().id)),
-            Transform::from_translation(formation_position),
+            Affine3::from_translation(formation_position),
         );
     }
     let mut spawned = Vec::new();
@@ -1392,7 +1393,7 @@ pub fn encounter_group_spawn_solar<This: EncounterGroup + ?Sized>(
         None => SystemId::none(),
     });
     info.position.set(solar_base.transform.get().translation);
-    info.orientation.set(solar_base.transform.get().orientation);
+    info.orientation.set(solar_base.transform.get().matrix3);
     info.loadout.set(solar_base.loadout.get());
     info.base_2.set(solar_base.base_2.get());
     info.voice_id.set(solar_base.voice.get());
@@ -1456,7 +1457,7 @@ fn objective_at(objectives: &Rc<dyn ObjectiveList>, index: i32) -> Rc<dyn Missio
     objectives.objective_list_base().base.borrow()[index as usize].clone()
 }
 
-fn object_objective_position(objective: &Rc<dyn MissionObjective>) -> Vector {
+fn object_objective_position(objective: &Rc<dyn MissionObjective>) -> Vec3 {
     let any = objective.clone() as Rc<dyn Any>;
     let any = match any.downcast::<ObjectObjectiveBase>() {
         Ok(objective) => return objective.object_objective_base().marker.position.get(),

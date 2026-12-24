@@ -1,5 +1,6 @@
 use super::{JointInfo, JointType};
-use crate::mathematics::{Matrix3, Pose, Quaternion, Transform, Vector};
+use crate::mathematics::Pose;
+use glam::{Affine3, Mat3, Quat, Vec3};
 
 const FIRST_VARIABLE: usize = 0;
 const SECOND_VARIABLE: usize = 1;
@@ -40,7 +41,7 @@ impl InstanceJoint {
         self.info = *info;
     }
 
-    pub fn get_transform(&mut self, transform: &mut Transform, force: bool) -> bool {
+    pub fn get_transform(&mut self, transform: &mut Affine3, force: bool) -> bool {
         if !self.dirty && !force {
             return false;
         }
@@ -49,46 +50,42 @@ impl InstanceJoint {
         let info = &self.info;
         match info.r#type {
             JointType::Fixed => {
-                transform.orientation = info.relative_orientation;
+                transform.matrix3 = info.relative_orientation;
                 transform.translation = info.child_point;
             }
             JointType::Prismatic => {
-                transform.orientation = info.relative_orientation;
+                transform.matrix3 = info.relative_orientation;
                 transform.translation = (info.parent_point
                     + info.axis * self.state[FIRST_VARIABLE])
-                    - transform.orientation * info.child_point;
+                    - transform.matrix3 * info.child_point;
             }
             JointType::Revolute => {
-                transform.orientation = Matrix3::from_quaternion(Quaternion::from_axis_angle(
-                    info.axis,
+                transform.matrix3 = Mat3::from_quat(Quat::from_axis_angle(
+                    info.axis.normalize(),
                     self.state[FIRST_VARIABLE],
                 )) * info.relative_orientation;
-                transform.translation =
-                    info.parent_point - transform.orientation * info.child_point;
+                transform.translation = info.parent_point - transform.matrix3 * info.child_point;
             }
             JointType::Cylindrical => {
-                transform.orientation = info.relative_orientation
-                    * Matrix3::from_quaternion(Quaternion::from_axis_angle(
-                        info.axis,
+                transform.matrix3 = info.relative_orientation
+                    * Mat3::from_quat(Quat::from_axis_angle(
+                        info.axis.normalize(),
                         self.state[SECOND_VARIABLE],
                     ));
                 transform.translation = (info.parent_point
                     + info.axis * self.state[FIRST_VARIABLE])
-                    - transform.orientation * info.child_point;
+                    - transform.matrix3 * info.child_point;
             }
             JointType::Spherical => {
-                transform.orientation =
-                    Matrix3::from_quaternion(self.rotation()) * info.relative_orientation;
-                transform.translation =
-                    info.parent_point - transform.orientation * info.child_point;
+                transform.matrix3 = Mat3::from_quat(self.rotation()) * info.relative_orientation;
+                transform.translation = info.parent_point - transform.matrix3 * info.child_point;
             }
             JointType::Translational => {
-                transform.orientation = info.relative_orientation;
+                transform.matrix3 = info.relative_orientation;
                 transform.translation = info.child_point + self.position();
             }
             JointType::Loose => {
-                transform.orientation =
-                    Matrix3::from_quaternion(self.rotation()) * info.relative_orientation;
+                transform.matrix3 = Mat3::from_quat(self.rotation()) * info.relative_orientation;
                 transform.translation = info.child_point + self.position();
             }
             JointType::None => return false,
@@ -113,12 +110,12 @@ impl InstanceJoint {
                 self.state[SECOND_VARIABLE] = values[1];
             }
             JointType::Spherical => {
-                let count = Quaternion::FLOAT_COUNT as usize;
+                let count = 4_usize;
                 self.state[ORIENTATION_OFFSET..ORIENTATION_OFFSET + count]
                     .copy_from_slice(&values[..count]);
             }
             JointType::Translational => {
-                let count = Vector::FLOAT_COUNT as usize;
+                let count = 3_usize;
                 self.state[..count].copy_from_slice(&values[..count]);
             }
             JointType::Loose => {
@@ -138,12 +135,12 @@ impl InstanceJoint {
                 values[1] = self.state[SECOND_VARIABLE];
             }
             JointType::Spherical => {
-                let count = Quaternion::FLOAT_COUNT as usize;
+                let count = 4_usize;
                 values[..count]
                     .copy_from_slice(&self.state[ORIENTATION_OFFSET..ORIENTATION_OFFSET + count]);
             }
             JointType::Translational => {
-                let count = Vector::FLOAT_COUNT as usize;
+                let count = 3_usize;
                 values[..count].copy_from_slice(&self.state[..count]);
             }
             JointType::Loose => {
@@ -153,17 +150,17 @@ impl InstanceJoint {
         }
     }
 
-    fn rotation(&self) -> Quaternion {
-        Quaternion::new(
-            self.state[ORIENTATION_OFFSET],
+    fn rotation(&self) -> Quat {
+        Quat::from_xyzw(
             self.state[ORIENTATION_OFFSET + 1],
             self.state[ORIENTATION_OFFSET + 2],
             self.state[ORIENTATION_OFFSET + 3],
+            self.state[ORIENTATION_OFFSET],
         )
     }
 
-    fn position(&self) -> Vector {
-        Vector::new(
+    fn position(&self) -> Vec3 {
+        Vec3::new(
             self.state[FIRST_VARIABLE],
             self.state[SECOND_VARIABLE],
             self.state[THIRD_VARIABLE],

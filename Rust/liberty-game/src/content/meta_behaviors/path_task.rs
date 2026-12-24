@@ -15,7 +15,7 @@ use crate::content::meta_behaviors::MetaBehaviorParameters;
 use crate::content::meta_behaviors::PathTaskState;
 use crate::content::meta_behaviors::RouteBehaviorBase;
 use crate::server::ShipAiDirectivePriority;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -85,7 +85,7 @@ impl PathTask {
     pub fn get_destination(
         &self,
         kind: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         _object_id: &mut ObjectId,
         radius: &mut f32,
     ) -> bool {
@@ -104,8 +104,8 @@ impl PathTask {
         let path = self.required_path();
         let mut delta = path.points[self.target_point_index.get() as usize]
             - self.required_owner().get_position();
-        if delta.magnitude_squared() > RouteBehaviorBase::MAX_TRADE_DISTANCE_SQUARED {
-            delta.normalize();
+        if delta.length_squared() > RouteBehaviorBase::MAX_TRADE_DISTANCE_SQUARED {
+            delta = delta.normalize();
             *position = delta * RouteBehaviorBase::MAX_TRADE_DISTANCE
                 + self.required_owner().get_position();
         } else {
@@ -215,10 +215,13 @@ impl BehaviorTask for PathTask {
                         .get();
                     let path = self.required_path();
                     if self.target_point_index.get() != self.end_point_index.get() {
-                        if target.equal(path.points[self.target_point_index.get() as usize], 1.0) {
+                        if target
+                            .abs_diff_eq(path.points[self.target_point_index.get() as usize], 1.0)
+                        {
                             self.next_point();
                         }
-                    } else if target.equal(path.points[self.target_point_index.get() as usize], 1.0)
+                    } else if target
+                        .abs_diff_eq(path.points[self.target_point_index.get() as usize], 1.0)
                     {
                         self.state.set(PathTaskState::Done);
                     }

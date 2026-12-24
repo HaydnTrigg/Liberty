@@ -1,18 +1,18 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Transform, Vector};
 use liberty_engine::scene::{BoundingSphere, EngineInstanceRef, IInstanceHandler};
 
 use super::BoneArchetype;
+use glam::{Affine3, Mat3, Vec3};
 
 pub struct BoneInstance {
     instance: RefCell<Option<EngineInstanceRef>>,
     archetype: RefCell<Option<Rc<BoneArchetype>>>,
-    transform: Cell<Transform>,
+    transform: Cell<Affine3>,
     tracked: Cell<bool>,
     changed: Cell<bool>,
-    skin: Cell<Transform>,
+    skin: Cell<Affine3>,
 }
 
 impl BoneInstance {
@@ -20,10 +20,10 @@ impl BoneInstance {
         BoneInstance {
             instance: RefCell::new(None),
             archetype: RefCell::new(None),
-            transform: Cell::new(Transform::default()),
+            transform: Cell::new(Affine3::default()),
             tracked: Cell::new(false),
             changed: Cell::new(false),
-            skin: Cell::new(Transform::default()),
+            skin: Cell::new(Affine3::default()),
         }
     }
 
@@ -46,11 +46,11 @@ impl BoneInstance {
         *self.archetype.borrow_mut() = value;
     }
 
-    pub fn transform(&self) -> Transform {
+    pub fn transform(&self) -> Affine3 {
         self.transform.get()
     }
 
-    pub fn set_transform_field(&self, value: Transform) {
+    pub fn set_transform_field(&self, value: Affine3) {
         self.transform.set(value);
     }
 
@@ -70,15 +70,15 @@ impl BoneInstance {
         self.changed.set(value);
     }
 
-    pub fn skin(&self) -> Transform {
+    pub fn skin(&self) -> Affine3 {
         self.skin.get()
     }
 
-    pub fn set_skin(&self, value: Transform) {
+    pub fn set_skin(&self, value: Affine3) {
         self.skin.set(value);
     }
 
-    pub fn update(&self, world_to_root: &Transform) {
+    pub fn update(&self, world_to_root: &Affine3) {
         self.skin
             .set(*world_to_root * (self.transform.get() * self.archetype().bone_to_root()));
     }
@@ -105,7 +105,7 @@ impl IInstanceHandler for BoneInstance {
 
     fn destroy_instance(&self) {}
 
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         let mut transform = self.transform.get();
         transform.translation = position;
         self.transform.set(transform);
@@ -114,31 +114,31 @@ impl IInstanceHandler for BoneInstance {
         }
     }
 
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         self.transform.get().translation
     }
 
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         let mut transform = self.transform.get();
-        transform.orientation = orientation;
+        transform.matrix3 = orientation;
         self.transform.set(transform);
         if self.tracked.get() {
             self.changed.set(true);
         }
     }
 
-    fn get_orientation(&self) -> Matrix3 {
-        self.transform.get().orientation
+    fn get_orientation(&self) -> Mat3 {
+        self.transform.get().matrix3
     }
 
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         self.transform.set(transform);
         if self.tracked.get() {
             self.changed.set(true);
         }
     }
 
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         self.transform.get()
     }
 

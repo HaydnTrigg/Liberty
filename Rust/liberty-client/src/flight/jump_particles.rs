@@ -4,8 +4,8 @@ use crate::flight::EffectBase;
 use crate::flight::EffectType;
 use crate::flight::ParticleEffect;
 use crate::flight::ParticleEffectBase;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -35,7 +35,7 @@ impl Effect for JumpParticles {
     fn effect_rc(&self) -> Rc<dyn Effect> {
         self.rc()
     }
-    fn get_sphere(&self, center: &mut Vector) -> f32 {
+    fn get_sphere(&self, center: &mut Vec3) -> f32 {
         crate::flight::particle_effect_get_sphere(self, center)
     }
     fn is_active(&self) -> bool {

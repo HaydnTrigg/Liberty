@@ -28,7 +28,7 @@ use crate::interface::WindowManager;
 use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNetExit;
 use crate::screens::NeuroNetPreferences;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::FormatArgument;
 use liberty_game::ResourceFormat;
 use liberty_game::common::PlayerAccount;
@@ -100,15 +100,15 @@ impl TypeSelect {
             let button = &self.buttons[button_index as usize];
             let frame = self.frames.borrow()[button_index as usize].clone();
             if frame_x - f64::from(0.455f32) > f64::from(-0.455f32) {
-                button.move_to(Vector::new(-0.455, button_y, -1.0));
-                frame.move_to(Vector::new(0.0, 0.0, 0.0));
+                button.move_to(Vec3::new(-0.455, button_y, -1.0));
+                frame.move_to(Vec3::new(0.0, 0.0, 0.0));
             } else {
-                button.move_to(Vector::new(
+                button.move_to(Vec3::new(
                     (frame_x - f64::from(0.455f32)) as f32,
                     button_y,
                     -1.0,
                 ));
-                frame.move_to(Vector::new(frame_x as f32, 0.0, 0.0));
+                frame.move_to(Vec3::new(frame_x as f32, 0.0, 0.0));
             }
         }
     }
@@ -139,9 +139,9 @@ impl TypeSelect {
             }
             frame.initialize(StaticSpec {
                 model: Some("Interface\\NeuroNet\\Inventory\\FRONT_button.cmp"),
-                position: Vector::new(-0.33, 0.155f32 - frame_index as f32 * 0.0815f32, -1.0),
+                position: Vec3::new(-0.33, 0.155f32 - frame_index as f32 * 0.0815f32, -1.0),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -190,7 +190,7 @@ impl TypeSelect {
             version_text.initialize(
                 TextSpec {
                     font: Some("Normal"),
-                    position: Vector::new(0.32, -0.35, -1.0),
+                    position: Vec3::new(0.32, -0.35, -1.0),
                     hardpoint: None,
                     width: 0.25,
                     height,

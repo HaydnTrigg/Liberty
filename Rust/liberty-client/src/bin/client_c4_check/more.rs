@@ -3,15 +3,12 @@ use crate::extras;
 use crate::parts;
 use crate::scenarios::*;
 use crate::world::*;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_client::common::*;
 use liberty_client::flight::*;
 use liberty_client::interface::UserCommand;
 use liberty_client::screens::Messaging;
 use liberty_client::screens::Player;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::notifications::*;
 use liberty_game::common::*;
 use liberty_game::server::DockHostResponse;
@@ -111,7 +108,7 @@ fn control(setup: &Setup) {
         "pi_fighter",
         "fc_lr_pi_fighter_loadout01",
         "fc_lr_grp",
-        open_space() + Vector::new(10.0, 0.0, -300.0),
+        open_space() + Vec3::new(10.0, 0.0, -300.0),
         0.0,
     );
     create_ship(
@@ -119,7 +116,7 @@ fn control(setup: &Setup) {
         "li_fighter",
         "MSN01b_Epsilon",
         "li_n_grp",
-        open_space() + Vector::new(-150.0, 20.0, -200.0),
+        open_space() + Vec3::new(-150.0, 20.0, -200.0),
         0.4,
     );
     let player = player_ship();
@@ -282,11 +279,11 @@ fn control(setup: &Setup) {
             }
             55 => {
                 player.set_formation_leader(Some(&friend_object));
-                player.set_formation_offset(Vector::new(10.0, 5.0, 0.0));
+                player.set_formation_offset(Vec3::new(10.0, 5.0, 0.0));
                 friend.add_formation_follower(Some(&player_object));
                 friend.remove_formation_follower(Some(&player_object));
                 player.set_formation_leader(None);
-                player.set_nudge_vector(Vector::new(0.0, 0.5, 0.0));
+                player.set_nudge_vector(Vec3::new(0.0, 0.5, 0.0));
                 player.set_strafe_direction(StrafeDirection::Right);
             }
             60 => {
@@ -378,8 +375,8 @@ fn control(setup: &Setup) {
                 let object: Rc<dyn SpaceObject> = enemy.clone();
                 let mark = LeadMark::new(
                     Some(&object),
-                    Vector::new(1.0, 2.0, 3.0),
-                    Vector::new(4.0, 5.0, 0.0),
+                    Vec3::new(1.0, 2.0, 3.0),
+                    Vec3::new(4.0, 5.0, 0.0),
                 );
                 line(&format!(
                     "mark {:08x} {} {}",
@@ -438,7 +435,7 @@ fn notices(setup: &Setup) {
         "pi_fighter",
         "fc_lr_pi_fighter_loadout01",
         "fc_lr_grp",
-        open_space() + Vector::new(10.0, 0.0, -300.0),
+        open_space() + Vec3::new(10.0, 0.0, -300.0),
         0.0,
     );
     let ships = [
@@ -503,12 +500,12 @@ fn land(setup: &Setup) {
         "li_fighter",
         "MSN01b_Epsilon",
         "li_n_grp",
-        station.get_position() + Vector::new(0.0, 200.0, 900.0),
+        station.get_position() + Vec3::new(0.0, 200.0, 900.0),
         0.0,
     );
     beam(
         &(player_ship() as Rc<dyn ClientGameObject>),
-        station.get_position() + Vector::new(300.0, 100.0, 1200.0),
+        station.get_position() + Vec3::new(300.0, 100.0, 1200.0),
         0.0,
     );
     let other = find(0x201, ObjectKind::Ship)
@@ -520,7 +517,7 @@ fn land(setup: &Setup) {
     third_person();
     let mut home = BaseId::none();
     station.get_dock_target(&mut home);
-    let mut view = Transform::identity();
+    let mut view = Affine3::IDENTITY;
     for dock in 0..4 {
         let found = ClientShip::get_dock_camera(&station_client, dock, &mut view);
         line(&format!(
@@ -550,7 +547,7 @@ fn land(setup: &Setup) {
         if tick == 250 {
             player_ship().arrive_from_airlock(
                 open_space(),
-                Matrix3::from_quaternion(Quaternion::new(0.8, 0.0, 0.6, 0.0)),
+                Mat3::from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
             );
             let gate: Rc<dyn ClientGameObject> = find_solar(ObjectType::JumpGate, |_| true);
             player_ship().leave_through(&gate);
@@ -580,16 +577,16 @@ fn views(setup: &Setup) {
         "pi_fighter",
         "fc_lr_pi_fighter_loadout01",
         "fc_lr_grp",
-        open_space() + Vector::new(100.0, 30.0, -400.0),
+        open_space() + Vec3::new(100.0, 30.0, -400.0),
         0.8,
     );
     HudStatus::set_unset_instance();
     let space = Space::instance();
     space.active.set(true);
     Space::set_view("player");
-    let view = Transform::new(
-        Matrix3::from_quaternion(Quaternion::new(0.8, 0.0, 0.6, 0.0)),
-        player_ship().get_position() + Vector::new(20.0, 30.0, 100.0),
+    let view = Affine3::from_mat3_translation(
+        Mat3::from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
+        player_ship().get_position() + Vec3::new(20.0, 30.0, 100.0),
     );
     play(420, false, 20, |tick| {
         if tick % 10 == 0 && tick / 10 < VIEWS.len() as i32 {
@@ -671,7 +668,7 @@ fn music(setup: &Setup) {
         "li_fighter",
         "MSN01b_Epsilon",
         "li_n_grp",
-        open_space() + Vector::new(-150.0, 20.0, -200.0),
+        open_space() + Vec3::new(-150.0, 20.0, -200.0),
         0.4,
     );
     third_person();
@@ -688,7 +685,7 @@ fn music(setup: &Setup) {
                 "pi_fighter",
                 "fc_lr_pi_fighter_loadout01",
                 "fc_lr_grp",
-                open_space() + Vector::new(10.0, 0.0, -300.0),
+                open_space() + Vec3::new(10.0, 0.0, -300.0),
                 0.0,
             ),
             200 => hurt(0x101, 0x201),
@@ -768,7 +765,7 @@ fn asteroids(setup: &Setup) {
         asteroid.start_effect(&archetype);
         asteroid.place(
             player_ship().get_position()
-                + Vector::new(30.0 * asteroids.len() as f32 - 60.0, 5.0, -120.0),
+                + Vec3::new(30.0 * asteroids.len() as f32 - 60.0, 5.0, -120.0),
             5.0,
             1.0,
         );

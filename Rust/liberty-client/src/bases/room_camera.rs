@@ -1,9 +1,7 @@
 use crate::bases::BaseCamera;
 use crate::bases::BaseCameraImpl;
 use crate::common::DisplayManager;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::Csys;
 use liberty_game::common::ScreenRectangle;
 use std::rc::Rc;
@@ -45,13 +43,13 @@ impl RoomCamera {
             camera.delete();
         }
     }
-    pub fn set_position(camera: &Rc<BaseCamera>, position: Vector) {
+    pub fn set_position(camera: &Rc<BaseCamera>, position: Vec3) {
         camera.set_position(position);
     }
-    pub fn set_orientation(camera: &Rc<BaseCamera>, orientation: Matrix3) {
+    pub fn set_orientation(camera: &Rc<BaseCamera>, orientation: Mat3) {
         camera.set_orientation(orientation);
     }
-    pub fn set_transform(camera: &Rc<BaseCamera>, transform: Transform) {
+    pub fn set_transform(camera: &Rc<BaseCamera>, transform: Affine3) {
         camera.set_transform(transform);
     }
     pub fn set_fov(camera: &Rc<BaseCamera>, fov: f32) {

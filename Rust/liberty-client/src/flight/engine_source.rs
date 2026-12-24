@@ -7,9 +7,8 @@ use crate::common::SoundSourceBase;
 use crate::common::sound_source_play_from;
 use crate::common::sound_source_stop;
 use crate::common::sound_source3_d_delete;
+use glam::{Affine3, Vec3};
 use liberty_audio::SoundSourceState;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::IdString;
 use std::rc::Rc;
@@ -59,19 +58,19 @@ impl SoundSource for EngineSource {
     fn is3_d(&self) -> bool {
         crate::common::sound_source3_d_is3_d(self)
     }
-    fn world_position(&self) -> Vector {
+    fn world_position(&self) -> Vec3 {
         crate::common::sound_source3_d_world_position(self)
     }
     fn describe(&self, state: &mut SoundSourceState) {
         crate::common::sound_source3_d_describe(self, state)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         crate::common::sound_source3_d_set_position(self, position)
     }
-    fn set_velocity(&self, velocity: Vector) {
+    fn set_velocity(&self, velocity: Vec3) {
         crate::common::sound_source3_d_set_velocity(self, velocity)
     }
-    fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Transform) {
+    fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Affine3) {
         crate::common::sound_source3_d_attach(self, instance, offset)
     }
     fn get_instance(&self) -> Option<Rc<EngineInstance>> {
@@ -82,7 +81,7 @@ impl SoundSource for EngineSource {
         self.sound.release();
         sound_source3_d_delete(self);
     }
-    fn update_frame(&self, ear: Vector, seconds: f32) -> bool {
+    fn update_frame(&self, ear: Vec3, seconds: f32) -> bool {
         crate::common::sound_source3_d_update_frame(self, ear, seconds)
     }
 }

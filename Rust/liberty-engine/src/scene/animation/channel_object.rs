@@ -6,8 +6,9 @@ use super::{
     AnimationOptions, AnimationTime, ChannelArchetype, ChannelDataType, FloatStream, FullStream,
     IVirtualChannel, QuaternionStream, StartParameters, Target, TargetType, VectorStream,
 };
-use crate::mathematics::{MathConstants, Matrix3, Transform, Vector};
+use crate::mathematics::MathConstants;
 use crate::scene::EngineInstanceRef;
+use glam::{Affine3, Mat3, Vec3};
 
 pub type ChannelObjectRef = Rc<ChannelObject>;
 
@@ -436,7 +437,7 @@ impl ChannelObject {
             let remainder = from_end.abs() - whole_durations_passed as f32 * duration;
 
             if state.base.options.r#loop {
-                let mut loop_transform = Transform::default();
+                let mut loop_transform = Affine3::default();
 
                 if state.base.target.r#type == TargetType::Object {
                     let value = archetype
@@ -454,7 +455,7 @@ impl ChannelObject {
                         panic!("Unable to cast object to type 'FullStream'.");
                     };
                     loop_transform.translation = full.position();
-                    loop_transform.orientation = Matrix3::from_quaternion(full.orientation());
+                    loop_transform.matrix3 = Mat3::from_quat(full.orientation());
 
                     let handler = state.base.target.event_handler.clone();
                     drop(state);
@@ -552,7 +553,7 @@ impl ChannelObject {
             .blend(&state.base, destination, base_value, next_value, ratio);
     }
 
-    pub(crate) fn change_position(&self, position: Vector) {
+    pub(crate) fn change_position(&self, position: Vec3) {
         let mut state = self.state.borrow_mut();
         let state = &mut *state;
         if let Stream::Full(stream) = &mut state.stream {
@@ -560,7 +561,7 @@ impl ChannelObject {
         }
     }
 
-    pub(crate) fn change_orientation(&self, orientation: Matrix3) {
+    pub(crate) fn change_orientation(&self, orientation: Mat3) {
         let mut state = self.state.borrow_mut();
         let state = &mut *state;
         if let Stream::Full(stream) = &mut state.stream {
@@ -568,7 +569,7 @@ impl ChannelObject {
         }
     }
 
-    pub(crate) fn adjust_start_position(&self, delta: Vector) {
+    pub(crate) fn adjust_start_position(&self, delta: Vec3) {
         let suspended = {
             let mut state = self.state.borrow_mut();
             let Stream::Full(stream) = &mut state.stream else {
@@ -582,21 +583,21 @@ impl ChannelObject {
         }
     }
 
-    pub(crate) fn get_current_offset(&self) -> (Vector, Vector) {
+    pub(crate) fn get_current_offset(&self) -> (Vec3, Vec3) {
         let state = self.state.borrow();
         match &state.stream {
             Stream::Full(stream) => stream.get_current_offset(&state.base, self.archetype.as_ref()),
-            _ => (Vector::default(), Vector::default()),
+            _ => (Vec3::default(), Vec3::default()),
         }
     }
 
-    pub(crate) fn get_translation(&self, interval: f32) -> Vector {
+    pub(crate) fn get_translation(&self, interval: f32) -> Vec3 {
         let state = self.state.borrow();
         match &state.stream {
             Stream::Full(stream) => {
                 stream.get_translation(&state.base, self.archetype.as_ref(), interval)
             }
-            _ => Vector::new(0.0, 0.0, 0.0),
+            _ => Vec3::new(0.0, 0.0, 0.0),
         }
     }
 

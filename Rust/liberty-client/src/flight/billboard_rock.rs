@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -7,7 +7,7 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct BillboardRock {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub size: Cell<f32>,
     pub alpha: Cell<f32>,
     pub shown: Cell<bool>,

@@ -5,6 +5,17 @@ use liberty_platform::FloatConversion;
 use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
+use glam::{Affine3, Mat3, Quat, Vec3};
+
+fn quat_from_scaled_angles(angles: Vec3, factor: f32) -> Quat {
+    let mut xyz = Vec3::from_array((angles * (factor * 0.5)).to_array().map(f32::sin));
+    let mut squared_length = xyz.length_squared();
+    if squared_length > 1.0 {
+        xyz *= (1.0 - NumericLimits::WORLD_RESOLUTION) / squared_length.sqrt();
+        squared_length = xyz.length_squared();
+    }
+    Quat::from_xyzw(xyz.x, xyz.y, xyz.z, (1.0 - squared_length).sqrt())
+}
 
 pub struct NextPsiSolver {
     core: Rc<Core>,
@@ -15,27 +26,21 @@ impl NextPsiSolver {
         NextPsiSolver { core: core.clone() }
     }
 
-    fn calculate_step_rotation(
-        &self,
-        delta_simulation_time: f32,
-        step_rotation: &mut FloatQuaternion,
-    ) {
+    fn calculate_step_rotation(&self, delta_simulation_time: f32, step_rotation: &mut Quat) {
         let core = &self.core;
 
         if core.rotation_inertias_are_equal.get()
             || core.environment.get().state.get() == EnvironmentState::AnyTime
         {
-            step_rotation.set_from_scaled_angles_with_clip(
-                &core.rotation_speed.get(),
-                delta_simulation_time,
-            );
+            *step_rotation =
+                quat_from_scaled_angles(core.rotation_speed.get(), delta_simulation_time);
             return;
         }
 
         const MAX_ANGLE: f32 = 5.0 * 6.0 / 360.0;
         const SQUARED_MAX_ANGLE: f32 = MAX_ANGLE * MAX_ANGLE;
 
-        let squared_rotation_speed = core.rotation_speed.get().squared_length();
+        let squared_rotation_speed = core.rotation_speed.get().length_squared();
         let mut substep_time = delta_simulation_time;
         let squared_angle = squared_rotation_speed * substep_time * substep_time;
 
@@ -46,46 +51,32 @@ impl NextPsiSolver {
             substep_time /= substep_count as f32;
         }
 
-        step_rotation.set_from_scaled_angles_very_fast(&core.rotation_speed.get(), substep_time);
+        *step_rotation = quat_from_scaled_angles(core.rotation_speed.get(), substep_time);
 
         let rotation_inertia = core.rotation_inertia.get();
         let inverse_rotation_inertia = core.inverse_rotation_inertia.get();
 
-        let euler_coefficients = FloatPoint::new(
-            (rotation_inertia.coordinates[1] - rotation_inertia.coordinates[2])
-                * inverse_rotation_inertia.coordinates[0],
-            (rotation_inertia.coordinates[2] - rotation_inertia.coordinates[0])
-                * inverse_rotation_inertia.coordinates[1],
-            (rotation_inertia.coordinates[0] - rotation_inertia.coordinates[1])
-                * inverse_rotation_inertia.coordinates[2],
+        let euler_coefficients = Vec3::new(
+            (rotation_inertia[1] - rotation_inertia[2]) * inverse_rotation_inertia[0],
+            (rotation_inertia[2] - rotation_inertia[0]) * inverse_rotation_inertia[1],
+            (rotation_inertia[0] - rotation_inertia[1]) * inverse_rotation_inertia[2],
         );
         let mut substep = 1;
         loop {
             let rotation_speed = core.rotation_speed.get();
-            let mut gyroscopic_acceleration = FloatPoint::default();
-            gyroscopic_acceleration.set_xyz(
-                rotation_speed.coordinates[1]
-                    * rotation_speed.coordinates[2]
-                    * euler_coefficients.coordinates[0],
-                rotation_speed.coordinates[2]
-                    * rotation_speed.coordinates[0]
-                    * euler_coefficients.coordinates[1],
-                rotation_speed.coordinates[0]
-                    * rotation_speed.coordinates[1]
-                    * euler_coefficients.coordinates[2],
+            let gyroscopic_acceleration = Vec3::new(
+                rotation_speed[1] * rotation_speed[2] * euler_coefficients[0],
+                rotation_speed[2] * rotation_speed[0] * euler_coefficients[1],
+                rotation_speed[0] * rotation_speed[1] * euler_coefficients[2],
             );
 
-            let mut rotation_speed = core.rotation_speed.get();
-            rotation_speed.add_multiple_in_place(&gyroscopic_acceleration, substep_time);
-            core.rotation_speed.set(rotation_speed);
+            core.rotation_speed
+                .set(core.rotation_speed.get() + gyroscopic_acceleration * substep_time);
             if substep >= substep_count {
                 break;
             }
-            let mut substep_rotation = FloatQuaternion::default();
-            substep_rotation
-                .set_from_scaled_angles_very_fast(&core.rotation_speed.get(), substep_time);
-            let previous_step_rotation = *step_rotation;
-            step_rotation.set_product(&substep_rotation, &previous_step_rotation);
+            let substep_rotation = quat_from_scaled_angles(core.rotation_speed.get(), substep_time);
+            *step_rotation = substep_rotation * *step_rotation;
             substep += 1;
         }
     }
@@ -107,31 +98,22 @@ impl NextPsiSolver {
         core.inverse_delta_time
             .set(simulation_event.inverse_delta_time);
 
-        let mut step_rotation = FloatQuaternion::default();
+        let mut step_rotation = Quat::default();
         self.calculate_step_rotation(simulation_delta_time, &mut step_rotation);
 
         let environment = core.environment.get();
         let time_since_last_psi = environment.current_time.get() - core.time_of_last_psi.get();
         core.time_of_last_psi.set(environment.current_time.get());
-        let mut position_world_from_core_last_psi = core.position_world_from_core_last_psi.get();
-        position_world_from_core_last_psi
-            .add_multiple_in_place(&core.delta_world_from_core_psis.get(), time_since_last_psi);
-        core.position_world_from_core_last_psi
-            .set(position_world_from_core_last_psi);
-        let mut delta_world_from_core_psis = core.delta_world_from_core_psis.get();
-        delta_world_from_core_psis.set(&core.speed.get());
-        core.delta_world_from_core_psis
-            .set(delta_world_from_core_psis);
+        core.position_world_from_core_last_psi.set(
+            core.position_world_from_core_last_psi.get()
+                + core.delta_world_from_core_psis.get() * time_since_last_psi,
+        );
+        core.delta_world_from_core_psis.set(core.speed.get());
 
         core.rotation_world_from_core_last_psi
             .set(core.rotation_world_from_core_next_psi.get());
-        let mut rotation_world_from_core_next_psi = core.rotation_world_from_core_next_psi.get();
-        let previous_rotation_world_from_core_next_psi = rotation_world_from_core_next_psi;
-        rotation_world_from_core_next_psi
-            .set_product(&previous_rotation_world_from_core_next_psi, &step_rotation);
-        rotation_world_from_core_next_psi.fast_normalize();
         core.rotation_world_from_core_next_psi
-            .set(rotation_world_from_core_next_psi);
+            .set((core.rotation_world_from_core_next_psi.get() * step_rotation).normalize());
 
         self.calculate_psi_rotation_axis(&step_rotation);
 
@@ -153,7 +135,7 @@ impl NextPsiSolver {
         }
     }
 
-    fn calculate_psi_rotation_axis(&self, step_rotation: &FloatQuaternion) {
+    fn calculate_psi_rotation_axis(&self, step_rotation: &Quat) {
         let core = &self.core;
         let squared_length = step_rotation.x * step_rotation.x
             + step_rotation.y * step_rotation.y
@@ -165,22 +147,16 @@ impl NextPsiSolver {
             core.absolute_omega
                 .set(2.0 * half_rotation_angle * core.inverse_delta_time.get());
 
-            let mut rotation_axis_world = FloatPoint::default();
-            let rotation_axis_core =
-                FloatPoint::new(step_rotation.x, step_rotation.y, step_rotation.z);
-            core.world_from_core_last_psi
+            let rotation_axis_core = Vec3::new(step_rotation.x, step_rotation.y, step_rotation.z);
+            let rotation_axis_world = core
+                .world_from_core_last_psi
                 .get()
-                .transform_vector(&rotation_axis_core, &mut rotation_axis_world);
-            let mut rotation_axis_world_space = core.rotation_axis_world_space.get();
-            rotation_axis_world_space.set_multiple(&rotation_axis_world, inverse_length);
+                .transform_vector3(rotation_axis_core);
             core.rotation_axis_world_space
-                .set(rotation_axis_world_space);
+                .set(rotation_axis_world * inverse_length);
         } else {
             core.absolute_omega.set(0.0);
-            let mut rotation_axis_world_space = core.rotation_axis_world_space.get();
-            rotation_axis_world_space.set_xyz(1.0, 0.0, 0.0);
-            core.rotation_axis_world_space
-                .set(rotation_axis_world_space);
+            core.rotation_axis_world_space.set(Vec3::X);
         }
         core.max_surface_rotation_speed
             .set(core.max_surface_deviation.get() * core.absolute_omega.get());
@@ -188,8 +164,8 @@ impl NextPsiSolver {
 
     pub fn set_transformation(
         &self,
-        rotation: &FloatQuaternion,
-        position: &FloatPoint,
+        rotation: &Quat,
+        position: &Vec3,
         optimize_for_repeated_calls: bool,
     ) {
         let core = &self.core;
@@ -212,11 +188,8 @@ impl NextPsiSolver {
 
         core.rotation_world_from_core_next_psi.set(*rotation);
 
-        let mut step_rotation = FloatQuaternion::default();
-        step_rotation.set_inverse_product(
-            &core.rotation_world_from_core_last_psi.get(),
-            &core.rotation_world_from_core_next_psi.get(),
-        );
+        let mut step_rotation = core.rotation_world_from_core_last_psi.get().inverse()
+            * core.rotation_world_from_core_next_psi.get();
         core.rotation_world_from_core_last_psi.set(*rotation);
 
         core.time_of_last_psi
@@ -224,22 +197,15 @@ impl NextPsiSolver {
 
         let displacement = *position - core.position_world_from_core_last_psi.get();
         let displacement_length: f32 = displacement.length();
-        let mut position_world_from_core_last_psi = core.position_world_from_core_last_psi.get();
-        position_world_from_core_last_psi.set(position);
-        core.position_world_from_core_last_psi
-            .set(position_world_from_core_last_psi);
-        let mut delta_world_from_core_psis = core.delta_world_from_core_psis.get();
-        delta_world_from_core_psis.set_to_zero();
-        core.delta_world_from_core_psis
-            .set(delta_world_from_core_psis);
-        let mut speed = core.speed.get();
-        speed.set_to_zero();
-        core.speed.set(speed);
+        core.position_world_from_core_last_psi.set(*position);
+        core.delta_world_from_core_psis.set(Vec3::ZERO);
+        core.speed.set(Vec3::ZERO);
 
-        let mut world_from_core_last_psi = core.world_from_core_last_psi.get();
-        world_from_core_last_psi.translation.set(position);
-        rotation.get_rotation_matrix(&mut world_from_core_last_psi);
-        core.world_from_core_last_psi.set(world_from_core_last_psi);
+        core.world_from_core_last_psi
+            .set(Affine3::from_mat3_translation(
+                Mat3::from_quat(*rotation),
+                *position,
+            ));
 
         if optimize_for_repeated_calls {
             core.current_speed
@@ -247,7 +213,7 @@ impl NextPsiSolver {
             self.calculate_psi_rotation_axis(&step_rotation);
         } else {
             core.current_speed.set(0.0);
-            step_rotation.set_identity();
+            step_rotation = Quat::IDENTITY;
             self.calculate_psi_rotation_axis(&step_rotation);
         }
 

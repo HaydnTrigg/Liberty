@@ -1,9 +1,7 @@
 use crate::common::GlCapability;
 use crate::common::OpenGl;
 use crate::common::PrimitiveMode;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Quat, Vec3};
 use liberty_game::common::RandomPoints;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::PipelineTexture;
@@ -18,11 +16,11 @@ pub struct BeamSegment {
     pub this: Weak<Self>,
     pub bulb: Cell<bool>,
     pub texture: RefCell<TextureObject>,
-    pub start: Cell<Vector>,
-    pub end: Cell<Vector>,
-    pub center: Cell<Vector>,
-    pub eye: Cell<Vector>,
-    pub color: Cell<Vector>,
+    pub start: Cell<Vec3>,
+    pub end: Cell<Vec3>,
+    pub center: Cell<Vec3>,
+    pub eye: Cell<Vec3>,
+    pub color: Cell<Vec3>,
     pub piece_length: Cell<f32>,
     pub wander: Cell<f32>,
     pub thickness: Cell<f32>,
@@ -57,13 +55,13 @@ impl BeamSegment {
 
         let (start, end, color) = (beam.start.get(), beam.end.get(), beam.color.get());
         let direction = end - start;
-        let length = direction.magnitude();
+        let length = direction.length();
         let count = FloatConversion::double_to_int(
             f64::from(length / beam.piece_length.get()).floor() + 1.0,
         );
         let step = length / count as f32;
         let mut delta = direction;
-        delta.resize(step);
+        delta = delta.normalize() * step;
         OpenGl::color3f(color.x, color.y, color.z);
         let width = beam.wander.get() * beam.piece_length.get();
 
@@ -107,28 +105,27 @@ impl BeamSegment {
         let start_offset = start - center;
         let mut end_offset = beam.end.get() - center;
 
-        let radius = start_offset.magnitude();
-        if f64::from(radius) < 0.001 || f64::from(end_offset.magnitude()) < 0.001 {
+        let radius = start_offset.length();
+        if f64::from(radius) < 0.001 || f64::from(end_offset.length()) < 0.001 {
             return;
         }
 
         let piece_length = beam.piece_length.get();
         let width = beam.wander.get() * piece_length;
-        end_offset.resize(radius);
+        end_offset = end_offset.normalize() * radius;
 
         let radius_squared = radius * radius;
-        let angle =
-            Self::clamp_cosine(Vector::dot(start_offset, end_offset) / radius_squared).acos();
+        let angle = Self::clamp_cosine(Vec3::dot(start_offset, end_offset) / radius_squared).acos();
         let piece_angle =
             Self::clamp_cosine(1.0 - piece_length * piece_length / (2.0 * radius_squared)).acos();
         let count = FloatConversion::double_to_int(f64::from(angle / piece_angle).floor() + 1.0);
         let step = angle / count as f32;
 
-        let axis = Vector::cross(start_offset, end_offset);
+        let axis = Vec3::cross(start_offset, end_offset);
 
         let point = |piece: i32| {
             center
-                + Matrix3::from_quaternion(Quaternion::from_axis_angle(axis, piece as f32 * step))
+                + Mat3::from_quat(Quat::from_axis_angle(axis.normalize(), piece as f32 * step))
                     * start_offset
                 + RandomPoints::vector_of_length(width)
         };
@@ -176,16 +173,16 @@ impl BeamSegment {
     }
     pub fn draw_piece(
         texture: &PipelineTexture,
-        previous: Vector,
-        next: Vector,
-        eye: Vector,
+        previous: Vec3,
+        next: Vec3,
+        eye: Vec3,
         side_scale: f32,
         along_scale: f32,
         across_scale: f32,
     ) {
-        let mut side = Vector::cross(next - previous, eye - previous);
+        let mut side = Vec3::cross(next - previous, eye - previous);
         let middle = previous + (next - previous) * 0.5;
-        side.resize((middle - previous).magnitude() * side_scale);
+        side = side.normalize() * ((middle - previous).length() * side_scale);
         let along = (previous - middle) * along_scale;
         let across = side * across_scale;
 

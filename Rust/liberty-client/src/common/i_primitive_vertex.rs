@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::VertexFormat;
 use std::any::Any;
 
@@ -6,8 +6,8 @@ pub trait IPrimitiveVertex: Any {
     fn fvf_vertex_type_flags() -> VertexFormat
     where
         Self: Sized;
-    fn position(&self) -> Vector;
-    fn set_position(&mut self, value: Vector);
+    fn position(&self) -> Vec3;
+    fn set_position(&mut self, value: Vec3);
     fn b(&self) -> u8;
     fn set_b(&mut self, value: u8);
     fn g(&self) -> u8;

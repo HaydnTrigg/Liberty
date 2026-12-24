@@ -10,6 +10,7 @@ path = "src/bin/game_a1_dump/main.rs"
 required-features = ["testing"]
 
 [dependencies]
+glam.workspace = true
 liberty-platform = { path = "../liberty-platform" }
 liberty-files = { path = "../liberty-files" }
 liberty-engine = { path = "../liberty-engine" }

@@ -3,11 +3,11 @@ mod tool {
     use std::cell::RefCell;
     use std::rc::Rc;
 
+    use glam::{Mat4, Vec3, Vec4};
     use liberty_files::DataFolder;
     use liberty_files::file_systems::FileSystem;
     use liberty_files::profile::ProfileSection;
     use liberty_files::utf::{UtfArchive, UtfEntry};
-    use liberty_graphics::numerics::{Matrix4x4, Vector3, Vector4};
     use liberty_graphics::testing;
     use liberty_graphics::textures::{TextureLibrary, TextureLibraryRef};
     use liberty_graphics::{
@@ -366,23 +366,23 @@ mod tool {
         fn camera(&self) {
             let mut pipeline = self.pipeline.borrow_mut();
             pipeline.set_perspective(30.0, 1.0, 1.0, 100.0);
-            pipeline.set_view(Matrix4x4::IDENTITY);
+            pipeline.set_view(Mat4::IDENTITY);
         }
 
         fn world(&self, x: f32, y: f32, z: f32) {
-            let mut world = Matrix4x4::IDENTITY;
-            world.m41 = x;
-            world.m42 = y;
-            world.m43 = z;
+            let mut world = Mat4::IDENTITY;
+            world.w_axis.x = x;
+            world.w_axis.y = y;
+            world.w_axis.z = z;
             self.pipeline.borrow_mut().set_world(world);
         }
 
         fn material(&self) {
             let material = Material {
-                diffuse: Vector4::new(0.8, 0.35, 0.3, 1.0),
-                ambient: Vector4::new(1.0, 1.0, 1.0, 1.0),
-                specular: Vector4::new(1.0, 1.0, 1.0, 1.0),
-                emissive: Vector4::new(0.02, 0.02, 0.05, 1.0),
+                diffuse: Vec4::new(0.8, 0.35, 0.3, 1.0),
+                ambient: Vec4::new(1.0, 1.0, 1.0, 1.0),
+                specular: Vec4::new(1.0, 1.0, 1.0, 1.0),
+                emissive: Vec4::new(0.02, 0.02, 0.05, 1.0),
                 power: 24.0,
             };
             self.pipeline.borrow_mut().set_material(&material);
@@ -430,9 +430,9 @@ mod tool {
 
         fn base_light() -> Light {
             Light {
-                diffuse: Vector4::new(1.0, 0.95, 0.85, 1.0),
-                specular: Vector4::new(1.0, 1.0, 1.0, 1.0),
-                ambient: Vector4::new(0.1, 0.1, 0.12, 1.0),
+                diffuse: Vec4::new(1.0, 0.95, 0.85, 1.0),
+                specular: Vec4::new(1.0, 1.0, 1.0, 1.0),
+                ambient: Vec4::new(0.1, 0.1, 0.12, 1.0),
                 range: 50.0,
                 ..Light::default()
             }
@@ -447,7 +447,7 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Directional,
-                        direction: Vector3::new(-0.6, -0.5, -0.6),
+                        direction: Vec3::new(-0.6, -0.5, -0.6),
                         ..Self::base_light()
                     });
                     self.draw("sphere", PrimitiveType::TriangleList);
@@ -459,7 +459,7 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Point,
-                        position: Vector3::new(1.5, 1.2, -3.0),
+                        position: Vec3::new(1.5, 1.2, -3.0),
                         constant_attenuation: 0.2,
                         linear_attenuation: 0.25,
                         quadratic_attenuation: 0.05,
@@ -474,8 +474,8 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Spot,
-                        position: Vector3::new(0.0, 2.5, -3.0),
-                        direction: Vector3::new(0.1, -1.0, -1.1),
+                        position: Vec3::new(0.0, 2.5, -3.0),
+                        direction: Vec3::new(0.1, -1.0, -1.1),
                         constant_attenuation: 1.0,
                         theta: 0.35,
                         phi: 0.8,
@@ -491,8 +491,8 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Spot,
-                        position: Vector3::new(0.0, 2.5, -3.0),
-                        direction: Vector3::new(0.1, -1.0, -1.1),
+                        position: Vec3::new(0.0, 2.5, -3.0),
+                        direction: Vec3::new(0.1, -1.0, -1.1),
                         constant_attenuation: 1.0,
                         theta: 0.6,
                         phi: 0.6,
@@ -509,13 +509,13 @@ mod tool {
                     self.pipeline.borrow_mut().states().local_viewer = true;
                     self.light(Light {
                         r#type: LightType::Directional,
-                        direction: Vector3::new(0.4, -0.3, -1.0),
+                        direction: Vec3::new(0.4, -0.3, -1.0),
                         ..Self::base_light()
                     });
                     self.light(Light {
                         r#type: LightType::Point,
-                        position: Vector3::new(-2.0, -1.0, -3.0),
-                        diffuse: Vector4::new(0.2, 0.3, 1.0, 1.0),
+                        position: Vec3::new(-2.0, -1.0, -3.0),
+                        diffuse: Vec4::new(0.2, 0.3, 1.0, 1.0),
                         constant_attenuation: 1.0,
                         ..Self::base_light()
                     });
@@ -684,13 +684,13 @@ mod tool {
                         stage.address_v = TextureAddress::Clamp;
                         stage.magnification_filter = TextureFilter::Linear;
                         stage.minification_filter = TextureFilter::Linear;
-                        let mut transform = Matrix4x4::IDENTITY;
-                        transform.m11 = 1.7;
-                        transform.m12 = 0.4;
-                        transform.m21 = -0.3;
-                        transform.m22 = 1.4;
-                        transform.m31 = -0.2;
-                        transform.m32 = -0.15;
+                        let mut transform = Mat4::IDENTITY;
+                        transform.x_axis.x = 1.7;
+                        transform.x_axis.y = 0.4;
+                        transform.y_axis.x = -0.3;
+                        transform.y_axis.y = 1.4;
+                        transform.z_axis.x = -0.2;
+                        transform.z_axis.y = -0.15;
                         pipeline.set_texture_transform(0, transform);
                     }
                     self.draw("world_quad", PrimitiveType::TriangleList);
@@ -702,7 +702,7 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Directional,
-                        direction: Vector3::new(-0.6, -0.5, -0.6),
+                        direction: Vec3::new(-0.6, -0.5, -0.6),
                         ..Self::base_light()
                     });
                     let texture = self.texture("dxt1");
@@ -716,11 +716,11 @@ mod tool {
                         stage.texture_coordinate_index =
                             TextureCoordinateGeneration::CameraSpaceReflectionVector.0;
                         stage.texture_transform_flags = TextureTransformFlags::Count2;
-                        let mut transform = Matrix4x4::IDENTITY;
-                        transform.m11 = 0.5;
-                        transform.m22 = -0.5;
-                        transform.m41 = 0.5;
-                        transform.m42 = 0.5;
+                        let mut transform = Mat4::IDENTITY;
+                        transform.x_axis.x = 0.5;
+                        transform.y_axis.y = -0.5;
+                        transform.w_axis.x = 0.5;
+                        transform.w_axis.y = 0.5;
                         pipeline.set_texture_transform(0, transform);
                     }
                     self.draw("sphere", PrimitiveType::TriangleList);
@@ -792,7 +792,7 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Directional,
-                        direction: Vector3::new(-0.6, -0.5, -0.6),
+                        direction: Vec3::new(-0.6, -0.5, -0.6),
                         ..Self::base_light()
                     });
                     self.draw("sphere", PrimitiveType::TriangleList);
@@ -814,7 +814,7 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Directional,
-                        direction: Vector3::new(-0.6, -0.5, -0.6),
+                        direction: Vec3::new(-0.6, -0.5, -0.6),
                         ..Self::base_light()
                     });
                     let texture = self.texture("dxt5");
@@ -835,7 +835,7 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Directional,
-                        direction: Vector3::new(0.6, -0.5, -0.6),
+                        direction: Vec3::new(0.6, -0.5, -0.6),
                         ..Self::base_light()
                     });
                     let sphere = self.geometry("sphere");
@@ -895,7 +895,7 @@ mod tool {
                     self.material();
                     self.light(Light {
                         r#type: LightType::Directional,
-                        direction: Vector3::new(-0.6, -0.5, -0.6),
+                        direction: Vec3::new(-0.6, -0.5, -0.6),
                         ..Self::base_light()
                     });
                     let texture = self.texture("cube");

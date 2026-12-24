@@ -24,8 +24,8 @@ use crate::common::notifications::CollisionGroupDamagedNotification;
 use crate::common::notifications::CollisionGroupDetachedNotification;
 use crate::common::notifications::CollisionGroupVanishedNotification;
 use crate::common::notifications::Notification;
+use glam::Vec3;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointConnectResult;
 use liberty_engine::scene::HardpointInfo;
@@ -47,7 +47,7 @@ pub struct CollisionGroupInstance {
     pub debris_object: RefCell<Option<Rc<dyn GameObject>>>,
     pub sphere_cached: Cell<bool>,
     pub sphere_radius: Cell<f32>,
-    pub sphere_center: Cell<Vector>,
+    pub sphere_center: Cell<Vec3>,
 }
 
 impl CollisionGroupInstance {
@@ -67,7 +67,7 @@ impl CollisionGroupInstance {
             debris_object: RefCell::new(None),
             sphere_cached: Cell::new(false),
             sphere_radius: Cell::new(0.0),
-            sphere_center: Cell::new(Vector::default()),
+            sphere_center: Cell::new(Vec3::default()),
         });
         value.load_damage_objects();
         value
@@ -156,8 +156,8 @@ impl CollisionGroupInstance {
     pub fn take_debris_object(&self) -> Option<Rc<dyn GameObject>> {
         self.debris_object.borrow_mut().take()
     }
-    pub fn get_velocity(&self, velocity: &mut Vector) -> bool {
-        *velocity = Vector::new(0.0, 0.0, 0.0);
+    pub fn get_velocity(&self, velocity: &mut Vec3) -> bool {
+        *velocity = Vec3::new(0.0, 0.0, 0.0);
         let root = self.root_instance.borrow().clone();
         if self.state.get() == CollisionGroupStatus::Destroyed || root.is_none() {
             return false;
@@ -165,8 +165,8 @@ impl CollisionGroupInstance {
         *velocity = PhysicsSystem::get_velocity(&Hierarchy::require_object(root.as_ref()));
         true
     }
-    pub fn get_center_of_mass(&self, center: &mut Vector) -> bool {
-        *center = Vector::new(0.0, 0.0, 0.0);
+    pub fn get_center_of_mass(&self, center: &mut Vec3) -> bool {
+        *center = Vec3::new(0.0, 0.0, 0.0);
         let Some(root) = self.get_root_instance() else {
             return false;
         };
@@ -178,7 +178,7 @@ impl CollisionGroupInstance {
             self.sphere_radius.set(radius);
             self.sphere_center.set(sphere_center);
         }
-        *center = root.transform().rotate_translate(self.sphere_center.get());
+        *center = root.transform().transform_point3(self.sphere_center.get());
         true
     }
     pub fn get_radius(&self, radius: &mut f32) {
@@ -206,9 +206,9 @@ impl CollisionGroupInstance {
             self.attach_damage_objects(&owner_object, &self.group.parent_damage_objects);
             let fate = self.fate.get();
             if fate == DamageEntrySubObjectFate::Debris {
-                let mut parent_impulse = Vector::default();
-                let mut group_impulse = Vector::default();
-                let mut point = Vector::default();
+                let mut parent_impulse = Vec3::default();
+                let mut group_impulse = Vec3::default();
+                let mut point = Vec3::default();
                 ExplosiveImpulses::compute(
                     Some(&root),
                     &mut parent_impulse,
@@ -224,7 +224,7 @@ impl CollisionGroupInstance {
                     parameters.has_inertia.set(true);
                 }
                 parameters.linear_damping.set(0.0);
-                parameters.angular_damping.set(Vector::new(0.0, 0.0, 0.0));
+                parameters.angular_damping.set(Vec3::new(0.0, 0.0, 0.0));
                 parameters
                     .collision_group
                     .set(PhysicsSystem::collision_group_of(
@@ -295,11 +295,11 @@ impl CollisionGroupInstance {
         &self,
         root: &Rc<EngineInstance>,
         radius: &mut f32,
-        center: &mut Vector,
+        center: &mut Vec3,
     ) {
         let (root_radius, mut root_center) = root.get_bounding_sphere(false);
         let root_transform = root.transform();
-        root_center = root_transform.rotate_translate(root_center);
+        root_center = root_transform.transform_point3(root_center);
         let mut min_x = root_center.x - root_radius;
         let mut max_x = root_center.x + root_radius;
         let mut min_y = root_center.y - root_radius;
@@ -314,7 +314,7 @@ impl CollisionGroupInstance {
             }
             let (child_radius, child_center) = child.get_bounding_sphere(false);
             let sphere = GeometrySphere {
-                center: child.transform().rotate_translate(child_center),
+                center: child.transform().transform_point3(child_center),
                 radius: child_radius,
             };
             spheres.push(sphere);
@@ -325,19 +325,19 @@ impl CollisionGroupInstance {
             min_z = net_min(min_z, sphere.center.z - sphere.radius);
             max_z = net_max(max_z, sphere.center.z + sphere.radius);
         }
-        *center = Vector::new(max_x + min_x, max_y + min_y, max_z + min_z) * 0.5;
+        *center = Vec3::new(max_x + min_x, max_y + min_y, max_z + min_z) * 0.5;
         *radius = net_max(net_max(max_x - min_x, max_y - min_y), max_z - min_z) * 0.5;
-        let mut reach = (*center - root_center).magnitude() + root_radius;
+        let mut reach = (*center - root_center).length() + root_radius;
         if reach > *radius {
             *radius = reach;
         }
         for sphere in &spheres {
-            reach = (sphere.center - *center).magnitude() + sphere.radius;
+            reach = (sphere.center - *center).length() + sphere.radius;
             if reach > *radius {
                 *radius = reach;
             }
         }
-        *center = root_transform.inverse_rotate_translate(*center);
+        *center = root_transform.inverse().transform_point3(*center);
     }
     pub fn attach_damage_objects(
         &self,

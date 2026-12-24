@@ -2,7 +2,6 @@ use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_engine::meshes::{TriangleMeshData, TriangleMeshItem};
 use liberty_engine::scene::{ComponentSlot, EngineInstanceRef};
 use liberty_files::profile::ProfileFile;
@@ -14,6 +13,7 @@ use crate::materials::{MaterialLibrary, MaterialRef, MeshEdges};
 use crate::meshes::face_group_pass::FaceGroupPass;
 use crate::meshes::triangle_mesh_face_group::TriangleMeshFaceGroup;
 use crate::meshes::{IMesh, MeshFaceGroup, MeshPart, RenderOptions, TriangleMeshInstance};
+use glam::{Affine3, Vec3};
 
 thread_local! {
     static TRISTRIPS: OnceCell<bool> = const { OnceCell::new() };
@@ -26,7 +26,7 @@ pub struct TriangleMeshArchetype {
     library: Option<Rc<MaterialLibrary>>,
     vertices: VertexBufferDescription,
     face_groups: RefCell<Vec<Rc<TriangleMeshFaceGroup>>>,
-    edge_points: OnceCell<Rc<[Vector]>>,
+    edge_points: OnceCell<Rc<[Vec3]>>,
 }
 
 impl TriangleMeshArchetype {
@@ -97,7 +97,7 @@ impl TriangleMeshArchetype {
         self.face_groups.borrow().clone()
     }
 
-    pub(crate) fn edge_points(&self) -> Rc<[Vector]> {
+    pub(crate) fn edge_points(&self) -> Rc<[Vec3]> {
         self.edge_points
             .get_or_init(|| {
                 let points = self.data.points();
@@ -110,7 +110,7 @@ impl TriangleMeshArchetype {
                     .as_chunks::<12>()
                     .0
                     .iter()
-                    .map(|chunk| bytemuck::pod_read_unaligned::<Vector>(chunk))
+                    .map(|chunk| bytemuck::pod_read_unaligned::<Vec3>(chunk))
                     .collect()
             })
             .clone()
@@ -155,7 +155,7 @@ impl TriangleMeshArchetype {
 }
 
 impl MeshPart for TriangleMeshArchetype {
-    fn centroid(&self) -> Vector {
+    fn centroid(&self) -> Vec3 {
         self.data.get_centroid()
     }
 
@@ -232,7 +232,7 @@ impl MeshPart for TriangleMeshArchetype {
         camera: &dyn IRenderCamera,
         instance: &EngineInstanceRef,
         options: RenderOptions,
-        modifier: Option<Transform>,
+        modifier: Option<Affine3>,
         material: Option<&MaterialRef>,
     ) {
         if let Some(mesh) = instance.try_get(&INSTANCES) {

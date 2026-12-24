@@ -1,8 +1,6 @@
 use crate::common::GameObject;
 use crate::common::GameObjectSlotTrait;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineArchetype;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
@@ -109,27 +107,27 @@ impl Hierarchy {
         instance: Option<&Rc<EngineInstance>>,
         hardpoint: &mut HardpointInfo,
     ) {
-        let world = instance.map_or(Transform::identity(), |instance| instance.transform())
-            * Transform::new(hardpoint.orientation, hardpoint.point);
+        let world = instance.map_or(Affine3::IDENTITY, |instance| instance.transform())
+            * Affine3::from_mat3_translation(hardpoint.orientation, hardpoint.point);
         hardpoint.point = world.translation;
-        hardpoint.orientation = world.orientation;
+        hardpoint.orientation = world.matrix3;
     }
     pub fn hardpoint_to_object(
         instance: Option<&Rc<EngineInstance>>,
         hardpoint: &mut HardpointInfo,
     ) {
         let local = instance
-            .map_or(Transform::identity(), |instance| instance.transform())
+            .map_or(Affine3::IDENTITY, |instance| instance.transform())
             .inverse()
-            * Transform::new(hardpoint.orientation, hardpoint.point);
+            * Affine3::from_mat3_translation(hardpoint.orientation, hardpoint.point);
         hardpoint.point = local.translation;
-        hardpoint.orientation = local.orientation;
+        hardpoint.orientation = local.matrix3;
     }
     pub fn archetype_hardpoint_position_orientation(
         archetype: Option<&Rc<EngineArchetype>>,
         name: Option<&str>,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) -> bool {
         if let Some(archetype) = archetype.filter(|archetype| archetype.is_compound()) {
             let parts = archetype.parts().clone();
@@ -159,9 +157,9 @@ impl Hierarchy {
     pub fn archetype_hardpoint_position(
         archetype: Option<&Rc<EngineArchetype>>,
         name: Option<&str>,
-        position: &mut Vector,
+        position: &mut Vec3,
     ) -> bool {
-        let mut orientation = Matrix3::default();
+        let mut orientation = Mat3::default();
         Hierarchy::archetype_hardpoint_position_orientation(
             archetype,
             name,
@@ -172,8 +170,8 @@ impl Hierarchy {
     pub fn hardpoint_position_orientation(
         instance: Option<&Rc<EngineInstance>>,
         name: Option<&str>,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) -> bool {
         let mut found: Option<Rc<EngineInstance>> = None;
         let mut hardpoint = HardpointInfo::default();
@@ -193,9 +191,9 @@ impl Hierarchy {
     pub fn hardpoint_position(
         instance: Option<&Rc<EngineInstance>>,
         name: Option<&str>,
-        position: &mut Vector,
+        position: &mut Vec3,
     ) -> bool {
-        let mut orientation = Matrix3::default();
+        let mut orientation = Mat3::default();
         Hierarchy::hardpoint_position_orientation(instance, name, position, &mut orientation)
     }
     pub fn find_hardpoint_below(

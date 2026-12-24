@@ -3,14 +3,15 @@ use std::rc::{Rc, Weak};
 
 use crate::collisions::{Collision, OctreeNode};
 use crate::simulation::{HullElementType, HullListener, RealObject};
-use crate::utility::{FloatPoint, IndexedVectorList, OptLink, OptWeakLink, WeakLink};
+use crate::utility::{IndexedVectorList, OptLink, OptWeakLink, WeakLink};
+use glam::Vec3;
 
 pub struct OctreeElement {
     this: Weak<OctreeElement>,
     pub min_list_index: Cell<u32>,
     pub node: OptLink<OctreeNode>,
     pub hull_manager: OptWeakLink<RealObject>,
-    pub center: Cell<FloatPoint>,
+    pub center: Cell<Vec3>,
     pub radius: Cell<f32>,
     pub real_object: WeakLink<RealObject>,
     pub object_pair_collisions: RefCell<IndexedVectorList<Rc<dyn Collision>>>,
@@ -27,7 +28,7 @@ impl OctreeElement {
             min_list_index: Cell::new(0),
             node: OptLink::none(),
             hull_manager: OptWeakLink::none(),
-            center: Cell::new(FloatPoint::default()),
+            center: Cell::new(Vec3::default()),
             radius: Cell::new(-1.0f32),
             real_object: WeakLink::new(real_object),
             object_pair_collisions: RefCell::new(IndexedVectorList::new(16)),

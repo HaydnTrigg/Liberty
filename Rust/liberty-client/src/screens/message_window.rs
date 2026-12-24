@@ -20,8 +20,7 @@ use crate::screens::ChatChatText;
 use crate::screens::Player;
 use crate::screens::current;
 use crate::screens::reference_node;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::Reputation;
 use liberty_game::common::ReputationGroupId;
 use liberty_game::common::ReputationVibe;
@@ -96,13 +95,13 @@ impl Window3D for MessageWindow {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, _mouse: Vector) -> bool {
+    fn hit_test(&self, _mouse: Vec3) -> bool {
         false
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::base_rich_text_window_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -177,7 +176,7 @@ impl WindowControl for MessageWindow {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         crate::interface::base_rich_text_window_set_model_offset(self, offset)
     }
 }

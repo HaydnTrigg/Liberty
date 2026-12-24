@@ -6,11 +6,12 @@ mod check {
     use std::rc::Rc;
     use std::time::{Duration, Instant};
 
+    use glam::Vec3;
     use liberty_audio::testing::{self, DecodedPcm};
     use liberty_audio::{
         ArchetypeOptions, AudioEngine, AudioSource, AudioSourceBase, AudioSourceRef,
         AudioStatistics, ReverbSettings, SoundArchetypeRef, SoundCone, SoundManager,
-        SoundManagerOptions, SoundSourceState, Streamer, Vector3,
+        SoundManagerOptions, SoundSourceState, Streamer,
     };
     use liberty_platform::EaxEnvironment;
 
@@ -112,8 +113,8 @@ mod check {
         is_3d: bool,
         looping: bool,
         start_time: u32,
-        position: Vector3,
-        velocity: Vector3,
+        position: Vec3,
+        velocity: Vec3,
         pan: f32,
         pitch: f32,
         attenuation: f32,
@@ -130,8 +131,8 @@ mod check {
                 is_3d: false,
                 looping: false,
                 start_time,
-                position: Vector3::ZERO,
-                velocity: Vector3::ZERO,
+                position: Vec3::ZERO,
+                velocity: Vec3::ZERO,
                 pan: 0.0,
                 pitch: 0.0,
                 attenuation: 0.0,
@@ -316,8 +317,8 @@ mod check {
             stream.set_volume(-12.0);
         }
 
-        manager.set_ear_orientation(Vector3::UNIT_Z, Vector3::UNIT_Y);
-        manager.set_ear_position(Vector3::ZERO);
+        manager.set_ear_orientation(Vec3::Z, Vec3::Y);
+        manager.set_ear_position(Vec3::ZERO);
         let wall = Instant::now();
         let mut now: u32 = 0;
         let mut status_logged = false;
@@ -326,8 +327,8 @@ mod check {
             let radius = 40.0;
             {
                 let mut moving = moving.borrow_mut();
-                moving.position = Vector3::new(radius * angle.sin(), 0.0, radius * angle.cos());
-                moving.velocity = Vector3::new(radius * angle.cos(), 0.0, -radius * angle.sin())
+                moving.position = Vec3::new(radius * angle.sin(), 0.0, radius * angle.cos());
+                moving.velocity = Vec3::new(radius * angle.cos(), 0.0, -radius * angle.sin())
                     * (std::f32::consts::TAU / 4.0);
             }
             manager.update(&sources, now).notify();

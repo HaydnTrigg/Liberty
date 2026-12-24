@@ -51,11 +51,9 @@ use crate::flight::Standing;
 use crate::flight::as_particle_effect;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::ActionDatabase;
 use liberty_game::common::Archetype;
@@ -153,17 +151,13 @@ impl ClientGameObjectBase {
             scanned: Cell::new(false),
         }
     }
-    pub fn direction_transform(
-        object_frame: Transform,
-        direction: Vector,
-        position: Vector,
-    ) -> Transform {
-        let mut transform = Transform::new(object_frame.orientation, Vector::default());
+    pub fn direction_transform(object_frame: Affine3, direction: Vec3, position: Vec3) -> Affine3 {
+        let mut transform = Affine3::from_mat3_translation(object_frame.matrix3, Vec3::default());
         let mut orientation = OrientationMatrices::look_at(transform, direction);
-        let z_axis = orientation.get_k();
-        orientation.set_k(orientation.get_j());
-        orientation.set_j(-z_axis);
-        transform.orientation = orientation;
+        let z_axis = orientation.z_axis;
+        orientation.z_axis = orientation.y_axis;
+        orientation.y_axis = -z_axis;
+        transform.matrix3 = orientation;
         transform.translation = position;
         transform
     }
@@ -235,7 +229,7 @@ pub trait ClientGameObject: LinkedSpaceObject {
             .expect("Specified cast is not valid.")
             .set_owner_player(client);
     }
-    fn get_radius(&self, center: &mut Vector) -> f32 {
+    fn get_radius(&self, center: &mut Vec3) -> f32 {
         client_game_object_get_radius(self, center)
     }
     fn get_lod(
@@ -299,8 +293,8 @@ pub trait ClientGameObject: LinkedSpaceObject {
         &self,
         attacker: ObjectId,
         archetype: Option<&Rc<EffectArchetype>>,
-        position: Vector,
-        normal: Vector,
+        position: Vec3,
+        normal: Vec3,
     ) {
         if same_client_object(
             Some(&self.client_game_object_rc()),
@@ -346,8 +340,8 @@ pub trait ClientGameObject: LinkedSpaceObject {
                     Some(effect.clone());
 
                 let world = self.required_common_object().get_transform();
-                let local_position = world.inverse_rotate_translate(position);
-                let local_normal = Matrix3::transpose_multiply(world.orientation, normal);
+                let local_position = world.inverse().transform_point3(position);
+                let local_normal = world.matrix3.transpose() * normal;
                 let transform = ClientGameObjectBase::direction_transform(
                     self.required_common_object().get_transform(),
                     local_normal,
@@ -368,9 +362,9 @@ pub trait ClientGameObject: LinkedSpaceObject {
     fn add_impact_effect(
         &self,
         archetype: Option<&Rc<EffectArchetype>>,
-        position: Vector,
-        normal: Vector,
-        velocity: Vector,
+        position: Vec3,
+        normal: Vec3,
+        velocity: Vec3,
         instance: Option<&Rc<EffectInstance>>,
     ) {
         if same_client_object(
@@ -387,10 +381,10 @@ pub trait ClientGameObject: LinkedSpaceObject {
         };
 
         let world = self.required_common_object().get_transform();
-        let local_position = world.inverse_rotate_translate(position);
-        let local_normal = Matrix3::transpose_multiply(world.orientation, normal);
-        let local_velocity = Matrix3::transpose_multiply(world.orientation, velocity);
-        let direction = Vector::reflection(local_normal, -local_velocity);
+        let local_position = world.inverse().transform_point3(position);
+        let local_normal = world.matrix3.transpose() * normal;
+        let local_velocity = world.matrix3.transpose() * velocity;
+        let direction = -(-local_velocity).reflect(local_normal);
         let transform = ClientGameObjectBase::direction_transform(
             self.required_common_object().get_transform(),
             direction,
@@ -408,7 +402,7 @@ pub trait ClientGameObject: LinkedSpaceObject {
         &self,
         attacker: ObjectId,
         sound: &Rc<dyn ArchetypeClientSoundArchetype>,
-        position: Vector,
+        position: Vec3,
     ) {
         client_game_object_play_hit_sound(self, attacker, sound, position)
     }
@@ -418,7 +412,7 @@ pub trait ClientGameObject: LinkedSpaceObject {
     fn destroy(&self, r#type: DestroyType) {
         client_game_object_destroy(self, r#type)
     }
-    fn explode(&self, position: Option<Vector>) {
+    fn explode(&self, position: Option<Vec3>) {
         client_game_object_explode(self, position)
     }
     fn update_zone(&self, delta: f32) {
@@ -572,7 +566,7 @@ pub fn client_game_object_on_created<This: ClientGameObject + ?Sized>(this: &Thi
 
 pub fn client_game_object_get_radius<This: ClientGameObject + ?Sized>(
     this: &This,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> f32 {
     this.required_common_object()
         .hierarchy_radius_center(center)
@@ -589,9 +583,9 @@ pub fn client_game_object_get_lod<This: ClientGameObject + ?Sized>(
         return ObjectLod::duplicate(forced);
     }
 
-    let mut center = Vector::default();
+    let mut center = Vec3::default();
     let radius = this.get_radius(&mut center);
-    let view = camera.inverse_transform().rotate_translate(center);
+    let view = camera.inverse_transform().transform_point3(center);
 
     let lod =
         ObjectLod::new_visibility_level(camera.object_visibility(view, radius), LodLevel::NotDrawn);
@@ -599,7 +593,7 @@ pub fn client_game_object_get_lod<This: ClientGameObject + ?Sized>(
         return lod;
     }
 
-    let distance_squared = view.magnitude_squared();
+    let distance_squared = view.length_squared();
     lod.level.set(LodLevel::Near);
     let client_archetype = this.required_client_archetype();
     let distance_render = client_archetype
@@ -701,7 +695,7 @@ pub fn client_game_object_set_lights<This: ClientGameObject + ?Sized>(
     this: &This,
     camera: Option<&Rc<dyn IRenderCamera>>,
 ) {
-    let mut center = Vector::default();
+    let mut center = Vec3::default();
     let radius = this.get_radius(&mut center);
     let mut r#type = ObjectType::None;
     this.query_object_type(&mut r#type);
@@ -753,7 +747,7 @@ pub fn client_game_object_hit_by_object<This: ClientGameObject + ?Sized>(
     other: &Rc<dyn ClientGameObject>,
 ) {
     let damage = Collision::compute_damage(
-        contact.impulse.get().magnitude(),
+        contact.impulse.get().length(),
         this.get_mass(),
         other.get_mass(),
     );
@@ -825,7 +819,7 @@ pub fn client_game_object_hit_object<This: ClientGameObject + ?Sized>(
     }
 
     let velocity = this.get_velocity() - other.get_velocity();
-    let damage = Collision::compute_damage(velocity.magnitude(), other.get_mass(), this.get_mass());
+    let damage = Collision::compute_damage(velocity.length(), other.get_mass(), this.get_mass());
 
     let hit = ObjectCollisionInfo {
         attacker: this.get_id(),
@@ -840,7 +834,7 @@ pub fn client_game_object_play_hit_sound<This: ClientGameObject + ?Sized>(
     this: &This,
     attacker: ObjectId,
     sound: &Rc<dyn ArchetypeClientSoundArchetype>,
-    position: Vector,
+    position: Vec3,
 ) {
     let Some(lod_sound) = sound.get_lod_sound() else {
         return;
@@ -878,7 +872,7 @@ pub fn client_game_object_play_hit_sound<This: ClientGameObject + ?Sized>(
     }
     let source = source.unwrap_or_else(|| {
         let source: Rc<dyn SoundSource> = SoundSource3DBase::new_rc();
-        source.attach(this.get_instance().as_ref(), Transform::identity());
+        source.attach(this.get_instance().as_ref(), Affine3::IDENTITY);
         this.client_game_object_base()
             .hit_sounds
             .borrow_mut()
@@ -921,7 +915,7 @@ pub fn client_game_object_destroy<This: ClientGameObject + ?Sized>(
 
 pub fn client_game_object_explode<This: ClientGameObject + ?Sized>(
     this: &This,
-    position: Option<Vector>,
+    position: Option<Vec3>,
 ) {
     let explosion = this.client_game_object_base().explosion.borrow().clone();
     let Some(explosion) = explosion else {
@@ -948,13 +942,13 @@ pub fn client_game_object_set_throttle<This: ClientGameObject + ?Sized>(
 
 pub fn client_game_object_set_axis_throttle<This: ClientGameObject + ?Sized>(
     _this: &This,
-    _throttle: Vector,
+    _throttle: Vec3,
 ) {
 }
 
 pub fn client_game_object_set_nudge_vector<This: ClientGameObject + ?Sized>(
     _this: &This,
-    _nudge: Vector,
+    _nudge: Vec3,
 ) {
 }
 
@@ -972,7 +966,7 @@ pub fn client_game_object_set_formation_leader<This: ClientGameObject + ?Sized>(
 
 pub fn client_game_object_set_formation_offset<This: ClientGameObject + ?Sized>(
     _this: &This,
-    _offset: Vector,
+    _offset: Vec3,
 ) {
 }
 
@@ -1002,7 +996,7 @@ pub fn client_game_object_set_follow_leader<This: ClientGameObject + ?Sized>(
 
 pub fn client_game_object_set_follow_offset<This: ClientGameObject + ?Sized>(
     _this: &This,
-    _offset: Vector,
+    _offset: Vec3,
 ) {
 }
 
@@ -1022,7 +1016,7 @@ pub fn client_game_object_fire_weapons<This: ClientGameObject + ?Sized>(
     _this: &This,
     _guns: &[u16],
     _count: u32,
-    _target: Option<Vector>,
+    _target: Option<Vec3>,
     _client: ClientId,
 ) {
 }

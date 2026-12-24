@@ -46,10 +46,9 @@ use crate::interface::EventIHandler;
 use crate::interface::UserCommand;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
+use glam::{Quat, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::animation::AnimationOptions;
 use liberty_engine::scene::animation::ScriptInstance;
@@ -98,7 +97,7 @@ pub struct RoomObject {
     pub light_count: Cell<i32>,
     pub active_lights: RefCell<Vec<Option<Rc<SceneLight>>>>,
     pub active_light_count: Cell<i32>,
-    pub ambient_color: Cell<Vector>,
+    pub ambient_color: Cell<Vec3>,
     pub single_light: i32,
     pub use_single_light: bool,
     pub camera: RefCell<Option<Rc<BaseCamera>>>,
@@ -147,7 +146,7 @@ impl RoomObject {
             light_count: Cell::new(0),
             active_lights: RefCell::new(vec![None; Self::MAX_LIGHTS as usize]),
             active_light_count: Cell::new(0),
-            ambient_color: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            ambient_color: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             single_light: 0,
             use_single_light: false,
             camera: RefCell::new(None),
@@ -410,7 +409,7 @@ impl RoomObject {
         state
             .position
             .set((target.position.get() - start.position.get()) * progress + start.position.get());
-        state.orientation.set(Quaternion::slerp(
+        state.orientation.set(Quat::slerp(
             start.orientation.get(),
             target.orientation.get(),
             progress,
@@ -628,7 +627,7 @@ impl RoomObject {
                 }
                 let bulb = LightBulb::new_vector_vector_f32_f32_f32_f32_f32(
                     set.color.get(),
-                    Vector::new(0.0, 0.0, 0.0),
+                    Vec3::new(0.0, 0.0, 0.0),
                     period,
                     -(light_index as f32 * step),
                     set.blink.get(),
@@ -874,7 +873,7 @@ impl RoomObject {
         }
 
         if self.use_single_light {
-            self.ambient_color.set(Vector::new(0.0, 0.0, 0.0));
+            self.ambient_color.set(Vec3::new(0.0, 0.0, 0.0));
             let light = self.lights.borrow()[self.single_light as usize].clone();
             self.active_lights.borrow_mut()[0] = light;
             self.active_light_count.set(1);

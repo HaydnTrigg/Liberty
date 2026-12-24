@@ -1,14 +1,12 @@
 use crate::common::CameraDistances;
 use crate::common::DisplayManager;
 use crate::common::Required;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::Numbers;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
@@ -24,17 +22,17 @@ thread_local! {
 #[derive(Default)]
 pub struct EngineCameraBase {
     pub this: Weak<Self>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub inverse_out_of_date: Cell<bool>,
-    pub inverse: Cell<Transform>,
+    pub inverse: Cell<Affine3>,
     pub center_x: Cell<f32>,
     pub center_y: Cell<f32>,
     pub half_width: Cell<f32>,
     pub half_height: Cell<f32>,
     pub pixels_per_unit_x: Cell<f32>,
     pub pixels_per_unit_y: Cell<f32>,
-    pub right: Cell<Vector>,
-    pub top: Cell<Vector>,
+    pub right: Cell<Vec3>,
+    pub top: Cell<Vec3>,
     pub half_fov_x: Cell<f32>,
     pub half_fov_y: Cell<f32>,
     pub aspect_ratio: Cell<f32>,
@@ -49,17 +47,17 @@ impl EngineCameraBase {
     pub fn new() -> Self {
         let value = Self {
             this: Weak::new(),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             inverse_out_of_date: Cell::new(false),
-            inverse: Cell::new(Transform::identity()),
+            inverse: Cell::new(Affine3::IDENTITY),
             center_x: Cell::new(0.0),
             center_y: Cell::new(0.0),
             half_width: Cell::new(0.0),
             half_height: Cell::new(0.0),
             pixels_per_unit_x: Cell::new(0.0),
             pixels_per_unit_y: Cell::new(0.0),
-            right: Cell::new(Vector::default()),
-            top: Cell::new(Vector::default()),
+            right: Cell::new(Vec3::default()),
+            top: Cell::new(Vec3::default()),
             half_fov_x: Cell::new(0.0),
             half_fov_y: Cell::new(0.0),
             aspect_ratio: Cell::new(0.0),
@@ -68,7 +66,7 @@ impl EngineCameraBase {
             screen_pane: Cell::new(ViewPane::default()),
             cut: Cell::new(false),
         };
-        value.transform.set(Transform::identity());
+        value.transform.set(Affine3::IDENTITY);
         value.inverse_out_of_date.set(true);
         value.aspect_ratio.set(4.0 / 3.0);
         value.set_clip(Self::DEFAULT_Z_NEAR, CameraDistances::MAX_Z_FAR);
@@ -105,11 +103,11 @@ impl EngineCameraBase {
     }
     pub fn is_sphere_visible(
         camera: Option<&Rc<dyn IRenderCamera>>,
-        position: Vector,
+        position: Vec3,
         radius: f32,
     ) -> bool {
         let drawn = Required::require(camera);
-        let view = drawn.inverse_transform().rotate_translate(position);
+        let view = drawn.inverse_transform().transform_point3(position);
         drawn.object_visibility(view, radius) >= Visibility::PartiallyVisible
     }
 }
@@ -117,23 +115,23 @@ impl EngineCameraBase {
 pub trait EngineCamera: Any + IRenderCamera {
     fn engine_camera_base(&self) -> &EngineCameraBase;
     fn engine_camera_rc(&self) -> Rc<dyn EngineCamera>;
-    fn screen_to_view(&self, screen_x: f32, screen_y: f32) -> Vector {
+    fn screen_to_view(&self, screen_x: f32, screen_y: f32) -> Vec3 {
         let base = self.engine_camera_base();
-        Vector::new(
+        Vec3::new(
             (screen_x - base.center_x.get()) * base.near_clip.get() / base.pixels_per_unit_x.get(),
             (screen_y - base.center_y.get()) * base.near_clip.get() / base.pixels_per_unit_y.get(),
             -base.near_clip.get(),
         )
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         let base = self.engine_camera_base();
         base.inverse_out_of_date.set(true);
         base.transform.set(transform);
     }
-    fn vector_to_screen(&self, screen: &mut Vector, world_vector: Vector) -> bool {
+    fn vector_to_screen(&self, screen: &mut Vec3, world_vector: Vec3) -> bool {
         engine_camera_vector_to_screen(self, screen, world_vector)
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         engine_camera_get_velocity(self)
     }
     fn set_parameter(&self, name: Option<&str>, value: Option<&str>) -> bool {
@@ -141,15 +139,15 @@ pub trait EngineCamera: Any + IRenderCamera {
     }
     fn update_frustum(&self, tan_x: f32, tan_y: f32) {
         let base = self.engine_camera_base();
-        let mut right = Vector::new(1.0, 0.0, tan_x);
-        right.normalize();
+        let mut right = Vec3::new(1.0, 0.0, tan_x);
+        right = right.normalize();
         base.right.set(right);
         if tan_x > 0.0 {
             base.pixels_per_unit_x.set(base.half_width.get() / tan_x);
         }
 
-        let mut top = Vector::new(0.0, 1.0, tan_y);
-        top.normalize();
+        let mut top = Vec3::new(0.0, 1.0, tan_y);
+        top = top.normalize();
         base.top.set(top);
         if tan_y > 0.0 {
             base.pixels_per_unit_y
@@ -214,12 +212,12 @@ pub trait EngineCamera: Any + IRenderCamera {
     }
 }
 
-pub fn engine_camera_position<This: EngineCamera + ?Sized>(this: &This) -> Vector {
+pub fn engine_camera_position<This: EngineCamera + ?Sized>(this: &This) -> Vec3 {
     this.engine_camera_base().transform.get().translation
 }
 
-pub fn engine_camera_orientation<This: EngineCamera + ?Sized>(this: &This) -> Matrix3 {
-    this.engine_camera_base().transform.get().orientation
+pub fn engine_camera_orientation<This: EngineCamera + ?Sized>(this: &This) -> Mat3 {
+    this.engine_camera_base().transform.get().matrix3
 }
 
 pub fn engine_camera_pane<This: EngineCamera + ?Sized>(this: &This) -> ViewPane {
@@ -256,7 +254,7 @@ pub fn engine_camera_vertical_projection_constant<This: EngineCamera + ?Sized>(t
     this.engine_camera_base().pixels_per_unit_y.get() / this.engine_camera_base().near_clip.get()
 }
 
-pub fn engine_camera_inverse_transform<This: EngineCamera + ?Sized>(this: &This) -> Transform {
+pub fn engine_camera_inverse_transform<This: EngineCamera + ?Sized>(this: &This) -> Affine3 {
     let base = this.engine_camera_base();
     if base.inverse_out_of_date.get() {
         base.inverse.set(base.transform.get().inverse());
@@ -267,31 +265,31 @@ pub fn engine_camera_inverse_transform<This: EngineCamera + ?Sized>(this: &This)
 
 pub fn engine_camera_vector_to_screen<This: EngineCamera + ?Sized>(
     this: &This,
-    screen: &mut Vector,
-    world_vector: Vector,
+    screen: &mut Vec3,
+    world_vector: Vec3,
 ) -> bool {
-    let Vector { x, y, z } = screen;
+    let Vec3 { x, y, z } = screen;
     this.point_to_screen(x, y, z, world_vector)
 }
 
 pub fn engine_camera_screen_to_point<This: EngineCamera + ?Sized>(
     this: &This,
-    world_vector: &mut Vector,
+    world_vector: &mut Vec3,
     screen_x: f32,
     screen_y: f32,
 ) -> f32 {
     let base = this.engine_camera_base();
-    let view_point = Vector::new(
+    let view_point = Vec3::new(
         base.near_clip.get() / base.pixels_per_unit_x.get() * (screen_x - base.center_x.get()),
         base.near_clip.get() / base.pixels_per_unit_y.get() * (screen_y - base.center_y.get()),
         -base.near_clip.get(),
     );
-    *world_vector = base.transform.get().orientation * view_point;
+    *world_vector = base.transform.get().matrix3 * view_point;
     base.near_clip.get()
 }
 
-pub fn engine_camera_get_velocity<This: EngineCamera + ?Sized>(_this: &This) -> Vector {
-    Vector::new(0.0, 0.0, 0.0)
+pub fn engine_camera_get_velocity<This: EngineCamera + ?Sized>(_this: &This) -> Vec3 {
+    Vec3::new(0.0, 0.0, 0.0)
 }
 
 pub fn engine_camera_set_parameter<This: EngineCamera + ?Sized>(
@@ -321,10 +319,14 @@ pub fn engine_camera_point_to_screen<This: EngineCamera + ?Sized>(
     screen_x: &mut f32,
     screen_y: &mut f32,
     depth: &mut f32,
-    world_vector: Vector,
+    world_vector: Vec3,
 ) -> bool {
     let base = this.engine_camera_base();
-    let view = base.transform.get().inverse_rotate_translate(world_vector);
+    let view = base
+        .transform
+        .get()
+        .inverse()
+        .transform_point3(world_vector);
     if view.z <= -base.near_clip.get() {
         let inverse_depth = -1.0 / view.z;
         *screen_x = view.x * base.pixels_per_unit_x.get() * inverse_depth + base.center_x.get();
@@ -337,7 +339,7 @@ pub fn engine_camera_point_to_screen<This: EngineCamera + ?Sized>(
 
 pub fn engine_camera_object_visibility<This: EngineCamera + ?Sized>(
     this: &This,
-    view_position: Vector,
+    view_position: Vec3,
     radius: f32,
 ) -> Visibility {
     let base = this.engine_camera_base();
@@ -414,7 +416,7 @@ impl IRenderCamera for EngineCameraBase {
     fn vertical_projection_constant(&self) -> f32 {
         engine_camera_vertical_projection_constant(self)
     }
-    fn object_visibility(&self, view_position: Vector, radius: f32) -> Visibility {
+    fn object_visibility(&self, view_position: Vec3, radius: f32) -> Visibility {
         engine_camera_object_visibility(self, view_position, radius)
     }
     fn point_to_screen(
@@ -422,23 +424,23 @@ impl IRenderCamera for EngineCameraBase {
         screen_x: &mut f32,
         screen_y: &mut f32,
         depth: &mut f32,
-        world_vector: Vector,
+        world_vector: Vec3,
     ) -> bool {
         engine_camera_point_to_screen(self, screen_x, screen_y, depth, world_vector)
     }
-    fn screen_to_point(&self, world_vector: &mut Vector, screen_x: f32, screen_y: f32) -> f32 {
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
         engine_camera_screen_to_point(self, world_vector, screen_x, screen_y)
     }
 }
 
 impl IFxCamera for EngineCameraBase {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         engine_camera_position(self)
     }
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         engine_camera_orientation(self)
     }
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         engine_camera_inverse_transform(self)
     }
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {

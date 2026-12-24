@@ -55,7 +55,7 @@ impl MissionBattleRoute {
             };
             if !Autopilot::same(&owner, &player)
                 && Autopilot::listed(&owner)
-                && (shot.get_position() - player.get_position()).magnitude() < Self::ENGAGE_RANGE
+                && (shot.get_position() - player.get_position()).length() < Self::ENGAGE_RANGE
             {
                 TestDriver::report(&format!("a shot of target {} came near", owner.get_id()));
                 return true;

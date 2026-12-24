@@ -10,8 +10,7 @@ use crate::screens::Player;
 use crate::screens::TradeEquipmentListLine;
 use crate::screens::current;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
@@ -61,7 +60,7 @@ impl TradeEquipmentList {
             thumb_first: thumb_first_hardpoint,
             thumb_last: thumb_last_hardpoint,
         } = hardpoints;
-        let mut hardpoint_transform = Transform::identity();
+        let mut hardpoint_transform = Affine3::IDENTITY;
         parent.get_hardpoint_transform(hardpoint, &mut hardpoint_transform);
         let list = Rc::new_cyclic(|this| {
             let mut position = hardpoint_transform.translation;
@@ -81,7 +80,7 @@ impl TradeEquipmentList {
                     position,
                 ));
             }
-            let zero = Vector::new(0.0, 0.0, 0.0);
+            let zero = Vec3::new(0.0, 0.0, 0.0);
             let scroll_bar = parent.create_scroll_control(
                 Some(&NeuroNetTradeControlName::new(Some("ScrollBar")).text),
                 ScrollControlSpec {
@@ -89,21 +88,21 @@ impl TradeEquipmentList {
                         mesh: Some("interface\\multiplayer\\trade\\TRADE_inventoryscrollbar.3db"),
                         offset: zero,
                         hardpoint: back_hardpoint,
-                        mouse: Vector::new(0.01, 0.14, 0.0),
+                        mouse: Vec3::new(0.01, 0.14, 0.0),
                         no_mesh_render: true,
                     },
                     next_button: ScrollPartSpec {
                         mesh: Some("interface\\multiplayer\\trade\\TRADE_down_arrow.3db"),
                         offset: zero,
                         hardpoint: next_hardpoint,
-                        mouse: Vector::new(0.012, 0.009, 0.0),
+                        mouse: Vec3::new(0.012, 0.009, 0.0),
                         no_mesh_render: false,
                     },
                     previous_button: ScrollPartSpec {
                         mesh: Some("interface\\multiplayer\\trade\\TRADE_up_arrow.3db"),
                         offset: zero,
                         hardpoint: previous_hardpoint,
-                        mouse: Vector::new(0.012, 0.009, 0.0),
+                        mouse: Vec3::new(0.012, 0.009, 0.0),
                         no_mesh_render: false,
                     },
                     thumb: ScrollThumbSpec {
@@ -112,7 +111,7 @@ impl TradeEquipmentList {
                         last_offset: zero,
                         first_hardpoint: thumb_first_hardpoint,
                         last_hardpoint: thumb_last_hardpoint,
-                        mouse: Vector::new(0.01, 0.018, 0.0),
+                        mouse: Vec3::new(0.01, 0.018, 0.0),
                         no_mesh_render: false,
                     },
                     min_range: 0,

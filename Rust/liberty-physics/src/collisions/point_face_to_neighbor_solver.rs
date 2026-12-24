@@ -1,11 +1,11 @@
 use crate::collisions::{Solver3D, Solver3DBase};
-use crate::utility::{FloatPoint, TransformMatrix};
+use glam::{Affine3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PointFaceToNeighborSolver {
     pub base: Solver3DBase,
-    pub neighbor_direction_object: FloatPoint,
-    pub hesse_of_area_object: FloatPoint,
+    pub neighbor_direction_object: Vec3,
+    pub hesse_of_area_object: Vec3,
 }
 
 impl Solver3D for PointFaceToNeighborSolver {
@@ -19,15 +19,12 @@ impl Solver3D for PointFaceToNeighborSolver {
 
     fn get_value(
         &mut self,
-        first_world_from_object: &mut TransformMatrix,
-        second_world_from_object: &mut TransformMatrix,
+        first_world_from_object: &mut Affine3,
+        second_world_from_object: &mut Affine3,
     ) -> f32 {
-        let mut hesse_world = FloatPoint::default();
-        let mut hesse_in_point_object = FloatPoint::default();
+        let hesse_world = second_world_from_object.matrix3 * self.hesse_of_area_object;
+        let hesse_in_point_object = first_world_from_object.matrix3.transpose() * hesse_world;
 
-        second_world_from_object.transform_vector(&self.hesse_of_area_object, &mut hesse_world);
-        first_world_from_object.inverse_transform_vector(&hesse_world, &mut hesse_in_point_object);
-
-        hesse_in_point_object.dot_product(&self.neighbor_direction_object)
+        hesse_in_point_object.dot(self.neighbor_direction_object)
     }
 }

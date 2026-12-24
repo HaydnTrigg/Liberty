@@ -1,9 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{FastMath, Vector};
-
 use super::{FxNode, FxNodeProperties, FxParticleMotion, FxRandom, FxTurbulenceFieldProperties};
+use glam::Vec3;
 
 pub(crate) struct FxTurbulenceField {
     share: Cell<f32>,
@@ -43,9 +42,8 @@ impl FxTurbulenceField {
         let y = (FxRandom::next() - 0.5) * 2.0;
         let x = (FxRandom::next() - 0.5) * 2.0;
         let z = (FxRandom::next() - 0.5) * 2.0;
-        let mut direction =
-            Vector::new(x, y, z) * FastMath::inverse_square_root(y * y + (x * x + z * z));
+        let mut direction = Vec3::new(x, y, z) * (y * y + (x * x + z * z)).sqrt().recip();
         direction *= FxRandom::next() * self.magnitude.get();
-        particle.velocity = Vector::lerp(particle.velocity, direction, self.share.get());
+        particle.velocity = Vec3::lerp(particle.velocity, direction, self.share.get());
     }
 }

@@ -2,8 +2,7 @@ use crate::common::ObjectId;
 use crate::common::WeightedVector;
 use crate::content::TradeLaneRings;
 use crate::content::TradeLaneTarget;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,9 +11,9 @@ use std::rc::Weak;
 pub struct TradeLane {
     pub this: Weak<Self>,
     pub rings: Rc<TradeLaneRings>,
-    pub start: Cell<Vector>,
-    pub end: Cell<Vector>,
-    pub orientation: Cell<Transform>,
+    pub start: Cell<Vec3>,
+    pub end: Cell<Vec3>,
+    pub orientation: Cell<Affine3>,
     pub forward_ships: RefCell<Vec<ObjectId>>,
     pub backward_ships: RefCell<Vec<ObjectId>>,
     pub forward_time: Cell<f32>,
@@ -29,9 +28,9 @@ impl TradeLane {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             rings: TradeLaneRings::new(),
-            start: Cell::new(Vector::default()),
-            end: Cell::new(Vector::default()),
-            orientation: Cell::new(Transform::identity()),
+            start: Cell::new(Vec3::default()),
+            end: Cell::new(Vec3::default()),
+            orientation: Cell::new(Affine3::IDENTITY),
             forward_ships: RefCell::new(Vec::new()),
             backward_ships: RefCell::new(Vec::new()),
             forward_time: Cell::new(-1.0),

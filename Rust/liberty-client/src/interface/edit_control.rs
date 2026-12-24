@@ -16,8 +16,7 @@ use crate::interface::WindowKey;
 use crate::interface::parent_control;
 use crate::interface::text_control_replace_text;
 use crate::interface::text_control_update;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::StringId;
 use liberty_platform::Keyboard;
 use liberty_platform::VirtualKey;
@@ -108,13 +107,13 @@ impl Window3D for EditControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::text_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::text_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::text_control_turn_to(self, orientation)
     }
     fn setup(
@@ -232,7 +231,7 @@ impl WindowControl for EditControl {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         crate::interface::text_control_set_model_offset(self, offset)
     }
     fn replace_text(&self, text: Option<&str>) {

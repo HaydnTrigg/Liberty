@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 
 #[derive(Clone, Copy, Default)]
 pub struct DistanceFade {
@@ -41,12 +41,12 @@ impl DistanceFade {
 
         self.rate = if rate > 0.0 { rate } else { 0.0 };
     }
-    pub fn update(&mut self, seconds: f32, point: Vector, other_point: Option<Vector>) -> f32 {
+    pub fn update(&mut self, seconds: f32, point: Vec3, other_point: Option<Vec3>) -> f32 {
         let Some(other) = other_point else {
             return self.approach(0.0, seconds);
         };
 
-        let distance_squared = (point - other).magnitude_squared();
+        let distance_squared = (point - other).length_squared();
 
         if distance_squared >= self.far_distance * self.far_distance {
             self.approach(0.0, seconds);

@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -10,8 +10,8 @@ pub struct StarSpine {
     pub y: Cell<f32>,
     pub length: Cell<f32>,
     pub width: Cell<f32>,
-    pub inner_color: Cell<Vector>,
-    pub outer_color: Cell<Vector>,
+    pub inner_color: Cell<Vec3>,
+    pub outer_color: Cell<Vec3>,
     pub alpha: Cell<f32>,
 }
 

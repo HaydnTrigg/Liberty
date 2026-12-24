@@ -25,9 +25,8 @@ use crate::server::messages::ShipDestroyedMessage;
 use crate::server::messages::SystemEnterMessage;
 use crate::server::messages::TradelaneEnterMessage;
 use crate::server::space::SpaceObjects;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use std::any::Any;
@@ -155,27 +154,27 @@ impl RandomEncounterParameterizer for TradeLaneAttackParameterizer {
                 let direction = trade_lane_attack.direction.get().0;
                 let mut spawns = base.spawns.base.borrow_mut();
                 spawns.push((
-                    Vector::new(0.0, 0.0, 3000i32.wrapping_mul(direction) as f32),
+                    Vec3::new(0.0, 0.0, 3000i32.wrapping_mul(direction) as f32),
                     80.0,
                 ));
                 spawns.push((
-                    Vector::new(1250.0, 0.0, 4000i32.wrapping_mul(direction) as f32),
+                    Vec3::new(1250.0, 0.0, 4000i32.wrapping_mul(direction) as f32),
                     2.5,
                 ));
                 spawns.push((
-                    Vector::new(-1250.0, 0.0, 4000i32.wrapping_mul(direction) as f32),
+                    Vec3::new(-1250.0, 0.0, 4000i32.wrapping_mul(direction) as f32),
                     2.5,
                 ));
                 spawns.push((
-                    Vector::new(2000.0, 0.0, 5000i32.wrapping_mul(direction) as f32),
+                    Vec3::new(2000.0, 0.0, 5000i32.wrapping_mul(direction) as f32),
                     5.0,
                 ));
                 spawns.push((
-                    Vector::new(-2000.0, 0.0, 5000i32.wrapping_mul(direction) as f32),
+                    Vec3::new(-2000.0, 0.0, 5000i32.wrapping_mul(direction) as f32),
                     5.0,
                 ));
                 spawns.push((
-                    Vector::new(0.0, 0.0, 6750i32.wrapping_mul(direction) as f32),
+                    Vec3::new(0.0, 0.0, 6750i32.wrapping_mul(direction) as f32),
                     5.0,
                 ));
             }
@@ -194,8 +193,8 @@ impl RandomEncounterParameterizer for TradeLaneAttackParameterizer {
                     base.max_encounters.get(),
                 ) as i32);
             }
-            let mut position = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut position = Vec3::default();
+            let mut orientation = Mat3::default();
             SpaceObjects::get_location_orientation(
                 trade_lane_attack.target_ring.get(),
                 &mut position,

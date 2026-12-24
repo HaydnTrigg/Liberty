@@ -5,7 +5,7 @@ use liberty_files::utf::UtfEntry;
 use liberty_platform::{DacomCrc, Log};
 
 use super::TriangleMeshData;
-use crate::mathematics::Vector;
+use glam::Vec3;
 
 #[derive(Clone, Debug)]
 pub struct SphereMeshData {
@@ -84,8 +84,8 @@ impl SphereMeshData {
         }
     }
 
-    pub fn get_bounding_sphere(&self) -> (Vector, f32) {
-        let center = Vector::default();
+    pub fn get_bounding_sphere(&self) -> (Vec3, f32) {
+        let center = Vec3::default();
         let radius = if self.radius.partial_cmp(&0.0).is_none_or(Ordering::is_lt) {
             self.radius
         } else {

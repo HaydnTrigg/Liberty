@@ -3,9 +3,8 @@ use crate::common::ObjectHandle;
 use crate::common::ObjectHandleBase;
 use crate::interface::Accessory;
 use crate::interface::BodyDescription;
+use glam::{Mat3, Vec3};
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::animation::AnimationOptions;
 use liberty_engine::scene::animation::ScriptInstance;
@@ -118,12 +117,12 @@ impl EngineCharacter {
             deformable.set_floor_height(height);
         }
     }
-    pub fn set_position(&self, position: Vector) {
+    pub fn set_position(&self, position: Vec3) {
         if let Some(deformable) = self.deformable.borrow().as_ref() {
             deformable.set_position(position);
         }
     }
-    pub fn set_orientation(&self, orientation: Matrix3) {
+    pub fn set_orientation(&self, orientation: Mat3) {
         if let Some(deformable) = self.deformable.borrow().as_ref() {
             deformable.set_orientation(orientation);
         }

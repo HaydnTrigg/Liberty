@@ -5,7 +5,7 @@ use crate::common::PhysicsSystemIController;
 use crate::common::Ship;
 use crate::common::StrafeDirection;
 use crate::common::SwitchableControllerState;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_physics::world::IPhysicsControllerUser;
 use liberty_platform::Log;
@@ -97,11 +97,11 @@ impl IPhysicsControllerUser for StrafeEngine {
         }
         ship.thrust_power.set(power - usage);
 
-        let mut force: Vector = match self.direction.get() {
-            StrafeDirection::Left => -ship.get_orientation().get_i(),
-            StrafeDirection::Right => ship.get_orientation().get_i(),
-            StrafeDirection::Up => ship.get_orientation().get_j(),
-            StrafeDirection::Down => -ship.get_orientation().get_j(),
+        let mut force: Vec3 = match self.direction.get() {
+            StrafeDirection::Left => -ship.get_orientation().x_axis,
+            StrafeDirection::Right => ship.get_orientation().x_axis,
+            StrafeDirection::Up => ship.get_orientation().y_axis,
+            StrafeDirection::Down => -ship.get_orientation().y_axis,
             _ => {
                 Log::error("No strafe direction!");
                 return;

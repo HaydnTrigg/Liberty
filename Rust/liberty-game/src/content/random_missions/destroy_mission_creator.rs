@@ -37,7 +37,7 @@ use crate::server::Reputations;
 use crate::server::space::StarSystems;
 use crate::server::space::StarSystemsZoneEnumerator;
 use crate::server::space::Zones;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::any::Any;
 use std::rc::Rc;
@@ -152,7 +152,7 @@ impl DestroyMissionCreator {
     fn find_zones(
         &self,
         system: &Rc<SystemInfo>,
-        position: Vector,
+        position: Vec3,
         range: f32,
         zones: &Rc<VectorSet<u32>>,
     ) {
@@ -182,7 +182,7 @@ impl DestroyMissionCreator {
         &self,
         player: ClientId,
         system: &Rc<SystemInfo>,
-        position: Vector,
+        position: Vec3,
         range: f32,
         zones: &Rc<VectorSet<u32>>,
     ) {
@@ -193,8 +193,8 @@ impl DestroyMissionCreator {
         system.find_lanes(position, Self::TRAVEL_SPEED * range, &lanes);
         let lanes = lanes.base.borrow().clone();
         for lane in lanes {
-            let start_distance = (lane.start.get() - position).magnitude_squared();
-            let end_distance = (lane.end.get() - position).magnitude_squared();
+            let start_distance = (lane.start.get() - position).length_squared();
+            let end_distance = (lane.end.get() - position).length_squared();
 
             let (distance, exit) = if start_distance < end_distance {
                 (start_distance.sqrt(), lane.end.get())
@@ -213,7 +213,7 @@ impl DestroyMissionCreator {
         &self,
         player: ClientId,
         system: &Rc<SystemInfo>,
-        position: Vector,
+        position: Vec3,
         range: f32,
         zones: &Rc<VectorSet<u32>>,
     ) {
@@ -225,7 +225,7 @@ impl DestroyMissionCreator {
             .get();
         let connections = system.connections.borrow().clone();
         for connection in connections {
-            let distance = (position - connection.position.get()).magnitude();
+            let distance = (position - connection.position.get()).length();
             if distance <= 0.0
                 || (preference != ConnectionType::Any && preference != connection.r#type.get())
             {
@@ -256,7 +256,7 @@ impl DestroyMissionCreator {
         &self,
         player: ClientId,
         system: &Rc<SystemInfo>,
-        position: Vector,
+        position: Vec3,
         range: f32,
         zones: &Rc<VectorSet<u32>>,
     ) {
@@ -269,7 +269,7 @@ impl DestroyMissionCreator {
         &self,
         player: ClientId,
         system: &Rc<SystemInfo>,
-        position: Vector,
+        position: Vec3,
         range: f32,
     ) -> u32 {
         MissionBoard::load_pending_system(system.get_id());
@@ -303,7 +303,7 @@ impl DestroyMissionCreator {
     fn find_enemy_group(
         &self,
         system: &Rc<SystemInfo>,
-        position: Vector,
+        position: Vec3,
         group: ReputationGroupId,
     ) -> ReputationGroupId {
         MissionBoard::load_pending_system(system.get_id());
@@ -391,7 +391,7 @@ impl MissionCreator for DestroyMissionCreator {
         ));
         info.base.reputation_reward.set(Self::REWARD_REPUTATION);
         info.base.reputation_hit.set(Self::HIT_REPUTATION);
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         BaseInfo::require(info.base.offer_base.get()).find_dock_object(&mut position);
         let system = ContentPlayer::require(info.base.player.get()).required_system();
         MissionBoard::load_pending_system(system.get_id());
@@ -428,7 +428,7 @@ impl MissionCreator for DestroyMissionCreator {
                 if let Some(home) = home {
                     info.base.enemy_group.set(self.find_enemy_group(
                         &home,
-                        Vector::new(0.0, 0.0, 0.0),
+                        Vec3::new(0.0, 0.0, 0.0),
                         info.base.offer_group.get(),
                     ));
                 }

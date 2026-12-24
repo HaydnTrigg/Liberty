@@ -1,6 +1,6 @@
 use crate::out::{Out, b, f, m, v};
+use glam::{Mat3, Vec3};
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::{Matrix3, Vector};
 use liberty_engine::meshes::MeshBoundsComponent;
 use liberty_engine::scene::{EngineArchetypeRef, EngineInstanceRef, IEngineComponent, SceneEngine};
 use liberty_files::DataFolder;
@@ -544,9 +544,9 @@ pub fn star_systems(out: &mut Out) {
             list.iter().take(3).cloned().collect::<Vec<_>>().join(" ")
         ));
         for (position, radius) in [
-            (Vector::new(0.0, 0.0, 0.0), 1000.0),
-            (Vector::new(-30000.0, 0.0, 15000.0), 5000.0),
-            (Vector::new(0.0, 0.0, 0.0), -1.0),
+            (Vec3::new(0.0, 0.0, 0.0), 1000.0),
+            (Vec3::new(-30000.0, 0.0, 15000.0), 5000.0),
+            (Vec3::new(0.0, 0.0, 0.0), -1.0),
         ] {
             let mut found = vec![0u32; 8];
             let mut count = 99;
@@ -582,9 +582,9 @@ pub fn zones(out: &mut Out) {
         let zone_ids = collector.ids.borrow().clone();
         out.line(&format!("system {} zones {}", id.value, zone_ids.len()));
         for zone in zone_ids.iter().take(25).copied().chain([0u32, 0xFFFF_FFFF]) {
-            let mut orientation = Matrix3::identity();
+            let mut orientation = Mat3::IDENTITY;
             Zones::get_orientation(zone, &mut orientation);
-            let mut size = Vector::new(-1.0, -1.0, -1.0);
+            let mut size = Vec3::new(-1.0, -1.0, -1.0);
             Zones::get_size(zone, &mut size);
             let mut shape = ZoneShape::None;
             Zones::get_shape(zone, &mut shape);
@@ -594,7 +594,7 @@ pub fn zones(out: &mut Out) {
             let named = Zones::get_name(zone, &mut name);
             let mut population = None;
             Zones::get_population(zone, &mut population);
-            let probe = Vector::new(1000.0, -500.0, 2500.0);
+            let probe = Vec3::new(1000.0, -500.0, 2500.0);
             out.line(&format!(
                 "  {} sys {} pos {} rot {} r {} size {} shape {} props {} name {} {} pop {} dist {} class {}",
                 zone,

@@ -1,11 +1,8 @@
 use crate::common::PlaneSide;
 use crate::common::UniverseZone;
 use crate::common::ZoneShape;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -20,14 +17,14 @@ impl Geometry {
     pub fn intersect(
         sphere: GeometrySphere,
         segment: &Rc<GeometrySegment>,
-        point: &mut Vector,
+        point: &mut Vec3,
     ) -> bool {
         let direction = segment.end - segment.start;
         let relative = segment.start - sphere.center;
-        let quadratic_term = direction.magnitude_squared();
-        let linear_term = Vector::dot(relative, direction);
+        let quadratic_term = direction.length_squared();
+        let linear_term = Vec3::dot(relative, direction);
         let discriminant = linear_term * linear_term
-            - (relative.magnitude_squared() - sphere.radius * sphere.radius) * quadratic_term;
+            - (relative.length_squared() - sphere.radius * sphere.radius) * quadratic_term;
         if discriminant as f64 > 0.0 {
             let root = discriminant.sqrt();
             let inverse = (1.0 / quadratic_term as f64) as f32;
@@ -57,24 +54,20 @@ impl Geometry {
     pub fn intersect_ellipsoid(
         ellipsoid: &Rc<GeometryEllipsoid>,
         segment: &Rc<GeometrySegment>,
-        point: &mut Vector,
+        point: &mut Vec3,
     ) -> bool {
-        let start = Matrix3::transpose_multiply(
-            ellipsoid.transform.orientation,
-            segment.start - ellipsoid.transform.translation,
-        );
-        let end = Matrix3::transpose_multiply(
-            ellipsoid.transform.orientation,
-            segment.end - ellipsoid.transform.translation,
-        );
+        let start = ellipsoid.transform.matrix3.transpose()
+            * (segment.start - ellipsoid.transform.translation);
+        let end = ellipsoid.transform.matrix3.transpose()
+            * (segment.end - ellipsoid.transform.translation);
         let radii = ellipsoid.radii.get();
         let unit_segment = GeometrySegment::new(
-            Vector::new(
+            Vec3::new(
                 start.x * (1.0 / radii.x),
                 start.y * (1.0 / radii.y),
                 start.z * (1.0 / radii.z),
             ),
-            Vector::new(
+            Vec3::new(
                 end.x * (1.0 / radii.x),
                 end.y * (1.0 / radii.y),
                 end.z * (1.0 / radii.z),
@@ -82,39 +75,32 @@ impl Geometry {
         );
 
         if !Geometry::intersect(
-            GeometrySphere::new_sphere_center_sphere_radius(Vector::new(0.0, 0.0, 0.0), 1.0),
+            GeometrySphere::new_sphere_center_sphere_radius(Vec3::new(0.0, 0.0, 0.0), 1.0),
             &unit_segment,
             point,
         ) {
             return false;
         }
-        *point = Vector::new(point.x * radii.x, point.y * radii.y, point.z * radii.z);
-        *point = ellipsoid.transform.orientation * *point;
+        *point = Vec3::new(point.x * radii.x, point.y * radii.y, point.z * radii.z);
+        *point = ellipsoid.transform.matrix3 * *point;
         *point = ellipsoid.transform.translation + *point;
         true
     }
     pub fn intersect_cylinder(
         cylinder: &Rc<GeometryCylinder>,
         segment: &Rc<GeometrySegment>,
-        point: &mut Vector,
+        point: &mut Vec3,
     ) -> bool {
-        let start = Matrix3::transpose_multiply(
-            cylinder.transform.orientation,
-            segment.start - cylinder.transform.translation,
-        );
-        let end = Matrix3::transpose_multiply(
-            cylinder.transform.orientation,
-            segment.end - cylinder.transform.translation,
-        );
+        let start = cylinder.transform.matrix3.transpose()
+            * (segment.start - cylinder.transform.translation);
+        let end =
+            cylinder.transform.matrix3.transpose() * (segment.end - cylinder.transform.translation);
         let half = (cylinder.height as f64 * 0.5) as f32;
         let mut nearest = 2.0;
 
         Self::intersect_cylinder_side(start, end, cylinder.radius, half, &mut nearest);
 
-        let direction = Matrix3::transpose_multiply(
-            cylinder.transform.orientation,
-            segment.end - segment.start,
-        );
+        let direction = cylinder.transform.matrix3.transpose() * (segment.end - segment.start);
         let radius_squared = cylinder.radius * cylinder.radius;
         Self::intersect_cap(
             start,
@@ -144,24 +130,18 @@ impl Geometry {
     pub fn intersect_ring(
         ring: &Rc<GeometryRing>,
         segment: &Rc<GeometrySegment>,
-        point: &mut Vector,
+        point: &mut Vec3,
     ) -> bool {
-        let start = Matrix3::transpose_multiply(
-            ring.transform.orientation,
-            segment.start - ring.transform.translation,
-        );
-        let end = Matrix3::transpose_multiply(
-            ring.transform.orientation,
-            segment.end - ring.transform.translation,
-        );
+        let start =
+            ring.transform.matrix3.transpose() * (segment.start - ring.transform.translation);
+        let end = ring.transform.matrix3.transpose() * (segment.end - ring.transform.translation);
         let half = (ring.height as f64 * 0.5) as f32;
         let mut nearest = 2.0;
 
         Self::intersect_cylinder_side(start, end, ring.outer, half, &mut nearest);
         Self::intersect_cylinder_side(start, end, ring.inner, half, &mut nearest);
 
-        let direction =
-            Matrix3::transpose_multiply(ring.transform.orientation, segment.end - segment.start);
+        let direction = ring.transform.matrix3.transpose() * (segment.end - segment.start);
         let outer_squared = ring.outer * ring.outer;
         let inner_squared = ring.inner * ring.inner;
         Self::intersect_cap(
@@ -192,16 +172,12 @@ impl Geometry {
     pub fn intersect_box(
         r#box: &Rc<GeometryBox>,
         segment: &Rc<GeometrySegment>,
-        point: &mut Vector,
+        point: &mut Vec3,
     ) -> bool {
-        let start = Matrix3::transpose_multiply(
-            r#box.transform.orientation,
-            segment.start - r#box.transform.translation,
-        );
-        let end = Matrix3::transpose_multiply(
-            r#box.transform.orientation,
-            segment.end - r#box.transform.translation,
-        );
+        let start =
+            (r#box.transform.matrix3).transpose() * (segment.start - r#box.transform.translation);
+        let end =
+            (r#box.transform.matrix3).transpose() * (segment.end - r#box.transform.translation);
         let half = [
             (r#box.size.x as f64 * 0.5) as f32,
             (r#box.size.y as f64 * 0.5) as f32,
@@ -215,8 +191,7 @@ impl Geometry {
             return true;
         }
 
-        let direction =
-            Matrix3::transpose_multiply(r#box.transform.orientation, segment.end - segment.start);
+        let direction = (r#box.transform.matrix3).transpose() * (segment.end - segment.start);
         let mut nearest = 2.0;
         for axis in 0..3 {
             Self::intersect_box_face(start, end, direction, &half, axis, &mut nearest);
@@ -229,8 +204,8 @@ impl Geometry {
         false
     }
     pub fn intersect_cylinder_side(
-        start: Vector,
-        end: Vector,
+        start: Vec3,
+        end: Vec3,
         radius: f32,
         half: f32,
         nearest: &mut f32,
@@ -275,9 +250,9 @@ impl Geometry {
         }
     }
     pub fn intersect_cap(
-        start: Vector,
-        end: Vector,
-        direction: Vector,
+        start: Vec3,
+        end: Vec3,
+        direction: Vec3,
         cap_y: f32,
         outer_squared: f32,
         inner_squared: f32,
@@ -299,17 +274,17 @@ impl Geometry {
         }
     }
     pub fn intersect_box_face(
-        start: Vector,
-        end: Vector,
-        direction: Vector,
+        start: Vec3,
+        end: Vec3,
+        direction: Vec3,
         half: &[f32],
         axis: i32,
         nearest: &mut f32,
     ) {
         let mut start_coordinates = [0.0f32; 3];
-        start.copy_to(&mut start_coordinates);
+        start.write_to_slice(&mut start_coordinates);
         let mut direction_coordinates = [0.0f32; 3];
-        direction.copy_to(&mut direction_coordinates);
+        direction.write_to_slice(&mut direction_coordinates);
         let axis = axis as usize;
         let to_face;
         if direction_coordinates[axis] > 0.0 {
@@ -330,7 +305,7 @@ impl Geometry {
         if face_fraction < *nearest {
             let hit = start + (end - start) * face_fraction;
             let mut hit_coordinates = [0.0f32; 3];
-            hit.copy_to(&mut hit_coordinates);
+            hit.write_to_slice(&mut hit_coordinates);
             let first_other_axis = (axis + 1) % 3;
             let second_other_axis = (axis + 2) % 3;
             if (hit_coordinates[first_other_axis] as f64).abs() < half[first_other_axis] as f64
@@ -347,20 +322,20 @@ impl Geometry {
     pub fn cylinder_bounding_radius(radius: f64, height: f64) -> f32 {
         (radius * radius + height * height * 0.25).sqrt() as f32
     }
-    pub fn try_normalize(vector: &mut Vector) -> bool {
-        let length = vector.magnitude();
+    pub fn try_normalize(vector: &mut Vec3) -> bool {
+        let length = vector.length();
         if length < Self::EPSILON {
             return false;
         }
         *vector *= (1.0 / length as f64) as f32;
         true
     }
-    pub fn rotate(vector: Vector, axis: Vector, angle: f32) -> Vector {
-        let turn = Quaternion::from_axis_angle(axis, angle);
-        let turn_vector = Vector::new(turn.x, turn.y, turn.z);
+    pub fn rotate(vector: Vec3, axis: Vec3, angle: f32) -> Vec3 {
+        let turn = Quat::from_axis_angle(axis.normalize(), angle);
+        let turn_vector = Vec3::new(turn.x, turn.y, turn.z);
         (turn.w * turn.w * 2.0 - 1.0) * vector
-            + (Vector::dot(turn_vector, vector) * 2.0) * turn_vector
-            - (turn.w * 2.0) * Vector::cross(vector, turn_vector)
+            + (Vec3::dot(turn_vector, vector) * 2.0) * turn_vector
+            - (turn.w * 2.0) * Vec3::cross(vector, turn_vector)
     }
     pub fn frustum_cull_sphere(frustum: &Rc<GeometryFrustum>, sphere: GeometrySphere) -> bool {
         for side in 0..6 {
@@ -394,7 +369,7 @@ impl Geometry {
         let cuts_top = sides[4] == PlaneSide::Touching;
         let cuts_bottom = sides[5] == PlaneSide::Touching;
         let depth = frustum.far_distance;
-        let back = -frustum.transform.orientation.get_k();
+        let back = -frustum.transform.matrix3.z_axis;
         let plane: Rc<dyn GeometryPlane> = GeometryPlaneBase::new_rc();
 
         if cuts_left != cuts_right {
@@ -403,15 +378,15 @@ impl Geometry {
             let mut edge = frustum.transform.translation + back * depth;
 
             let angle = if cuts_left {
-                edge += frustum.transform.orientation.get_i() * -half;
+                edge += frustum.transform.matrix3.x_axis * -half;
                 ((frustum.horizontal_fov + MathConstants::PI) as f64 * -0.5) as f32
             } else {
-                edge += frustum.transform.orientation.get_i() * half;
+                edge += frustum.transform.matrix3.x_axis * half;
                 ((frustum.horizontal_fov + MathConstants::PI) as f64 * 0.5) as f32
             };
             for step in 1..Self::EDGE_STEPS {
                 let turn = step as f32 * angle / Self::EDGE_STEPS as f32;
-                plane.set(edge, Vector::new(turn.sin(), 0.0, -turn.cos()));
+                plane.set(edge, Vec3::new(turn.sin(), 0.0, -turn.cos()));
                 if ellipsoid.classify(&plane) == PlaneSide::Front {
                     return true;
                 }
@@ -424,15 +399,15 @@ impl Geometry {
             let mut edge = frustum.transform.translation + back * depth;
 
             let angle = if cuts_top {
-                edge += frustum.transform.orientation.get_j() * half;
+                edge += frustum.transform.matrix3.y_axis * half;
                 ((frustum.vertical_fov + MathConstants::PI) as f64 * 0.5) as f32
             } else {
-                edge += frustum.transform.orientation.get_j() * -half;
+                edge += frustum.transform.matrix3.y_axis * -half;
                 ((frustum.vertical_fov + MathConstants::PI) as f64 * -0.5) as f32
             };
             for step in 1..Self::EDGE_STEPS {
                 let turn = step as f32 * angle / Self::EDGE_STEPS as f32;
-                plane.set(edge, Vector::new(0.0, turn.sin(), -turn.cos()));
+                plane.set(edge, Vec3::new(0.0, turn.sin(), -turn.cos()));
                 if ellipsoid.classify(&plane) == PlaneSide::Front {
                     return true;
                 }
@@ -476,7 +451,7 @@ impl Geometry {
                 .is_none_or(Ordering::is_ge),
             ZoneShape::Cylinder => {
                 let size = zone.get_size();
-                let extent = Vector::new(size.x, (size.y as f64 * 0.5) as f32, size.x);
+                let extent = Vec3::new(size.x, (size.y as f64 * 0.5) as f32, size.x);
                 GeometryOrientedBox::new(zone.get_transform(), extent)
                     .get_distance_squared(sphere.center)
                     .partial_cmp(&(sphere.radius * sphere.radius))
@@ -498,7 +473,7 @@ impl Geometry {
 
 #[derive(Clone, Copy, Default)]
 pub struct GeometrySphere {
-    pub center: Vector,
+    pub center: Vec3,
     pub radius: f32,
 }
 
@@ -509,7 +484,7 @@ impl GeometrySphere {
             radius: Default::default(),
         }
     }
-    pub fn new_sphere_center_sphere_radius(sphere_center: Vector, sphere_radius: f32) -> Self {
+    pub fn new_sphere_center_sphere_radius(sphere_center: Vec3, sphere_radius: f32) -> Self {
         Self {
             center: sphere_center,
             radius: sphere_radius,
@@ -520,7 +495,7 @@ impl GeometrySphere {
 #[derive(Default)]
 pub struct GeometryPlaneBase {
     pub this: Weak<Self>,
-    pub normal: Cell<Vector>,
+    pub normal: Cell<Vec3>,
     pub offset: Cell<f32>,
 }
 
@@ -549,7 +524,7 @@ impl GeometryPlaneBase {
 pub trait GeometryPlane: Any {
     fn geometry_plane_base(&self) -> &GeometryPlaneBase;
     fn geometry_plane_rc(&self) -> Rc<dyn GeometryPlane>;
-    fn classify(&self, point: Vector, sphere_radius: f32) -> PlaneSide {
+    fn classify(&self, point: Vec3, sphere_radius: f32) -> PlaneSide {
         let distance = self.distance(point);
         if distance > sphere_radius {
             return PlaneSide::Front;
@@ -559,16 +534,16 @@ pub trait GeometryPlane: Any {
         }
         PlaneSide::Touching
     }
-    fn set(&self, point: Vector, normal: Vector) {
+    fn set(&self, point: Vec3, normal: Vec3) {
         let base = self.geometry_plane_base();
         let mut normal = normal;
-        normal.normalize();
+        normal = normal.normalize();
         base.normal.set(normal);
-        base.offset.set(Vector::dot(point, normal));
+        base.offset.set(Vec3::dot(point, normal));
     }
-    fn distance(&self, point: Vector) -> f32 {
+    fn distance(&self, point: Vec3) -> f32 {
         let base = self.geometry_plane_base();
-        Vector::dot(point, base.normal.get()) - base.offset.get()
+        Vec3::dot(point, base.normal.get()) - base.offset.get()
     }
 }
 
@@ -584,7 +559,7 @@ impl GeometryPlane for GeometryPlaneBase {
 #[derive(Default)]
 pub struct GeometryFrustum {
     pub this: Weak<Self>,
-    pub transform: Transform,
+    pub transform: Affine3,
     pub horizontal_fov: f32,
     pub vertical_fov: f32,
     pub far_distance: f32,
@@ -592,7 +567,7 @@ pub struct GeometryFrustum {
 
 impl GeometryFrustum {
     pub fn new(
-        eye: Transform,
+        eye: Affine3,
         horizontal_fov: f32,
         vertical_fov: f32,
         far_distance: f32,
@@ -617,46 +592,46 @@ impl GeometryFrustum {
         match side {
             0 => {
                 point = transform.translation;
-                normal = -transform.orientation.get_k();
+                normal = -transform.matrix3.z_axis;
             }
             1 => {
-                point = transform.translation - transform.orientation.get_k() * self.far_distance;
-                normal = transform.orientation.get_k();
+                point = transform.translation - transform.matrix3.z_axis * self.far_distance;
+                normal = transform.matrix3.z_axis;
             }
             2 => {
                 point = transform.translation;
                 normal = Geometry::rotate(
-                    -transform.orientation.get_k(),
-                    transform.orientation.get_j(),
+                    -transform.matrix3.z_axis,
+                    transform.matrix3.y_axis,
                     self.horizontal_fov * 0.5 - MathConstants::PI / 2.0,
                 );
             }
             3 => {
                 point = transform.translation;
                 normal = Geometry::rotate(
-                    -transform.orientation.get_k(),
-                    transform.orientation.get_j(),
+                    -transform.matrix3.z_axis,
+                    transform.matrix3.y_axis,
                     MathConstants::PI / 2.0 - self.horizontal_fov * 0.5,
                 );
             }
             4 => {
                 point = transform.translation;
                 normal = Geometry::rotate(
-                    -transform.orientation.get_k(),
-                    transform.orientation.get_i(),
+                    -transform.matrix3.z_axis,
+                    transform.matrix3.x_axis,
                     self.vertical_fov * 0.5 - MathConstants::PI / 2.0,
                 );
             }
             5 => {
                 point = transform.translation;
                 normal = Geometry::rotate(
-                    -transform.orientation.get_k(),
-                    transform.orientation.get_i(),
+                    -transform.matrix3.z_axis,
+                    transform.matrix3.x_axis,
                     MathConstants::PI / 2.0 - self.vertical_fov * 0.5,
                 );
             }
             _ => {
-                point = Vector::new(0.0, 0.0, 0.0);
+                point = Vec3::new(0.0, 0.0, 0.0);
                 normal = point;
             }
         }
@@ -670,12 +645,12 @@ impl GeometryFrustum {
 #[derive(Default)]
 pub struct GeometrySegment {
     pub this: Weak<Self>,
-    pub start: Vector,
-    pub end: Vector,
+    pub start: Vec3,
+    pub end: Vec3,
 }
 
 impl GeometrySegment {
-    pub fn new(segment_start: Vector, segment_end: Vector) -> Rc<Self> {
+    pub fn new(segment_start: Vec3, segment_end: Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             start: segment_start,
@@ -692,16 +667,16 @@ impl GeometrySegment {
 #[derive(Default)]
 pub struct GeometryEllipsoid {
     pub this: Weak<Self>,
-    pub transform: Transform,
-    pub radii: Cell<Vector>,
+    pub transform: Affine3,
+    pub radii: Cell<Vec3>,
 }
 
 impl GeometryEllipsoid {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            transform: Transform::identity(),
-            radii: Cell::new(Vector::default()),
+            transform: Affine3::IDENTITY,
+            radii: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -714,16 +689,16 @@ impl GeometryEllipsoid {
 #[derive(Default)]
 pub struct GeometryBox {
     pub this: Weak<Self>,
-    pub transform: Transform,
-    pub size: Vector,
+    pub transform: Affine3,
+    pub size: Vec3,
 }
 
 impl GeometryBox {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            transform: Transform::identity(),
-            size: Vector::default(),
+            transform: Affine3::IDENTITY,
+            size: Vec3::default(),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -736,7 +711,7 @@ impl GeometryBox {
 #[derive(Default)]
 pub struct GeometryCylinder {
     pub this: Weak<Self>,
-    pub transform: Transform,
+    pub transform: Affine3,
     pub radius: f32,
     pub height: f32,
 }
@@ -745,7 +720,7 @@ impl GeometryCylinder {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            transform: Transform::identity(),
+            transform: Affine3::IDENTITY,
             radius: 0.0,
             height: 0.0,
         })
@@ -760,7 +735,7 @@ impl GeometryCylinder {
 #[derive(Default)]
 pub struct GeometryRing {
     pub this: Weak<Self>,
-    pub transform: Transform,
+    pub transform: Affine3,
     pub outer: f32,
     pub inner: f32,
     pub height: f32,
@@ -770,7 +745,7 @@ impl GeometryRing {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            transform: Transform::identity(),
+            transform: Affine3::IDENTITY,
             outer: 0.0,
             inner: 0.0,
             height: 0.0,
@@ -786,12 +761,12 @@ impl GeometryRing {
 #[derive(Default)]
 pub struct GeometryOrientedBox {
     pub this: Weak<Self>,
-    pub transform: Transform,
-    pub extent: Vector,
+    pub transform: Affine3,
+    pub extent: Vec3,
 }
 
 impl GeometryOrientedBox {
-    pub fn new(box_transform: Transform, box_extent: Vector) -> Rc<Self> {
+    pub fn new(box_transform: Affine3, box_extent: Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             transform: box_transform,
@@ -803,7 +778,7 @@ impl GeometryOrientedBox {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn closest_point(&self, point: Vector, closest: &mut Vector) -> bool {
+    pub fn closest_point(&self, point: Vec3, closest: &mut Vec3) -> bool {
         let extent = self.extent;
         let mut outside = false;
 
@@ -846,23 +821,17 @@ impl GeometryOrientedBox {
         }
         outside
     }
-    pub fn get_closest_point(&self, point: Vector) -> Vector {
-        let local = Matrix3::transpose_multiply(
-            self.transform.orientation,
-            point - self.transform.translation,
-        );
-        let mut closest = Vector::default();
+    pub fn get_closest_point(&self, point: Vec3) -> Vec3 {
+        let local = self.transform.matrix3.transpose() * (point - self.transform.translation);
+        let mut closest = Vec3::default();
         self.closest_point(local, &mut closest);
-        self.transform * closest
+        self.transform.transform_point3(closest)
     }
-    pub fn get_distance_squared(&self, point: Vector) -> f32 {
-        let local = Matrix3::transpose_multiply(
-            self.transform.orientation,
-            point - self.transform.translation,
-        );
-        let mut closest = Vector::default();
+    pub fn get_distance_squared(&self, point: Vec3) -> f32 {
+        let local = self.transform.matrix3.transpose() * (point - self.transform.translation);
+        let mut closest = Vec3::default();
         let outside = self.closest_point(local, &mut closest);
-        let distance = (local - closest).magnitude_squared();
+        let distance = (local - closest).length_squared();
         if outside { distance } else { -distance }
     }
 }
@@ -870,18 +839,18 @@ impl GeometryOrientedBox {
 #[derive(Default)]
 pub struct GeometryScaledEllipsoid {
     pub this: Weak<Self>,
-    pub transform: Transform,
-    pub radii: Cell<Vector>,
-    pub scaled: Cell<Matrix3>,
+    pub transform: Affine3,
+    pub radii: Cell<Vec3>,
+    pub scaled: Cell<Mat3>,
 }
 
 impl GeometryScaledEllipsoid {
-    pub fn new(ellipsoid_transform: Transform, ellipsoid_radii: Vector) -> Rc<Self> {
+    pub fn new(ellipsoid_transform: Affine3, ellipsoid_radii: Vec3) -> Rc<Self> {
         let ellipsoid = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             transform: ellipsoid_transform,
-            radii: Cell::new(Vector::default()),
-            scaled: Cell::new(Matrix3::default()),
+            radii: Cell::new(Vec3::default()),
+            scaled: Cell::new(Mat3::default()),
         });
         ellipsoid.set_radii(ellipsoid_radii);
         ellipsoid
@@ -891,18 +860,15 @@ impl GeometryScaledEllipsoid {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn set_radii(&self, ellipsoid_radii: Vector) {
-        let mut scaled = self.transform.orientation;
+    pub fn set_radii(&self, ellipsoid_radii: Vec3) {
         self.radii.set(ellipsoid_radii);
-        let radii = ellipsoid_radii;
-        let scales = [radii.x * radii.x, radii.y * radii.y, radii.z * radii.z];
-        for column in 0..3 {
-            for row in 0..3 {
-                let value = scaled.get(row, column) * scales[column as usize];
-                scaled.set(row, column, value);
-            }
-        }
-        self.scaled.set(scaled);
+        let scales = ellipsoid_radii * ellipsoid_radii;
+        let matrix = self.transform.matrix3;
+        self.scaled.set(Mat3::from_cols(
+            matrix.x_axis * scales.x,
+            matrix.y_axis * scales.y,
+            matrix.z_axis * scales.z,
+        ));
     }
     pub fn get_min_radius(&self) -> f32 {
         let radii = self.radii.get();
@@ -911,7 +877,7 @@ impl GeometryScaledEllipsoid {
         }
         if radii.y < radii.z { radii.y } else { radii.z }
     }
-    pub fn get_radius(&self, direction: Vector) -> f32 {
+    pub fn get_radius(&self, direction: Vec3) -> f32 {
         let radii = self.radii.get();
         let radius_x_squared = (radii.x * radii.x) as f64;
         let radius_y_squared = (radii.y * radii.y) as f64;
@@ -926,22 +892,22 @@ impl GeometryScaledEllipsoid {
         }
         0.0
     }
-    pub fn get_distance(&self, point: Vector) -> f32 {
+    pub fn get_distance(&self, point: Vec3) -> f32 {
         let mut offset = point - self.transform.translation;
-        let distance = offset.magnitude();
+        let distance = offset.length();
         if (distance as f64) < 0.0001 {
             return -self.get_min_radius();
         }
         offset *= (1.0 / distance as f64) as f32;
-        offset = Matrix3::transpose_multiply(self.transform.orientation, offset);
+        offset = self.transform.matrix3.transpose() * offset;
         distance - self.get_radius(offset)
     }
     pub fn classify(&self, plane: &Rc<dyn GeometryPlane>) -> PlaneSide {
         let normal = plane.geometry_plane_base().normal.get();
         let reach = self.scaled.get().transpose() * normal;
-        let distance = Vector::dot(self.transform.translation, normal)
+        let distance = Vec3::dot(self.transform.translation, normal)
             - plane.geometry_plane_base().offset.get();
-        if distance * distance >= Vector::dot(reach, normal) {
+        if distance * distance >= Vec3::dot(reach, normal) {
             return if distance < 0.0 {
                 PlaneSide::Behind
             } else {

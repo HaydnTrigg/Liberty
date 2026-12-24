@@ -1,7 +1,6 @@
 use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Vector};
 use liberty_files::ini::Numbers;
 use liberty_graphics::textures::TextureReference;
 use liberty_graphics::{FillMode, PipelineTexture};
@@ -14,6 +13,7 @@ use super::{
     FxDrawBatch, FxMath, FxNode, FxNodeProperties, FxParticle, FxParticleKind, FxParticleMotion,
     FxPooledAppearance, FxSphere, FxTextureInfo,
 };
+use glam::{Mat3, Vec3};
 
 const MINIMUM_SECTION_DISTANCE: f32 = 0.01;
 
@@ -189,11 +189,13 @@ impl FLBeamAppearance {
         let world = node.world.get();
         let newest_particle = pool.particle(newest);
         let mut has_start = false;
-        let mut start = Vector::default();
+        let mut start = Vec3::default();
         for field in appearance.fields.borrow().iter() {
             if field.class_name().as_deref() == Some("FLBeamField") {
-                start = world.inverse_rotate_translate(field.world.get().translation);
-                has_start = (newest_particle.motion.position - start).magnitude_squared()
+                start = world
+                    .inverse()
+                    .transform_point3(field.world.get().translation);
+                has_start = (newest_particle.motion.position - start).length_squared()
                     > MINIMUM_SECTION_DISTANCE;
                 break;
             }
@@ -206,7 +208,7 @@ impl FLBeamAppearance {
             if !properties.disable_place_holder.get() {
                 let second_particle = pool.particle(second);
                 let delta = second_particle.motion.position - newest_particle.motion.position;
-                if delta.magnitude_squared() > MINIMUM_SECTION_DISTANCE {
+                if delta.length_squared() > MINIMUM_SECTION_DISTANCE {
                     let ratio = newest_particle.age / (second_particle.age - newest_particle.age);
                     start = newest_particle.motion.position - delta * ratio;
                     has_start = true;
@@ -231,7 +233,7 @@ impl FLBeamAppearance {
         while let (Some(current), Some(placed_slot)) = (particle, placed) {
             let placed_particle = pool.particle(placed_slot);
             let current_particle = pool.particle(current);
-            if (placed_particle.motion.position - previous).magnitude_squared()
+            if (placed_particle.motion.position - previous).length_squared()
                 > MINIMUM_SECTION_DISTANCE
             {
                 strip.add_section(
@@ -252,10 +254,10 @@ const NO_SECTION: u16 = 0xFFFF;
 struct Strip<'a> {
     owner: &'a FLBeamAppearance,
     node: &'a FxNode,
-    axes: Matrix3,
+    axes: Mat3,
     last_across: (u16, u16),
     last_up: (u16, u16),
-    previous: Vector,
+    previous: Vec3,
     count: i32,
 }
 
@@ -264,10 +266,10 @@ impl<'a> Strip<'a> {
         Strip {
             owner,
             node,
-            axes: node.world.get().orientation.transpose() * renderer.camera().orientation(),
+            axes: node.world.get().matrix3.transpose() * renderer.camera().orientation(),
             last_across: (NO_SECTION, 0),
             last_up: (0, 0),
-            previous: Vector::default(),
+            previous: Vec3::default(),
             count: 0,
         }
     }
@@ -280,7 +282,7 @@ impl<'a> Strip<'a> {
         &mut self,
         batch: &mut FxDrawBatch,
         particle: &FxParticle<BeamParticle>,
-        position: Vector,
+        position: Vec3,
     ) {
         let properties = FLBeamAppearance::beam_properties(self.node);
         let parameter = self.node.parameter.get();
@@ -303,12 +305,12 @@ impl<'a> Strip<'a> {
             frame.v1
         };
 
-        let mut offset = self.axes.get_i() * half_width;
+        let mut offset = self.axes.x_axis * half_width;
         let mut corner = position - offset;
         let across_left = batch.add_vertex(corner.x, corner.y, corner.z, color, frame.u0, v);
         corner = position + offset;
         let across_right = batch.add_vertex(corner.x, corner.y, corner.z, color, frame.u1, v);
-        offset = self.axes.get_j() * half_width;
+        offset = self.axes.y_axis * half_width;
         corner = position - offset;
         let up_left = batch.add_vertex(corner.x, corner.y, corner.z, color, frame.u0, v);
         corner = position + offset;

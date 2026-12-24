@@ -6,7 +6,7 @@ use crate::content::NameLimits;
 use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -18,7 +18,7 @@ pub struct SpawnShipAction {
     pub this: Weak<Self>,
     pub base: TriggerActionBase,
     pub name: RefCell<String>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub has_position: Cell<bool>,
     pub has_orientation: Cell<bool>,
     pub objectives: Cell<IdString>,
@@ -30,7 +30,7 @@ impl SpawnShipAction {
             this: this.clone(),
             base: TriggerActionBase::new(mission.clone()),
             name: RefCell::new(String::new()),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             has_position: Cell::new(false),
             has_orientation: Cell::new(false),
             objectives: Cell::new(IdString::new()),
@@ -109,7 +109,7 @@ impl TriggerAction for SpawnShipAction {
                     transform.translation = self.transform.get().translation;
                 }
                 if self.has_orientation.get() {
-                    transform.orientation = self.transform.get().orientation;
+                    transform.matrix3 = self.transform.get().matrix3;
                 }
                 copy.transform.set(transform);
             }

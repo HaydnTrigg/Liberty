@@ -1,13 +1,13 @@
 use crate::common::IPrimitiveVertex;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::VertexFormat;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct PipelineVertex {
-    pub position: Vector,
+    pub position: Vec3,
     pub b: u8,
     pub g: u8,
     pub r: u8,
@@ -18,7 +18,7 @@ pub struct PipelineVertex {
 
 impl PipelineVertex {
     pub const FORMAT: VertexFormat = VertexFormat(322);
-    pub fn new(position: Vector, argb: u32, u: f32, v: f32) -> Self {
+    pub fn new(position: Vec3, argb: u32, u: f32, v: f32) -> Self {
         Self {
             position,
             b: argb as u8,
@@ -38,10 +38,10 @@ impl IPrimitiveVertex for PipelineVertex {
     {
         PipelineVertex::FORMAT
     }
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         self.position
     }
-    fn set_position(&mut self, value: Vector) {
+    fn set_position(&mut self, value: Vec3) {
         self.position = value;
     }
     fn b(&self) -> u8 {

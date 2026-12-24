@@ -12,8 +12,8 @@ use crate::flight::ColorMath;
 use crate::flight::GameLightBase;
 use crate::flight::SpaceMath;
 use crate::flight::VertexBatch;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
 use liberty_game::common::ExclusionAsteroidExclusionZoneManager;
@@ -40,11 +40,11 @@ thread_local! {
 
 #[derive(Clone, Copy)]
 pub struct CornerColors {
-    pub center: Vector,
-    pub a: Vector,
-    pub negative_a: Vector,
-    pub b: Vector,
-    pub negative_b: Vector,
+    pub center: Vec3,
+    pub a: Vec3,
+    pub negative_a: Vec3,
+    pub b: Vec3,
+    pub negative_b: Vec3,
 }
 
 #[derive(Default)]
@@ -63,13 +63,13 @@ pub struct AsteroidBillboards {
     pub max_size: Cell<f32>,
     pub fade_distance: Cell<f32>,
     pub fade_percent: Cell<f32>,
-    pub up_axis: Cell<Vector>,
+    pub up_axis: Cell<Vec3>,
     pub full_alpha_depth: Cell<f32>,
     pub zero_alpha_depth: Cell<f32>,
     pub max_suns: i32,
-    pub diffuse: Cell<Vector>,
-    pub ambient: Cell<Vector>,
-    pub color_shift: Cell<Vector>,
+    pub diffuse: Cell<Vec3>,
+    pub ambient: Cell<Vec3>,
+    pub color_shift: Cell<Vec3>,
     pub ambient_intensity: Cell<f32>,
     pub density: Cell<f32>,
     pub distance_scale: Cell<f32>,
@@ -89,11 +89,11 @@ impl AsteroidBillboards {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            up_axis: Cell::new(Vector::new(0.0, 1.0, 0.0)),
+            up_axis: Cell::new(Vec3::new(0.0, 1.0, 0.0)),
             max_suns: 4,
-            diffuse: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            ambient: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            color_shift: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            diffuse: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            ambient: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            color_shift: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             sphere_radius: Cell::new(2500.0),
             start_distance: Cell::new(1500.0),
             sphere_distance: Cell::new(4000.0),
@@ -124,10 +124,10 @@ impl AsteroidBillboards {
     pub fn random_bool() -> bool {
         GameRandom::next_single() > 0.5
     }
-    pub fn corner_light(normal: Vector, axis: Vector, direction: Vector) -> f32 {
+    pub fn corner_light(normal: Vec3, axis: Vec3, direction: Vec3) -> f32 {
         let mut leaned = normal + axis * Self::CORNER_LEAN;
-        leaned.normalize();
-        let dot = Vector::dot(leaned, direction);
+        leaned = leaned.normalize();
+        let dot = Vec3::dot(leaned, direction);
         if dot < -Self::CORNER_WRAP {
             return 0.0;
         }
@@ -181,7 +181,7 @@ impl AsteroidBillboards {
         let size_range = self.max_size.get() - self.min_size.get();
         let share = (1.0 / f64::from(self.rock_count.get())) as f32;
         for (rock_index, rock) in rocks.iter().enumerate() {
-            rock.position.set(Vector::new(0.0, 0.0, 0.0));
+            rock.position.set(Vec3::new(0.0, 0.0, 0.0));
             rock.size
                 .set((GameRandom::next_single() * size_range + self.min_size.get()) * 0.5);
             rock.alpha.set(1.0);
@@ -207,14 +207,14 @@ impl AsteroidBillboards {
             *self.shape.borrow_mut() = None;
         }
     }
-    pub fn in_range(&self, position: Vector) -> bool {
+    pub fn in_range(&self, position: Vec3) -> bool {
         let Some(zone) = self.zone.borrow().clone() else {
             return true;
         };
         let reach = (self.sphere_distance.get() + self.sphere_radius.get()) * 1.25;
         let mut offset = position - zone.get_position();
         let radius = zone.get_radius() + reach;
-        let mut distance = offset.magnitude_squared();
+        let mut distance = offset.length_squared();
         if distance > radius * radius {
             return false;
         }
@@ -224,10 +224,10 @@ impl AsteroidBillboards {
     }
     pub fn light_corners(
         &self,
-        position: Vector,
-        normal: Vector,
-        axis_b: Vector,
-        axis_a: Vector,
+        position: Vec3,
+        normal: Vec3,
+        axis_b: Vec3,
+        axis_a: Vec3,
     ) -> CornerColors {
         let mut lights: Vec<Option<Rc<dyn EngineLight>>> =
             vec![None; GameLightBase::MAX_NEARBY_LIGHTS as usize];
@@ -240,7 +240,7 @@ impl AsteroidBillboards {
         );
         let mut rgb = [0u8; 3];
         EngineLightBase::get_ambient(&mut rgb);
-        let mut color_a = Vector::new(f32::from(rgb[0]), f32::from(rgb[1]), f32::from(rgb[2]));
+        let mut color_a = Vec3::new(f32::from(rgb[0]), f32::from(rgb[1]), f32::from(rgb[2]));
         color_a *= self.ambient_intensity.get() / 255.0;
         color_a = ColorMath::modulate(color_a, self.ambient.get());
         color_a = ColorMath::modulate(color_a, self.color_shift.get());
@@ -257,9 +257,9 @@ impl AsteroidBillboards {
             if sun.engine_light_base().r#type.get() != LightType::Directional {
                 continue;
             }
-            let mut direction = Vector::default();
-            let mut color = Vector::default();
-            let mut light = Vector::new(0.0, 0.0, 0.0);
+            let mut direction = Vec3::default();
+            let mut color = Vec3::default();
+            let mut light = Vec3::new(0.0, 0.0, 0.0);
             sun.illuminate(position, &mut direction, &mut light, &mut color);
             color = ColorMath::modulate(color, self.diffuse.get());
             color_a += light;
@@ -271,8 +271,7 @@ impl AsteroidBillboards {
             color_negative_b += light;
             color_negative_b += color * Self::corner_light(normal, -axis_b, direction);
             center_color += light;
-            center_color +=
-                color * Self::corner_light(normal, Vector::new(0.0, 0.0, 0.0), direction);
+            center_color += color * Self::corner_light(normal, Vec3::new(0.0, 0.0, 0.0), direction);
             sun_count += 1;
         }
         ColorMath::saturate(&mut color_a);
@@ -295,10 +294,10 @@ impl AsteroidBillboards {
         exclude_type: ExclusionExcludeObjectType,
     ) {
         let position = camera.position();
-        let forward = -camera.orientation().get_k();
+        let forward = -camera.orientation().z_axis;
         let center = position + forward * self.sphere_distance.get();
-        let right = SpaceMath::unit_vector(Vector::cross(forward, self.up_axis.get()));
-        let up_axis = SpaceMath::unit_vector(Vector::cross(right, forward));
+        let right = SpaceMath::unit_vector(Vec3::cross(forward, self.up_axis.get()));
+        let up_axis = SpaceMath::unit_vector(Vec3::cross(right, forward));
         self.up_axis.set(up_axis);
 
         let CornerColors {
@@ -409,11 +408,9 @@ impl AsteroidBillboards {
                     if !place(rock) {
                         continue;
                     }
-                    distance_squared =
-                        f64::from((rock.position.get() - center).magnitude_squared());
+                    distance_squared = f64::from((rock.position.get() - center).length_squared());
                 } else {
-                    distance_squared =
-                        f64::from((rock.position.get() - center).magnitude_squared());
+                    distance_squared = f64::from((rock.position.get() - center).length_squared());
                     if distance_squared > sphere_radius_squared + 10.0 {
                         rock.shown.set(true);
                         rock.position
@@ -427,7 +424,7 @@ impl AsteroidBillboards {
                 if !rock.shown.get() {
                     continue;
                 }
-                let depth = Vector::dot(forward, rock.position.get() - position);
+                let depth = Vec3::dot(forward, rock.position.get() - position);
                 if depth > sphere_distance {
                     let narrowing =
                         1.0 - (sphere_radius - (depth - sphere_distance)) / sphere_radius;
@@ -511,10 +508,10 @@ impl AsteroidBillboards {
     pub fn draw_rock(
         &self,
         rock: &Rc<BillboardRock>,
-        right: Vector,
-        upward: Vector,
-        color: Vector,
-        center_color: Vector,
+        right: Vec3,
+        upward: Vec3,
+        color: Vec3,
+        center_color: Vec3,
     ) {
         let rock_batch = Self::rock_batch();
         let flips = rock.flips.borrow();
@@ -559,7 +556,7 @@ impl AsteroidBillboards {
         self.zero_alpha_depth
             .set(if second < first { second } else { first });
     }
-    pub fn set_lighting(&self, diffuse: Vector, ambient: Vector) {
+    pub fn set_lighting(&self, diffuse: Vec3, ambient: Vec3) {
         let mut diffuse = ColorMath::modulate(self.color_shift.get(), diffuse);
         let mut ambient = ambient;
         ColorMath::saturate(&mut diffuse);

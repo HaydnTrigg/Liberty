@@ -6,7 +6,7 @@ use crate::content::TradeLaneRings;
 use crate::content::space::LaneRingFinder;
 use crate::content::space::RoutePlanning;
 use crate::content::systems::SystemInfo;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -16,12 +16,12 @@ pub struct RoutePlanner {
     pub this: Weak<Self>,
     pub routes: RefCell<Vec<Vec<Rc<GuideWaypoint>>>>,
     pub legs: RefCell<Vec<Rc<GuideWaypoint>>>,
-    pub start: Vector,
-    pub end: Vector,
+    pub start: Vec3,
+    pub end: Vec3,
 }
 
 impl RoutePlanner {
-    pub fn new(origin: Vector, destination: Vector) -> Rc<Self> {
+    pub fn new(origin: Vec3, destination: Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             routes: RefCell::new(Default::default()),
@@ -63,7 +63,7 @@ impl RoutePlanner {
         if !self.get_lane_end(system, &first, self.end, &last) {
             return false;
         }
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         let mut index = 0;
         while index < self.legs.borrow().len() {
             let leg = self.legs.borrow()[index].clone();
@@ -91,17 +91,14 @@ impl RoutePlanner {
         let legs = self.legs.borrow().clone();
         let mut kept = Vec::with_capacity(legs.len());
         for leg in legs {
-            if (position - leg.start.get()).magnitude_squared()
-                < RoutePlanning::LANE_END_RANGE_SQUARED
+            if (position - leg.start.get()).length_squared() < RoutePlanning::LANE_END_RANGE_SQUARED
             {
                 self.routes
                     .borrow_mut()
                     .push(vec![GuideWaypoint::duplicate(&leg)]);
                 continue;
             }
-            if (position - leg.end.get()).magnitude_squared()
-                < RoutePlanning::LANE_END_RANGE_SQUARED
-            {
+            if (position - leg.end.get()).length_squared() < RoutePlanning::LANE_END_RANGE_SQUARED {
                 self.routes
                     .borrow_mut()
                     .push(vec![RoutePlanning::reversed(&leg)]);
@@ -118,10 +115,10 @@ impl RoutePlanner {
         for route in &routes {
             let mut cost = 0.0f32;
             for waypoint in route {
-                cost += ((waypoint.start.get() - self.start).magnitude_squared()
-                    + (waypoint.start.get() - self.end).magnitude_squared())
-                    + ((waypoint.end.get() - self.start).magnitude_squared()
-                        + (waypoint.end.get() - self.end).magnitude_squared());
+                cost += ((waypoint.start.get() - self.start).length_squared()
+                    + (waypoint.start.get() - self.end).length_squared())
+                    + ((waypoint.end.get() - self.start).length_squared()
+                        + (waypoint.end.get() - self.end).length_squared());
             }
             if cost < best || best < 0.0 {
                 best = cost;
@@ -133,13 +130,13 @@ impl RoutePlanner {
         &self,
         system: &Rc<SystemInfo>,
         ring: &Rc<TradeLaneRing>,
-        position: Vector,
+        position: Vec3,
         lane_end: &Rc<TradeLaneRing>,
     ) -> bool {
         let lane = TradeLaneRings::new();
         LaneRingFinder::get_lane_of_ring(system, ring.ring.get(), &lane);
         if lane.base.borrow().is_empty() {
-            lane_end.position.set(Vector::new(0.0, 0.0, 0.0));
+            lane_end.position.set(Vec3::new(0.0, 0.0, 0.0));
             lane_end.ring.set(ObjectId::none());
             return false;
         }
@@ -149,8 +146,8 @@ impl RoutePlanner {
         };
         if first.ring.get() != ring.ring.get()
             && (last.ring.get() == ring.ring.get()
-                || (first.position.get() - position).magnitude_squared()
-                    < (last.position.get() - position).magnitude_squared())
+                || (first.position.get() - position).length_squared()
+                    < (last.position.get() - position).length_squared())
         {
             lane_end.copy_from(&first);
         } else {
@@ -168,15 +165,15 @@ impl RoutePlanner {
                     let rings = lane.base.borrow().clone();
                     let nearest =
                         LaneRingFinder::find_nearest_ring(self.start, &rings, Some(self.end));
-                    cost += (nearest.position.get() - self.start).magnitude()
+                    cost += (nearest.position.get() - self.start).length()
                         / RoutePlanning::CRUISE_SPEED;
                 }
             }
             if waypoint.kind.get() == GuideWaypointKind::StraightFlight {
-                cost += (waypoint.start.get() - waypoint.end.get()).magnitude()
+                cost += (waypoint.start.get() - waypoint.end.get()).length()
                     / RoutePlanning::CRUISE_SPEED;
             } else {
-                cost += (waypoint.start.get() - waypoint.end.get()).magnitude()
+                cost += (waypoint.start.get() - waypoint.end.get()).length()
                     / RoutePlanning::LANE_SPEED;
             }
         }
@@ -187,13 +184,13 @@ impl RoutePlanner {
         self.get_route(ring, &mut route, true);
         let legs = self.legs.borrow().clone();
         for leg in &legs {
-            if (leg.start.get() - ring.position.get()).magnitude_squared()
+            if (leg.start.get() - ring.position.get()).length_squared()
                 <= RoutePlanning::LANE_END_RANGE_SQUARED
             {
                 let mut extended = RoutePlanning::clone_waypoints(&route);
                 extended.push(GuideWaypoint::duplicate(leg));
                 self.routes.borrow_mut().push(extended);
-            } else if (leg.end.get() - ring.position.get()).magnitude_squared()
+            } else if (leg.end.get() - ring.position.get()).length_squared()
                 <= RoutePlanning::LANE_END_RANGE_SQUARED
             {
                 let mut extended = RoutePlanning::clone_waypoints(&route);

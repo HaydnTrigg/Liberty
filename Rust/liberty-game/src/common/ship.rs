@@ -81,10 +81,8 @@ use crate::common::ai::TradelaneEvent;
 use crate::common::equipment_archetype_as;
 use crate::common::notifications::BayDoorsNotification;
 use crate::common::notifications::Notification;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -108,10 +106,10 @@ pub struct Ship {
     pub base: EquippedObjectBase,
     pub player_group_id: Cell<u32>,
     pub formation_leader: SpaceObjectWatcher,
-    pub formation_offset: Cell<Vector>,
+    pub formation_offset: Cell<Vec3>,
     pub formation_followers: RefCell<Vec<SpaceObjectWatcher>>,
     pub follow_leader: SpaceObjectWatcher,
-    pub follow_offset: Cell<Vector>,
+    pub follow_offset: Cell<Vec3>,
     pub followers: RefCell<Vec<SpaceObjectWatcher>>,
     pub targeted_by: RefCell<Vec<Rc<Watcher<Rc<Ship>>>>>,
     pub launch_clear: Cell<bool>,
@@ -158,10 +156,10 @@ impl Ship {
                 base: EquippedObjectBase::new(GameObjectClass::Ship, owner),
                 player_group_id: Cell::new(0),
                 formation_leader: Watcher::new(None),
-                formation_offset: Cell::new(Vector::default()),
+                formation_offset: Cell::new(Vec3::default()),
                 formation_followers: RefCell::new(Vec::new()),
                 follow_leader: Watcher::new(None),
-                follow_offset: Cell::new(Vector::default()),
+                follow_offset: Cell::new(Vec3::default()),
                 followers: RefCell::new(Vec::new()),
                 targeted_by: RefCell::new(Vec::new()),
                 launch_clear: Cell::new(false),
@@ -199,7 +197,7 @@ impl Ship {
     pub fn get_throttle(&self) -> f32 {
         self.throttle.get()
     }
-    pub fn get_axis_throttle(&self) -> Vector {
+    pub fn get_axis_throttle(&self) -> Vec3 {
         self.steering.get_axis_throttle()
     }
     pub fn get_max_bank_angle(&self) -> f32 {
@@ -248,7 +246,7 @@ impl Ship {
     pub fn get_target_lead_fire_position_target_object(
         &self,
         target_object: Option<&Rc<dyn ReadOnlySpaceObject>>,
-        position: &mut Vector,
+        position: &mut Vec3,
     ) -> bool {
         let Some(target_object) = target_object else {
             return false;
@@ -258,7 +256,7 @@ impl Ship {
         let mut range_squared = 0.0f32;
         if stats.gun_count > 0 {
             let target_velocity = target_object.get_velocity();
-            let mut target_position = Vector::default();
+            let mut target_position = Vec3::default();
             if target_object
                 .get_sub_object_center_of_mass(self.sub_target.get(), &mut target_position)
                 != ObjectResult::Ok
@@ -284,9 +282,9 @@ impl Ship {
         if !led {
             *position = target_object.get_position();
         }
-        (*position - self.get_position()).magnitude_squared() < range_squared
+        (*position - self.get_position()).length_squared() < range_squared
     }
-    pub fn get_target_lead_fire_position(&self, position: &mut Vector) -> bool {
+    pub fn get_target_lead_fire_position(&self, position: &mut Vec3) -> bool {
         let target = self.target.get().map(|target| {
             let target: Rc<dyn ReadOnlySpaceObject> = target;
             target
@@ -369,10 +367,10 @@ impl Ship {
             }
         }
     }
-    pub fn get_nudge_vector(&self) -> Vector {
+    pub fn get_nudge_vector(&self) -> Vec3 {
         self.nudge_engine.get_nudge_vector()
     }
-    pub fn set_nudge_vector(&self, nudge: Vector) {
+    pub fn set_nudge_vector(&self, nudge: Vec3) {
         self.nudge_engine.set_nudge_vector(nudge);
     }
     pub fn get_strafe_direction(&self) -> StrafeDirection {
@@ -482,7 +480,7 @@ impl Ship {
         if let Some(target) = self.target.get()
             && self.is_enemy(&Self::read_only(&target))
         {
-            current_distance = (target.get_position() - self.get_position()).magnitude();
+            current_distance = (target.get_position() - self.get_position()).length();
         }
         let scanner = Ship::scanner_of(&self.base.equip_manager)?;
         let list = scanner.scan_list.clone();
@@ -493,7 +491,7 @@ impl Ship {
                 && self.is_enemy(&Self::read_only(&object))
                 && !object.is_dying()
             {
-                let distance = (object.get_position() - self.get_position()).magnitude();
+                let distance = (object.get_position() - self.get_position()).length();
                 if distance < best_distance && distance > current_distance {
                     best_distance = distance;
                     best = Some(object);
@@ -510,7 +508,7 @@ impl Ship {
                     && self.is_enemy(&Self::read_only(&object))
                     && !object.is_dying()
                 {
-                    let distance = (object.get_position() - self.get_position()).magnitude();
+                    let distance = (object.get_position() - self.get_position()).length();
                     if distance < nearest {
                         nearest = distance;
                         best = Some(object);
@@ -528,7 +526,7 @@ impl Ship {
         if let Some(target) = self.target.get()
             && self.is_enemy(&Self::read_only(&target))
         {
-            current_distance = (target.get_position() - self.get_position()).magnitude();
+            current_distance = (target.get_position() - self.get_position()).length();
         }
         let scanner = Ship::scanner_of(&self.base.equip_manager)?;
         let list = scanner.scan_list.clone();
@@ -539,7 +537,7 @@ impl Ship {
                 && self.is_enemy(&Self::read_only(&object))
                 && !object.is_dying()
             {
-                let distance = (object.get_position() - self.get_position()).magnitude();
+                let distance = (object.get_position() - self.get_position()).length();
                 if distance > best_distance && distance < current_distance {
                     best_distance = distance;
                     best = Some(object);
@@ -556,7 +554,7 @@ impl Ship {
                     && self.is_enemy(&Self::read_only(&object))
                     && !object.is_dying()
                 {
-                    let distance = (object.get_position() - self.get_position()).magnitude();
+                    let distance = (object.get_position() - self.get_position()).length();
                     if distance > farthest {
                         farthest = distance;
                         best = Some(object);
@@ -781,14 +779,14 @@ impl Ship {
     pub fn jump_in(
         &self,
         this_value: Option<&Rc<dyn SpaceObject>>,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
         delay: f32,
     ) {
         let action: Rc<dyn ObjectAction> = JumpIn::new(this_value, position, orientation, delay);
         self.actions.add(Some(&action));
     }
-    pub fn airlock_in(&self, position: Vector, orientation: Matrix3) {
+    pub fn airlock_in(&self, position: Vec3, orientation: Mat3) {
         self.set_throttle(1.0);
         self.beam_object(position, orientation, false);
     }
@@ -914,7 +912,7 @@ impl Ship {
         }
         drag
     }
-    pub fn get_angular_drag(&self) -> Vector {
+    pub fn get_angular_drag(&self) -> Vec3 {
         self.ship_archetype().angular_drag.get() * self.angular_drag_factor.get()
     }
     pub fn get_time_to_accelerate(
@@ -1390,19 +1388,19 @@ impl Ship {
     pub fn set_follow_leader(&self, leader: Option<&Rc<dyn SpaceObject>>) {
         self.follow_leader.set_t(leader);
     }
-    pub fn set_follow_offset(&self, offset: Vector) {
+    pub fn set_follow_offset(&self, offset: Vec3) {
         self.follow_offset.set(offset);
     }
     pub fn get_follow_leader(&self) -> Option<Rc<dyn SpaceObject>> {
         self.follow_leader.get()
     }
-    pub fn get_follow_offset(&self) -> Vector {
+    pub fn get_follow_offset(&self) -> Vec3 {
         self.follow_offset.get()
     }
     pub fn generate_follow_offset(
         &self,
         leader: Option<&Rc<dyn ReadOnlySpaceObject>>,
-        offset: &mut Transform,
+        offset: &mut Affine3,
     ) -> bool {
         let Some(leader) = leader else {
             return false;
@@ -1413,22 +1411,21 @@ impl Ship {
                 && followed.get_id() == leader.get_id()
             {
                 let rank = ((index - 1) / Ship::FOLLOWERS_PER_RANK + 1) as f32;
-                let place = Vector::new(
+                let place = Vec3::new(
                     Ship::FOLLOWER_SIDE_SPACING * rank,
                     0.0 * rank,
                     rank * Ship::FOLLOWER_BACK_SPACING,
                 );
-                let mut turn = Matrix3::default();
-                turn.set_z_rotation(
+                let turn = Mat3::from_rotation_z(
                     ((((index - 1) % Ship::FOLLOWERS_PER_RANK) as f32 * MathConstants::PI) as f64
                         * 0.5) as f32,
                 );
                 offset.translation = turn * place;
-                let mut center = Vector::default();
+                let mut center = Vec3::default();
                 self.get_physical_radius(&mut center);
                 let orientation = self.get_orientation();
                 offset.translation = orientation * offset.translation + center;
-                offset.orientation = orientation;
+                offset.matrix3 = orientation;
                 return true;
             }
         }
@@ -1570,7 +1567,7 @@ impl GameObject for Ship {
             let linear = self.get_linear_drag() / self.get_mass();
             let angular = self.get_angular_drag();
             let inertia = PhysicsSystem::get_moment_of_inertia(&this);
-            let damping = Vector::new(
+            let damping = Vec3::new(
                 angular.x / inertia.x,
                 angular.y / inertia.y,
                 angular.z / inertia.z,
@@ -1650,10 +1647,10 @@ impl GameObject for Ship {
     fn unmake_physical(&self) {
         crate::common::simple_object_unmake_physical(self)
     }
-    fn get_physical_radius(&self, center: &mut Vector) -> f32 {
+    fn get_physical_radius(&self, center: &mut Vec3) -> f32 {
         crate::common::simple_object_get_physical_radius(self, center)
     }
-    fn beam_object(&self, position: Vector, orientation: Matrix3, wake: bool) {
+    fn beam_object(&self, position: Vec3, orientation: Mat3, wake: bool) {
         crate::common::simple_object_beam_object(self, position, orientation, wake)
     }
 }
@@ -1668,7 +1665,7 @@ impl SimpleObject for Ship {
     fn is_targetable(&self) -> bool {
         crate::common::equipped_object_is_targetable(self)
     }
-    fn initialize_physics(&self, velocity: Vector, angular_velocity: Vector) {
+    fn initialize_physics(&self, velocity: Vec3, angular_velocity: Vec3) {
         let parms = PhysicsSystemCreateParameters::new();
         parms.collision_group.set(PhysicsSystem::collision_group_of(
             self.simple_object_base().id.get(),
@@ -1792,22 +1789,22 @@ impl IInstanceHandler for Ship {
     fn destroy_instance(&self) {
         crate::common::game_object_destroy_instance(self)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         crate::common::engine_object_set_position(self, position)
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         crate::common::engine_object_get_position(self)
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         crate::common::engine_object_set_orientation(self, orientation)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         crate::common::engine_object_get_orientation(self)
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         crate::common::engine_object_set_transform(self, transform)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         crate::common::engine_object_get_transform(self)
     }
     fn joint_changed(&self) -> bool {

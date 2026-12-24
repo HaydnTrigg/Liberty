@@ -8,8 +8,8 @@ use crate::flight::ClientGameObject;
 use crate::flight::CreateEffectFactory;
 use crate::flight::TradeLane;
 use crate::flight::connect_client_equipment;
+use glam::Affine3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Transform;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::common::AnimationDatabase;
@@ -98,7 +98,8 @@ impl ClientTradeLaneEquip {
                 &mut part,
                 &mut hardpoint,
             ) {
-                let transform = Transform::new(hardpoint.orientation, hardpoint.point);
+                let transform =
+                    Affine3::from_mat3_translation(hardpoint.orientation, hardpoint.point);
                 CreateEffectFactory::basic().create_archetype_owner_engine_instance(
                     Some(effect),
                     Some(&object),

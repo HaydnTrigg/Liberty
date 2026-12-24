@@ -1,12 +1,11 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Vector;
-
 use super::{
     FxEmitter, FxMath, FxNode, FxNodeProperties, FxParticleMotion, FxRandom,
     FxSphereEmitterProperties,
 };
+use glam::Vec3;
 
 pub(crate) struct FxSphereEmitter {
     min_radius: Cell<f32>,
@@ -41,8 +40,8 @@ impl FxSphereEmitter {
         _node: &FxNode,
         emitter: &FxEmitter,
         particle_age: f32,
-        position: Vector,
-        velocity: Vector,
+        position: Vec3,
+        velocity: Vec3,
     ) {
         let direction = FxMath::random_direction();
         let motion = FxParticleMotion {

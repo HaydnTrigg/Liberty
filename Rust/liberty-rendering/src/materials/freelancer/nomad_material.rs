@@ -1,7 +1,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Vector};
 use liberty_files::ini::Numbers;
 use liberty_graphics::{CullMode, ScopedState, TextureArgument, TextureOperation, VertexItem};
 use liberty_platform::{PrimitiveType, VertexFormat};
@@ -13,6 +12,7 @@ use crate::materials::{
     MaterialTexture,
 };
 use crate::pipeline_extensions;
+use glam::Vec3;
 
 const TINT_TEXTURED: u32 = 0x0AFFE6;
 
@@ -74,10 +74,10 @@ impl NomadMaterial {
         }
     }
 
-    fn read_vector(stream: &VertexItem, vertex: i32, indexed: bool, source_size: i32) -> Vector {
+    fn read_vector(stream: &VertexItem, vertex: i32, indexed: bool, source_size: i32) -> Vec3 {
         let source = Self::source_item(stream, vertex, indexed, source_size, 12);
         if source.is_empty() {
-            Vector::default()
+            Vec3::default()
         } else {
             bytemuck::pod_read_unaligned(source)
         }
@@ -247,8 +247,7 @@ impl MaterialBase for NomadMaterial {
         let map_offset = MaterialVertexFormat::texture_coordinate_offset(format) as usize;
         pipeline_extensions::scratch_vertices(format, vertex_count, |destination| {
             let model_view = context.world_to_view * context.object_to_world;
-            let direction =
-                Matrix3::transpose_multiply(model_view.orientation, Vector::new(0.0, 0.0, -1.0));
+            let direction = model_view.matrix3.transpose() * Vec3::new(0.0, 0.0, -1.0);
 
             let indexed = vertices.is_indexed;
             let source_size = MaterialVertexFormat::size_of(vertices.format);

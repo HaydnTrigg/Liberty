@@ -3,7 +3,6 @@ use std::cmp::Ordering;
 use std::rc::Rc;
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_engine::scene::{ComponentSlot, EngineInstance, EngineInstanceRef};
 use liberty_graphics::{
     CompareFunction, CullMode, PipelineTexture, RenderPipelineRef, ScopedState,
@@ -19,6 +18,7 @@ use crate::materials::{
     AppearanceColor, AppearanceColorSlot, MaterialRef, MaterialServices, MaterialStates,
 };
 use crate::meshes::{IMesh, LodMode, RenderManager, RenderOptions, VMeshWire, VMeshWireframe};
+use glam::{Affine3, Vec3};
 
 const MATERIAL_NAMES: [&str; 9] = [
     "ColorizeMaterial",
@@ -280,14 +280,14 @@ impl AppearanceRenderer {
         }
         let mut written = 0usize;
         let mut r#box = [0.0f32; 6];
-        let mut corners = [Vector::default(); 4];
+        let mut corners = [Vec3::default(); 4];
 
         for shadow in instances {
             let instance = EngineInstance::live(shadow.instance.as_ref());
             let transform = instance
                 .as_ref()
                 .map(|instance| instance.transform())
-                .unwrap_or(Transform::identity());
+                .unwrap_or(Affine3::IDENTITY);
             let mut center = transform.translation;
 
             if !use_bounds
@@ -304,7 +304,7 @@ impl AppearanceRenderer {
                 r#box[3] = SHADOW_DEFAULT_BOTTOM;
                 r#box[4] = SHADOW_DEFAULT_Z;
                 r#box[5] = -SHADOW_DEFAULT_Z;
-                center += transform.orientation.get_k() * SHADOW_DEFAULT_OFFSET;
+                center += transform.matrix3.z_axis * SHADOW_DEFAULT_OFFSET;
             }
 
             let mut height = shadow.floor_height;
@@ -344,7 +344,7 @@ impl AppearanceRenderer {
                 << 24
                 | 0x00FFFFFF;
 
-            let forward = transform.orientation.get_k();
+            let forward = transform.matrix3.z_axis;
             let angle = forward.x.atan2(forward.z) as f64;
             let scaled_sine = (angle.sin() * scale as f64) as f32;
             let scaled_cosine = (angle.cos() * scale as f64) as f32;
@@ -358,22 +358,22 @@ impl AppearanceRenderer {
             let length_cosine = length * scaled_cosine;
             let length_sine = length * scaled_sine;
 
-            corners[0] = Vector::new(
+            corners[0] = Vec3::new(
                 center_x - width_cosine + length_sine,
                 height,
                 center_z + (width_sine + length_cosine),
             );
-            corners[1] = Vector::new(
+            corners[1] = Vec3::new(
                 center_x - width_cosine - length_sine,
                 height,
                 (center_z + width_sine) - length_cosine,
             );
-            corners[2] = Vector::new(
+            corners[2] = Vec3::new(
                 center_x + width_cosine - length_sine,
                 height,
                 (center_z - width_sine) - length_cosine,
             );
-            corners[3] = Vector::new(
+            corners[3] = Vec3::new(
                 center_x + width_cosine + length_sine,
                 height,
                 (center_z - width_sine) + length_cosine,

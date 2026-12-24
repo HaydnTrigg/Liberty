@@ -1,9 +1,9 @@
 use liberty_graphics::BlendFactor;
-use liberty_graphics::numerics::Vector4;
 
 use crate::materials::{
     MaterialBase, MaterialContext, MaterialFields, MaterialReader, MaterialStates, MaterialTexture,
 };
+use glam::Vec4;
 
 pub struct EcEtMaterial {
     base: MaterialFields,
@@ -16,7 +16,7 @@ impl EcEtMaterial {
         };
         material
             .base
-            .with_material(|values| values.emissive = Vector4::new(1.0, 1.0, 1.0, 0.0));
+            .with_material(|values| values.emissive = Vec4::new(1.0, 1.0, 1.0, 0.0));
         material
     }
 }

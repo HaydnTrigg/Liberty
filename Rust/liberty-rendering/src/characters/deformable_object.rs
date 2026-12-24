@@ -5,7 +5,7 @@ use std::rc::{Rc, Weak};
 
 use indexmap::IndexMap;
 use liberty_engine::cameras::{IRenderCamera, Visibility};
-use liberty_engine::mathematics::{Matrix3, Pose, Quaternion, Transform, Vector};
+use liberty_engine::mathematics::Pose;
 use liberty_engine::scene::animation::{
     AnimationComponent, AnimationOptions, ChannelDataType, ChannelObjectRef,
     IAnimationEventHandler, IVirtualChannel, ScriptInstanceRef, ScriptSet, ScriptStart,
@@ -24,6 +24,8 @@ use super::{
 };
 use crate::materials::MaterialRef;
 use crate::meshes::{LodMode, RenderOptions};
+use glam::{Affine3, Mat3, Quat, Vec3};
+use liberty_engine::mathematics::{quat_from_wxyz, quat_to_wxyz};
 
 const MAXIMUM_PART_MESHES: usize = 8;
 
@@ -55,7 +57,7 @@ struct DeformableEventHandler {
 }
 
 impl IAnimationEventHandler for DeformableEventHandler {
-    fn on_loop(&self, channel: &ChannelObjectRef, transform: &mut Transform) {
+    fn on_loop(&self, channel: &ChannelObjectRef, transform: &mut Affine3) {
         if let Some(owner) = self.owner.upgrade() {
             owner.on_loop(channel, transform);
         }
@@ -116,15 +118,15 @@ impl DeformableObject {
         first.skeleton().root()
     }
 
-    fn root_transform(&self) -> Transform {
+    fn root_transform(&self) -> Affine3 {
         let first = self.parts.borrow()[0].clone();
         first.skeleton().bones()[0].transform()
     }
 
-    fn get_heading_quaternion(orientation: Matrix3) -> Quaternion {
-        let heading = orientation.get_k();
+    fn get_heading_quaternion(orientation: Mat3) -> Quat {
+        let heading = orientation.z_axis;
         let angle = (heading.x as f64).atan2(heading.z as f64) as f32;
-        Quaternion::from_axis_angle(Vector::new(0.0, 1.0, 0.0), angle)
+        Quat::from_axis_angle(Vec3::Y, angle)
     }
 
     fn read_fractions(levels: &UtfEntry, fractions: &mut [f32]) -> i32 {
@@ -381,7 +383,7 @@ impl DeformableObject {
         let mut visibility = Visibility::Undetermined;
 
         let mut radius = 0.0f32;
-        let mut center = Vector::new(0.0, 0.0, 0.0);
+        let mut center = Vec3::new(0.0, 0.0, 0.0);
 
         let parts = self.parts();
         for (part_index, part) in parts.iter().enumerate() {
@@ -390,7 +392,7 @@ impl DeformableObject {
                 center = part_center;
             }
 
-            let view_position = camera.inverse_transform() * center;
+            let view_position = camera.inverse_transform().transform_point3(center);
             let part_visibility = camera.object_visibility(view_position, radius);
             if part_visibility > Visibility::SubPixel {
                 part.render(camera);
@@ -451,7 +453,7 @@ impl DeformableObject {
 
         let scale = 1.0f32;
 
-        let mut offset = Vector::new(0.0, 0.0, 0.0);
+        let mut offset = Vec3::new(0.0, 0.0, 0.0);
         if start_time > 0.0 {
             match instance.get_root_offset(
                 options,
@@ -467,7 +469,7 @@ impl DeformableObject {
                     offset.x = 0.0;
                 }
                 None => {
-                    offset = Vector::default();
+                    offset = Vec3::default();
                 }
             }
         }
@@ -479,18 +481,16 @@ impl DeformableObject {
         };
 
         let start_height = self.floor_height.get() + animation_height;
-        let height_position = offset + Vector::new(position.x, start_height, position.z);
+        let height_position = offset + Vec3::new(position.x, start_height, position.z);
 
         let heading_quaternion = if heading < 0.0 {
-            Self::get_heading_quaternion(self.root_transform().orientation)
+            Self::get_heading_quaternion(self.root_transform().matrix3)
         } else {
-            Quaternion::from_axis_angle(Vector::new(0.0, 1.0, 0.0), heading)
+            Quat::from_axis_angle(Vec3::Y, heading)
         };
 
-        let start = Transform::new(
-            Matrix3::from_quaternion(heading_quaternion),
-            height_position,
-        );
+        let start =
+            Affine3::from_mat3_translation(Mat3::from_quat(heading_quaternion), height_position);
 
         if 0 <= instance.start(ScriptStart {
             options,
@@ -566,7 +566,7 @@ impl DeformableObject {
         }
     }
 
-    pub fn set_position(&self, position: Vector) {
+    pub fn set_position(&self, position: Vec3) {
         self.update();
 
         let mut new_position = position;
@@ -621,7 +621,7 @@ impl DeformableObject {
         }
     }
 
-    pub fn set_orientation(&self, orientation: Matrix3) {
+    pub fn set_orientation(&self, orientation: Mat3) {
         let links = self.active_scripts.borrow().clone();
         for link in &links {
             if !link.is_aim()
@@ -675,7 +675,7 @@ impl DeformableObject {
             if difference.abs() > FLOAT_EPSILON
                 && let Some(instance) = link.instance()
             {
-                instance.adjust_start_position(Vector::new(0.0, difference, 0.0));
+                instance.adjust_start_position(Vec3::new(0.0, difference, 0.0));
             }
         }
     }
@@ -702,14 +702,14 @@ impl DeformableObject {
         }
     }
 
-    pub fn get_bounding_sphere(&self) -> Option<(f32, Vector)> {
+    pub fn get_bounding_sphere(&self) -> Option<(f32, Vec3)> {
         let parts = self.parts();
         if parts.is_empty() {
             return None;
         }
 
         let mut enclosing_radius = 0.0f32;
-        let mut enclosing_center = Vector::new(0.0, 0.0, 0.0);
+        let mut enclosing_center = Vec3::new(0.0, 0.0, 0.0);
         let mut found = false;
 
         for part in &parts {
@@ -719,7 +719,7 @@ impl DeformableObject {
                     enclosing_center = part_center;
                     found = true;
                 } else {
-                    part_radius += (part_center - enclosing_center).magnitude();
+                    part_radius += (part_center - enclosing_center).length();
                     if part_radius > enclosing_radius {
                         enclosing_radius = part_radius;
                     }
@@ -757,7 +757,7 @@ impl DeformableObject {
             };
 
             if info.r#type == JointType::Spherical {
-                let magnitude = info.child_point.magnitude();
+                let magnitude = info.child_point.length();
                 child_offset = magnitude as f64 > 1e-5;
             }
 
@@ -841,12 +841,9 @@ impl DeformableObject {
             aim.add_channel(channel.clone());
             self.animation.start(channel.as_ref(), Some(&parameters));
 
-            Quaternion::identity().copy_to(&mut state);
+            quat_to_wxyz(Quat::IDENTITY, &mut state);
             joint.get_joint_state(&mut state);
-            aim.set_preferred_orientation(
-                joint_index,
-                Matrix3::from_quaternion(Quaternion::from(&state)),
-            );
+            aim.set_preferred_orientation(joint_index, Mat3::from_quat(quat_from_wxyz(&state)));
         }
 
         Some(link)
@@ -889,7 +886,7 @@ impl DeformableObject {
         })
     }
 
-    fn on_loop(&self, channel: &ChannelObjectRef, transform: &mut Transform) {
+    fn on_loop(&self, channel: &ChannelObjectRef, transform: &mut Affine3) {
         let Some(link) = self.find_script(channel) else {
             return;
         };
@@ -903,8 +900,7 @@ impl DeformableObject {
 
         let height = self.floor_height.get() + animation_height;
 
-        transform.translation = Vector::new(position.x, height, position.z);
-        transform.orientation =
-            Matrix3::from_quaternion(Self::get_heading_quaternion(transform.orientation));
+        transform.translation = Vec3::new(position.x, height, position.z);
+        transform.matrix3 = Mat3::from_quat(Self::get_heading_quaternion(transform.matrix3));
     }
 }

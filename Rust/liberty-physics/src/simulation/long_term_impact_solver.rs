@@ -4,6 +4,7 @@ use std::rc::{Rc, Weak};
 use crate::collisions::*;
 use crate::simulation::*;
 use crate::utility::*;
+use glam::Vec3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ImpactData {
@@ -31,9 +32,9 @@ pub struct LongTermImpactSolver {
     pub virtual_mass: Cell<f32>,
     pub inverse_virtual_mass: Cell<f32>,
     pub contact_cores: [OptLink<Core>; 2],
-    pub friction_span_vectors: Cell<[FloatPoint; 2]>,
-    pub contact_point_core_space: Cell<[FloatPoint; 2]>,
-    pub contact_cross_normal_core_space: Cell<[FloatPoint; 2]>,
+    pub friction_span_vectors: Cell<[Vec3; 2]>,
+    pub contact_point_core_space: Cell<[Vec3; 2]>,
+    pub contact_cross_normal_core_space: Cell<[Vec3; 2]>,
 }
 
 impl LongTermImpactSolver {
@@ -50,9 +51,9 @@ impl LongTermImpactSolver {
             virtual_mass: Cell::new(0.0),
             inverse_virtual_mass: Cell::new(0.0),
             contact_cores: [OptLink::none(), OptLink::none()],
-            friction_span_vectors: Cell::new([FloatPoint::default(); 2]),
-            contact_point_core_space: Cell::new([FloatPoint::default(); 2]),
-            contact_cross_normal_core_space: Cell::new([FloatPoint::default(); 2]),
+            friction_span_vectors: Cell::new([Vec3::default(); 2]),
+            contact_point_core_space: Cell::new([Vec3::default(); 2]),
+            contact_cross_normal_core_space: Cell::new([Vec3::default(); 2]),
         });
         solver.initialize_temporary_contact_info();
         solver
@@ -75,11 +76,11 @@ impl LongTermImpactSolver {
             result = first_core
                 .speed
                 .get()
-                .dot_product(&self.situation.surface_normal.get())
+                .dot(self.situation.surface_normal.get())
                 + first_core
                     .rotation_speed
                     .get()
-                    .dot_product(&self.contact_cross_normal_core_space.get()[0]);
+                    .dot(self.contact_cross_normal_core_space.get()[0]);
         }
 
         let second_core = self.contact_cores[1].get();
@@ -87,11 +88,11 @@ impl LongTermImpactSolver {
             result -= second_core
                 .speed
                 .get()
-                .dot_product(&self.situation.surface_normal.get())
+                .dot(self.situation.surface_normal.get())
                 + second_core
                     .rotation_speed
                     .get()
-                    .dot_product(&self.contact_cross_normal_core_space.get()[1]);
+                    .dot(self.contact_cross_normal_core_space.get()[1]);
         }
         result
     }
@@ -139,10 +140,9 @@ impl LongTermImpactSolver {
 
         long_term_solver.do_impact_long_term(&mut pushed_cores, rescue_speed_addon, &contact_point);
 
-        let mut speed_for_callback = FloatPoint::default();
-        speed_for_callback.set(&long_term_solver.situation.speed.get());
+        let mut speed_for_callback = long_term_solver.situation.speed.get();
         if second_core.physically_unmovable.get() {
-            speed_for_callback.multiply(-1.0);
+            speed_for_callback *= -1.0;
         }
 
         let mut impact_system = ImpactSystem::new(
@@ -152,9 +152,7 @@ impl LongTermImpactSolver {
         impact_system.initialize_and_solve_impact_system(mindist, &core_pair, &contact_point);
 
         let time_since_last_collision = now_time - last_time;
-        let mut speed = long_term_solver.situation.speed.get();
-        speed.set(&speed_for_callback);
-        long_term_solver.situation.speed.set(speed);
+        long_term_solver.situation.speed.set(speed_for_callback);
         environment
             .world
             .get()
@@ -167,13 +165,12 @@ impl LongTermImpactSolver {
         rescue_speed_addon: f32,
         contact_point: &ContactPoint,
     ) {
-        let mut flipped_surface_normal = FloatPoint::default();
         let first_contact_core = self.contact_cores[0].get();
         let second_contact_core = self.contact_cores[1].get();
         let cores: [Rc<Core>; 2];
-        let first_object_point: FloatPoint;
-        let second_object_point: FloatPoint;
-        let surface_normal: FloatPoint;
+        let first_object_point: Vec3;
+        let second_object_point: Vec3;
+        let surface_normal: Vec3;
         if let Some(second_contact_core) = second_contact_core {
             cores = [
                 first_contact_core.unwrap_or_else(|| {
@@ -193,8 +190,7 @@ impl LongTermImpactSolver {
 
             first_object_point = self.contact_point_core_space.get()[1];
             second_object_point = self.contact_point_core_space.get()[0];
-            flipped_surface_normal.set_negative(&self.situation.surface_normal.get());
-            surface_normal = flipped_surface_normal;
+            surface_normal = -self.situation.surface_normal.get();
         }
         let mut impact_solver = ImpactSolver::new(
             cores,

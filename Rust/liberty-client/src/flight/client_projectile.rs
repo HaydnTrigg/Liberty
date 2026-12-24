@@ -10,8 +10,7 @@ use crate::flight::CurrentSystem;
 use crate::flight::EffectInstance;
 use crate::flight::ObjectKind;
 use crate::flight::Space;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_game::common::GameMode;
 use liberty_game::common::UpdateLevel;
 use std::cell::Cell;
@@ -53,7 +52,7 @@ pub trait ClientProjectile: ClientSimple {
             );
         }
     }
-    fn get_constant_effect_transform(&self) -> Transform {
+    fn get_constant_effect_transform(&self) -> Affine3 {
         client_projectile_get_constant_effect_transform(self)
     }
     fn update_common_object(&self, delta_time: f32) {
@@ -134,7 +133,7 @@ pub fn client_projectile_update<This: ClientProjectile + ?Sized>(this: &This, de
 
 pub fn client_projectile_explode<This: ClientProjectile + ?Sized>(
     this: &This,
-    position: Option<Vector>,
+    position: Option<Vec3>,
 ) {
     this.client_game_object_base()
         .effects
@@ -144,6 +143,6 @@ pub fn client_projectile_explode<This: ClientProjectile + ?Sized>(
 
 pub fn client_projectile_get_constant_effect_transform<This: ClientProjectile + ?Sized>(
     _this: &This,
-) -> Transform {
-    Transform::identity()
+) -> Affine3 {
+    Affine3::IDENTITY
 }

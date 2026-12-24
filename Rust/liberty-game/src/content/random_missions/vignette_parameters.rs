@@ -2,7 +2,7 @@ use crate::common::BaseId;
 use crate::common::ClientId;
 use crate::common::ReputationGroupId;
 use crate::common::SystemId;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -18,7 +18,7 @@ pub struct VignetteParameters {
     pub offer_base: Cell<BaseId>,
     pub difficulty: Cell<f32>,
     pub zone: Cell<u32>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub player: Cell<ClientId>,
     pub system: Cell<SystemId>,
 }
@@ -35,7 +35,7 @@ impl VignetteParameters {
             offer_base: Cell::new(BaseId::default()),
             difficulty: Cell::new(0.0),
             zone: Cell::new(0),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             player: Cell::new(ClientId::default()),
             system: Cell::new(SystemId::default()),
         })

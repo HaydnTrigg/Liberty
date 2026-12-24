@@ -36,7 +36,7 @@ use crate::interface::same_window;
 use crate::screens::Chat;
 use crate::screens::NeuroNetPreferences;
 use crate::screens::Player;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
@@ -278,7 +278,7 @@ impl Intro {
         }
         keys.dispose();
     }
-    pub fn set_offset(control: &Rc<dyn WindowControl>, offset: Vector) {
+    pub fn set_offset(control: &Rc<dyn WindowControl>, offset: Vec3) {
         control.set_model_offset(offset);
     }
     pub fn set_table_cell(
@@ -435,7 +435,7 @@ impl Intro {
             if button.message.get() == state.0 {
                 let corner = button.window3_d_base().transform.get().translation;
                 return MouseRay::world_to_pixel(
-                    Vector::new(
+                    Vec3::new(
                         corner.x + button.base.width.get() * 0.5,
                         corner.y - button.base.height.get() * 0.5,
                         corner.z,

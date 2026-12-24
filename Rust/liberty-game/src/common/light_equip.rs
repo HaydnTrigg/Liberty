@@ -12,8 +12,7 @@ use crate::common::equip_activate;
 use crate::common::equipment_archetype_as;
 use crate::common::notifications::EquipDisconnectingNotification;
 use crate::common::notifications::Notification;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -86,11 +85,7 @@ impl Equip for LightEquip {
     fn destroy(&self) {
         crate::common::external_equip_destroy(self)
     }
-    fn get_connection_position_orientation(
-        &self,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-    ) {
+    fn get_connection_position_orientation(&self, position: &mut Vec3, orientation: &mut Mat3) {
         crate::common::external_equip_get_connection_position_orientation(
             self,
             position,

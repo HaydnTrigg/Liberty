@@ -2,8 +2,7 @@ use crate::flight::ClientFuseAction;
 use crate::flight::ClientFuseActionBase;
 use crate::flight::ObjectDatabase;
 use crate::flight::ObjectKind;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::HardpointInfo;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CacheString;
@@ -24,7 +23,7 @@ pub struct ClientImpulseAction {
     pub hardpoint: RefCell<CacheString>,
     pub force: Cell<f32>,
     pub radius: Cell<f32>,
-    pub position_offset: Cell<Vector>,
+    pub position_offset: Cell<Vec3>,
 }
 
 impl ClientImpulseAction {
@@ -35,7 +34,7 @@ impl ClientImpulseAction {
             hardpoint: RefCell::new(CacheString::new()),
             force: Cell::new(0.0),
             radius: Cell::new(0.0),
-            position_offset: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            position_offset: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -99,9 +98,8 @@ impl FuseAction for ClientImpulseAction {
                 &mut placement,
             ) {
                 Hierarchy::hardpoint_to_world(owner.get_instance().as_ref(), &mut placement);
-                let point =
-                    Matrix3::transpose_multiply(placement.orientation, self.position_offset.get())
-                        + placement.point;
+                let point = (placement.orientation.transpose() * self.position_offset.get())
+                    + placement.point;
 
                 let force = self.force.get();
                 let radius = self.radius.get();
@@ -110,10 +108,10 @@ impl FuseAction for ClientImpulseAction {
                     while let Some(game_object) = next {
                         let common_object = game_object.required_common_object();
                         let mut impulse = common_object.get_position() - point;
-                        let distance = impulse.magnitude();
+                        let distance = impulse.length();
                         if force > 0.0 && distance < radius {
                             if f64::from(distance) < 0.0001 {
-                                impulse = Vector::new(0.0, force, 0.0);
+                                impulse = Vec3::new(0.0, force, 0.0);
                             } else {
                                 impulse *= ((1.0 - f64::from(distance / radius)) * f64::from(force)
                                     / f64::from(distance))

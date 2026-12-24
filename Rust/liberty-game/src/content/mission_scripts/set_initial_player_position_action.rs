@@ -2,10 +2,7 @@ use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
 use crate::server::players::Player;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -15,7 +12,7 @@ use std::rc::Weak;
 pub struct SetInitialPlayerPositionAction {
     pub this: Weak<Self>,
     pub base: TriggerActionBase,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
 }
 
 impl SetInitialPlayerPositionAction {
@@ -23,7 +20,7 @@ impl SetInitialPlayerPositionAction {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: TriggerActionBase::new(mission.clone()),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -45,16 +42,16 @@ impl TriggerAction for SetInitialPlayerPositionAction {
         let z = ini.get_float(2);
         let y = ini.get_float(1);
         let x = ini.get_float(0);
-        transform.translation = Vector::new(x, y, z);
+        transform.translation = Vec3::new(x, y, z);
         let orientation_z = ini.get_float(6);
         let orientation_y = ini.get_float(5);
         let orientation_x = ini.get_float(4);
         let orientation_w = ini.get_float(3);
-        transform.orientation = Matrix3::from_quaternion(Quaternion::new(
-            orientation_w,
+        transform.matrix3 = Mat3::from_quat(Quat::from_xyzw(
             orientation_x,
             orientation_y,
             orientation_z,
+            orientation_w,
         ));
         self.transform.set(transform);
     }
@@ -67,7 +64,7 @@ impl TriggerAction for SetInitialPlayerPositionAction {
         ) {
             Player::set_initial_orientation(
                 mission.mission_base().owner_client.get(),
-                transform.orientation,
+                transform.matrix3,
             );
         }
     }

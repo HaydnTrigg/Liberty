@@ -14,8 +14,8 @@ use crate::flight::HeadLight;
 use crate::flight::SpaceRandom;
 use crate::flight::effect_delete;
 use crate::flight::game_light::GameLight;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -128,7 +128,7 @@ impl FlashLight {
             direction.x *= inverse_length;
             direction.y *= inverse_length;
             direction.z *= inverse_length;
-            let cosine = Vector::dot(direction, world.orientation.get_k());
+            let cosine = Vec3::dot(direction, world.matrix3.z_axis);
             if cosine < flare_cone_max {
                 alpha = 0.0;
             } else if cosine < flare_cone_min {
@@ -158,7 +158,7 @@ impl Effect for FlashLight {
     fn effect_rc(&self) -> Rc<dyn Effect> {
         self.rc()
     }
-    fn get_sphere(&self, center: &mut Vector) -> f32 {
+    fn get_sphere(&self, center: &mut Vec3) -> f32 {
         let world = self.get_world_transform();
         *center = world.translation;
         let equipment = self.equipment();

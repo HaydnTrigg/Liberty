@@ -15,11 +15,9 @@ use crate::flight::GateTunnelSpline;
 use crate::flight::GateTunnelState;
 use crate::flight::SpaceRandom;
 use crate::flight::SplineValues;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
@@ -62,8 +60,8 @@ pub struct GateTunnel {
     pub ring_steps: Cell<f32>,
     pub min_rotation: Cell<f32>,
     pub max_rotation: Cell<f32>,
-    pub min_rgb: Cell<Vector>,
-    pub max_rgb: Cell<Vector>,
+    pub min_rgb: Cell<Vec3>,
+    pub max_rgb: Cell<Vec3>,
     pub center_x: Rc<GateTunnelSpline>,
     pub center_y: Rc<GateTunnelSpline>,
     pub center_z: Rc<GateTunnelSpline>,
@@ -73,16 +71,16 @@ pub struct GateTunnel {
     pub red: Rc<GateTunnelSpline>,
     pub green: Rc<GateTunnelSpline>,
     pub blue: Rc<GateTunnelSpline>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub ship: RefCell<Option<Rc<ClientShip>>>,
     pub time_in_tunnel: Cell<f32>,
     pub current_span: Cell<i32>,
     pub progress: Cell<f32>,
-    pub ship_position: Cell<Vector>,
-    pub ship_orientation: Cell<Matrix3>,
+    pub ship_position: Cell<Vec3>,
+    pub ship_orientation: Cell<Mat3>,
     pub state: Cell<GateTunnelState>,
     pub light: RefCell<Option<Rc<dyn GameLight>>>,
-    pub light_direction: Cell<Vector>,
+    pub light_direction: Cell<Vec3>,
 }
 
 impl GateTunnel {
@@ -118,8 +116,8 @@ impl GateTunnel {
             ring_steps: Cell::new(12.0),
             min_rotation: Cell::new(-MathConstants::PI),
             max_rotation: Cell::new(MathConstants::PI),
-            min_rgb: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            max_rgb: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            min_rgb: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            max_rgb: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             center_x: GateTunnelSpline::new(),
             center_y: GateTunnelSpline::new(),
             center_z: GateTunnelSpline::new(),
@@ -129,16 +127,16 @@ impl GateTunnel {
             red: GateTunnelSpline::new(),
             green: GateTunnelSpline::new(),
             blue: GateTunnelSpline::new(),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             ship: RefCell::new(None),
             time_in_tunnel: Cell::new(0.0),
             current_span: Cell::new(0),
             progress: Cell::new(0.0),
-            ship_position: Cell::new(Vector::default()),
-            ship_orientation: Cell::new(Matrix3::default()),
+            ship_position: Cell::new(Vec3::default()),
+            ship_orientation: Cell::new(Mat3::default()),
             state: Cell::new(GateTunnelState::JumpDone),
             light: RefCell::new(None),
-            light_direction: Cell::new(Vector::new(0.0, 1.0, 0.0)),
+            light_direction: Cell::new(Vec3::new(0.0, 1.0, 0.0)),
         });
         tunnel.set_state(GateTunnelState::JumpDone);
         tunnel
@@ -148,11 +146,11 @@ impl GateTunnel {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn point_at(&self, progress: f32) -> Vector {
+    pub fn point_at(&self, progress: f32) -> Vec3 {
         let z = self.center_z.evaluate(progress);
         let y = self.center_y.evaluate(progress);
         let x = self.center_x.evaluate(progress);
-        self.transform.get() * Vector::new(x, y, z)
+        self.transform.get().transform_point3(Vec3::new(x, y, z))
     }
     pub fn release_light(&self) {
         let light = self.light.borrow_mut().take();
@@ -269,14 +267,14 @@ impl GateTunnel {
     pub fn spans_kept() -> i32 {
         Self::SPANS_AHEAD + Self::SPANS_EXTRA + Self::SPANS_BEHIND + 1
     }
-    pub fn read_color(ini: &mut IniReader) -> Vector {
+    pub fn read_color(ini: &mut IniReader) -> Vec3 {
         let z = ini.get_int(2) as f32 * (1.0 / 255.0);
         let y = ini.get_int(1) as f32 * (1.0 / 255.0);
         let x = ini.get_int(0) as f32 * (1.0 / 255.0);
-        Vector::new(x, y, z)
+        Vec3::new(x, y, z)
     }
     pub fn read_layer(ini: &mut IniReader, layer: &Rc<GateTunnelLayer>) {
-        layer.color.set(Vector::new(0.5, 0.5, 0.5));
+        layer.color.set(Vec3::new(0.5, 0.5, 0.5));
         layer.near_alpha.set(1.0);
         layer.far_alpha.set(0.0);
         layer.radius_factor.set(1.0);
@@ -436,7 +434,7 @@ impl GateTunnel {
         let light = GameLightBase::new_rc();
         *self.light.borrow_mut() = Some(light.clone());
         light.set_type(LightType::Directional, false);
-        light.set_position(Vector::new(0.0, 0.0, 0.0));
+        light.set_position(Vec3::new(0.0, 0.0, 0.0));
         light.set_color_color(Rgb {
             r: 255,
             g: 255,
@@ -446,8 +444,8 @@ impl GateTunnel {
 
         let z = SpaceRandom::next_fraction();
         let x = SpaceRandom::next_fraction();
-        let mut light_direction = Vector::new((x * 2.0 - 1.0) as f32, -5.0, (z * 2.0 - 1.0) as f32);
-        light_direction.normalize();
+        let mut light_direction = Vec3::new((x * 2.0 - 1.0) as f32, -5.0, (z * 2.0 - 1.0) as f32);
+        light_direction = light_direction.normalize();
         self.light_direction.set(light_direction);
         light.set_direction(light_direction);
 
@@ -553,17 +551,17 @@ impl GateTunnel {
                 self.ship_position.set(ship_position);
                 let there = self.point_at(self.progress.get() + Self::LOOK_AHEAD);
                 let mut axis_k = there - ship_position;
-                axis_k.normalize();
+                axis_k = axis_k.normalize();
                 axis_k = -axis_k;
-                let mut axis_i = -Vector::cross(axis_k, Vector::new(0.0, 1.0, 0.0));
-                let mut axis_j = Vector::cross(axis_k, axis_i);
+                let mut axis_i = -Vec3::cross(axis_k, Vec3::new(0.0, 1.0, 0.0));
+                let mut axis_j = Vec3::cross(axis_k, axis_i);
                 let mut ship_orientation = self.ship_orientation.get();
-                axis_i.normalize();
-                ship_orientation.set_i(axis_i);
-                axis_j.normalize();
-                ship_orientation.set_j(axis_j);
-                axis_k.normalize();
-                ship_orientation.set_k(axis_k);
+                axis_i = axis_i.normalize();
+                ship_orientation.x_axis = axis_i;
+                axis_j = axis_j.normalize();
+                ship_orientation.y_axis = axis_j;
+                axis_k = axis_k.normalize();
+                ship_orientation.z_axis = axis_k;
                 self.ship_orientation.set(ship_orientation);
                 let ship = self.ship.borrow().clone();
                 if let Some(ship) = ship {
@@ -575,7 +573,7 @@ impl GateTunnel {
 
         let light = self.light.borrow().clone();
         if let Some(light) = light.filter(|light| light.engine_light_base().enabled.get()) {
-            let mut color = Vector::new(0.8, 0.8, 1.0);
+            let mut color = Vec3::new(0.8, 0.8, 1.0);
             let flicker = SpaceRandom::next_fraction() as f32;
             color *= (1.0 - f64::from(GameRandom::next_single() * flicker)) as f32;
             light.set_color(Rgba::new_color(color * 255.0));
@@ -585,12 +583,12 @@ impl GateTunnel {
             let z = SpaceRandom::next_fraction();
             let y = SpaceRandom::next_fraction();
             let x = SpaceRandom::next_fraction();
-            light_direction += Vector::new(
+            light_direction += Vec3::new(
                 (x * 2.0 - 1.0) as f32,
                 (y * 2.0 - 1.0) as f32,
                 (z * 2.0 - 1.0) as f32,
             );
-            light_direction.normalize();
+            light_direction = light_direction.normalize();
             self.light_direction.set(light_direction);
             light.set_direction(light_direction);
         }
@@ -636,7 +634,7 @@ impl GateTunnel {
         OpenGl::depth_mask(true);
         OpenGl::disable(GlCapability::Blend);
     }
-    pub fn frame_at(&self, progress: f32) -> Transform {
+    pub fn frame_at(&self, progress: f32) -> Affine3 {
         let mut next = (f64::from(progress) + 0.000005) as f32;
         if next > 1.0 {
             next = (f64::from(progress) - 0.000005) as f32;
@@ -645,14 +643,14 @@ impl GateTunnel {
         let here = self.point_at(progress);
         let there = self.point_at(next);
         let mut axis_k = there - here;
-        axis_k.normalize();
+        axis_k = axis_k.normalize();
         axis_k = -axis_k;
-        let axis_i = -Vector::cross(axis_k, Vector::new(0.0, 1.0, 0.0));
-        let axis_j = Vector::cross(axis_k, axis_i);
-        let mut frame = Transform::identity();
-        frame.orientation.set_i(axis_i);
-        frame.orientation.set_j(axis_j);
-        frame.orientation.set_k(axis_k);
+        let axis_i = -Vec3::cross(axis_k, Vec3::new(0.0, 1.0, 0.0));
+        let axis_j = Vec3::cross(axis_k, axis_i);
+        let mut frame = Affine3::IDENTITY;
+        frame.matrix3.x_axis = axis_i;
+        frame.matrix3.y_axis = axis_j;
+        frame.matrix3.z_axis = axis_k;
         frame.translation = here;
         frame
     }
@@ -748,12 +746,12 @@ impl GateTunnel {
             let mut around = 0.0f32;
             while around <= 1.0 {
                 let angle = around * std::f32::consts::TAU;
-                let ring_start = frame_start.rotate(Vector::new(
+                let ring_start = frame_start.transform_vector3(Vec3::new(
                     radius_start * angle.cos(),
                     radius_start * angle.sin(),
                     0.0,
                 ));
-                let ring_end = frame_end.rotate(Vector::new(
+                let ring_end = frame_end.transform_vector3(Vec3::new(
                     radius_end * angle.cos(),
                     radius_end * angle.sin(),
                     0.0,

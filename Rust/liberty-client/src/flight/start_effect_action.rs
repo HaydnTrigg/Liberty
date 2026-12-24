@@ -3,7 +3,7 @@ use crate::flight::ClientFuseAction;
 use crate::flight::ClientFuseActionBase;
 use crate::flight::CreateEffectFactory;
 use crate::flight::EffectInstance;
-use liberty_engine::mathematics::Transform;
+use glam::{Affine3, Mat3};
 use liberty_engine::scene::HardpointInfo;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
@@ -113,7 +113,9 @@ impl FuseAction for StartEffectAction {
                 let roll = ini.get_float(1);
                 let yaw = ini.get_float(2);
                 let mut offset = attachment.offset.get();
-                offset.orientation.set_orientation(pitch, roll, yaw);
+                offset.matrix3 = Mat3::from_rotation_z(roll.to_radians())
+                    * Mat3::from_rotation_x(pitch.to_radians())
+                    * Mat3::from_rotation_y(yaw.to_radians());
                 attachment.offset.set(offset);
             }
         }
@@ -123,7 +125,7 @@ impl FuseAction for StartEffectAction {
         if !self.is_triggered() {
             let owner = self.owner();
             let mut instance = None;
-            let mut transform = Transform::identity();
+            let mut transform = Affine3::IDENTITY;
             let mut found = false;
 
             let attachments = self.attachments.borrow().clone();
@@ -154,8 +156,8 @@ impl FuseAction for StartEffectAction {
                             transform.translation = placement.orientation
                                 * attachment.offset.get().translation
                                 + placement.point;
-                            transform.orientation =
-                                placement.orientation * attachment.offset.get().orientation;
+                            transform.matrix3 =
+                                placement.orientation * attachment.offset.get().matrix3;
                             found = true;
                         }
                     }
@@ -180,9 +182,8 @@ impl FuseAction for StartEffectAction {
                     Some(&self.instance),
                 );
             } else if found {
-                let world_transform = instance
-                    .map_or(Transform::identity(), |instance| instance.transform())
-                    * transform;
+                let world_transform =
+                    instance.map_or(Affine3::IDENTITY, |instance| instance.transform()) * transform;
                 CreateEffectFactory::basic().create(
                     self.effect.get(),
                     world_transform,
@@ -242,7 +243,7 @@ impl ClientFuseAction for StartEffectAction {
 pub struct StartEffectActionAttachment {
     pub this: Weak<Self>,
     pub hardpoint: RefCell<CacheString>,
-    pub offset: Cell<Transform>,
+    pub offset: Cell<Affine3>,
 }
 
 impl StartEffectActionAttachment {
@@ -250,7 +251,7 @@ impl StartEffectActionAttachment {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             hardpoint: RefCell::new(CacheString::new()),
-            offset: Cell::new(Transform::identity()),
+            offset: Cell::new(Affine3::IDENTITY),
         })
     }
     pub fn rc(&self) -> Rc<Self> {

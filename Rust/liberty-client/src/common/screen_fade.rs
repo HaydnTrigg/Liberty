@@ -2,17 +2,17 @@ use crate::common::DisplayManager;
 use crate::common::GlCapability;
 use crate::common::OpenGl;
 use crate::common::PrimitiveMode;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::BlendFactor;
 use std::cell::Cell;
 use std::rc::Rc;
 
 thread_local! {
     static SCREEN_FADE_DURATION: Cell<f32> = const { Cell::new(1.0) };
-    static SCREEN_FADE_BLACK: Cell<Vector> = Cell::new(Default::default());
+    static SCREEN_FADE_BLACK: Cell<Vec3> = Cell::new(Default::default());
     static SCREEN_FADE_RATE: Cell<f32> = const { Cell::new(1.0) };
-    static SCREEN_FADE_COLOR: Cell<Vector> = Cell::new(Default::default());
+    static SCREEN_FADE_COLOR: Cell<Vec3> = Cell::new(Default::default());
     static SCREEN_FADE_ALPHA: Cell<f32> = const { Cell::new(1.0) };
     static SCREEN_FADE_FADING: Cell<bool> = const { Cell::new(true) };
     static SCREEN_FADE_TARGET: Cell<f32> = Cell::new(Default::default());
@@ -31,10 +31,10 @@ impl ScreenFade {
     pub fn set_duration(value: f32) {
         SCREEN_FADE_DURATION.with(|cell| cell.set(value));
     }
-    pub fn black() -> Vector {
+    pub fn black() -> Vec3 {
         SCREEN_FADE_BLACK.with(Cell::get)
     }
-    pub fn set_black(value: Vector) {
+    pub fn set_black(value: Vec3) {
         SCREEN_FADE_BLACK.with(|cell| cell.set(value));
     }
     pub fn rate() -> f32 {
@@ -43,10 +43,10 @@ impl ScreenFade {
     pub fn set_rate(value: f32) {
         SCREEN_FADE_RATE.with(|cell| cell.set(value));
     }
-    pub fn color() -> Vector {
+    pub fn color() -> Vec3 {
         SCREEN_FADE_COLOR.with(Cell::get)
     }
-    pub fn set_color(value: Vector) {
+    pub fn set_color(value: Vec3) {
         SCREEN_FADE_COLOR.with(|cell| cell.set(value));
     }
     pub fn fading() -> bool {
@@ -112,7 +112,7 @@ impl ScreenFade {
         ScreenFade::set_alpha_f32(0.0);
         ScreenFade::start(1.0);
     }
-    pub fn fade_in_from(color: Vector, time: f32, from_full: bool) {
+    pub fn fade_in_from(color: Vec3, time: f32, from_full: bool) {
         if from_full {
             ScreenFade::set_alpha_f32(1.0);
         }
@@ -124,7 +124,7 @@ impl ScreenFade {
 
         ScreenFade::start(0.0);
     }
-    pub fn fade_out_to(color: Vector, time: f32) {
+    pub fn fade_out_to(color: Vec3, time: f32) {
         ScreenFade::set_alpha_f32(0.0);
         ScreenFade::set_color(color);
         if time > 0.0 {

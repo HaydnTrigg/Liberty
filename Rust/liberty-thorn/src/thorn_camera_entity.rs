@@ -1,9 +1,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
-use liberty_engine::mathematics::{Matrix3, Vector};
-
 use crate::{ThornCameraProperties, ThornEntity, ThornEntityBase, ThornEntityType};
+use glam::{Mat3, Vec3};
 
 pub struct ThornCameraEntity {
     base: ThornEntityBase,
@@ -103,7 +102,7 @@ impl ThornEntity for ThornCameraEntity {
         self.current.set(self.properties.get());
     }
 
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.base.set_position_base(position);
         if self.base.entity_type.get() != ThornEntityType::Monitor {
             for link in self.links() {
@@ -112,7 +111,7 @@ impl ThornEntity for ThornCameraEntity {
         }
     }
 
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.base.set_orientation_base(orientation);
         if self.base.entity_type.get() != ThornEntityType::Monitor {
             for link in self.links() {

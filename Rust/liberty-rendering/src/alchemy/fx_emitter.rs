@@ -2,13 +2,13 @@ use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::rc::{Rc, Weak};
 
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_platform::FloatConversion;
 
 use super::{
     FxConeEmitter, FxCubeEmitter, FxEmitterProperties, FxNode, FxNodeProperties, FxNodeRef,
     FxParticleMotion, FxSphereEmitter,
 };
+use glam::{Affine3, Vec3};
 
 pub(crate) enum FxEmitterShape {
     Sphere(FxSphereEmitter),
@@ -17,14 +17,14 @@ pub(crate) enum FxEmitterShape {
 }
 
 pub(crate) struct FxEmitter {
-    last_position: Cell<Vector>,
+    last_position: Cell<Vec3>,
     last_time: Cell<f32>,
     needs_reset: Cell<bool>,
     remainder: Cell<f32>,
     appearance: RefCell<Option<FxNodeRef>>,
     pressure: Cell<f32>,
     particle_life_span: Cell<f32>,
-    to_appearance: Cell<Transform>,
+    to_appearance: Cell<Affine3>,
     shape: FxEmitterShape,
 }
 
@@ -33,14 +33,14 @@ impl FxEmitter {
 
     pub fn new(shape: FxEmitterShape) -> FxEmitter {
         FxEmitter {
-            last_position: Cell::new(Vector::default()),
+            last_position: Cell::new(Vec3::default()),
             last_time: Cell::new(0.0),
             needs_reset: Cell::new(true),
             remainder: Cell::new(0.0),
             appearance: RefCell::new(None),
             pressure: Cell::new(0.0),
             particle_life_span: Cell::new(0.0),
-            to_appearance: Cell::new(Transform::identity()),
+            to_appearance: Cell::new(Affine3::IDENTITY),
             shape,
         }
     }
@@ -117,7 +117,7 @@ impl FxEmitter {
         }
     }
 
-    fn emit(&self, node: &FxNode, particle_age: f32, position: Vector, velocity: Vector) {
+    fn emit(&self, node: &FxNode, particle_age: f32, position: Vec3, velocity: Vec3) {
         match &self.shape {
             FxEmitterShape::Sphere(emitter) => {
                 emitter.emit(node, self, particle_age, position, velocity)
@@ -191,8 +191,8 @@ impl FxEmitter {
         }
 
         let world = node.world.get();
-        let mut offset = world.inverse_rotate_translate(self.last_position.get());
-        let mut velocity = Vector::default();
+        let mut offset = world.inverse().transform_point3(self.last_position.get());
+        let mut velocity = Vec3::default();
         self.last_position.set(world.translation);
         let mut step = offset / count as f32;
         if elapsed > 0.0 {
@@ -206,8 +206,8 @@ impl FxEmitter {
         let interval = 1.0 / count as f32 * elapsed;
         let mut particle_age = elapsed;
         if Weak::ptr_eq(&appearance.parent.borrow(), &node.parent.borrow()) {
-            step = Vector::default();
-            offset = Vector::default();
+            step = Vec3::default();
+            offset = Vec3::default();
         }
 
         let limit = properties.max_particles.sample(parameter, node.age.get());
@@ -232,16 +232,16 @@ impl FxEmitter {
         &self,
         mut motion: FxParticleMotion,
         particle_age: f32,
-        position: Vector,
-        velocity: Vector,
+        position: Vec3,
+        velocity: Vec3,
     ) {
         let to_appearance = self.to_appearance.get();
         motion.velocity *= self.pressure.get();
         motion.position += motion.velocity * particle_age;
         motion.position += position;
         motion.velocity += velocity;
-        motion.velocity = to_appearance.rotate(motion.velocity);
-        motion.position = to_appearance.rotate_translate(motion.position);
+        motion.velocity = to_appearance.transform_vector3(motion.velocity);
+        motion.position = to_appearance.transform_point3(motion.position);
         if let Some(target) = self.appearance() {
             let appearance = target.appearance();
             if appearance.admit_particle(

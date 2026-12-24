@@ -103,7 +103,7 @@ impl PlayerShip {
         let ships = ship_system.ships.borrow().clone();
         for npc in &ships {
             let offset = npc.get_position() - position;
-            if offset.magnitude_squared() > PlayerShip::THREAT_RANGE * PlayerShip::THREAT_RANGE {
+            if offset.length_squared() > PlayerShip::THREAT_RANGE * PlayerShip::THREAT_RANGE {
                 continue;
             }
 

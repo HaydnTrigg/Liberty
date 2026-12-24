@@ -11,7 +11,7 @@ use crate::common::fuse_action_trigger;
 use crate::server::space::ServerFuseAction;
 use crate::server::space::ServerFuseActionBase;
 use crate::server::space::equipment_list;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::any::Any;
 use std::cell::Cell;
@@ -23,8 +23,8 @@ pub struct TumbleAction {
     pub this: Weak<Self>,
     pub base: ServerFuseActionBase,
     pub angular_drag_scale: Cell<f32>,
-    pub turn_throttle_low: Cell<Vector>,
-    pub turn_throttle_high: Cell<Vector>,
+    pub turn_throttle_low: Cell<Vec3>,
+    pub turn_throttle_high: Cell<Vec3>,
     pub throttle_low: Cell<f32>,
     pub throttle_high: Cell<f32>,
     pub engine_kill: Cell<bool>,
@@ -36,8 +36,8 @@ impl TumbleAction {
             this: this.clone(),
             base: ServerFuseActionBase::new(),
             angular_drag_scale: Cell::new(1.0),
-            turn_throttle_low: Cell::new(Vector::default()),
-            turn_throttle_high: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            turn_throttle_low: Cell::new(Vec3::default()),
+            turn_throttle_high: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             throttle_low: Cell::new(0.0),
             throttle_high: Cell::new(0.0),
             engine_kill: Cell::new(false),
@@ -127,13 +127,13 @@ impl FuseAction for TumbleAction {
 
                     let low = self.turn_throttle_low.get();
                     let high = self.turn_throttle_high.get();
-                    let turn = Vector::new(
+                    let turn = Vec3::new(
                         GameRandom::next_single_minimum_limit(low.x, high.x),
                         GameRandom::next_single_minimum_limit(low.y, high.y),
                         GameRandom::next_single_minimum_limit(low.z, high.z),
                     );
                     let owner = self.required_owner();
-                    owner.set_axis_throttle(owner.get_transform().rotate(turn));
+                    owner.set_axis_throttle(owner.get_transform().transform_vector3(turn));
                     owner.set_throttle(GameRandom::next_single_minimum_limit(
                         self.throttle_low.get(),
                         self.throttle_high.get(),

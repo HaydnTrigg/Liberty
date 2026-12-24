@@ -44,9 +44,7 @@ use crate::common::TerminalType;
 use crate::common::ThrusterEquip;
 use crate::common::TractorEquip;
 use crate::common::ai::BehaviorType;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_platform::Log;
 use std::cell::RefCell;
@@ -203,29 +201,25 @@ pub fn linked_space_object_get_common_object<This: LinkedSpaceObject + ?Sized>(
     common(this)
 }
 
-pub fn linked_space_object_get_position<This: LinkedSpaceObject + ?Sized>(this: &This) -> Vector {
+pub fn linked_space_object_get_position<This: LinkedSpaceObject + ?Sized>(this: &This) -> Vec3 {
     required(this).get_position()
 }
 
-pub fn linked_space_object_get_velocity<This: LinkedSpaceObject + ?Sized>(this: &This) -> Vector {
+pub fn linked_space_object_get_velocity<This: LinkedSpaceObject + ?Sized>(this: &This) -> Vec3 {
     required(this).get_velocity()
 }
 
 pub fn linked_space_object_get_angular_velocity<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-) -> Vector {
+) -> Vec3 {
     required(this).get_angular_velocity()
 }
 
-pub fn linked_space_object_get_orientation<This: LinkedSpaceObject + ?Sized>(
-    this: &This,
-) -> Matrix3 {
+pub fn linked_space_object_get_orientation<This: LinkedSpaceObject + ?Sized>(this: &This) -> Mat3 {
     required(this).get_orientation()
 }
 
-pub fn linked_space_object_get_transform<This: LinkedSpaceObject + ?Sized>(
-    this: &This,
-) -> Transform {
+pub fn linked_space_object_get_transform<This: LinkedSpaceObject + ?Sized>(this: &This) -> Affine3 {
     required(this).get_transform()
 }
 
@@ -248,8 +242,8 @@ pub fn linked_space_object_get_id<This: LinkedSpaceObject + ?Sized>(this: &This)
 
 pub fn linked_space_object_get_archetype_extents<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    minimum: &mut Vector,
-    maximum: &mut Vector,
+    minimum: &mut Vec3,
+    maximum: &mut Vec3,
 ) -> ObjectResult {
     if required(this).get_surface_extents(minimum, maximum) {
         return ObjectResult::Ok;
@@ -267,7 +261,7 @@ pub fn linked_space_object_get_archetype_extents<This: LinkedSpaceObject + ?Size
 pub fn linked_space_object_get_physical_radius<This: LinkedSpaceObject + ?Sized>(
     this: &This,
     radius: &mut f32,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> ObjectResult {
     *radius = required(this).get_physical_radius(center);
     ObjectResult::Ok
@@ -491,7 +485,7 @@ pub fn linked_space_object_get_throttle<This: LinkedSpaceObject + ?Sized>(
 
 pub fn linked_space_object_get_axis_throttle<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    throttle: &mut Vector,
+    throttle: &mut Vec3,
 ) -> ObjectResult {
     if let Some(ship) = ship(this) {
         *throttle = ship.get_axis_throttle();
@@ -502,7 +496,7 @@ pub fn linked_space_object_get_axis_throttle<This: LinkedSpaceObject + ?Sized>(
 
 pub fn linked_space_object_get_nudge_vector<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    nudge: &mut Vector,
+    nudge: &mut Vec3,
 ) -> ObjectResult {
     if let Some(ship) = ship(this) {
         *nudge = ship.get_nudge_vector();
@@ -680,8 +674,8 @@ pub fn linked_space_object_is_player<This: LinkedSpaceObject + ?Sized>(this: &Th
 pub fn linked_space_object_get_hardpoint_orientation<This: LinkedSpaceObject + ?Sized>(
     this: &This,
     name: Option<&str>,
-    position: &mut Vector,
-    orientation: &mut Matrix3,
+    position: &mut Vec3,
+    orientation: &mut Mat3,
 ) -> ObjectResult {
     let instance = required(this)
         .engine_object_base()
@@ -738,7 +732,7 @@ pub fn linked_space_object_get_equipment_status<This: LinkedSpaceObject + ?Sized
 pub fn linked_space_object_get_target_lead_fire_position<This: LinkedSpaceObject + ?Sized>(
     this: &This,
     gun_id: u16,
-    position: &mut Vector,
+    position: &mut Vec3,
 ) {
     let (equip, _) = this.find_equipment_u16_object_result(gun_id);
     let Some(equip) = equip else {
@@ -770,7 +764,7 @@ pub fn linked_space_object_can_point_at<This: LinkedSpaceObject + ?Sized>(
     this: &This,
     can: &mut bool,
     gun_id: u16,
-    position: Vector,
+    position: Vec3,
     tolerance: f32,
 ) {
     let (equip, _) = this.find_equipment_u16_object_result(gun_id);
@@ -809,7 +803,7 @@ pub fn linked_space_object_get_subtarget<This: LinkedSpaceObject + ?Sized>(
 
 pub fn linked_space_object_get_formation_offset<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    offset: &mut Vector,
+    offset: &mut Vec3,
 ) {
     if let Some(ship) = ship(this) {
         *offset = ship.formation_offset.get();
@@ -827,14 +821,14 @@ pub fn linked_space_object_get_formation_leader<This: LinkedSpaceObject + ?Sized
 
 pub fn linked_space_object_get_center_of_mass<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-) -> Vector {
+) -> Vec3 {
     required(this).get_center_of_mass()
 }
 
 pub fn linked_space_object_get_sub_object_center_of_mass<This: LinkedSpaceObject + ?Sized>(
     this: &This,
     sub_object_id: u16,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> ObjectResult {
     if let Some(equipped_object) = equipped(this) {
         return if equipped_object.get_sub_object_center_of_mass(sub_object_id, center) {
@@ -1020,9 +1014,9 @@ pub fn linked_space_object_get_dock_hardpoints<This: LinkedSpaceObject + ?Sized>
     this: &This,
     index: i32,
     r#type: &mut TerminalType,
-    dock: &mut Transform,
-    first_approach: &mut Transform,
-    second_approach: &mut Transform,
+    dock: &mut Affine3,
+    first_approach: &mut Affine3,
+    second_approach: &mut Affine3,
     radius: &mut f32,
 ) {
     let Some(equipped_object) = equipped(this) else {
@@ -1047,7 +1041,7 @@ pub fn linked_space_object_get_dock_hardpoints<This: LinkedSpaceObject + ?Sized>
         this,
         Some(&hardpoint),
         &mut dock.translation,
-        &mut dock.orientation,
+        &mut dock.matrix3,
     ) != ObjectResult::Ok
         || !hardpoint.contains("hpdockmount")
     {
@@ -1065,7 +1059,7 @@ pub fn linked_space_object_get_dock_hardpoints<This: LinkedSpaceObject + ?Sized>
         this,
         Some(&name),
         &mut first_approach.translation,
-        &mut first_approach.orientation,
+        &mut first_approach.matrix3,
     ) != ObjectResult::Ok
     {
         *first_approach = *dock;
@@ -1076,7 +1070,7 @@ pub fn linked_space_object_get_dock_hardpoints<This: LinkedSpaceObject + ?Sized>
         this,
         Some(&name),
         &mut second_approach.translation,
-        &mut second_approach.orientation,
+        &mut second_approach.matrix3,
     ) != ObjectResult::Ok
     {
         *second_approach = *dock;
@@ -1131,7 +1125,7 @@ pub fn linked_space_object_scan_cargo<This: LinkedSpaceObject + ?Sized>(
 
 pub fn linked_space_object_get_lane_direction<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    transform: Transform,
+    transform: Affine3,
     forward: &mut bool,
 ) -> ObjectResult {
     if !solar(this).is_some_and(|solar| solar.is_lane_ring()) {
@@ -1139,29 +1133,29 @@ pub fn linked_space_object_get_lane_direction<This: LinkedSpaceObject + ?Sized>(
     }
 
     let mut radius = 0.0;
-    let mut center = Vector::default();
+    let mut center = Vec3::default();
     if ReadOnlySpaceObject::get_physical_radius(this, &mut radius, &mut center) != ObjectResult::Ok
     {
         center = ReadOnlySpaceObject::get_position(this);
     }
-    *forward = Vector::dot(
+    *forward = Vec3::dot(
         center - transform.translation,
-        ReadOnlySpaceObject::get_orientation(this).get_k(),
+        ReadOnlySpaceObject::get_orientation(this).z_axis,
     ) < 0.0;
     ObjectResult::Ok
 }
 
 pub fn linked_space_object_get_ring_side<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    transform: Transform,
+    transform: Affine3,
     side: &mut bool,
 ) {
     if !solar(this).is_some_and(|solar| solar.is_lane_ring()) {
         return;
     }
 
-    let axis = ReadOnlySpaceObject::get_orientation(this).get_k();
-    *side = Vector::dot(
+    let axis = ReadOnlySpaceObject::get_orientation(this).z_axis;
+    *side = Vec3::dot(
         transform.translation - ReadOnlySpaceObject::get_position(this),
         axis,
     ) > 0.0;
@@ -1199,8 +1193,8 @@ pub fn linked_space_object_get_lane_start<This: LinkedSpaceObject + ?Sized>(
     this: &This,
     lane: Option<&Rc<dyn ReadOnlySpaceObject>>,
     start: &mut Option<Rc<dyn ReadOnlySpaceObject>>,
-    position: &mut Vector,
-    direction: &mut Vector,
+    position: &mut Vec3,
+    direction: &mut Vec3,
 ) -> ObjectResult {
     let Some(simple) = simple(this) else {
         return ObjectResult::NotSupported;
@@ -1217,7 +1211,7 @@ pub fn linked_space_object_get_lane_start<This: LinkedSpaceObject + ?Sized>(
 
 pub fn linked_space_object_get_follow_offset<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    offset: &mut Vector,
+    offset: &mut Vec3,
 ) {
     if let Some(ship) = ship(this) {
         *offset = ship.get_follow_offset();
@@ -1236,7 +1230,7 @@ pub fn linked_space_object_get_follow_leader<This: LinkedSpaceObject + ?Sized>(
 pub fn linked_space_object_generate_follow_offset<This: LinkedSpaceObject + ?Sized>(
     this: &This,
     leader: Option<&Rc<dyn ReadOnlySpaceObject>>,
-    offset: &mut Transform,
+    offset: &mut Affine3,
 ) -> bool {
     ship(this).is_some_and(|ship| ship.generate_follow_offset(leader, offset))
 }

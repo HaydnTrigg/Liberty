@@ -32,8 +32,8 @@ use crate::common::ai::behavior_destruct;
 use crate::server::GotoType;
 use crate::server::ShipAiGotoDirective;
 use crate::server::ShipAiOperation;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -45,15 +45,15 @@ pub struct GotoBehaviorBase {
     pub r#move: Rc<MoveIdea>,
     pub face: Rc<FaceIdea>,
     pub spline: Rc<SplineMoveIdea>,
-    pub turn_input: Cell<Vector>,
+    pub turn_input: Cell<Vec3>,
     pub player_throttle: Cell<f32>,
     pub player_cruise: Cell<bool>,
     pub engine_engaged: Cell<bool>,
     pub turning: Cell<bool>,
     pub brake_reverse: Cell<bool>,
     pub goto_mode: Cell<GotoType>,
-    pub destination: Cell<Vector>,
-    pub target_position: Cell<Vector>,
+    pub destination: Cell<Vec3>,
+    pub target_position: Cell<Vec3>,
     pub target: Rc<Watcher<Rc<dyn SpaceObject>>>,
     pub path: Rc<CatmullRomSplineSegment>,
     pub arrive_distance: Cell<f32>,
@@ -92,15 +92,15 @@ impl GotoBehaviorBase {
             r#move,
             face,
             spline,
-            turn_input: Cell::new(Vector::default()),
+            turn_input: Cell::new(Vec3::default()),
             player_throttle: Cell::new(0.0),
             player_cruise: Cell::new(false),
             engine_engaged: Cell::new(true),
             turning: Cell::new(false),
             brake_reverse: Cell::new(false),
             goto_mode: Cell::new(GotoType::None),
-            destination: Cell::new(Vector::default()),
-            target_position: Cell::new(Vector::default()),
+            destination: Cell::new(Vec3::default()),
+            target_position: Cell::new(Vec3::default()),
             target,
             path,
             arrive_distance: Cell::new(200.0),
@@ -252,8 +252,7 @@ pub fn goto_behavior_evaluate_for_player<This: GotoBehavior + ?Sized>(
     if r#type == ObjectType::Loot {
         return EvaluateResult::Allowed;
     }
-    if current_target.get_velocity().magnitude_squared()
-        > GotoBehaviorBase::TARGET_SPEED_LIMIT_SQUARED
+    if current_target.get_velocity().length_squared() > GotoBehaviorBase::TARGET_SPEED_LIMIT_SQUARED
     {
         return EvaluateResult::Refused;
     }
@@ -309,7 +308,7 @@ pub fn goto_behavior_update<This: GotoBehavior + ?Sized>(this: &This) -> Behavio
                 return BehaviorStatus::Failed;
             };
             if pilot.own_ship.is_player()
-                && target.get_velocity().magnitude_squared()
+                && target.get_velocity().length_squared()
                     > GotoBehaviorBase::TARGET_SPEED_LIMIT_SQUARED
             {
                 owner.request_dock_cancel(DockCancelReason::TargetTooFast);
@@ -320,7 +319,7 @@ pub fn goto_behavior_update<This: GotoBehavior + ?Sized>(this: &This) -> Behavio
             goto.destination.set(TurnHelper::get_center(Some(&target)));
             distance = TurnHelper::get_distance(&pilot.own_ship, &target);
             if goto.turning.get() {
-                let heading = -pilot.own_ship.get_orientation().get_k();
+                let heading = -pilot.own_ship.get_orientation().z_axis;
 
                 goto.face.turn(goto.turn_input.get());
                 goto.r#move.set_direction(heading);
@@ -337,11 +336,11 @@ pub fn goto_behavior_update<This: GotoBehavior + ?Sized>(this: &This) -> Behavio
         GotoType::Position => {
             distance = TurnHelper::get_clearance(&pilot.own_ship, goto.target_position.get());
             if goto.turning.get() {
-                let heading = -pilot.own_ship.get_orientation().get_k();
+                let heading = -pilot.own_ship.get_orientation().z_axis;
                 let ahead =
                     heading * GotoBehaviorBase::CRUISE_DISTANCE + pilot.own_ship.get_center();
 
-                if goto.turn_input.get().magnitude_squared() > 0.0 {
+                if goto.turn_input.get().length_squared() > 0.0 {
                     goto.face.turn(goto.turn_input.get());
                 } else {
                     goto.face.face_position(ahead);
@@ -649,11 +648,11 @@ pub fn goto_behavior_set_directive<This: GotoBehavior + ?Sized>(
     true
 }
 
-pub fn goto_behavior_update_direction<This: GotoBehavior + ?Sized>(this: &This, direction: Vector) {
+pub fn goto_behavior_update_direction<This: GotoBehavior + ?Sized>(this: &This, direction: Vec3) {
     let goto = this.goto_behavior_base();
     let goto_mode = goto.goto_mode.get();
     if goto_mode == GotoType::Position
-        || (goto_mode == GotoType::Object && direction.magnitude_squared() > 0.0)
+        || (goto_mode == GotoType::Object && direction.length_squared() > 0.0)
     {
         goto.turning.set(true);
         let mut turn_input = goto.turn_input.get();
@@ -708,7 +707,7 @@ impl Behavior for GotoBehaviorBase {
     fn allow_steering(&self) -> bool {
         goto_behavior_allow_steering(self)
     }
-    fn update_direction(&self, direction: Vector) {
+    fn update_direction(&self, direction: Vec3) {
         goto_behavior_update_direction(self, direction)
     }
     fn update_throttle(&self, throttle: f32) {

@@ -6,7 +6,7 @@ use crate::images::BigImageRenderCallback;
 use crate::images::BigImageUv;
 use crate::images::UpdatableBigImageBase;
 use crate::images::UpdatableBigImageBaseBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::file_systems::GeneralResult;
 use liberty_graphics::PipelineTexture;
 use liberty_graphics::PixelFormat;
@@ -469,7 +469,7 @@ impl BigImageBase for BigImage {
         self.alpha
             .set(FloatConversion::float_to_int(alpha * 255.0) as u8);
     }
-    fn set_color(&self, color: &mut Vector) {
+    fn set_color(&self, color: &mut Vec3) {
         let channel = |value: f32| FloatConversion::float_to_long(value * 255.0) as u32 & 0xff;
         self.color.set(
             (channel(1.0) << 24)

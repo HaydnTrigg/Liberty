@@ -26,8 +26,7 @@ use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNet;
 use crate::screens::current;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::StringId;
 use liberty_platform::Log;
 use std::cell::RefCell;
@@ -99,13 +98,13 @@ impl Window3D for NeuroNetConfirm {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -114,9 +113,9 @@ impl Window3D for NeuroNetConfirm {
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
         let confirm = Window3DBase::require_setup::<NeuroNetConfirmConfirmSetup>(setup);
-        let zero = Vector::new(0.0, 0.0, 0.0);
-        let position = Vector::new(-0.018, 0.0, -1.0);
-        let box_position = position + Vector::new(0.02, 0.015, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
+        let position = Vec3::new(-0.018, 0.0, -1.0);
+        let box_position = position + Vec3::new(0.02, 0.015, 0.0);
         self.create_static(
             Some("Confirm_deleteBox"),
             StaticSpec {
@@ -137,7 +136,7 @@ impl Window3D for NeuroNetConfirm {
             Some("Confirm_delTxt"),
             TextSpec {
                 font: Some(&confirm.question_style),
-                position: position + Vector::new(0.025, 0.05, 0.0),
+                position: position + Vec3::new(0.025, 0.05, 0.0),
                 hardpoint: None,
                 width: 0.4,
                 height: 0.12,
@@ -150,9 +149,9 @@ impl Window3D for NeuroNetConfirm {
         question.block().set_wrap(true);
         question.replace_text(Some(&confirm.text));
         *self.question.borrow_mut() = Some(question);
-        let yes_position = position - Vector::new(0.085, 0.05, 0.0);
-        let no_position = position + Vector::new(0.13, -0.05, 0.0);
-        let button_size = Vector::new(0.09, 0.021, 0.0);
+        let yes_position = position - Vec3::new(0.085, 0.05, 0.0);
+        let no_position = position + Vec3::new(0.13, -0.05, 0.0);
+        let button_size = Vec3::new(0.09, 0.021, 0.0);
         *self.yes_button.borrow_mut() = Some(self.create_button(
             Some("Confirm_delBtnYes"),
             WireButtonSpec {
@@ -242,7 +241,7 @@ impl WindowControl for NeuroNetConfirm {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
         self.move_to(self.window3_d_base().transform.get().translation);
     }

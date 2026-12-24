@@ -10,9 +10,8 @@ use crate::common::ai::IdeaStatus;
 use crate::common::ai::PilotState;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
-use liberty_engine::mathematics::FastMath;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -21,7 +20,7 @@ pub struct MatchThrottleIdea {
     pub this: Weak<Self>,
     pub base: BaseIdeaBase,
     pub target: Rc<Watcher<Rc<dyn SpaceObject>>>,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
     pub follow_distance: Cell<f32>,
     pub correction_scale: Cell<f32>,
     pub throttle_correction: Cell<f32>,
@@ -69,7 +68,7 @@ impl MatchThrottleIdea {
             this: this.clone(),
             base: BaseIdeaBase::new(owner.clone(), pilot.clone(), manager.clone()),
             target,
-            offset: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            offset: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             follow_distance: Cell::new(0.0),
             correction_scale: Cell::new(0.0),
             throttle_correction: Cell::new(0.0),
@@ -99,7 +98,7 @@ impl MatchThrottleIdea {
     pub fn delete(&self) {
         self.destruct();
     }
-    pub fn set_target(&self, target: &Rc<dyn SpaceObject>, offset: Vector) {
+    pub fn set_target(&self, target: &Rc<dyn SpaceObject>, offset: Vec3) {
         self.target.set_t(Some(target));
         self.offset.set(offset);
         self.follow_distance.set(0.0);
@@ -111,7 +110,7 @@ impl MatchThrottleIdea {
     }
     pub fn set_target_distance(&self, target: &Rc<dyn SpaceObject>, distance: f32) {
         self.target.set_t(Some(target));
-        self.offset.set(Vector::new(0.0, 0.0, 0.0));
+        self.offset.set(Vec3::new(0.0, 0.0, 0.0));
         self.follow_distance.set(distance);
         self.base
             .manager()
@@ -141,15 +140,15 @@ impl BaseIdea for MatchThrottleIdea {
         let thrust = pilot.thrust();
 
         let from_target = pilot.own_ship.get_center() - target.get_position();
-        let distance_squared = from_target.magnitude_squared();
-        let distance_to_target = FastMath::inverse_square_root(distance_squared) * distance_squared;
+        let distance_squared = from_target.length_squared();
+        let distance_to_target = distance_squared.sqrt().recip() * distance_squared;
         let mut cruising = false;
         let mut charging = false;
         if self.match_cruise.get() {
             target.is_cruise_active_charging(&mut cruising, &mut charging);
         }
-        let speed = target.get_velocity().magnitude();
-        let own_speed = owner.get_velocity().magnitude();
+        let speed = target.get_velocity().length();
+        let own_speed = owner.get_velocity().length();
         let throttle = TurnHelper::get_projected_throttle(
             Some(&owner),
             speed,
@@ -165,7 +164,7 @@ impl BaseIdea for MatchThrottleIdea {
             let target_center = TurnHelper::get_center(Some(&target));
             let mut range = self.follow_distance.get();
             if (distance_to_target as f64) < range as f64 * 0.95 {
-                to_goal = Vector::new(0.0, 0.0, 0.0);
+                to_goal = Vec3::new(0.0, 0.0, 0.0);
             } else {
                 range += pilot.own_ship.get_radius() + TurnHelper::get_radius(&target);
                 to_goal =
@@ -181,11 +180,11 @@ impl BaseIdea for MatchThrottleIdea {
         let heading = TurnHelper::get_heading(Some(&target));
         let mut corrected_throttle;
         let mut thrust_type;
-        if Vector::dot(heading, pilot.own_ship.get_heading()) > 0.0
+        if Vec3::dot(heading, pilot.own_ship.get_heading()) > 0.0
             || self.follow_distance.get() > 0.0
         {
             let dot = TurnHelper::clamped_dot(heading, TurnHelper::normalized(to_goal));
-            let closing = dot * to_goal.magnitude();
+            let closing = dot * to_goal.length();
             let equip_type;
             if cruising {
                 equip_type = MotionEstimateThrustEquipType::Cruise;
@@ -278,9 +277,9 @@ impl BaseIdea for MatchThrottleIdea {
             != SteeringMode::GiveWay
             && self.match_nudge.get()
         {
-            let mut nudge = Vector::new(0.0, 0.0, 0.0);
+            let mut nudge = Vec3::new(0.0, 0.0, 0.0);
             target.get_nudge_vector(&mut nudge);
-            let nudge_length = nudge.magnitude();
+            let nudge_length = nudge.length();
             if nudge_length > 0.1 {
                 let target_nudge_speed =
                     target.get_speed(nudge_length, MotionEstimateThrustEquipType::Nudge);
@@ -290,7 +289,7 @@ impl BaseIdea for MatchThrottleIdea {
                 );
                 owner.set_nudge_vector(own_nudge_throttle * TurnHelper::normalized(nudge));
             } else {
-                thrust.set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+                thrust.set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
             }
         }
         IdeaStatus::Running
@@ -306,7 +305,7 @@ impl BaseIdea for MatchThrottleIdea {
             let target_velocity = target.get_velocity();
             let own_cruise = thrust.cruise_on.get();
             if cruising {
-                if target_velocity.magnitude_squared() > 900.0 && !own_cruise {
+                if target_velocity.length_squared() > 900.0 && !own_cruise {
                     thrust.engage_cruise(true);
                 }
             } else if own_cruise && !self.catching_up.get() {
@@ -318,7 +317,7 @@ impl BaseIdea for MatchThrottleIdea {
     }
     fn stop(&self) {
         let thrust = self.base.pilot.thrust();
-        thrust.set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+        thrust.set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
         if !self.keep_throttle.get() {
             thrust.set_throttle(0.0, ThrottleType::Engine);
             thrust.engage_cruise(false);
@@ -328,6 +327,6 @@ impl BaseIdea for MatchThrottleIdea {
             .manager()
             .pathfind_manager
             .goal_position
-            .set(Vector::new(0.0, 0.0, 0.0));
+            .set(Vec3::new(0.0, 0.0, 0.0));
     }
 }

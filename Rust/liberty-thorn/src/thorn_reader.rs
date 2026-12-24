@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
-use liberty_engine::mathematics::{MathConstants, Matrix3, Quaternion, Vector};
+use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::Numbers;
 use liberty_platform::{EaxEnvironment, FloatConversion, FogMode, LightType, Log};
 
@@ -23,6 +23,7 @@ use crate::{
     ThornSceneEntity, ThornSoundEntity, ThornSoundEvent, ThornSpatialPropertyAnimationEvent,
     ThornSubSceneEvent, ThornTargetType,
 };
+use glam::{Mat3, Quat, Vec3};
 
 const OLD_EVENT_START: ThornEventType = ThornEventType(23);
 
@@ -214,30 +215,30 @@ fn read_property<T, TProperty: PropertyIndex>(
     }
 }
 
-fn get_vector(table: &ThnValue) -> Vector {
+fn get_vector(table: &ThnValue) -> Vec3 {
     for component in 1..=3 {
         if value_at(table, component).is_nil() {
-            return Vector::default();
+            return Vec3::default();
         }
     }
-    Vector::new(
+    Vec3::new(
         value_at(table, 1).number() as f32,
         value_at(table, 2).number() as f32,
         value_at(table, 3).number() as f32,
     )
 }
 
-fn get_quaternion(table: &ThnValue) -> Quaternion {
+fn get_quaternion(table: &ThnValue) -> Quat {
     for component in 1..=4 {
         if value_at(table, component).is_nil() {
-            return Quaternion::default();
+            return Quat::default();
         }
     }
-    Quaternion::new(
-        value_at(table, 1).number() as f32,
+    Quat::from_xyzw(
         value_at(table, 2).number() as f32,
         value_at(table, 3).number() as f32,
         value_at(table, 4).number() as f32,
+        value_at(table, 1).number() as f32,
     )
 }
 
@@ -250,18 +251,18 @@ fn get_color(table: &ThnValue) -> LightRgb {
     }
 }
 
-fn get_orientation(orientation: &mut Matrix3, table: &ThnValue) {
+fn get_orientation(orientation: &mut Mat3, table: &ThnValue) {
     let mut row = value_at(table, 1);
     if !row.is_nil() {
-        orientation.set_i(get_vector(&row));
+        orientation.x_axis = get_vector(&row);
     }
     row = value_at(table, 2);
     if !row.is_nil() {
-        orientation.set_j(get_vector(&row));
+        orientation.y_axis = get_vector(&row);
     }
     row = value_at(table, 3);
     if !row.is_nil() {
-        orientation.set_k(get_vector(&row));
+        orientation.z_axis = get_vector(&row);
     }
 }
 
@@ -950,7 +951,7 @@ fn read_path_properties(properties: &ThnValue, path_properties: &mut MotionPathP
             path_properties.path = Some(path.clone());
             let points = value_of(properties, "control_pts");
             if !points.is_nil() {
-                let mut control_points: Vec<Vector> = Vec::new();
+                let mut control_points: Vec<Vec3> = Vec::new();
                 let mut point_index: u32 = 1;
                 while !value_at(&points, point_index).is_nil() {
                     control_points.push(get_vector(&value_at(&points, point_index)));
@@ -1151,7 +1152,7 @@ fn read_event_properties(
                 value = value_of(&spatial_properties, "orient");
                 if !value.is_nil() {
                     animated.add(SpatialPropertyIndex::Orientation);
-                    get_orientation(&mut target.transform.orientation, &value);
+                    get_orientation(&mut target.transform.matrix3, &value);
                 }
             }
             spatial.animated_properties.set(animated);
@@ -1169,7 +1170,7 @@ fn read_event_properties(
         );
         if !spatial.quaternion_orientation.get() {
             let mut target = spatial.target_properties.get();
-            target.orientation = Quaternion::from_matrix(target.transform.orientation);
+            target.orientation = Quat::from_mat3(&target.transform.matrix3);
             spatial.target_properties.set(target);
         }
     } else if let Some(sub_scene) = event_data.downcast_ref::<ThornSubSceneEvent>() {

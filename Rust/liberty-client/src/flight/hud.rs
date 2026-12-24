@@ -32,9 +32,9 @@ use crate::interface::UserCommand;
 use crate::interface::WindowManager;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
+use glam::Vec3;
 use indexmap::IndexMap;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
@@ -272,9 +272,9 @@ impl Hud {
         }
         panic!("The HUD shows no object at the index.");
     }
-    pub fn get_screen_rect(top_left: Vector, bottom_right: Vector) -> ViewPane {
+    pub fn get_screen_rect(top_left: Vec3, bottom_right: Vec3) -> ViewPane {
         let mut rect = ViewPane::default();
-        let mut screen = Vector::default();
+        let mut screen = Vec3::default();
         let camera = WindowManager::camera();
         if camera.point_to_screen(&mut screen.x, &mut screen.y, &mut screen.z, top_left) {
             rect.left = FloatConversion::float_to_int(screen.x);

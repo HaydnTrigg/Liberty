@@ -1,8 +1,6 @@
 use crate::common::DeadReckonedVector;
 use crate::common::RemotePhysicsSimulationState;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Quat, Vec3};
 use std::any::Any;
 use std::rc::Rc;
 
@@ -17,13 +15,13 @@ pub trait IRemotePhysicsSimulation: Any {
     fn orientation_y(&self) -> Rc<DeadReckonedVector> {
         self.simulation_state().orientation_y.borrow().clone()
     }
-    fn predicted_velocity(&self) -> Vector {
+    fn predicted_velocity(&self) -> Vec3 {
         self.simulation_state().predicted_velocity.get()
     }
-    fn blend_start_velocity(&self) -> Vector {
+    fn blend_start_velocity(&self) -> Vec3 {
         self.simulation_state().blend_start_velocity.get()
     }
-    fn blend_end_velocity(&self) -> Vector {
+    fn blend_end_velocity(&self) -> Vec3 {
         self.simulation_state().blend_end_velocity.get()
     }
     fn sample_count(&self) -> u32 {
@@ -44,11 +42,11 @@ pub trait IRemotePhysicsSimulation: Any {
     fn get_sample_count(&self) -> u32 {
         self.sample_count()
     }
-    fn get_latest_update(&self) -> Vector {
+    fn get_latest_update(&self) -> Vec3 {
         self.position().get_sample(0)
     }
     fn reset(&self) {
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
 
         let state = self.simulation_state();
         state.predicted_velocity.set(zero);
@@ -60,7 +58,7 @@ pub trait IRemotePhysicsSimulation: Any {
         state.simulation_time.set(0.0);
         state.sync_interval.set(0.0);
     }
-    fn remote_update(&self, position: Vector, orientation: Quaternion, time: f64) {
+    fn remote_update(&self, position: Vec3, orientation: Quat, time: f64) {
         remote_update_own(self, position, orientation, time);
     }
     fn advance(&self, time: f64) {
@@ -81,15 +79,15 @@ pub trait IRemotePhysicsSimulation: Any {
 
         let x_axis = orientation_x.get_projected_position();
         let mut y_axis = orientation_y.get_projected_position();
-        y_axis = y_axis - x_axis * Vector::dot(x_axis, y_axis);
-        y_axis *= 1.0 / y_axis.magnitude();
-        let z_axis = Vector::cross(x_axis, y_axis);
+        y_axis = y_axis - x_axis * Vec3::dot(x_axis, y_axis);
+        y_axis *= 1.0 / y_axis.length();
+        let z_axis = Vec3::cross(x_axis, y_axis);
         state
             .predicted_orientation
-            .set(Quaternion::from_matrix(Matrix3::new(
-                [x_axis.x, y_axis.x, z_axis.x],
-                [x_axis.y, y_axis.y, z_axis.y],
-                [x_axis.z, y_axis.z, z_axis.z],
+            .set(Quat::from_mat3(&Mat3::from_cols(
+                Vec3::new(x_axis.x, x_axis.y, x_axis.z),
+                Vec3::new(y_axis.x, y_axis.y, y_axis.z),
+                Vec3::new(z_axis.x, z_axis.y, z_axis.z),
             )));
         state
             .predicted_position
@@ -97,7 +95,7 @@ pub trait IRemotePhysicsSimulation: Any {
         let simulation_time = state.simulation_time.get();
         let converge_time = state.converge_time.get();
         if simulation_time < converge_time {
-            state.predicted_velocity.set(Vector::lerp(
+            state.predicted_velocity.set(Vec3::lerp(
                 state.blend_start_velocity.get(),
                 state.blend_end_velocity.get(),
                 (simulation_time / converge_time) as f32,
@@ -108,7 +106,7 @@ pub trait IRemotePhysicsSimulation: Any {
                 .set(position_vector.project_velocity(simulation_time));
         }
     }
-    fn check_for_sync(&self, observer: Vector, position: Vector, orientation: Quaternion) -> bool {
+    fn check_for_sync(&self, observer: Vec3, position: Vec3, orientation: Quat) -> bool {
         let state = self.simulation_state();
         if state.simulation_time.get() > state.sync_interval.get() {
             state
@@ -118,7 +116,7 @@ pub trait IRemotePhysicsSimulation: Any {
         }
 
         let mut scale = 1.0;
-        let distance = (observer - position).magnitude();
+        let distance = (observer - position).length();
         if distance as f64 > 500.0 {
             scale = distance as f64 * 0.002;
             if scale > 10.0 {
@@ -132,10 +130,10 @@ pub trait IRemotePhysicsSimulation: Any {
         {
             sync = true;
         } else {
-            let matrix = Matrix3::from_quaternion(orientation);
-            if self.orientation_x().angle_error(matrix.get_i())
+            let matrix = Mat3::from_quat(orientation);
+            if self.orientation_x().angle_error(matrix.x_axis)
                 > RemotePhysicsSimulationState::SYNC_ORIENTATION_TOLERANCE
-                || self.orientation_y().angle_error(matrix.get_j())
+                || self.orientation_y().angle_error(matrix.y_axis)
                     > RemotePhysicsSimulationState::SYNC_ORIENTATION_TOLERANCE
             {
                 sync = true;
@@ -152,17 +150,17 @@ pub trait IRemotePhysicsSimulation: Any {
 
 fn remote_update_own<This: IRemotePhysicsSimulation + ?Sized>(
     this: &This,
-    position: Vector,
-    orientation: Quaternion,
+    position: Vec3,
+    orientation: Quat,
     time: f64,
 ) {
-    let matrix = Matrix3::from_quaternion(orientation);
+    let matrix = Mat3::from_quat(orientation);
 
     let state = this.simulation_state();
     let position_vector = this.position();
     position_vector.add_sample(position, time);
-    this.orientation_x().add_sample(matrix.get_i(), time);
-    this.orientation_y().add_sample(matrix.get_j(), time);
+    this.orientation_x().add_sample(matrix.x_axis, time);
+    this.orientation_y().add_sample(matrix.y_axis, time);
     state
         .sample_count
         .set(state.sample_count.get().wrapping_add(1));
@@ -179,8 +177,8 @@ fn remote_update_own<This: IRemotePhysicsSimulation + ?Sized>(
 impl dyn IRemotePhysicsSimulation {
     pub fn remote_update_own(
         this_value: &Rc<dyn IRemotePhysicsSimulation>,
-        position: Vector,
-        orientation: Quaternion,
+        position: Vec3,
+        orientation: Quat,
         time: f64,
     ) {
         remote_update_own(this_value.as_ref(), position, orientation, time);

@@ -11,8 +11,8 @@ use crate::common::ai::GotoBehaviorBase;
 use crate::common::ai::PilotState;
 use crate::server::GotoType;
 use crate::server::ShipAiOperation;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -55,7 +55,7 @@ impl Behavior for FreeFlightBehavior {
     fn set_directive(&self, _directive: &Rc<dyn ShipAiOperation>) -> bool {
         self.set_finished(false);
         self.set_directed(true);
-        self.base.turn_input.set(Vector::new(0.0, 0.0, 0.0));
+        self.base.turn_input.set(Vec3::new(0.0, 0.0, 0.0));
         self.base.player_throttle.set(0.0);
         self.base.player_cruise.set(false);
         true
@@ -63,7 +63,7 @@ impl Behavior for FreeFlightBehavior {
     fn allow_steering(&self) -> bool {
         crate::common::ai::goto_behavior_allow_steering(self)
     }
-    fn update_direction(&self, direction: Vector) {
+    fn update_direction(&self, direction: Vec3) {
         crate::common::ai::goto_behavior_update_direction(self, direction)
     }
     fn update_throttle(&self, throttle: f32) {
@@ -97,7 +97,7 @@ impl Behavior for FreeFlightBehavior {
         self.set_avoidance(goto.base.pilot.thrust().auto_avoidance.get());
         goto.goto_mode.set(GotoType::Position);
         goto.turning.set(true);
-        goto.turn_input.set(Vector::new(0.0, 0.0, 0.0));
+        goto.turn_input.set(Vec3::new(0.0, 0.0, 0.0));
         let owner = goto.base.owner();
         let mut player_throttle = goto.player_throttle.get();
         owner.get_throttle(&mut player_throttle);
@@ -112,7 +112,7 @@ impl Behavior for FreeFlightBehavior {
             goto.brake_reverse.set(false);
         }
         goto.target_position
-            .set(Vector::new(1000000.0, 1000000.0, 1000000.0));
+            .set(Vec3::new(1000000.0, 1000000.0, 1000000.0));
     }
     fn deactivate(&self) {
         self.clear_pathfind_target();

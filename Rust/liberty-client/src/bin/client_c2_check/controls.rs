@@ -2,6 +2,7 @@ use crate::Random;
 use crate::Setup;
 use crate::window_dump;
 use crate::window_dump::b;
+use glam::{Mat3, Vec3};
 use liberty_client::common::FrameTiming;
 use liberty_client::common::Mouse;
 use liberty_client::common::Rgba;
@@ -41,8 +42,6 @@ use liberty_client::interface::window_control_move_to;
 use liberty_client::interface::window_control_on_close;
 use liberty_client::interface::window_control_on_mouse_button;
 use liberty_client::interface::window_control_turn_to;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::StringId;
 use liberty_platform::KeyInput;
 use liberty_platform::VirtualKey;
@@ -95,13 +94,13 @@ impl Window3D for LogParent {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         Some(self.rc())
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         window_control_turn_to(self, orientation)
     }
     fn on_close(&self) {
@@ -202,11 +201,11 @@ pub fn dump(_setup: &Setup, out: &mut String) {
     let parent = LogParent::new();
     parent.window3_d_base().set_name(Some("root".to_string()));
     parent.setup(None, None);
-    parent.move_to(Vector::new(0.0, 0.0, -1.0));
+    parent.move_to(Vec3::new(0.0, 0.0, -1.0));
 
     let none = StringId::None;
-    let button_size = Vector::new(0.03, 0.02, 0.0);
-    let at = |x: f32, y: f32| Vector::new(x, y, 0.0);
+    let button_size = Vec3::new(0.03, 0.02, 0.0);
+    let at = |x: f32, y: f32| Vec3::new(x, y, 0.0);
     parent.create_button_control(
         Some("b1"),
         ButtonSpec {
@@ -350,21 +349,21 @@ pub fn dump(_setup: &Setup, out: &mut String) {
                     mesh: None,
                     offset: at(0.15 + index as f32 * 0.05, 0.0),
                     hardpoint: None,
-                    mouse: Vector::new(0.012, 0.14, 0.0),
+                    mouse: Vec3::new(0.012, 0.14, 0.0),
                     no_mesh_render: true,
                 },
                 next_button: ScrollPartSpec {
                     mesh: None,
                     offset: at(0.15 + index as f32 * 0.05, -0.15),
                     hardpoint: None,
-                    mouse: Vector::new(0.012, 0.01, 0.0),
+                    mouse: Vec3::new(0.012, 0.01, 0.0),
                     no_mesh_render: true,
                 },
                 previous_button: ScrollPartSpec {
                     mesh: Some(""),
                     offset: at(0.15 + index as f32 * 0.05, 0.15),
                     hardpoint: None,
-                    mouse: Vector::new(0.012, 0.01, 0.0),
+                    mouse: Vec3::new(0.012, 0.01, 0.0),
                     no_mesh_render: true,
                 },
                 thumb: ScrollThumbSpec {
@@ -373,7 +372,7 @@ pub fn dump(_setup: &Setup, out: &mut String) {
                     last_offset: at(0.15 + index as f32 * 0.05, -0.13),
                     first_hardpoint: None,
                     last_hardpoint: None,
-                    mouse: Vector::new(0.012, 0.012, 0.0),
+                    mouse: Vec3::new(0.012, 0.012, 0.0),
                     no_mesh_render: true,
                 },
                 min_range: 0,
@@ -389,7 +388,7 @@ pub fn dump(_setup: &Setup, out: &mut String) {
             model: "",
             offset: at(-0.1, -0.12),
             hardpoint_name: None,
-            mouse_size: Vector::new(0.08, 0.01, 0.0),
+            mouse_size: Vec3::new(0.08, 0.01, 0.0),
             label_ids: none,
             color: Rgba {
                 r: 1,
@@ -459,12 +458,12 @@ pub fn dump(_setup: &Setup, out: &mut String) {
                 let reach = [0.02, 0.05, 0.16][random.next(3) as usize];
                 let x = (random.next(2001) as f32 / 1000.0 - 1.0) * reach;
                 let y = (random.next(2001) as f32 / 1000.0 - 1.0) * reach;
-                let mut screen = Vector::default();
+                let mut screen = Vec3::default();
                 WindowManager::camera().point_to_screen(
                     &mut screen.x,
                     &mut screen.y,
                     &mut screen.z,
-                    control.get_position() + Vector::new(x, y, 0.0),
+                    control.get_position() + Vec3::new(x, y, 0.0),
                 );
                 Mouse::set_position(Point {
                     x: screen.x as i32,
@@ -520,7 +519,7 @@ pub fn dump(_setup: &Setup, out: &mut String) {
             22 => {
                 if random.next(6) == 0 {
                     let x = (random.next(2001) as f32 / 1000.0 - 1.0) * 0.02;
-                    parent.move_to(Vector::new(x, -x, -1.0));
+                    parent.move_to(Vec3::new(x, -x, -1.0));
                 }
             }
             23 => match random.next(4) {
@@ -605,7 +604,7 @@ pub fn dump(_setup: &Setup, out: &mut String) {
         b(WindowManager::find_by_type(Some("textcontrol")).is_some())
     );
     parent.set_hidden(true);
-    parent.set_offset(Vector::new(0.1, 0.2, 0.3));
+    parent.set_offset(Vec3::new(0.1, 0.2, 0.3));
     window_dump::tree(&parent.window3_d_rc(), 0, out);
     WindowManager::set_modal_count(0);
     WindowManager::destroy(Some(&parent.window3_d_rc()));

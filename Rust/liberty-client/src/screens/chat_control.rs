@@ -50,8 +50,7 @@ use crate::screens::same_object;
 use crate::screens::show_node;
 use crate::screens::size_to_model;
 use crate::screens::text_node;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::ImageNode;
 use liberty_game::common::RdlNode;
 use liberty_game::common::RenderDisplayList;
@@ -186,7 +185,7 @@ impl ChatControl {
             Some(&self.window3_d_rc()),
             Some(&setup),
         )?;
-        table.set_position(Vector::new(Chat::LIST_X, y, 0.0));
+        table.set_position(Vec3::new(Chat::LIST_X, y, 0.0));
         table.set_line_color(InterfaceColors::light_blue_alpha());
         let base = table.ui_fast_table_base();
         base.resize_columns.set(false);
@@ -569,13 +568,13 @@ impl Window3D for ChatControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -586,7 +585,7 @@ impl Window3D for ChatControl {
         if !window3_d_setup(self, parent, None) {
             return false;
         }
-        self.base.offset.set(Vector::new(0.0, 0.056, 0.0));
+        self.base.offset.set(Vec3::new(0.0, 0.056, 0.0));
         self.set_model(
             "Interface\\NeuroNet\\Chat\\CHAT_background.cmp".to_string(),
             None,
@@ -624,7 +623,7 @@ impl Window3D for ChatControl {
         let history = create_window::<MessageWindow>("HistoryDisplay", "MsgWin", Some(&this), None);
         *self.history.borrow_mut() = history.clone();
         if let Some(history) = history {
-            history.set_position(Vector::new(Chat::HISTORY_X, Chat::HISTORY_Y, 0.0));
+            history.set_position(Vec3::new(Chat::HISTORY_X, Chat::HISTORY_Y, 0.0));
             history.set_size(Chat::HISTORY_WIDTH, Chat::HISTORY_HEIGHT);
             history.set_auto_scroll_bar(true);
             history.set_text(Chat::chat_log().map(|log| log.whole_log.clone()));
@@ -642,9 +641,9 @@ impl Window3D for ChatControl {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.44, 0.23, 0.0),
+                offset: Vec3::new(0.44, 0.23, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -710,7 +709,7 @@ impl Window3D for ChatControl {
                 Some(name),
                 Chat::LIST_WIDTH,
                 Chat::TITLE_HEIGHT,
-                Vector::new(x, Chat::TITLE_HEIGHT + y, 0.0),
+                Vec3::new(x, Chat::TITLE_HEIGHT + y, 0.0),
                 false,
             );
             show_node(&title, reference_node(text));

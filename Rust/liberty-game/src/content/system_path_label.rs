@@ -1,6 +1,6 @@
 use crate::common::IdString;
 use crate::content::VectorSet;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -35,8 +35,8 @@ impl SystemPathLabel {
 #[derive(Default)]
 pub struct SystemPathLabelEnds {
     pub this: Weak<Self>,
-    pub start: Cell<Vector>,
-    pub end: Cell<Vector>,
+    pub start: Cell<Vec3>,
+    pub end: Cell<Vec3>,
 }
 
 impl SystemPathLabelEnds {

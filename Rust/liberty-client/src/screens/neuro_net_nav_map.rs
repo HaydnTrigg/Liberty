@@ -97,12 +97,10 @@ use crate::screens::styled_list;
 use crate::screens::to_upper_invariant;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::DataFolder;
 use liberty_files::text::AsciiLowerCaseComparer;
@@ -166,7 +164,7 @@ use std::rc::Weak;
 pub struct NavMapObjectSpec<'a> {
     pub kind: NavMapObjectKind,
     pub r#type: ObjectType,
-    pub position: Vector,
+    pub position: Vec3,
     pub radius: f32,
     pub model: &'a str,
     pub ids: StringId,
@@ -188,7 +186,7 @@ thread_local! {
     static NEURO_NET_NAV_MAP_LANE_BUFFER: RefCell<PipelineVertexBuffer> = RefCell::new(NeuroNetNavMap::initial_lane_buffer());
     static NEURO_NET_NAV_MAP_PENDING_SYSTEM: Cell<SystemId> = Cell::new(Default::default());
     static NEURO_NET_NAV_MAP_HAS_PENDING_POSITION: Cell<bool> = Cell::new(Default::default());
-    static NEURO_NET_NAV_MAP_PENDING_POSITION: Cell<Vector> = Cell::new(Default::default());
+    static NEURO_NET_NAV_MAP_PENDING_POSITION: Cell<Vec3> = Cell::new(Default::default());
     static NEURO_NET_NAV_MAP_GROUP_POSITIONS: RefCell<Vec<GroupPosition>> = RefCell::new(Default::default());
 }
 
@@ -204,23 +202,23 @@ pub struct NeuroNetNavMap {
     pub system_view_map: Rc<Object3D>,
     pub zoomed_view_map: Rc<Object3D>,
     pub universe_map: Rc<Object3D>,
-    pub label_place: Cell<Vector>,
+    pub label_place: Cell<Vec3>,
     pub zoom: Cell<f32>,
     pub objects: RefCell<Vec<Rc<NeuroNetNavMapNavMapObject>>>,
     pub opened: Cell<bool>,
-    pub map_corner: Vector,
-    pub map_size: Vector,
-    pub map_pixel_corner: Cell<Vector>,
-    pub map_pixel_size: Cell<Vector>,
-    pub map_first_corner: Cell<Vector>,
-    pub map_third_corner: Cell<Vector>,
-    pub pan: Cell<Vector>,
+    pub map_corner: Vec3,
+    pub map_size: Vec3,
+    pub map_pixel_corner: Cell<Vec3>,
+    pub map_pixel_size: Cell<Vec3>,
+    pub map_first_corner: Cell<Vec3>,
+    pub map_third_corner: Cell<Vec3>,
+    pub pan: Cell<Vec3>,
     pub moving: Cell<bool>,
     pub move_progress: Cell<f32>,
     pub move_time: Cell<f32>,
     pub move_duration: Cell<f32>,
-    pub move_delta: Cell<Vector>,
-    pub move_start_pan: Cell<Vector>,
+    pub move_delta: Cell<Vec3>,
+    pub move_start_pan: Cell<Vec3>,
     pub move_start_reach: Cell<f32>,
     pub next_view: Cell<NavMapView>,
     pub shown_types: ObjectTypeSet,
@@ -236,11 +234,11 @@ pub struct NeuroNetNavMap {
     pub marker_radius: f32,
     pub route_mark_half_radius: f32,
     pub jumps: RefCell<Vec<Rc<NeuroNetNavMapNavMapJump>>>,
-    pub map_model_position: Vector,
-    pub zoomed_view_map_position: Vector,
+    pub map_model_position: Vec3,
+    pub zoomed_view_map_position: Vec3,
     pub resources_loaded: Cell<bool>,
     pub cached_position_base: Cell<Option<BaseId>>,
-    pub cached_base_position: Cell<Vector>,
+    pub cached_base_position: Cell<Vec3>,
     pub lanes: RefCell<Vec<Rc<NeuroNetNavMapNavMapLane>>>,
     pub rings: RefCell<Vec<Rc<NeuroNetNavMapNavMapRing>>>,
     pub labels: RefCell<Vec<Rc<NeuroNetNavMapNavMapLabel>>>,
@@ -250,8 +248,8 @@ pub struct NeuroNetNavMap {
     pub shapes: Rc<dyn ShapeMap>,
     pub group_marker: Rc<Object3D>,
     pub fading: Cell<bool>,
-    pub popup_system_point: Cell<Vector>,
-    pub popup_window_point: Cell<Vector>,
+    pub popup_system_point: Cell<Vec3>,
+    pub popup_window_point: Cell<Vec3>,
     pub zoom_target_across: Cell<f32>,
     pub zoom_target_down: Cell<f32>,
     pub popup_open: Cell<bool>,
@@ -262,7 +260,7 @@ pub struct NeuroNetNavMap {
     pub field_shapes: RefCell<Vec<Option<Rc<Shape>>>>,
     pub field_zones: RefCell<Vec<Rc<dyn UniverseZone>>>,
     pub cached_objective_hash: Cell<i32>,
-    pub cached_objective_position: Cell<Vector>,
+    pub cached_objective_position: Cell<Vec3>,
     pub cached_objective_system: Cell<SystemId>,
     pub blink_time: Cell<f32>,
     pub blink: Cell<bool>,
@@ -282,7 +280,7 @@ pub struct NeuroNetNavMap {
     pub map_camera: Rc<dyn EngineCamera>,
     pub lane_vertices: RefCell<Vec<NeuroNetNavMapNavMapVertex>>,
     pub lane_indices: RefCell<Vec<u16>>,
-    pub lane_pan: Cell<Vector>,
+    pub lane_pan: Cell<Vec3>,
     pub lane_zoom: Cell<f32>,
     pub lane_system: Cell<SystemId>,
     pub lane_count: Cell<i32>,
@@ -291,12 +289,12 @@ pub struct NeuroNetNavMap {
     pub field_batches: RefCell<Vec<NeuroNetNavMapFieldBatch>>,
     pub field_recount_time: Cell<f32>,
     pub shown_field_count: Cell<i32>,
-    pub field_pan: Cell<Vector>,
+    pub field_pan: Cell<Vec3>,
     pub field_zoom: Cell<f32>,
     pub field_system: Cell<SystemId>,
     pub zone_shape_vertices: RefCell<Vec<NeuroNetNavMapNavMapColorVertex>>,
     pub zone_shape_indices: RefCell<Vec<u16>>,
-    pub zone_shape_pan: Cell<Vector>,
+    pub zone_shape_pan: Cell<Vec3>,
     pub zone_shape_zoom: Cell<f32>,
     pub zone_shape_system: Cell<SystemId>,
     pub zone_shape_filter: Cell<NavMapReputationFilter>,
@@ -412,7 +410,7 @@ impl NeuroNetNavMap {
         lod: LodMode::Relative,
         ..Self::MAP_RENDER_OPTIONS
     };
-    pub const PANE_OFFSET: Vector = Vector::new(0.005, 0.048, 0.0);
+    pub const PANE_OFFSET: Vec3 = Vec3::new(0.005, 0.048, 0.0);
     pub const MAP_DEPTH: f32 = -0.71;
     pub const LABEL_FONT: &str = "NavMap1600";
     pub const OVERLAY_DEPTH: f32 = -0.54999995;
@@ -520,10 +518,10 @@ impl NeuroNetNavMap {
     pub fn set_has_pending_position(value: bool) {
         NEURO_NET_NAV_MAP_HAS_PENDING_POSITION.with(|cell| cell.set(value));
     }
-    pub fn pending_position() -> Vector {
+    pub fn pending_position() -> Vec3 {
         NEURO_NET_NAV_MAP_PENDING_POSITION.with(Cell::get)
     }
-    pub fn set_pending_position(value: Vector) {
+    pub fn set_pending_position(value: Vec3) {
         NEURO_NET_NAV_MAP_PENDING_POSITION.with(|cell| cell.set(value));
     }
     pub fn with_static_group_positions<R>(f: impl FnOnce(&RefCell<Vec<GroupPosition>>) -> R) -> R {
@@ -577,23 +575,23 @@ impl NeuroNetNavMap {
             system_view_map: Object3D::new(),
             zoomed_view_map: Object3D::new(),
             universe_map: Object3D::new(),
-            label_place: Cell::new(Vector::default()),
+            label_place: Cell::new(Vec3::default()),
             zoom: Cell::new(1.0),
             objects: RefCell::new(Vec::new()),
             opened: Cell::new(false),
-            map_corner: Vector::new(-0.234, -0.234, 0.0),
-            map_size: Vector::new(0.468, 0.468, 0.0),
-            map_pixel_corner: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            map_pixel_size: Cell::new(Vector::new(1.0, 1.0, 0.0)),
-            map_first_corner: Cell::new(Vector::default()),
-            map_third_corner: Cell::new(Vector::default()),
-            pan: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            map_corner: Vec3::new(-0.234, -0.234, 0.0),
+            map_size: Vec3::new(0.468, 0.468, 0.0),
+            map_pixel_corner: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            map_pixel_size: Cell::new(Vec3::new(1.0, 1.0, 0.0)),
+            map_first_corner: Cell::new(Vec3::default()),
+            map_third_corner: Cell::new(Vec3::default()),
+            pan: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             moving: Cell::new(false),
             move_progress: Cell::new(0.0),
             move_time: Cell::new(0.0),
             move_duration: Cell::new(0.0),
-            move_delta: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            move_start_pan: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            move_delta: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            move_start_pan: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             move_start_reach: Cell::new(1.0),
             next_view: Cell::new(NavMapView::Universe),
             shown_types: ObjectTypeSet::solars()
@@ -614,11 +612,11 @@ impl NeuroNetNavMap {
             marker_radius: 5000.0,
             route_mark_half_radius: 4500.0,
             jumps: RefCell::new(Vec::new()),
-            map_model_position: Vector::new(0.0, 0.0, Self::MAP_DEPTH),
-            zoomed_view_map_position: Vector::new(0.0, 0.0, Self::OVERLAY_DEPTH),
+            map_model_position: Vec3::new(0.0, 0.0, Self::MAP_DEPTH),
+            zoomed_view_map_position: Vec3::new(0.0, 0.0, Self::OVERLAY_DEPTH),
             resources_loaded: Cell::new(false),
             cached_position_base: Cell::new(None),
-            cached_base_position: Cell::new(Vector::default()),
+            cached_base_position: Cell::new(Vec3::default()),
             lanes: RefCell::new(Vec::new()),
             rings: RefCell::new(Vec::new()),
             labels: RefCell::new(Vec::new()),
@@ -628,8 +626,8 @@ impl NeuroNetNavMap {
             shapes: ShapeMapBase::new_rc(),
             group_marker: Object3D::new(),
             fading: Cell::new(false),
-            popup_system_point: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            popup_window_point: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            popup_system_point: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            popup_window_point: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             zoom_target_across: Cell::new(0.5),
             zoom_target_down: Cell::new(0.5),
             popup_open: Cell::new(false),
@@ -640,7 +638,7 @@ impl NeuroNetNavMap {
             field_shapes: RefCell::new(vec![None; Self::FIELD_SHAPE_COUNT as usize]),
             field_zones: RefCell::new(Vec::new()),
             cached_objective_hash: Cell::new(0),
-            cached_objective_position: Cell::new(Vector::default()),
+            cached_objective_position: Cell::new(Vec3::default()),
             cached_objective_system: Cell::new(SystemId::none()),
             blink_time: Cell::new(0.0),
             blink: Cell::new(false),
@@ -660,7 +658,7 @@ impl NeuroNetNavMap {
             map_camera: EngineCameraBase::new_rc(),
             lane_vertices: RefCell::new(Vec::new()),
             lane_indices: RefCell::new(Vec::new()),
-            lane_pan: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            lane_pan: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             lane_zoom: Cell::new(-1.0),
             lane_system: Cell::new(SystemId::none()),
             lane_count: Cell::new(0),
@@ -669,12 +667,12 @@ impl NeuroNetNavMap {
             field_batches: RefCell::new(Vec::new()),
             field_recount_time: Cell::new(Self::RECOUNT_TIME),
             shown_field_count: Cell::new(0),
-            field_pan: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            field_pan: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             field_zoom: Cell::new(-1.0),
             field_system: Cell::new(SystemId::none()),
             zone_shape_vertices: RefCell::new(Vec::new()),
             zone_shape_indices: RefCell::new(Vec::new()),
-            zone_shape_pan: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            zone_shape_pan: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             zone_shape_zoom: Cell::new(-1.0),
             zone_shape_system: Cell::new(SystemId::none()),
             zone_shape_filter: Cell::new(NavMapReputationFilter::None),
@@ -761,17 +759,17 @@ impl NeuroNetNavMap {
     fn render_model(&self, model: &Rc<Object3D>) {
         self.render(model.instance().as_ref(), Self::MAP_RENDER_OPTIONS);
     }
-    fn model_transform(model: &Rc<Object3D>) -> Transform {
+    fn model_transform(model: &Rc<Object3D>) -> Affine3 {
         model
             .instance()
-            .map_or(Transform::identity(), |instance| instance.transform())
+            .map_or(Affine3::IDENTITY, |instance| instance.transform())
     }
-    fn set_model_transform(model: &Rc<Object3D>, transform: Transform) {
+    fn set_model_transform(model: &Rc<Object3D>, transform: Affine3) {
         if let Some(instance) = model.instance() {
             instance.set_transform(transform);
         }
     }
-    fn set_model_position(model: &Rc<Object3D>, position: Vector) {
+    fn set_model_position(model: &Rc<Object3D>, position: Vec3) {
         if let Some(instance) = model.instance() {
             instance.set_position(position);
         }
@@ -783,8 +781,8 @@ impl NeuroNetNavMap {
     }
     fn stretch_model(model: &Rc<Object3D>) {
         let mut transform = Self::model_transform(model);
-        transform.orientation.m00 *= 1.175;
-        transform.orientation.m11 *= 1.5;
+        transform.matrix3.x_axis.x *= 1.175;
+        transform.matrix3.y_axis.y *= 1.5;
         Self::set_model_transform(model, transform);
         Self::update_model_joints(model);
     }
@@ -851,12 +849,7 @@ impl NeuroNetNavMap {
 
         Self::set_model_position(&self.system_view_map, self.map_model_position);
         let mut map_transform = Self::model_transform(&self.system_view_map);
-        for row in 0..3 {
-            for column in 0..3 {
-                let value = map_transform.orientation.get(row, column) * 1.5;
-                map_transform.orientation.set(row, column, value);
-            }
-        }
+        map_transform.matrix3 *= 1.5;
         Self::set_model_transform(&self.system_view_map, map_transform);
         Self::update_model_joints(&self.system_view_map);
 
@@ -886,7 +879,7 @@ impl NeuroNetNavMap {
         }
         self.opened.set(true);
         self.load_resources();
-        self.pan.set(Vector::new(0.0, 0.0, 0.0));
+        self.pan.set(Vec3::new(0.0, 0.0, 0.0));
         if !self.is_view_universe() {
             if Self::static_pending_system() != SystemId::none() {
                 *self.shown_system.borrow_mut() =
@@ -926,7 +919,7 @@ impl NeuroNetNavMap {
         self.update();
     }
     fn add_player_marker(&self) {
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         let mut heading = 0.0;
         self.get_player_place(&mut position, &mut heading);
         let marker = self.add_object(NavMapObjectSpec {
@@ -954,7 +947,7 @@ impl NeuroNetNavMap {
             digit.load(Some(&file), None, true);
             digit.set_color(InterfaceColors::yellow());
             let mut digit_transform = Self::model_transform(digit);
-            digit_transform.orientation.scale(0.6);
+            digit_transform.matrix3 *= 0.6;
             Self::set_model_transform(digit, digit_transform);
         }
     }
@@ -963,7 +956,7 @@ impl NeuroNetNavMap {
         for system in Self::systems() {
             let radius = (GameRandom::next(2000) + 3000) as f32;
             let grid = system.get_position();
-            let position = Vector::new(
+            let position = Vec3::new(
                 grid.x * (1.0 / 15.0) * 200000.0 - 100000.0,
                 0.0,
                 grid.y * (1.0 / 15.0) * 200000.0 - 100000.0 + 5000.0,
@@ -1113,10 +1106,10 @@ impl NeuroNetNavMap {
         self.lanes.borrow_mut().extend(lanes);
         self.rings.borrow_mut().clear();
     }
-    fn get_player_place(&self, position: &mut Vector, heading: &mut f32) {
+    fn get_player_place(&self, position: &mut Vec3, heading: &mut f32) {
         *heading = 0.0;
         if self.is_view_universe() {
-            *position = Vector::new(0.0, 0.0, 0.0);
+            *position = Vec3::new(0.0, 0.0, 0.0);
             for system in Self::systems() {
                 if system.get_id() == Player::system() {
                     let grid = system.get_position();
@@ -1139,8 +1132,8 @@ impl NeuroNetNavMap {
             }
         } else {
             let orientation = Player::get_orientation();
-            let forward_x = orientation.m02;
-            let forward_z = orientation.m22;
+            let forward_x = orientation.z_axis.x;
+            let forward_z = orientation.z_axis.z;
             let length = (forward_x * forward_x + forward_z * forward_z).sqrt();
             *heading = -SpaceMath::heading_angle(forward_x / length, forward_z / length)
                 * (180.0 / MathConstants::PI);
@@ -1153,16 +1146,12 @@ impl NeuroNetNavMap {
         }
         *position *= self.nav_map_scale.get();
     }
-    fn get_base_position(
-        &self,
-        base: BaseId,
-        system: Option<&Rc<dyn UniverseStarSystem>>,
-    ) -> Vector {
+    fn get_base_position(&self, base: BaseId, system: Option<&Rc<dyn UniverseStarSystem>>) -> Vec3 {
         if self.cached_position_base.get() == Some(base) {
             return self.cached_base_position.get();
         }
         if let Some(system) = system {
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             if Self::find_docking_object(system, base, &mut position) {
                 self.cached_base_position.set(position);
                 self.cached_position_base.set(Some(base));
@@ -1173,7 +1162,7 @@ impl NeuroNetNavMap {
                 return position;
             }
         }
-        Vector::new(0.0, 0.0, 0.0)
+        Vec3::new(0.0, 0.0, 0.0)
     }
     fn add_object(&self, spec: NavMapObjectSpec<'_>) -> Option<Rc<NeuroNetNavMapNavMapObject>> {
         let NavMapObjectSpec {
@@ -1218,9 +1207,9 @@ impl NeuroNetNavMap {
         let pixel_y = mouse.y as f32 - corner.y;
         pixel_x >= 0.0 && pixel_y >= 0.0 && pixel_x < size.x && pixel_y < size.y
     }
-    fn mouse_on_overlay(&self) -> Vector {
+    fn mouse_on_overlay(&self) -> Vec3 {
         let screen = Mouse::position();
-        let mut mouse = Vector::default();
+        let mut mouse = Vec3::default();
         self.map_camera
             .screen_to_point(&mut mouse, screen.x as f32, screen.y as f32);
         let depth = Self::OVERLAY_DEPTH / mouse.z;
@@ -1228,7 +1217,7 @@ impl NeuroNetNavMap {
         mouse.y *= depth;
         mouse
     }
-    fn get_mouse_point(&self, point: &mut Vector) -> bool {
+    fn get_mouse_point(&self, point: &mut Vec3) -> bool {
         if !self.mouse_on_map() {
             return false;
         }
@@ -1246,9 +1235,9 @@ impl NeuroNetNavMap {
             let down = -1.0 / (map_size.y * 0.5) * mouse.y * 0.5 + 0.5;
             let shown = map_size / self.zoom.get();
             let pan = self.pan.get();
-            let mut offset = Vector::new(across * shown.x, down * shown.y, 0.0);
+            let mut offset = Vec3::new(across * shown.x, down * shown.y, 0.0);
             offset -= shown * 0.5;
-            offset -= Vector::new(pan.x, -pan.y, 0.0);
+            offset -= Vec3::new(pan.x, -pan.y, 0.0);
             offset += map_size * 0.5;
             point.x = (offset.x / map_size.x * 2.0 - 1.0) * Self::MAP_REACH;
             point.z = (offset.y / map_size.y * 2.0 - 1.0) * Self::MAP_REACH;
@@ -1267,7 +1256,7 @@ impl NeuroNetNavMap {
         *down = -(point.y / (self.map_size.y * 0.5)) * 0.5 + 0.5;
         true
     }
-    fn get_window_point(&self, point: &mut Vector) -> bool {
+    fn get_window_point(&self, point: &mut Vec3) -> bool {
         if !self.mouse_on_map() {
             return false;
         }
@@ -1275,7 +1264,7 @@ impl NeuroNetNavMap {
         let mouse = Mouse::position();
         let mut ray = MouseRay::pixel_to_world(&WindowManager::camera(), mouse.x, mouse.y);
         ray *= (self.base.offset.get().z + self.base.base.transform.get().translation.z) / ray.z;
-        ray += Vector::new(0.0025, -0.001, 0.0);
+        ray += Vec3::new(0.0025, -0.001, 0.0);
         *point = ray - WindowControl::get_position(self);
         point.z = 0.0;
         true
@@ -1307,7 +1296,7 @@ impl NeuroNetNavMap {
                     let model_position = object
                         .model
                         .instance()
-                        .map_or(Vector::default(), |instance| instance.position());
+                        .map_or(Vec3::default(), |instance| instance.position());
                     let delta_x = model_position.x - self.pan.get().x;
                     let delta_y = model_position.y - self.pan.get().y;
                     if delta_y * delta_y + delta_x * delta_x > 0.3 {
@@ -1342,7 +1331,7 @@ impl NeuroNetNavMap {
             if number == 0 {
                 let saved = Self::model_transform(&object.model);
                 let mut scaled = saved;
-                scaled.orientation.scale(0.4);
+                scaled.matrix3 *= 0.4;
                 Self::set_model_transform(&object.model, scaled);
                 Self::update_model_joints(&object.model);
                 self.render(instance.as_ref(), Self::OBJECT_RENDER_OPTIONS);
@@ -1352,17 +1341,17 @@ impl NeuroNetNavMap {
             }
 
             self.render(instance.as_ref(), Self::OBJECT_RENDER_OPTIONS);
-            let position = instance.map_or(Vector::default(), |instance| instance.position());
+            let position = instance.map_or(Vec3::default(), |instance| instance.position());
             if number < 10 {
                 self.draw_digit(number, position);
             } else {
                 self.draw_digit(
                     number / 10,
-                    Vector::new(position.x - Self::DIGIT_OFFSET, position.y, position.z),
+                    Vec3::new(position.x - Self::DIGIT_OFFSET, position.y, position.z),
                 );
                 self.draw_digit(
                     number % 10,
-                    Vector::new(position.x + Self::DIGIT_OFFSET, position.y, position.z),
+                    Vec3::new(position.x + Self::DIGIT_OFFSET, position.y, position.z),
                 );
             }
         }
@@ -1410,7 +1399,7 @@ impl NeuroNetNavMap {
         tip.dispose();
     }
     fn show_map_tip(&self) {
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         if !self.get_mouse_point(&mut point) {
             return;
         }
@@ -1451,7 +1440,7 @@ impl NeuroNetNavMap {
     }
     fn place_camera(&self) {
         let camera = WindowManager::camera();
-        let mut corner_point = Vector::new(
+        let mut corner_point = Vec3::new(
             Self::PANE_OFFSET.x + self.map_first_corner.get().x,
             Self::PANE_OFFSET.y + self.map_third_corner.get().y,
             -1.25,
@@ -1463,7 +1452,7 @@ impl NeuroNetNavMap {
         self.map_pixel_corner.set(corner);
         corner_point.x = Self::PANE_OFFSET.x + self.map_third_corner.get().x;
         corner_point.y = Self::PANE_OFFSET.y + self.map_first_corner.get().y;
-        let mut end = Vector::default();
+        let mut end = Vec3::default();
         camera.point_to_screen(&mut end.x, &mut end.y, &mut end.z, corner_point);
         end.x = end.x.floor();
         end.y = end.y.floor();
@@ -1481,7 +1470,7 @@ impl NeuroNetNavMap {
         self.map_camera.set_fov_x(base.half_fov_x.get());
         self.map_camera.set_pane(pane);
     }
-    fn draw_digit(&self, digit: i32, position: Vector) {
+    fn draw_digit(&self, digit: i32, position: Vec3) {
         let model = &self.digit_models[digit as usize];
         Self::set_model_position(model, position);
         Self::update_model_joints(model);
@@ -1589,7 +1578,7 @@ impl NeuroNetNavMap {
                 self.nav_map_scale.set(system.get_nav_map_scale());
             }
             let player_scale = self.nav_map_scale.get();
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             let mut heading = 0.0;
             self.get_player_place(&mut position, &mut heading);
             self.nav_map_scale.set(shown_scale);
@@ -1825,7 +1814,7 @@ impl NeuroNetNavMap {
         }
         false
     }
-    fn zoom_to(&self, position: Vector) {
+    fn zoom_to(&self, position: Vec3) {
         self.zoom_target_across
             .set((position.x + Self::MAP_REACH) / (Self::MAP_REACH + Self::MAP_REACH));
         self.zoom_target_down
@@ -1843,7 +1832,7 @@ impl NeuroNetNavMap {
         self.close_popup();
         let half = self.map_size * 0.5;
         let pan = self.pan.get();
-        let mut move_delta = Vector::new(
+        let mut move_delta = Vec3::new(
             half.x - self.zoom_target_across.get() * self.map_size.x,
             half.y - (1.0 - self.zoom_target_down.get()) * self.map_size.y,
             0.0,
@@ -1896,7 +1885,7 @@ impl NeuroNetNavMap {
         let hidden = self.is_hidden(self.shown_system.borrow().as_ref());
         self.update_mode_buttons(hidden);
         Self::house_labels(&controls, true);
-        self.pan.set(Vector::new(0.0, 0.0, 0.0));
+        self.pan.set(Vec3::new(0.0, 0.0, 0.0));
         self.place_zoomed_map(self.view.get(), 1.0);
         self.place_objects();
         self.place_grid_labels();
@@ -1945,7 +1934,7 @@ impl NeuroNetNavMap {
             true,
         );
         Self::house_labels(&controls, false);
-        self.pan.set(Vector::new(0.0, 0.0, 0.0));
+        self.pan.set(Vec3::new(0.0, 0.0, 0.0));
         self.place_objects();
         for label in controls.grid_columns.iter().chain(&controls.grid_rows) {
             label.hide();
@@ -2066,11 +2055,11 @@ impl NeuroNetNavMap {
         if self.moving.get() {
             return;
         }
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         if !self.get_mouse_point(&mut point) {
             return;
         }
-        let mut place = Vector::default();
+        let mut place = Vec3::default();
         if !self.get_window_point(&mut place) {
             return;
         }
@@ -2254,7 +2243,7 @@ impl NeuroNetNavMap {
             self.get_object_base(object.object_id.get()),
         );
     }
-    fn show_zone_information(&self, point: Vector) {
+    fn show_zone_information(&self, point: Vec3) {
         if let Some(zone) = Self::find_zone(
             &self.shown_system(),
             point / self.nav_map_scale.get(),
@@ -2330,7 +2319,7 @@ impl NeuroNetNavMap {
     }
     fn find_object(
         &self,
-        point: Vector,
+        point: Vec3,
         solars_only: bool,
     ) -> Option<Rc<NeuroNetNavMapNavMapObject>> {
         let objects = self.objects.borrow();
@@ -2362,7 +2351,7 @@ impl NeuroNetNavMap {
         }
         None
     }
-    fn find_group_member(&self, point: Vector) -> i32 {
+    fn find_group_member(&self, point: Vec3) -> i32 {
         if GameMode::is_single_player() {
             return -1;
         }
@@ -2375,7 +2364,7 @@ impl NeuroNetNavMap {
                 .iter()
                 .find(|member| {
                     member.system == shown_system
-                        && (point - member.position * self.nav_map_scale.get()).magnitude_squared()
+                        && (point - member.position * self.nav_map_scale.get()).length_squared()
                             <= reach_squared
                 })
                 .map_or(-1, |member| member.reputation)
@@ -2446,10 +2435,8 @@ impl NeuroNetNavMap {
             }
             size *= 60.0;
             let mut model_transform = Self::model_transform(&object.model);
-            model_transform
-                .orientation
-                .set_z_rotation(object.angle.get() * (MathConstants::PI / 180.0));
-            model_transform.orientation.scale(size);
+            model_transform.matrix3 =
+                Mat3::from_rotation_z(object.angle.get() * (MathConstants::PI / 180.0)) * size;
             Self::set_model_transform(&object.model, model_transform);
             Self::set_model_position(&object.model, place);
             Self::update_model_joints(&object.model);
@@ -2487,10 +2474,10 @@ impl NeuroNetNavMap {
             zoom * 1.5
         };
         let mut map_transform = Self::model_transform(map);
-        map_transform.orientation.m00 = size;
-        map_transform.orientation.m11 = size;
+        map_transform.matrix3.x_axis.x = size;
+        map_transform.matrix3.y_axis.y = size;
         let pan = self.pan.get();
-        position += Vector::new(pan.x * zoom, pan.y * zoom, 0.0);
+        position += Vec3::new(pan.x * zoom, pan.y * zoom, 0.0);
         map_transform.translation = position;
         Self::set_model_transform(map, map_transform);
         map.set_color(Rgba::new_u8_u8_u8_u8(
@@ -2505,7 +2492,7 @@ impl NeuroNetNavMap {
         self.add_object(NavMapObjectSpec {
             kind,
             r#type: ObjectType::None,
-            position: Vector::new(0.0, 0.0, 0.0),
+            position: Vec3::new(0.0, 0.0, 0.0),
             radius,
             model: "NAV_waypointdiamond",
             ids: Self::IDS_WAYPOINT_MARK,
@@ -2591,7 +2578,7 @@ impl NeuroNetNavMap {
                 mark.mark_number.set(None);
             }
 
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             let mut system = SystemId::none();
             let mut found = objective.get_location(&mut position, &mut system);
             if !found {
@@ -2756,7 +2743,7 @@ impl NeuroNetNavMap {
             match text_value.r#type.get() {
                 FormattedArgumentType::Base => {
                     let base = BaseId::new(text_value.number.get());
-                    let mut position = Vector::default();
+                    let mut position = Vec3::default();
                     let found = Self::systems()
                         .find(|system| Self::find_docking_object(system, base, &mut position));
                     if found.is_some() {
@@ -2778,7 +2765,7 @@ impl NeuroNetNavMap {
     fn get_objective_location(
         &self,
         objective: i32,
-        position: &mut Vector,
+        position: &mut Vec3,
         system: &mut SystemId,
     ) -> bool {
         let key = Player::get_objective_hash(objective);
@@ -3142,7 +3129,7 @@ impl NeuroNetNavMap {
                 label.hide();
             } else {
                 label.show();
-                label.set_model_offset(Vector::new(column_x, -0.294, 0.0));
+                label.set_model_offset(Vec3::new(column_x, -0.294, 0.0));
             }
         }
         for (row_index, label) in controls.grid_rows.iter().enumerate() {
@@ -3153,7 +3140,7 @@ impl NeuroNetNavMap {
                 label.hide();
             } else {
                 label.show();
-                label.set_model_offset(Vector::new(-0.309, row_y, 0.0));
+                label.set_model_offset(Vec3::new(-0.309, row_y, 0.0));
             }
         }
     }
@@ -3197,101 +3184,101 @@ impl NeuroNetNavMap {
         self.panels_shown.set(shown);
 
         let controls = self.controls();
-        let slides: [(Rc<dyn WindowControl>, Vector, Vector); 19] = [
+        let slides: [(Rc<dyn WindowControl>, Vec3, Vec3); 19] = [
             (
                 controls.left_window.clone(),
-                Vector::new(1.045, -0.23, -0.22),
-                Vector::new(0.657, -0.23, -0.22),
+                Vec3::new(1.045, -0.23, -0.22),
+                Vec3::new(0.657, -0.23, -0.22),
             ),
             (
                 controls.right_window.clone(),
-                Vector::new(0.19, -0.23, -0.22),
-                Vector::new(0.585, -0.23, -0.22),
+                Vec3::new(0.19, -0.23, -0.22),
+                Vec3::new(0.585, -0.23, -0.22),
             ),
             (
                 controls.clear_waypoints_button.clone(),
-                Vector::new(Self::PANEL_RIGHT - 0.516, -0.237, 0.0),
-                Vector::new(-0.516, -0.237, 0.0),
+                Vec3::new(Self::PANEL_RIGHT - 0.516, -0.237, 0.0),
+                Vec3::new(-0.516, -0.237, 0.0),
             ),
             (
                 controls.clear_waypoints_text.clone(),
-                Vector::new(Self::PANEL_RIGHT - 0.659, -0.209, 0.0),
-                Vector::new(-0.659, -0.209, 0.0),
+                Vec3::new(Self::PANEL_RIGHT - 0.659, -0.209, 0.0),
+                Vec3::new(-0.659, -0.209, 0.0),
             ),
             (
                 controls.mission_text.clone(),
-                Vector::new(Self::PANEL_LEFT + 0.93, -0.06, 0.0),
-                Vector::new(0.93 - 0.033, -0.06, 0.0),
+                Vec3::new(Self::PANEL_LEFT + 0.93, -0.06, 0.0),
+                Vec3::new(0.93 - 0.033, -0.06, 0.0),
             ),
             (
                 controls.mission_title.clone(),
-                Vector::new(Self::PANEL_LEFT + 0.36, 0.256, 0.0),
-                Vector::new(0.36 - 0.033, 0.256, 0.0),
+                Vec3::new(Self::PANEL_LEFT + 0.36, 0.256, 0.0),
+                Vec3::new(0.36 - 0.033, 0.256, 0.0),
             ),
             (
                 controls.abort_button.clone(),
-                Vector::new(Self::PANEL_LEFT + 0.53, -0.23, 0.0),
-                Vector::new(0.53 - 0.033, -0.23, 0.0),
+                Vec3::new(Self::PANEL_LEFT + 0.53, -0.23, 0.0),
+                Vec3::new(0.53 - 0.033, -0.23, 0.0),
             ),
             (
                 controls.abort_text.clone(),
-                Vector::new(Self::PANEL_LEFT + 0.397, -0.206, 0.0),
-                Vector::new(0.397 - 0.033, -0.206, 0.0),
+                Vec3::new(Self::PANEL_LEFT + 0.397, -0.206, 0.0),
+                Vec3::new(0.397 - 0.033, -0.206, 0.0),
             ),
             (
                 controls.abort_yes_button.clone(),
-                Vector::new(Self::PANEL_LEFT + 0.447, -0.23, 0.0),
-                Vector::new(0.447 - 0.033, -0.23, 0.0),
+                Vec3::new(Self::PANEL_LEFT + 0.447, -0.23, 0.0),
+                Vec3::new(0.447 - 0.033, -0.23, 0.0),
             ),
             (
                 controls.abort_yes_text.clone(),
-                Vector::new(Self::PANEL_LEFT + 0.381, -0.206, 0.0),
-                Vector::new(0.381 - 0.033, -0.206, 0.0),
+                Vec3::new(Self::PANEL_LEFT + 0.381, -0.206, 0.0),
+                Vec3::new(0.381 - 0.033, -0.206, 0.0),
             ),
             (
                 controls.abort_no_button.clone(),
-                Vector::new(Self::PANEL_LEFT + 0.617, -0.23, 0.0),
-                Vector::new(0.617 - 0.033, -0.23, 0.0),
+                Vec3::new(Self::PANEL_LEFT + 0.617, -0.23, 0.0),
+                Vec3::new(0.617 - 0.033, -0.23, 0.0),
             ),
             (
                 controls.abort_no_text.clone(),
-                Vector::new(Self::PANEL_LEFT + 0.55, -0.206, 0.0),
-                Vector::new(0.55 - 0.033, -0.206, 0.0),
+                Vec3::new(Self::PANEL_LEFT + 0.55, -0.206, 0.0),
+                Vec3::new(0.55 - 0.033, -0.206, 0.0),
             ),
             (
                 controls.row_frames[0].clone(),
-                Vector::new(Self::PANEL_RIGHT - 0.547, 0.181, 0.0),
-                Vector::new(0.03 - 0.547, 0.181, 0.0),
+                Vec3::new(Self::PANEL_RIGHT - 0.547, 0.181, 0.0),
+                Vec3::new(0.03 - 0.547, 0.181, 0.0),
             ),
             (
                 controls.row_frames[1].clone(),
-                Vector::new(Self::PANEL_RIGHT - 0.547, 0.046, 0.0),
-                Vector::new(0.03 - 0.547, 0.046, 0.0),
+                Vec3::new(Self::PANEL_RIGHT - 0.547, 0.046, 0.0),
+                Vec3::new(0.03 - 0.547, 0.046, 0.0),
             ),
             (
                 controls.row_frames[2].clone(),
-                Vector::new(Self::PANEL_RIGHT - 0.547, -0.089, 0.0),
-                Vector::new(0.03 - 0.547, -0.089, 0.0),
+                Vec3::new(Self::PANEL_RIGHT - 0.547, -0.089, 0.0),
+                Vec3::new(0.03 - 0.547, -0.089, 0.0),
             ),
             (
                 controls.row_scroll.clone(),
-                Vector::new(Self::PANEL_RIGHT + 0.3261, -0.058, 0.0),
-                Vector::new(0.3261, -0.058, 0.0),
+                Vec3::new(Self::PANEL_RIGHT + 0.3261, -0.058, 0.0),
+                Vec3::new(0.3261, -0.058, 0.0),
             ),
             (
                 controls.row_texts[0].clone(),
-                Vector::new(Self::PANEL_RIGHT - 0.686, Self::ROW_TEXT_Y[0], 0.0),
-                Vector::new(0.03 - 0.686, Self::ROW_TEXT_Y[0], 0.0),
+                Vec3::new(Self::PANEL_RIGHT - 0.686, Self::ROW_TEXT_Y[0], 0.0),
+                Vec3::new(0.03 - 0.686, Self::ROW_TEXT_Y[0], 0.0),
             ),
             (
                 controls.row_texts[1].clone(),
-                Vector::new(Self::PANEL_RIGHT - 0.686, Self::ROW_TEXT_Y[1], 0.0),
-                Vector::new(0.03 - 0.686, Self::ROW_TEXT_Y[1], 0.0),
+                Vec3::new(Self::PANEL_RIGHT - 0.686, Self::ROW_TEXT_Y[1], 0.0),
+                Vec3::new(0.03 - 0.686, Self::ROW_TEXT_Y[1], 0.0),
             ),
             (
                 controls.row_texts[2].clone(),
-                Vector::new(Self::PANEL_RIGHT - 0.686, Self::ROW_TEXT_Y[2], 0.0),
-                Vector::new(0.03 - 0.686, Self::ROW_TEXT_Y[2], 0.0),
+                Vec3::new(Self::PANEL_RIGHT - 0.686, Self::ROW_TEXT_Y[2], 0.0),
+                Vec3::new(0.03 - 0.686, Self::ROW_TEXT_Y[2], 0.0),
             ),
         ];
         for (window, out, inside) in &slides {
@@ -3428,14 +3415,14 @@ impl NeuroNetNavMap {
         frame.size.set(self.map_size * zoom);
         frame
     }
-    pub fn to_map(&self, frame: &Rc<NeuroNetNavMapMapFrame>, point: Vector) -> Vector {
+    pub fn to_map(&self, frame: &Rc<NeuroNetNavMapMapFrame>, point: Vec3) -> Vec3 {
         let across = (point.x + Self::MAP_REACH) / (Self::MAP_REACH + Self::MAP_REACH);
         let down = 1.0 - (point.z + Self::MAP_REACH) / (Self::MAP_REACH + Self::MAP_REACH);
         let size = frame.size.get();
-        frame.corner.get() + Vector::new(size.x * across, size.y * down, size.z)
+        frame.corner.get() + Vec3::new(size.x * across, size.y * down, size.z)
     }
     fn draw_jumps(&self) {
-        Self::set_overlay_transform(Matrix3::identity(), 0.0);
+        Self::set_overlay_transform(Mat3::IDENTITY, 0.0);
         Self::set_overlay_states();
         OpenGl::begin(PrimitiveMode::Triangles);
         let mut edge = InterfaceColors::waypoint();
@@ -3470,7 +3457,7 @@ impl NeuroNetNavMap {
         if !self.drawn.get() || self.is_view_universe() {
             return;
         }
-        Self::set_overlay_transform(Matrix3::identity(), 0.0);
+        Self::set_overlay_transform(Mat3::IDENTITY, 0.0);
         Self::set_overlay_states();
         OpenGl::bind_texture(
             Required::require(self.waypath_shape.borrow().as_ref()).get_pipeline_handle(0),
@@ -3532,7 +3519,7 @@ impl NeuroNetNavMap {
             return;
         }
 
-        Self::set_overlay_transform(Matrix3::identity(), Self::OVERLAY_DEPTH);
+        Self::set_overlay_transform(Mat3::IDENTITY, Self::OVERLAY_DEPTH);
         Self::set_overlay_states();
         let texture = Required::require(
             self.lane_frame_shapes.borrow()[self.lane_frame.get() as usize].as_ref(),
@@ -3609,8 +3596,8 @@ impl NeuroNetNavMap {
             );
 
             for _ in 0..2 {
-                let from_edge = Vector::new(from.x + side_x, from.y + side_y, from.z);
-                let destination_edge = Vector::new(
+                let from_edge = Vec3::new(from.x + side_x, from.y + side_y, from.z);
+                let destination_edge = Vec3::new(
                     destination.x + side_x,
                     destination.y + side_y,
                     destination.z,
@@ -3645,7 +3632,7 @@ impl NeuroNetNavMap {
         }
         true
     }
-    fn band_side(from: Vector, destination: Vector, width: f32) -> (f32, f32) {
+    fn band_side(from: Vec3, destination: Vec3, width: f32) -> (f32, f32) {
         let angle = ((destination.x - from.x).atan2(destination.y - from.y)
             + MathConstants::PI / 2.0) as f64;
         (angle.sin() as f32 * width, angle.cos() as f32 * width)
@@ -3656,7 +3643,7 @@ impl NeuroNetNavMap {
         if vertices.is_empty() {
             return;
         }
-        Self::set_overlay_transform(Matrix3::identity(), Self::OVERLAY_DEPTH);
+        Self::set_overlay_transform(Mat3::IDENTITY, Self::OVERLAY_DEPTH);
         OpenGl::disable(GlCapability::DepthTest);
         OpenGl::disable(GlCapability::CullFace);
         OpenGl::enable(GlCapability::Blend);
@@ -3730,7 +3717,7 @@ impl NeuroNetNavMap {
         let zoom = self.zoom.get();
         let frame = self.get_frame();
         let mut last_texture = -1;
-        let mut points = [Vector::default(); 33];
+        let mut points = [Vec3::default(); 33];
         for zone in &zones {
             if !is_visible(zone) {
                 continue;
@@ -3742,7 +3729,7 @@ impl NeuroNetNavMap {
                 .find(|field| properties.intersects(field.property))
                 .map_or(-1, |field| field.texture);
             let mut plain = false;
-            let mut color = Vector::new(0.0, 0.0, 0.0);
+            let mut color = Vec3::new(0.0, 0.0, 0.0);
             if texture == Self::NEBULA_FIELD_TEXTURE {
                 color = zone.get_fog_color() * 1.5;
                 if color.x > 1.0 {
@@ -3757,7 +3744,7 @@ impl NeuroNetNavMap {
             }
             if properties.intersects(ZoneProperties::Exclusion) {
                 texture = Self::NEBULA_FIELD_TEXTURE;
-                color = Vector::new(0.0, 0.0, 0.0);
+                color = Vec3::new(0.0, 0.0, 0.0);
                 plain = true;
             } else if texture == -1 {
                 continue;
@@ -3862,7 +3849,7 @@ impl NeuroNetNavMap {
         if vertices.is_empty() {
             return;
         }
-        Self::set_overlay_transform(Matrix3::identity(), Self::OVERLAY_DEPTH);
+        Self::set_overlay_transform(Mat3::IDENTITY, Self::OVERLAY_DEPTH);
         Self::set_overlay_states();
         let pipeline = RenderHost::pipeline();
         {
@@ -3946,7 +3933,7 @@ impl NeuroNetNavMap {
         let scale = self.nav_map_scale.get();
         let frame = self.get_frame();
         let reputation = Player::reputation();
-        let mut points = [Vector::default(); 38];
+        let mut points = [Vec3::default(); 38];
         for entry in &system_zones {
             let zone = &entry.zone;
             if !self.is_zone_shown(zone, objective_zone_count) {
@@ -4026,9 +4013,9 @@ impl NeuroNetNavMap {
                         size.x /= fraction * 2.0 + 1.0;
                     }
                     Self::cylinder_corners(zone_transform, size, &mut points);
-                    let mut first = Transform::identity();
-                    let mut second = Transform::identity();
-                    let offset = zone_transform.orientation.get_j() * size.y;
+                    let mut first = Affine3::IDENTITY;
+                    let mut second = Affine3::IDENTITY;
+                    let offset = zone_transform.matrix3.y_axis * size.y;
                     first.translation = zone_transform.translation + offset;
                     second.translation = zone_transform.translation - offset;
                     let mut angle = 0.0;
@@ -4110,9 +4097,9 @@ impl NeuroNetNavMap {
             }
             let mut position = self.to_map(&frame, member.position * self.nav_map_scale.get());
             position.z = Self::OVERLAY_DEPTH;
-            let mut marker_transform = Transform::identity();
-            marker_transform.orientation.set_z_rotation(0.0);
-            marker_transform.orientation.scale(marker_scale);
+            let mut marker_transform = Affine3::IDENTITY;
+            marker_transform.matrix3 = Mat3::from_rotation_z(0.0);
+            marker_transform.matrix3 *= marker_scale;
             marker_transform.translation = position;
             Self::set_model_transform(&self.group_marker, marker_transform);
             Self::update_model_joints(&self.group_marker);
@@ -4216,7 +4203,7 @@ impl NeuroNetNavMap {
     fn draw_label(&self, object: &Rc<NeuroNetNavMapNavMapObject>) {
         let height = self.label_font().get_fixed_height() * Self::LABEL_HEIGHT_SCALE * 0.018;
         let zoomed = self.labels_zoomed();
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         if zoomed {
             let place = self.to_map(&self.get_frame(), object.position.get());
             let half = self.map_size * 0.5;
@@ -4251,7 +4238,7 @@ impl NeuroNetNavMap {
         }
 
         let label_z = self.label_place.get().z;
-        let mut point = Vector::new(label_x, label_y + 0.05, label_z);
+        let mut point = Vec3::new(label_x, label_y + 0.05, label_z);
         let text_box = TextBox::new();
         text_box.x.set(0.0);
         text_box.y.set(0.0);
@@ -4357,7 +4344,7 @@ impl NeuroNetNavMap {
         }
         Self::with_static_group_positions(|positions| *positions.borrow_mut() = members);
     }
-    pub fn get_grid_square(position: Vector, text: &mut String) {
+    pub fn get_grid_square(position: Vec3, text: &mut String) {
         let scale =
             Universe::get_system(Player::system()).map_or(1.0, |system| system.get_nav_map_scale());
         let scaled_z = scale * position.z + 2700.0;
@@ -4387,7 +4374,7 @@ impl NeuroNetNavMap {
     }
     pub fn find_zone(
         system: &Rc<dyn UniverseStarSystem>,
-        position: Vector,
+        position: Vec3,
         require_name: bool,
         require_infocard: bool,
     ) -> Option<Rc<dyn UniverseZone>> {
@@ -4489,7 +4476,7 @@ impl NeuroNetNavMap {
     pub fn scale_model<T: WindowControl + ?Sized>(control: &Rc<T>, factor: f32) {
         let model = &control.window_control_base().object;
         let mut model_transform = Self::model_transform(model);
-        model_transform.orientation.scale(factor);
+        model_transform.matrix3 *= factor;
         Self::set_model_transform(model, model_transform);
     }
     pub fn set_rich_text(window: &Rc<dyn RichTextWindow>, list: &Rc<dyn RenderDisplayList>) {
@@ -4505,8 +4492,8 @@ impl NeuroNetNavMap {
     }
     pub fn request_tip(tip: &Rc<ToolTipInfo>) {
         tip.position
-            .set(WindowManager::mouse_position() - Vector::new(0.0, 0.03, 0.0));
-        tip.offset.set(Vector::new(0.0, 0.0, 0.0));
+            .set(WindowManager::mouse_position() - Vec3::new(0.0, 0.03, 0.0));
+        tip.offset.set(Vec3::new(0.0, 0.0, 0.0));
         tip.has_position.set(true);
         let current = ToolTipInfo::new();
         if ToolTip::get_shown_tip(&current) && current.text_id.get() == tip.text_id.get() {
@@ -4554,15 +4541,15 @@ impl NeuroNetNavMap {
         reach / divisor
     }
     pub fn draw_band(
-        from: Vector,
-        destination: Vector,
+        from: Vec3,
+        destination: Vec3,
         center: Rgba,
         edge: Rgba,
         width: f32,
         textured: bool,
     ) {
         let (mut side_x, mut side_y) = Self::band_side(from, destination, width);
-        let vertex = |color: Option<Rgba>, u: f32, v: f32, position: Vector| {
+        let vertex = |color: Option<Rgba>, u: f32, v: f32, position: Vec3| {
             if let Some(color) = color {
                 OpenGl::color4ub(color.r, color.g, color.b, color.a);
             }
@@ -4604,7 +4591,7 @@ impl NeuroNetNavMap {
         if textured {
             format |= VertexFormat::Texture1;
         }
-        let position_size = size_of::<Vector>() as i32;
+        let position_size = size_of::<Vec3>() as i32;
         let color_size = size_of::<u32>() as i32;
         let stride = size_of::<T>() as i32;
         let mut description = VertexBufferDescription::default();
@@ -4641,7 +4628,7 @@ impl NeuroNetNavMap {
     pub fn find_docking_object(
         system: &Rc<dyn UniverseStarSystem>,
         base: BaseId,
-        position: &mut Vector,
+        position: &mut Vec3,
     ) -> bool {
         let system_object = UniverseStarSystemSystemObject::new();
         for object_index in 0..system.get_object_count() {
@@ -4654,9 +4641,9 @@ impl NeuroNetNavMap {
         }
         false
     }
-    pub fn get_base_position_system_id(base: BaseId, system_id: SystemId) -> Vector {
+    pub fn get_base_position_system_id(base: BaseId, system_id: SystemId) -> Vec3 {
         if let Some(system) = Universe::get_system(system_id) {
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             if Self::find_docking_object(&system, base, &mut position) {
                 return position;
             }
@@ -4665,9 +4652,9 @@ impl NeuroNetNavMap {
                 return position;
             }
         }
-        Vector::new(0.0, 0.0, 0.0)
+        Vec3::new(0.0, 0.0, 0.0)
     }
-    pub fn is_near_origin(position: Vector) -> bool {
+    pub fn is_near_origin(position: Vec3) -> bool {
         position.x.abs() < 128.0 && position.y.abs() < 128.0 && position.z.abs() < 128.0
     }
     pub fn request_group_positions() {
@@ -4710,46 +4697,50 @@ impl NeuroNetNavMap {
         OpenGl::enable(GlCapability::Blend);
         OpenGl::blend_function(BlendFactor::SourceAlpha, BlendFactor::InverseSourceAlpha);
     }
-    pub fn set_overlay_transform(orientation: Matrix3, depth: f32) {
+    pub fn set_overlay_transform(orientation: Mat3, depth: f32) {
         OpenGl::world_transform(
             None,
-            Transform::new(orientation, Vector::new(0.0, 0.0, depth)),
+            Affine3::from_mat3_translation(orientation, Vec3::new(0.0, 0.0, depth)),
         );
     }
-    pub fn get_zone_transform(zone: &Rc<dyn UniverseZone>, scale: f32) -> Transform {
+    pub fn get_zone_transform(zone: &Rc<dyn UniverseZone>, scale: f32) -> Affine3 {
         let mut zone_transform = zone.get_transform();
         zone_transform.translation.x *= scale;
         zone_transform.translation.z *= scale;
         zone_transform.translation.y = 0.0;
         zone_transform
     }
-    pub fn circle_point(circle_transform: Transform, radius: f32, angle: f32) -> Vector {
-        circle_transform * Vector::new(angle.sin() * radius, 0.0, angle.cos() * radius)
+    pub fn circle_point(circle_transform: Affine3, radius: f32, angle: f32) -> Vec3 {
+        circle_transform.transform_point3(Vec3::new(
+            angle.sin() * radius,
+            0.0,
+            angle.cos() * radius,
+        ))
     }
     pub fn edge_point(
         zone: &Rc<dyn UniverseZone>,
-        zone_transform: Transform,
+        zone_transform: Affine3,
         scale: f32,
         angle: f32,
-    ) -> Vector {
-        let mut direction = Vector::new(angle.sin(), 0.0, angle.cos());
+    ) -> Vec3 {
+        let mut direction = Vec3::new(angle.sin(), 0.0, angle.cos());
         direction *= zone.get_edge_distance(direction) * scale;
         direction + zone_transform.translation
     }
-    pub fn box_corners(zone_transform: Transform, size: Vector, points: &mut [Vector]) {
+    pub fn box_corners(zone_transform: Affine3, size: Vec3, points: &mut [Vec3]) {
         let size = size * 0.5;
-        points[0] = zone_transform * size;
-        points[1] = zone_transform * Vector::new(-size.x, size.y, size.z);
-        points[2] = zone_transform * Vector::new(-size.x, size.y, -size.z);
-        points[3] = zone_transform * Vector::new(size.x, size.y, -size.z);
+        points[0] = zone_transform.transform_point3(size);
+        points[1] = zone_transform.transform_point3(Vec3::new(-size.x, size.y, size.z));
+        points[2] = zone_transform.transform_point3(Vec3::new(-size.x, size.y, -size.z));
+        points[3] = zone_transform.transform_point3(Vec3::new(size.x, size.y, -size.z));
     }
-    pub fn cylinder_corners(zone_transform: Transform, size: Vector, points: &mut [Vector]) {
-        points[0] = zone_transform * Vector::new(size.x, size.y, 0.0);
-        points[1] = zone_transform * Vector::new(-size.x, size.y, 0.0);
-        points[2] = zone_transform * Vector::new(-size.x, -size.y, 0.0);
-        points[3] = zone_transform * Vector::new(size.x, -size.y, 0.0);
+    pub fn cylinder_corners(zone_transform: Affine3, size: Vec3, points: &mut [Vec3]) {
+        points[0] = zone_transform.transform_point3(Vec3::new(size.x, size.y, 0.0));
+        points[1] = zone_transform.transform_point3(Vec3::new(-size.x, size.y, 0.0));
+        points[2] = zone_transform.transform_point3(Vec3::new(-size.x, -size.y, 0.0));
+        points[3] = zone_transform.transform_point3(Vec3::new(size.x, -size.y, 0.0));
     }
-    pub fn scatter_point(point: &mut Vector) {
+    pub fn scatter_point(point: &mut Vec3) {
         let bits = FloatConversion::float_to_int(point.x);
         point.x += (((bits & 0xFF) - 0x80) * 32) as f32;
         point.y += ((((bits >> 8) & 0xFF) - 0x80) * 32) as f32;
@@ -4814,33 +4805,33 @@ impl Window3D for NeuroNetNavMap {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         if window_control_hit_test(self, mouse) {
             return true;
         }
         if !self.panels_shown.get() {
             return false;
         }
-        let mut model = Transform::identity();
+        let mut model = Affine3::IDENTITY;
         if self.base.object.is_valid() {
             model = Self::model_transform(&self.base.object);
         }
         let window_size = WindowSize::new_x_y_z(0.19, 0.28, 0.0);
         let mut panel = model;
-        panel.translation += Vector::new(0.54, 0.0, 0.0);
+        panel.translation += Vec3::new(0.54, 0.0, 0.0);
         if window_size.hit(panel, mouse) {
             return true;
         }
         panel = model;
-        panel.translation -= Vector::new(0.536, 0.0, 0.0);
+        panel.translation -= Vec3::new(0.536, 0.0, 0.0);
         window_size.hit(panel, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         window_control_move_to(self, position);
         self.label_place
-            .set(Vector::new(position.x + 0.2, position.y - 0.25, position.z));
+            .set(Vec3::new(position.x + 0.2, position.y - 0.25, position.z));
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -4872,7 +4863,7 @@ impl Window3D for NeuroNetNavMap {
         self.set_mode(Self::map_mode());
         self.select_reputation_filter(Self::reputation_filter());
         self.hide();
-        self.set_offset(Vector::new(0.624, -0.23, -0.22));
+        self.set_offset(Vec3::new(0.624, -0.23, -0.22));
         self.move_to(self.base.base.transform.get().translation);
         window3_d_setup(self, parent, setup)
     }
@@ -4894,7 +4885,7 @@ impl Window3D for NeuroNetNavMap {
         }
 
         if self.popup_open.get() {
-            let mut place = Vector::default();
+            let mut place = Vec3::default();
             if self.get_window_point(&mut place) {
                 place -= self.popup_window_point.get();
                 if place.x * place.x + place.y * place.y > 0.005 {
@@ -4949,7 +4940,7 @@ impl Window3D for NeuroNetNavMap {
                 let delta_x = mouse.x - self.drag_x.get();
                 let delta_y = self.drag_y.get() - mouse.y;
                 let size = self.map_pixel_size.get();
-                let movement = Vector::new(
+                let movement = Vec3::new(
                     delta_x as f32 * 2.0 / size.x,
                     delta_y as f32 * 2.0 / size.y,
                     0.0,
@@ -4981,7 +4972,7 @@ impl Window3D for NeuroNetNavMap {
         if !self.is_view_universe() {
             let player_marker = self.player_marker.borrow().clone();
             if let Some(player_marker) = player_marker {
-                let mut position = Vector::default();
+                let mut position = Vec3::default();
                 let mut heading = 0.0;
                 self.get_player_place(&mut position, &mut heading);
                 if position != player_marker.position.get() || player_marker.angle.get() != heading
@@ -5131,7 +5122,7 @@ impl Window3D for NeuroNetNavMap {
         }
 
         if kind == WindowEventType::DoubleClicked {
-            let mut point = Vector::default();
+            let mut point = Vec3::default();
             if !self.get_mouse_point(&mut point) {
                 return true;
             }
@@ -5290,7 +5281,7 @@ impl Window3D for NeuroNetNavMap {
             self.draw_group();
         } else {
             let saved = Self::model_transform(&self.system_view_map);
-            let mut full = Transform::identity();
+            let mut full = Affine3::IDENTITY;
             full.translation.z = Self::MAP_DEPTH;
             Self::set_model_transform(&self.system_view_map, full);
             Self::update_model_joints(&self.system_view_map);
@@ -5379,7 +5370,7 @@ impl Window3D for NeuroNetNavMap {
             let mouse = Mouse::position();
             let mut direction =
                 MouseRay::pixel_to_world(&WindowManager::camera(), mouse.x, mouse.y);
-            direction.normalize();
+            direction = direction.normalize();
             for (name_text, system_text) in controls
                 .list_name_texts
                 .iter()
@@ -5556,9 +5547,9 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapRightWindow"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_navmap_right.cmp"),
-                position: Vector::new(0.19, -0.23, -0.22),
+                position: Vec3::new(0.19, -0.23, -0.22),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -5572,9 +5563,9 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapLeftWindow"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_navmap_left.cmp"),
-                position: Vector::new(1.045, -0.23, -0.22),
+                position: Vec3::new(1.045, -0.23, -0.22),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -5584,9 +5575,9 @@ impl NeuroNetNavMapControlSet {
                 force_radius: 0,
             },
         );
-        window.base.size.set(Vector::new(0.35, 0.33, 0.0).into());
+        window.base.size.set(Vec3::new(0.35, 0.33, 0.0).into());
 
-        let button_size = Vector::new(0.018, 0.018, 0.0);
+        let button_size = Vec3::new(0.018, 0.018, 0.0);
         let universe_button = window.create_button_control(
             Some("NavMapUniverseButton"),
             ButtonSpec {
@@ -5594,7 +5585,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(-0.26, 0.295, 0.0),
+                offset: Vec3::new(-0.26, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5611,7 +5602,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(-0.214, 0.295, 0.0),
+                offset: Vec3::new(-0.214, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5628,7 +5619,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.258, 0.295, 0.0),
+                offset: Vec3::new(0.258, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5644,7 +5635,7 @@ impl NeuroNetNavMapControlSet {
                 Some("MissionBriefingText"),
                 TextSpec {
                     font: Some("MissionObjective"),
-                    position: Vector::new(-0.76, 0.47, 0.0),
+                    position: Vec3::new(-0.76, 0.47, 0.0),
                     hardpoint: None,
                     width: 1.48,
                     height: 0.06,
@@ -5658,8 +5649,8 @@ impl NeuroNetNavMapControlSet {
                 Some("NavMapContinueButton"),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(-0.004, -0.443, 0.0),
-                    size: Vector::new(0.153, 0.036, 0.0),
+                    position: Vec3::new(-0.004, -0.443, 0.0),
+                    size: Vec3::new(0.153, 0.036, 0.0),
                     white: false,
                     tool_tip: NeuroNetNavMap::IDS_CONTINUE_MISSION_TIP,
                     command: UserCommand::None,
@@ -5670,7 +5661,7 @@ impl NeuroNetNavMapControlSet {
                 Some("NavMapContinueText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: Vector::new(-0.76, -0.418, 0.0),
+                    position: Vec3::new(-0.76, -0.418, 0.0),
                     hardpoint: None,
                     width: 1.51,
                     height: 0.03,
@@ -5696,7 +5687,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.212, 0.295, 0.0),
+                offset: Vec3::new(0.212, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5710,7 +5701,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapSystemName"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(-0.274, -0.252, 0.0),
+                position: Vec3::new(-0.274, -0.252, 0.0),
                 hardpoint: None,
                 width: 0.549,
                 height: 0.06,
@@ -5724,7 +5715,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapNoBestPathText"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(-0.314, -0.222, 0.0),
+                position: Vec3::new(-0.314, -0.222, 0.0),
                 hardpoint: None,
                 width: 0.64,
                 height: 0.06,
@@ -5742,7 +5733,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: Vector::new(0.092, 0.295, 0.0),
+                offset: Vec3::new(0.092, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5759,7 +5750,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: Vector::new(0.138, 0.295, 0.0),
+                offset: Vec3::new(0.138, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5776,7 +5767,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: Vector::new(-0.092, 0.295, 0.0),
+                offset: Vec3::new(-0.092, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5794,7 +5785,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: Vector::new(-0.046, 0.295, 0.0),
+                offset: Vec3::new(-0.046, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5811,7 +5802,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: Vector::new(0.0, 0.295, 0.0),
+                offset: Vec3::new(0.0, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5828,7 +5819,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: Vector::new(0.046, 0.295, 0.0),
+                offset: Vec3::new(0.046, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5845,7 +5836,7 @@ impl NeuroNetNavMapControlSet {
                 toggled_model: None,
                 sound: Some("ui_filter_select"),
                 event_name: None,
-                offset: Vector::new(-0.018, 0.295, 0.0),
+                offset: Vec3::new(-0.018, 0.295, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -5864,7 +5855,7 @@ impl NeuroNetNavMapControlSet {
                     toggled_model: None,
                     sound: Some("ui_filter_select"),
                     event_name: None,
-                    offset: Vector::new(0.161, 0.246, 0.0),
+                    offset: Vec3::new(0.161, 0.246, 0.0),
                     hardpoint: None,
                     size: button_size,
                     no_mesh_render: false,
@@ -5883,7 +5874,7 @@ impl NeuroNetNavMapControlSet {
                     toggled_model: None,
                     sound: Some("ui_filter_select"),
                     event_name: None,
-                    offset: Vector::new(0.207, 0.246, 0.0),
+                    offset: Vec3::new(0.207, 0.246, 0.0),
                     hardpoint: None,
                     size: button_size,
                     no_mesh_render: false,
@@ -5902,7 +5893,7 @@ impl NeuroNetNavMapControlSet {
                     toggled_model: None,
                     sound: Some("ui_filter_select"),
                     event_name: None,
-                    offset: Vector::new(0.253, 0.246, 0.0),
+                    offset: Vec3::new(0.253, 0.246, 0.0),
                     hardpoint: None,
                     size: button_size,
                     no_mesh_render: false,
@@ -5915,9 +5906,9 @@ impl NeuroNetNavMapControlSet {
         ];
         NeuroNetNavMap::set_hidden_read_only_span_bool(&reputation_buttons, true);
 
-        let popup_size = Vector::new(0.02, 0.02, 0.0);
-        let top_right = Vector::new(0.25, 0.298, 0.0);
-        let top_left = Vector::new(-0.68, 0.228, 0.0);
+        let popup_size = Vec3::new(0.02, 0.02, 0.0);
+        let top_right = Vec3::new(0.25, 0.298, 0.0);
+        let top_left = Vec3::new(-0.68, 0.228, 0.0);
         let zoom_in_button = window.create_button_control(
             Some("NavMapInZoom"),
             ButtonSpec {
@@ -6067,7 +6058,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapInfoText"),
             0.27,
             0.33,
-            Vector::new(NeuroNetNavMap::PANEL_LEFT + 0.93, -0.06, 0.0),
+            Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.93, -0.06, 0.0),
             true,
         );
         mission_text.window3_d_base().visible.set(false);
@@ -6075,7 +6066,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapInfoCard"),
             0.43,
             0.41,
-            Vector::new(0.4, -0.02, 0.0),
+            Vec3::new(0.4, -0.02, 0.0),
             true,
         );
         infocard.window3_d_base().visible.set(false);
@@ -6083,7 +6074,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapInfoTitle"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(NeuroNetNavMap::PANEL_LEFT + 0.36, 0.256, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.36, 0.256, 0.0),
                 hardpoint: None,
                 width: 0.32,
                 height: 0.03,
@@ -6097,8 +6088,8 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapClearAllWaypointsButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(NeuroNetNavMap::PANEL_RIGHT - 0.516, -0.237, 0.0),
-                size: Vector::new(0.146, 0.026, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_RIGHT - 0.516, -0.237, 0.0),
+                size: Vec3::new(0.146, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetNavMap::IDS_CLEAR_ALL_WAYPOINTS_TIP,
                 command: UserCommand::None,
@@ -6109,7 +6100,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapClearAllWaypointsText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(NeuroNetNavMap::PANEL_RIGHT - 0.659, -0.209, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_RIGHT - 0.659, -0.209, 0.0),
                 hardpoint: None,
                 width: 0.288,
                 height: 0.03,
@@ -6123,8 +6114,8 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapAbortMissionButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(NeuroNetNavMap::PANEL_LEFT + 0.53, -0.23, 0.0),
-                size: Vector::new(0.133, 0.026, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.53, -0.23, 0.0),
+                size: Vec3::new(0.133, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetNavMap::IDS_ABORT_MISSION_TIP,
                 command: UserCommand::None,
@@ -6135,7 +6126,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapAbortMissionText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(NeuroNetNavMap::PANEL_LEFT + 0.397, -0.206, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.397, -0.206, 0.0),
                 hardpoint: None,
                 width: 0.266,
                 height: 0.03,
@@ -6153,8 +6144,8 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapAbortYesButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(NeuroNetNavMap::PANEL_LEFT + 0.447, -0.23, 0.0),
-                size: Vector::new(0.067, 0.026, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.447, -0.23, 0.0),
+                size: Vec3::new(0.067, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetNavMap::IDS_CONFIRM_ABORT_TIP,
                 command: UserCommand::None,
@@ -6165,7 +6156,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapAbortYesText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(NeuroNetNavMap::PANEL_LEFT + 0.381, -0.206, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.381, -0.206, 0.0),
                 hardpoint: None,
                 width: 0.132,
                 height: 0.03,
@@ -6179,8 +6170,8 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapAbortNoButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(NeuroNetNavMap::PANEL_LEFT + 0.617, -0.23, 0.0),
-                size: Vector::new(0.067, 0.026, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.617, -0.23, 0.0),
+                size: Vec3::new(0.067, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetNavMap::IDS_CANCEL_ABORT_TIP,
                 command: UserCommand::None,
@@ -6191,7 +6182,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapAbortNoText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(NeuroNetNavMap::PANEL_LEFT + 0.55, -0.206, 0.0),
+                position: Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.55, -0.206, 0.0),
                 hardpoint: None,
                 width: 0.132,
                 height: 0.03,
@@ -6214,9 +6205,9 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapOptionBridge"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NavMap\\NewNavMap\\NAV_selector.3db"),
-                position: Vector::new(0.0, 0.0, 0.0),
+                position: Vec3::new(0.0, 0.0, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -6234,12 +6225,12 @@ impl NeuroNetNavMapControlSet {
             let row_frame_name = format!("NavMapMissionObjective{}", row_index + 1);
             row_frames.push(window.create_wire_static(
                 Some(&row_frame_name),
-                Vector::new(
+                Vec3::new(
                     NeuroNetNavMap::PANEL_RIGHT - 0.547,
                     NeuroNetNavMap::ROW_FRAME_Y[row_index as usize],
                     0.0,
                 ),
-                Vector::new(0.146, 0.068, 0.0),
+                Vec3::new(0.146, 0.068, 0.0),
                 false,
                 StringId::None,
                 None,
@@ -6247,7 +6238,7 @@ impl NeuroNetNavMapControlSet {
         }
         let row_scroll = window.create_scroll(
             Some("NavMapMissionObjectiveScroll"),
-            Vector::new(NeuroNetNavMap::PANEL_RIGHT + 0.3261, -0.058, 0.0),
+            Vec3::new(NeuroNetNavMap::PANEL_RIGHT + 0.3261, -0.058, 0.0),
             0.019,
             0.285,
             ScrollRange {
@@ -6263,7 +6254,7 @@ impl NeuroNetNavMapControlSet {
                 Some(&row_text_name),
                 TextSpec {
                     font: Some("NewsMission"),
-                    position: Vector::new(
+                    position: Vec3::new(
                         NeuroNetNavMap::PANEL_RIGHT - 0.686,
                         NeuroNetNavMap::ROW_TEXT_Y[row_index as usize],
                         0.0,
@@ -6285,7 +6276,7 @@ impl NeuroNetNavMapControlSet {
                 Some("NavMapLibertyLabel"),
                 TextSpec {
                     font: Some("SubHeader"),
-                    position: Vector::new(-0.055, -0.09, 0.0),
+                    position: Vec3::new(-0.055, -0.09, 0.0),
                     hardpoint: None,
                     width: 0.132,
                     height: 0.03,
@@ -6299,7 +6290,7 @@ impl NeuroNetNavMapControlSet {
                 Some("NavMapBretoniaLabel"),
                 TextSpec {
                     font: Some("SubHeader"),
-                    position: Vector::new(-0.245, -0.123, 0.0),
+                    position: Vec3::new(-0.245, -0.123, 0.0),
                     hardpoint: None,
                     width: 0.132,
                     height: 0.03,
@@ -6313,7 +6304,7 @@ impl NeuroNetNavMapControlSet {
                 Some("NavMapKusariLabel"),
                 TextSpec {
                     font: Some("SubHeader"),
-                    position: Vector::new(0.005, 0.121, 0.0),
+                    position: Vec3::new(0.005, 0.121, 0.0),
                     hardpoint: None,
                     width: 0.132,
                     height: 0.03,
@@ -6327,7 +6318,7 @@ impl NeuroNetNavMapControlSet {
                 Some("NavMapRheinlandLabel"),
                 TextSpec {
                     font: Some("SubHeader"),
-                    position: Vector::new(0.065, -0.15, 0.0),
+                    position: Vec3::new(0.065, -0.15, 0.0),
                     hardpoint: None,
                     width: 0.132,
                     height: 0.03,
@@ -6343,7 +6334,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapFilterTitle"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(-0.274, 0.266, 0.0),
+                position: Vec3::new(-0.274, 0.266, 0.0),
                 hardpoint: None,
                 width: 0.547,
                 height: 0.03,
@@ -6363,7 +6354,7 @@ impl NeuroNetNavMapControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("Normal"),
-                    position: Vector::new(column_index as f32 * 0.07 - 0.279, -0.294, 0.0),
+                    position: Vec3::new(column_index as f32 * 0.07 - 0.279, -0.294, 0.0),
                     hardpoint: None,
                     width: 0.08,
                     height: 0.03,
@@ -6381,7 +6372,7 @@ impl NeuroNetNavMapControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("Normal"),
-                    position: Vector::new(-0.309, 0.252 - row_index as f32 * 0.07, 0.0),
+                    position: Vec3::new(-0.309, 0.252 - row_index as f32 * 0.07, 0.0),
                     hardpoint: None,
                     width: 0.032,
                     height: 0.03,
@@ -6399,7 +6390,7 @@ impl NeuroNetNavMapControlSet {
                 Some(NeuroNetNavMap::LEGEND_LABEL_NAMES[label_index]),
                 TextSpec {
                     font: Some("Normal"),
-                    position: Vector::new(-0.159, NeuroNetNavMap::LEGEND_LABEL_Y[label_index], 0.0),
+                    position: Vec3::new(-0.159, NeuroNetNavMap::LEGEND_LABEL_Y[label_index], 0.0),
                     hardpoint: None,
                     width: 0.53,
                     height: 0.03,
@@ -6418,8 +6409,8 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapCloseInfocardButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(0.0, -0.254, 0.0),
-                size: Vector::new(0.133, 0.026, 0.0),
+                position: Vec3::new(0.0, -0.254, 0.0),
+                size: Vec3::new(0.133, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetPlayerInfo::IDS_CLOSE_INFOCARD_TOOL_TIP,
                 command: UserCommand::None,
@@ -6430,7 +6421,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapCloseInfocardText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(-0.133, -0.229, 0.0),
+                position: Vec3::new(-0.133, -0.229, 0.0),
                 hardpoint: None,
                 width: 0.266,
                 height: 0.03,
@@ -6452,7 +6443,7 @@ impl NeuroNetNavMapControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(-0.259, row_y, 0.0),
+                    position: Vec3::new(-0.259, row_y, 0.0),
                     hardpoint: None,
                     width: 0.39,
                     height: 0.03,
@@ -6467,7 +6458,7 @@ impl NeuroNetNavMapControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(0.019, row_y, 0.0),
+                    position: Vec3::new(0.019, row_y, 0.0),
                     hardpoint: None,
                     width: 0.21,
                     height: 0.03,
@@ -6481,7 +6472,7 @@ impl NeuroNetNavMapControlSet {
         let mut list_headers: Vec<Rc<dyn TextControl>> = Vec::new();
         let list_scroll = window.create_scroll(
             Some("NavMapBaseListScroll"),
-            Vector::new(0.829, -0.058, 0.0),
+            Vec3::new(0.829, -0.058, 0.0),
             0.019,
             0.406,
             ScrollRange {
@@ -6495,7 +6486,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapBaseTitleText"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(-0.261, 0.219, 0.0),
+                position: Vec3::new(-0.261, 0.219, 0.0),
                 hardpoint: None,
                 width: 0.279,
                 height: 0.03,
@@ -6509,7 +6500,7 @@ impl NeuroNetNavMapControlSet {
             Some("NavMapSystemTitleText"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(0.016, 0.219, 0.0),
+                position: Vec3::new(0.016, 0.219, 0.0),
                 hardpoint: None,
                 width: 0.219,
                 height: 0.03,
@@ -6641,7 +6632,7 @@ pub struct NeuroNetNavMapNavMapObject {
     pub kind: Cell<NavMapObjectKind>,
     pub r#type: Cell<ObjectType>,
     pub model: Rc<Object3D>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub radius: Cell<f32>,
     pub base_radius: Cell<f32>,
     pub angle: Cell<f32>,
@@ -6669,7 +6660,7 @@ impl NeuroNetNavMapNavMapObject {
             kind: Cell::new(NavMapObjectKind::Solar),
             r#type: Cell::new(ObjectType::default()),
             model: Object3D::new(),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             radius: Cell::new(0.0),
             base_radius: Cell::new(0.0),
             angle: Cell::new(0.0),
@@ -6753,7 +6744,7 @@ impl NeuroNetNavMapNavMapObject {
 pub struct NeuroNetNavMapNavMapEntry {
     pub this: Weak<Self>,
     pub system_id: SystemId,
-    pub position: Vector,
+    pub position: Vec3,
     pub name_index: i32,
     pub system_name_index: i32,
 }
@@ -6812,7 +6803,7 @@ impl NeuroNetNavMapNavMapLabel {
 pub struct NeuroNetNavMapNavMapRing {
     pub this: Weak<Self>,
     pub nickname: RefCell<String>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub next_ring: RefCell<String>,
     pub previous_ring: RefCell<String>,
 }
@@ -6837,8 +6828,8 @@ impl NeuroNetNavMapNavMapRing {
 #[derive(Default)]
 pub struct NeuroNetNavMapNavMapLane {
     pub this: Weak<Self>,
-    pub start: Vector,
-    pub end: Vector,
+    pub start: Vec3,
+    pub end: Vec3,
 }
 
 impl NeuroNetNavMapNavMapLane {
@@ -6886,7 +6877,7 @@ impl NeuroNetNavMapNavMapJump {
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct NeuroNetNavMapNavMapVertex {
-    pub position: Vector,
+    pub position: Vec3,
     pub color: u32,
     pub texture_u: f32,
     pub texture_v: f32,
@@ -6895,15 +6886,15 @@ pub struct NeuroNetNavMapNavMapVertex {
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct NeuroNetNavMapNavMapColorVertex {
-    pub position: Vector,
+    pub position: Vec3,
     pub color: u32,
 }
 
 #[derive(Default)]
 pub struct NeuroNetNavMapMapFrame {
     pub this: Weak<Self>,
-    pub corner: Cell<Vector>,
-    pub size: Cell<Vector>,
+    pub corner: Cell<Vec3>,
+    pub size: Cell<Vec3>,
 }
 
 impl NeuroNetNavMapMapFrame {

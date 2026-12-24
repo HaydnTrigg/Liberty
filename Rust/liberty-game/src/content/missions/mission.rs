@@ -138,12 +138,9 @@ use crate::server::space::SpaceObjectsEquipmentInfo;
 use crate::server::space::SpaceObjectsEquipmentInfoBase;
 use crate::server::space::SpaceObjectsPositionSelectionType;
 use crate::server::space::SpaceObjectsSolarInfo;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use indexmap::IndexMap;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use liberty_platform::ListSort;
@@ -285,7 +282,7 @@ impl MissionBase {
             "orientation",
             |solar: &Rc<dyn MissionSolar>, ini: &mut IniReader| {
                 let mut transform = solar.mission_solar_base().transform.get();
-                transform.orientation = Matrix3::from_quaternion(MissionBase::read_quaternion(ini));
+                transform.matrix3 = Mat3::from_quat(MissionBase::read_quaternion(ini));
                 solar.mission_solar_base().transform.set(transform);
             },
         );
@@ -410,7 +407,7 @@ impl MissionBase {
                 let y = ini.get_number(1) as f32;
                 let x = ini.get_number(0) as f32;
                 let mut transform = encounter.transform.get();
-                transform.translation = Vector::new(x, y, z);
+                transform.translation = Vec3::new(x, y, z);
                 encounter.transform.set(transform);
             })
             .with("ol_priority", |encounter, ini| {
@@ -420,7 +417,7 @@ impl MissionBase {
             })
             .with("orientation", |encounter, ini| {
                 let mut transform = encounter.transform.get();
-                transform.orientation = MissionBase::read_orientation(ini);
+                transform.matrix3 = MissionBase::read_orientation(ini);
                 encounter.transform.set(transform);
             })
             .with("num_ships", |encounter, ini| {
@@ -504,20 +501,20 @@ impl MissionBase {
             clients.remove(index);
         }
     }
-    pub fn read_quaternion(ini: &mut IniReader) -> Quaternion {
+    pub fn read_quaternion(ini: &mut IniReader) -> Quat {
         let z = ini.get_number(3) as f32;
         let y = ini.get_number(2) as f32;
         let x = ini.get_number(1) as f32;
         let w = ini.get_number(0) as f32;
-        let mut orientation = Quaternion::new(w, x, y, z);
-        orientation.normalize();
+        let mut orientation = Quat::from_xyzw(x, y, z, w);
+        orientation = orientation.normalize();
         orientation
     }
-    pub fn read_vector(ini: &mut IniReader) -> Vector {
+    pub fn read_vector(ini: &mut IniReader) -> Vec3 {
         let z = ini.get_float(2);
         let y = ini.get_float(1);
         let x = ini.get_float(0);
-        Vector::new(x, y, z)
+        Vec3::new(x, y, z)
     }
     pub fn create_random_encounter(
         encounter: &Rc<MissionRandomEncounter>,
@@ -540,33 +537,29 @@ impl MissionBase {
             parameterizer.read(&parameters, ini);
         }
     }
-    pub fn write_orientation(file: &mut String, transform: Transform) {
-        let orientation = transform.orientation;
+    pub fn write_orientation(file: &mut String, transform: Affine3) {
+        let orientation = transform.matrix3;
         write_line(
             file,
             &format!(
                 "orientation = {},{},{}, {},{},{}, {},{},{}",
-                format_f6(orientation.m00),
-                format_f6(orientation.m01),
-                format_f6(orientation.m02),
-                format_f6(orientation.m10),
-                format_f6(orientation.m11),
-                format_f6(orientation.m12),
-                format_f6(orientation.m20),
-                format_f6(orientation.m21),
-                format_f6(orientation.m22)
+                format_f6(orientation.x_axis.x),
+                format_f6(orientation.y_axis.x),
+                format_f6(orientation.z_axis.x),
+                format_f6(orientation.x_axis.y),
+                format_f6(orientation.y_axis.y),
+                format_f6(orientation.z_axis.y),
+                format_f6(orientation.x_axis.z),
+                format_f6(orientation.y_axis.z),
+                format_f6(orientation.z_axis.z)
             ),
         );
     }
-    pub fn read_orientation(ini: &mut IniReader) -> Matrix3 {
-        let mut orientation = Matrix3::default();
+    pub fn read_orientation(ini: &mut IniReader) -> Mat3 {
+        let mut orientation = Mat3::ZERO;
         for row in 0..3 {
             for column in 0..3 {
-                orientation.set(
-                    row,
-                    column,
-                    ini.get_number((row * 3 + column) as u32) as f32,
-                );
+                orientation.col_mut(column)[row] = ini.get_number((row * 3 + column) as u32) as f32;
             }
         }
         orientation
@@ -1130,7 +1123,7 @@ pub trait Mission: ContentObject {
                 let y = ini.get_number(1) as f32;
                 let x = ini.get_number(0) as f32;
                 let mut transform = ship.transform.get();
-                transform.translation = Vector::new(x, y, z);
+                transform.translation = Vec3::new(x, y, z);
                 ship.transform.set(transform);
             } else if ini.is_value("rel_pos") {
                 ship.relative_position.set(true);
@@ -1143,7 +1136,7 @@ pub trait Mission: ContentObject {
             } else if ini.is_value("orientation") {
                 ship.has_orientation.set(true);
                 let mut transform = ship.transform.get();
-                transform.orientation = Matrix3::from_quaternion(MissionBase::read_quaternion(ini));
+                transform.matrix3 = Mat3::from_quat(MissionBase::read_quaternion(ini));
                 ship.transform.set(transform);
             } else if ini.is_value("arrival_obj") {
                 let arriving_ships = ship.ships.borrow().clone();
@@ -1463,11 +1456,11 @@ pub trait Mission: ContentObject {
                         let y = ini.get_number(1) as f32;
                         let x = ini.get_number(0) as f32;
                         let mut transform = wing.transform.get();
-                        transform.translation = Vector::new(x, y, z);
+                        transform.translation = Vec3::new(x, y, z);
                         wing.transform.set(transform);
                     } else if ini.is_value("orientation") {
                         let mut transform = wing.transform.get();
-                        transform.orientation = MissionBase::read_orientation(ini);
+                        transform.matrix3 = MissionBase::read_orientation(ini);
                         wing.transform.set(transform);
                     } else if ini.is_value("arrival_obj") {
                         wing.arrival_object_id
@@ -1666,7 +1659,7 @@ pub trait Mission: ContentObject {
                     {
                         let mut transform = record.transform.get();
                         transform.translation = npc.get_position();
-                        transform.orientation = npc.get_orientation();
+                        transform.matrix3 = npc.get_orientation();
                         record.transform.set(transform);
                         if found {
                             record.object_list_priority.set(npc.get_priority());
@@ -1723,7 +1716,7 @@ pub trait Mission: ContentObject {
                     {
                         let mut transform = formation.transform.get();
                         transform.translation = npc.get_position();
-                        transform.orientation = npc.get_orientation();
+                        transform.matrix3 = npc.get_orientation();
                         formation.transform.set(transform);
                     }
                 } else if record.mission_ship_base().jumper.get() {
@@ -1789,7 +1782,7 @@ pub trait Mission: ContentObject {
                     {
                         let mut transform = formation.transform.get();
                         transform.translation = npc.get_position();
-                        transform.orientation = npc.get_orientation();
+                        transform.matrix3 = npc.get_orientation();
                         formation.transform.set(transform);
                     }
                 } else if record.mission_ship_base().jumper.get() {
@@ -2224,20 +2217,20 @@ pub trait Mission: ContentObject {
             }
             let mut r#type = ObjectType::None;
             SpaceObjects::get_type(message.gate.get(), &mut r#type);
-            let mut transform = Transform::identity();
+            let mut transform = Affine3::IDENTITY;
             let mut selection = MissionBase::NEAR_PLACE_POSITION;
-            let mut position = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut position = Vec3::default();
+            let mut orientation = Mat3::default();
             if r#type == ObjectType::JumpGate {
                 SpaceObjects::get_location_orientation(
                     message.gate.get(),
                     &mut position,
                     &mut orientation,
                 );
-                position += Vector::new(0.0, 0.0, MissionBase::JUMP_GATE_EXIT_HEIGHT);
+                position += Vec3::new(0.0, 0.0, MissionBase::JUMP_GATE_EXIT_HEIGHT);
                 selection = MissionBase::NEAR_JUMP_POSITION;
                 transform.translation = position;
-                transform.orientation = orientation;
+                transform.matrix3 = orientation;
             } else if r#type == ObjectType::JumpHole {
                 SpaceObjects::get_location_orientation(
                     message.gate.get(),
@@ -2246,7 +2239,7 @@ pub trait Mission: ContentObject {
                 );
                 selection = MissionBase::NEAR_JUMP_POSITION;
                 transform.translation = position;
-                transform.orientation = orientation;
+                transform.matrix3 = orientation;
             } else if ContentPlayer::find(mission.owner_client.get()).is_some() {
                 SpaceObjects::get_location_orientation(
                     self.required_owner_player().get_ship_id(),
@@ -2255,12 +2248,12 @@ pub trait Mission: ContentObject {
                 );
                 selection = MissionBase::NEAR_PLACE_POSITION;
                 transform.translation = position;
-                transform.orientation = orientation;
+                transform.matrix3 = orientation;
             }
             let mut radius = 0.0;
             SpaceObjects::get_radius(message.gate.get(), &mut radius, &mut position);
             let mut ship_radius = 0.0;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             SpaceObjects::get_radius(
                 owned.required_object().get_id(),
                 &mut ship_radius,
@@ -2692,23 +2685,23 @@ pub trait Mission: ContentObject {
                     info.voice.set(voice);
                 }
             }
-            let mut transform = Transform::identity();
+            let mut transform = Affine3::IDENTITY;
             if !formation.relative_position.get() {
                 transform = formation.transform.get();
             } else {
-                let mut origin = Transform::identity();
+                let mut origin = Affine3::IDENTITY;
                 let relative_object = formation.relative_object();
                 if eq_ignore_case(&relative_object, PlayerShip::SCRIPT_NICKNAME) {
                     if ContentPlayer::find(owner_client).is_some() {
                         let player_ship = self.required_owner_player().ship.borrow().clone();
                         if let Some(player_ship) = player_ship {
                             origin.translation = player_ship.get_position();
-                            origin.orientation = player_ship.get_orientation();
+                            origin.matrix3 = player_ship.get_orientation();
                         }
                     }
                 } else if let Some(relative_ship) = self.find_ship_nickname(&relative_object) {
                     origin.translation = relative_ship.get_position();
-                    origin.orientation = relative_ship.get_orientation();
+                    origin.matrix3 = relative_ship.get_orientation();
                 }
                 if !formation.has_orientation.get() {
                     SpaceGeometry::get_random_placement(
@@ -2720,12 +2713,12 @@ pub trait Mission: ContentObject {
                 } else {
                     let angle = formation.relative_angle.get() as f64;
                     let distance = formation.relative_distance.get() as f64;
-                    let offset = Vector::new(
+                    let offset = Vec3::new(
                         (angle.cos() * distance) as f32,
                         0.0,
                         (-(angle.sin() * distance)) as f32,
                     );
-                    transform.translation = origin.rotate_translate(offset);
+                    transform.translation = origin.transform_point3(offset);
                 }
             }
             if ContentPlayer::find(owner_client).is_some() {
@@ -2756,10 +2749,10 @@ pub trait Mission: ContentObject {
             }
             if ship_index == 0 {
                 leader.translation = transform.translation;
-                leader.orientation = transform.orientation;
+                leader.matrix3 = transform.matrix3;
             }
             info.position.set(transform.translation);
-            info.orientation.set(transform.orientation);
+            info.orientation.set(transform.matrix3);
             info.creation_type.set(NpcCreationType::Mission);
             info.base.controller.set(mission.id);
             let labels = ship_base.labels.borrow().clone();
@@ -2861,7 +2854,7 @@ pub trait Mission: ContentObject {
             }
         }
         info.position.set(position);
-        info.orientation.set(solar_base.transform.get().orientation);
+        info.orientation.set(solar_base.transform.get().matrix3);
         info.loadout.set(solar_base.loadout.get());
         info.base_2.set(solar_base.base_2.get());
         info.voice_id.set(solar_base.voice.get());
@@ -2941,8 +2934,8 @@ pub trait Mission: ContentObject {
             if !object_id.is_valid() {
                 return;
             }
-            let mut position = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut position = Vec3::default();
+            let mut orientation = Mat3::default();
             if !SpaceObjects::get_location_orientation(object_id, &mut position, &mut orientation) {
                 return;
             }
@@ -2976,7 +2969,7 @@ pub trait Mission: ContentObject {
             system.destroy_solars();
         }
     }
-    fn spawn_solar_nickname_transform(&self, nickname: &str, transform: Option<Transform>) {
+    fn spawn_solar_nickname_transform(&self, nickname: &str, transform: Option<Affine3>) {
         let solars = self.mission_base().solars.borrow().clone();
         for solar in &solars {
             if !eq_ignore_case(&solar.name(), nickname) {
@@ -2987,13 +2980,13 @@ pub trait Mission: ContentObject {
             if let Some(place) = transform {
                 let mut current = solar_base.transform.get();
                 current.translation = place.translation;
-                current.orientation = place.orientation;
+                current.matrix3 = place.matrix3;
                 solar_base.transform.set(current);
             }
             self.spawn_solar(solar);
             let mut current = solar_base.transform.get();
             current.translation = saved.translation;
-            current.orientation = saved.orientation;
+            current.matrix3 = saved.matrix3;
             solar_base.transform.set(current);
         }
     }
@@ -3420,11 +3413,11 @@ pub fn mission_ead_ini<This: Mission + ?Sized>(this: &This, ini: &mut IniReader)
                     let z = ini.get_number(2) as f32;
                     let y = ini.get_number(1) as f32;
                     let x = ini.get_number(0) as f32;
-                    base.relative_offset.set(Vector::new(x, y, z));
+                    base.relative_offset.set(Vec3::new(x, y, z));
                 } else if ini.is_value("orientation") {
                     base.loot
                         .orientation
-                        .set(Matrix3::from_quaternion(MissionBase::read_quaternion(ini)));
+                        .set(Mat3::from_quat(MissionBase::read_quaternion(ini)));
                 } else if ini.is_value("velocity") {
                     base.loot.velocity.set(MissionBase::read_vector(ini));
                 } else if ini.is_value("angular_velocity") {
@@ -3453,7 +3446,7 @@ pub fn mission_ead_ini<This: Mission + ?Sized>(this: &This, ini: &mut IniReader)
                     let y = ini.get_number(1) as f32;
                     let x = ini.get_number(0) as f32;
                     let mut transform = solar.mission_solar_base().transform.get();
-                    transform.translation = Vector::new(x, y, z);
+                    transform.translation = Vec3::new(x, y, z);
                     solar.mission_solar_base().transform.set(transform);
                 } else {
                     fields.read(ini, &solar);
@@ -3597,7 +3590,7 @@ pub fn mission_set_route_objectives<This: Mission + ?Sized>(
             start.start.get()
         };
         let objective = mission_object_objective_of(&at(first_nav_index));
-        if position.equal(objective.object_objective_base().marker.position.get(), 1.0) {
+        if position.abs_diff_eq(objective.object_objective_base().marker.position.get(), 1.0) {
             return false;
         }
         objectives.delete_range(first_nav_index, nav_end_index);
@@ -3621,7 +3614,7 @@ pub fn mission_set_route_objectives<This: Mission + ?Sized>(
         insert_index += 1;
         objective
     };
-    let place_nav_objective = |objective: &Rc<ObjectObjectiveBase>, position: Vector| {
+    let place_nav_objective = |objective: &Rc<ObjectObjectiveBase>, position: Vec3| {
         objective.system.set(destination_system);
         objective.marker.ids_name.set(FormattedStringIds::IDS_SPACE);
         objective.marker.position.set(position);

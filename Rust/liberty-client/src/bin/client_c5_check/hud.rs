@@ -6,6 +6,7 @@ use crate::world::{
     append, b, client, create_ship, dump_sent, f, fnv, line, make_vibe, seed, start_game, t,
     take_output, v,
 };
+use glam::{Quat, Vec3};
 use liberty_client::ClientConfig;
 use liberty_client::PerformanceOptions;
 use liberty_client::common::*;
@@ -16,7 +17,6 @@ use liberty_client::screens::{
 };
 use liberty_client::test::TestDriver;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::{Quaternion, Vector};
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_game::common::ai::{BehaviorType, DockingPortKind};
@@ -48,8 +48,8 @@ fn integer<T: std::str::FromStr>(text: &str) -> T {
     text.parse().ok().expect("an integer")
 }
 
-fn vector(a: &[&str], start: usize) -> Vector {
-    Vector::new(number(a[start]), number(a[start + 1]), number(a[start + 2]))
+fn vector(a: &[&str], start: usize) -> Vec3 {
+    Vec3::new(number(a[start]), number(a[start + 1]), number(a[start + 2]))
 }
 
 fn hex(text: &str) -> u32 {
@@ -92,7 +92,7 @@ pub fn run(setup: &Setup, scenario: &str, out: &mut String) {
         start_game(setup);
         seed(1234);
         liberty_graphics::testing::set_vertex_trace(true);
-        TestDriver::set_gun_aim(Some(Vector::new(0.0, 0.0, 0.0)));
+        TestDriver::set_gun_aim(Some(Vec3::new(0.0, 0.0, 0.0)));
         HudCameraBase::set_visit_timer(-1.0e9);
         let size = std::env::var("C5_SIZE").unwrap_or_else(|_| "1024x768".to_string());
         let (width, height) = size.split_once('x').expect("a size");
@@ -305,9 +305,9 @@ fn command(setup: &Setup, scenario: &str, command: &str, a: &[&str]) {
             let mut at = control.mouse_area_transform().translation;
             let any: Rc<dyn Any> = control.clone();
             if let Ok(text) = any.downcast::<TextControlBase>() {
-                let mut half = Vector::default();
+                let mut half = Vec3::default();
                 text.get_half_size(&mut half);
-                at = control.get_position() + Vector::new(half.x, -half.y, 0.0);
+                at = control.get_position() + Vec3::new(half.x, -half.y, 0.0);
             }
             let (mut x, mut y, mut depth) = (0.0, 0.0, 0.0);
             WindowManager::camera().point_to_screen(&mut x, &mut y, &mut depth, at);
@@ -316,7 +316,7 @@ fn command(setup: &Setup, scenario: &str, command: &str, a: &[&str]) {
             send_event(UserCommand::Move, true, false);
         }
         "over-object" => {
-            let mut screen = Vector::default();
+            let mut screen = Vec3::default();
             let visible = EngineCameraBase::current_engine_camera()
                 .expect("a camera")
                 .vector_to_screen(&mut screen, object(a[0]).get_position());
@@ -355,7 +355,9 @@ fn command(setup: &Setup, scenario: &str, command: &str, a: &[&str]) {
             let camera = EngineCameraBase::current_engine_camera().expect("a camera")
                 as Rc<dyn IRenderCamera>;
             let edge = HudTargetableObjects::edge_point(
-                HudTargetableObjects::camera_transform(&camera).inverse_rotate_translate(world),
+                HudTargetableObjects::camera_transform(&camera)
+                    .inverse()
+                    .transform_point3(world),
                 HudTargetableObjects::ARROW_DEPTH,
                 reach_x,
                 reach_y,
@@ -424,7 +426,7 @@ fn command(setup: &Setup, scenario: &str, command: &str, a: &[&str]) {
             item.archetype_id.set(equipment_id("ammo_crate"));
             item.hit_points.set(500.0);
             item.position.set(me().get_position() + vector(a, 3));
-            item.orientation.set(Quaternion::identity());
+            item.orientation.set(Quat::IDENTITY);
             let packet = CreateLootPacket::new();
             packet.owner_id.set(Player::ship_id());
             packet.kind.set(LootKind::Jettisoned);
@@ -437,7 +439,7 @@ fn command(setup: &Setup, scenario: &str, command: &str, a: &[&str]) {
             packet.id.set(ObjectId::new(hex(a[0])));
             packet.archetype_id.set(equipment_id(a[1]));
             packet.position.set(me().get_position() + vector(a, 4));
-            packet.orientation.set(Quaternion::new(1.0, 0.0, 0.0, 0.0));
+            packet.orientation.set(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0));
             packet.target_id.set(named(a[3]));
             packet.target_sub_object.set(SubObjectIds::ROOT);
             packet.owner_id.set(named(a[2]));

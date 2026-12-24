@@ -10,8 +10,7 @@ use crate::network::PacketFactory;
 use crate::network::PacketQuaternion;
 use crate::network::PacketResult;
 use crate::network::PacketVector;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use liberty_platform::DotNetRandom;
 use std::fmt::Write;
 use std::panic::AssertUnwindSafe;
@@ -134,18 +133,18 @@ impl Gen {
         let z = self.unit();
         PacketQuaternion::new_f32_f32_f32_f32(w, x, y, z)
     }
-    pub fn vector(&mut self) -> Vector {
+    pub fn vector(&mut self) -> Vec3 {
         let x = self.f32();
         let y = self.f32();
         let z = self.f32();
-        Vector::new(x, y, z)
+        Vec3::new(x, y, z)
     }
-    pub fn quaternion(&mut self) -> Quaternion {
+    pub fn quaternion(&mut self) -> Quat {
         let w = self.unit();
         let x = self.unit();
         let y = self.unit();
         let z = self.unit();
-        Quaternion { w, x, y, z }
+        Quat::from_xyzw(x, y, z, w)
     }
 }
 

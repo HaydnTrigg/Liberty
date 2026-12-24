@@ -9,9 +9,7 @@ use crate::common::SimpleObject;
 use crate::common::SpaceObject;
 use crate::common::Watcher;
 use crate::common::object_action_destruct;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -24,7 +22,7 @@ pub struct JumpIn {
     pub elapsed_time: Cell<f32>,
     pub duration: f32,
     pub start_distance: f32,
-    pub destination: Transform,
+    pub destination: Affine3,
     pub done: Cell<bool>,
     pub controller_state: Rc<PhysicsSystemControllerState>,
 }
@@ -33,14 +31,14 @@ impl JumpIn {
     const ARRIVAL_SPEED: f32 = 2000.0;
     pub fn new(
         object: Option<&Rc<dyn SpaceObject>>,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
         jump_duration: f32,
     ) -> Rc<Self> {
         let ship_watcher: Rc<Watcher<Rc<dyn SpaceObject>>> = Watcher::new(object);
-        let mut destination = Transform::identity();
+        let mut destination = Affine3::IDENTITY;
         destination.translation = position;
-        destination.orientation = orientation;
+        destination.matrix3 = orientation;
         let value = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: ObjectActionBase::new(),
@@ -126,7 +124,7 @@ impl IPhysicsControllerUser for JumpIn {
             self.done.set(true);
             ship.beam_object(
                 self.destination.translation,
-                self.destination.orientation,
+                self.destination.matrix3,
                 false,
             );
             ship.set_throttle(0.0);
@@ -143,8 +141,8 @@ impl IPhysicsControllerUser for JumpIn {
             left = left.clamp(0.0, 1.0);
             left *= self.start_distance;
             ship.beam_object(
-                self.destination.orientation.get_k() * left + self.destination.translation,
-                self.destination.orientation,
+                self.destination.matrix3.z_axis * left + self.destination.translation,
+                self.destination.matrix3,
                 false,
             );
         }

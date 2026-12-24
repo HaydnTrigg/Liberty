@@ -1,5 +1,5 @@
 use crate::interface::WindowControl;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::HotspotBehavior;
 use liberty_game::common::RoomButtonInfo;
 use liberty_game::common::RoomId;
@@ -18,7 +18,7 @@ pub struct NavBarEntry {
     pub target: RefCell<Option<Rc<RoomButtonInfo>>>,
     pub target_shown: Cell<bool>,
     pub lowered: Cell<bool>,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
     pub behavior: Cell<HotspotBehavior>,
     pub location: Cell<RoomId>,
 }
@@ -35,7 +35,7 @@ impl NavBarEntry {
             target: RefCell::new(None),
             target_shown: Cell::new(false),
             lowered: Cell::new(false),
-            offset: Cell::new(Vector::default()),
+            offset: Cell::new(Vec3::default()),
             behavior: Cell::new(Default::default()),
             location: Cell::new(Default::default()),
         })

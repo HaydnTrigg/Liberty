@@ -1,13 +1,12 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Transform, Vector};
-
 use crate::thorn_utilities::ThornUtilities;
 use crate::{
     Axis, ThornCompoundEntity, ThornControl, ThornEntity, ThornEntityRef, ThornEvent,
     ThornEventBase, ThornEventType, ThornIKFlags, ThornTargetType,
 };
+use glam::{Affine3, Mat3, Vec3};
 
 pub struct ThornIKEvent {
     base: ThornEventBase,
@@ -21,7 +20,7 @@ pub struct ThornIKEvent {
     pub end_effector: RefCell<Option<String>>,
     pub target_part: RefCell<Option<String>>,
     pub target_type: Cell<ThornTargetType>,
-    pub end_effector_transform: Cell<Transform>,
+    pub end_effector_transform: Cell<Affine3>,
 }
 
 impl ThornIKEvent {
@@ -38,7 +37,7 @@ impl ThornIKEvent {
             end_effector: RefCell::new(None),
             target_part: RefCell::new(None),
             target_type: Cell::new(ThornTargetType::default()),
-            end_effector_transform: Cell::new(Transform::identity()),
+            end_effector_transform: Cell::new(Affine3::IDENTITY),
         }
     }
 
@@ -52,11 +51,7 @@ impl ThornIKEvent {
         Some((entity, control))
     }
 
-    fn aim(
-        &self,
-        entity: &ThornCompoundEntity,
-        target_entity: &ThornEntityRef,
-    ) -> (Vector, Matrix3) {
+    fn aim(&self, entity: &ThornCompoundEntity, target_entity: &ThornEntityRef) -> (Vec3, Mat3) {
         if let Some(control) = entity.base().control() {
             let end_effector = self.end_effector.borrow().clone();
             self.end_effector_transform.set(control.get_part_transform(
@@ -70,7 +65,7 @@ impl ThornIKEvent {
             }
         }
 
-        let mut target = Transform::identity();
+        let mut target = Affine3::IDENTITY;
         target.translation = target_entity.base().get_position();
         let target_part = self.target_part.borrow().clone();
         self.base.get_part_transform(
@@ -81,7 +76,7 @@ impl ThornIKEvent {
         );
 
         let mut position = target.translation;
-        let mut orientation = Matrix3::identity();
+        let mut orientation = Mat3::IDENTITY;
         let scene = self.base.scene();
         ThornUtilities::compute_orientation(
             &mut orientation,
@@ -92,8 +87,8 @@ impl ThornIKEvent {
         );
 
         if let Some(scene) = scene {
-            position = scene.transform.get() * position;
-            orientation = scene.transform.get().orientation * orientation;
+            position = scene.transform.get().transform_point3(position);
+            orientation = scene.transform.get().matrix3 * orientation;
         }
         (position, orientation)
     }

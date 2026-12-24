@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ObjectId;
 use liberty_game::common::ObjectType;
 use std::cell::Cell;
@@ -9,8 +9,8 @@ use std::rc::Weak;
 pub struct TargetablePlace {
     pub this: Weak<Self>,
     pub r#type: Cell<ObjectType>,
-    pub position: Cell<Vector>,
-    pub world_position: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub world_position: Cell<Vec3>,
     pub id: Cell<ObjectId>,
     pub radius: Cell<f32>,
     pub under_mouse: Cell<bool>,

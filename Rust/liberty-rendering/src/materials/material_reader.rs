@@ -1,8 +1,8 @@
 use liberty_files::utf::UtfEntry;
 use liberty_graphics::TextureAddress;
-use liberty_graphics::numerics::Vector4;
 
 use crate::materials::MaterialTexture;
+use glam::Vec4;
 
 #[derive(Clone)]
 pub struct MaterialReader {
@@ -14,12 +14,12 @@ impl MaterialReader {
         MaterialReader { directory }
     }
 
-    pub fn color(&self, name: &str, color: &mut Vector4) -> bool {
+    pub fn color(&self, name: &str, color: &mut Vec4) -> bool {
         let mut data = [0u8; 12];
         if !self.read(name, &mut data) {
             return false;
         }
-        *color = Vector4::new(
+        *color = Vec4::new(
             Self::single(&data, 0),
             Self::single(&data, 1),
             Self::single(&data, 2),
@@ -28,12 +28,12 @@ impl MaterialReader {
         true
     }
 
-    pub fn color4(&self, name: &str, color: &mut Vector4) -> bool {
+    pub fn color4(&self, name: &str, color: &mut Vec4) -> bool {
         let mut data = [0u8; 16];
         if !self.read(name, &mut data) {
             return false;
         }
-        *color = Vector4::new(
+        *color = Vec4::new(
             Self::single(&data, 0),
             Self::single(&data, 1),
             Self::single(&data, 2),

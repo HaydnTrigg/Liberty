@@ -2,7 +2,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use liberty_engine::cameras::IFxCamera;
-use liberty_engine::mathematics::Transform;
 use liberty_graphics::textures::TextureLibraryRef;
 use liberty_graphics::{
     CullMode, PipelineTexture, RenderPipelineRef, RenderStates, TextureAddress, TextureArgument,
@@ -15,6 +14,7 @@ use super::{
     FxBatchQueue, FxDrawBatch, FxEffectLibrary, FxNode, FxNodeKind, FxNodeLibrary, FxNodeRef,
     FxPool, FxRuntime, MeshParticle, OrientedParticle, PerpParticle, RectParticle,
 };
+use glam::Affine3;
 
 const QUEUE_COUNT: usize = 4;
 
@@ -23,7 +23,7 @@ pub struct AlchemyRenderer {
     queue_heads: RefCell<[Option<FxNodeRef>; QUEUE_COUNT]>,
     queue_tails: RefCell<[Option<FxNodeRef>; QUEUE_COUNT]>,
     saved: Cell<RenderStates>,
-    parent_transform: Cell<Transform>,
+    parent_transform: Cell<Affine3>,
     drawing: Cell<bool>,
     nodes: Rc<FxNodeLibrary>,
     runtime: FxRuntime,
@@ -114,7 +114,7 @@ impl AlchemyRenderer {
                 queue_heads: RefCell::new([None, None, None, None]),
                 queue_tails: RefCell::new([None, None, None, None]),
                 saved: Cell::new(RenderStates::default()),
-                parent_transform: Cell::new(Transform::identity()),
+                parent_transform: Cell::new(Affine3::IDENTITY),
                 drawing: Cell::new(false),
                 nodes,
                 runtime,
@@ -218,7 +218,7 @@ impl AlchemyRenderer {
 
     pub fn update_transforms(&self, root: Option<&FxNodeRef>) {
         let root = root.unwrap_or(&self.root).clone();
-        self.parent_transform.set(Transform::identity());
+        self.parent_transform.set(Affine3::IDENTITY);
         root.update_transform(&self.parent_transform.get());
         self.parent_transform.set(root.world.get());
         let first = root.first_child.borrow().clone();

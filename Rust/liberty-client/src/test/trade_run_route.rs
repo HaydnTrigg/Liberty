@@ -216,9 +216,8 @@ impl TradeFlight {
             match Autopilot::system_waypoint(0) {
                 None => TestDriver::report("flying; no waypoint"),
                 Some(next) => {
-                    let distance = (next.position.get()
-                        - Autopilot::player_object().get_position())
-                    .magnitude();
+                    let distance =
+                        (next.position.get() - Autopilot::player_object().get_position()).length();
                     TestDriver::report(&format!(
                         "flying; {} waypoint(s), the next {distance:.0} m away",
                         Player::waypoint_count()
@@ -257,7 +256,7 @@ impl TradeFlight {
             let mut length = 0.0;
             for waypoint in (0..).map_while(Autopilot::system_waypoint) {
                 let position = waypoint.position.get();
-                length += (position - from).magnitude();
+                length += (position - from).length();
                 from = position;
             }
             self.system_limit =

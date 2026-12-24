@@ -1,5 +1,5 @@
 use crate::out::{Out, b, d, f, m, q, t, v};
-use liberty_engine::mathematics::{Matrix3, Quaternion, Transform, Vector};
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::scene::{
     EngineInstance, HardpointInfo, IInstanceHandler, JointInfo, JointType, LocalInstanceHandler,
     PartName, SceneEngine,
@@ -25,30 +25,30 @@ impl Lcg {
         let unit = (self.next() >> 8) as f32 / 16777216.0;
         low + (high - low) * unit
     }
-    fn v(&mut self, low: f32, high: f32) -> Vector {
+    fn v(&mut self, low: f32, high: f32) -> Vec3 {
         let x = self.f(low, high);
         let y = self.f(low, high);
         let z = self.f(low, high);
-        Vector::new(x, y, z)
+        Vec3::new(x, y, z)
     }
     fn i(&mut self, count: i32) -> i32 {
         ((self.next() >> 8) % count as u32) as i32
     }
-    fn q(&mut self) -> Quaternion {
+    fn q(&mut self) -> Quat {
         let w = self.f(-1.0, 1.0);
         let x = self.f(-1.0, 1.0);
         let y = self.f(-1.0, 1.0);
         let z = self.f(-1.0, 1.0);
-        let mut quaternion = Quaternion::new(w, x, y, z);
-        quaternion.normalize();
+        let mut quaternion = Quat::from_xyzw(x, y, z, w);
+        quaternion = quaternion.normalize();
         quaternion
     }
-    fn m(&mut self) -> Matrix3 {
-        Matrix3::from_quaternion(self.q())
+    fn m(&mut self) -> Mat3 {
+        Mat3::from_quat(self.q())
     }
-    fn t(&mut self, range: f32) -> Transform {
+    fn t(&mut self, range: f32) -> Affine3 {
         let orientation = self.m();
-        Transform::new(orientation, self.v(-range, range))
+        Affine3::from_mat3_translation(orientation, self.v(-range, range))
     }
 }
 
@@ -96,12 +96,12 @@ pub fn run(out: &mut Out) {
 fn orientation(out: &mut Out) {
     let mut random = Lcg::new(11);
     let special = [
-        Vector::new(0.0, 0.0, 0.0),
-        Vector::new(0.0, 0.0, 5.0),
-        Vector::new(0.0, 5.0, 0.0),
-        Vector::new(0.00001, 0.0, -3.0),
-        Vector::new(1.0, 0.0, 0.0),
-        Vector::new(0.0, -2.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 5.0),
+        Vec3::new(0.0, 5.0, 0.0),
+        Vec3::new(0.00001, 0.0, -3.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(0.0, -2.0, 0.0),
     ];
     for direction in special {
         out.line(&format!(
@@ -124,7 +124,7 @@ fn orientation(out: &mut Out) {
             "at {}",
             m(OrientationMatrices::look_at(transform, target))
         ));
-        let along = transform.translation - transform.orientation.get_j() * 10.0;
+        let along = transform.translation - transform.matrix3.y_axis * 10.0;
         out.line(&format!(
             "at2 {} {}",
             m(OrientationMatrices::look_at(transform, along)),
@@ -142,7 +142,7 @@ fn orientation(out: &mut Out) {
     }
     out.line(&format!(
         "small {}",
-        m(OrientationMatrices::from_yaw_pitch_roll(Vector::new(
+        m(OrientationMatrices::from_yaw_pitch_roll(Vec3::new(
             0.005, 0.02, -0.001
         )))
     ));
@@ -165,11 +165,11 @@ fn random_points(out: &mut Out) {
             v(RandomPoints::inside_ring(radius * 2.0, radius, height))
         ));
         let mut direction = random.v(-1.0, 1.0);
-        direction.normalize();
+        direction = direction.normalize();
         out.line(&format!(
             "{} {}",
             v(RandomPoints::in_cone(direction, 0.1, 0.8)),
-            v(RandomPoints::in_cone(Vector::new(0.0, 0.0, 1.0), 0.0, 0.5))
+            v(RandomPoints::in_cone(Vec3::new(0.0, 0.0, 1.0), 0.0, 0.5))
         ));
         out.line(&format!(
             "{} {}",
@@ -315,7 +315,7 @@ fn segment(random: &mut Lcg, range: f32) -> Rc<GeometrySegment> {
 fn geometry_intersect(out: &mut Out) {
     let mut random = Lcg::new(47);
     for _ in 0..300 {
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         let sphere = GeometrySphere::new_sphere_center_sphere_radius(
             random.v(-50.0, 50.0),
             random.f(1.0, 60.0),
@@ -329,7 +329,7 @@ fn geometry_intersect(out: &mut Out) {
             transform,
             radii: std::cell::Cell::new(random.v(5.0, 60.0)),
         });
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         let hit =
             Geometry::intersect_ellipsoid(&ellipsoid, &segment(&mut random, 100.0), &mut point);
         out.line(&format!("ellipsoid {} {}", b(hit), v(point)));
@@ -343,7 +343,7 @@ fn geometry_intersect(out: &mut Out) {
             radius,
             height,
         });
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         let hit = Geometry::intersect_cylinder(&cylinder, &segment(&mut random, 100.0), &mut point);
         out.line(&format!("cylinder {} {}", b(hit), v(point)));
 
@@ -358,7 +358,7 @@ fn geometry_intersect(out: &mut Out) {
             inner,
             height,
         });
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         let hit = Geometry::intersect_ring(&ring, &segment(&mut random, 100.0), &mut point);
         out.line(&format!("ring {} {}", b(hit), v(point)));
 
@@ -369,7 +369,7 @@ fn geometry_intersect(out: &mut Out) {
             transform,
             size,
         });
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         let hit = Geometry::intersect_box(&r#box, &segment(&mut random, 100.0), &mut point);
         out.line(&format!("box {} {}", b(hit), v(point)));
     }
@@ -380,7 +380,7 @@ fn geometry_shapes(out: &mut Out) {
     for _ in 0..150 {
         let oriented = GeometryOrientedBox::new(random.t(50.0), random.v(1.0, 40.0));
         let point = random.v(-80.0, 80.0);
-        let mut closest = Vector::default();
+        let mut closest = Vec3::default();
         let local = random.v(-40.0, 40.0);
         let outside = oriented.closest_point(local, &mut closest);
         out.line(&format!(
@@ -393,7 +393,7 @@ fn geometry_shapes(out: &mut Out) {
 
         let ellipsoid = GeometryScaledEllipsoid::new(random.t(50.0), random.v(1.0, 60.0));
         let mut direction = random.v(-1.0, 1.0);
-        direction.normalize();
+        direction = direction.normalize();
         let plane: Rc<dyn GeometryPlane> = GeometryPlaneBase::new_rc();
         plane.set(random.v(-50.0, 50.0), random.v(-1.0, 1.0));
         out.line(&format!(
@@ -433,10 +433,10 @@ fn geometry_shapes(out: &mut Out) {
             b(Geometry::frustum_cull_ellipsoid(&frustum, &ellipsoid))
         ));
         let near = GeometryScaledEllipsoid::new(
-            Transform::new(
-                frustum.transform.orientation,
+            Affine3::from_mat3_translation(
+                frustum.transform.matrix3,
                 frustum.transform.translation
-                    - frustum.transform.orientation.get_k() * frustum.far_distance,
+                    - frustum.transform.matrix3.z_axis * frustum.far_distance,
             ),
             random.v(10.0, 400.0),
         );
@@ -452,7 +452,7 @@ fn geometry_shapes(out: &mut Out) {
             v(Geometry::rotate(vector, axis, random.f(-3.0, 3.0)))
         ));
         let normalized = Geometry::try_normalize(&mut vector);
-        let mut tiny = Vector::new(0.00001, 0.0, 0.0);
+        let mut tiny = Vec3::new(0.00001, 0.0, 0.0);
         let tiny_normalized = Geometry::try_normalize(&mut tiny);
         out.line(&format!(
             "normalize {} {} {} {} {} {}",
@@ -534,7 +534,7 @@ fn spatial_run(out: &mut Out, kind: &str, random: &mut Lcg, objects: &[Rc<Csys>]
         }
     }
     let everything =
-        GeometrySphere::new_sphere_center_sphere_radius(Vector::new(0.0, 0.0, 0.0), 100000.0);
+        GeometrySphere::new_sphere_center_sphere_radius(Vec3::new(0.0, 0.0, 0.0), 100000.0);
     partition.query(everything, &result);
     print_query(out, "all", objects, &result);
     out.line(&format!(
@@ -572,9 +572,9 @@ fn spatial_run(out: &mut Out, kind: &str, random: &mut Lcg, objects: &[Rc<Csys>]
         built.query(sphere, &result);
         print_query(out, &format!("bquery{}", query), objects, &result);
     }
-    built.add_object_position_radius(Some(&objects[0]), Vector::new(1.0, 2.0, 3.0), 5.0);
+    built.add_object_position_radius(Some(&objects[0]), Vec3::new(1.0, 2.0, 3.0), 5.0);
     built.query(
-        GeometrySphere::new_sphere_center_sphere_radius(Vector::new(1.0, 2.0, 3.0), 1.0),
+        GeometrySphere::new_sphere_center_sphere_radius(Vec3::new(1.0, 2.0, 3.0), 1.0),
         &result,
     );
     print_query(out, "added", objects, &result);
@@ -596,11 +596,7 @@ fn spatial(out: &mut Out) {
     spatial_run(out, "bsp", &mut random, &objects);
     let tree = SpatialPartitionBase::<Csys>::create_tree();
     for (index, object) in objects[..30].iter().enumerate() {
-        tree.add_object_position_radius(
-            Some(object),
-            Vector::new(index as f32 * 3.0, 0.0, 0.0),
-            1.0,
-        );
+        tree.add_object_position_radius(Some(object), Vec3::new(index as f32 * 3.0, 0.0, 0.0), 1.0);
     }
     out.line(&format!(
         "tree {}",
@@ -608,7 +604,7 @@ fn spatial(out: &mut Out) {
     ));
     let result = SpatialPartitionQueryResult::<Csys>::new();
     tree.query(
-        GeometrySphere::new_sphere_center_sphere_radius(Vector::new(30.0, 0.0, 0.0), 10.0),
+        GeometrySphere::new_sphere_center_sphere_radius(Vec3::new(30.0, 0.0, 0.0), 10.0),
         &result,
     );
     print_query(out, "tree", &objects, &result);
@@ -661,10 +657,10 @@ fn asteroid_cubes(out: &mut Out) {
     }
     for _ in 0..100 {
         let cube_id = random.next();
-        let mut orientation = Matrix3::identity();
+        let mut orientation = Mat3::IDENTITY;
         let filled =
             CommonAsteroids::compute_cube_orientation(cube_id, &mut orientation, &rotations, -1.0);
-        let mut custom_orientation = Matrix3::identity();
+        let mut custom_orientation = Mat3::IDENTITY;
         let custom_filled = CommonAsteroids::compute_cube_orientation(
             cube_id,
             &mut custom_orientation,
@@ -685,19 +681,19 @@ fn asteroid_cubes(out: &mut Out) {
     field.empty_frequency.set(2.0);
     out.line(&format!(
         "field {} {} {} {}",
-        b(field.near_field(Vector::new(1.0, 2.0, 3.0))),
-        f(field.near_field_fraction(Vector::new(1.0, 2.0, 3.0), 0.0)),
-        f(field.get_immersion(Vector::new(0.0, 0.0, 0.0))),
+        b(field.near_field(Vec3::new(1.0, 2.0, 3.0))),
+        f(field.near_field_fraction(Vec3::new(1.0, 2.0, 3.0), 0.0)),
+        f(field.get_immersion(Vec3::new(0.0, 0.0, 0.0))),
         b(field.get_changes().is_none())
     ));
     let mut position = random.v(-3000.0, 3000.0);
     let mut direction = random.v(-1.0, 1.0);
-    direction.normalize();
+    direction = direction.normalize();
     for frame in 0..60 {
         field.flush_changes();
         if frame % 9 == 0 {
             direction = random.v(-1.0, 1.0);
-            direction.normalize();
+            direction = direction.normalize();
         }
         position += direction * random.f(50.0, 400.0);
         out.line(&format!(
@@ -755,7 +751,7 @@ fn physics_statics(out: &mut Out) {
     ));
     parameters.mass.set(42.0);
     parameters.has_inertia.set(true);
-    parameters.moment_of_inertia.set(Vector::new(1.0, 2.0, 3.0));
+    parameters.moment_of_inertia.set(Vec3::new(1.0, 2.0, 3.0));
     parameters
         .collision_group
         .set(PhysicsSystem::collision_group_of(ObjectId { value: 7 }));
@@ -780,7 +776,7 @@ fn physics_statics(out: &mut Out) {
         v(detach.angular_damping.get())
     ));
     let phantom = PhysicsSystemPhantomParameters::new();
-    phantom.position.set(Vector::new(5.0, 6.0, 7.0));
+    phantom.position.set(Vec3::new(5.0, 6.0, 7.0));
     phantom.unmovable.set(true);
     let template = PhysicsSystem::phantom_template(&phantom);
     out.line(&format!(
@@ -862,7 +858,7 @@ fn star_system(out: &mut Out) {
     let mut bodies = Vec::new();
     for index in 0..6 {
         body_parameters.mass = random.f(1.0, 50.0);
-        let position = Vector::new(
+        let position = Vec3::new(
             index as f32 * 12.0,
             random.f(-2.0, 2.0),
             random.f(-2.0, 2.0),
@@ -882,41 +878,41 @@ fn star_system(out: &mut Out) {
         damp_factor: 1.0,
         torque_factor: 1.0,
         angular_damp_factor: 1.0,
-        max_force: Vector::new(1.0e12, 1.0e12, 1.0e12),
+        max_force: Vec3::new(1.0e12, 1.0e12, 1.0e12),
         max_torque: 1.0e12,
         max_delta_position: PhysicsSystem::remote_control_max_delta_position(),
         max_delta_orientation: PhysicsSystem::remote_control_max_delta_orientation(),
         remote: true,
     };
     let remote_body = system_physics.create_ball(
-        Vector::new(0.0, 100.0, 0.0),
-        Matrix3::identity(),
+        Vec3::new(0.0, 100.0, 0.0),
+        Mat3::IDENTITY,
         3.0,
         PhysicsBodyParameters {
             mass: 10.0,
             linear_damping: 1.0,
-            angular_damping: Vector::new(2.0, 2.0, 2.0),
+            angular_damping: Vec3::new(2.0, 2.0, 2.0),
             ..Default::default()
         },
         None,
     );
-    let mut remote_position = Vector::new(0.0, 100.0, 0.0);
+    let mut remote_position = Vec3::new(0.0, 100.0, 0.0);
     let remote_velocity = random.v(-30.0, 30.0);
     let controller = RemotePhysicsController::new(
         &remote_body,
         golem_parameters,
         remote_position,
         remote_velocity,
-        Quaternion::identity(),
+        Quat::IDENTITY,
     );
     let mut remote_time = 0.0f64;
 
     let mut phantom: Option<Rc<PhysicsSystemPhantom>> = None;
     let phantom_parameters = PhysicsSystemPhantomParameters::new();
     phantom_parameters.system.set(system);
-    phantom_parameters.position.set(Vector::new(30.0, 0.0, 0.0));
+    phantom_parameters.position.set(Vec3::new(30.0, 0.0, 0.0));
     PhysicsSystem::create_phantom(&phantom_parameters, 25.0, &mut phantom);
-    let mut phantom_position = Vector::default();
+    let mut phantom_position = Vec3::default();
     PhysicsSystem::get_phantom_position(phantom.as_ref(), &mut phantom_position);
     out.line(&format!(
         "phantom {} {}",
@@ -924,7 +920,7 @@ fn star_system(out: &mut Out) {
         b(PhysicsSystem::get_phantom_collision_state(phantom.as_ref()))
     ));
     PhysicsSystem::set_phantom_collision_state(phantom.as_ref(), true);
-    PhysicsSystem::set_phantom_position(phantom.as_ref(), Vector::new(31.0, 1.0, 0.0));
+    PhysicsSystem::set_phantom_position(phantom.as_ref(), Vec3::new(31.0, 1.0, 0.0));
     PhysicsSystem::get_phantom_position(phantom.as_ref(), &mut phantom_position);
     out.line(&format!(
         "phantom {} {}",
@@ -955,7 +951,7 @@ fn star_system(out: &mut Out) {
         let mut found: Vec<Option<Rc<dyn GameObject>>> = vec![None; 8];
         let count = PhysicsSystem::find_sphere_collisions(
             system,
-            Vector::new(30.0, 0.0, 0.0),
+            Vec3::new(30.0, 0.0, 0.0),
             30.0,
             &mut found,
         );
@@ -971,8 +967,8 @@ fn star_system(out: &mut Out) {
         "ray {}",
         PhysicsSystem::find_ray_collisions(
             system,
-            Vector::new(0.0, 5000.0, 0.0),
-            Vector::new(10.0, 6000.0, 0.0),
+            Vec3::new(0.0, 5000.0, 0.0),
+            Vec3::new(10.0, 6000.0, 0.0),
             &hits
         )
     ));
@@ -980,8 +976,8 @@ fn star_system(out: &mut Out) {
         "ray {}",
         PhysicsSystem::find_ray_collisions(
             SystemId { value: 78 },
-            Vector::new(0.0, 0.0, 0.0),
-            Vector::new(10.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(10.0, 0.0, 0.0),
             &hits
         )
     ));
@@ -1062,9 +1058,9 @@ fn scene(out: &mut Out) {
             out.line(&format!("{} {}", index, t(instance.transform())));
         }
         for instance in &instances[1..8] {
-            let mut away = Vector::default();
-            let mut axis = Vector::default();
-            let mut point = Vector::default();
+            let mut away = Vec3::default();
+            let mut axis = Vec3::default();
+            let mut point = Vec3::default();
             ExplosiveImpulses::compute(Some(instance), &mut away, &mut axis, &mut point);
             out.line(&format!("impulse {} {} {}", v(away), v(axis), v(point)));
         }
@@ -1150,8 +1146,8 @@ struct TestZone {
     base: UniverseZoneBase,
     id: u32,
     shape: ZoneShape,
-    transform: Transform,
-    size: Vector,
+    transform: Affine3,
+    size: Vec3,
     edge_fraction: f32,
     lootable: std::cell::RefCell<Option<Rc<CommonAsteroidsLootableZone>>>,
 }
@@ -1160,8 +1156,8 @@ impl TestZone {
     fn new(
         id: u32,
         shape: ZoneShape,
-        transform: Transform,
-        size: Vector,
+        transform: Affine3,
+        size: Vec3,
         edge_fraction: f32,
     ) -> Rc<TestZone> {
         Rc::new_cyclic(|this| TestZone {
@@ -1184,8 +1180,8 @@ impl UniverseZoneImmersion for TestZone {
     fn universe_zone_immersion_rc(&self) -> Rc<dyn UniverseZoneImmersion> {
         self.this.upgrade().unwrap()
     }
-    fn get_immersion(&self, position: Vector) -> f32 {
-        let distance = (position - self.transform.translation).magnitude();
+    fn get_immersion(&self, position: Vec3) -> f32 {
+        let distance = (position - self.transform.translation).length();
         let radius = self.size.x;
         let inner = radius * 0.8;
         if distance < inner {
@@ -1211,14 +1207,14 @@ impl UniverseZone for TestZone {
     fn get_system(&self) -> SystemId {
         SystemId { value: 1 }
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         self.transform
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         self.transform.translation
     }
-    fn get_orientation(&self) -> Matrix3 {
-        self.transform.orientation
+    fn get_orientation(&self) -> Mat3 {
+        self.transform.matrix3
     }
     fn get_shape(&self) -> ZoneShape {
         self.shape
@@ -1229,37 +1225,37 @@ impl UniverseZone for TestZone {
     fn has_fog(&self) -> bool {
         false
     }
-    fn get_fog_color(&self) -> Vector {
-        Vector::default()
+    fn get_fog_color(&self) -> Vec3 {
+        Vec3::default()
     }
-    fn get_size(&self) -> Vector {
+    fn get_size(&self) -> Vec3 {
         self.size
     }
     fn get_radius(&self) -> f32 {
         self.size.x
     }
-    fn in_zone(&self, _position: Vector, _radius: f32) -> bool {
+    fn in_zone(&self, _position: Vec3, _radius: f32) -> bool {
         unreachable!()
     }
-    fn in_zone_xz(&self, _position: Vector, _radius: f32) -> bool {
+    fn in_zone_xz(&self, _position: Vec3, _radius: f32) -> bool {
         unreachable!()
     }
-    fn get_distance(&self, _position: Vector) -> f32 {
+    fn get_distance(&self, _position: Vec3) -> f32 {
         unreachable!()
     }
-    fn get_edge_distance(&self, direction: Vector) -> f32 {
+    fn get_edge_distance(&self, direction: Vec3) -> f32 {
         let x = direction.x / self.size.x;
         let y = direction.y / self.size.y;
         let z = direction.z / self.size.z;
         1.0 / (x * x + y * y + z * z).sqrt()
     }
-    fn get_edge_point(&self, _position: Vector) -> Vector {
+    fn get_edge_point(&self, _position: Vec3) -> Vec3 {
         unreachable!()
     }
-    fn classify_point(&self, _position: Vector) -> f32 {
+    fn classify_point(&self, _position: Vec3) -> f32 {
         unreachable!()
     }
-    fn intersect(&self, _start: Vector, _end: Vector, _intersection: &mut Vector) -> bool {
+    fn intersect(&self, _start: Vec3, _end: Vec3, _intersection: &mut Vec3) -> bool {
         unreachable!()
     }
     fn get_edge_fraction(&self) -> f32 {
@@ -1422,8 +1418,8 @@ fn exclusion_nebula(out: &mut Out, random: &mut Lcg) {
     let nebula: Rc<dyn UniverseZone> = TestZone::new(
         1,
         ZoneShape::Sphere,
-        Transform::identity(),
-        Vector::new(100000.0, 100000.0, 100000.0),
+        Affine3::IDENTITY,
+        Vec3::new(100000.0, 100000.0, 100000.0),
         0.2,
     );
     let nebulae = ExclusionNebulaExclusionZoneManager::new();
@@ -1527,13 +1523,13 @@ fn exclusion_cull_and_field(
     if with_id_strings {
         out.line(&format!(
             "loot {}",
-            b(field.get_lootable_zone(Vector::default()).is_none())
+            b(field.get_lootable_zone(Vec3::default()).is_none())
         ));
         field_zone.set_lootable(Some(CommonAsteroidsLootableZone::new()));
         out.line(&format!(
             "loot {}",
             field
-                .get_lootable_zone(Vector::default())
+                .get_lootable_zone(Vec3::default())
                 .map_or(0, |zone| zone.get_id())
         ));
     }
@@ -1541,7 +1537,7 @@ fn exclusion_cull_and_field(
     for frame in 0..40 {
         field.flush_changes();
         let mut direction = random.v(-1.0, 1.0);
-        direction.normalize();
+        direction = direction.normalize();
         position += direction * random.f(100.0, 600.0);
         out.line(&format!(
             "near {} {} {} {}",
@@ -2483,9 +2479,9 @@ fn ship_motion(out: &mut Out) {
 
 fn print_object(out: &mut Out, label: &str, object: &Rc<dyn GameObject>) {
     let mut linear = 0.0;
-    let mut angular = Vector::default();
+    let mut angular = Vec3::default();
     PhysicsSystem::get_damping(object, &mut linear, &mut angular);
-    let mut center = Vector::default();
+    let mut center = Vec3::default();
     let radius = PhysicsSystem::get_bounding_radius(object, false, &mut center);
     out.line(&format!(
         "{} {} {} {} {} {} {} {} {} {}",
@@ -2510,7 +2506,7 @@ fn object_physics(out: &mut Out) {
     let mut objects: Vec<Rc<dyn GameObject>> = Vec::new();
     for index in 0..6 {
         let object = GameObjectBase::alloc(GameObjectClass::Object);
-        object.set_position(Vector::new(
+        object.set_position(Vec3::new(
             index as f32 * 15.0,
             random.f(-3.0, 3.0),
             random.f(-3.0, 3.0),
@@ -2562,7 +2558,7 @@ fn object_physics(out: &mut Out) {
         if step == 40 {
             PhysicsSystem::beam_with_children(
                 &objects[1],
-                Vector::new(0.0, 50.0, 0.0),
+                Vec3::new(0.0, 50.0, 0.0),
                 random.m(),
                 false,
             );
@@ -2614,12 +2610,8 @@ fn object_physics(out: &mut Out) {
         }
     }
     let mut found: Vec<Option<Rc<dyn GameObject>>> = vec![None; 10];
-    let count = PhysicsSystem::find_sphere_collisions(
-        system,
-        Vector::new(40.0, 0.0, 0.0),
-        60.0,
-        &mut found,
-    );
+    let count =
+        PhysicsSystem::find_sphere_collisions(system, Vec3::new(40.0, 0.0, 0.0), 60.0, &mut found);
     out.line(&format!(
         "sphere {} {:?}",
         count,
@@ -2635,8 +2627,8 @@ fn object_physics(out: &mut Out) {
     let hits: Vec<Rc<PhysicsSystemRayHit>> = (0..4).map(|_| PhysicsSystemRayHit::new()).collect();
     let count = PhysicsSystem::find_ray_collisions(
         system,
-        Vector::new(-100.0, 0.0, 0.0),
-        Vector::new(200.0, 0.0, 0.0),
+        Vec3::new(-100.0, 0.0, 0.0),
+        Vec3::new(200.0, 0.0, 0.0),
         &hits,
     );
     out.line(&format!("ray {}", count));
@@ -2784,7 +2776,7 @@ fn ship_state(out: &mut Out) {
         };
         let result = ship.update(random.f(0.05, 0.5), level);
         let mut linear = 0.0;
-        let mut angular = Vector::default();
+        let mut angular = Vec3::default();
         let object: Rc<dyn GameObject> = ship.clone();
         PhysicsSystem::get_damping(&object, &mut linear, &mut angular);
         out.line(&format!(

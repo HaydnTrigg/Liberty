@@ -1,8 +1,7 @@
 use crate::bases::ThornComponent;
 use crate::bases::ThornComponentBase;
 use crate::bases::ThornScript;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::Csys;
 use liberty_platform::Log;
@@ -75,23 +74,23 @@ impl ThornComponent for ThornReference {
 }
 
 impl ThornControl for ThornReference {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         if let Some(target) = self.target() {
             target.set_position(position);
         }
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         if let Some(target) = self.target() {
             target.set_orientation(orientation);
         }
     }
-    fn get_position(&self, position: Vector) -> Vector {
+    fn get_position(&self, position: Vec3) -> Vec3 {
         match self.target() {
             Some(target) => target.get_position(position),
             None => position,
         }
     }
-    fn get_orientation(&self, orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, orientation: Mat3) -> Mat3 {
         match self.target() {
             Some(target) => target.get_orientation(orientation),
             None => orientation,
@@ -140,7 +139,7 @@ impl ThornControl for ThornReference {
             target.set_light(light);
         }
     }
-    fn set_direction(&self, direction: Vector) {
+    fn set_direction(&self, direction: Vec3) {
         if let Some(target) = self.target() {
             target.set_direction(direction);
         }
@@ -157,7 +156,7 @@ impl ThornControl for ThornReference {
             None => light,
         }
     }
-    fn get_direction(&self, direction: Vector) -> Vector {
+    fn get_direction(&self, direction: Vec3) -> Vec3 {
         match self.target() {
             Some(target) => target.get_direction(direction),
             None => direction,

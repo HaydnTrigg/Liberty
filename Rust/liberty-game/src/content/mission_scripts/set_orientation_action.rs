@@ -5,9 +5,7 @@ use crate::content::mission_scripts::TriggerActionBase;
 use crate::content::players::ContentPlayer;
 use crate::content::space::NpcGroups;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Quat, Vec3};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -19,7 +17,7 @@ pub struct SetOrientationAction {
     pub this: Weak<Self>,
     pub base: TriggerActionBase,
     pub object: RefCell<String>,
-    pub orientation: Cell<Quaternion>,
+    pub orientation: Cell<Quat>,
 }
 
 impl SetOrientationAction {
@@ -28,7 +26,7 @@ impl SetOrientationAction {
             this: this.clone(),
             base: TriggerActionBase::new(mission.clone()),
             object: RefCell::new(String::new()),
-            orientation: Cell::new(Quaternion::default()),
+            orientation: Cell::new(Quat::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -67,8 +65,8 @@ impl TriggerAction for SetOrientationAction {
         if !id.is_valid() {
             return;
         }
-        let mut position = Vector::default();
-        let mut current = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut current = Mat3::default();
         SpaceObjects::get_location_orientation(id, &mut position, &mut current);
         if ContentPlayer::find(mission.mission_base().owner_client.get()).is_some()
             && let Some(system) = mission.required_owner_player().get_system()
@@ -77,7 +75,7 @@ impl TriggerAction for SetOrientationAction {
                 id,
                 system.get_id(),
                 position,
-                Matrix3::from_quaternion(self.orientation.get()),
+                Mat3::from_quat(self.orientation.get()),
             );
         }
     }

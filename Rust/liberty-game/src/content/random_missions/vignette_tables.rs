@@ -14,7 +14,7 @@ use crate::content::systems::SystemInfo;
 use crate::server::GameApi;
 use crate::server::space::StarSystems;
 use crate::server::space::Zones;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use std::cmp::Ordering;
@@ -164,7 +164,7 @@ impl VignetteTables {
         }
         None
     }
-    pub fn get_vignette_zone(system: &Rc<SystemInfo>, position: Vector) -> u32 {
+    pub fn get_vignette_zone(system: &Rc<SystemInfo>, position: Vec3) -> u32 {
         const MAX_ZONES: usize = 20;
         let mut zones = [0u32; MAX_ZONES];
         let mut count: u32 = 0;

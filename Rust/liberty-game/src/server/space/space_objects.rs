@@ -63,11 +63,8 @@ use crate::server::space::ServerShip;
 use crate::server::space::ServerSolar;
 use crate::server::space::ServerSpace;
 use crate::server::space::ShipRequest;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use std::any::Any;
@@ -125,7 +122,7 @@ impl SpaceObjects {
             .info
             .base
             .orientation
-            .set(Quaternion::from_matrix(ship_info.orientation.get()));
+            .set(Quat::from_mat3(&ship_info.orientation.get()));
         create.info.velocity.set(ship_info.velocity.get());
         create
             .info
@@ -203,7 +200,7 @@ impl SpaceObjects {
             .info
             .base
             .orientation
-            .set(Quaternion::from_matrix(solar_info.orientation.get()));
+            .set(Quat::from_mat3(&solar_info.orientation.get()));
         create.info.base.loadout.set(solar_info.loadout.get());
         archetype.get_undamaged_collision_group_list(
             &mut create.info.base.collision_groups.borrow_mut(),
@@ -338,10 +335,10 @@ impl SpaceObjects {
     }
     pub fn get_location_orientation(
         object: ObjectId,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) -> bool {
-        *position = Vector::new(0.0, 0.0, 0.0);
+        *position = Vec3::new(0.0, 0.0, 0.0);
         if !object.is_valid() {
             return false;
         }
@@ -353,15 +350,11 @@ impl SpaceObjects {
         *orientation = found.get_orientation();
         true
     }
-    pub fn get_location(object: ObjectId, position: &mut Vector) -> bool {
-        let mut orientation = Matrix3::default();
+    pub fn get_location(object: ObjectId, position: &mut Vec3) -> bool {
+        let mut orientation = Mat3::default();
         Self::get_location_orientation(object, position, &mut orientation)
     }
-    pub fn get_motion(
-        object: ObjectId,
-        velocity: &mut Vector,
-        angular_velocity: &mut Vector,
-    ) -> bool {
+    pub fn get_motion(object: ObjectId, velocity: &mut Vec3, angular_velocity: &mut Vec3) -> bool {
         if !object.is_valid() {
             return false;
         }
@@ -459,8 +452,8 @@ impl SpaceObjects {
     pub fn get_hardpoint_orientation(
         object: ObjectId,
         name: Option<&str>,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) -> bool {
         let found = if object.is_valid() {
             ServerSpace::get_live_object(object)
@@ -476,7 +469,7 @@ impl SpaceObjects {
             )
         })
     }
-    pub fn get_hardpoint(object: ObjectId, name: Option<&str>, position: &mut Vector) -> bool {
+    pub fn get_hardpoint(object: ObjectId, name: Option<&str>, position: &mut Vec3) -> bool {
         let found = if object.is_valid() {
             ServerSpace::get_live_object(object)
         } else {
@@ -486,9 +479,9 @@ impl SpaceObjects {
             Hierarchy::hardpoint_position(found.get_instance().as_ref(), name, position)
         })
     }
-    pub fn get_radius(object: ObjectId, radius: &mut f32, center: &mut Vector) -> bool {
+    pub fn get_radius(object: ObjectId, radius: &mut f32, center: &mut Vec3) -> bool {
         *radius = 0.0;
-        *center = Vector::new(0.0, 0.0, 0.0);
+        *center = Vec3::new(0.0, 0.0, 0.0);
         if !object.is_valid() {
             return false;
         }
@@ -499,9 +492,9 @@ impl SpaceObjects {
         found.get_physical_radius(radius, center);
         true
     }
-    pub fn get_burn_radius(object: ObjectId, radius: &mut f32, center: &mut Vector) {
+    pub fn get_burn_radius(object: ObjectId, radius: &mut f32, center: &mut Vec3) {
         *radius = 0.0;
-        *center = Vector::new(0.0, 0.0, 0.0);
+        *center = Vec3::new(0.0, 0.0, 0.0);
         if !object.is_valid() {
             return;
         }
@@ -857,7 +850,7 @@ impl SpaceObjects {
     }
     pub fn request_space_script(
         object: ObjectId,
-        position: Vector,
+        position: Vec3,
         kind: SpaceScriptKind,
         client: ClientId,
         script: &str,
@@ -885,11 +878,11 @@ impl SpaceObjects {
     }
     pub fn get_empty_position(
         system: SystemId,
-        transform: Transform,
+        transform: Affine3,
         radius: f32,
         range: f32,
         r#type: SpaceObjectsPositionSelectionType,
-        position: &mut Vector,
+        position: &mut Vec3,
     ) -> bool {
         if radius < 0.0 || range < 0.0 {
             return false;
@@ -931,7 +924,7 @@ impl SpaceObjects {
                     SpaceObjectsPositionSelectionType::CircleXY => {
                         let angle =
                             GameRandom::next_single() as f64 * (2.0 * MathConstants::PI as f64);
-                        Vector::new(
+                        Vec3::new(
                             (angle.cos() * distance as f64) as f32,
                             (angle.sin() * distance as f64) as f32,
                             0.0,
@@ -940,7 +933,7 @@ impl SpaceObjects {
                     SpaceObjectsPositionSelectionType::CircleYZ => {
                         let angle =
                             GameRandom::next_single() as f64 * (2.0 * MathConstants::PI as f64);
-                        Vector::new(
+                        Vec3::new(
                             0.0,
                             (angle.cos() * distance as f64) as f32,
                             (angle.sin() * distance as f64) as f32,
@@ -949,7 +942,7 @@ impl SpaceObjects {
                     SpaceObjectsPositionSelectionType::CircleXZ => {
                         let angle =
                             GameRandom::next_single() as f64 * (2.0 * MathConstants::PI as f64);
-                        Vector::new(
+                        Vec3::new(
                             (angle.cos() * distance as f64) as f32,
                             0.0,
                             (angle.sin() * distance as f64) as f32,
@@ -959,7 +952,7 @@ impl SpaceObjects {
                         let z = GameRandom::next_single() as f64;
                         let y = GameRandom::next_single() as f64;
                         let x = GameRandom::next_single() as f64;
-                        Vector::new(
+                        Vec3::new(
                             (distance as f64 * x) as f32,
                             (distance as f64 * y) as f32,
                             (distance as f64 * z) as f32,
@@ -967,13 +960,13 @@ impl SpaceObjects {
                     }
                 };
 
-                *position = transform * offset;
+                *position = transform.transform_point3(offset);
                 found = true;
 
                 for object_index in 0..count {
                     let mut object_type = ObjectType::None;
                     let mut object_radius = 0.0f32;
-                    let mut center = Vector::default();
+                    let mut center = Vec3::default();
                     Self::get_type(ids[object_index as usize], &mut object_type);
                     if object_type == ObjectType::Planet {
                         Self::get_burn_radius(
@@ -989,7 +982,7 @@ impl SpaceObjects {
                         );
                     }
 
-                    if (*position - center).magnitude() - object_radius - range <= 0.0 {
+                    if (*position - center).length() - object_radius - range <= 0.0 {
                         found = false;
                         break;
                     }
@@ -1004,7 +997,7 @@ impl SpaceObjects {
 
         found
     }
-    pub fn is_position_empty(system: SystemId, position: Vector, radius: f32, empty: &mut bool) {
+    pub fn is_position_empty(system: SystemId, position: Vec3, radius: f32, empty: &mut bool) {
         *empty = true;
         let Some(star_system) = ServerSpace::find_star_system(system) else {
             return;
@@ -1032,9 +1025,9 @@ impl SpaceObjects {
         );
         for object_index in 0..count {
             let mut object_radius = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             Self::get_burn_radius(ids[object_index as usize], &mut object_radius, &mut center);
-            if (position - center).magnitude() - object_radius <= 0.0 {
+            if (position - center).length() - object_radius <= 0.0 {
                 *empty = false;
                 break;
             }
@@ -1078,8 +1071,8 @@ impl SpaceObjects {
             ServerSpace::take_homeless_object(&object, &parameters);
         }
 
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         (gate_object.clone() as Rc<dyn Any>)
             .downcast::<ServerSolar>()
             .expect("The gate is a solar.")
@@ -1094,7 +1087,7 @@ impl SpaceObjects {
             .required_system()
             .jump_in(&object, Some(&gate_object), position, orientation);
     }
-    pub fn relocate(object: ObjectId, system: SystemId, position: Vector, orientation: Matrix3) {
+    pub fn relocate(object: ObjectId, system: SystemId, position: Vec3, orientation: Mat3) {
         if !object.is_valid() {
             return;
         }
@@ -1177,11 +1170,11 @@ impl SpaceObjects {
                 ServerSpace::take_homeless_object(&object, &parameters);
             }
 
-            let orientation = Matrix3::identity();
+            let orientation = Mat3::IDENTITY;
             base.required_system().add_ship(
                 &object,
                 &parameters,
-                Vector::new(0.0, 0.0, 0.0),
+                Vec3::new(0.0, 0.0, 0.0),
                 orientation,
             );
         }
@@ -1587,10 +1580,10 @@ pub struct SpaceObjectsLootInfo {
     pub archetype_id: Cell<ArchetypeId>,
     pub infocard: Cell<StringId>,
     pub owner: Cell<ObjectId>,
-    pub velocity: Cell<Vector>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
-    pub angular_velocity: Cell<Vector>,
+    pub velocity: Cell<Vec3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
+    pub angular_velocity: Cell<Vec3>,
     pub count: Cell<u32>,
     pub hit_points_fraction: Cell<f32>,
     pub can_ai_tractor: Cell<bool>,
@@ -1608,7 +1601,7 @@ impl SpaceObjectsLootInfo {
             owner: Cell::new(Default::default()),
             velocity: Cell::new(Default::default()),
             position: Cell::new(Default::default()),
-            orientation: Cell::new(Matrix3::identity()),
+            orientation: Cell::new(Mat3::IDENTITY),
             angular_velocity: Cell::new(Default::default()),
             count: Cell::new(Default::default()),
             hit_points_fraction: Cell::new(Default::default()),
@@ -1678,10 +1671,10 @@ pub struct SpaceObjectsShipInfo {
     pub controller: Cell<u32>,
     pub system: Cell<SystemId>,
     pub archetype_id: Cell<ArchetypeId>,
-    pub position: Cell<Vector>,
-    pub angular_velocity: Cell<Vector>,
-    pub velocity: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub angular_velocity: Cell<Vec3>,
+    pub velocity: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
     pub loadout: Cell<u32>,
     pub cargo: RefCell<Vec<Rc<SpaceObjectsCargoDescription>>>,
     pub costume: RefCell<Costume>,
@@ -1703,7 +1696,7 @@ impl SpaceObjectsShipInfo {
             position: Cell::new(Default::default()),
             angular_velocity: Cell::new(Default::default()),
             velocity: Cell::new(Default::default()),
-            orientation: Cell::new(Matrix3::identity()),
+            orientation: Cell::new(Mat3::IDENTITY),
             loadout: Cell::new(Default::default()),
             cargo: RefCell::new(Vec::new()),
             costume: RefCell::new(Costume::new()),
@@ -1727,8 +1720,8 @@ pub struct SpaceObjectsSolarInfo {
     pub this: Weak<Self>,
     pub archetype_id: Cell<ArchetypeId>,
     pub system: Cell<SystemId>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
     pub loadout: Cell<u32>,
     pub costume: RefCell<Costume>,
     pub vibe: Cell<i32>,
@@ -1747,7 +1740,7 @@ impl SpaceObjectsSolarInfo {
             archetype_id: Cell::new(Default::default()),
             system: Cell::new(Default::default()),
             position: Cell::new(Default::default()),
-            orientation: Cell::new(Matrix3::identity()),
+            orientation: Cell::new(Mat3::IDENTITY),
             loadout: Cell::new(Default::default()),
             costume: RefCell::new(Costume::new()),
             vibe: Cell::new(-1),

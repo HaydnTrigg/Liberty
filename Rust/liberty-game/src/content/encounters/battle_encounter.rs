@@ -104,8 +104,7 @@ use crate::server::messages::PlayerLaunchedMessage;
 use crate::server::messages::SystemEnterMessage;
 use crate::server::players::Player;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -296,8 +295,8 @@ impl BattleEncounter {
                     LootGoal::Tractor | LootGoal::Return => EncounterObjectiveKind::TractorLoot,
                     _ => return true,
                 };
-                let mut position = Vector::default();
-                let mut orientation = Matrix3::default();
+                let mut position = Vec3::default();
+                let mut orientation = Mat3::default();
                 let mut loot_system = SystemId::none();
                 SpaceObjects::get_location_orientation(
                     loot.get_object(),
@@ -804,8 +803,8 @@ impl BattleEncounter {
             let old_center = self.base.position.get();
             let objectives = self.base.objectives.borrow().clone();
             for objective in objectives {
-                let mut position = Vector::default();
-                if objective.get_position(&mut position) && position.equal(old_center, 1.0) {
+                let mut position = Vec3::default();
+                if objective.get_position(&mut position) && position.abs_diff_eq(old_center, 1.0) {
                     objective.set_position(target);
                 }
             }
@@ -1148,8 +1147,8 @@ impl BattleEncounter {
                     );
                     let mut from = owner.required_ship().get_position();
                     let dock = base.find_dock_object(&mut from);
-                    let mut position = Vector::default();
-                    let mut orientation = Matrix3::default();
+                    let mut position = Vec3::default();
+                    let mut orientation = Mat3::default();
                     SpaceObjects::get_location_orientation(dock, &mut position, &mut orientation);
                     let mut ids = vec![dock];
                     let objective = description
@@ -1192,8 +1191,8 @@ impl BattleEncounter {
             if goal != LootGoal::Destroy && goal != LootGoal::Tractor && goal != LootGoal::Return {
                 return true;
             }
-            let mut position = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut position = Vec3::default();
+            let mut orientation = Mat3::default();
             let mut system = SystemId::none();
             SpaceObjects::get_location_orientation(
                 loot.base.object.get(),

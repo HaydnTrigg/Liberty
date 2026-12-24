@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use crate::interop::{DspOutput, EmitterSettings, Listener, SourceVoice, X3DAudio, XAudio2Library};
-use crate::{AudioEngine, Positional, SoundEmitter, SoundListener, SourcePcm, Vector3};
+use crate::{AudioEngine, Positional, SoundEmitter, SoundListener, SourcePcm};
+use glam::Vec3;
 
 pub(crate) struct Voice {
     engine: Arc<AudioEngine>,
@@ -162,10 +163,10 @@ impl Voice {
         );
 
         let offset = x3d_emitter.position - x3d_listener.position;
-        let distance = Vector3::dot(offset, offset).sqrt();
-        let right = Vector3::cross(x3d_listener.orient_top, x3d_listener.orient_front);
+        let distance = Vec3::dot(offset, offset).sqrt();
+        let right = Vec3::cross(x3d_listener.orient_top, x3d_listener.orient_front);
         let sine_toward_right = if distance > 0.0 {
-            (Vector3::dot(offset, right) / distance).clamp(-1.0, 1.0)
+            (Vec3::dot(offset, right) / distance).clamp(-1.0, 1.0)
         } else {
             0.0
         };

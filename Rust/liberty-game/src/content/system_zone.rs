@@ -9,9 +9,7 @@ use crate::content::VignetteZoneTypes;
 use crate::content::ZonePopulation;
 use crate::content::systems::SystemInfo;
 use crate::server::space::Zones;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -67,7 +65,7 @@ impl SystemZone {
                     let mut shape = ZoneShape::default();
                     Zones::get_shape(self.zone, &mut shape);
                     if shape == ZoneShape::Box {
-                        let mut size = Vector::default();
+                        let mut size = Vec3::default();
                         Zones::get_size(self.zone, &mut size);
                         if size.x * 10.0 < size.z && size.y * 10.0 < size.z {
                             self.is_trade_lane.set(true);
@@ -157,14 +155,14 @@ impl SystemZone {
         }
         self.population.trade_lane_attack_weight.get()
     }
-    pub fn get_ends(&self, start: &mut Vector, end: &mut Vector) {
-        let mut size = Vector::default();
+    pub fn get_ends(&self, start: &mut Vec3, end: &mut Vec3) {
+        let mut size = Vec3::default();
         Zones::get_size(self.zone, &mut size);
-        let mut orientation = Matrix3::default();
+        let mut orientation = Mat3::default();
         Zones::get_orientation(self.zone, &mut orientation);
-        let transform = Transform::new(orientation, Zones::get_position(self.zone));
-        *start = transform.rotate_translate(Vector::new(0.0, size.y * 0.5, 0.0));
-        *end = transform.rotate_translate(Vector::new(0.0, size.y * -0.5, 0.0));
+        let transform = Affine3::from_mat3_translation(orientation, Zones::get_position(self.zone));
+        *start = transform.transform_point3(Vec3::new(0.0, size.y * 0.5, 0.0));
+        *end = transform.transform_point3(Vec3::new(0.0, size.y * -0.5, 0.0));
     }
     pub fn get_path(&self) -> Option<Rc<SystemPatrolPath>> {
         self.path.borrow().clone()

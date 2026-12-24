@@ -42,8 +42,7 @@ use crate::server::space::LootKind;
 use crate::server::space::RemoteObject;
 use crate::server::space::ServerObject;
 use crate::server::space::ServerSpace;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use liberty_platform::Log;
 use std::any::Any;
 use std::cell::Cell;
@@ -60,7 +59,7 @@ pub struct Observer {
     pub leaving: Cell<bool>,
     pub time: Cell<f64>,
     pub client: ClientId,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 fn common_as<T: GameObject>(object: &Rc<dyn ServerObject>) -> Option<Rc<T>> {
@@ -232,7 +231,7 @@ impl Observer {
                 continue;
             }
 
-            let orientation = Quaternion::from_matrix(object.get_orientation());
+            let orientation = Quat::from_mat3(&object.get_orientation());
             if remote.simulation.check_for_sync(
                 self.position.get(),
                 object.get_position(),
@@ -256,7 +255,7 @@ impl Observer {
 
             let object = remote.object.clone();
             let object_position = object.get_position();
-            let orientation = Quaternion::from_matrix(object.get_orientation());
+            let orientation = Quat::from_mat3(&object.get_orientation());
 
             let update = SimpleObjectUpdateInfo::new();
             update.object_id.set(object.get_id());
@@ -610,7 +609,7 @@ impl Observer {
         remote.created.set(GameMode::is_single_player());
 
         if !GameMode::is_single_player() {
-            let orientation = Quaternion::from_matrix(remote.object.get_orientation());
+            let orientation = Quat::from_mat3(&remote.object.get_orientation());
             remote.simulation.remote_update(
                 remote.object.get_position(),
                 orientation,
@@ -632,7 +631,7 @@ impl Observer {
             return true;
         }
 
-        let distance_squared = (object.get_position() - self.position.get()).magnitude_squared();
+        let distance_squared = (object.get_position() - self.position.get()).length_squared();
         if owner != ClientId::none() {
             let players = &ServerModule::current().players;
             let group = players.get(self.client).group.borrow().clone();

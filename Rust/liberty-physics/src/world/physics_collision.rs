@@ -1,8 +1,7 @@
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Vector;
-
 use crate::world::IPhysicsObjectUser;
+use glam::Vec3;
 
 #[derive(Clone, Default)]
 pub struct PhysicsCollision {
@@ -10,7 +9,7 @@ pub struct PhysicsCollision {
     pub second_user: Option<Rc<dyn IPhysicsObjectUser>>,
     pub first_part: u32,
     pub second_part: u32,
-    pub position: Vector,
-    pub normal: Vector,
-    pub speed: Vector,
+    pub position: Vec3,
+    pub normal: Vec3,
+    pub speed: Vec3,
 }

@@ -1,7 +1,7 @@
 use crate::out::Out;
 use crate::out::b;
 use crate::out::f;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::DataFolder;
 use liberty_game::common::ClientId;
 use liberty_game::common::ObjectId;
@@ -366,12 +366,12 @@ fn directive_validation(out: &mut Out) {
     validate(out, "zone.keep_in", zone.clone());
     zone.radius.set(5.0);
     validate(out, "zone.radius", zone.clone());
-    zone.position.set(Vector::new(0.0, 0.0, 1e-30));
+    zone.position.set(Vec3::new(0.0, 0.0, 1e-30));
     validate(out, "zone.tiny", zone.clone());
-    zone.position.set(Vector::new(0.0, 2.0, 0.0));
+    zone.position.set(Vec3::new(0.0, 2.0, 0.0));
     validate(out, "zone.position", zone.clone());
     zone.object.set(ObjectId::new(9));
-    zone.position.set(Vector::default());
+    zone.position.set(Vec3::default());
     validate(out, "zone.object", zone.clone());
     let flag = ShipAiSetFlagParameters::new();
     validate(out, "flag", flag.clone());
@@ -380,9 +380,9 @@ fn directive_validation(out: &mut Out) {
     let goto = ShipAiGotoDirective::new();
     validate(out, "goto", goto.clone());
     goto.target.set(ObjectId::new(4));
-    goto.position.set(Vector::new(1e-23, 0.0, 0.0));
+    goto.position.set(Vec3::new(1e-23, 0.0, 0.0));
     validate(out, "goto.target_tiny", goto.clone());
-    goto.position.set(Vector::new(1.0, 0.0, 0.0));
+    goto.position.set(Vec3::new(1.0, 0.0, 0.0));
     validate(out, "goto.target_position", goto.clone());
     goto.target.set(ObjectId::none());
     goto.range.set(-1.0);

@@ -29,8 +29,7 @@ use crate::screens::OfferAnswer;
 use crate::screens::OfferDialogMode;
 use crate::screens::formatted_text_list;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::FormattedText;
 use liberty_game::common::StringId;
 use std::cell::Cell;
@@ -140,7 +139,7 @@ impl NeuroNetOfferDialog {
             self.accept_only.set(true);
 
             let offset = controls.accept_button.window_control_base().offset.get();
-            let middle = Vector::new(0.0, -0.21, 0.0);
+            let middle = Vec3::new(0.0, -0.21, 0.0);
             controls.accept_button.set_model_offset(middle);
             let moved = middle - offset;
 
@@ -176,13 +175,13 @@ impl Window3D for NeuroNetOfferDialog {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -191,7 +190,7 @@ impl Window3D for NeuroNetOfferDialog {
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
         self.set_controls(NeuroNetOfferDialogControlSet::new(&self.rc()));
-        self.move_to(Vector::new(0.0, 0.0, -1.288));
+        self.move_to(Vec3::new(0.0, 0.0, -1.288));
         self.add(UserCommand::Cancel);
         window3_d_setup(self, parent, setup)
     }
@@ -275,7 +274,7 @@ pub struct NeuroNetOfferDialogControlSet {
 
 impl NeuroNetOfferDialogControlSet {
     pub fn new(window: &Rc<NeuroNetOfferDialog>) -> Rc<Self> {
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         window.create_static(
             Some("OfferDialogBackground"),
             StaticSpec {
@@ -296,7 +295,7 @@ impl NeuroNetOfferDialogControlSet {
             Some("OfferDialogTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.418, 0.253, 0.0),
+                position: Vec3::new(-0.418, 0.253, 0.0),
                 hardpoint: None,
                 width: 0.839,
                 height: 0.06,
@@ -310,15 +309,15 @@ impl NeuroNetOfferDialogControlSet {
             Some("OfferDialogOfferText"),
             0.785,
             0.34,
-            Vector::new(-0.4, 0.181, 0.0),
+            Vec3::new(-0.4, 0.181, 0.0),
             true,
         );
         let accept_button = window.create_button(
             Some("OfferDialogAcceptButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(-0.142, -0.21, 0.0),
-                size: Vector::new(0.09, 0.026, 0.0),
+                position: Vec3::new(-0.142, -0.21, 0.0),
+                size: Vec3::new(0.09, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetOfferDialog::IDS_ACCEPT_TIP,
                 command: UserCommand::None,
@@ -332,9 +331,9 @@ impl NeuroNetOfferDialogControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.397, 0.231, 0.0),
+                offset: Vec3::new(0.397, 0.231, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.018, 0.018, 0.0),
+                size: Vec3::new(0.018, 0.018, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -346,8 +345,8 @@ impl NeuroNetOfferDialogControlSet {
             Some("OfferDialogDeclineButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(0.13, -0.21, 0.0),
-                size: Vector::new(0.09, 0.026, 0.0),
+                position: Vec3::new(0.13, -0.21, 0.0),
+                size: Vec3::new(0.09, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetOfferDialog::IDS_DECLINE_TIP,
                 command: UserCommand::None,
@@ -358,7 +357,7 @@ impl NeuroNetOfferDialogControlSet {
             Some("OfferDialogAcceptText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(-0.23, -0.188, 0.0),
+                position: Vec3::new(-0.23, -0.188, 0.0),
                 hardpoint: None,
                 width: 0.172,
                 height: 0.06,
@@ -372,7 +371,7 @@ impl NeuroNetOfferDialogControlSet {
             Some("OfferDialogDeclineText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(0.041, -0.188, 0.0),
+                position: Vec3::new(0.041, -0.188, 0.0),
                 hardpoint: None,
                 width: 0.177,
                 height: 0.06,
@@ -386,8 +385,8 @@ impl NeuroNetOfferDialogControlSet {
             Some("OfferDialogClose2Button"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(0.0, -0.21, 0.0),
-                size: Vector::new(0.09, 0.026, 0.0),
+                position: Vec3::new(0.0, -0.21, 0.0),
+                size: Vec3::new(0.09, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetOfferDialog::IDS_CLOSE_TIP,
                 command: UserCommand::None,
@@ -398,7 +397,7 @@ impl NeuroNetOfferDialogControlSet {
             Some("OfferDialogCloseText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(-0.09, -0.19, 0.0),
+                position: Vec3::new(-0.09, -0.19, 0.0),
                 hardpoint: None,
                 width: 0.179,
                 height: 0.06,

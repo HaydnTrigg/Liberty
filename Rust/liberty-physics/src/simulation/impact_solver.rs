@@ -3,28 +3,29 @@ use std::rc::Rc;
 use crate::collisions::*;
 use crate::simulation::*;
 use crate::utility::*;
+use glam::{Affine3, Vec3};
 
 pub struct ImpactSolver {
     pub rescue_speed: f32,
     pub virtual_mass: [f32; 2],
     pub delaying_is_allowed: bool,
-    pub first_world_from_core: TransformMatrix,
-    pub second_world_from_core: TransformMatrix,
-    pub rotation_speed: [FloatPoint; 2],
-    pub translation_speed: [FloatPoint; 2],
-    pub rotation_speed_change: [FloatPoint; 2],
-    pub translation_speed_change: [FloatPoint; 2],
-    pub relative_world_speed: FloatPoint,
-    pub world_push_direction: FloatPoint,
-    pub integral_pushes_world: FloatPoint,
+    pub first_world_from_core: Affine3,
+    pub second_world_from_core: Affine3,
+    pub rotation_speed: [Vec3; 2],
+    pub translation_speed: [Vec3; 2],
+    pub rotation_speed_change: [Vec3; 2],
+    pub translation_speed_change: [Vec3; 2],
+    pub relative_world_speed: Vec3,
+    pub world_push_direction: Vec3,
+    pub integral_pushes_world: Vec3,
     pub cores: [Rc<Core>; 2],
-    pub first_object_point: FloatPoint,
-    pub second_object_point: FloatPoint,
+    pub first_object_point: Vec3,
+    pub second_object_point: Vec3,
     pub percent_energy_conservation: f32,
     pub cos_friction: f32,
     pub sin_friction: f32,
-    pub surface_normal: FloatPoint,
-    pub speed: FloatPoint,
+    pub surface_normal: Vec3,
+    pub speed: Vec3,
 }
 
 impl ImpactSolver {
@@ -36,24 +37,24 @@ impl ImpactSolver {
 
     pub fn new(
         cores: [Rc<Core>; 2],
-        first_object_point: FloatPoint,
-        second_object_point: FloatPoint,
-        surface_normal: FloatPoint,
-        speed: FloatPoint,
+        first_object_point: Vec3,
+        second_object_point: Vec3,
+        surface_normal: Vec3,
+        speed: Vec3,
     ) -> ImpactSolver {
         ImpactSolver {
             rescue_speed: 0.0,
             virtual_mass: [0.0; 2],
             delaying_is_allowed: false,
-            first_world_from_core: TransformMatrix::default(),
-            second_world_from_core: TransformMatrix::default(),
-            rotation_speed: [FloatPoint::default(); 2],
-            translation_speed: [FloatPoint::default(); 2],
-            rotation_speed_change: [FloatPoint::default(); 2],
-            translation_speed_change: [FloatPoint::default(); 2],
-            relative_world_speed: FloatPoint::default(),
-            world_push_direction: FloatPoint::default(),
-            integral_pushes_world: FloatPoint::default(),
+            first_world_from_core: Affine3::default(),
+            second_world_from_core: Affine3::default(),
+            rotation_speed: [Vec3::default(); 2],
+            translation_speed: [Vec3::default(); 2],
+            rotation_speed_change: [Vec3::default(); 2],
+            translation_speed_change: [Vec3::default(); 2],
+            relative_world_speed: Vec3::default(),
+            world_push_direction: Vec3::default(),
+            integral_pushes_world: Vec3::default(),
             cores,
             first_object_point,
             second_object_point,
@@ -65,7 +66,7 @@ impl ImpactSolver {
         }
     }
 
-    pub fn world_from_core(&self, core_index: i32) -> TransformMatrix {
+    pub fn world_from_core(&self, core_index: i32) -> Affine3 {
         if core_index == 0 {
             self.first_world_from_core
         } else {
@@ -73,7 +74,7 @@ impl ImpactSolver {
         }
     }
 
-    pub fn object_point(&self, core_index: i32) -> FloatPoint {
+    pub fn object_point(&self, core_index: i32) -> Vec3 {
         if core_index == 0 {
             self.first_object_point
         } else {
@@ -82,8 +83,8 @@ impl ImpactSolver {
     }
 
     fn get_relative_speed_vector(&mut self) {
-        let mut first_surface_speed = FloatPoint::default();
-        let mut second_surface_speed = FloatPoint::default();
+        let mut first_surface_speed = Vec3::default();
+        let mut second_surface_speed = Vec3::default();
         self.cores[0].get_surface_speed_on_test(
             &self.first_object_point,
             &self.translation_speed[0],
@@ -96,107 +97,68 @@ impl ImpactSolver {
             &self.rotation_speed[1],
             &mut second_surface_speed,
         );
-        self.relative_world_speed
-            .subtract(&second_surface_speed, &first_surface_speed);
+        self.relative_world_speed = second_surface_speed - first_surface_speed;
     }
 
     fn get_world_push_direction(&mut self) {
-        let mut surface_component = FloatPoint::default();
+        self.world_push_direction = self.relative_world_speed.normalize();
 
-        let relative_world_speed = self.relative_world_speed;
-        self.world_push_direction.set(&relative_world_speed);
-        self.world_push_direction.normalize();
-
-        let cos_angle = self.world_push_direction.dot_product(&self.surface_normal);
+        let cos_angle = self.world_push_direction.dot(self.surface_normal);
 
         if cos_angle > 0.0 {
-            let integral_pushes_world = self.integral_pushes_world;
-            self.world_push_direction.set(&integral_pushes_world);
-            self.world_push_direction.normalize();
+            self.world_push_direction = self.integral_pushes_world.normalize();
             return;
         }
 
         if cos_angle > -self.cos_friction {
-            let negated_cos_angle = -cos_angle;
-            surface_component.add_multiple(
-                &self.world_push_direction,
-                &self.surface_normal,
-                negated_cos_angle,
-            );
-            surface_component.normalize();
-            surface_component.multiply(self.sin_friction);
+            let surface_component = (self.world_push_direction + self.surface_normal * -cos_angle)
+                .normalize()
+                * self.sin_friction;
 
-            self.world_push_direction.add_multiple(
-                &surface_component,
-                &self.surface_normal,
-                -self.cos_friction,
-            );
+            self.world_push_direction =
+                surface_component + self.surface_normal * -self.cos_friction;
         }
     }
 
     fn confirm_impact(&self, core_index: i32) {
         let core = &self.cores[core_index as usize];
-        let mut speed = core.speed.get();
-        speed.set(&self.translation_speed[core_index as usize]);
-        core.speed.set(speed);
-        let mut rotation_speed = core.rotation_speed.get();
-        rotation_speed.set(&self.rotation_speed[core_index as usize]);
-        core.rotation_speed.set(rotation_speed);
+        core.speed.set(self.translation_speed[core_index as usize]);
+        core.rotation_speed
+            .set(self.rotation_speed[core_index as usize]);
     }
 
     fn undo_push(&mut self) {
-        if !self.cores[0].physically_unmovable.get() {
-            let rotation_speed_change = self.rotation_speed_change[0];
-            self.rotation_speed[0].subtract_in_place(&rotation_speed_change);
-            let translation_speed_change = self.translation_speed_change[0];
-            self.translation_speed[0].subtract_in_place(&translation_speed_change);
-        }
-        if !self.cores[1].physically_unmovable.get() {
-            let rotation_speed_change = self.rotation_speed_change[1];
-            self.rotation_speed[1].subtract_in_place(&rotation_speed_change);
-            let translation_speed_change = self.translation_speed_change[1];
-            self.translation_speed[1].subtract_in_place(&translation_speed_change);
+        for i in 0..2 {
+            if !self.cores[i].physically_unmovable.get() {
+                self.rotation_speed[i] -= self.rotation_speed_change[i];
+                self.translation_speed[i] -= self.translation_speed_change[i];
+            }
         }
     }
 
-    fn do_rescue_push(&mut self, normalized_push_direction: &mut FloatPoint, panic_mode: bool) {
-        let mut first_world_point = FloatPoint::default();
-        let mut second_world_point = FloatPoint::default();
-        self.world_from_core(0)
-            .transform_point(&self.object_point(0), &mut first_world_point);
-        self.world_from_core(1)
-            .transform_point(&self.object_point(1), &mut second_world_point);
+    fn do_rescue_push(&mut self, normalized_push_direction: &mut Vec3, panic_mode: bool) {
+        let separation_direction = -*normalized_push_direction;
 
-        let mut separation_direction = FloatPoint::default();
+        let mut first_surface_speed = Vec3::default();
+        let mut second_surface_speed = Vec3::default();
 
-        separation_direction.set_multiple(normalized_push_direction, -1.0);
-
-        let mut translation = FloatPoint::default();
-        let mut rotation = FloatPoint::default();
-        let mut first_surface_speed = FloatPoint::default();
-        let mut second_surface_speed = FloatPoint::default();
-
-        rotation.set(&self.rotation_speed[0]);
-        translation.set(&self.translation_speed[0]);
         self.cores[0].get_surface_speed_on_test(
             &self.first_object_point,
-            &translation,
-            &rotation,
+            &self.translation_speed[0],
+            &self.rotation_speed[0],
             &mut first_surface_speed,
         );
 
-        rotation.set(&self.rotation_speed[1]);
-        translation.set(&self.translation_speed[1]);
         self.cores[1].get_surface_speed_on_test(
             &self.second_object_point,
-            &translation,
-            &rotation,
+            &self.translation_speed[1],
+            &self.rotation_speed[1],
             &mut second_surface_speed,
         );
 
         let relative_speed_world = second_surface_speed - first_surface_speed;
 
-        let mut distance_velocity = relative_speed_world.dot_product(&separation_direction);
+        let mut distance_velocity = relative_speed_world.dot(separation_direction);
         if panic_mode && distance_velocity > 0.0 {
             distance_velocity = 0.0;
         }
@@ -207,19 +169,15 @@ impl ImpactSolver {
             return;
         }
 
-        let mut push_direction_core = FloatPoint::default();
-        let mut push_direction_world = FloatPoint::default();
-        let mut test_rotation_speed = FloatPoint::default();
-        let mut test_translation_speed = FloatPoint::default();
-        let mut test_surface_speed = FloatPoint::default();
+        let mut push_direction_world = separation_direction;
+        let mut test_rotation_speed = Vec3::default();
+        let mut test_translation_speed = Vec3::default();
+        let mut test_surface_speed = Vec3::default();
         let mut distance_speed_per_impulse = 0.0f32;
-
-        push_direction_world.set(&separation_direction);
 
         if !self.cores[1].physically_unmovable.get() {
             let world_from_core = self.world_from_core(1);
-            world_from_core
-                .inverse_transform_vector(&push_direction_world, &mut push_direction_core);
+            let push_direction_core = world_from_core.matrix3.transpose() * push_direction_world;
 
             self.cores[1].test_push_core(
                 &self.second_object_point,
@@ -234,14 +192,13 @@ impl ImpactSolver {
                 &test_rotation_speed,
                 &mut test_surface_speed,
             );
-            distance_speed_per_impulse += push_direction_world.dot_product(&test_surface_speed);
+            distance_speed_per_impulse += push_direction_world.dot(test_surface_speed);
         }
 
         if !self.cores[0].physically_unmovable.get() {
             let world_from_core = self.world_from_core(0);
-            push_direction_world.multiply(-1.0);
-            world_from_core
-                .inverse_transform_vector(&push_direction_world, &mut push_direction_core);
+            push_direction_world = -push_direction_world;
+            let push_direction_core = world_from_core.matrix3.transpose() * push_direction_world;
 
             self.cores[0].test_push_core(
                 &self.first_object_point,
@@ -256,7 +213,7 @@ impl ImpactSolver {
                 &test_rotation_speed,
                 &mut test_surface_speed,
             );
-            distance_speed_per_impulse += push_direction_world.dot_product(&test_surface_speed);
+            distance_speed_per_impulse += push_direction_world.dot(test_surface_speed);
         }
 
         let resulting_push = desired_velocity_change / (distance_speed_per_impulse + 1e-15f32);
@@ -264,13 +221,10 @@ impl ImpactSolver {
             return;
         }
 
-        let mut impulse_core = FloatPoint::default();
-        let mut impulse_world = FloatPoint::default();
-
         if !self.cores[0].physically_unmovable.get() {
             let world_from_core = self.world_from_core(0);
-            impulse_world.set_multiple(&separation_direction, -resulting_push);
-            world_from_core.inverse_transform_vector(&impulse_world, &mut impulse_core);
+            let impulse_world = separation_direction * -resulting_push;
+            let impulse_core = world_from_core.matrix3.transpose() * impulse_world;
             self.cores[0].test_push_core(
                 &self.first_object_point,
                 &impulse_core,
@@ -278,16 +232,14 @@ impl ImpactSolver {
                 &mut self.translation_speed_change[0],
                 &mut self.rotation_speed_change[0],
             );
-            let rotation_speed_change = self.rotation_speed_change[0];
-            self.rotation_speed[0].add_in_place(&rotation_speed_change);
-            let translation_speed_change = self.translation_speed_change[0];
-            self.translation_speed[0].add_in_place(&translation_speed_change);
+            self.rotation_speed[0] += self.rotation_speed_change[0];
+            self.translation_speed[0] += self.translation_speed_change[0];
         }
 
         if !self.cores[1].physically_unmovable.get() {
             let world_from_core = self.world_from_core(1);
-            impulse_world.set_multiple(&separation_direction, resulting_push);
-            world_from_core.inverse_transform_vector(&impulse_world, &mut impulse_core);
+            let impulse_world = separation_direction * resulting_push;
+            let impulse_core = world_from_core.matrix3.transpose() * impulse_world;
             self.cores[1].test_push_core(
                 &self.second_object_point,
                 &impulse_core,
@@ -295,10 +247,8 @@ impl ImpactSolver {
                 &mut self.translation_speed_change[1],
                 &mut self.rotation_speed_change[1],
             );
-            let rotation_speed_change = self.rotation_speed_change[1];
-            self.rotation_speed[1].add_in_place(&rotation_speed_change);
-            let translation_speed_change = self.translation_speed_change[1];
-            self.translation_speed[1].add_in_place(&translation_speed_change);
+            self.rotation_speed[1] += self.rotation_speed_change[1];
+            self.translation_speed[1] += self.translation_speed_change[1];
         }
     }
 
@@ -341,36 +291,23 @@ impl ImpactSolver {
             _second_mass = _first_mass * 10000000.0;
         }
 
-        self.rotation_speed[0].add(
-            &self.cores[0].rotation_speed.get(),
-            &self.cores[0].rotation_speed_change.get(),
-        );
-        self.translation_speed[0].add(
-            &self.cores[0].speed.get(),
-            &self.cores[0].speed_change.get(),
-        );
-        self.rotation_speed[1].add(
-            &self.cores[1].rotation_speed.get(),
-            &self.cores[1].rotation_speed_change.get(),
-        );
-        self.translation_speed[1].add(
-            &self.cores[1].speed.get(),
-            &self.cores[1].speed_change.get(),
-        );
+        for i in 0..2 {
+            let core = &self.cores[i];
+            self.rotation_speed[i] = core.rotation_speed.get() + core.rotation_speed_change.get();
+            self.translation_speed[i] = core.speed.get() + core.speed_change.get();
+        }
 
         self.get_relative_speed_vector();
-        let relative_world_speed = self.relative_world_speed;
-        self.speed.set(&relative_world_speed);
+        self.speed = self.relative_world_speed;
 
         let mut push_count = 0;
 
         let impulse = self.estimate_push_impulse() * 0.1;
 
-        let normal_speed = self.relative_world_speed.dot_product(&self.surface_normal);
+        let normal_speed = self.relative_world_speed.dot(self.surface_normal);
 
         if normal_speed > -Self::IMPACT_EPSILON {
-            let mut push_direction = FloatPoint::default();
-            push_direction.set_negative(&self.surface_normal);
+            let mut push_direction = -self.surface_normal;
             self.do_rescue_push(&mut push_direction, true);
 
             if system_push_count > 10 {
@@ -379,8 +316,8 @@ impl ImpactSolver {
         } else {
             self.get_world_push_direction();
 
-            self.integral_pushes_world.set_to_zero();
-            virtual_speed = -self.surface_normal.dot_product(&self.relative_world_speed);
+            self.integral_pushes_world = Vec3::ZERO;
+            virtual_speed = -self.surface_normal.dot(self.relative_world_speed);
 
             give_back_speed = virtual_speed * used_conservation.sqrt();
             give_back_speed += Self::SYSTEM_IMPACT_SPEED_ADDON * (system_push_count as f32).sqrt();
@@ -389,18 +326,16 @@ impl ImpactSolver {
                 push_count += 1;
                 self.do_push(impulse);
                 self.get_relative_speed_vector();
-                virtual_speed = -self.surface_normal.dot_product(&self.relative_world_speed);
+                virtual_speed = -self.surface_normal.dot(self.relative_world_speed);
                 self.get_world_push_direction();
             }
 
             give_back_speed += virtual_speed;
-            let surface_normal = self.surface_normal;
-            self.world_push_direction
-                .set_multiple(&surface_normal, -1.0);
+            self.world_push_direction = -self.surface_normal;
             if (give_back_speed > 0.0) && (push_count != Self::MAX_PUSH_COUNT) {
                 self.do_push(1.0);
                 self.get_relative_speed_vector();
-                let test_normal_speed = self.surface_normal.dot_product(&self.relative_world_speed);
+                let test_normal_speed = self.surface_normal.dot(self.relative_world_speed);
                 let normal_speed_change = test_normal_speed + virtual_speed;
                 let target_push: f32 = if normal_speed_change.abs() > Self::IMPACT_EPSILON {
                     give_back_speed / normal_speed_change
@@ -425,34 +360,22 @@ impl ImpactSolver {
             let mut core = self.cores[0].clone();
             core.temporarily_unmovable
                 .set(!core.physically_unmovable.get());
-            let mut speed_change = core.speed_change.get();
-            speed_change.add_in_place(&core.speed.get());
-            core.speed_change.set(speed_change);
-            let mut rotation_speed_change = core.rotation_speed_change.get();
-            rotation_speed_change.add_in_place(&core.rotation_speed.get());
-            core.rotation_speed_change.set(rotation_speed_change);
-            let mut speed = core.speed.get();
-            speed.set_to_zero();
-            core.speed.set(speed);
-            let mut rotation_speed = core.rotation_speed.get();
-            rotation_speed.set_to_zero();
-            core.rotation_speed.set(rotation_speed);
+            core.speed_change
+                .set(core.speed_change.get() + core.speed.get());
+            core.rotation_speed_change
+                .set(core.rotation_speed_change.get() + core.rotation_speed.get());
+            core.speed.set(Vec3::ZERO);
+            core.rotation_speed.set(Vec3::ZERO);
             pushed_cores[0] = Some(core);
             core = self.cores[1].clone();
             core.temporarily_unmovable
                 .set(!core.physically_unmovable.get());
-            let mut speed_change = core.speed_change.get();
-            speed_change.add_in_place(&core.speed.get());
-            core.speed_change.set(speed_change);
-            let mut rotation_speed_change = core.rotation_speed_change.get();
-            rotation_speed_change.add_in_place(&core.rotation_speed.get());
-            core.rotation_speed_change.set(rotation_speed_change);
-            let mut speed = core.speed.get();
-            speed.set_to_zero();
-            core.speed.set(speed);
-            let mut rotation_speed = core.rotation_speed.get();
-            rotation_speed.set_to_zero();
-            core.rotation_speed.set(rotation_speed);
+            core.speed_change
+                .set(core.speed_change.get() + core.speed.get());
+            core.rotation_speed_change
+                .set(core.rotation_speed_change.get() + core.rotation_speed.get());
+            core.speed.set(Vec3::ZERO);
+            core.rotation_speed.set(Vec3::ZERO);
             pushed_cores[1] = Some(core);
         }
     }
@@ -474,19 +397,14 @@ impl ImpactSolver {
                 .physically_unmovable
                 .get()
             {
-                let mut delayer_translation_speed = FloatPoint::default();
-                let mut delayer_rotation_speed = FloatPoint::default();
-                let mut other_translation_speed = FloatPoint::default();
-                let mut other_rotation_speed = FloatPoint::default();
-
-                other_rotation_speed.set(&self.rotation_speed[other_core_index as usize]);
-                other_translation_speed.set(&self.translation_speed[other_core_index as usize]);
-                delayer_rotation_speed
-                    .set(&self.cores[delayed_core_index as usize].rotation_speed.get());
-                delayer_translation_speed.set(&self.cores[delayed_core_index as usize].speed.get());
+                let other_rotation_speed = self.rotation_speed[other_core_index as usize];
+                let other_translation_speed = self.translation_speed[other_core_index as usize];
+                let delayer_rotation_speed =
+                    self.cores[delayed_core_index as usize].rotation_speed.get();
+                let delayer_translation_speed = self.cores[delayed_core_index as usize].speed.get();
 
                 let mut closing_speed: f32;
-                let mut relative_world_speed = FloatPoint::default();
+                let mut relative_world_speed = Vec3::default();
                 Core::get_surface_speed_difference_on_test(
                     TestSurfacePoint {
                         core: &self.cores[delayed_core_index as usize],
@@ -502,7 +420,7 @@ impl ImpactSolver {
                     },
                     &mut relative_world_speed,
                 );
-                closing_speed = relative_world_speed.dot_product(&self.surface_normal);
+                closing_speed = relative_world_speed.dot(self.surface_normal);
                 if delayed_core_index != 0 {
                     closing_speed *= -1.0;
                 }
@@ -523,50 +441,24 @@ impl ImpactSolver {
 
     fn delay_of_impact(&self, delayed_core_index: i32) {
         let core = &self.cores[delayed_core_index as usize];
-        let mut speed_change = core.speed_change.get();
-        speed_change.subtract(
-            &self.translation_speed[delayed_core_index as usize],
-            &core.speed.get(),
-        );
-        core.speed_change.set(speed_change);
-        let mut rotation_speed_change = core.rotation_speed_change.get();
-        rotation_speed_change.subtract(
-            &self.rotation_speed[delayed_core_index as usize],
-            &core.rotation_speed.get(),
-        );
-        core.rotation_speed_change.set(rotation_speed_change);
+        core.speed_change
+            .set(self.translation_speed[delayed_core_index as usize] - core.speed.get());
+        core.rotation_speed_change
+            .set(self.rotation_speed[delayed_core_index as usize] - core.rotation_speed.get());
     }
 
     fn clear_core_change_values(&self) {
-        let mut rotation_speed_change = self.cores[0].rotation_speed_change.get();
-        rotation_speed_change.set_to_zero();
-        self.cores[0]
-            .rotation_speed_change
-            .set(rotation_speed_change);
-        let mut speed_change = self.cores[0].speed_change.get();
-        speed_change.set_to_zero();
-        self.cores[0].speed_change.set(speed_change);
-        let mut rotation_speed_change = self.cores[1].rotation_speed_change.get();
-        rotation_speed_change.set_to_zero();
-        self.cores[1]
-            .rotation_speed_change
-            .set(rotation_speed_change);
-        let mut speed_change = self.cores[1].speed_change.get();
-        speed_change.set_to_zero();
-        self.cores[1].speed_change.set(speed_change);
+        for core in &self.cores {
+            core.rotation_speed_change.set(Vec3::ZERO);
+            core.speed_change.set(Vec3::ZERO);
+        }
     }
 
     fn do_push(&mut self, impulse: f32) {
-        let mut impulse_core = FloatPoint::default();
-        let mut impulse_world = FloatPoint::default();
-
-        impulse_world.set(&self.world_push_direction);
-
-        impulse_world.multiply(impulse);
+        let mut impulse_world = self.world_push_direction * impulse;
 
         if !self.cores[0].physically_unmovable.get() {
-            self.first_world_from_core
-                .inverse_transform_vector(&impulse_world, &mut impulse_core);
+            let impulse_core = self.first_world_from_core.matrix3.transpose() * impulse_world;
             self.cores[0].test_push_core(
                 &self.first_object_point,
                 &impulse_core,
@@ -574,16 +466,13 @@ impl ImpactSolver {
                 &mut self.translation_speed_change[0],
                 &mut self.rotation_speed_change[0],
             );
-            let rotation_speed_change = self.rotation_speed_change[0];
-            self.rotation_speed[0].add_in_place(&rotation_speed_change);
-            let translation_speed_change = self.translation_speed_change[0];
-            self.translation_speed[0].add_in_place(&translation_speed_change);
+            self.rotation_speed[0] += self.rotation_speed_change[0];
+            self.translation_speed[0] += self.translation_speed_change[0];
         }
 
         if !self.cores[1].physically_unmovable.get() {
-            impulse_world.multiply(-1.0);
-            self.second_world_from_core
-                .inverse_transform_vector(&impulse_world, &mut impulse_core);
+            impulse_world = -impulse_world;
+            let impulse_core = self.second_world_from_core.matrix3.transpose() * impulse_world;
             self.cores[1].test_push_core(
                 &self.second_object_point,
                 &impulse_core,
@@ -591,29 +480,25 @@ impl ImpactSolver {
                 &mut self.translation_speed_change[1],
                 &mut self.rotation_speed_change[1],
             );
-            let rotation_speed_change = self.rotation_speed_change[1];
-            self.rotation_speed[1].add_in_place(&rotation_speed_change);
-            let translation_speed_change = self.translation_speed_change[1];
-            self.translation_speed[1].add_in_place(&translation_speed_change);
+            self.rotation_speed[1] += self.rotation_speed_change[1];
+            self.translation_speed[1] += self.translation_speed_change[1];
         }
     }
 
-    fn calculate_virtual_masses(&mut self, world_direction_normal: &FloatPoint) {
+    fn calculate_virtual_masses(&mut self, world_direction_normal: &Vec3) {
         let mut core_index: i32;
-        let mut direction_world = FloatPoint::default();
-        direction_world.set(world_direction_normal);
+        let mut direction_world = *world_direction_normal;
         core_index = 1;
         while core_index >= 0 {
-            let mut direction_core = FloatPoint::default();
-            self.world_from_core(core_index)
-                .inverse_transform_vector(&direction_world, &mut direction_core);
+            let direction_core =
+                self.world_from_core(core_index).matrix3.transpose() * direction_world;
             self.virtual_mass[core_index as usize] = self.cores[core_index as usize]
                 .calculate_correct_virtual_mass(
                     &self.object_point(core_index),
                     &direction_core,
                     &direction_world,
                 );
-            direction_world.multiply(-1.0);
+            direction_world = -direction_world;
             core_index -= 1;
         }
 
@@ -631,7 +516,7 @@ impl ImpactSolver {
 
         let first_normal_speed: f32 = 0.0;
 
-        let second_normal_speed: f32 = -self.relative_world_speed.dot_product(&self.surface_normal);
+        let second_normal_speed: f32 = -self.relative_world_speed.dot(self.surface_normal);
 
         let mut first_speed_after_push: f32;
         let inverse_mass_sum = 1.0 / (self.virtual_mass[0] + self.virtual_mass[1]);

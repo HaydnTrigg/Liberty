@@ -43,9 +43,8 @@ use crate::common::launcher_equip_destruct;
 use crate::common::launcher_equip_disconnect;
 use crate::common::launcher_equip_fire;
 use crate::common::launcher_equip_update;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::JointType;
 use liberty_platform::Log;
@@ -59,10 +58,10 @@ pub struct GunEquip {
     pub base: LauncherEquipBase,
     pub yaw_joint: Rc<GunEquipJointChannel>,
     pub pitch_joint: Rc<GunEquipJointChannel>,
-    pub turret_frame: Cell<Matrix3>,
+    pub turret_frame: Cell<Mat3>,
     pub target: Rc<Watcher<Rc<dyn SimpleObject>>>,
     pub target_sub_object_id: Cell<u16>,
-    pub target_point: Cell<Vector>,
+    pub target_point: Cell<Vec3>,
     pub target_point_age: Cell<f32>,
     pub time_on_target: Cell<f32>,
 }
@@ -83,10 +82,10 @@ impl GunEquip {
             base,
             yaw_joint: GunEquipJointChannel::new(),
             pitch_joint: GunEquipJointChannel::new(),
-            turret_frame: Cell::new(Matrix3::identity()),
+            turret_frame: Cell::new(Mat3::IDENTITY),
             target: Watcher::new(None),
             target_sub_object_id: Cell::new(SubObjectIds::NONE),
-            target_point: Cell::new(Vector::default()),
+            target_point: Cell::new(Vec3::default()),
             target_point_age: Cell::new(f32::MAX),
             time_on_target: Cell::new(0.0),
         })
@@ -122,7 +121,7 @@ impl GunEquip {
     pub fn is_joint_in_motion(&self) -> bool {
         !self.yaw_joint.settled.get() || !self.pitch_joint.settled.get()
     }
-    pub fn get_turret_origin(&self) -> Vector {
+    pub fn get_turret_origin(&self) -> Vec3 {
         let pitch = self.pitch_joint.joint.borrow().clone();
         if let Some(pitch) = pitch {
             let orientation = pitch.orientation();
@@ -135,7 +134,7 @@ impl GunEquip {
             return yaw.position();
         }
         self.get_root_instance()
-            .map_or(Vector::default(), |root| root.position())
+            .map_or(Vec3::default(), |root| root.position())
     }
     pub fn is_movable(&self) -> bool {
         self.pitch_joint.joint.borrow().is_some() || self.yaw_joint.joint.borrow().is_some()
@@ -144,40 +143,40 @@ impl GunEquip {
         let root = self.get_root_instance();
         let parent = self
             .get_parent_connector(false)
-            .map_or(Matrix3::identity(), |connector| connector.orientation());
+            .map_or(Mat3::IDENTITY, |connector| connector.orientation());
 
         let root_joint_info = Hierarchy::require_joint(root.as_ref());
         let yaw_axis = if self.yaw_joint.joint.borrow().is_some() {
             parent * root_joint_info.axis
         } else {
-            parent * (root_joint_info.relative_orientation * Vector::new(0.0, 1.0, 0.0))
+            parent * (root_joint_info.relative_orientation * Vec3::new(0.0, 1.0, 0.0))
         };
         let pitch_axis;
         let pitch = self.pitch_joint.joint.borrow().clone();
         if let Some(pitch) = pitch {
             let orientation = pitch
                 .parent()
-                .map_or(Matrix3::identity(), |parent| parent.orientation());
+                .map_or(Mat3::IDENTITY, |parent| parent.orientation());
             let pitch_joint_info = Hierarchy::require_joint(Some(&pitch));
             pitch_axis = orientation * pitch_joint_info.axis;
         } else {
             pitch_axis = root
                 .as_ref()
-                .map_or(Matrix3::identity(), |root| root.orientation())
-                * Vector::new(1.0, 0.0, 0.0);
+                .map_or(Mat3::IDENTITY, |root| root.orientation())
+                * Vec3::new(1.0, 0.0, 0.0);
         }
-        let cross_axis = Vector::cross(pitch_axis, yaw_axis);
-        let frame = Matrix3::new(
-            [pitch_axis.x, yaw_axis.x, cross_axis.x],
-            [pitch_axis.y, yaw_axis.y, cross_axis.y],
-            [pitch_axis.z, yaw_axis.z, cross_axis.z],
+        let cross_axis = Vec3::cross(pitch_axis, yaw_axis);
+        let frame = Mat3::from_cols(
+            Vec3::new(pitch_axis.x, pitch_axis.y, pitch_axis.z),
+            Vec3::new(yaw_axis.x, yaw_axis.y, yaw_axis.z),
+            Vec3::new(cross_axis.x, cross_axis.y, cross_axis.z),
         );
         self.turret_frame.set(parent.transpose() * frame);
     }
-    pub fn decompose_joint_motion(&self, direction: Vector, yaw: &mut f32, pitch: &mut f32) {
+    pub fn decompose_joint_motion(&self, direction: Vec3, yaw: &mut f32, pitch: &mut f32) {
         let parent = self
             .get_parent_connector(false)
-            .map_or(Matrix3::identity(), |connector| connector.orientation());
+            .map_or(Mat3::IDENTITY, |connector| connector.orientation());
         let frame = parent * self.turret_frame.get();
         let local = frame.transpose() * direction;
         *yaw = local.x.atan2(-local.z);
@@ -223,7 +222,7 @@ impl GunEquip {
                 && self.current_target().is_some()
                 && self.target_point_age.get() > Self::TARGET_POINT_VALID_TIME
             {
-                let mut lead = Vector::default();
+                let mut lead = Vec3::default();
                 self.compute_target_lead_position(&mut lead);
                 let mut yaw = 0.0;
                 let mut pitch = 0.0;
@@ -242,14 +241,14 @@ impl GunEquip {
         *current_target = self.current_target();
         *sub_object_id = self.target_sub_object_id.get();
     }
-    pub fn set_target_point(&self, point: Vector) {
+    pub fn set_target_point(&self, point: Vec3) {
         self.target_point.set(point - self.get_turret_origin());
         self.target_point_age.set(0.0);
     }
-    pub fn can_see_target_point(&self, point: Vector, angle: f32) -> bool {
+    pub fn can_see_target_point(&self, point: Vec3, angle: f32) -> bool {
         let mut direction = point - self.get_barrel_world_position(0);
-        direction.normalize();
-        Vector::dot(self.get_barrel_world_direction(0), direction) > angle.cos()
+        direction = direction.normalize();
+        Vec3::dot(self.get_barrel_world_direction(0), direction) > angle.cos()
     }
     pub fn can_see_target_object(&self, angle: f32) -> bool {
         if self.current_target().is_none() {
@@ -258,13 +257,13 @@ impl GunEquip {
         if self.is_movable() && self.target_point_age.get() > Self::TARGET_POINT_VALID_TIME {
             return self.yaw_joint.is_aligned(angle) && self.pitch_joint.is_aligned(angle);
         }
-        let mut lead = Vector::default();
+        let mut lead = Vec3::default();
         if self.compute_target_lead_position(&mut lead) {
             return self.can_see_target_point(lead, angle);
         }
         false
     }
-    pub fn can_point_at(&self, point: Vector, tolerance: f32) -> bool {
+    pub fn can_point_at(&self, point: Vec3, tolerance: f32) -> bool {
         if self.is_destroyed() {
             return false;
         }
@@ -284,13 +283,13 @@ impl GunEquip {
         Self::wrap_limits(&mut low, &mut high);
         low <= pitch && pitch <= high
     }
-    pub fn compute_target_lead_position(&self, lead: &mut Vector) -> bool {
+    pub fn compute_target_lead_position(&self, lead: &mut Vec3) -> bool {
         let simple = self.current_target();
         let Some(simple) = simple.filter(|_| !self.is_destroyed()) else {
             return false;
         };
-        let mut position = Vector::default();
-        let mut velocity = Vector::default();
+        let mut position = Vec3::default();
+        let mut velocity = Vec3::default();
         let simple_object: Rc<dyn GameObject> = simple.clone();
         let equipped_target = simple_object.as_equipped_object();
         let target_sub_object_id = self.target_sub_object_id.get();
@@ -354,15 +353,14 @@ impl GunEquip {
         if seconds < 0.0 { 0.0 } else { seconds }
     }
     pub fn compute_time_to_target(
-        position: Vector,
-        velocity: Vector,
+        position: Vec3,
+        velocity: Vec3,
         speed: f32,
         time: &mut f32,
     ) -> bool {
-        let linear_term = Vector::dot(position, velocity);
-        let quadratic_term = velocity.magnitude_squared() - speed * speed;
-        let discriminant =
-            linear_term * linear_term - position.magnitude_squared() * quadratic_term;
+        let linear_term = Vec3::dot(position, velocity);
+        let quadratic_term = velocity.length_squared() - speed * speed;
+        let discriminant = linear_term * linear_term - position.length_squared() * quadratic_term;
         if discriminant < 0.0 {
             return false;
         }
@@ -425,7 +423,7 @@ impl Equip for GunEquip {
             if self.target_point_age.get() < Self::TARGET_POINT_VALID_TIME {
                 self.decompose_joint_motion(self.target_point.get(), &mut yaw, &mut pitch);
             } else if self.current_target().is_some() {
-                let mut lead = Vector::default();
+                let mut lead = Vec3::default();
                 self.compute_target_lead_position(&mut lead);
                 self.decompose_joint_motion(lead - self.get_turret_origin(), &mut yaw, &mut pitch);
             } else {
@@ -470,11 +468,7 @@ impl Equip for GunEquip {
     fn set_hit_points(&self, hit_points: f32) {
         crate::common::attached_equip_set_hit_points(self, hit_points)
     }
-    fn get_connection_position_orientation(
-        &self,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-    ) {
+    fn get_connection_position_orientation(&self, position: &mut Vec3, orientation: &mut Mat3) {
         crate::common::external_equip_get_connection_position_orientation(
             self,
             position,
@@ -504,10 +498,10 @@ impl ExternalEquip for GunEquip {
         self.lose_joints();
         launcher_equip_disconnect(self);
     }
-    fn get_velocity(&self, velocity: &mut Vector) -> bool {
+    fn get_velocity(&self, velocity: &mut Vec3) -> bool {
         crate::common::attached_equip_get_velocity(self, velocity)
     }
-    fn get_center_of_mass(&self, center: &mut Vector) -> bool {
+    fn get_center_of_mass(&self, center: &mut Vec3) -> bool {
         crate::common::attached_equip_get_center_of_mass(self, center)
     }
 }
@@ -528,7 +522,7 @@ impl LauncherEquip for GunEquip {
     fn launcher_equip_rc(&self) -> Rc<dyn LauncherEquip> {
         self.rc()
     }
-    fn fire(&self, target: Vector) -> FireResult {
+    fn fire(&self, target: Vec3) -> FireResult {
         launcher_equip_fire(self, target)
     }
     fn consume_fire_resources(&self) {
@@ -539,12 +533,12 @@ impl LauncherEquip for GunEquip {
         &self,
         launch: &Rc<ProjectileLaunchInfo>,
         barrel: i32,
-        target: Vector,
+        target: Vec3,
     ) {
         let aim = target;
         if !self.is_guided() {
             let owner_velocity = self.get_owner().get_velocity();
-            let mut velocity = Vector::default();
+            let mut velocity = Vec3::default();
             let mut position = launch.position.get();
             self.compute_projectile_position_and_velocity_one_barrel(
                 &mut position,
@@ -561,15 +555,14 @@ impl LauncherEquip for GunEquip {
             launcher_equip_compute_launch_info_one_barrel(self, launch, barrel, aim);
         }
         if self.gun_archetype().dispersion_angle.get() > 0.0 {
-            let mut axis =
-                Vector::cross(RandomPoints::vector_of_length(1.0), launch.velocity.get());
+            let mut axis = Vec3::cross(RandomPoints::vector_of_length(1.0), launch.velocity.get());
             let dispersion = self.gun_archetype().dispersion_angle.get();
-            let speed = launch.velocity.get().magnitude();
+            let speed = launch.velocity.get().length();
             let length = (GameRandom::next_single() * dispersion).tan() * speed;
-            axis.resize(length);
+            axis = axis.normalize() * length;
             let mut velocity = launch.velocity.get();
             velocity += axis;
-            velocity.resize(speed);
+            velocity = velocity.normalize() * speed;
             launch.velocity.set(velocity);
             launch
                 .orientation
@@ -585,7 +578,7 @@ impl LauncherEquip for GunEquip {
                 .set(self.target_sub_object_id.get());
         }
     }
-    fn can_fire(&self, target: Vector) -> FireResult {
+    fn can_fire(&self, target: Vec3) -> FireResult {
         let result = launcher_equip_can_fire(self, target);
         if result != FireResult::Success {
             return result;

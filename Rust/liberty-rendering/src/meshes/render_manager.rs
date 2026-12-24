@@ -3,7 +3,6 @@ use std::cmp::Ordering;
 use std::rc::Rc;
 
 use liberty_engine::cameras::{IRenderCamera, Visibility};
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_engine::scene::{
     ComponentSlot, EngineArchetypeRef, EngineInstance, EngineInstanceRef, IEngineComponent,
 };
@@ -12,6 +11,7 @@ use liberty_graphics::RenderPipelineRef;
 
 use crate::materials::MaterialRef;
 use crate::meshes::{IMesh, LodMode, MeshPartRef, RenderOptions, TriangleMeshArchetype};
+use glam::{Affine3, Vec3};
 
 const MULTI_LEVEL_DIRECTORY: &str = "MultiLevel";
 const SWITCH_DISTANCE_FILE: &str = "Switch2";
@@ -75,7 +75,7 @@ impl RenderManager {
         &self,
         archetype: Option<&EngineArchetypeRef>,
         lod_fraction: f32,
-    ) -> Option<Vector> {
+    ) -> Option<Vec3> {
         let level = Self::find(archetype)
             .and_then(|render_archetype| render_archetype.at_distance(lod_fraction))?;
         Some(level.centroid())
@@ -87,7 +87,7 @@ impl RenderManager {
         instance: Option<&EngineInstanceRef>,
         lod_fraction: f32,
         options: RenderOptions,
-        modifier: Option<Transform>,
+        modifier: Option<Affine3>,
         material: Option<&MaterialRef>,
     ) -> Visibility {
         if lod_fraction < 0.0 {
@@ -102,8 +102,9 @@ impl RenderManager {
             let instance_transform = live
                 .as_ref()
                 .map(|live| live.transform())
-                .unwrap_or(Transform::identity());
-            adjust = Transform::new(adjust.orientation, adjust.rotate(adjust.translation));
+                .unwrap_or(Affine3::IDENTITY);
+            adjust =
+                Affine3::from_mat3_translation(adjust.matrix3, adjust.matrix3 * adjust.translation);
             world_adjust = Some(instance_transform * adjust * instance_transform.inverse());
         }
         self.draw(
@@ -124,34 +125,34 @@ impl RenderManager {
         instance: Option<&EngineInstanceRef>,
         lod_fraction: f32,
         options: RenderOptions,
-        scaling: Option<Transform>,
-        world_adjust: Option<Transform>,
+        scaling: Option<Affine3>,
+        world_adjust: Option<Affine3>,
         material: Option<&MaterialRef>,
     ) -> Visibility {
         let instance_transform = instance
             .map(|instance| instance.transform())
-            .unwrap_or(Transform::identity());
+            .unwrap_or(Affine3::IDENTITY);
         let max_scale = match scaling {
             Some(scaled) => Self::max(
                 Self::max(
-                    scaled.orientation.get_i().magnitude(),
-                    scaled.orientation.get_j().magnitude(),
+                    scaled.matrix3.x_axis.length(),
+                    scaled.matrix3.y_axis.length(),
                 ),
-                scaled.orientation.get_k().magnitude(),
+                scaled.matrix3.z_axis.length(),
             ),
             None => 1.0,
         };
 
         let mut radius = -1.0f32;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         if let Some(instance) = instance {
             (radius, center) = instance.get_bounding_sphere(false);
         }
         if (radius as f64) < 0.001 {
             radius = 1.0;
         }
-        let world_position = instance_transform * center;
-        let view_position = camera.inverse_transform() * world_position;
+        let world_position = instance_transform.transform_point3(center);
+        let view_position = camera.inverse_transform().transform_point3(world_position);
         let depth = if view_position.z < 0.0 {
             -view_position.z
         } else {

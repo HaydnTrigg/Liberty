@@ -4,6 +4,7 @@ use crate::f;
 use crate::fixed_context::FixedContext;
 use crate::window_dump;
 use crate::window_dump::b;
+use glam::Vec3;
 use liberty_client::common::FrameTiming;
 use liberty_client::common::Mouse;
 use liberty_client::interface::BaseRichTextWindow;
@@ -26,7 +27,6 @@ use liberty_client::interface::Window3D;
 use liberty_client::interface::WindowEvent;
 use liberty_client::interface::WindowEventType;
 use liberty_client::interface::WindowManager;
-use liberty_engine::mathematics::Vector;
 use liberty_files::file_systems::FileSystem;
 use liberty_game::common::CensusWriter;
 use liberty_game::common::RenderDisplayList;
@@ -114,7 +114,7 @@ fn table(out: &mut String) {
         Some(&(parameters as Rc<dyn liberty_client::interface::IWindowSetup>)),
     );
     table.window3_d_base().set_name(Some("table".to_string()));
-    table.move_to(Vector::new(-0.2, 0.15, -1.0));
+    table.move_to(Vec3::new(-0.2, 0.15, -1.0));
     table.set_header_rows(1);
     table.set_margins(3, 2);
     table.set_border(true, true, false, true);
@@ -150,12 +150,12 @@ fn table(out: &mut String) {
             0..=3 => {
                 let x = random.next(1001) as f32 / 1000.0 * 0.5 - 0.25;
                 let y = random.next(1001) as f32 / 1000.0 * 0.4 - 0.2;
-                let mut screen = Vector::default();
+                let mut screen = Vec3::default();
                 WindowManager::camera().point_to_screen(
                     &mut screen.x,
                     &mut screen.y,
                     &mut screen.z,
-                    Vector::new(x, y, -1.0),
+                    Vec3::new(x, y, -1.0),
                 );
                 Mouse::set_position(Point {
                     x: screen.x as i32,
@@ -222,7 +222,7 @@ fn edit(out: &mut String) {
     let context = FixedContext::new();
     *edit.base_rich_text_window_base().test_context.borrow_mut() = Some(context.clone());
     edit.set_size(0.2, 0.05);
-    edit.set_position(Vector::new(0.0, 0.0, -1.0));
+    edit.set_position(Vec3::new(0.0, 0.0, -1.0));
     let window: Rc<dyn Window3D> = edit.clone();
     let mut random = Random::new(9);
     let keys = [0x25, 0x27, 0x24, 0x23, 0x08, 0x2E, 0x0D, 0x1B, 0x25, 0x27];
@@ -298,7 +298,7 @@ fn infocards(setup: &Setup) {
                     .borrow_mut() = Some(context.clone());
             }
             window.set_size([0.25, 0.1, 0.4][index % 3], [0.2, 0.05][index % 2]);
-            window.set_position(Vector::new(-0.1, 0.1, -1.0));
+            window.set_position(Vec3::new(-0.1, 0.1, -1.0));
             window.set_auto_scroll_bar(index % 4 != 0);
             window.set_vertical_align(
                 [

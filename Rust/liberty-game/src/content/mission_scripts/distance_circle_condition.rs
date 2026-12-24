@@ -5,8 +5,7 @@ use crate::content::mission_scripts::TriggerCondition;
 use crate::content::mission_scripts::TriggerConditionBase;
 use crate::server::ControllerMessage;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -20,9 +19,9 @@ pub struct DistanceCircleCondition {
     pub object: RefCell<String>,
     pub circle: RefCell<String>,
     pub circle_id: Cell<ObjectId>,
-    pub last_position: Cell<Vector>,
-    pub center: Cell<Vector>,
-    pub normal: Cell<Vector>,
+    pub last_position: Cell<Vec3>,
+    pub center: Cell<Vec3>,
+    pub normal: Cell<Vec3>,
     pub radius: Cell<f32>,
     pub plane_offset: Cell<f32>,
 }
@@ -35,9 +34,9 @@ impl DistanceCircleCondition {
             object: RefCell::new(String::new()),
             circle: RefCell::new(String::new()),
             circle_id: Cell::new(ObjectId::default()),
-            last_position: Cell::new(Vector::default()),
-            center: Cell::new(Vector::default()),
-            normal: Cell::new(Vector::default()),
+            last_position: Cell::new(Vec3::default()),
+            center: Cell::new(Vec3::default()),
+            normal: Cell::new(Vec3::default()),
             radius: Cell::new(0.0),
             plane_offset: Cell::new(0.0),
         })
@@ -79,8 +78,8 @@ impl TriggerCondition for DistanceCircleCondition {
         let mut result = false;
         let ship = mission.find_ship_id(&self.object());
         if TriggerConditionBase::is_in_space(&mission) && ship.is_valid() {
-            let mut location = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut location = Vec3::default();
+            let mut orientation = Mat3::default();
             if SpaceObjects::get_location_orientation(ship, &mut location, &mut orientation) {
                 let last_position = self.last_position.get();
                 let normal = self.normal.get();
@@ -94,11 +93,11 @@ impl TriggerCondition for DistanceCircleCondition {
                         + self.plane_offset.get())
                         / denominator;
                     let mut direction = location - last_position;
-                    direction.normalize();
+                    direction = direction.normalize();
                     if 0.0 < plane_distance
                         && plane_distance < 1.0
-                        && Vector::dot(normal, direction) > 0.0
-                        && (self.center.get() - location).magnitude() < self.radius.get()
+                        && Vec3::dot(normal, direction) > 0.0
+                        && (self.center.get() - location).length() < self.radius.get()
                     {
                         result = true;
                     }
@@ -109,16 +108,16 @@ impl TriggerCondition for DistanceCircleCondition {
         result
     }
     fn activate(&self) {
-        let mut orientation = Matrix3::default();
+        let mut orientation = Mat3::default();
         self.circle_id
             .set(ObjectId::from_nickname(Some(&self.circle())));
         let mut center = self.center.get();
         SpaceObjects::get_location_orientation(self.circle_id.get(), &mut center, &mut orientation);
         self.center.set(center);
-        let mut normal = orientation * Vector::new(0.0, 0.0, -1.0);
-        normal.normalize();
+        let mut normal = orientation * Vec3::new(0.0, 0.0, -1.0);
+        normal = normal.normalize();
         self.normal.set(normal);
-        self.plane_offset.set(-Vector::dot(normal, center));
+        self.plane_offset.set(-Vec3::dot(normal, center));
         let mut radius = self.radius.get();
         SpaceObjects::get_radius(self.circle_id.get(), &mut radius, &mut center);
         self.radius.set(radius);

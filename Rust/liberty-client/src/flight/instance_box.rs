@@ -1,5 +1,4 @@
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::Hierarchy;
 use std::cell::Cell;
@@ -9,8 +8,8 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct InstanceBox {
     pub this: Weak<Self>,
-    pub max: Cell<Vector>,
-    pub min: Cell<Vector>,
+    pub max: Cell<Vec3>,
+    pub min: Cell<Vec3>,
 }
 
 impl InstanceBox {
@@ -26,49 +25,44 @@ impl InstanceBox {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn set(&self, instance: Option<&Rc<EngineInstance>>, frame: Transform, shields: bool) {
-        let mut center = Vector::default();
+    pub fn set(&self, instance: Option<&Rc<EngineInstance>>, frame: Affine3, shields: bool) {
+        let mut center = Vec3::default();
         let radius = self.get_instance_sphere(instance, &mut center);
         self.min
-            .set(frame.inverse_rotate_translate(center) - Vector::new(radius, radius, radius));
+            .set(frame.inverse().transform_point3(center) - Vec3::new(radius, radius, radius));
         self.max
-            .set(frame.inverse_rotate_translate(center) + Vector::new(radius, radius, radius));
+            .set(frame.inverse().transform_point3(center) + Vec3::new(radius, radius, radius));
         self.add_children(instance, frame, shields);
     }
     pub fn get_instance_sphere(
         &self,
         instance: Option<&Rc<EngineInstance>>,
-        center: &mut Vector,
+        center: &mut Vec3,
     ) -> f32 {
         let mut radius = -1.0f32;
-        *center = Vector::default();
+        *center = Vec3::default();
         let live = EngineInstance::live(instance);
         if let Some(live) = &live {
             (radius, *center) = live.get_bounding_sphere(true);
         }
         *center = live
-            .map_or(Transform::identity(), |live| live.transform())
-            .rotate_translate(*center);
+            .map_or(Affine3::IDENTITY, |live| live.transform())
+            .transform_point3(*center);
         radius
     }
-    pub fn get_center(&self) -> Vector {
+    pub fn get_center(&self) -> Vec3 {
         (self.min.get() + self.max.get()) * 0.5
     }
-    pub fn get_sphere(&self, center: &mut Vector) {
+    pub fn get_sphere(&self, center: &mut Vec3) {
         *center = self.get_center();
     }
-    pub fn get_max(&self) -> Vector {
+    pub fn get_max(&self) -> Vec3 {
         self.max.get()
     }
-    pub fn get_min(&self) -> Vector {
+    pub fn get_min(&self) -> Vec3 {
         self.min.get()
     }
-    pub fn add_children(
-        &self,
-        parent: Option<&Rc<EngineInstance>>,
-        frame: Transform,
-        shields: bool,
-    ) {
+    pub fn add_children(&self, parent: Option<&Rc<EngineInstance>>, frame: Affine3, shields: bool) {
         let Some(parent) = parent else {
             return;
         };
@@ -77,11 +71,11 @@ impl InstanceBox {
                 continue;
             }
 
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             let radius = self.get_instance_sphere(Some(&child), &mut center);
-            let inner = frame.inverse_rotate_translate(center);
+            let inner = frame.inverse().transform_point3(center);
 
-            let low = inner - Vector::new(radius, radius, radius);
+            let low = inner - Vec3::new(radius, radius, radius);
             let mut min = self.min.get();
             if low.x < min.x {
                 min.x = low.x;
@@ -94,7 +88,7 @@ impl InstanceBox {
             }
             self.min.set(min);
 
-            let high = inner + Vector::new(radius, radius, radius);
+            let high = inner + Vec3::new(radius, radius, radius);
             let mut max = self.max.get();
             if high.x > max.x {
                 max.x = high.x;

@@ -9,7 +9,7 @@ use crate::common::SystemId;
 use crate::server::ServerModule;
 use crate::server::StarSystem;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -21,7 +21,7 @@ impl Phantom {
     pub fn create(
         system: SystemId,
         radius: f32,
-        position: Vector,
+        position: Vec3,
         types: ObjectTypeSet,
         phantom: &mut Option<Rc<PhantomListener>>,
     ) {

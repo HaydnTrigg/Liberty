@@ -9,7 +9,7 @@ use crate::flight::connect_client_equipment;
 use crate::flight::effect::Effect;
 use crate::flight::notification_as;
 use crate::flight::same_client_object;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::common::Equip;
 use liberty_game::common::ExternalEquip;
@@ -60,7 +60,7 @@ impl ClientRunningLight {
             flash.attach(
                 Some(&owner.space_object_rc()),
                 light_equipment.get_parent_connector(false).as_ref(),
-                Transform::new(placement.orientation, placement.point),
+                Affine3::from_mat3_translation(placement.orientation, placement.point),
             );
             if flash.init(client_archetype_of_equipment(&light_equipment.equip_rc())) {
                 let temporary = EffectInstance::new_effect(Some(flash.clone()));

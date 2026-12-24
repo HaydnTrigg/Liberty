@@ -9,9 +9,9 @@ use crate::flight::Space;
 use crate::flight::StarEffects;
 use crate::flight::StarEffectsStar;
 use crate::flight::StarLensGlowEntry;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::GameObject;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::PhysicsSystem;
@@ -37,9 +37,9 @@ pub struct StarLensGlow {
     pub ring: Vec<Rc<StarLensGlowEntry>>,
     pub inner_ring: Vec<Rc<StarLensGlowEntry>>,
     pub diagonals: RefCell<Vec<i32>>,
-    pub inner_color: Cell<Vector>,
-    pub mixed_color: Cell<Vector>,
-    pub outer_color: Cell<Vector>,
+    pub inner_color: Cell<Vec3>,
+    pub mixed_color: Cell<Vec3>,
+    pub outer_color: Cell<Vec3>,
     pub radius_scale: Cell<f32>,
     pub detail: Cell<i32>,
     pub max_detail: Cell<i32>,
@@ -80,9 +80,9 @@ impl StarLensGlow {
             ring: (0..13).map(|_| StarLensGlowEntry::new()).collect(),
             inner_ring: (0..12).map(|_| StarLensGlowEntry::new()).collect(),
             diagonals: RefCell::new(vec![1; 12]),
-            inner_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            mixed_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            outer_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            inner_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            mixed_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            outer_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             radius_scale: Cell::new(2.0),
             detail: Cell::new(0),
             max_detail: Cell::new(5),
@@ -110,8 +110,8 @@ impl StarLensGlow {
     }
     pub fn is_blocked(
         star: &Rc<StarEffectsStar>,
-        start: Vector,
-        end: Vector,
+        start: Vec3,
+        end: Vec3,
         camera: &Rc<dyn IRenderCamera>,
     ) -> bool {
         let solar = star
@@ -143,7 +143,7 @@ impl StarLensGlow {
             }
             let mut view = camera
                 .inverse_transform()
-                .rotate_translate(object.get_transform().translation);
+                .transform_point3(object.get_transform().translation);
             if view.z > -0.1 {
                 view.z = -0.1;
             }
@@ -160,13 +160,13 @@ impl StarLensGlow {
     pub fn hidden_at(
         star: &Rc<StarEffectsStar>,
         camera: &Rc<dyn IRenderCamera>,
-        from: Vector,
+        from: Vec3,
         distance: f32,
-        point: Vector,
+        point: Vec3,
     ) -> f32 {
-        let mut direction = Vector::default();
+        let mut direction = Vec3::default();
         camera.screen_to_point(&mut direction, point.x, point.y);
-        direction.normalize();
+        direction = direction.normalize();
         let end = from + direction * distance;
         if Self::is_blocked(star, from, end, camera) {
             1.0
@@ -307,9 +307,9 @@ impl StarLensGlow {
             glow_size = 50.0;
         }
         let from = camera.position();
-        let distance = (star.solar_object.get_position() - from).magnitude();
+        let distance = (star.solar_object.get_position() - from).length();
 
-        let update_key = |key: &StarLensGlowEntry, key_point: Vector, scale: f32| {
+        let update_key = |key: &StarLensGlowEntry, key_point: Vec3, scale: f32| {
             let hidden = if key_point.x > -glow_size
                 && width as f32 + glow_size > key_point.x
                 && key_point.y > -glow_size

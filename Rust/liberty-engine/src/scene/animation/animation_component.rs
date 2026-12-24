@@ -9,8 +9,9 @@ use super::{
     IVirtualChannel, MotionKind, MotionNode, MotionNodeRef, MotionNodeType, MotionStack, PoseNode,
     ScriptSet, StartParameters, Target, TargetAffectorsRef, TargetMap, TargetType, TransitionNode,
 };
-use crate::mathematics::{Matrix3, Pose, Quaternion, Vector};
+use crate::mathematics::{Pose, quat_from_wxyz};
 use crate::scene::{ComponentSlot, EngineInstanceRef, InstanceKey};
+use glam::{Mat3, Vec3};
 
 const MAXIMUM_MOTIONS_PER_TARGET: usize = 64;
 
@@ -108,7 +109,7 @@ impl AnimationComponent {
                     let live = target.live_instance();
                     destination.channel().change_position(
                         live.as_ref()
-                            .map_or(Vector::default(), |instance| instance.position()),
+                            .map_or(Vec3::default(), |instance| instance.position()),
                     );
                 }
 
@@ -173,8 +174,8 @@ impl AnimationComponent {
                 }
                 TargetType::Object => {
                     if let Some(instance) = target.live_instance() {
-                        instance.set_position(Vector::from(&state));
-                        instance.set_orientation(Matrix3::from_quaternion(Quaternion::from(
+                        instance.set_position(Vec3::from_slice(&state));
+                        instance.set_orientation(Mat3::from_quat(quat_from_wxyz(
                             &state[Pose::ORIENTATION_OFFSET as usize..],
                         )));
                     }
@@ -366,7 +367,7 @@ impl AnimationComponent {
                 let live = channel.target().live_instance();
                 transition_node.set_start_position(
                     live.as_ref()
-                        .map_or(Vector::default(), |instance| instance.position()),
+                        .map_or(Vec3::default(), |instance| instance.position()),
                 );
                 transition_node.set_source_velocity(
                     transition_source.get_translation(transition_duration)

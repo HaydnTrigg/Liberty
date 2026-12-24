@@ -14,8 +14,7 @@ use crate::screens::MissionLogMoveToNeuroNetWindow;
 use crate::screens::MissionLogMoveToNeuroNetWindowBase;
 use crate::screens::NeuroNetStoryStar;
 use crate::screens::move_star;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -60,13 +59,13 @@ impl Window3D for MissionLogMoveFromNeuroNetWindow {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(

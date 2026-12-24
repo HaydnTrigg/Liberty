@@ -3,7 +3,7 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketType;
 use crate::network::transfer_cell;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -12,7 +12,7 @@ pub struct ExplodeAsteroidMinePacket {
     pub this: Weak<Self>,
     pub base: PacketBase,
     pub asteroid_id: Cell<ObjectId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 impl ExplodeAsteroidMinePacket {

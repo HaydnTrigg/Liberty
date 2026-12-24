@@ -7,7 +7,7 @@ use crate::common::ai::BehaviorStatus;
 use crate::common::ai::PilotState;
 use crate::common::ai::behavior_activate;
 use crate::common::ai::behavior_deactivate;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -55,9 +55,7 @@ impl Behavior for DrasticEvadeBehavior {
     fn update(&self) -> BehaviorStatus {
         self.elapsed_time
             .set(self.elapsed_time.get() + self.base.delta_time.get());
-        self.base
-            .owner()
-            .set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+        self.base.owner().set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
         let result = if self.elapsed_time.get() < Self::DURATION {
             BehaviorStatus::Running
         } else {

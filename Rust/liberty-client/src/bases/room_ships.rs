@@ -2,9 +2,7 @@ use crate::bases::LocationMarket;
 use crate::bases::RoomObject;
 use crate::bases::RoomShip;
 use crate::screens::Player;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::PartName;
 use liberty_game::common::ArchetypeId;
@@ -74,11 +72,11 @@ impl RoomShips {
         let hardpoint = instance
             .archetype()
             .try_get_hardpoint(&PartName::from_name("HpMount"));
-        let (point, orientation) = hardpoint.map_or(
-            (Vector::new(0.0, 0.0, 0.0), Matrix3::identity()),
-            |hardpoint| (hardpoint.point, hardpoint.orientation),
-        );
-        let mount = Transform::new(orientation, point);
+        let (point, orientation) = hardpoint
+            .map_or((Vec3::new(0.0, 0.0, 0.0), Mat3::IDENTITY), |hardpoint| {
+                (hardpoint.point, hardpoint.orientation)
+            });
+        let mount = Affine3::from_mat3_translation(orientation, point);
         instance.set_transform(csys.get_transform() * mount.inverse());
         instance.update_joints();
     }

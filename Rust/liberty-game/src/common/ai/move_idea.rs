@@ -15,9 +15,8 @@ use crate::common::ai::PilotState;
 use crate::common::ai::SteeringKind;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -26,15 +25,15 @@ pub struct MoveIdea {
     pub this: Weak<Self>,
     pub base: BaseIdeaBase,
     pub target: Rc<Watcher<Rc<dyn SpaceObject>>>,
-    pub position: Cell<Vector>,
-    pub direction: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub direction: Cell<Vec3>,
     pub engine_mode: Cell<MoveEngine>,
     pub thrust_angle: Cell<f32>,
     pub arrive_distance: Cell<f32>,
     pub throttle: Cell<f32>,
     pub arrival_style: Cell<ArrivalStyle>,
     pub target_type: Cell<MoveTargetType>,
-    pub approach: Cell<Vector>,
+    pub approach: Cell<Vec3>,
     pub engine_kill_on_turn: Cell<bool>,
     pub max_speed: f32,
     pub max_turn_speed: f32,
@@ -55,15 +54,15 @@ impl MoveIdea {
             this: this.clone(),
             base: BaseIdeaBase::new(owner.clone(), pilot.clone(), manager.clone()),
             target,
-            position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            direction: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            direction: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             engine_mode: Cell::new(MoveEngine::Main),
             thrust_angle: Cell::new(MathConstants::PI),
             arrive_distance: Cell::new(200.0),
             throttle: Cell::new(1.0),
             arrival_style: Cell::new(ArrivalStyle::Brake),
             target_type: Cell::new(MoveTargetType::None),
-            approach: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            approach: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             engine_kill_on_turn: Cell::new(true),
             max_speed,
             max_turn_speed,
@@ -94,10 +93,10 @@ impl MoveIdea {
             self.target_type.set(MoveTargetType::None);
             self.target.set_t(None);
             self.set_target_object(ObjectId::none());
-            pathfind.goal_position.set(Vector::new(0.0, 0.0, 0.0));
+            pathfind.goal_position.set(Vec3::new(0.0, 0.0, 0.0));
         }
     }
-    pub fn set_target_position(&self, position: Vector) {
+    pub fn set_target_position(&self, position: Vec3) {
         self.target_type.set(MoveTargetType::Point);
         self.position.set(position);
         self.base
@@ -106,14 +105,14 @@ impl MoveIdea {
             .goal_position
             .set(self.position.get());
     }
-    pub fn set_direction(&self, direction: Vector) {
+    pub fn set_direction(&self, direction: Vec3) {
         self.target_type.set(MoveTargetType::Direction);
         let mut direction = direction;
-        direction.normalize();
+        direction = direction.normalize();
         self.direction.set(direction);
     }
-    pub fn set_direction_orientation(&self, orientation: Matrix3) {
-        self.set_direction(-orientation.get_k());
+    pub fn set_direction_orientation(&self, orientation: Mat3) {
+        self.set_direction(-orientation.z_axis);
     }
     pub fn set_engine_mode(&self, engine_mode: MoveEngine) {
         let current = self.engine_mode.get();
@@ -132,7 +131,7 @@ impl MoveIdea {
                 self.base
                     .pilot
                     .thrust()
-                    .set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+                    .set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
             }
         }
         self.engine_mode.set(engine_mode);
@@ -150,7 +149,7 @@ impl MoveIdea {
             thrust_type,
         ));
     }
-    pub fn set_approach(&self, offset: Vector) {
+    pub fn set_approach(&self, offset: Vec3) {
         self.approach.set(offset);
     }
     pub fn set_thrust_angle(&self, angle: f32) {
@@ -181,7 +180,7 @@ impl BaseIdea for MoveIdea {
                 distance_squared = distance * distance;
             }
             MoveTargetType::Point => {
-                distance_squared = (approach_position - self.position.get()).magnitude_squared();
+                distance_squared = (approach_position - self.position.get()).length_squared();
             }
             _ => {}
         }
@@ -191,7 +190,7 @@ impl BaseIdea for MoveIdea {
         }
 
         let avoid = self.base.manager().pathfind_manager.steering_goal.clone();
-        let mut destination = Vector::new(0.0, 0.0, 0.0);
+        let mut destination = Vec3::new(0.0, 0.0, 0.0);
         let avoiding = avoid.mode.get() == SteeringMode::Point;
         if avoiding {
             destination = avoid.point.get();
@@ -287,7 +286,7 @@ impl BaseIdea for MoveIdea {
             }
             MoveEngine::Nudge => {
                 if close && pilot.own_ship.get_speed() as f64 > 0.1 {
-                    thrust.set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+                    thrust.set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
                 } else {
                     thrust.set_nudge_vector(
                         TurnHelper::normalized(destination - approach_position)
@@ -314,7 +313,7 @@ impl BaseIdea for MoveIdea {
     }
     fn stop(&self) {
         let thrust = self.base.pilot.thrust();
-        thrust.set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+        thrust.set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
         if self.engine_mode.get() != MoveEngine::Nudge
             && self.arrival_style.get() >= ArrivalStyle::Brake
             && self.arrival_style.get() <= ArrivalStyle::Coast
@@ -327,6 +326,6 @@ impl BaseIdea for MoveIdea {
             .manager()
             .pathfind_manager
             .goal_position
-            .set(Vector::new(0.0, 0.0, 0.0));
+            .set(Vec3::new(0.0, 0.0, 0.0));
     }
 }

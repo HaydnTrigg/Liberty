@@ -2,7 +2,7 @@ use crate::common::EffectArchetype;
 use crate::flight::ClientFuseAction;
 use crate::flight::ClientFuseActionBase;
 use crate::flight::CreateEffectFactory;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_game::common::FuseAction;
 use liberty_game::common::FuseActionBase;
@@ -70,7 +70,7 @@ impl FuseAction for StartCameraParticlesAction {
             CreateEffectFactory::camera().create(
                 self.effect.get(),
                 self.owner().get_transform(),
-                Vector::new(0.0, 0.0, 0.0),
+                Vec3::new(0.0, 0.0, 0.0),
                 None,
             );
         }

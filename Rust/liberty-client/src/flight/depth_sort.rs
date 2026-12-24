@@ -13,9 +13,9 @@ use crate::flight::ObjectLod;
 use crate::flight::PlanetaryRings;
 use crate::flight::StarEffects;
 use crate::flight::client_game_object::ClientObjectCast;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::ReadOnlySpaceObject;
 use liberty_game::common::SimpleObject;
 use liberty_game::common::Solar;
@@ -202,7 +202,7 @@ impl DepthSortItemLists {
                 .borrow()
                 .is_none()
         {
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             let radius = object.get_radius(&mut center);
             distance_squared -= radius * radius;
         }

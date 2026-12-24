@@ -24,9 +24,7 @@ use crate::common::VisitState;
 use crate::common::WeightedVector;
 use crate::common::ZoneProperties;
 use crate::common::ZoneShape;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::ArchetypeLease;
 use liberty_files::ini::IniReader;
 use liberty_platform::Log;
@@ -47,10 +45,10 @@ pub struct LoadedZone {
     pub base: UniverseZoneBase,
     pub id: Cell<IdString>,
     pub system: Cell<IdString>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub shape: Cell<ZoneShape>,
     pub properties: Cell<ZoneProperties>,
-    pub size: Cell<Vector>,
+    pub size: Cell<Vec3>,
     pub mesh: RefCell<Option<ArchetypeLease>>,
     pub edge_fraction: Cell<f32>,
     pub cached_changes_flight: Cell<i32>,
@@ -61,7 +59,7 @@ pub struct LoadedZone {
     pub music: Cell<IdString>,
     pub spacedust: RefCell<CacheString>,
     pub spacedust_max_particles: Cell<i32>,
-    pub fog_color: Cell<Vector>,
+    pub fog_color: Cell<Vec3>,
     pub lootable: RefCell<Option<Rc<CommonAsteroidsLootableZone>>>,
     pub path_label: Cell<bool>,
     pub population: Rc<WeightedVector<ReputationGroupId>>,
@@ -122,9 +120,9 @@ impl LoadedZone {
                 let angle_z = ini.get_float(2);
                 let angle_y = ini.get_float(1);
                 let angle_x = ini.get_float(0);
-                let angles = Vector::new(angle_x, angle_y, angle_z);
+                let angles = Vec3::new(angle_x, angle_y, angle_z);
                 let mut transform = zone.transform.get();
-                transform.orientation = OrientationMatrices::from_euler_angles(angles);
+                transform.matrix3 = OrientationMatrices::from_euler_angles(angles);
                 zone.transform.set(transform);
             })
             .with("shape", |zone: &Rc<LoadedZone>, ini| {
@@ -143,7 +141,7 @@ impl LoadedZone {
                 } else {
                     0.0
                 };
-                zone.size.set(Vector::new(x, y, z));
+                zone.size.set(Vec3::new(x, y, z));
             })
             .with("mesh", |zone: &Rc<LoadedZone>, ini| {
                 let (_, mesh) = Archetype::load(Some(&ini.value()));
@@ -239,10 +237,10 @@ impl LoadedZone {
             base: UniverseZoneBase::new(),
             id: Cell::new(IdString::default()),
             system: Cell::new(IdString::default()),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             shape: Cell::new(ZoneShape::None),
             properties: Cell::new(ZoneProperties::None),
-            size: Cell::new(Vector::default()),
+            size: Cell::new(Vec3::default()),
             mesh: RefCell::new(None),
             edge_fraction: Cell::new(0.0),
             cached_changes_flight: Cell::new(-1),
@@ -253,7 +251,7 @@ impl LoadedZone {
             music: Cell::new(IdString::default()),
             spacedust: RefCell::new(CacheString::default()),
             spacedust_max_particles: Cell::new(0),
-            fog_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            fog_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             lootable: RefCell::new(None),
             path_label: Cell::new(false),
             population: WeightedVector::new(),
@@ -298,20 +296,20 @@ impl LoadedZone {
     }
     pub fn ring_edge(
         &self,
-        local: Vector,
-        circle: &mut Vector,
-        direction: &mut Vector,
+        local: Vec3,
+        circle: &mut Vec3,
+        direction: &mut Vec3,
         distance: &mut f32,
     ) -> f32 {
         let size = self.size.get();
-        *circle = Vector::new(local.x, 0.0, local.z);
+        *circle = Vec3::new(local.x, 0.0, local.z);
         let resize = ((size.x + size.y) as f64 * 0.5) as f32;
-        let inverse = resize / circle.magnitude();
+        let inverse = resize / circle.length();
         circle.x *= inverse;
         circle.y *= inverse;
         circle.z *= inverse;
         *direction = local - *circle;
-        *distance = direction.magnitude();
+        *distance = direction.length();
         Geometry::try_normalize(direction);
 
         let half = (size.z as f64 * 0.5) as f32;
@@ -323,7 +321,7 @@ impl LoadedZone {
         ((size.x - size.y) as f64 * 0.5
             / (direction.x * direction.x + direction.z * direction.z).sqrt() as f64) as f32
     }
-    fn oriented_box(transform: Transform, extent: Vector) -> Rc<GeometryOrientedBox> {
+    fn oriented_box(transform: Affine3, extent: Vec3) -> Rc<GeometryOrientedBox> {
         GeometryOrientedBox::new(transform, extent)
     }
 }
@@ -335,9 +333,9 @@ impl UniverseZoneImmersion for LoadedZone {
     fn universe_zone_immersion_rc(&self) -> Rc<dyn UniverseZoneImmersion> {
         self.rc()
     }
-    fn get_immersion(&self, position: Vector) -> f32 {
+    fn get_immersion(&self, position: Vec3) -> f32 {
         let radius = self.get_radius();
-        if (position - self.transform.get().translation).magnitude_squared() > radius * radius {
+        if (position - self.transform.get().translation).length_squared() > radius * radius {
             return 0.0;
         }
         let depth = self.classify_point(position);
@@ -365,14 +363,14 @@ impl UniverseZone for LoadedZone {
     fn get_system(&self) -> SystemId {
         SystemId::new(self.system.get().id)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         self.transform.get()
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         self.transform.get().translation
     }
-    fn get_orientation(&self) -> Matrix3 {
-        self.transform.get().orientation
+    fn get_orientation(&self) -> Mat3 {
+        self.transform.get().matrix3
     }
     fn get_shape(&self) -> ZoneShape {
         self.shape.get()
@@ -383,10 +381,10 @@ impl UniverseZone for LoadedZone {
     fn has_fog(&self) -> bool {
         (self.properties.get() & ZoneProperties::Fog) != ZoneProperties::None
     }
-    fn get_fog_color(&self) -> Vector {
+    fn get_fog_color(&self) -> Vec3 {
         self.fog_color.get()
     }
-    fn get_size(&self) -> Vector {
+    fn get_size(&self) -> Vec3 {
         self.size.get()
     }
     fn get_radius(&self) -> f32 {
@@ -411,11 +409,11 @@ impl UniverseZone for LoadedZone {
         }
         self.bounding_radius.get()
     }
-    fn in_zone(&self, position: Vector, radius: f32) -> bool {
+    fn in_zone(&self, position: Vec3, radius: f32) -> bool {
         let transform = self.transform.get();
         let size = self.size.get();
         let mut offset = position - transform.translation;
-        let distance_squared = offset.magnitude_squared();
+        let distance_squared = offset.length_squared();
         if distance_squared < Geometry::EPSILON {
             return true;
         }
@@ -435,16 +433,13 @@ impl UniverseZone for LoadedZone {
             ZoneShape::Box => {
                 LoadedZone::oriented_box(
                     transform,
-                    Vector::new(size.x * 0.5, size.y * 0.5, size.z * 0.5),
+                    Vec3::new(size.x * 0.5, size.y * 0.5, size.z * 0.5),
                 )
                 .get_distance_squared(position)
                     < radius * radius
             }
             ZoneShape::Cylinder => {
-                let local = Matrix3::transpose_multiply(
-                    transform.orientation,
-                    position - transform.translation,
-                );
+                let local = transform.matrix3.transpose() * (position - transform.translation);
                 if (local.y as f64).abs() - radius as f64 <= size.y as f64 * 0.5 {
                     let axis_distance_squared = local.x * local.x + local.z * local.z;
                     return axis_distance_squared
@@ -454,10 +449,7 @@ impl UniverseZone for LoadedZone {
                 false
             }
             ZoneShape::Ring => {
-                let local = Matrix3::transpose_multiply(
-                    transform.orientation,
-                    position - transform.translation,
-                );
+                let local = transform.matrix3.transpose() * (position - transform.translation);
                 let inner = Geometry::cylinder_bounding_radius(size.y as f64, size.z as f64);
                 if (local.y as f64).abs() - radius as f64 <= size.z as f64 * 0.5 {
                     let axis_distance_squared = local.x * local.x + local.z * local.z;
@@ -477,7 +469,7 @@ impl UniverseZone for LoadedZone {
             }
         }
     }
-    fn in_zone_xz(&self, position: Vector, radius: f32) -> bool {
+    fn in_zone_xz(&self, position: Vec3, radius: f32) -> bool {
         let transform = self.transform.get();
         let size = self.size.get();
         let mut offset = position - transform.translation;
@@ -502,18 +494,12 @@ impl UniverseZone for LoadedZone {
             ZoneShape::Box => {
                 let mut flat = transform;
                 flat.translation.y = 0.0;
-                LoadedZone::oriented_box(
-                    flat,
-                    Vector::new(size.x * 0.5, size.y * 0.5, size.z * 0.5),
-                )
-                .get_distance_squared(position)
+                LoadedZone::oriented_box(flat, Vec3::new(size.x * 0.5, size.y * 0.5, size.z * 0.5))
+                    .get_distance_squared(position)
                     < radius * radius
             }
             ZoneShape::Cylinder => {
-                let mut local = Matrix3::transpose_multiply(
-                    transform.orientation,
-                    position - transform.translation,
-                );
+                let mut local = transform.matrix3.transpose() * (position - transform.translation);
                 local.y = 0.0;
                 (local.y as f64).abs() - radius as f64 <= size.y as f64 * 0.5
                     && local.x * local.x + local.z * local.z
@@ -521,10 +507,7 @@ impl UniverseZone for LoadedZone {
                         < 0.0
             }
             ZoneShape::Ring => {
-                let mut local = Matrix3::transpose_multiply(
-                    transform.orientation,
-                    position - transform.translation,
-                );
+                let mut local = transform.matrix3.transpose() * (position - transform.translation);
                 local.y = 0.0;
                 let inner = Geometry::cylinder_bounding_radius(size.y as f64, size.z as f64);
                 if (local.y as f64).abs() - radius as f64 <= size.z as f64 * 0.5 {
@@ -545,16 +528,16 @@ impl UniverseZone for LoadedZone {
             }
         }
     }
-    fn get_distance(&self, position: Vector) -> f32 {
+    fn get_distance(&self, position: Vec3) -> f32 {
         let transform = self.transform.get();
         let size = self.size.get();
         match self.shape.get() {
-            ZoneShape::Sphere => (position - transform.translation).magnitude() - size.x,
+            ZoneShape::Sphere => (position - transform.translation).length() - size.x,
             ZoneShape::Cylinder | ZoneShape::Box => {
                 let extent = if self.shape.get() == ZoneShape::Box {
                     size * 0.5
                 } else {
-                    Vector::new(size.x, (size.y as f64 * 0.5) as f32, size.x)
+                    Vec3::new(size.x, (size.y as f64 * 0.5) as f32, size.x)
                 };
                 let distance_squared =
                     LoadedZone::oriented_box(transform, extent).get_distance_squared(position);
@@ -568,7 +551,7 @@ impl UniverseZone for LoadedZone {
                 GeometryScaledEllipsoid::new(transform, size).get_distance(position)
             }
             _ => {
-                let distance = (self.get_edge_point(position) - transform.translation).magnitude();
+                let distance = (self.get_edge_point(position) - transform.translation).length();
                 if self.in_zone(position, 0.0) {
                     -distance
                 } else {
@@ -577,16 +560,15 @@ impl UniverseZone for LoadedZone {
             }
         }
     }
-    fn get_edge_distance(&self, direction: Vector) -> f32 {
+    fn get_edge_distance(&self, direction: Vec3) -> f32 {
         let transform = self.transform.get();
         let size = self.size.get();
         match self.shape.get() {
             ZoneShape::Sphere => size.x,
-            ZoneShape::Ellipsoid => GeometryScaledEllipsoid::new(transform, size).get_radius(
-                Matrix3::transpose_multiply(transform.orientation, direction),
-            ),
+            ZoneShape::Ellipsoid => GeometryScaledEllipsoid::new(transform, size)
+                .get_radius(transform.matrix3.transpose() * direction),
             ZoneShape::Box => {
-                let local = Matrix3::transpose_multiply(transform.orientation, direction);
+                let local = transform.matrix3.transpose() * direction;
                 let x = if local.x.abs() > Geometry::EPSILON {
                     size.x / local.x.abs()
                 } else {
@@ -605,7 +587,7 @@ impl UniverseZone for LoadedZone {
                 (x.min(y).min(z) as f64 * 0.5) as f32
             }
             ZoneShape::Cylinder | ZoneShape::Ring => {
-                let local = Matrix3::transpose_multiply(transform.orientation, direction);
+                let local = transform.matrix3.transpose() * direction;
                 let half = ((if self.shape.get() == ZoneShape::Cylinder {
                     size.y
                 } else {
@@ -626,19 +608,16 @@ impl UniverseZone for LoadedZone {
             }
         }
     }
-    fn get_edge_point(&self, position: Vector) -> Vector {
+    fn get_edge_point(&self, position: Vec3) -> Vec3 {
         let transform = self.transform.get();
         match self.shape.get() {
             ZoneShape::Ring => {
-                let local = Matrix3::transpose_multiply(
-                    transform.orientation,
-                    position - transform.translation,
-                );
-                let mut circle = Vector::default();
-                let mut direction = Vector::default();
+                let local = transform.matrix3.transpose() * (position - transform.translation);
+                let mut circle = Vec3::default();
+                let mut direction = Vec3::default();
                 let mut distance = 0.0;
                 let scale = self.ring_edge(local, &mut circle, &mut direction, &mut distance);
-                transform.translation + transform.orientation * (circle + direction * scale)
+                transform.translation + transform.matrix3 * (circle + direction * scale)
             }
             ZoneShape::Box => LoadedZone::oriented_box(transform, self.size.get() * 0.5)
                 .get_closest_point(position),
@@ -651,16 +630,13 @@ impl UniverseZone for LoadedZone {
             }
         }
     }
-    fn classify_point(&self, position: Vector) -> f32 {
+    fn classify_point(&self, position: Vec3) -> f32 {
         let transform = self.transform.get();
         match self.shape.get() {
             ZoneShape::Ring => {
-                let local = Matrix3::transpose_multiply(
-                    transform.orientation,
-                    position - transform.translation,
-                );
-                let mut circle = Vector::default();
-                let mut direction = Vector::default();
+                let local = transform.matrix3.transpose() * (position - transform.translation);
+                let mut circle = Vec3::default();
+                let mut direction = Vec3::default();
                 let mut distance = 0.0;
                 let edge = self.ring_edge(local, &mut circle, &mut direction, &mut distance);
                 if edge > Geometry::EPSILON {
@@ -677,7 +653,7 @@ impl UniverseZone for LoadedZone {
             }
             _ => {
                 let mut direction = position - transform.translation;
-                let distance = direction.magnitude();
+                let distance = direction.length();
                 if distance < Geometry::EPSILON {
                     return 0.0;
                 }
@@ -691,7 +667,7 @@ impl UniverseZone for LoadedZone {
             }
         }
     }
-    fn intersect(&self, start: Vector, end: Vector, intersection: &mut Vector) -> bool {
+    fn intersect(&self, start: Vec3, end: Vec3, intersection: &mut Vec3) -> bool {
         let segment = GeometrySegment::new(start, end);
         let transform = self.transform.get();
         let size = self.size.get();

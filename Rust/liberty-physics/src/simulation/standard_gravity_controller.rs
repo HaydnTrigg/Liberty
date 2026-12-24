@@ -3,18 +3,18 @@ use std::rc::{Rc, Weak};
 
 use crate::controllers::*;
 use crate::simulation::*;
-use crate::utility::*;
+use glam::Vec3;
 
 pub struct StandardGravityController {
     this: Weak<StandardGravityController>,
-    pub gravity: Cell<FloatPoint>,
+    pub gravity: Cell<Vec3>,
 }
 
 impl StandardGravityController {
     pub fn new() -> Rc<StandardGravityController> {
         Rc::new_cyclic(|this| StandardGravityController {
             this: this.clone(),
-            gravity: Cell::new(FloatPoint::default()),
+            gravity: Cell::new(Vec3::default()),
         })
     }
 
@@ -22,10 +22,8 @@ impl StandardGravityController {
         self.this.upgrade().unwrap()
     }
 
-    pub fn set_standard_gravity(&self, gravity: &mut FloatPoint) {
-        let mut standard_gravity = self.gravity.get();
-        standard_gravity.set(gravity);
-        self.gravity.set(standard_gravity);
+    pub fn set_standard_gravity(&self, gravity: &Vec3) {
+        self.gravity.set(*gravity);
     }
 }
 
@@ -48,9 +46,8 @@ impl IController for StandardGravityController {
 
             core.global_damp_core(simulation_event.delta_time);
             core.commit_all_async_pushes();
-            let mut speed = core.speed.get();
-            speed.add_multiple_in_place(&self.gravity.get(), simulation_event.delta_time);
-            core.speed.set(speed);
+            core.speed
+                .set(core.speed.get() + self.gravity.get() * simulation_event.delta_time);
             core_index -= 1;
         }
     }

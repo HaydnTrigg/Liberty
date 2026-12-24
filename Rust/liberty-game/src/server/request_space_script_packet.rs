@@ -4,7 +4,7 @@ use crate::network::PacketBase;
 use crate::network::PacketType;
 use crate::network::transfer_cell;
 use crate::server::SpaceScriptKind;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -15,7 +15,7 @@ pub struct RequestSpaceScriptPacket {
     pub base: PacketBase,
     pub object: Cell<ObjectId>,
     pub script: RefCell<String>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub kind: Cell<SpaceScriptKind>,
 }
 
@@ -27,7 +27,7 @@ impl RequestSpaceScriptPacket {
             base: PacketBase::new_type(PacketType::RequestSpaceScript),
             object: Cell::new(Default::default()),
             script: RefCell::new(String::new()),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             kind: Cell::new(SpaceScriptKind::AtObject),
         })
     }

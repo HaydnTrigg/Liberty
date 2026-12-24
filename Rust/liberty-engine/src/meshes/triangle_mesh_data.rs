@@ -6,7 +6,7 @@ use liberty_files::utf::UtfEntry;
 use liberty_platform::{DacomCrc, Log};
 
 use super::{TriangleMeshAnimation, TriangleMeshFaceGroupData, TriangleMeshItem};
-use crate::mathematics::Vector;
+use glam::Vec3;
 
 const VECTOR_SIZE: i32 = 12;
 const COORDINATE_SIZE: i32 = 8;
@@ -15,8 +15,8 @@ const COLOR_SIZE: i32 = 4;
 #[derive(Clone, Debug)]
 pub struct TriangleMeshData {
     bounding_box: RefCell<[f32; 6]>,
-    centroid: Cell<Vector>,
-    sphere_center: Cell<Vector>,
+    centroid: Cell<Vec3>,
+    sphere_center: Cell<Vec3>,
     sphere_radius: Cell<f32>,
     box_valid: Cell<bool>,
     sphere_valid: Cell<bool>,
@@ -38,8 +38,8 @@ impl TriangleMeshData {
     fn new() -> TriangleMeshData {
         TriangleMeshData {
             bounding_box: RefCell::new([0.0; 6]),
-            centroid: Cell::new(Vector::default()),
-            sphere_center: Cell::new(Vector::default()),
+            centroid: Cell::new(Vec3::default()),
+            sphere_center: Cell::new(Vec3::default()),
             sphere_radius: Cell::new(-1.0),
             box_valid: Cell::new(false),
             sphere_valid: Cell::new(false),
@@ -178,9 +178,9 @@ impl TriangleMeshData {
         bounding_box[..6].copy_from_slice(&*self.bounding_box.borrow());
     }
 
-    pub fn get_bounding_sphere(&self) -> (Vector, f32) {
+    pub fn get_bounding_sphere(&self) -> (Vec3, f32) {
         if !self.sphere_valid.get() {
-            let mut sphere_center = Vector::default();
+            let mut sphere_center = Vec3::default();
             let mut sphere_radius = 0.0f32;
             let points = self.point_span();
             if !points.is_empty() {
@@ -218,7 +218,7 @@ impl TriangleMeshData {
                 let mut largest = if span_x > span_y { span_x } else { span_y };
                 largest = if largest > span_z { largest } else { span_z };
                 sphere_center = 0.5
-                    * Vector::new(
+                    * Vec3::new(
                         points[min_x].x + points[max_x].x,
                         points[max_y].y + points[min_y].y,
                         points[max_z].z + points[min_z].z,
@@ -246,11 +246,11 @@ impl TriangleMeshData {
         (self.sphere_center.get(), self.sphere_radius.get())
     }
 
-    pub fn get_centroid(&self) -> Vector {
+    pub fn get_centroid(&self) -> Vec3 {
         if self.sphere_valid.get() {
             return self.centroid.get();
         }
-        let mut centroid = Vector::default();
+        let mut centroid = Vec3::default();
         let points = self.point_span();
         if !points.is_empty() {
             for _ in 0..points.len() {
@@ -262,7 +262,7 @@ impl TriangleMeshData {
         centroid
     }
 
-    fn point_span(&self) -> Vec<Vector> {
+    fn point_span(&self) -> Vec<Vec3> {
         let length = (self.points.count * VECTOR_SIZE) as usize;
         let data: &[u8] = match &self.points.data {
             Some(data) => &data[..length],
@@ -271,7 +271,7 @@ impl TriangleMeshData {
         data.as_chunks::<{ VECTOR_SIZE as usize }>()
             .0
             .iter()
-            .map(|chunk| bytemuck::pod_read_unaligned::<Vector>(chunk))
+            .map(|chunk| bytemuck::pod_read_unaligned::<Vec3>(chunk))
             .collect()
     }
 

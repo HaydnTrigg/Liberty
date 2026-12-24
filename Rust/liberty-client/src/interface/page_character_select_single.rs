@@ -38,7 +38,7 @@ use crate::interface::WindowControl;
 use crate::interface::WindowManager;
 use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNetLoadSave;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::ArchetypeRoot;
@@ -392,7 +392,7 @@ impl PageCharacterSelectSingle {
             let frame = frames[frame_index as usize]
                 .clone()
                 .unwrap_or_else(|| panic!("Object reference not set to an instance of an object."));
-            frame.move_to(Vector::new(
+            frame.move_to(Vec3::new(
                 if frame_x > 0.0 { 0.0 } else { frame_x as f32 },
                 0.0,
                 0.0,
@@ -401,9 +401,9 @@ impl PageCharacterSelectSingle {
     }
     pub fn slide_boxes(&self) {
         self.big_box()
-            .move_to(Vector::new((self.time.get() * -1.5) as f32, 0.0, 0.0));
+            .move_to(Vec3::new((self.time.get() * -1.5) as f32, 0.0, 0.0));
         self.small_box()
-            .move_to(Vector::new(0.0, self.time.get() as f32, 0.0));
+            .move_to(Vec3::new(0.0, self.time.get() as f32, 0.0));
     }
     pub fn load(&self, file: Option<&str>) -> bool {
         let this = self.window3_d_rc();
@@ -411,34 +411,34 @@ impl PageCharacterSelectSingle {
             &this,
             "bImg",
             Self::LOAD_FRAME_MODEL,
-            Vector::new(-0.348, 0.195, -1.0),
+            Vec3::new(-0.348, 0.195, -1.0),
         );
         self.frames.borrow_mut()[0] = Some(frame);
         let frame = Self::create_frame(
             &this,
             "bImg",
             Self::LOAD_FRAME_MODEL,
-            Vector::new(-0.349, 0.1105, -1.0),
+            Vec3::new(-0.349, 0.1105, -1.0),
         );
         self.frames.borrow_mut()[1] = Some(frame);
         let frame = Self::create_frame(
             &this,
             "bImg",
             Self::LOAD_FRAME_MODEL,
-            Vector::new(-0.349, 0.03, -1.0),
+            Vec3::new(-0.349, 0.03, -1.0),
         );
         self.frames.borrow_mut()[2] = Some(frame);
         self.set_big_box(Self::create_frame(
             &this,
             "bigBox",
             "Interface\\NeuroNet\\Inventory\\FRONT_shortoptions_box.cmp",
-            Vector::new(0.02, -0.02, -0.98),
+            Vec3::new(0.02, -0.02, -0.98),
         ));
         self.set_small_box(Self::create_frame(
             &this,
             "smallBox",
             "Interface\\LoadSave\\FRONT_infowindow.cmp",
-            Vector::new(-0.35, -0.197, -1.0),
+            Vec3::new(-0.35, -0.197, -1.0),
         ));
         self.loader.load(file)
     }
@@ -470,7 +470,7 @@ impl PageCharacterSelectSingle {
         parent: &Rc<dyn Window3D>,
         name: &str,
         model: &str,
-        position: Vector,
+        position: Vec3,
     ) -> Rc<StaticControl> {
         let frame = WindowManager::require_new_window::<StaticControl>(
             Some(name),
@@ -482,7 +482,7 @@ impl PageCharacterSelectSingle {
             model: Some(model),
             position,
             hardpoint: None,
-            size: Vector::new(0.0, 0.0, 0.0),
+            size: Vec3::new(0.0, 0.0, 0.0),
             z_enable: false,
             z_clear: false,
             no_mesh_render: false,
@@ -659,8 +659,8 @@ impl Window3D for PageCharacterSelectSingle {
             self.time.set(time);
             self.slide();
             if self.time.get() > 0.0 {
-                self.big_box().move_to(Vector::new(0.0, 0.0, 0.0));
-                self.small_box().move_to(Vector::new(0.0, 0.0, 0.0));
+                self.big_box().move_to(Vec3::new(0.0, 0.0, 0.0));
+                self.small_box().move_to(Vec3::new(0.0, 0.0, 0.0));
                 self.show_windows();
                 for frame in self.frames() {
                     frame.hide();

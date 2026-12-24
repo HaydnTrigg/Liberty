@@ -42,7 +42,6 @@ mod vertex_item;
 
 pub(crate) mod fixed_function;
 pub mod interop;
-pub mod numerics;
 pub(crate) mod resources;
 pub(crate) mod shaders;
 pub mod textures;

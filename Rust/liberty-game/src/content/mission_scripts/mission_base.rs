@@ -127,8 +127,7 @@ use crate::server::messages::TradelaneLeaveMessage;
 use crate::server::messages::WriteSaveMessage;
 use crate::server::players::Player;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
@@ -1117,7 +1116,7 @@ pub trait MissionBase: Mission {
             mission.ended.set(true);
         }
     }
-    fn move_player(&self, position: Vector, range: f32) {
+    fn move_player(&self, position: Vec3, range: f32) {
         let mission = self.mission_base();
         if ContentPlayer::find(mission.owner_client.get()).is_none()
             || self.required_owner_player().ship.borrow().is_none()
@@ -1125,9 +1124,9 @@ pub trait MissionBase: Mission {
             return;
         }
         let distance = self.owner_ship().get_position() - position;
-        if distance.magnitude_squared() > range {
-            let mut location = Vector::default();
-            let mut orientation = Matrix3::default();
+        if distance.length_squared() > range {
+            let mut location = Vec3::default();
+            let mut orientation = Mat3::default();
             SpaceObjects::get_location_orientation(
                 self.owner_ship().get_id(),
                 &mut location,

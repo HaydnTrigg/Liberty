@@ -1,12 +1,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{MathConstants, Vector};
+use liberty_engine::mathematics::MathConstants;
 
 use super::{
     FxConeEmitterProperties, FxEmitter, FxMath, FxNode, FxNodeProperties, FxParticleMotion,
     FxRandom,
 };
+use glam::Vec3;
 
 pub(crate) struct FxConeEmitter {
     min_spread: Cell<f32>,
@@ -51,8 +52,8 @@ impl FxConeEmitter {
         _node: &FxNode,
         emitter: &FxEmitter,
         particle_age: f32,
-        position: Vector,
-        velocity: Vector,
+        position: Vec3,
+        velocity: Vec3,
     ) {
         let direction = FxMath::cone_direction(self.min_spread.get(), self.spread_range.get());
         let motion = FxParticleMotion {

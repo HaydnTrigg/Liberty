@@ -1,6 +1,6 @@
 use super::ChannelObjectRef;
-use crate::mathematics::Transform;
+use glam::Affine3;
 
 pub trait IAnimationEventHandler {
-    fn on_loop(&self, channel: &ChannelObjectRef, transform: &mut Transform);
+    fn on_loop(&self, channel: &ChannelObjectRef, transform: &mut Affine3);
 }

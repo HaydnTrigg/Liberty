@@ -11,9 +11,8 @@ use crate::common::PlayOptions;
 use crate::common::Sound;
 use crate::common::SoundSource;
 use crate::common::VoiceProfile;
+use glam::{Mat3, Vec3};
 use liberty_audio::SoundCone;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::ini::Numbers;
 use liberty_game::GameRandom;
@@ -263,17 +262,17 @@ impl ThornComponent for ThornSound {
 }
 
 impl ThornControl for ThornSound {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.frame.position.set(position);
         self.update_sound();
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.frame.orientation.set(orientation);
     }
-    fn get_position(&self, _position: Vector) -> Vector {
+    fn get_position(&self, _position: Vec3) -> Vec3 {
         self.frame.position.get()
     }
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
         self.frame.orientation.get()
     }
     fn start_sound(&self, sound: &Rc<ThornSoundEvent>, time: u32) -> bool {

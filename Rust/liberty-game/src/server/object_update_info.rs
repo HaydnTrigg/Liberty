@@ -1,7 +1,6 @@
 use crate::common::ObjectId;
 use crate::common::ai::BehaviorType;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -10,8 +9,8 @@ use std::rc::Weak;
 pub struct ObjectUpdateInfo {
     pub this: Weak<Self>,
     pub object_id: Cell<ObjectId>,
-    pub direction: Cell<Quaternion>,
-    pub position: Cell<Vector>,
+    pub direction: Cell<Quat>,
+    pub position: Cell<Vec3>,
     pub timestamp: Cell<f64>,
     pub throttle: Cell<f32>,
     pub state: Cell<BehaviorType>,

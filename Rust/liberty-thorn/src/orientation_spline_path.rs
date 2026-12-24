@@ -1,6 +1,5 @@
-use liberty_engine::mathematics::{Quaternion, Vector};
-
 use crate::{IMotionPath, SplinePath, SplinePathBase};
+use glam::{Quat, Vec3};
 
 #[derive(Default)]
 pub struct OrientationSplinePath {
@@ -12,7 +11,7 @@ impl OrientationSplinePath {
         OrientationSplinePath::default()
     }
 
-    pub fn set_control_point_orientations(&self, orientations: &[Quaternion]) {
+    pub fn set_control_point_orientations(&self, orientations: &[Quat]) {
         let mut spline = self.base.spline();
         let Some(spline) = spline.as_mut() else {
             return;
@@ -31,7 +30,7 @@ impl SplinePath for OrientationSplinePath {
         &self.base
     }
 
-    fn set_control_points(&self, points: &[Vector]) {
+    fn set_control_points(&self, points: &[Vec3]) {
         self.base.set_spline_points(points);
         if let Some(spline) = self.base.spline().as_mut() {
             spline.enable_orientations();
@@ -46,8 +45,8 @@ impl SplinePath for OrientationSplinePath {
 
         let closed = SplinePathBase::is_closed(&text);
 
-        let mut points: Vec<Vector> = Vec::new();
-        let mut orientations: Vec<Quaternion> = Vec::new();
+        let mut points: Vec<Vec3> = Vec::new();
+        let mut orientations: Vec<Quat> = Vec::new();
         let mut read_orientations = true;
         let mut next: i32 = 0;
         loop {
@@ -72,7 +71,7 @@ impl SplinePath for OrientationSplinePath {
             if !read_orientations {
                 orientations.clear();
                 for _ in 0..points.len() {
-                    orientations.push(Quaternion::identity());
+                    orientations.push(Quat::IDENTITY);
                 }
             }
 
@@ -86,11 +85,11 @@ impl SplinePath for OrientationSplinePath {
 }
 
 impl IMotionPath for OrientationSplinePath {
-    fn get_position(&self, progress: f32, position: &mut Vector) -> bool {
+    fn get_position(&self, progress: f32, position: &mut Vec3) -> bool {
         self.base.get_position_base(progress, position)
     }
 
-    fn get_orientation(&self, progress: f32, orientation: &mut Quaternion) -> bool {
+    fn get_orientation(&self, progress: f32, orientation: &mut Quat) -> bool {
         let spline = self.base.spline();
         let Some(spline) = spline.as_ref() else {
             return false;
@@ -99,7 +98,7 @@ impl IMotionPath for OrientationSplinePath {
         true
     }
 
-    fn get_tangent(&self, progress: f32, tangent: &mut Vector) -> bool {
+    fn get_tangent(&self, progress: f32, tangent: &mut Vec3) -> bool {
         self.base.get_tangent_base(progress, tangent)
     }
 }

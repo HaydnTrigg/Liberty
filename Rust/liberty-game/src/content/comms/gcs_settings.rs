@@ -12,7 +12,7 @@ use crate::content::players::PlayerShip;
 use crate::content::systems::SystemInfo;
 use crate::game_random::GameRandom;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::rc::Rc;
 
@@ -59,7 +59,7 @@ impl GcsSettings {
     pub fn add_history(kind: GcsEventKind, sender: ObjectId, receiver: ObjectId) {
         let entry = GcsHistoryEntry::new();
         entry.time.set(GameSupport::get_game_time() as f32);
-        entry.position.set(Vector::new(-0.1, -0.1, -0.1));
+        entry.position.set(Vec3::new(-0.1, -0.1, -0.1));
 
         let mut position = entry.position.get();
         SpaceObjects::get_location(
@@ -128,7 +128,7 @@ impl GcsSettings {
         }
 
         let now = GameSupport::get_game_time();
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         if !SpaceObjects::get_location(
             if sender != ObjectId::none() {
                 sender
@@ -141,7 +141,7 @@ impl GcsSettings {
         }
 
         for entry in Self::get_history(kind) {
-            if (entry.position.get() - position).magnitude_squared() < Self::HISTORY_RANGE_SQUARED {
+            if (entry.position.get() - position).length_squared() < Self::HISTORY_RANGE_SQUARED {
                 if GameSupport::get_time_difference(now, entry.time.get() as f64)
                     < Self::get_interval(kind) as f64
                 {

@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -8,17 +8,17 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct DeadReckonedVector {
     pub this: Weak<Self>,
-    pub samples: RefCell<Vec<Vector>>,
+    pub samples: RefCell<Vec<Vec3>>,
     pub sample_times: RefCell<Vec<f64>>,
-    pub base_position: Cell<Vector>,
-    pub blend_base: Cell<Vector>,
-    pub projected_position: Cell<Vector>,
-    pub tracked_position: Cell<Vector>,
-    pub velocity: Cell<Vector>,
-    pub blend_velocity: Cell<Vector>,
-    pub projected_velocity: Cell<Vector>,
-    pub acceleration: Cell<Vector>,
-    pub blend_acceleration: Cell<Vector>,
+    pub base_position: Cell<Vec3>,
+    pub blend_base: Cell<Vec3>,
+    pub projected_position: Cell<Vec3>,
+    pub tracked_position: Cell<Vec3>,
+    pub velocity: Cell<Vec3>,
+    pub blend_velocity: Cell<Vec3>,
+    pub projected_velocity: Cell<Vec3>,
+    pub acceleration: Cell<Vec3>,
+    pub blend_acceleration: Cell<Vec3>,
     pub sample_count: Cell<i32>,
     pub converge_time: Cell<f64>,
     pub elapsed_time: Cell<f64>,
@@ -29,7 +29,7 @@ impl DeadReckonedVector {
     pub fn new() -> Rc<Self> {
         let vector = Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            samples: RefCell::new(vec![Vector::default(); 3]),
+            samples: RefCell::new(vec![Vec3::default(); 3]),
             sample_times: RefCell::new(vec![0.0; 3]),
             ..Default::default()
         });
@@ -41,38 +41,38 @@ impl DeadReckonedVector {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn position_error(&self, position: Vector) -> f64 {
-        (position - self.tracked_position.get()).magnitude() as f64
+    pub fn position_error(&self, position: Vec3) -> f64 {
+        (position - self.tracked_position.get()).length() as f64
     }
-    pub fn angle_error(&self, direction: Vector) -> f64 {
+    pub fn angle_error(&self, direction: Vec3) -> f64 {
         let tracked_position = self.tracked_position.get();
-        let lengths = tracked_position.magnitude() * direction.magnitude();
+        let lengths = tracked_position.length() * direction.length();
         if lengths <= 0.0 {
             return 0.0;
         }
-        let mut cosine = Vector::dot(tracked_position, direction) / lengths;
+        let mut cosine = Vec3::dot(tracked_position, direction) / lengths;
         cosine = cosine.clamp(-1.0, 1.0);
         cosine.acos() as f64
     }
-    pub fn get_sample(&self, index: i32) -> Vector {
+    pub fn get_sample(&self, index: i32) -> Vec3 {
         self.samples.borrow()[index as usize]
     }
     pub fn normalize_projected_position(&self) {
-        let length = self.projected_position.get().magnitude();
+        let length = self.projected_position.get().length();
         if length > 0.00001 {
             self.projected_position
                 .set(self.projected_position.get() * (1.0 / length as f64) as f32);
         }
     }
     pub fn normalize_tracked_position(&self) {
-        let length = self.tracked_position.get().magnitude();
+        let length = self.tracked_position.get().length();
         if length > 0.00001 {
             self.tracked_position
                 .set(self.tracked_position.get() * (1.0 / length as f64) as f32);
         }
     }
     pub fn reset(&self) {
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
 
         {
             let mut samples = self.samples.borrow_mut();
@@ -94,7 +94,7 @@ impl DeadReckonedVector {
         self.elapsed_time.set(0.0);
         self.max_corrective_converge_time.set(0.25);
     }
-    pub fn add_sample(&self, sample: Vector, time: f64) {
+    pub fn add_sample(&self, sample: Vec3, time: f64) {
         let (newest_sample, middle_sample, oldest_sample, latest_interval, previous_interval) = {
             let mut samples = self.samples.borrow_mut();
             let mut sample_times = self.sample_times.borrow_mut();
@@ -138,8 +138,8 @@ impl DeadReckonedVector {
 
         let mut newest_to_middle = middle_sample - newest_sample;
         let mut oldest_to_middle = middle_sample - oldest_sample;
-        let newest_to_middle_length = newest_to_middle.magnitude() as f64;
-        let oldest_to_middle_length = oldest_to_middle.magnitude() as f64;
+        let newest_to_middle_length = newest_to_middle.length() as f64;
+        let oldest_to_middle_length = oldest_to_middle.length() as f64;
 
         let mut linear = false;
         let mut parabola = false;
@@ -153,7 +153,7 @@ impl DeadReckonedVector {
             newest_to_middle /= newest_to_middle_length as f32;
             oldest_to_middle /= oldest_to_middle_length as f32;
 
-            let cosine = Vector::dot(newest_to_middle, oldest_to_middle) as f64;
+            let cosine = Vec3::dot(newest_to_middle, oldest_to_middle) as f64;
             if cosine.partial_cmp(&0.0).is_none_or(Ordering::is_le) {
                 if cosine < -0.996194 {
                     linear = true;
@@ -184,11 +184,11 @@ impl DeadReckonedVector {
 
         if !parabola {
             self.velocity.set(if latest_interval == 0.0 {
-                Vector::new(0.0, 0.0, 0.0)
+                Vec3::new(0.0, 0.0, 0.0)
             } else {
                 (newest_sample - middle_sample) / latest_interval as f32
             });
-            self.acceleration.set(Vector::new(0.0, 0.0, 0.0));
+            self.acceleration.set(Vec3::new(0.0, 0.0, 0.0));
             if self.converge_time.get() > self.max_corrective_converge_time.get() {
                 self.converge_time
                     .set(self.max_corrective_converge_time.get());
@@ -207,7 +207,7 @@ impl DeadReckonedVector {
 
             if linear {
                 self.blend_velocity.set((target - projection) / converge);
-                self.blend_acceleration.set(Vector::new(0.0, 0.0, 0.0));
+                self.blend_acceleration.set(Vec3::new(0.0, 0.0, 0.0));
             } else {
                 let projection_velocity_weight = (1.0 / span) - (1.0 / converge_time);
                 let full_span = span + converge_time;
@@ -231,10 +231,10 @@ impl DeadReckonedVector {
         }
         self.elapsed_time.set(0.0);
     }
-    pub fn project_velocity(&self, time: f64) -> Vector {
+    pub fn project_velocity(&self, time: f64) -> Vec3 {
         self.velocity.get() + self.acceleration.get() * time as f32
     }
-    pub fn get_projected_position(&self) -> Vector {
+    pub fn get_projected_position(&self) -> Vec3 {
         self.projected_position.get()
     }
     pub fn advance(&self, time: f64) {

@@ -45,9 +45,7 @@ use crate::screens::Player;
 use crate::screens::current;
 use crate::screens::element;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::GameMode;
 use liberty_game::common::StringId;
 use liberty_game::server::TradeResult;
@@ -61,7 +59,7 @@ pub struct MainButtonPair<'a> {
     pub name: &'a str,
     pub root_name: &'a str,
     pub model: &'a str,
-    pub position: Vector,
+    pub position: Vec3,
     pub tool_tip: StringId,
     pub event: UserCommand,
 }
@@ -80,13 +78,13 @@ pub struct NeuroNetMainButton {
     pub buttons: RefCell<Vec<Option<Rc<dyn ButtonControl>>>>,
     pub roots: RefCell<Vec<Option<Rc<dyn ButtonControl>>>>,
 
-    pub window_positions: RefCell<Vec<Vector>>,
+    pub window_positions: RefCell<Vec<Vec3>>,
 
     pub window_background: RefCell<Option<Rc<StaticControl>>>,
     pub closing_window: RefCell<Option<Rc<dyn WindowControl>>>,
     pub closing_id: Cell<UserCommand>,
     pub closing_tool_tip: Cell<StringId>,
-    pub closing_position: Cell<Vector>,
+    pub closing_position: Cell<Vec3>,
     pub waiting_window: RefCell<Option<Rc<dyn WindowControl>>>,
     pub waiting_id: Cell<UserCommand>,
     pub big_infocard: Cell<bool>,
@@ -101,32 +99,32 @@ impl NeuroNetMainButton {
     pub fn opened() -> Option<Rc<NeuroNetMainButton>> {
         NEURO_NET_MAIN_BUTTON_OPENED.with(current)
     }
-    const BUTTON_POSITIONS: [Vector; 7] = [
-        Vector::new(0.0, 0.06, -1.25),
-        Vector::new(0.0, 0.07, -1.25),
-        Vector::new(0.0, 0.07, -1.25),
-        Vector::new(0.0, 0.08, -1.25),
-        Vector::new(0.0, 0.08, -1.25),
-        Vector::new(0.0, 0.055, -1.0),
-        Vector::new(0.0, 0.05, -1.0),
+    const BUTTON_POSITIONS: [Vec3; 7] = [
+        Vec3::new(0.0, 0.06, -1.25),
+        Vec3::new(0.0, 0.07, -1.25),
+        Vec3::new(0.0, 0.07, -1.25),
+        Vec3::new(0.0, 0.08, -1.25),
+        Vec3::new(0.0, 0.08, -1.25),
+        Vec3::new(0.0, 0.055, -1.0),
+        Vec3::new(0.0, 0.05, -1.0),
     ];
-    const WINDOW_POSITIONS: [Vector; 7] = [
-        Vector::new(-0.62, 0.3, -1.25),
-        Vector::new(0.0, 0.076, -1.288),
-        Vector::new(0.0, 0.076, -1.288),
-        Vector::new(0.0, 0.076, -1.288),
-        Vector::new(0.0, 0.076, -1.288),
-        Vector::new(0.0, 0.0, -1.0),
-        Vector::new(0.0, 0.0, -1.0),
+    const WINDOW_POSITIONS: [Vec3; 7] = [
+        Vec3::new(-0.62, 0.3, -1.25),
+        Vec3::new(0.0, 0.076, -1.288),
+        Vec3::new(0.0, 0.076, -1.288),
+        Vec3::new(0.0, 0.076, -1.288),
+        Vec3::new(0.0, 0.076, -1.288),
+        Vec3::new(0.0, 0.0, -1.0),
+        Vec3::new(0.0, 0.0, -1.0),
     ];
-    const BACKGROUND_POSITIONS: [Vector; 7] = [
-        Vector::new(0.0, 0.07, -1.47),
-        Vector::new(0.0, 0.076, -1.288),
-        Vector::new(0.0, 0.076, -1.288),
-        Vector::new(0.0, 0.076, -1.288),
-        Vector::new(0.0, 0.076, -1.288),
-        Vector::new(0.0, 0.055, -1.0),
-        Vector::new(0.0, 0.05, -1.0),
+    const BACKGROUND_POSITIONS: [Vec3; 7] = [
+        Vec3::new(0.0, 0.07, -1.47),
+        Vec3::new(0.0, 0.076, -1.288),
+        Vec3::new(0.0, 0.076, -1.288),
+        Vec3::new(0.0, 0.076, -1.288),
+        Vec3::new(0.0, 0.076, -1.288),
+        Vec3::new(0.0, 0.055, -1.0),
+        Vec3::new(0.0, 0.05, -1.0),
     ];
     const CLOSE_SCALES: [f32; 7] = [0.08, 0.05, 0.05, 0.05, 0.05, 0.08, 0.08];
     const BACKGROUND_MODELS: [&str; 7] = [
@@ -170,12 +168,12 @@ impl NeuroNetMainButton {
             open_tool_tip: Cell::new(StringId::None),
             buttons: RefCell::new(vec![None; Self::SLOT_COUNT as usize]),
             roots: RefCell::new(vec![None; Self::SLOT_COUNT as usize]),
-            window_positions: RefCell::new(vec![Vector::default(); Self::SLOT_COUNT as usize]),
+            window_positions: RefCell::new(vec![Vec3::default(); Self::SLOT_COUNT as usize]),
             window_background: RefCell::new(None),
             closing_window: RefCell::new(None),
             closing_id: Cell::new(UserCommand::None),
             closing_tool_tip: Cell::new(StringId::None),
-            closing_position: Cell::new(Vector::default()),
+            closing_position: Cell::new(Vec3::default()),
             waiting_window: RefCell::new(None),
             waiting_id: Cell::new(UserCommand::None),
             big_infocard: Cell::new(false),
@@ -202,7 +200,7 @@ impl NeuroNetMainButton {
             tool_tip,
             event,
         } = pair;
-        let size = Vector::new(0.018, 0.018, 0.0);
+        let size = Vec3::new(0.018, 0.018, 0.0);
         let make = |name: &str, tool_tip: StringId, event: UserCommand| {
             self.create_button_control(
                 Some(name),
@@ -246,9 +244,9 @@ impl NeuroNetMainButton {
             Self::CLOSE_SCALES[slot as usize]
         }
     }
-    pub fn open_position(&self, slot: i32) -> Vector {
+    pub fn open_position(&self, slot: i32) -> Vec3 {
         if self.big_infocard.get() {
-            Vector::new(0.0, -0.075, -1.25)
+            Vec3::new(0.0, -0.075, -1.25)
         } else {
             Self::BUTTON_POSITIONS[slot as usize]
         }
@@ -261,9 +259,9 @@ impl NeuroNetMainButton {
         let slot = (0..Self::SLOT_COUNT)
             .find(|&slot| same_object(self.button(slot).as_ref(), Some(&control)))?;
         let base = control.window_control_base();
-        let travel = (self.open_position(slot) - base.home_position.get()).magnitude();
+        let travel = (self.open_position(slot) - base.home_position.get()).length();
         let done = if travel > 0.0 {
-            (base.offset.get() - base.home_position.get()).magnitude() / travel
+            (base.offset.get() - base.home_position.get()).length() / travel
         } else {
             0.0
         };
@@ -285,7 +283,7 @@ impl NeuroNetMainButton {
     pub fn required() -> Rc<NeuroNetMainButton> {
         Self::opened().expect("The neural net has no button bar.")
     }
-    pub fn set_window_position(&self, id: UserCommand, position: Vector) {
+    pub fn set_window_position(&self, id: UserCommand, position: Vec3) {
         self.window_positions.borrow_mut()[Self::button_slot(id) as usize] = position;
     }
     pub fn get_button(&self, id: UserCommand) -> Option<Rc<dyn Window3D>> {
@@ -363,12 +361,12 @@ impl NeuroNetMainButton {
     }
     pub fn make_background(&self, scale: f32) {
         self.destroy_background();
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         let slot = Self::button_slot(self.open_id.get()) as usize;
         let (model, position) = if self.big_infocard.get() {
             (
                 "Interface\\NeuroNet\\Inventory\\INV_biginforcard_center.cmp",
-                Vector::new(0.0, -0.086, -1.288),
+                Vec3::new(0.0, -0.086, -1.288),
             )
         } else {
             (
@@ -394,9 +392,9 @@ impl NeuroNetMainButton {
         );
         *self.window_background.borrow_mut() = Some(background.clone());
         if let Some(instance) = background.window_control_base().object.instance() {
-            let mut transform = Transform::identity();
+            let mut transform = Affine3::IDENTITY;
             transform.translation = instance.transform().translation;
-            transform.orientation.scale(scale);
+            transform.matrix3 *= scale;
             instance.set_transform(transform);
             instance.update_joints();
         }
@@ -421,7 +419,7 @@ impl NeuroNetMainButton {
         if request < GroupRequest::None || request > GroupRequest::Group {
             return;
         }
-        let mut model_transform = Transform::identity();
+        let mut model_transform = Affine3::IDENTITY;
         for buttons in [&self.buttons, &self.roots] {
             let button = element(buttons, Self::GROUP_SLOT).expect("Value cannot be null.");
             Self::swap_model(
@@ -461,7 +459,7 @@ impl NeuroNetMainButton {
     pub fn swap_model(
         control: &Rc<dyn ButtonControl>,
         model: String,
-        model_transform: &mut Transform,
+        model_transform: &mut Affine3,
     ) {
         let base = control.window_control_base();
         if let Some(instance) = base.object.instance() {
@@ -503,13 +501,13 @@ impl Window3D for NeuroNetMainButton {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -517,7 +515,7 @@ impl Window3D for NeuroNetMainButton {
         parent: Option<&Rc<dyn Window3D>>,
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         let single_player = GameMode::is_single_player();
         let (model, x) = if single_player {
             ("Interface\\HUD\\HUD_nnbox5.cmp", 0.403)
@@ -528,7 +526,7 @@ impl Window3D for NeuroNetMainButton {
             Some("NNBackground"),
             StaticSpec {
                 model: Some(model),
-                position: Vector::new(x, 0.366, -1.0),
+                position: Vec3::new(x, 0.366, -1.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -540,7 +538,7 @@ impl Window3D for NeuroNetMainButton {
                 force_radius: 0,
             },
         );
-        let at = |x: f32| Vector::new(x, 0.459, -1.25);
+        let at = |x: f32| Vec3::new(x, 0.459, -1.25);
         self.create_pair(
             Self::NAV_MAP_SLOT,
             MainButtonPair {
@@ -848,7 +846,7 @@ impl IButtonScaler for NeuroNetMainButton {
             if !self.moving() {
                 IButtonMover::begin(self, Self::MOVE_AND_SCALE_TIME);
             }
-            closing.move_to(Vector::new(0.0, 0.0, 0.0));
+            closing.move_to(Vec3::new(0.0, 0.0, 0.0));
             IButtonMover::add(
                 self,
                 &closing,

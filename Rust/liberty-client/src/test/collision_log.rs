@@ -3,7 +3,7 @@ use crate::flight::ICollisionObserver;
 use crate::flight::Space;
 use crate::test::Autopilot;
 use crate::test::Surroundings;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::GameObject;
 use liberty_game::common::Hierarchy;
 use liberty_game::common::PhysicsSystemCollisionEvent;
@@ -22,7 +22,7 @@ pub struct CollisionLogContact {
     pub second: Rc<dyn GameObject>,
     pub first_root: Option<Rc<dyn GameObject>>,
     pub second_root: Option<Rc<dyn GameObject>>,
-    pub normal: Vector,
+    pub normal: Vec3,
     pub other: Option<String>,
 }
 

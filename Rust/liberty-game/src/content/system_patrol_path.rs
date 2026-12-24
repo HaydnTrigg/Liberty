@@ -7,7 +7,7 @@ use crate::content::VectorSet;
 use crate::content::space::SpawnPlaces;
 use crate::content::systems::SystemInfo;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -15,7 +15,7 @@ use std::rc::Weak;
 pub struct SystemPatrolPath {
     pub this: Weak<Self>,
     pub objects: Rc<VectorSet<Rc<PatrolPathObject>>>,
-    pub points: Vec<Vector>,
+    pub points: Vec<Vec3>,
     pub zones: BTreeMap<u32, Vec<u32>>,
     pub r#loop: bool,
     pub is_trade_route: bool,
@@ -30,7 +30,7 @@ impl SystemPatrolPath {
         system: &Rc<SystemInfo>,
     ) -> Rc<Self> {
         let is_trade_route = labels[first as usize].is_trade_route.get();
-        let mut points: Vec<Vector> = Vec::new();
+        let mut points: Vec<Vec3> = Vec::new();
         let mut zones: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
         let mut r#loop = false;
         let mut count = 0;
@@ -70,7 +70,7 @@ impl SystemPatrolPath {
                 let start = first_zone.axis_ends.start.get();
                 let end = first_zone.axis_ends.end.get();
 
-                let mut nearest = Vector::default();
+                let mut nearest = Vec3::default();
                 let start_distance = SpawnPlaces::get_segment_distance(
                     start,
                     second_zone.axis_ends.start.get(),
@@ -88,7 +88,7 @@ impl SystemPatrolPath {
                 } else {
                     end
                 };
-                let current = if !inner_end.equal(start, 1.0) {
+                let current = if !inner_end.abs_diff_eq(start, 1.0) {
                     points.push(start);
                     end
                 } else {
@@ -98,8 +98,8 @@ impl SystemPatrolPath {
                 let mut current = current;
                 for zone in path_zones.iter().skip(1) {
                     let middle;
-                    if (current - zone.axis_ends.start.get()).magnitude_squared()
-                        < (current - zone.axis_ends.end.get()).magnitude_squared()
+                    if (current - zone.axis_ends.start.get()).length_squared()
+                        < (current - zone.axis_ends.end.get()).length_squared()
                     {
                         middle = (current + zone.axis_ends.start.get()) / 2.0;
                         current = zone.axis_ends.end.get();
@@ -109,7 +109,7 @@ impl SystemPatrolPath {
                     }
                     points.push(middle);
                 }
-                if (points[0] - current).magnitude_squared() < Self::PATH_LOOP_RANGE_SQUARED {
+                if (points[0] - current).length_squared() < Self::PATH_LOOP_RANGE_SQUARED {
                     r#loop = true;
                     let middle = (current + points[0]) * 0.5;
                     points.push(middle);
@@ -145,9 +145,9 @@ impl SystemPatrolPath {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn add_object(&self, object: ObjectId, position: Vector) {
+    pub fn add_object(&self, object: ObjectId, position: Vec3) {
         for point_index in 0..self.points.len() {
-            if (self.points[point_index] - position).magnitude_squared()
+            if (self.points[point_index] - position).length_squared()
                 < PatrolPathObject::PATH_OBJECT_RANGE_SQUARED
             {
                 let entry = PatrolPathObject::new(object);

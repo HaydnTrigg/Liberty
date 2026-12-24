@@ -19,7 +19,7 @@ use crate::content::TriggerMessage;
 use crate::content::encounters::BattleTrigger;
 use crate::content::players::ContentPlayer;
 use crate::server::messages::HeartbeatMessage;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -70,13 +70,13 @@ impl StateTriggerBase {
     pub fn get_player_distance(
         player: &Rc<ContentPlayer>,
         system: SystemId,
-        position: Vector,
+        position: Vec3,
         distance_squared: &mut f32,
     ) -> bool {
         if player.get_ship().is_none() || player.required_system().get_id() != system {
             return false;
         }
-        *distance_squared = (player.required_ship().get_position() - position).magnitude_squared();
+        *distance_squared = (player.required_ship().get_position() - position).length_squared();
         true
     }
 }

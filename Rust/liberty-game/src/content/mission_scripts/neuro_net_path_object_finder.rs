@@ -2,7 +2,7 @@ use crate::content::NameLimits;
 use crate::server::space::StarSystemsSystemObject;
 use crate::server::space::StarSystemsSystemObjectEnumerator;
 use crate::server::space::StarSystemsSystemObjectEnumeratorBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -13,7 +13,7 @@ pub struct NeuroNetPathObjectFinder {
     pub this: Weak<Self>,
     pub base: StarSystemsSystemObjectEnumeratorBase,
     pub name: String,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub found: Cell<bool>,
 }
 
@@ -23,7 +23,7 @@ impl NeuroNetPathObjectFinder {
             this: this.clone(),
             base: StarSystemsSystemObjectEnumeratorBase::new(),
             name: NameLimits::cut(Some(name), NameLimits::NICKNAME).unwrap_or_default(),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             found: Cell::new(false),
         })
     }

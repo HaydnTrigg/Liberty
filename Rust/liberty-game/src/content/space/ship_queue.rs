@@ -29,10 +29,8 @@ use crate::server::DockHostResponse;
 use crate::server::GameApi;
 use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsTerminalInfo;
+use glam::{Mat3, Quat, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::rc::Rc;
 
@@ -111,8 +109,8 @@ impl ShipQueue {
                 let info = current.value();
                 let mut index = info.dock_index.get();
                 let terminal = SpaceObjectsTerminalInfo::new();
-                let mut dock_position = Vector::default();
-                let mut dock_orientation = Matrix3::default();
+                let mut dock_position = Vec3::default();
+                let mut dock_orientation = Mat3::default();
                 if r#type.is_gate() {
                     if info.base.formation_position.get() == 0 || info.base.leader.get() == -1 {
                         Self::add_first_directive(&info, NpcDelayDirective::new).set_delay(2.0);
@@ -281,13 +279,13 @@ impl ShipQueue {
         info: &Rc<NpcShipInfo>,
         r#type: ObjectType,
         dock_type: TerminalType,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
     ) {
         if r#type == ObjectType::DockingRing {
             let height = GameRandom::next_single_minimum_limit(0.0, 10000.0);
             info.position
-                .set(position + Vector::new(0.0, height + 10000.0, 0.0));
+                .set(position + Vec3::new(0.0, height + 10000.0, 0.0));
             return;
         }
         info.orientation.set(orientation);
@@ -295,14 +293,14 @@ impl ShipQueue {
             && dock_type != TerminalType::MoorMedium
             && dock_type != TerminalType::MoorLarge
         {
-            let turn = Matrix3::from_quaternion(Quaternion::from_axis_angle(
-                info.orientation.get().get_j(),
+            let turn = Mat3::from_quat(Quat::from_axis_angle(
+                info.orientation.get().y_axis.normalize(),
                 MathConstants::PI,
             ));
             info.orientation.set(turn * info.orientation.get());
         }
-        let mut mount = Vector::default();
-        let mut mount_orientation = Matrix3::default();
+        let mut mount = Vec3::default();
+        let mut mount_orientation = Mat3::default();
         GameApi::find_hardpoint(
             Some("HpMount"),
             info.base.ship_archetype.get(),

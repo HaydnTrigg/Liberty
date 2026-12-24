@@ -11,9 +11,7 @@ use crate::common::PhysicsSystemObjectController;
 use crate::common::PhysicsSystemPhantom;
 use crate::common::SystemId;
 use crate::common::UpdateLevel;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -244,13 +242,13 @@ impl GameObjectBase {
 pub trait GameObject: EngineObject + IPhysicsObjectUser {
     fn game_object_base(&self) -> &GameObjectBase;
     fn game_object_rc(&self) -> Rc<dyn GameObject>;
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         game_object_get_velocity(self)
     }
-    fn get_angular_velocity(&self) -> Vector {
+    fn get_angular_velocity(&self) -> Vec3 {
         game_object_get_angular_velocity(self)
     }
-    fn add_impulse_point(&self, impulse: Vector, point: Vector) {
+    fn add_impulse_point(&self, impulse: Vec3, point: Vec3) {
         if self.game_object_base().physical.borrow().is_some() {
             crate::common::PhysicsSystem::add_impulse_at_point(
                 &self.game_object_rc(),
@@ -259,22 +257,22 @@ pub trait GameObject: EngineObject + IPhysicsObjectUser {
             );
         }
     }
-    fn add_impulse(&self, impulse: Vector) {
+    fn add_impulse(&self, impulse: Vec3) {
         if self.game_object_base().physical.borrow().is_some() {
             crate::common::PhysicsSystem::linear_impulse(&self.game_object_rc(), impulse, 1.0);
         }
     }
-    fn get_moment_of_inertia(&self) -> Vector {
+    fn get_moment_of_inertia(&self) -> Vec3 {
         if self.game_object_base().physical.borrow().is_some() {
             return crate::common::PhysicsSystem::get_moment_of_inertia(&self.game_object_rc());
         }
-        Vector::new(0.0, 0.0, 0.0)
+        Vec3::new(0.0, 0.0, 0.0)
     }
     fn hierarchy_radius(&self) -> f32 {
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         self.hierarchy_radius_center(&mut center)
     }
-    fn hierarchy_radius_center(&self, center: &mut Vector) -> f32 {
+    fn hierarchy_radius_center(&self, center: &mut Vec3) -> f32 {
         self.get_physical_radius(center)
     }
     fn instance_to_part(&self, instance: Option<&Rc<EngineInstance>>) -> u32 {
@@ -359,7 +357,7 @@ pub trait GameObject: EngineObject + IPhysicsObjectUser {
     fn enable_controllers(&self) {
         game_object_enable_controllers(self)
     }
-    fn get_surface_extents(&self, minimum: &mut Vector, maximum: &mut Vector) -> bool {
+    fn get_surface_extents(&self, minimum: &mut Vec3, maximum: &mut Vec3) -> bool {
         game_object_get_surface_extents(self, minimum, maximum)
     }
     fn flag_part_as_shield(&self, part: u32) {
@@ -388,33 +386,33 @@ pub trait GameObject: EngineObject + IPhysicsObjectUser {
             }
         }
     }
-    fn get_physical_radius(&self, center: &mut Vector) -> f32 {
+    fn get_physical_radius(&self, center: &mut Vec3) -> f32 {
         game_object_get_physical_radius(self, center)
     }
-    fn get_center_of_mass(&self) -> Vector {
+    fn get_center_of_mass(&self) -> Vec3 {
         game_object_get_center_of_mass(self)
     }
     fn get_mass(&self) -> f32 {
         game_object_get_mass(self)
     }
-    fn beam_object(&self, position: Vector, orientation: Matrix3, wake: bool) {
+    fn beam_object(&self, position: Vec3, orientation: Mat3, wake: bool) {
         game_object_beam_object(self, position, orientation, wake)
     }
 }
 
-pub fn game_object_get_velocity<This: GameObject + ?Sized>(this: &This) -> Vector {
+pub fn game_object_get_velocity<This: GameObject + ?Sized>(this: &This) -> Vec3 {
     if this.game_object_base().physical.borrow().is_some() {
         return crate::common::PhysicsSystem::get_velocity(&this.game_object_rc());
     }
-    Vector::new(0.0, 0.0, 0.0)
+    Vec3::new(0.0, 0.0, 0.0)
 }
 
-pub fn game_object_get_angular_velocity<This: GameObject + ?Sized>(this: &This) -> Vector {
+pub fn game_object_get_angular_velocity<This: GameObject + ?Sized>(this: &This) -> Vec3 {
     if this.game_object_base().physical.borrow().is_some() {
         return this.get_orientation()
             * crate::common::PhysicsSystem::get_local_angular_velocity(&this.game_object_rc());
     }
-    Vector::new(0.0, 0.0, 0.0)
+    Vec3::new(0.0, 0.0, 0.0)
 }
 
 pub fn game_object_has_part<This: GameObject + ?Sized>(this: &This, part: u32) -> bool {
@@ -483,8 +481,8 @@ pub fn game_object_enable_controllers<This: GameObject + ?Sized>(_this: &This) {
 
 pub fn game_object_get_surface_extents<This: GameObject + ?Sized>(
     this: &This,
-    minimum: &mut Vector,
-    maximum: &mut Vector,
+    minimum: &mut Vec3,
+    maximum: &mut Vec3,
 ) -> bool {
     let extents = this.game_object_base().surface_extents.borrow().clone();
     if let Some(extents) = extents {
@@ -511,7 +509,7 @@ pub fn game_object_unmake_physical<This: GameObject + ?Sized>(this: &This) {
 
 pub fn game_object_get_physical_radius<This: GameObject + ?Sized>(
     this: &This,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> f32 {
     if this.game_object_base().physical.borrow().is_some() {
         return crate::common::PhysicsSystem::get_bounding_radius(
@@ -521,18 +519,22 @@ pub fn game_object_get_physical_radius<This: GameObject + ?Sized>(
         );
     }
     let mut radius = -1.0f32;
-    *center = Vector::default();
+    *center = Vec3::default();
     let instance = this.engine_object_base().instance.borrow().clone();
     if let Some(instance) = instance {
         let (sphere_radius, sphere_center) = instance.get_bounding_sphere(true);
         radius = sphere_radius;
         *center = sphere_center;
     }
-    *center = this.engine_object_base().transform.get() * *center;
+    *center = this
+        .engine_object_base()
+        .transform
+        .get()
+        .transform_point3(*center);
     radius
 }
 
-pub fn game_object_get_center_of_mass<This: GameObject + ?Sized>(this: &This) -> Vector {
+pub fn game_object_get_center_of_mass<This: GameObject + ?Sized>(this: &This) -> Vec3 {
     if this.game_object_base().physical.borrow().is_some() {
         return crate::common::PhysicsSystem::get_center_of_mass(&this.game_object_rc());
     }
@@ -548,8 +550,8 @@ pub fn game_object_get_mass<This: GameObject + ?Sized>(this: &This) -> f32 {
 
 pub fn game_object_beam_object<This: GameObject + ?Sized>(
     this: &This,
-    position: Vector,
-    orientation: Matrix3,
+    position: Vec3,
+    orientation: Mat3,
     wake: bool,
 ) {
     crate::common::PhysicsSystem::beam_with_children(
@@ -597,22 +599,22 @@ impl IInstanceHandler for GameObjectBase {
     fn destroy_instance(&self) {
         crate::common::game_object_destroy_instance(self)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         crate::common::engine_object_set_position(self, position)
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         crate::common::engine_object_get_position(self)
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         crate::common::engine_object_set_orientation(self, orientation)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         crate::common::engine_object_get_orientation(self)
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         crate::common::engine_object_set_transform(self, transform)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         crate::common::engine_object_get_transform(self)
     }
     fn joint_changed(&self) -> bool {

@@ -2,13 +2,11 @@ use crate::ClientConfig;
 use crate::flight::EffectMeshes;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::text::AsciiLowerCaseComparer;
@@ -41,7 +39,7 @@ impl AlchemyRoute {
             }
         }
     }
-    fn play(id: u32, batched: bool, placement: &Transform, camera: &Rc<dyn IFxCamera>) -> bool {
+    fn play(id: u32, batched: bool, placement: &Affine3, camera: &Rc<dyn IFxCamera>) -> bool {
         let alchemy = RenderHost::alchemy();
         let node = alchemy.create_node();
         let Some(effect) = alchemy.runtime().effect_library().create(Some(&node), id) else {
@@ -98,15 +96,17 @@ impl AlchemyRoute {
         let mut meshes = None;
         EffectMeshes::create_factory(&mut meshes);
         alchemy.runtime().set_mesh_factory(meshes);
-        let mut camera_place = Transform::identity();
-        camera_place.translation = Vector::new(100.0, -50.0, 160.0);
+        let mut camera_place = Affine3::IDENTITY;
+        camera_place.translation = Vec3::new(100.0, -50.0, 160.0);
         let camera: Rc<dyn IFxCamera> = Rc::new(FixedCamera {
             transform: camera_place,
             inverse: camera_place.inverse(),
         });
-        let mut placement = Transform::identity();
-        placement.orientation.set_orientation(10.0, 20.0, 30.0);
-        placement.translation = Vector::new(100.0, -50.0, 25.0);
+        let mut placement = Affine3::IDENTITY;
+        placement.matrix3 = Mat3::from_rotation_z(20.0_f32.to_radians())
+            * Mat3::from_rotation_x(10.0_f32.to_radians())
+            * Mat3::from_rotation_y(30.0_f32.to_radians());
+        placement.translation = Vec3::new(100.0, -50.0, 25.0);
         FxRandom::reset();
         let trace = Rc::new(RefCell::new(DrawTrace::new()));
         RenderHost::pipeline()
@@ -142,8 +142,8 @@ impl AlchemyRoute {
 }
 
 struct FixedCamera {
-    transform: Transform,
-    inverse: Transform,
+    transform: Affine3,
+    inverse: Affine3,
 }
 
 impl IRenderCamera for FixedCamera {
@@ -171,7 +171,7 @@ impl IRenderCamera for FixedCamera {
     fn vertical_projection_constant(&self) -> f32 {
         1.0
     }
-    fn object_visibility(&self, _view_position: Vector, _radius: f32) -> Visibility {
+    fn object_visibility(&self, _view_position: Vec3, _radius: f32) -> Visibility {
         Visibility::FullyVisible
     }
     fn point_to_screen(
@@ -179,23 +179,23 @@ impl IRenderCamera for FixedCamera {
         _screen_x: &mut f32,
         _screen_y: &mut f32,
         _depth: &mut f32,
-        _world_vector: Vector,
+        _world_vector: Vec3,
     ) -> bool {
         false
     }
-    fn screen_to_point(&self, _world_vector: &mut Vector, _screen_x: f32, _screen_y: f32) -> f32 {
+    fn screen_to_point(&self, _world_vector: &mut Vec3, _screen_x: f32, _screen_y: f32) -> f32 {
         0.0
     }
 }
 
 impl IFxCamera for FixedCamera {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         self.transform.translation
     }
-    fn orientation(&self) -> Matrix3 {
-        self.transform.orientation
+    fn orientation(&self) -> Mat3 {
+        self.transform.matrix3
     }
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         self.inverse
     }
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {

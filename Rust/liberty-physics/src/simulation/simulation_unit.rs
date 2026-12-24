@@ -1,6 +1,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use glam::Mat3;
+
 use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
@@ -445,14 +447,10 @@ impl SimulationUnit {
         let time_since_last_psi = *current_time - core.time_of_last_psi.get();
 
         let mut world_from_core_last_psi = core.world_from_core_last_psi.get();
-        core.rotation_world_from_core_next_psi
-            .get()
-            .get_rotation_matrix(&mut world_from_core_last_psi);
-        world_from_core_last_psi.translation.add_multiple(
-            &core.position_world_from_core_last_psi.get(),
-            &core.delta_world_from_core_psis.get(),
-            time_since_last_psi,
-        );
+        world_from_core_last_psi.matrix3 =
+            Mat3::from_quat(core.rotation_world_from_core_next_psi.get());
+        world_from_core_last_psi.translation = core.position_world_from_core_last_psi.get()
+            + core.delta_world_from_core_psis.get() * time_since_last_psi;
         core.world_from_core_last_psi.set(world_from_core_last_psi);
     }
 
@@ -477,7 +475,7 @@ impl SimulationUnit {
 
             core.commit_all_async_pushes();
             fast_moving_margin = Core::OBJECT_MOVING_FAST_SPEED * Core::OBJECT_MOVING_FAST_SPEED
-                - core.speed.get().squared_length();
+                - core.speed.get().length_squared();
             core.temporarily_unmovable.set(false);
             fast_moving_flag |= fast_moving_margin.is_sign_negative();
             core_index -= 1;
@@ -487,7 +485,7 @@ impl SimulationUnit {
         self.initialize_moving_core_for_psi(&first_core, &current_time);
         first_core.commit_all_async_pushes();
         fast_moving_margin = Core::OBJECT_MOVING_FAST_SPEED * Core::OBJECT_MOVING_FAST_SPEED
-            - first_core.speed.get().squared_length();
+            - first_core.speed.get().length_squared();
         first_core.temporarily_unmovable.set(false);
         fast_moving_flag |= fast_moving_margin.is_sign_negative();
 

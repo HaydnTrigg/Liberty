@@ -49,8 +49,7 @@ use crate::screens::size_to_model;
 use crate::screens::styled_list;
 use crate::screens::to_upper_invariant;
 use crate::screens::write_neuro_net_text;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_files::text::AsciiLowerCaseComparer;
@@ -505,11 +504,7 @@ impl NeuroNetHelp {
             }
         }
     }
-    pub fn find_mission_solar(
-        base: BaseId,
-        position: &mut Vector,
-        infocard: &mut StringId,
-    ) -> bool {
+    pub fn find_mission_solar(base: BaseId, position: &mut Vec3, infocard: &mut StringId) -> bool {
         match Self::mission_created_solars()
             .iter()
             .find(|solar| solar.base_2.get() == base)
@@ -686,13 +681,13 @@ impl Window3D for NeuroNetHelp {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -725,7 +720,7 @@ impl Window3D for NeuroNetHelp {
             }
             None => self.show_place(),
         }
-        self.set_offset(Vector::new(0.0, 0.0, 0.0));
+        self.set_offset(Vec3::new(0.0, 0.0, 0.0));
         self.move_to(self.window3_d_base().transform.get().translation);
         window3_d_setup(self, parent, setup)
     }
@@ -782,7 +777,7 @@ impl IDataViewOwner for NeuroNetHelp {}
 pub struct NeuroNetHelpMissionCreatedSolar {
     pub this: Weak<Self>,
     pub base_2: Cell<BaseId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub infocard: Cell<StringId>,
 }
 
@@ -818,9 +813,9 @@ impl NeuroNetHelpControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.397, 0.238, 0.0),
+                offset: Vec3::new(0.397, 0.238, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.018, 0.018, 0.0),
+                size: Vec3::new(0.018, 0.018, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -832,7 +827,7 @@ impl NeuroNetHelpControlSet {
             Some("PlayerInfoTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.418, 0.256, 0.0),
+                position: Vec3::new(-0.418, 0.256, 0.0),
                 hardpoint: None,
                 width: 0.836,
                 height: 0.03,
@@ -846,7 +841,7 @@ impl NeuroNetHelpControlSet {
             Some("PlayerInfoText"),
             0.795,
             0.455,
-            Vector::new(-0.409, 0.208, 0.0),
+            Vec3::new(-0.409, 0.208, 0.0),
             true,
         );
         Rc::new_cyclic(|this| Self {

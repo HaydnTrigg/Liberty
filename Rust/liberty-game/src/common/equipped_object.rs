@@ -33,8 +33,7 @@ use crate::common::UpdateLevel;
 use crate::common::ai::BehaviorManager;
 use crate::common::ai::BehaviorType;
 use crate::common::notifications::Notification;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Quat, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::animation::AnimationTime;
 use liberty_engine::scene::animation::ScriptInstance;
@@ -59,7 +58,7 @@ pub struct EquippedObjectBase {
     pub notifier: RefCell<Option<Rc<dyn INotify>>>,
     pub explosion_sphere_valid: Cell<bool>,
     pub explosion_radius: Cell<f32>,
-    pub explosion_center: Cell<Vector>,
+    pub explosion_center: Cell<Vec3>,
     pub dock_animations: RefCell<Vec<Rc<EquippedObjectDockAnimation>>>,
     pub control_exclusion: Cell<ControlExclusion>,
     pub behavior_manager: RefCell<Option<Rc<BehaviorManager>>>,
@@ -89,7 +88,7 @@ impl EquippedObjectBase {
             notifier: RefCell::new(None),
             explosion_sphere_valid: Cell::new(false),
             explosion_radius: Cell::new(0.0),
-            explosion_center: Cell::new(Vector::default()),
+            explosion_center: Cell::new(Vec3::default()),
             dock_animations: RefCell::new(Vec::new()),
             control_exclusion: Cell::new(ControlExclusion::default()),
             behavior_manager: RefCell::new(None),
@@ -355,7 +354,7 @@ pub trait EquippedObject: SimpleObject {
         }
         attitude
     }
-    fn get_launch_point(&self, position: &mut Vector, orientation: &mut Matrix3, dock: i32) {
+    fn get_launch_point(&self, position: &mut Vec3, orientation: &mut Mat3, dock: i32) {
         let docks = self
             .equipped_archetype()
             .archetype_equipped_object_base()
@@ -371,17 +370,17 @@ pub trait EquippedObject: SimpleObject {
                 position,
                 orientation,
             );
-            let rotation =
-                Matrix3::from_quaternion(liberty_engine::mathematics::Quaternion::from_axis_angle(
-                    orientation.get_j(),
-                    liberty_engine::mathematics::MathConstants::PI,
-                ));
+            let rotation = Mat3::from_quat(Quat::from_axis_angle(
+                orientation.y_axis.normalize(),
+                liberty_engine::mathematics::MathConstants::PI,
+            ));
             *orientation = rotation * *orientation;
             return;
         }
         *position = self.get_position();
         *orientation = self.get_orientation();
-        orientation.y_rotate_left(liberty_engine::mathematics::MathConstants::PI);
+        *orientation =
+            Mat3::from_rotation_y(liberty_engine::mathematics::MathConstants::PI) * *orientation;
     }
     fn update_docking_animations(&self) {
         let animations = self.equipped_object_base().dock_animations.borrow().clone();
@@ -484,10 +483,10 @@ pub trait EquippedObject: SimpleObject {
     fn get_activate_state(&self, states: &mut Vec<bool>) -> bool {
         equipped_object_get_activate_state(self, states)
     }
-    fn get_sub_object_velocity(&self, sub_object_id: u16, velocity: &mut Vector) -> bool {
+    fn get_sub_object_velocity(&self, sub_object_id: u16, velocity: &mut Vec3) -> bool {
         equipped_object_get_sub_object_velocity(self, sub_object_id, velocity)
     }
-    fn get_sub_object_center_of_mass(&self, sub_object_id: u16, center: &mut Vector) -> bool {
+    fn get_sub_object_center_of_mass(&self, sub_object_id: u16, center: &mut Vec3) -> bool {
         equipped_object_get_sub_object_center_of_mass(self, sub_object_id, center)
     }
     fn get_total_max_hit_points(&self) -> f32 {
@@ -556,7 +555,7 @@ pub trait EquippedObject: SimpleObject {
     fn link_shields(&self) {
         equipped_object_link_shields(self)
     }
-    fn get_explosion_damage_bounding_sphere(&self, radius: &mut f32, center: &mut Vector) {
+    fn get_explosion_damage_bounding_sphere(&self, radius: &mut f32, center: &mut Vec3) {
         let base = self.equipped_object_base();
         if !base.explosion_sphere_valid.get() {
             base.explosion_sphere_valid.set(true);
@@ -570,18 +569,20 @@ pub trait EquippedObject: SimpleObject {
             base.explosion_center.set(explosion_center);
         }
         *radius = base.explosion_radius.get();
-        *center = self.get_transform() * base.explosion_center.get();
+        *center = self
+            .get_transform()
+            .transform_point3(base.explosion_center.get());
     }
-    fn compute_explosion_damage_bounding_sphere(&self, radius: &mut f32, center: &mut Vector) {
+    fn compute_explosion_damage_bounding_sphere(&self, radius: &mut f32, center: &mut Vec3) {
         let root = self.engine_object_base().instance.borrow().clone();
         let mut root_radius = -1.0f32;
-        let mut root_center = Vector::default();
+        let mut root_center = Vec3::default();
         if let Some(root) = &root {
             let (sphere_radius, sphere_center) = root.get_bounding_sphere(false);
             root_radius = sphere_radius;
             root_center = sphere_center;
         }
-        root_center = self.get_transform() * root_center;
+        root_center = self.get_transform().transform_point3(root_center);
         let mut min_x = root_center.x - root_radius;
         let mut max_x = root_center.x + root_radius;
         let mut min_y = root_center.y - root_radius;
@@ -596,7 +597,7 @@ pub trait EquippedObject: SimpleObject {
                 }
                 let (part_radius, part_center) = instance.get_bounding_sphere(false);
                 let sphere = GeometrySphere::new_sphere_center_sphere_radius(
-                    instance.transform() * part_center,
+                    instance.transform().transform_point3(part_center),
                     part_radius,
                 );
                 spheres.push(sphere);
@@ -608,19 +609,19 @@ pub trait EquippedObject: SimpleObject {
                 max_z = dotnet_max(max_z, sphere.center.z + sphere.radius);
             }
         }
-        *center = Vector::new(max_x + min_x, max_y + min_y, max_z + min_z) * 0.5;
+        *center = Vec3::new(max_x + min_x, max_y + min_y, max_z + min_z) * 0.5;
         *radius = dotnet_max(dotnet_max(max_x - min_x, max_y - min_y), max_z - min_z) * 0.5;
-        let mut reach = (*center - root_center).magnitude() + root_radius;
+        let mut reach = (*center - root_center).length() + root_radius;
         if reach > *radius {
             *radius = reach;
         }
         for sphere in &spheres {
-            reach = (sphere.center - *center).magnitude() + sphere.radius;
+            reach = (sphere.center - *center).length() + sphere.radius;
             if reach > *radius {
                 *radius = reach;
             }
         }
-        *center = self.get_transform().inverse_rotate_translate(*center);
+        *center = self.get_transform().inverse().transform_point3(*center);
     }
     fn required_behavior_interface(&self) -> Rc<BehaviorManager> {
         self.equipped_object_base()
@@ -1053,10 +1054,10 @@ pub fn equipped_object_get_activate_state<This: EquippedObject + ?Sized>(
 pub fn equipped_object_get_sub_object_velocity<This: EquippedObject + ?Sized>(
     this: &This,
     sub_object_id: u16,
-    velocity: &mut Vector,
+    velocity: &mut Vec3,
 ) -> bool {
     *velocity = this.get_velocity();
-    let mut own = Vector::default();
+    let mut own = Vec3::default();
     if SubObjectIds::is_equipment_id(sub_object_id) {
         let external = this
             .equipped_object_base()
@@ -1087,9 +1088,9 @@ pub fn equipped_object_get_sub_object_velocity<This: EquippedObject + ?Sized>(
 pub fn equipped_object_get_sub_object_center_of_mass<This: EquippedObject + ?Sized>(
     this: &This,
     sub_object_id: u16,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> bool {
-    let mut own = Vector::default();
+    let mut own = Vec3::default();
     if SubObjectIds::is_equipment_id(sub_object_id) {
         let external = this
             .equipped_object_base()

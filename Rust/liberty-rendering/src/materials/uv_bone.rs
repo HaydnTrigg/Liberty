@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UVBone {
@@ -12,7 +12,7 @@ pub struct UVBone {
 }
 
 impl UVBone {
-    pub fn get_uv_offset(&self, look: Vector, u_offset: &mut f32, v_offset: &mut f32) -> bool {
+    pub fn get_uv_offset(&self, look: Vec3, u_offset: &mut f32, v_offset: &mut f32) -> bool {
         let mut u = self.x_to_u_scale * look.x * self.plane_distance;
         let mut v = look.y * self.y_to_v_scale * self.plane_distance;
         *u_offset = 0.0;

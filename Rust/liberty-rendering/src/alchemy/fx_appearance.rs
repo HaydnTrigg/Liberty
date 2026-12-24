@@ -1,7 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Transform;
 use liberty_graphics::textures::TextureFrame;
 
 use crate::PipelineExtensions;
@@ -12,6 +11,7 @@ use super::{
     FxParticle, FxParticleAppearance, FxParticleKind, FxParticleMotion, FxPerpAppearance,
     FxRectAppearance, FxSphere, FxTexturedProperties,
 };
+use glam::Affine3;
 
 type ParticleFilter<'a, TParticle> = &'a dyn Fn(&FxParticle<TParticle>) -> bool;
 
@@ -319,7 +319,7 @@ impl FxAppearance {
         node: &FxNode,
         blend: FxBlendPair,
         frame: &TextureFrame,
-        model_view: &Transform,
+        model_view: &Affine3,
     ) {
         let renderer = node.renderer();
         let mut pipeline = renderer.pipeline.borrow_mut();
@@ -380,7 +380,7 @@ impl FxAppearance {
         }
     }
 
-    pub fn update_transform(&self, node: &FxNode, parent_transform: &Transform) {
+    pub fn update_transform(&self, node: &FxNode, parent_transform: &Affine3) {
         match &self.kind {
             FxAppearanceKind::Particle(appearance) => {
                 appearance.update_transform(node, parent_transform)

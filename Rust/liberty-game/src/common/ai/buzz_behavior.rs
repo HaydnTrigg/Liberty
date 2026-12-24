@@ -27,8 +27,8 @@ use crate::common::ai::behavior_activate;
 use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::game_random::GameRandom;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -119,7 +119,7 @@ impl BuzzBehavior {
         self.face.set_throttle(self.turn_throttle.get());
         self.face.face_object(Some(&target));
         if pilot.surroundings.roll_active() {
-            self.face.set_up_direction(Vector::new(0.0, 0.0, 1.0));
+            self.face.set_up_direction(Vec3::new(0.0, 0.0, 1.0));
         }
         self.face.update(delta_time);
         if TurnHelper::is_facing(&pilot.own_ship, Some(&target), 0.0) {
@@ -131,7 +131,7 @@ impl BuzzBehavior {
         }
         self.r#move.set_target_object(target.get_id());
         self.r#move
-            .set_direction(-pilot.own_ship.get_orientation().get_k());
+            .set_direction(-pilot.own_ship.get_orientation().z_axis);
         self.r#move.update(delta_time);
     }
 }
@@ -225,13 +225,13 @@ impl Behavior for BuzzBehavior {
                                 self.afterburner.update(delta_time);
                                 self.r#move.set_throttle(1.0);
                                 self.r#move
-                                    .set_direction(-pilot.own_ship.get_orientation().get_k());
+                                    .set_direction(-pilot.own_ship.get_orientation().z_axis);
                                 self.r#move.update(delta_time);
                                 self.face
                                     .face_direction(pilot.own_ship.get_center() - target_center);
                                 self.face.set_throttle(1.0);
                                 if pilot.surroundings.roll_active() {
-                                    self.face.set_up_direction(Vector::new(0.0, 0.0, 1.0));
+                                    self.face.set_up_direction(Vec3::new(0.0, 0.0, 1.0));
                                 }
                                 self.face.update(delta_time);
                             } else {
@@ -392,12 +392,12 @@ impl Behavior for BuzzBehavior {
                         PassByStyle::FlyStraight => {
                             self.face.set_target_object(ObjectId::none());
                             self.face
-                                .turn(Vector::new(0.0, 0.0, self.pass_by_roll_throttle.get()));
+                                .turn(Vec3::new(0.0, 0.0, self.pass_by_roll_throttle.get()));
                             self.face.update(delta_time);
                             self.r#move.set_target_object(ObjectId::none());
                             self.r#move.set_throttle(1.0);
                             self.r#move
-                                .set_direction(-pilot.own_ship.get_orientation().get_k());
+                                .set_direction(-pilot.own_ship.get_orientation().z_axis);
                             self.r#move.update(delta_time);
                         }
                         PassByStyle::EngineKill => {

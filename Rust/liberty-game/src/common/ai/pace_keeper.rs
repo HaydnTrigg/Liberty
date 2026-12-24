@@ -8,7 +8,7 @@ use crate::common::ai::PaceZone;
 use crate::common::ai::PilotState;
 use crate::common::ai::TurnHelper;
 use crate::server::ShipAiIContentCallbackTetherStatusType;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -102,7 +102,7 @@ impl PaceKeeper {
             self.near_distance.get()
         }
     }
-    pub fn update(&self, state: &Rc<PilotState>, position: Vector) {
+    pub fn update(&self, state: &Rc<PilotState>, position: Vec3) {
         let Some(escort) = self.paced_object.get() else {
             return;
         };
@@ -116,7 +116,7 @@ impl PaceKeeper {
         let near = self.get_near_distance(cruise);
         let far = self.get_far_distance(cruise);
         let zone = PaceZone::new(
-            clearance > to_escort.magnitude(),
+            clearance > to_escort.length(),
             distance <= near - 50.0,
             distance <= far - 50.0,
         );
@@ -169,7 +169,7 @@ impl PaceKeeper {
         &self,
         state: &Rc<PilotState>,
         manager: &Rc<BehaviorManager>,
-        position: Vector,
+        position: Vec3,
     ) {
         let Some(escort) = self.paced_object.get() else {
             return;

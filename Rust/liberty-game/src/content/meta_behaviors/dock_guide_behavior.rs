@@ -30,8 +30,7 @@ use crate::server::messages::HeartbeatMessage;
 use crate::server::messages::JumpOutMessage;
 use crate::server::messages::TradelaneEnterMessage;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -100,7 +99,7 @@ impl DockGuideBehavior {
         DockGuideBehavior::new_dock_guide_behavior(&self.rc())
     }
     fn refresh_own_default(&self) {
-        let mut orientation = Matrix3::default();
+        let mut orientation = Mat3::default();
 
         goto_guide_behavior_efresh(self);
         let mut destination = self.base.destination.get();
@@ -222,7 +221,7 @@ impl MetaBehavior for DockGuideBehavior {
     fn get_destination(
         &self,
         kind: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         radius: &mut f32,
     ) -> bool {

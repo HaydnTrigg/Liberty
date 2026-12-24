@@ -9,8 +9,7 @@ use crate::flight::ObjectDatabase;
 use crate::flight::ObjectKind;
 use crate::flight::Space;
 use crate::flight::SpaceRandom;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::GameRandom;
 use liberty_game::common::Archetype;
@@ -37,7 +36,7 @@ pub struct ExplosionAction {
     pub base: ObjectActionBase,
     explosion: Rc<ArchetypeExplosion>,
     object: Rc<dyn ClientGameObject>,
-    position: Vector,
+    position: Vec3,
     time_left: Cell<f32>,
     elapsed: Cell<f32>,
     last_elapsed: Cell<f32>,
@@ -47,7 +46,7 @@ impl ExplosionAction {
     pub fn new(
         explosion: Rc<ArchetypeExplosion>,
         object: Rc<dyn ClientGameObject>,
-        position: Vector,
+        position: Vec3,
     ) -> Rc<Self> {
         let time_left =
             SpaceRandom::range(explosion.lifetime_min.get(), explosion.lifetime_max.get());
@@ -81,7 +80,7 @@ impl ExplosionAction {
     pub fn create(
         explosion: &Rc<ArchetypeExplosion>,
         object: &Rc<dyn ClientGameObject>,
-        position: Vector,
+        position: Vec3,
     ) -> Rc<dyn ObjectAction> {
         Self::new(explosion.clone(), object.clone(), position)
     }
@@ -141,11 +140,11 @@ impl ExplosionAction {
                 Space::get_player().filter(|player| player.get_id() != self.object.get_id())
         {
             let mut radius = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             player.get_physical_radius(&mut radius, &mut center);
 
             let reach = radius + self.explosion.radius.get();
-            if (self.position - center).magnitude_squared() < reach * reach {
+            if (self.position - center).length_squared() < reach * reach {
                 let indicator =
                     HudDamageIndicator::with_instance(|instance| instance.borrow().clone());
                 if let Some(indicator) = indicator {
@@ -160,12 +159,12 @@ impl ExplosionAction {
         let target_object = target.required_common_object();
         let center = target_object.get_center_of_mass();
 
-        if (center - self.position).magnitude_squared()
+        if (center - self.position).length_squared()
             < self.explosion.radius.get() * self.explosion.radius.get()
         {
             let mut direction = center - self.position;
-            if direction.magnitude_squared() != 0.0 {
-                direction.normalize();
+            if direction.length_squared() != 0.0 {
+                direction = direction.normalize();
             } else {
                 direction = RandomPoints::on_unit_sphere();
             }
@@ -213,11 +212,11 @@ impl ExplosionAction {
             let center = self.object.get_center_of_mass();
             let velocity = self.object.get_velocity();
             let mut direction = PhysicsSystem::get_center_of_mass(part) - center;
-            if f64::from(direction.magnitude()) < 0.0001 {
+            if f64::from(direction.length()) < 0.0001 {
                 direction = RandomPoints::on_unit_sphere();
             }
             let impulse = self.explosion.debris_impulse.get();
-            direction *= impulse / direction.magnitude();
+            direction *= impulse / direction.length();
             direction += RandomPoints::inside_sphere(impulse * 0.25);
             PhysicsSystem::add_to_velocity(part, velocity);
             part.add_impulse(direction);
@@ -316,10 +315,10 @@ impl ExplosionAction {
             );
 
             let mut velocity = offset;
-            velocity.resize(
-                (SpaceRandom::next_fraction()
-                    * f64::from(self.explosion.debris_impulse.get() * 2.0)) as f32,
-            );
+            velocity = velocity.normalize()
+                * ((SpaceRandom::next_fraction()
+                    * f64::from(self.explosion.debris_impulse.get() * 2.0))
+                    as f32);
             velocity += self.object.get_velocity();
             PhysicsSystem::add_to_velocity(&debris, velocity);
             PhysicsSystem::add_to_local_angular_velocity(&debris, RandomPoints::inside_sphere(5.0));
@@ -351,7 +350,8 @@ impl ObjectAction for ExplosionAction {
         let effects = self.explosion.effects.borrow().clone();
         for effect in &effects {
             if self.due(effect.time) {
-                let transform = Transform::new(self.object.get_orientation(), self.position);
+                let transform =
+                    Affine3::from_mat3_translation(self.object.get_orientation(), self.position);
                 CreateEffectFactory::basic().create(
                     effect.effect_id,
                     transform,

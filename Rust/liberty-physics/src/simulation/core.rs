@@ -7,6 +7,7 @@ use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
 use crate::world::*;
+use glam::{Affine3, Mat3, Quat, Vec3, Vec4};
 
 pub struct Core {
     this: Weak<Core>,
@@ -16,9 +17,9 @@ pub struct Core {
     pub rotation_inertias_are_equal: Cell<bool>,
     pub upper_limit_radius: Cell<f32>,
     pub max_surface_deviation: Cell<f32>,
-    pub rotation_inertia: Cell<FloatPoint>,
-    pub rotation_speed_damp_factor: Cell<FloatPoint>,
-    pub inverse_rotation_inertia: Cell<FloatPoint>,
+    pub rotation_inertia: Cell<Vec4>,
+    pub rotation_speed_damp_factor: Cell<Vec3>,
+    pub inverse_rotation_inertia: Cell<Vec4>,
     pub speed_damp_factor: Cell<f32>,
     pub inverse_object_diameter: Cell<f32>,
     pub objects: RefCell<Vec<Rc<RealObject>>>,
@@ -27,16 +28,16 @@ pub struct Core {
     pub temporarily_unmovable: Cell<bool>,
     pub time_of_last_psi: Cell<PhysicsTime>,
     pub inverse_delta_time: Cell<f32>,
-    pub rotation_speed_change: Cell<FloatPoint>,
-    pub speed_change: Cell<FloatPoint>,
-    pub rotation_speed: Cell<FloatPoint>,
-    pub speed: Cell<FloatPoint>,
-    pub position_world_from_core_last_psi: Cell<FloatPoint>,
-    pub delta_world_from_core_psis: Cell<FloatPoint>,
-    pub rotation_world_from_core_last_psi: Cell<FloatQuaternion>,
-    pub rotation_world_from_core_next_psi: Cell<FloatQuaternion>,
-    pub world_from_core_last_psi: Cell<TransformMatrix>,
-    pub rotation_axis_world_space: Cell<FloatPoint>,
+    pub rotation_speed_change: Cell<Vec3>,
+    pub speed_change: Cell<Vec3>,
+    pub rotation_speed: Cell<Vec3>,
+    pub speed: Cell<Vec3>,
+    pub position_world_from_core_last_psi: Cell<Vec3>,
+    pub delta_world_from_core_psis: Cell<Vec3>,
+    pub rotation_world_from_core_last_psi: Cell<Quat>,
+    pub rotation_world_from_core_next_psi: Cell<Quat>,
+    pub world_from_core_last_psi: Cell<Affine3>,
+    pub rotation_axis_world_space: Cell<Vec3>,
     pub current_speed: Cell<f32>,
     pub absolute_omega: Cell<f32>,
     pub max_surface_rotation_speed: Cell<f32>,
@@ -45,8 +46,8 @@ pub struct Core {
     pub environment: WeakLink<PhysicsEnvironment>,
     pub simulation_unit_of_core: Link<SimulationUnit>,
     pub time_of_calm_reference: Cell<[PhysicsTime; 2]>,
-    pub rotation_world_from_core_calm_reference: Cell<[FloatQuaternion; 2]>,
-    pub position_world_from_core_calm_reference: Cell<[FloatPoint; 2]>,
+    pub rotation_world_from_core_calm_reference: Cell<[Quat; 2]>,
+    pub position_world_from_core_calm_reference: Cell<[Vec3; 2]>,
     pub union_find_parent: OptLink<Core>,
     pub old_sync_info: Cell<Option<OldSyncRotation>>,
     pub min_distance_event_timestamp: Cell<i32>,
@@ -60,9 +61,9 @@ impl ISerialNumbered for Core {
 
 pub struct TestSurfacePoint<'a> {
     pub core: &'a Core,
-    pub core_point: &'a FloatPoint,
-    pub translation_speed: &'a FloatPoint,
-    pub rotation_speed: &'a FloatPoint,
+    pub core_point: &'a Vec3,
+    pub translation_speed: &'a Vec3,
+    pub rotation_speed: &'a Vec3,
 }
 
 impl Core {
@@ -76,8 +77,8 @@ impl Core {
 
     pub fn new(
         real_object: &Rc<RealObject>,
-        world_from_object_rotation: &FloatQuaternion,
-        position: &FloatPoint,
+        world_from_object_rotation: &Quat,
+        position: &Vec3,
         physically_unmovable: bool,
     ) -> Rc<Core> {
         let core = Rc::new_cyclic(|this| Core {
@@ -88,9 +89,9 @@ impl Core {
             rotation_inertias_are_equal: Cell::new(false),
             upper_limit_radius: Cell::new(0.0),
             max_surface_deviation: Cell::new(0.0),
-            rotation_inertia: Cell::new(FloatPoint::default()),
-            rotation_speed_damp_factor: Cell::new(FloatPoint::default()),
-            inverse_rotation_inertia: Cell::new(FloatPoint::default()),
+            rotation_inertia: Cell::new(Vec4::ZERO),
+            rotation_speed_damp_factor: Cell::new(Vec3::default()),
+            inverse_rotation_inertia: Cell::new(Vec4::ZERO),
             speed_damp_factor: Cell::new(0.0),
             inverse_object_diameter: Cell::new(0.0),
             objects: RefCell::new(Vec::with_capacity(1)),
@@ -99,16 +100,16 @@ impl Core {
             temporarily_unmovable: Cell::new(false),
             time_of_last_psi: Cell::new(PhysicsTime::default()),
             inverse_delta_time: Cell::new(0.0),
-            rotation_speed_change: Cell::new(FloatPoint::default()),
-            speed_change: Cell::new(FloatPoint::default()),
-            rotation_speed: Cell::new(FloatPoint::default()),
-            speed: Cell::new(FloatPoint::default()),
-            position_world_from_core_last_psi: Cell::new(FloatPoint::default()),
-            delta_world_from_core_psis: Cell::new(FloatPoint::default()),
-            rotation_world_from_core_last_psi: Cell::new(FloatQuaternion::default()),
-            rotation_world_from_core_next_psi: Cell::new(FloatQuaternion::default()),
-            world_from_core_last_psi: Cell::new(TransformMatrix::default()),
-            rotation_axis_world_space: Cell::new(FloatPoint::default()),
+            rotation_speed_change: Cell::new(Vec3::default()),
+            speed_change: Cell::new(Vec3::default()),
+            rotation_speed: Cell::new(Vec3::default()),
+            speed: Cell::new(Vec3::default()),
+            position_world_from_core_last_psi: Cell::new(Vec3::default()),
+            delta_world_from_core_psis: Cell::new(Vec3::default()),
+            rotation_world_from_core_last_psi: Cell::new(Quat::default()),
+            rotation_world_from_core_next_psi: Cell::new(Quat::default()),
+            world_from_core_last_psi: Cell::new(Affine3::default()),
+            rotation_axis_world_space: Cell::new(Vec3::default()),
             current_speed: Cell::new(0.0),
             absolute_omega: Cell::new(0.0),
             max_surface_rotation_speed: Cell::new(0.0),
@@ -117,8 +118,8 @@ impl Core {
             environment: WeakLink::empty(),
             simulation_unit_of_core: Link::empty(),
             time_of_calm_reference: Cell::new([PhysicsTime::default(); 2]),
-            rotation_world_from_core_calm_reference: Cell::new([FloatQuaternion::default(); 2]),
-            position_world_from_core_calm_reference: Cell::new([FloatPoint::default(); 2]),
+            rotation_world_from_core_calm_reference: Cell::new([Quat::default(); 2]),
+            position_world_from_core_calm_reference: Cell::new([Vec3::default(); 2]),
             union_find_parent: OptLink::none(),
             old_sync_info: Cell::new(None),
             min_distance_event_timestamp: Cell::new(0),
@@ -132,25 +133,18 @@ impl Core {
             .simulation_units_manager
             .add_unit_to_manager(&core.simulation_unit_of_core.get());
 
-        let mut rotation_world_from_core_last_psi = *world_from_object_rotation;
-        rotation_world_from_core_last_psi.normalize();
+        let rotation_world_from_core_last_psi = world_from_object_rotation.normalize();
         core.rotation_world_from_core_last_psi
             .set(rotation_world_from_core_last_psi);
         core.rotation_world_from_core_next_psi
             .set(rotation_world_from_core_last_psi);
-        let mut position_world_from_core_last_psi = core.position_world_from_core_last_psi.get();
-        position_world_from_core_last_psi.set(position);
-        core.position_world_from_core_last_psi
-            .set(position_world_from_core_last_psi);
-        let mut delta_world_from_core_psis = core.delta_world_from_core_psis.get();
-        delta_world_from_core_psis.set_to_zero();
-        core.delta_world_from_core_psis
-            .set(delta_world_from_core_psis);
-
-        let mut world_from_core_last_psi = core.world_from_core_last_psi.get();
-        rotation_world_from_core_last_psi.get_rotation_matrix(&mut world_from_core_last_psi);
-        world_from_core_last_psi.translation.set(position);
-        core.world_from_core_last_psi.set(world_from_core_last_psi);
+        core.position_world_from_core_last_psi.set(*position);
+        core.delta_world_from_core_psis.set(Vec3::ZERO);
+        core.world_from_core_last_psi
+            .set(Affine3::from_mat3_translation(
+                Mat3::from_quat(rotation_world_from_core_last_psi),
+                *position,
+            ));
 
         core.set_radius(1000.0, 1000.0);
         core
@@ -178,28 +172,24 @@ impl Core {
         real_object.flags.set(flags);
     }
 
-    pub fn calculate_rotation_at(&self, current_time: PhysicsTime, rotation: &mut FloatQuaternion) {
+    pub fn calculate_rotation_at(&self, current_time: PhysicsTime, rotation: &mut Quat) {
         let time_since_last_psi = current_time - self.time_of_last_psi.get();
-        rotation.set_interpolate_smoothly(
-            &self.rotation_world_from_core_last_psi.get(),
-            &self.rotation_world_from_core_next_psi.get(),
+        *rotation = self.rotation_world_from_core_last_psi.get().slerp(
+            self.rotation_world_from_core_next_psi.get(),
             time_since_last_psi * self.inverse_delta_time.get(),
         );
     }
 
-    pub fn calculate_position_at(&self, current_time: PhysicsTime, position: &mut FloatPoint) {
+    pub fn calculate_position_at(&self, current_time: PhysicsTime, position: &mut Vec3) {
         let time_since_last_psi = current_time - self.time_of_last_psi.get();
-        position.add_multiple(
-            &self.position_world_from_core_last_psi.get(),
-            &self.delta_world_from_core_psis.get(),
-            time_since_last_psi,
-        );
+        *position = self.position_world_from_core_last_psi.get()
+            + self.delta_world_from_core_psis.get() * time_since_last_psi;
     }
 
-    pub fn clip_velocity(&self, velocity: &mut FloatPoint, angular_velocity: &mut FloatPoint) {
+    pub fn clip_velocity(&self, velocity: &mut Vec3, angular_velocity: &mut Vec3) {
         let environment = self.environment.get();
         let anomaly_manager = environment.anomaly_manager.clone();
-        let square_rotation_speed = angular_velocity.squared_length();
+        let square_rotation_speed = angular_velocity.length_squared();
         let max_rotation_speed = anomaly_manager.max_angular_velocity_per_psi.get()
             * environment.inverse_delta_psi_time();
         let squared_max_rotation_speed = max_rotation_speed * max_rotation_speed;
@@ -209,7 +199,7 @@ impl Core {
 
         let max_speed = anomaly_manager.max_velocity.get();
         let squared_max_speed = max_speed * max_speed;
-        let square_speed = velocity.squared_length();
+        let square_speed = velocity.length_squared();
         if square_speed > squared_max_speed {
             anomaly_manager.max_velocity_exceeded(velocity);
         }
@@ -285,32 +275,25 @@ impl Core {
 
     pub fn get_surface_speed_on_test(
         &self,
-        core_point: &FloatPoint,
-        center_speed_world: &FloatPoint,
-        rotation_speed_core: &FloatPoint,
-        speed_world_out: &mut FloatPoint,
+        core_point: &Vec3,
+        center_speed_world: &Vec3,
+        rotation_speed_core: &Vec3,
+        speed_world_out: &mut Vec3,
     ) {
-        let mut speed_core = FloatPoint::default();
-        speed_core.calculate_cross_product(rotation_speed_core, core_point);
-        self.world_from_core_last_psi
+        let speed_core = rotation_speed_core.cross(*core_point);
+        *speed_world_out = self
+            .world_from_core_last_psi
             .get()
-            .transform_vector(&speed_core, speed_world_out);
-        speed_world_out.add_in_place(center_speed_world);
+            .transform_vector3(speed_core)
+            + *center_speed_world;
     }
 
-    pub fn get_surface_speed_world(
-        &self,
-        position_world: &FloatPoint,
-        speed_world_out: &mut FloatPoint,
-    ) {
+    pub fn get_surface_speed_world(&self, position_world: &Vec3, speed_world_out: &mut Vec3) {
         let world_from_core_last_psi = self.world_from_core_last_psi.get();
-        let mut angular_velocity_world = FloatPoint::default();
-        world_from_core_last_psi
-            .transform_vector(&self.rotation_speed.get(), &mut angular_velocity_world);
+        let angular_velocity_world =
+            world_from_core_last_psi.transform_vector3(self.rotation_speed.get());
         let relative_position = *position_world - world_from_core_last_psi.translation;
-        let mut rotational_speed = FloatPoint::default();
-        rotational_speed.calculate_cross_product(&angular_velocity_world, &relative_position);
-        speed_world_out.add(&self.speed.get(), &rotational_speed);
+        *speed_world_out = self.speed.get() + angular_velocity_world.cross(relative_position);
     }
 
     pub fn get_surface_speed_difference_on_test(
@@ -326,10 +309,10 @@ impl Core {
             translation_speed: other_translation_speed,
             rotation_speed: other_rotation_speed,
         }: TestSurfacePoint,
-        speed_difference_out: &mut FloatPoint,
+        speed_difference_out: &mut Vec3,
     ) {
-        let mut this_surface_speed = FloatPoint::default();
-        let mut other_surface_speed = FloatPoint::default();
+        let mut this_surface_speed = Vec3::ZERO;
+        let mut other_surface_speed = Vec3::ZERO;
         if !this_core.physically_unmovable.get() {
             this_core.get_surface_speed_on_test(
                 this_core_point,
@@ -337,8 +320,6 @@ impl Core {
                 this_rotation_speed,
                 &mut this_surface_speed,
             );
-        } else {
-            this_surface_speed.set_to_zero();
         }
 
         if !other_core.physically_unmovable.get() {
@@ -348,29 +329,18 @@ impl Core {
                 other_rotation_speed,
                 &mut other_surface_speed,
             );
-        } else {
-            other_surface_speed.set_to_zero();
         }
-        speed_difference_out.subtract(&this_surface_speed, &other_surface_speed);
+        *speed_difference_out = this_surface_speed - other_surface_speed;
     }
 
-    pub fn calculate_worst_case_virtual_mass(&self, core_point: &FloatPoint) -> f32 {
-        let mut worst_direction = FloatPoint::default();
-        worst_direction.coordinates[0] = core_point.coordinates[1] * core_point.coordinates[1]
-            + core_point.coordinates[2] * core_point.coordinates[2];
-        worst_direction.coordinates[1] = core_point.coordinates[0] * core_point.coordinates[0]
-            + core_point.coordinates[2] * core_point.coordinates[2];
-        worst_direction.coordinates[2] = core_point.coordinates[0] * core_point.coordinates[0]
-            + core_point.coordinates[1] * core_point.coordinates[1];
-        let direction = worst_direction;
-        worst_direction.set_pairwise_product(&direction, &self.inverse_rotation_inertia.get());
-        let mut max_inverse_inertia = worst_direction.coordinates[0];
-        if worst_direction.coordinates[1] > max_inverse_inertia {
-            max_inverse_inertia = worst_direction.coordinates[1];
-        }
-        if worst_direction.coordinates[2] > max_inverse_inertia {
-            max_inverse_inertia = worst_direction.coordinates[2];
-        }
+    pub fn calculate_worst_case_virtual_mass(&self, core_point: &Vec3) -> f32 {
+        let direction = Vec3::new(
+            core_point.y * core_point.y + core_point.z * core_point.z,
+            core_point.x * core_point.x + core_point.z * core_point.z,
+            core_point.x * core_point.x + core_point.y * core_point.y,
+        );
+        let worst_direction = direction * self.inverse_rotation_inertia.get().truncate();
+        let max_inverse_inertia = worst_direction.max_element();
         let inverse_virtual_mass = self.inverse_mass() + max_inverse_inertia;
 
         1.0 / inverse_virtual_mass
@@ -496,12 +466,12 @@ impl Core {
 
     pub fn calculate_correct_virtual_mass(
         &self,
-        core_point: &FloatPoint,
-        direction_core: &FloatPoint,
-        direction_world: &FloatPoint,
+        core_point: &Vec3,
+        direction_core: &Vec3,
+        direction_world: &Vec3,
     ) -> f32 {
-        let mut test_center_speed = FloatPoint::default();
-        let mut test_rotation_speed = FloatPoint::default();
+        let mut test_center_speed = Vec3::default();
+        let mut test_rotation_speed = Vec3::default();
         self.test_push_core(
             core_point,
             direction_core,
@@ -510,7 +480,7 @@ impl Core {
             &mut test_rotation_speed,
         );
 
-        let mut test_surface_speed = FloatPoint::default();
+        let mut test_surface_speed = Vec3::default();
         self.get_surface_speed_on_test(
             core_point,
             &test_center_speed,
@@ -521,11 +491,9 @@ impl Core {
         1.0 / speed_after_test_push
     }
 
-    pub fn get_energy_on_test(&self, speed: &FloatPoint, rotation_speed: &FloatPoint) -> f32 {
-        let mut energy = speed.squared_length() * self.mass();
-        let mut squared_rotation_speed = FloatPoint::default();
-        squared_rotation_speed.set_pairwise_product(rotation_speed, rotation_speed);
-        energy += squared_rotation_speed.dot_product(&self.rotation_inertia.get());
+    pub fn get_energy_on_test(&self, speed: &Vec3, rotation_speed: &Vec3) -> f32 {
+        let mut energy = speed.length_squared() * self.mass();
+        energy += (*rotation_speed * *rotation_speed).dot(self.rotation_inertia.get().truncate());
         0.5 * energy
     }
 
@@ -537,22 +505,19 @@ impl Core {
     pub fn calculate_at_matrix(
         &self,
         current_time: PhysicsTime,
-        world_from_core_out: &mut TransformMatrix,
+        world_from_core_out: &mut Affine3,
     ) {
         if self.movement_state.get().is_simulated() {
             let time_since_last_psi = current_time - self.time_of_last_psi.get();
             if time_since_last_psi != 0.0 {
-                let mut rotation = FloatQuaternion::default();
-                rotation.set_interpolate_smoothly(
-                    &self.rotation_world_from_core_last_psi.get(),
-                    &self.rotation_world_from_core_next_psi.get(),
+                let rotation = self.rotation_world_from_core_last_psi.get().slerp(
+                    self.rotation_world_from_core_next_psi.get(),
                     time_since_last_psi * self.inverse_delta_time.get(),
                 );
-                rotation.get_rotation_matrix(world_from_core_out);
-                world_from_core_out.translation.add_multiple(
-                    &self.position_world_from_core_last_psi.get(),
-                    &self.delta_world_from_core_psis.get(),
-                    time_since_last_psi,
+                *world_from_core_out = Affine3::from_mat3_translation(
+                    Mat3::from_quat(rotation),
+                    self.position_world_from_core_last_psi.get()
+                        + self.delta_world_from_core_psis.get() * time_since_last_psi,
                 );
                 return;
             }
@@ -561,12 +526,8 @@ impl Core {
     }
 
     pub fn abort_all_async_pushes(&self) {
-        let mut rotation_speed_change = self.rotation_speed_change.get();
-        rotation_speed_change.set_to_zero();
-        self.rotation_speed_change.set(rotation_speed_change);
-        let mut speed_change = self.speed_change.get();
-        speed_change.set_to_zero();
-        self.speed_change.set(speed_change);
+        self.rotation_speed_change.set(Vec3::ZERO);
+        self.speed_change.set(Vec3::ZERO);
     }
 
     pub fn global_damp_core(&self, delta_time: f32) {
@@ -574,10 +535,8 @@ impl Core {
 
         if core.movement_state.get() >= MovementType::Slow {
             let slow_extra_damping = 0.1f32;
-            let slow_extra_rotation_damping =
-                FloatPoint::new(slow_extra_damping, slow_extra_damping, slow_extra_damping);
             let rotation_damp_factor =
-                core.rotation_speed_damp_factor.get() + slow_extra_rotation_damping;
+                core.rotation_speed_damp_factor.get() + Vec3::splat(slow_extra_damping);
 
             core.damp_object(
                 delta_time,
@@ -593,36 +552,19 @@ impl Core {
         }
     }
 
-    pub fn async_center_push_core_multiple_world(&self, delta_speed: &FloatPoint, factor: f32) {
-        let mut speed_change = self.speed_change.get();
-        speed_change.add_multiple_in_place(delta_speed, factor * self.inverse_mass());
-        self.speed_change.set(speed_change);
+    pub fn async_center_push_core_multiple_world(&self, delta_speed: &Vec3, factor: f32) {
+        self.speed_change
+            .update(|speed_change| speed_change + *delta_speed * (factor * self.inverse_mass()));
     }
 
-    pub fn damp_object(
-        &self,
-        delta_time: f32,
-        rotation_factor: &FloatPoint,
-        mut speed_factor: f32,
-    ) {
+    pub fn damp_object(&self, delta_time: f32, rotation_factor: &Vec3, mut speed_factor: f32) {
         let rotation_damping = *rotation_factor * delta_time;
 
-        let squared_length = rotation_damping.squared_length();
-
-        let mut rotation_scale = FloatPoint::default();
-        if squared_length < 0.5 {
-            rotation_scale.set_xyz(
-                1.0 - rotation_damping.coordinates[0],
-                1.0 - rotation_damping.coordinates[1],
-                1.0 - rotation_damping.coordinates[2],
-            );
+        let rotation_scale = if rotation_damping.length_squared() < 0.5 {
+            Vec3::ONE - rotation_damping
         } else {
-            rotation_scale.set_xyz(
-                (-rotation_damping.coordinates[0]).exp(),
-                (-rotation_damping.coordinates[1]).exp(),
-                (-rotation_damping.coordinates[2]).exp(),
-            );
-        }
+            (-rotation_damping).exp()
+        };
 
         let speed_damping = speed_factor * delta_time;
         if speed_damping < 0.9 {
@@ -631,30 +573,24 @@ impl Core {
             speed_factor = (-speed_damping).exp();
         }
         let core = self;
-        let mut rotation_speed = core.rotation_speed.get();
-        let current_rotation_speed = rotation_speed;
-        rotation_speed.set_pairwise_product(&current_rotation_speed, &rotation_scale);
-        core.rotation_speed.set(rotation_speed);
-        let mut speed = core.speed.get();
-        speed.multiply(speed_factor);
-        core.speed.set(speed);
+        core.rotation_speed
+            .update(|rotation_speed| rotation_speed * rotation_scale);
+        core.speed.update(|speed| speed * speed_factor);
     }
 
-    pub fn set_rotation_inertia(&self, rotation_inertia: &FloatPoint) {
-        let mut own_rotation_inertia = self.rotation_inertia.get();
-        own_rotation_inertia.set(rotation_inertia);
-        self.rotation_inertia.set(own_rotation_inertia);
+    pub fn set_rotation_inertia(&self, rotation_inertia: Vec4) {
+        self.rotation_inertia.set(rotation_inertia);
         self.recalculate_derived_values();
     }
 
     pub fn async_push_core(
         &self,
-        core_point: &FloatPoint,
-        impulse_in_core: &FloatPoint,
-        impulse_in_world: &FloatPoint,
+        core_point: &Vec3,
+        impulse_in_core: &Vec3,
+        impulse_in_world: &Vec3,
     ) {
-        let mut rotation_change = FloatPoint::default();
-        let mut center_change = FloatPoint::default();
+        let mut rotation_change = Vec3::default();
+        let mut center_change = Vec3::default();
         self.test_push_core(
             core_point,
             impulse_in_core,
@@ -663,71 +599,58 @@ impl Core {
             &mut rotation_change,
         );
 
-        let mut rotation_speed_change = self.rotation_speed_change.get();
-        rotation_speed_change.add_in_place(&rotation_change);
-        self.rotation_speed_change.set(rotation_speed_change);
-        let mut speed_change = self.speed_change.get();
-        speed_change.add_in_place(&center_change);
-        self.speed_change.set(speed_change);
+        self.rotation_speed_change
+            .update(|rotation_speed_change| rotation_speed_change + rotation_change);
+        self.speed_change
+            .update(|speed_change| speed_change + center_change);
     }
 
     pub fn async_rotation_push_core_multiple_world(
         &self,
-        angular_impulse_world: &FloatPoint,
+        angular_impulse_world: &Vec3,
         factor: f32,
     ) {
         let world_from_core = self.world_from_core_last_psi.get();
-        let mut angular_impulse_core = FloatPoint::default();
-        world_from_core.inverse_transform_vector(angular_impulse_world, &mut angular_impulse_core);
+        let angular_impulse_core = world_from_core.matrix3.transpose() * *angular_impulse_world;
 
-        let mut angular_velocity_change = FloatPoint::default();
-        angular_velocity_change
-            .set_pairwise_product(&angular_impulse_core, &self.inverse_rotation_inertia.get());
-        let mut rotation_speed_change = self.rotation_speed_change.get();
-        rotation_speed_change.add_multiple_in_place(&angular_velocity_change, factor);
-        self.rotation_speed_change.set(rotation_speed_change);
+        let angular_velocity_change =
+            angular_impulse_core * self.inverse_rotation_inertia.get().truncate();
+        self.rotation_speed_change.update(|rotation_speed_change| {
+            rotation_speed_change + angular_velocity_change * factor
+        });
     }
 
     pub fn test_push_core(
         &self,
-        core_point: &FloatPoint,
-        impulse_in_core: &FloatPoint,
-        impulse_in_world: &FloatPoint,
-        speed_out: &mut FloatPoint,
-        rotation_out: &mut FloatPoint,
+        core_point: &Vec3,
+        impulse_in_core: &Vec3,
+        impulse_in_world: &Vec3,
+        speed_out: &mut Vec3,
+        rotation_out: &mut Vec3,
     ) {
-        let mut angular_impulse = FloatPoint::default();
-        angular_impulse.calculate_cross_product(core_point, impulse_in_core);
-        rotation_out.set_pairwise_product(&angular_impulse, &self.inverse_rotation_inertia.get());
-        speed_out.set_multiple(impulse_in_world, self.inverse_mass());
+        let angular_impulse = core_point.cross(*impulse_in_core);
+        *rotation_out = angular_impulse * self.inverse_rotation_inertia.get().truncate();
+        *speed_out = *impulse_in_world * self.inverse_mass();
     }
 
     pub fn async_rotation_push_core_multiple_core(
         &self,
-        normalized_core_axis: &FloatPoint,
+        normalized_core_axis: &Vec3,
         rotation_impulse: f32,
     ) {
-        let mut angular_velocity_change = FloatPoint::default();
-        angular_velocity_change
-            .set_pairwise_product(normalized_core_axis, &self.inverse_rotation_inertia.get());
-        let mut rotation_speed_change = self.rotation_speed_change.get();
-        rotation_speed_change.add_multiple_in_place(&angular_velocity_change, rotation_impulse);
-        self.rotation_speed_change.set(rotation_speed_change);
+        let angular_velocity_change =
+            *normalized_core_axis * self.inverse_rotation_inertia.get().truncate();
+        self.rotation_speed_change.update(|rotation_speed_change| {
+            rotation_speed_change + angular_velocity_change * rotation_impulse
+        });
     }
 
     pub fn commit_all_async_pushes(&self) {
-        let mut rotation_speed = self.rotation_speed.get();
-        rotation_speed.add_in_place(&self.rotation_speed_change.get());
-        self.rotation_speed.set(rotation_speed);
-        let mut speed = self.speed.get();
-        speed.add_in_place(&self.speed_change.get());
-        self.speed.set(speed);
-        let mut speed_change = self.speed_change.get();
-        speed_change.set_to_zero();
-        self.speed_change.set(speed_change);
-        let mut rotation_speed_change = self.rotation_speed_change.get();
-        rotation_speed_change.set_to_zero();
-        self.rotation_speed_change.set(rotation_speed_change);
+        self.rotation_speed
+            .update(|rotation_speed| rotation_speed + self.rotation_speed_change.get());
+        self.speed.update(|speed| speed + self.speed_change.get());
+        self.speed_change.set(Vec3::ZERO);
+        self.rotation_speed_change.set(Vec3::ZERO);
     }
 
     pub fn calculate_next_psi_matrix_zero_speed(&self, simulation_event: &SimulationEvent) {
@@ -738,19 +661,11 @@ impl Core {
             .set(self.rotation_world_from_core_last_psi.get());
 
         self.absolute_omega.set(0.0);
-        let mut speed = self.speed.get();
-        speed.set_to_zero();
-        self.speed.set(speed);
-        let mut delta_world_from_core_psis = self.delta_world_from_core_psis.get();
-        delta_world_from_core_psis.set_to_zero();
-        self.delta_world_from_core_psis
-            .set(delta_world_from_core_psis);
+        self.speed.set(Vec3::ZERO);
+        self.delta_world_from_core_psis.set(Vec3::ZERO);
         self.current_speed.set(0.0);
         self.max_surface_rotation_speed.set(0.0);
-        let mut rotation_axis_world_space = self.rotation_axis_world_space.get();
-        rotation_axis_world_space.set_xyz(1.0, 0.0, 0.0);
-        self.rotation_axis_world_space
-            .set(rotation_axis_world_space);
+        self.rotation_axis_world_space.set(Vec3::X);
     }
 
     pub fn link_object(&self, real_object: &Rc<RealObject>) {
@@ -770,22 +685,11 @@ impl Core {
 
     pub fn stop_movement_without_collision_recheck(&self) {
         self.movement_state.set(MovementType::NotSimulated);
-        let mut speed = self.speed.get();
-        speed.set_to_zero();
-        self.speed.set(speed);
-        let mut rotation_speed = self.rotation_speed.get();
-        rotation_speed.set_to_zero();
-        self.rotation_speed.set(rotation_speed);
-        let mut speed_change = self.speed_change.get();
-        speed_change.set_to_zero();
-        self.speed_change.set(speed_change);
-        let mut rotation_speed_change = self.rotation_speed_change.get();
-        rotation_speed_change.set_to_zero();
-        self.rotation_speed_change.set(rotation_speed_change);
-        let mut delta_world_from_core_psis = self.delta_world_from_core_psis.get();
-        delta_world_from_core_psis.set_to_zero();
-        self.delta_world_from_core_psis
-            .set(delta_world_from_core_psis);
+        self.speed.set(Vec3::ZERO);
+        self.rotation_speed.set(Vec3::ZERO);
+        self.speed_change.set(Vec3::ZERO);
+        self.rotation_speed_change.set(Vec3::ZERO);
+        self.delta_world_from_core_psis.set(Vec3::ZERO);
 
         let simulation_event = SimulationEvent::new_psi(&self.environment.get());
         self.calculate_next_psi_matrix_zero_speed(&simulation_event);
@@ -849,41 +753,35 @@ impl Core {
 
         let current_time = self.environment.get().current_time.get();
 
-        old_sync_info.rotation_speed.set(&self.rotation_speed.get());
+        old_sync_info.rotation_speed = self.rotation_speed.get();
         old_sync_info.rotation_world_from_core_next_psi =
             self.rotation_world_from_core_next_psi.get();
         self.old_sync_info.set(Some(old_sync_info));
 
-        let mut step_rotation = FloatQuaternion::default();
-        step_rotation.set_inverse_product(
-            &self.rotation_world_from_core_last_psi.get(),
-            &self.rotation_world_from_core_next_psi.get(),
-        );
+        let step_rotation = self.rotation_world_from_core_last_psi.get().inverse()
+            * self.rotation_world_from_core_next_psi.get();
         let mut rotation_world_from_core_next_psi = self.rotation_world_from_core_next_psi.get();
         self.calculate_rotation_at(current_time, &mut rotation_world_from_core_next_psi);
         self.rotation_world_from_core_next_psi
             .set(rotation_world_from_core_next_psi);
         let mut world_from_core_last_psi = self.world_from_core_last_psi.get();
-        rotation_world_from_core_next_psi.get_rotation_matrix(&mut world_from_core_last_psi);
+        world_from_core_last_psi.matrix3 = Mat3::from_quat(rotation_world_from_core_next_psi);
         self.calculate_position_at(current_time, &mut world_from_core_last_psi.translation);
         self.world_from_core_last_psi.set(world_from_core_last_psi);
 
         if !self.rotation_inertias_are_equal.get() {
             let angle_to_speed_factor = 2.0 * self.inverse_delta_time.get();
-            let mut rotation_speed = self.rotation_speed.get();
-            rotation_speed.set_xyz(
+            self.rotation_speed.set(Vec3::new(
                 angle_to_speed_factor * step_rotation.x.asin(),
                 angle_to_speed_factor * step_rotation.y.asin(),
                 angle_to_speed_factor * step_rotation.z.asin(),
-            );
-            self.rotation_speed.set(rotation_speed);
+            ));
         }
     }
 
     pub fn undo_synchronize_rotation_z(&self) {
-        let mut rotation_speed = self.rotation_speed.get();
-        rotation_speed.set(&self.required_old_sync_info().rotation_speed);
-        self.rotation_speed.set(rotation_speed);
+        self.rotation_speed
+            .set(self.required_old_sync_info().rotation_speed);
         self.rotation_world_from_core_next_psi.set(
             self.required_old_sync_info()
                 .rotation_world_from_core_next_psi,
@@ -892,48 +790,32 @@ impl Core {
     }
 
     pub fn recalculate_derived_values(&self) {
-        let mut inverse_inertia = self.inverse_rotation_inertia.get();
+        let inverse_inertia = self.rotation_inertia.get().truncate().recip();
+        self.inverse_rotation_inertia
+            .set(inverse_inertia.extend(1.0 / self.mass()));
 
-        let rotation_inertia = self.rotation_inertia.get();
-
-        inverse_inertia.set_xyz(
-            1.0 / rotation_inertia.coordinates[0],
-            1.0 / rotation_inertia.coordinates[1],
-            1.0 / rotation_inertia.coordinates[2],
-        );
-        inverse_inertia.hesse_value = 1.0 / self.mass();
-        self.inverse_rotation_inertia.set(inverse_inertia);
-
-        let inverse_inertia_differences = FloatPoint::new(
-            inverse_inertia.coordinates[1] - inverse_inertia.coordinates[2],
-            inverse_inertia.coordinates[2] - inverse_inertia.coordinates[0],
-            inverse_inertia.coordinates[0] - inverse_inertia.coordinates[1],
+        let inverse_inertia_differences = Vec3::new(
+            inverse_inertia.y - inverse_inertia.z,
+            inverse_inertia.z - inverse_inertia.x,
+            inverse_inertia.x - inverse_inertia.y,
         );
 
-        let squared_difference = inverse_inertia_differences.squared_length();
-        let squared_inverse_inertia = inverse_inertia.squared_length();
+        let squared_difference = inverse_inertia_differences.length_squared();
+        let squared_inverse_inertia = inverse_inertia.length_squared();
         const TOLERANCE: f32 = 0.1;
-        if squared_difference < squared_inverse_inertia * (TOLERANCE * TOLERANCE) {
-            self.rotation_inertias_are_equal.set(true);
-        } else {
-            self.rotation_inertias_are_equal.set(false);
-        }
+        self.rotation_inertias_are_equal
+            .set(squared_difference < squared_inverse_inertia * (TOLERANCE * TOLERANCE));
 
         self.inverse_object_diameter
             .set(0.5 / self.upper_limit_radius.get());
     }
 
-    pub fn transform_psi_matrices_core(&self, core_transform: &TransformMatrix) {
-        let world_from_core_last_psi = self.world_from_core_last_psi.get();
-        let mut result = world_from_core_last_psi;
-        world_from_core_last_psi.multiply_transform(core_transform, &mut result);
+    pub fn transform_psi_matrices_core(&self, core_transform: &Affine3) {
+        let result = self.world_from_core_last_psi.get() * *core_transform;
         self.world_from_core_last_psi.set(result);
-        let mut position_world_from_core_last_psi = self.position_world_from_core_last_psi.get();
-        position_world_from_core_last_psi.set(&result.translation);
         self.position_world_from_core_last_psi
-            .set(position_world_from_core_last_psi);
-        let mut rotation_world_from_core_last_psi = self.rotation_world_from_core_last_psi.get();
-        rotation_world_from_core_last_psi.set_from_matrix(&result);
+            .set(result.translation);
+        let rotation_world_from_core_last_psi = Quat::from_mat3(&result.matrix3);
         self.rotation_world_from_core_last_psi
             .set(rotation_world_from_core_last_psi);
         self.rotation_world_from_core_next_psi
@@ -947,9 +829,9 @@ impl Core {
         self.rotation_inertias_are_equal.set(false);
         self.upper_limit_radius.set(0.0);
         self.max_surface_deviation.set(0.0);
-        self.rotation_inertia.set(FloatPoint::default());
-        self.rotation_speed_damp_factor.set(FloatPoint::default());
-        self.inverse_rotation_inertia.set(FloatPoint::default());
+        self.rotation_inertia.set(Vec4::ZERO);
+        self.rotation_speed_damp_factor.set(Vec3::default());
+        self.inverse_rotation_inertia.set(Vec4::ZERO);
         self.speed_damp_factor.set(0.0);
         self.inverse_object_diameter.set(0.0);
         *self.objects.borrow_mut() = Vec::with_capacity(1);
@@ -958,20 +840,16 @@ impl Core {
         self.temporarily_unmovable.set(false);
         self.time_of_last_psi.set(PhysicsTime::default());
         self.inverse_delta_time.set(0.0);
-        self.rotation_speed_change.set(FloatPoint::default());
-        self.speed_change.set(FloatPoint::default());
-        self.rotation_speed.set(FloatPoint::default());
-        self.speed.set(FloatPoint::default());
-        self.position_world_from_core_last_psi
-            .set(FloatPoint::default());
-        self.delta_world_from_core_psis.set(FloatPoint::default());
-        self.rotation_world_from_core_last_psi
-            .set(FloatQuaternion::default());
-        self.rotation_world_from_core_next_psi
-            .set(FloatQuaternion::default());
-        self.world_from_core_last_psi
-            .set(TransformMatrix::default());
-        self.rotation_axis_world_space.set(FloatPoint::default());
+        self.rotation_speed_change.set(Vec3::default());
+        self.speed_change.set(Vec3::default());
+        self.rotation_speed.set(Vec3::default());
+        self.speed.set(Vec3::default());
+        self.position_world_from_core_last_psi.set(Vec3::default());
+        self.delta_world_from_core_psis.set(Vec3::default());
+        self.rotation_world_from_core_last_psi.set(Quat::default());
+        self.rotation_world_from_core_next_psi.set(Quat::default());
+        self.world_from_core_last_psi.set(Affine3::default());
+        self.rotation_axis_world_space.set(Vec3::default());
         self.current_speed.set(0.0);
         self.absolute_omega.set(0.0);
         self.max_surface_rotation_speed.set(0.0);
@@ -979,9 +857,9 @@ impl Core {
         *self.controllers_of_core.borrow_mut() = Vec::new();
         self.time_of_calm_reference.set([PhysicsTime::default(); 2]);
         self.rotation_world_from_core_calm_reference
-            .set([FloatQuaternion::default(); 2]);
+            .set([Quat::default(); 2]);
         self.position_world_from_core_calm_reference
-            .set([FloatPoint::default(); 2]);
+            .set([Vec3::default(); 2]);
         self.union_find_parent.set(None);
         self.old_sync_info.set(None);
         self.min_distance_event_timestamp.set(0);
@@ -1030,7 +908,7 @@ impl Core {
     fn stayed_near(
         &self,
         reference: i32,
-        rotation: &FloatQuaternion,
+        rotation: &Quat,
         max_translation: f32,
         max_rotation: f32,
     ) -> bool {
@@ -1041,10 +919,11 @@ impl Core {
         let upper_limit_radius = self.upper_limit_radius.get();
         self.position_world_from_core_last_psi
             .get()
-            .squared_distance_to(&position_reference)
+            .distance_squared(position_reference)
             .partial_cmp(&(max_translation * max_translation))
             != Some(Ordering::Greater)
-            && (rotation.estimate_squared_angle_to(&rotation_reference)
+            && (2.0
+                * (1.0 - rotation.dot(rotation_reference).powi(2))
                 * upper_limit_radius
                 * upper_limit_radius)
                 .partial_cmp(&(max_rotation * max_rotation))
@@ -1064,18 +943,16 @@ impl Core {
                 MovementType::Slow
             };
         }
-        let mut rotation_world_from_core_calm_reference =
-            self.rotation_world_from_core_calm_reference.get();
-        rotation_world_from_core_calm_reference[0]
-            .set(&self.rotation_world_from_core_next_psi.get());
         self.rotation_world_from_core_calm_reference
-            .set(rotation_world_from_core_calm_reference);
-        let mut position_world_from_core_calm_reference =
-            self.position_world_from_core_calm_reference.get();
-        position_world_from_core_calm_reference[0]
-            .set(&self.position_world_from_core_last_psi.get());
+            .update(|mut reference| {
+                reference[0] = self.rotation_world_from_core_next_psi.get();
+                reference
+            });
         self.position_world_from_core_calm_reference
-            .set(position_world_from_core_calm_reference);
+            .update(|mut reference| {
+                reference[0] = self.position_world_from_core_last_psi.get();
+                reference
+            });
         let mut time_of_calm_reference = self.time_of_calm_reference.get();
         time_of_calm_reference[0] = PhysicsTime::new(psi_time.time());
         self.time_of_calm_reference.set(time_of_calm_reference);
@@ -1094,18 +971,16 @@ impl Core {
             };
         }
 
-        let mut rotation_world_from_core_calm_reference =
-            self.rotation_world_from_core_calm_reference.get();
-        rotation_world_from_core_calm_reference[1]
-            .set(&self.rotation_world_from_core_last_psi.get());
         self.rotation_world_from_core_calm_reference
-            .set(rotation_world_from_core_calm_reference);
-        let mut position_world_from_core_calm_reference =
-            self.position_world_from_core_calm_reference.get();
-        position_world_from_core_calm_reference[1]
-            .set(&self.position_world_from_core_last_psi.get());
+            .update(|mut reference| {
+                reference[1] = self.rotation_world_from_core_last_psi.get();
+                reference
+            });
         self.position_world_from_core_calm_reference
-            .set(position_world_from_core_calm_reference);
+            .update(|mut reference| {
+                reference[1] = self.position_world_from_core_last_psi.get();
+                reference
+            });
         let mut time_of_calm_reference = self.time_of_calm_reference.get();
         time_of_calm_reference[1] = PhysicsTime::new(psi_time.time());
         self.time_of_calm_reference.set(time_of_calm_reference);
@@ -1130,10 +1005,8 @@ impl Core {
 
     pub fn set_mass(&self, new_mass: f32) {
         let factor = new_mass / self.mass();
-        let mut rotation_inertia = self.rotation_inertia.get();
-        rotation_inertia.multiply(factor);
-        rotation_inertia.hesse_value = new_mass;
-        self.rotation_inertia.set(rotation_inertia);
+        let rotation_inertia = self.rotation_inertia.get().truncate() * factor;
+        self.rotation_inertia.set(rotation_inertia.extend(new_mass));
         self.recalculate_derived_values();
     }
 

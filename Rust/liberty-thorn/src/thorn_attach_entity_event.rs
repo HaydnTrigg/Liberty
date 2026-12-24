@@ -1,14 +1,13 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Transform, Vector};
-
 use crate::thorn_utilities::ThornUtilities;
 use crate::{Axis, ThornEntityRef, ThornEvent, ThornEventBase, ThornEventType, ThornTargetType};
+use glam::{Affine3, Mat3, Vec3};
 
 pub struct ThornAttachEntityEvent {
     base: ThornEventBase,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
     pub target_type: Cell<ThornTargetType>,
     pub up_axis: Cell<Axis>,
     pub front_axis: Cell<Axis>,
@@ -19,14 +18,14 @@ pub struct ThornAttachEntityEvent {
     pub entity_relative: Cell<bool>,
     pub parent_child: Cell<bool>,
     pub orientation_relative: Cell<bool>,
-    offset_transform: Cell<Transform>,
+    offset_transform: Cell<Affine3>,
 }
 
 impl ThornAttachEntityEvent {
     pub fn new(entity: ThornEntityRef, target: Option<ThornEntityRef>) -> ThornAttachEntityEvent {
         ThornAttachEntityEvent {
             base: ThornEventBase::new(ThornEventType::AttachEntity, entity, target),
-            offset: Cell::new(Vector::default()),
+            offset: Cell::new(Vec3::default()),
             target_type: Cell::new(ThornTargetType::default()),
             up_axis: Cell::new(Axis::Y),
             front_axis: Cell::new(Axis::NegativeZ),
@@ -37,14 +36,14 @@ impl ThornAttachEntityEvent {
             entity_relative: Cell::new(false),
             parent_child: Cell::new(false),
             orientation_relative: Cell::new(false),
-            offset_transform: Cell::new(Transform::identity()),
+            offset_transform: Cell::new(Affine3::IDENTITY),
         }
     }
 
-    fn get_target(&self, target_entity: &ThornEntityRef) -> Transform {
-        let mut target = Transform::identity();
+    fn get_target(&self, target_entity: &ThornEntityRef) -> Affine3 {
+        let mut target = Affine3::IDENTITY;
         target.translation = target_entity.base().get_position();
-        target.orientation = target_entity.base().get_orientation();
+        target.matrix3 = target_entity.base().get_orientation();
         let target_part = self.target_part.borrow().clone();
         self.base.get_part_transform(
             target_entity,
@@ -55,9 +54,9 @@ impl ThornAttachEntityEvent {
         target
     }
 
-    fn get_offset(&self, target: &Transform) -> Vector {
+    fn get_offset(&self, target: &Affine3) -> Vec3 {
         if self.entity_relative.get() {
-            target.rotate(self.offset.get())
+            target.transform_vector3(self.offset.get())
         } else {
             self.offset.get()
         }
@@ -74,9 +73,9 @@ impl ThornEvent for ThornAttachEntityEvent {
 
         if let Some(target_entity) = self.base.target() {
             let target = self.get_target(target_entity);
-            let mut entity_transform = Transform::identity();
+            let mut entity_transform = Affine3::IDENTITY;
             entity_transform.translation = self.base.entity().base().get_position();
-            entity_transform.orientation = self.base.entity().base().get_orientation();
+            entity_transform.matrix3 = self.base.entity().base().get_orientation();
             self.offset_transform
                 .set(target.inverse() * entity_transform);
         }
@@ -93,7 +92,7 @@ impl ThornEvent for ThornAttachEntityEvent {
                     entity.set_position(entity_transform.translation);
                 }
                 if self.update_orientation.get() {
-                    entity.set_orientation(entity_transform.orientation);
+                    entity.set_orientation(entity_transform.matrix3);
                 }
             } else {
                 if self.update_position.get() {
@@ -103,15 +102,15 @@ impl ThornEvent for ThornAttachEntityEvent {
                 if self.update_orientation.get() {
                     if self.orientation_relative.get() {
                         let entity_transform = target * self.offset_transform.get();
-                        entity.set_orientation(entity_transform.orientation);
+                        entity.set_orientation(entity_transform.matrix3);
                     } else {
-                        entity.set_orientation(target.orientation);
+                        entity.set_orientation(target.matrix3);
                     }
                 } else if self.look_at_entity.get() {
                     let look_at = target.translation + self.get_offset(&target);
                     let direction = look_at - entity.base().get_position();
-                    if direction.magnitude_squared() != 0.0 {
-                        let mut orientation = Matrix3::identity();
+                    if direction.length_squared() != 0.0 {
+                        let mut orientation = Mat3::IDENTITY;
                         let scene = self.base.scene();
                         ThornUtilities::compute_orientation(
                             &mut orientation,

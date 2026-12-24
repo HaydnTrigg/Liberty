@@ -17,7 +17,7 @@ use crate::common::ai::SpeedLimit;
 use crate::common::ai::TurnHelper;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -259,13 +259,13 @@ impl Formation {
                 turn_speed
             };
 
-            let mut offset = Vector::default();
+            let mut offset = Vec3::default();
             follower.get_formation_offset(&mut offset);
             let place = orientation * offset + pilot.own_ship.get_center();
             let to_place = place - TurnHelper::get_center(Some(&follower));
-            let leader_heading = -pilot.own_ship.get_orientation().get_k();
+            let leader_heading = -pilot.own_ship.get_orientation().z_axis;
             let cosine = TurnHelper::clamped_dot(TurnHelper::normalized(to_place), leader_heading);
-            let lag = cosine * to_place.magnitude();
+            let lag = cosine * to_place.length();
             largest_lag = if largest_lag < lag { lag } else { largest_lag };
             let follower_aligned =
                 TurnHelper::clamped_dot(forward, TurnHelper::get_heading(Some(&follower)));

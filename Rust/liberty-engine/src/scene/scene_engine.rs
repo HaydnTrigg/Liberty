@@ -12,7 +12,8 @@ use super::{
     EngineInstance, EngineInstanceRef, Hardpoints, IEngineComponent, IInstanceHandler, JointInfo,
     JointType, LocalInstanceHandler, PartName,
 };
-use crate::mathematics::{Matrix3, Vector};
+use crate::mathematics::mat3_from_rows;
+use glam::{Mat3, Vec3};
 
 const PART_NAME_MAX: i32 = 64;
 
@@ -371,20 +372,20 @@ impl SceneEngine {
         f32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]])
     }
 
-    fn read_vector(bytes: &[u8], offset: usize) -> Vector {
-        Vector::new(
+    fn read_vector(bytes: &[u8], offset: usize) -> Vec3 {
+        Vec3::new(
             Self::read_float(bytes, offset),
             Self::read_float(bytes, offset + 4),
             Self::read_float(bytes, offset + 8),
         )
     }
 
-    fn read_matrix(bytes: &[u8], offset: usize) -> Matrix3 {
-        let mut floats = [0.0f32; Matrix3::FLOAT_COUNT as usize];
+    fn read_matrix(bytes: &[u8], offset: usize) -> Mat3 {
+        let mut floats = [0.0f32; 9_usize];
         for (index, float) in floats.iter_mut().enumerate() {
             *float = Self::read_float(bytes, offset + index * 4);
         }
-        Matrix3::from(&floats)
+        mat3_from_rows(&floats)
     }
 
     pub fn create_instance(

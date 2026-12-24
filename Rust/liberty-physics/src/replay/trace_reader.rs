@@ -1,9 +1,8 @@
 use std::cell::{Cell, RefCell};
 use std::io::Write;
 
-use liberty_engine::mathematics::{Quaternion, Vector};
-
 use crate::replay::Record;
+use glam::{Quat, Vec3};
 
 pub struct TraceReader {
     data: Vec<u8>,
@@ -72,11 +71,11 @@ impl TraceReader {
         f64::from_le_bytes(self.read_bytes(8).try_into().unwrap())
     }
 
-    pub fn read_vector(&self) -> Vector {
+    pub fn read_vector(&self) -> Vec3 {
         TraceReader::vector_at(self.read_bytes(12), 0)
     }
 
-    pub fn read_quaternion(&self) -> Quaternion {
+    pub fn read_quaternion(&self) -> Quat {
         TraceReader::quaternion_at(self.read_bytes(16), 0)
     }
 
@@ -95,20 +94,20 @@ impl TraceReader {
         f64::from_le_bytes(bytes[start..start + 8].try_into().unwrap())
     }
 
-    pub fn vector_at(bytes: &[u8], offset: i32) -> Vector {
-        Vector::new(
+    pub fn vector_at(bytes: &[u8], offset: i32) -> Vec3 {
+        Vec3::new(
             TraceReader::float_at(bytes, offset),
             TraceReader::float_at(bytes, offset + 4),
             TraceReader::float_at(bytes, offset + 8),
         )
     }
 
-    pub fn quaternion_at(bytes: &[u8], offset: i32) -> Quaternion {
-        Quaternion::new(
-            TraceReader::float_at(bytes, offset + 12),
+    pub fn quaternion_at(bytes: &[u8], offset: i32) -> Quat {
+        Quat::from_xyzw(
             TraceReader::float_at(bytes, offset),
             TraceReader::float_at(bytes, offset + 4),
             TraceReader::float_at(bytes, offset + 8),
+            TraceReader::float_at(bytes, offset + 12),
         )
     }
 

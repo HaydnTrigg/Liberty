@@ -1,12 +1,11 @@
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
-use liberty_engine::mathematics::Vector;
-
 use crate::controllers::{ControllerPriority, IController, IDependentController, SimulationEvent};
 use crate::simulation::{ControllerManager, Core};
-use crate::utility::{FloatPoint, WeakLink};
+use crate::utility::WeakLink;
 use crate::world::{IPhysicsControllerUser, PhysicsBody};
+use glam::Vec3;
 
 pub struct PhysicsController {
     this: Weak<PhysicsController>,
@@ -54,16 +53,14 @@ impl PhysicsController {
         }
     }
 
-    pub fn push(&self, force: &Vector, time: f32) {
-        let force_world_space = FloatPoint::from(force);
+    pub fn push(&self, force: &Vec3, time: f32) {
         let core = self.cores.borrow()[0].clone();
-        core.async_center_push_core_multiple_world(&force_world_space, time);
+        core.async_center_push_core_multiple_world(force, time);
     }
 
-    pub fn rotate(&self, torque: &Vector, time: f32) {
-        let torque_world_space = FloatPoint::from(torque);
+    pub fn rotate(&self, torque: &Vec3, time: f32) {
         let core = self.cores.borrow()[0].clone();
-        core.async_rotation_push_core_multiple_world(&torque_world_space, time);
+        core.async_rotation_push_core_multiple_world(torque, time);
     }
 }
 

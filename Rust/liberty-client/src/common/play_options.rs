@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -11,7 +11,7 @@ pub struct PlayOptions {
     pub is3d: Cell<bool>,
     pub streamed: Cell<bool>,
     pub inside: bool,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub volume_decibels: Cell<f32>,
 }
 

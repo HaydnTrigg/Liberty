@@ -66,8 +66,7 @@ use crate::server::space::CommSpeaker;
 use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsCargoDescription;
 use crate::server::space::SpaceObjectsShipInfo;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_platform::FloatConversion;
 use std::any::Any;
 use std::cell::Cell;
@@ -104,7 +103,7 @@ pub struct NpcShip {
     pub labels: RefCell<Vec<u32>>,
     pub flee_mode: Cell<FleeDestinationType>,
     pub flee_distance: Cell<f32>,
-    pub flee_position: Cell<Vector>,
+    pub flee_position: Cell<Vec3>,
     pub flee_object: Cell<ObjectId>,
     pub hailed_by: RefCell<Option<Rc<ContentPlayer>>>,
     pub hail_time: Cell<f64>,
@@ -131,7 +130,7 @@ impl NpcShip {
             labels: RefCell::new(Vec::new()),
             flee_mode: Cell::new(FleeDestinationType::default()),
             flee_distance: Cell::new(0.0),
-            flee_position: Cell::new(Vector::default()),
+            flee_position: Cell::new(Vec3::default()),
             flee_object: Cell::new(ObjectId::default()),
             hailed_by: RefCell::new(None),
             hail_time: Cell::new(-1.0),
@@ -157,7 +156,7 @@ impl NpcShip {
         ship.system.set(self.required_system().get_id());
         ship.position.set(info.position.get());
         ship.orientation.set(info.orientation.get());
-        ship.velocity.set(Vector::new(0.0, 0.0, 0.0));
+        ship.velocity.set(Vec3::new(0.0, 0.0, 0.0));
         ship.angular_velocity.set(ship.velocity.get());
         ship.controller.set(self.base.controller);
         let base = info_object.base_2.borrow().clone();
@@ -255,7 +254,7 @@ impl NpcShip {
     pub fn get_personality(&self) -> Rc<ShipAiPersonality> {
         self.personality.clone()
     }
-    pub fn set_flee_position(&self, position: Vector, distance: f32) {
+    pub fn set_flee_position(&self, position: Vec3, distance: f32) {
         self.flee_mode.set(FleeDestinationType::Position);
         self.flee_position.set(position);
         self.flee_distance.set(distance);
@@ -275,7 +274,7 @@ impl NpcShip {
     }
     pub fn clear_flee(&self) {
         self.flee_mode.set(FleeDestinationType::None);
-        self.flee_position.set(Vector::new(0.0, 0.0, 0.0));
+        self.flee_position.set(Vec3::new(0.0, 0.0, 0.0));
         self.flee_object.set(ObjectId::none());
         self.flee_distance.set(0.0);
     }
@@ -361,8 +360,8 @@ impl NpcShip {
     pub fn relocate(
         &self,
         system: Option<&Rc<SystemInfo>>,
-        position: Option<Vector>,
-        orientation: Option<Matrix3>,
+        position: Option<Vec3>,
+        orientation: Option<Mat3>,
     ) {
         let current = self.get_system();
         if let Some(current) = &current {
@@ -383,7 +382,7 @@ impl NpcShip {
             }
         }
 
-        let placed_position = position.unwrap_or(Vector::new(0.0, 0.0, 0.0));
+        let placed_position = position.unwrap_or(Vec3::new(0.0, 0.0, 0.0));
         let placed_orientation = orientation.unwrap_or_default();
 
         NpcGroups::relocate_ship(
@@ -513,7 +512,7 @@ impl ShipAiIContentCallback for NpcShip {
         ship: ObjectId,
         object_id: ObjectId,
         status: ShipAiIContentCallbackTetherStatusType,
-        position: Vector,
+        position: Vec3,
     ) {
         let events = ContentModule::current().npc_ship_events.clone();
         if self.quiet.get() || events.last_tether.get() == status {
@@ -558,7 +557,7 @@ impl ShipAiIContentCallback for NpcShip {
         object_id: ObjectId,
         status: ShipAiIContentCallbackLeadProgressType,
         distance: f32,
-        position: Vector,
+        position: Vec3,
     ) {
         let system = self.get_system();
         let events = ContentModule::current().npc_ship_events.clone();
@@ -630,7 +629,7 @@ impl ShipAiIContentCallback for NpcShip {
         &self,
         reason: ShipAiIContentCallbackFleeReason,
         destination_type: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         distance: &mut f32,
     ) -> bool {
@@ -651,10 +650,10 @@ impl ShipAiIContentCallback for NpcShip {
             result = behavior.get_destination(&mut kind, position, object_id, distance);
             *destination_type = kind;
             if result {
-                let mut target = Vector::new(0.0, 0.0, 0.0);
+                let mut target = Vec3::new(0.0, 0.0, 0.0);
                 match kind {
                     FleeDestinationType::Object | FleeDestinationType::Dock => {
-                        let mut orientation = Matrix3::default();
+                        let mut orientation = Mat3::default();
                         SpaceObjects::get_location_orientation(
                             *object_id,
                             &mut target,

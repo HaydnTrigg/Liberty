@@ -15,8 +15,8 @@ use crate::common::TextSize;
 use crate::common::WString;
 use crate::common::w_string::utf16_length;
 use crate::interface::WindowManager;
+use glam::Vec3;
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusScope;
@@ -137,7 +137,7 @@ impl Font {
             y: -(base.pixels_per_unit_y.get() / base.near_clip.get() * scale * height),
         }
     }
-    pub fn to_screen(point: Vector) -> ScreenPoint {
+    pub fn to_screen(point: Vec3) -> ScreenPoint {
         let mut screen = ScreenPoint::default();
         let mut depth = 0.0f32;
         if !WindowManager::camera().point_to_screen(&mut screen.x, &mut screen.y, &mut depth, point)

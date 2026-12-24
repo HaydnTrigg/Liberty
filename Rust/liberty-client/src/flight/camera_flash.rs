@@ -6,8 +6,8 @@ use crate::flight::EffectBase;
 use crate::flight::EffectType;
 use crate::flight::effect_start_effect;
 use crate::flight::effect_stop;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -48,8 +48,8 @@ impl Effect for CameraFlash {
     fn effect_rc(&self) -> Rc<dyn Effect> {
         self.rc()
     }
-    fn get_sphere(&self, center: &mut Vector) -> f32 {
-        *center = Vector::new(0.0, 0.0, 0.0);
+    fn get_sphere(&self, center: &mut Vec3) -> f32 {
+        *center = Vec3::new(0.0, 0.0, 0.0);
         100.0
     }
     fn is_active(&self) -> bool {
@@ -74,7 +74,7 @@ impl Effect for CameraFlash {
         }
         if done {
             ScreenFade::fade_in_from(
-                Vector::new(1.0, 1.0, 1.0),
+                Vec3::new(1.0, 1.0, 1.0),
                 Self::FLASH_TIME,
                 self.close_by.get(),
             );
@@ -88,7 +88,7 @@ impl Effect for CameraFlash {
         let camera = EngineCameraBase::current();
         *self.camera.borrow_mut() = camera.clone();
         if let Some(camera) = camera {
-            let distance = (camera.position() - world.translation).magnitude();
+            let distance = (camera.position() - world.translation).length();
             let fraction = (distance - Self::FLASH_NEAR) / (Self::FLASH_FAR - Self::FLASH_NEAR);
             self.close_by.set(fraction <= 0.0);
             if !self.close_by.get() {
@@ -99,7 +99,7 @@ impl Effect for CameraFlash {
             }
         }
         self.add_to_kind_list();
-        ScreenFade::fade_out_to(Vector::new(1.0, 1.0, 1.0), Self::FLASH_TIME);
+        ScreenFade::fade_out_to(Vec3::new(1.0, 1.0, 1.0), Self::FLASH_TIME);
         effect_start_effect(self, archetype)
     }
 }

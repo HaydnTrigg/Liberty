@@ -14,8 +14,7 @@ use crate::server::space::ServerFuseAction;
 use crate::server::space::ServerFuseActionBase;
 use crate::server::space::ServerObject;
 use crate::server::space::ServerSpace;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_files::ini::IniReader;
@@ -32,7 +31,7 @@ pub struct ImpulseAction {
     pub force: Cell<f32>,
     pub radius: Cell<f32>,
     pub damage: Cell<f32>,
-    pub position_offset: Cell<Vector>,
+    pub position_offset: Cell<Vec3>,
 }
 
 impl ImpulseAction {
@@ -44,7 +43,7 @@ impl ImpulseAction {
             force: Cell::new(0.0),
             radius: Cell::new(0.0),
             damage: Cell::new(0.0),
-            position_offset: Cell::new(Vector::default()),
+            position_offset: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -92,7 +91,7 @@ impl FuseAction for ImpulseAction {
                 let z = ini.get_float(2);
                 let y = ini.get_float(1);
                 let x = ini.get_float(0);
-                self.position_offset.set(Vector::new(x, y, z));
+                self.position_offset.set(Vec3::new(x, y, z));
             }
         }
         true
@@ -115,9 +114,8 @@ impl FuseAction for ImpulseAction {
                 )
             {
                 Hierarchy::hardpoint_to_world(owner.get_instance().as_ref(), &mut hardpoint);
-                let position =
-                    Matrix3::transpose_multiply(hardpoint.orientation, self.position_offset.get())
-                        + hardpoint.point;
+                let position = (hardpoint.orientation.transpose() * self.position_offset.get())
+                    + hardpoint.point;
 
                 let explosion = ArchetypeExplosion::new(IdString::new_name(Some("FuseImpulse")));
                 explosion.radius.set(self.radius.get());

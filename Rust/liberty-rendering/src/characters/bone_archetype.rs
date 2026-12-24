@@ -1,15 +1,15 @@
 use std::cell::RefCell;
 
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_engine::scene::{ArchetypeLease, EngineArchetypeRef};
 
 pub struct BoneArchetype {
     lease: RefCell<Option<ArchetypeLease>>,
-    bone_to_root: Transform,
+    bone_to_root: Affine3,
 }
 
 impl BoneArchetype {
-    pub fn new(lease: Option<ArchetypeLease>, bone_to_root: Transform) -> BoneArchetype {
+    pub fn new(lease: Option<ArchetypeLease>, bone_to_root: Affine3) -> BoneArchetype {
         BoneArchetype {
             lease: RefCell::new(lease),
             bone_to_root,
@@ -23,7 +23,7 @@ impl BoneArchetype {
             .map(|lease| lease.archetype().clone())
     }
 
-    pub fn bone_to_root(&self) -> Transform {
+    pub fn bone_to_root(&self) -> Affine3 {
         self.bone_to_root
     }
 

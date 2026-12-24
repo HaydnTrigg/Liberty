@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use crate::collisions::{CompactLedge, CompactLedgeTreeNode};
 use crate::surface_managers::CompactSurface;
-use crate::utility::{FloatPoint, FloatTriple};
+use glam::{Vec3, Vec4};
 
 pub struct CompactSurfaceReader {
     image: Vec<u8>,
@@ -49,12 +49,12 @@ impl CompactSurfaceReader {
         f32::from_le_bytes(self.bytes(offset))
     }
 
-    fn read_point3(&self, offset: i32) -> FloatTriple {
-        let mut point = FloatTriple::default();
-        point.coordinates[0] = self.read_float(offset);
-        point.coordinates[1] = self.read_float(offset + 4);
-        point.coordinates[2] = self.read_float(offset + 8);
-        point
+    fn read_point3(&self, offset: i32) -> Vec3 {
+        Vec3::new(
+            self.read_float(offset),
+            self.read_float(offset + 4),
+            self.read_float(offset + 8),
+        )
     }
 
     fn read_surface(mut self) -> Rc<CompactSurface> {
@@ -103,7 +103,7 @@ impl CompactSurfaceReader {
         node
     }
 
-    fn read_points(&self) -> (Rc<[FloatPoint]>, i32) {
+    fn read_points(&self) -> (Rc<[Vec4]>, i32) {
         let mut start = i32::MAX;
         let mut end = i32::MIN;
         for &(_, ledge_offset) in &self.node_ledges {
@@ -121,8 +121,7 @@ impl CompactSurfaceReader {
             return (Rc::from(Vec::new()), first_point_offset);
         }
 
-        let mut points =
-            vec![FloatPoint::default(); (end.wrapping_sub(start) / Self::POINT_SIZE) as usize];
+        let mut points = vec![Vec4::ZERO; (end.wrapping_sub(start) / Self::POINT_SIZE) as usize];
         for &(_, ledge_offset) in &self.node_ledges {
             let point_count = self.count_points(ledge_offset);
             let ledge_points_offset = ledge_offset.wrapping_add(self.read_int(ledge_offset));
@@ -131,11 +130,9 @@ impl CompactSurfaceReader {
             }
             for point_index in 0..point_count {
                 let offset = ledge_points_offset.wrapping_add(point_index * Self::POINT_SIZE);
-                let point = &mut points[(offset.wrapping_sub(start) / Self::POINT_SIZE) as usize];
-                point.coordinates[0] = self.read_float(offset);
-                point.coordinates[1] = self.read_float(offset + 4);
-                point.coordinates[2] = self.read_float(offset + 8);
-                point.hesse_value = self.read_float(offset + 12);
+                points[(offset.wrapping_sub(start) / Self::POINT_SIZE) as usize] = self
+                    .read_point3(offset)
+                    .extend(self.read_float(offset + 12));
             }
         }
         (Rc::from(points), first_point_offset)
@@ -168,7 +165,7 @@ impl CompactSurfaceReader {
     fn read_ledge(
         &mut self,
         offset: i32,
-        points: &Rc<[FloatPoint]>,
+        points: &Rc<[Vec4]>,
         first_point_offset: i32,
     ) -> Rc<CompactLedge> {
         if let Some(known_ledge) = self.ledges.get(&offset) {

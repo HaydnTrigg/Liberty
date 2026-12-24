@@ -2,7 +2,9 @@ use std::cell::Cell;
 use std::sync::LazyLock;
 
 use super::{ChannelObject, MotionStack};
-use crate::mathematics::{Pose, Quaternion, Vector};
+use crate::mathematics::Pose;
+use crate::mathematics::{quat_from_wxyz, quat_to_wxyz};
+use glam::Vec3;
 
 const ORIENTATION_OFFSET: usize = Pose::ORIENTATION_OFFSET as usize;
 const FLOAT_COUNT: usize = Pose::FLOAT_COUNT as usize;
@@ -15,9 +17,9 @@ pub(crate) struct TransitionNode {
     inverse_duration: f32,
     remove_source: Cell<bool>,
     special_blend: Cell<bool>,
-    start_position: Cell<Vector>,
-    source_velocity: Cell<Vector>,
-    velocity_change: Cell<Vector>,
+    start_position: Cell<Vec3>,
+    source_velocity: Cell<Vec3>,
+    velocity_change: Cell<Vec3>,
 }
 
 impl TransitionNode {
@@ -28,9 +30,9 @@ impl TransitionNode {
             inverse_duration: (1.0 / duration as f64) as f32,
             remove_source: Cell::new(remove_source),
             special_blend: Cell::new(false),
-            start_position: Cell::new(Vector::default()),
-            source_velocity: Cell::new(Vector::default()),
-            velocity_change: Cell::new(Vector::default()),
+            start_position: Cell::new(Vec3::default()),
+            source_velocity: Cell::new(Vec3::default()),
+            velocity_change: Cell::new(Vec3::default()),
         }
     }
 
@@ -54,19 +56,19 @@ impl TransitionNode {
         self.special_blend.set(value);
     }
 
-    pub(crate) fn set_start_position(&self, value: Vector) {
+    pub(crate) fn set_start_position(&self, value: Vec3) {
         self.start_position.set(value);
     }
 
-    pub(crate) fn source_velocity(&self) -> Vector {
+    pub(crate) fn source_velocity(&self) -> Vec3 {
         self.source_velocity.get()
     }
 
-    pub(crate) fn set_source_velocity(&self, value: Vector) {
+    pub(crate) fn set_source_velocity(&self, value: Vec3) {
         self.source_velocity.set(value);
     }
 
-    pub(crate) fn set_velocity_change(&self, value: Vector) {
+    pub(crate) fn set_velocity_change(&self, value: Vec3) {
         self.velocity_change.set(value);
     }
 
@@ -112,7 +114,7 @@ impl TransitionNode {
 
             if self.special_blend.get() {
                 let options = channel.options();
-                let mut position = Vector::from(destination);
+                let mut position = Vec3::from_slice(destination);
                 let mut height = 0.0f32;
                 if options.translation_blend_x {
                     height = position.x;
@@ -135,7 +137,7 @@ impl TransitionNode {
                 } else if options.translation_blend_z {
                     position.z = height;
                 }
-                position.copy_to(destination);
+                position.write_to_slice(destination);
             }
         } else if let (Some(source_pose), Some(destination_pose)) =
             (source_node.as_pose(), destination_node.as_pose())
@@ -147,35 +149,29 @@ impl TransitionNode {
                     destination[0] =
                         ChannelObject::interpolate(source_data[0], destination_data[0], fraction);
                 }
-                Vector::FLOAT_COUNT => {
-                    Vector::lerp(
-                        Vector::from(&source_data),
-                        Vector::from(&destination_data),
-                        fraction,
-                    )
-                    .copy_to(destination);
+                3 => {
+                    Vec3::from_slice(&source_data)
+                        .lerp(Vec3::from_slice(&destination_data), fraction)
+                        .write_to_slice(destination);
                 }
-                Quaternion::FLOAT_COUNT => {
-                    Quaternion::slerp(
-                        Quaternion::from(&source_data),
-                        Quaternion::from(&destination_data),
-                        fraction,
-                    )
-                    .copy_to(destination);
+                4 => {
+                    quat_to_wxyz(
+                        quat_from_wxyz(&source_data)
+                            .slerp(quat_from_wxyz(&destination_data), fraction),
+                        destination,
+                    );
                 }
                 Pose::FLOAT_COUNT => {
-                    Vector::lerp(
-                        Vector::from(&source_data),
-                        Vector::from(&destination_data),
-                        fraction,
-                    )
-                    .copy_to(destination);
-                    Quaternion::slerp(
-                        Quaternion::from(&source_data[ORIENTATION_OFFSET..]),
-                        Quaternion::from(&destination_data[ORIENTATION_OFFSET..]),
-                        fraction,
-                    )
-                    .copy_to(&mut destination[ORIENTATION_OFFSET..]);
+                    Vec3::from_slice(&source_data)
+                        .lerp(Vec3::from_slice(&destination_data), fraction)
+                        .write_to_slice(destination);
+                    quat_to_wxyz(
+                        quat_from_wxyz(&source_data[ORIENTATION_OFFSET..]).slerp(
+                            quat_from_wxyz(&destination_data[ORIENTATION_OFFSET..]),
+                            fraction,
+                        ),
+                        &mut destination[ORIENTATION_OFFSET..],
+                    );
                 }
                 _ => {}
             }

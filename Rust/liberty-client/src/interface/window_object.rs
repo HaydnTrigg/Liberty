@@ -7,9 +7,8 @@ use crate::interface::window3_d_delete;
 use crate::interface::window3_d_draw;
 use crate::interface::window3_d_on_close;
 use crate::interface::window3_d_update;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::CompareFunction;
 use liberty_rendering::interop::RenderHost;
 use std::rc::Rc;
@@ -37,7 +36,7 @@ impl Default for WindowObjectBase {
 pub trait WindowObject: Window3D {
     fn window_object_base(&self) -> &WindowObjectBase;
     fn window_object_rc(&self) -> Rc<dyn WindowObject>;
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         self.window3_d_base().transform.set(transform);
         let object = &self.window_object_base().object;
         object.set_transform(transform);
@@ -67,7 +66,7 @@ pub fn window_object_on_close<This: WindowObject + ?Sized>(this: &This) {
     window3_d_on_close(this);
 }
 
-pub fn window_object_move_to<This: WindowObject + ?Sized>(this: &This, position: Vector) {
+pub fn window_object_move_to<This: WindowObject + ?Sized>(this: &This, position: Vec3) {
     this.move_to_own(position);
     this.window_object_base().object.set_position(position);
 }

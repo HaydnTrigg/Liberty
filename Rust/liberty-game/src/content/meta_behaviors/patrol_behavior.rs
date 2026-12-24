@@ -21,7 +21,7 @@ use crate::content::meta_behaviors::ScanTask;
 use crate::content::space::ShipQueue;
 use crate::server::ControllerMessage;
 use crate::server::ShipAiDirectivePriority;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -207,7 +207,7 @@ impl MetaBehavior for PatrolBehavior {
     fn get_destination(
         &self,
         kind: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         radius: &mut f32,
     ) -> bool {

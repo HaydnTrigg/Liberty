@@ -6,10 +6,9 @@ use crate::flight::EffectLink;
 use crate::flight::EffectSystem;
 use crate::flight::EffectType;
 use crate::flight::EffectTypes;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::DestroyedHandler;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::BaseWatcher;
@@ -26,10 +25,10 @@ pub struct EffectBase {
     pub shown_this_frame: Cell<bool>,
     pub stopped: Cell<bool>,
     pub priority: Cell<f32>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub attached_instance: RefCell<Option<Rc<EngineInstance>>>,
     pub owner: Rc<Watcher<Rc<dyn SpaceObject>>>,
-    pub velocity: Cell<Vector>,
+    pub velocity: Cell<Vec3>,
     pub reference_count: Cell<i32>,
     pub kind: Cell<EffectType>,
     pub link: Rc<EffectLink>,
@@ -43,10 +42,10 @@ impl EffectBase {
             shown_this_frame: Cell::new(false),
             stopped: Cell::new(false),
             priority: Cell::new(1.0),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             attached_instance: RefCell::new(None),
             owner: Watcher::new(None),
-            velocity: Cell::new(Vector::default()),
+            velocity: Cell::new(Vec3::default()),
             reference_count: Cell::new(1),
             kind: Cell::new(kind),
             link: EffectLink::new(),
@@ -58,7 +57,7 @@ impl EffectBase {
 pub trait Effect: Any {
     fn effect_base(&self) -> &EffectBase;
     fn effect_rc(&self) -> Rc<dyn Effect>;
-    fn get_sphere(&self, center: &mut Vector) -> f32;
+    fn get_sphere(&self, center: &mut Vec3) -> f32;
     fn is_active(&self) -> bool;
     fn update_visibility(&self, seconds: f32, camera: &Rc<dyn IRenderCamera>) -> bool;
     fn update(&self, seconds: f32, camera: &Rc<dyn IRenderCamera>) -> bool;
@@ -67,10 +66,10 @@ pub trait Effect: Any {
         self.effect_base().shown_this_frame.set(true);
         self.add_to_kind_list();
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         self.effect_base().transform.set(transform);
     }
-    fn set_velocity(&self, velocity: Vector) {
+    fn set_velocity(&self, velocity: Vec3) {
         self.effect_base().velocity.set(velocity);
     }
     fn attached_instance(&self) -> Option<Rc<EngineInstance>> {
@@ -106,9 +105,9 @@ pub trait Effect: Any {
         }
     }
     fn visible(&self, camera: &Rc<dyn IRenderCamera>) -> bool {
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         let radius = self.get_sphere(&mut center);
-        let view = camera.inverse_transform().rotate_translate(center);
+        let view = camera.inverse_transform().transform_point3(center);
         camera.object_visibility(view, radius) >= Visibility::PartiallyVisible
     }
     fn stop(&self) {
@@ -126,13 +125,13 @@ pub trait Effect: Any {
         &self,
         object: Option<&Rc<dyn SpaceObject>>,
         engine_instance: Option<&Rc<EngineInstance>>,
-        transform: Transform,
+        transform: Affine3,
     ) {
         let base = self.effect_base();
         base.owner.copy_from(object);
         self.set_attached_instance_engine_instance(engine_instance);
         base.transform.set(transform);
-        base.velocity.set(Vector::new(0.0, 0.0, 0.0));
+        base.velocity.set(Vec3::new(0.0, 0.0, 0.0));
     }
     fn set_owner(&self, object: Option<&Rc<dyn ClientGameObject>>) {
         let object = object.map(|object| object.clone() as Rc<dyn SpaceObject>);
@@ -151,16 +150,16 @@ pub trait Effect: Any {
 
         match attached_instance.owner() {
             Some(object) => base.velocity.set(object.get_velocity()),
-            None => base.velocity.set(Vector::new(0.0, 0.0, 0.0)),
+            None => base.velocity.set(Vec3::new(0.0, 0.0, 0.0)),
         }
         let world = self.get_world_transform();
         self.set_attached_instance_engine_instance(None);
         base.transform.set(world);
     }
-    fn get_world_transform_world(&self, world: &mut Transform) {
+    fn get_world_transform_world(&self, world: &mut Affine3) {
         *world = self.get_world_transform();
     }
-    fn get_world_transform(&self) -> Transform {
+    fn get_world_transform(&self) -> Affine3 {
         let base = self.effect_base();
         if base.owner.get().is_some()
             && let Some(attached_instance) = self.attached_instance()
@@ -198,12 +197,12 @@ pub trait Effect: Any {
             base.stopped.set(true);
         }
         base.transform.set(self.get_world_transform());
-        base.velocity.set(Vector::new(0.0, 0.0, 0.0));
+        base.velocity.set(Vec3::new(0.0, 0.0, 0.0));
         self.set_attached_instance(None);
     }
 }
 
-pub(crate) fn effect_in_view(camera: &Rc<dyn IRenderCamera>, view: Vector, radius: f32) -> bool {
+pub(crate) fn effect_in_view(camera: &Rc<dyn IRenderCamera>, view: Vec3, radius: f32) -> bool {
     let engine_camera = EngineCameraBase::from_render_camera(camera);
     let base = engine_camera.engine_camera_base();
     let right = base.right.get();

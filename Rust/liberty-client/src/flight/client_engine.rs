@@ -21,8 +21,7 @@ use crate::flight::connect_client_equipment;
 use crate::flight::notification_as;
 use crate::screens::Messaging;
 use crate::screens::Player;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::ArchetypeEngine;
 use liberty_game::common::EngineConstants;
@@ -164,7 +163,7 @@ impl ClientEngine {
         effect: Rc<dyn Effect>,
         archetype: Option<&Rc<EffectArchetype>>,
         exhaust_nozzle: &Rc<ExhaustNozzleInfo>,
-        offset: Transform,
+        offset: Affine3,
         reference: &Rc<EffectReference>,
     ) {
         let hardpoint = exhaust_nozzle.hardpoint.borrow().clone();
@@ -246,7 +245,7 @@ impl ClientEngine {
                 let owner = &self.base.owner;
                 let mut in_lane = false;
                 owner.is_using_tradelane(&mut in_lane);
-                let mut speed = owner.get_velocity().magnitude();
+                let mut speed = owner.get_velocity().length();
                 if f64::from(speed) > 0.001 && !in_lane {
                     Self::ensure_playing(Some(&rumble));
 
@@ -367,7 +366,7 @@ impl ClientEngine {
                 Self::ensure_playing(character_loop.as_ref());
 
                 if self.disrupt_effect.is_some() {
-                    let mut offset = Transform::identity();
+                    let mut offset = Affine3::IDENTITY;
                     let nozzles = self.required_engine().nozzles.borrow().clone();
                     for nozzle in nozzles {
                         if nozzle.get_object_space_frame(&mut offset) {
@@ -464,7 +463,7 @@ impl ClientEngine {
             return;
         }
 
-        let mut offset = Transform::identity();
+        let mut offset = Affine3::IDENTITY;
         let exhaust_nozzles = self.required_engine().nozzles.borrow().clone();
         for exhaust_nozzle in &exhaust_nozzles {
             if !exhaust_nozzle.get_object_space_frame(&mut offset) {
@@ -507,19 +506,19 @@ impl ClientEngine {
             }
         }
     }
-    pub fn get_nozzle_center(&self, center: &mut Vector) -> i32 {
+    pub fn get_nozzle_center(&self, center: &mut Vec3) -> i32 {
         let nozzles = self.required_engine().nozzles.borrow().clone();
         if nozzles.is_empty() {
             return 0;
         }
 
         let mut count = 0;
-        let mut offset = Transform::identity();
+        let mut offset = Affine3::IDENTITY;
         for exhaust_nozzle in nozzles {
             if exhaust_nozzle.get_object_space_frame(&mut offset) {
                 let hardpoint = exhaust_nozzle.hardpoint.borrow().clone();
                 let world = EngineInstance::live(hardpoint.as_ref())
-                    .map_or(Transform::identity(), |hardpoint| hardpoint.transform())
+                    .map_or(Affine3::IDENTITY, |hardpoint| hardpoint.transform())
                     * offset;
                 let local = self.base.owner.get_transform().inverse() * world;
                 *center += local.translation;
@@ -533,7 +532,7 @@ impl ClientEngine {
         count
     }
     pub fn create_sounds(&self) {
-        let mut center = Vector::new(0.0, 0.0, 0.0);
+        let mut center = Vec3::new(0.0, 0.0, 0.0);
         if self.get_nozzle_center(&mut center) == 0 && !self.engine_archetype().indestructible.get()
         {
             return;
@@ -542,7 +541,7 @@ impl ClientEngine {
             return;
         }
 
-        let offset = Transform::from_translation(center);
+        let offset = Affine3::from_translation(center);
 
         let client_archetype = self.required_client_archetype();
         let inner = client_archetype.inside_sound_cone.get() as f32;
@@ -599,13 +598,13 @@ impl ClientEngine {
         }
     }
     pub fn update_sound_offsets(&self) {
-        let mut center = Vector::new(0.0, 0.0, 0.0);
+        let mut center = Vec3::new(0.0, 0.0, 0.0);
         if self.get_nozzle_center(&mut center) == 0 && !self.engine_archetype().indestructible.get()
         {
             self.release_sounds();
         }
 
-        let offset = Transform::from_translation(center);
+        let offset = Affine3::from_translation(center);
         for sound in self.sounds() {
             let sound = sound.borrow().clone();
             if let Some(sound) = sound {

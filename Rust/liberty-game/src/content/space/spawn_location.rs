@@ -1,8 +1,7 @@
 use crate::content::ControlledObject;
 use crate::content::SpawnObstacle;
 use crate::content::space::SpawnZoneKind;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,8 +13,8 @@ pub struct SpawnLocation {
     pub zone_kind: SpawnZoneKind,
     pub controller: u32,
     pub player_ship: RefCell<Option<Rc<dyn ControlledObject>>>,
-    pub transform: Cell<Transform>,
-    pub velocity: Vector,
+    pub transform: Cell<Affine3>,
+    pub velocity: Vec3,
     pub obstacles: Vec<Rc<SpawnObstacle>>,
 }
 
@@ -25,8 +24,8 @@ impl SpawnLocation {
         zone_kind: SpawnZoneKind,
         controller: u32,
         player_ship: Option<Rc<dyn ControlledObject>>,
-        transform: Transform,
-        velocity: Vector,
+        transform: Affine3,
+        velocity: Vec3,
         obstacles: &[Rc<SpawnObstacle>],
     ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {

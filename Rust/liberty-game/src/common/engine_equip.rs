@@ -375,7 +375,7 @@ impl IPhysicsControllerUser for EngineEquip {
             if thrust != 0.0 {
                 PhysicsSystemIController::push(
                     self,
-                    ship.get_orientation().get_k(),
+                    ship.get_orientation().z_axis,
                     -(thrust * delta),
                 );
             }

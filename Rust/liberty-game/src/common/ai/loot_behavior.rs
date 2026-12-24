@@ -33,7 +33,6 @@ use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiOperation;
 use crate::server::ShipAiTractorBeamDirective;
-use liberty_engine::mathematics::FastMath;
 use std::any::Any;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -216,8 +215,8 @@ impl LootBehavior {
             }
 
             let offset = candidate.get_transform().translation - ship_position;
-            let distance_squared = offset.magnitude_squared();
-            let distance = distance_squared * FastMath::inverse_square_root(distance_squared);
+            let distance_squared = offset.length_squared();
+            let distance = distance_squared * distance_squared.sqrt().recip();
             if distance < nearest_distance {
                 nearest_distance = distance;
                 nearest = Some(candidate);
@@ -267,10 +266,8 @@ impl Behavior for LootBehavior {
 
         if !pilot.own_ship.get_object_type().is_fighter_or_freighter() {
             let offset = pilot.required_ship().get_position() - loot_item.get_position();
-            let distance_squared = offset.magnitude_squared();
-            if distance_squared * FastMath::inverse_square_root(distance_squared)
-                < self.tractor_range
-            {
+            let distance_squared = offset.length_squared();
+            if distance_squared * distance_squared.sqrt().recip() < self.tractor_range {
                 self.r#move.stop();
                 if !pilot.tractor.tractor_in(Some(&loot_item)) && !pilot.tractor.is_pulling() {
                     self.target.clear();

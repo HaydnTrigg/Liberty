@@ -16,9 +16,7 @@ use crate::common::SpaceObject;
 use crate::common::StrafeDirection;
 use crate::common::TerminalType;
 use crate::common::ai::BehaviorType;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use std::any::Any;
 use std::rc::Rc;
@@ -35,21 +33,17 @@ impl ReadOnlySpaceObjectBase {
 pub trait ReadOnlySpaceObject: Any {
     fn read_only_space_object_base(&self) -> &ReadOnlySpaceObjectBase;
     fn read_only_space_object_rc(&self) -> Rc<dyn ReadOnlySpaceObject>;
-    fn get_position(&self) -> Vector;
-    fn get_velocity(&self) -> Vector;
-    fn get_angular_velocity(&self) -> Vector;
-    fn get_orientation(&self) -> Matrix3;
-    fn get_transform(&self) -> Transform;
-    fn get_center_of_mass(&self) -> Vector;
-    fn get_sub_object_center_of_mass(
-        &self,
-        sub_object_id: u16,
-        center: &mut Vector,
-    ) -> ObjectResult;
+    fn get_position(&self) -> Vec3;
+    fn get_velocity(&self) -> Vec3;
+    fn get_angular_velocity(&self) -> Vec3;
+    fn get_orientation(&self) -> Mat3;
+    fn get_transform(&self) -> Affine3;
+    fn get_center_of_mass(&self) -> Vec3;
+    fn get_sub_object_center_of_mass(&self, sub_object_id: u16, center: &mut Vec3) -> ObjectResult;
     fn get_instance(&self) -> Option<Rc<EngineInstance>>;
     fn get_id(&self) -> ObjectId;
-    fn get_archetype_extents(&self, minimum: &mut Vector, maximum: &mut Vector) -> ObjectResult;
-    fn get_physical_radius(&self, radius: &mut f32, center: &mut Vector) -> ObjectResult;
+    fn get_archetype_extents(&self, minimum: &mut Vec3, maximum: &mut Vec3) -> ObjectResult;
+    fn get_physical_radius(&self, radius: &mut f32, center: &mut Vec3) -> ObjectResult;
     fn get_mass(&self) -> f32;
     fn is_targetable(&self) -> bool;
     fn is_dying(&self) -> bool;
@@ -58,8 +52,8 @@ pub trait ReadOnlySpaceObject: Any {
     fn get_shield_status(&self, health: &mut f32);
     fn get_shield_status_max_health(&self, health: &mut f32, max_health: &mut f32) -> ObjectResult;
     fn get_throttle(&self, throttle: &mut f32);
-    fn get_axis_throttle(&self, throttle: &mut Vector) -> ObjectResult;
-    fn get_nudge_vector(&self, nudge: &mut Vector) -> ObjectResult;
+    fn get_axis_throttle(&self, throttle: &mut Vec3) -> ObjectResult;
+    fn get_nudge_vector(&self, nudge: &mut Vec3) -> ObjectResult;
     fn get_strafe_direction(&self, direction: &mut StrafeDirection) -> ObjectResult;
     fn is_cruise_active(&self, active: &mut bool) -> ObjectResult;
     fn is_cruise_active_charging(&self, active: &mut bool, charging: &mut bool);
@@ -82,19 +76,19 @@ pub trait ReadOnlySpaceObject: Any {
     fn get_dock_target(&self, target: &mut BaseId);
     fn get_scanner_interference(&self) -> f32;
     fn enumerate_cargo(&self, enumerator: &Rc<dyn ReadOnlySpaceObjectCargoEnumerator>);
-    fn get_formation_offset(&self, offset: &mut Vector);
+    fn get_formation_offset(&self, offset: &mut Vec3);
     fn get_formation_leader(&self, leader: &mut Option<Rc<dyn SpaceObject>>);
-    fn get_follow_offset(&self, offset: &mut Vector);
+    fn get_follow_offset(&self, offset: &mut Vec3);
     fn get_follow_leader(&self, leader: &mut Option<Rc<dyn SpaceObject>>);
     fn is_player(&self) -> bool;
     fn get_hardpoint_orientation(
         &self,
         name: Option<&str>,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) -> ObjectResult;
-    fn get_hardpoint(&self, name: Option<&str>, position: &mut Vector) -> ObjectResult {
-        let mut orientation = Matrix3::default();
+    fn get_hardpoint(&self, name: Option<&str>, position: &mut Vec3) -> ObjectResult {
+        let mut orientation = Mat3::default();
         self.get_hardpoint_orientation(name, position, &mut orientation)
     }
     fn has_dock_hardpoints(&self) -> bool;
@@ -102,9 +96,9 @@ pub trait ReadOnlySpaceObject: Any {
         &self,
         index: i32,
         r#type: &mut TerminalType,
-        dock: &mut Transform,
-        first_approach: &mut Transform,
-        second_approach: &mut Transform,
+        dock: &mut Affine3,
+        first_approach: &mut Affine3,
+        second_approach: &mut Affine3,
         radius: &mut f32,
     );
     fn get_time_to_accelerate(
@@ -149,9 +143,9 @@ pub trait ReadOnlySpaceObject: Any {
         types: ObjectTypeSet,
         all: bool,
     ) -> ObjectResult;
-    fn get_target_lead_fire_position(&self, gun: u16, position: &mut Vector);
+    fn get_target_lead_fire_position(&self, gun: u16, position: &mut Vec3);
     fn is_pointing_at(&self, pointing: &mut bool, gun: u16, tolerance: f32);
-    fn can_point_at(&self, can: &mut bool, gun: u16, position: Vector, tolerance: f32);
+    fn can_point_at(&self, can: &mut bool, gun: u16, position: Vec3, tolerance: f32);
     fn find_equipment(&self, ids: &mut [u16], max_ids: u32, types: EquipType) -> ObjectResult;
     fn get_equipment_status(&self, status: &mut EquipStatus, id: u16) -> ObjectResult;
     fn get_equipment_value(
@@ -166,21 +160,21 @@ pub trait ReadOnlySpaceObject: Any {
         scanner: &Rc<dyn SpaceObject>,
         cargo: &Rc<EquipmentItemVector>,
     ) -> ObjectResult;
-    fn get_lane_direction(&self, transform: Transform, forward: &mut bool) -> ObjectResult;
-    fn get_ring_side(&self, transform: Transform, side: &mut bool);
+    fn get_lane_direction(&self, transform: Affine3, forward: &mut bool) -> ObjectResult;
+    fn get_ring_side(&self, transform: Affine3, side: &mut bool);
     fn traverse_rings(&self, ring: &mut ObjectId, forward: bool) -> ObjectResult;
     fn is_using_tradelane(&self, using_lane: &mut bool);
     fn get_lane_start(
         &self,
         lane: Option<&Rc<dyn ReadOnlySpaceObject>>,
         start: &mut Option<Rc<dyn ReadOnlySpaceObject>>,
-        position: &mut Vector,
-        direction: &mut Vector,
+        position: &mut Vec3,
+        direction: &mut Vec3,
     ) -> ObjectResult;
     fn generate_follow_offset(
         &self,
         leader: Option<&Rc<dyn ReadOnlySpaceObject>>,
-        offset: &mut Transform,
+        offset: &mut Affine3,
     ) -> bool;
     fn get_atmosphere_range(&self, range: &mut f32);
     fn get_toughness(&self) -> i32;

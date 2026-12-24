@@ -11,7 +11,7 @@ use crate::interface::ImageBase;
 use crate::interface::ImageBaseBase;
 use crate::interface::TgaHeader;
 use crate::interface::image_base_delete;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_graphics::BlendFactor;
@@ -86,7 +86,7 @@ impl Image {
             top: bottom + height,
             bottom,
         };
-        let mut color = Vector::new(1.0, 1.0, 1.0);
+        let mut color = Vec3::new(1.0, 1.0, 1.0);
         picture.set_alpha(1.0);
         picture.set_color(&mut color);
         picture.render_rects(None, destination);

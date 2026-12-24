@@ -27,10 +27,10 @@ use crate::interface::same_window;
 use crate::screens::NeuroNetMainButton;
 use crate::screens::Rollover;
 use crate::screens::ToolTip;
+use glam::Vec3;
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_platform::VirtualKey;
 use liberty_platform::eq_ignore_case;
@@ -371,11 +371,11 @@ impl WindowManager {
             base.center_y.get() - DisplayManager::layout_height() as f32 * 0.5,
         )
     }
-    pub fn unanchored(point: Vector) -> Vector {
+    pub fn unanchored(point: Vec3) -> Vec3 {
         let (shift_x, shift_y) = WINDOW_MANAGER_SHIFT.get();
         let camera = Self::camera();
         let base = camera.engine_camera_base();
-        Vector::new(
+        Vec3::new(
             point.x - shift_x as f32 * point.z / base.pixels_per_unit_x.get(),
             point.y - shift_y as f32 * point.z / base.pixels_per_unit_y.get(),
             point.z,
@@ -824,14 +824,14 @@ impl WindowManager {
     pub fn set_blink(value: bool) {
         WINDOW_MANAGER_BLINK.with(|cell| cell.set(value));
     }
-    pub fn mouse_position() -> Vector {
+    pub fn mouse_position() -> Vec3 {
         let Some(mouse) = WINDOW_MANAGER_MOUSE_PIXEL.get() else {
-            return Vector::new(0.0, 0.0, -1.0);
+            return Vec3::new(0.0, 0.0, -1.0);
         };
         let camera = Self::camera();
         let point = camera.screen_to_view(mouse.x as f32, mouse.y as f32);
-        let mut direction = camera.engine_camera_base().transform.get().orientation * point;
-        direction.normalize();
+        let mut direction = camera.engine_camera_base().transform.get().matrix3 * point;
+        direction = direction.normalize();
         direction
     }
     pub fn find_node(window: Option<&Rc<dyn Window3D>>) -> Option<Rc<WindowManagerWindowNode>> {

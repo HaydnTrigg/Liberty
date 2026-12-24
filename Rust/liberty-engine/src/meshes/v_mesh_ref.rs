@@ -1,6 +1,5 @@
+use glam::Vec3;
 use liberty_files::utf::UtfEntry;
-
-use crate::mathematics::Vector;
 
 const RECORD_SIZE: usize = 60;
 
@@ -22,7 +21,7 @@ pub struct VMeshRef {
 
     pub bounding_box: [f32; 6],
 
-    pub center: Vector,
+    pub center: Vec3,
 
     pub radius: f32,
 }
@@ -50,7 +49,7 @@ impl VMeshRef {
             start_group: read_u16(&data, 16),
             group_count: read_u16(&data, 18),
             bounding_box,
-            center: Vector::new(
+            center: Vec3::new(
                 read_f32(&data, 44),
                 read_f32(&data, 48),
                 read_f32(&data, 52),

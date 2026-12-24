@@ -1,5 +1,6 @@
 use crate::Setup;
 use crate::scenarios;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_client::ClientConfig;
 use liberty_client::ClientMain;
 use liberty_client::PerformanceOptions;
@@ -11,10 +12,6 @@ use liberty_client::screens::Player;
 use liberty_client::test::TestDriver;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::IEngineComponent;
 use liberty_engine::scene::SceneEngine;
 use liberty_files::DataFolder;
@@ -68,21 +65,21 @@ pub fn f(value: f32) -> String {
     }
 }
 
-pub fn v(value: Vector) -> String {
+pub fn v(value: Vec3) -> String {
     format!("{} {} {}", f(value.x), f(value.y), f(value.z))
 }
 
-pub fn m(value: Matrix3) -> String {
+pub fn m(value: Mat3) -> String {
     format!(
         "{} | {} | {}",
-        v(value.get_i()),
-        v(value.get_j()),
-        v(value.get_k())
+        v(value.x_axis),
+        v(value.y_axis),
+        v(value.z_axis)
     )
 }
 
-pub fn t(value: Transform) -> String {
-    format!("{} | {}", m(value.orientation), v(value.translation))
+pub fn t(value: Affine3) -> String {
+    format!("{} | {}", m(value.matrix3), v(value.translation))
 }
 
 pub fn b(value: bool) -> i32 {
@@ -529,7 +526,7 @@ pub fn dump_object(client: &Rc<dyn ClientGameObject>, detail: bool) {
     let base = client.client_game_object_base();
     let common = client.required_common_object();
     let simple = common.as_simple_object();
-    let mut center = Vector::default();
+    let mut center = Vec3::default();
     let radius = client.get_radius(&mut center);
     let mut text = format!(
         "{} {:08x} {} {:08x} hp {} r {} {}",
@@ -753,18 +750,18 @@ pub fn client() -> Rc<liberty_client::GameClient> {
     liberty_client::GameClient::instance()
 }
 
-pub fn create_ship(id: u32, ship: &str, loadout: &str, faction: &str, position: Vector, yaw: f32) {
+pub fn create_ship(id: u32, ship: &str, loadout: &str, faction: &str, position: Vec3, yaw: f32) {
     let archetype = Archetype::require_ship(Archetype::get_ship_id(IdString::new_name(Some(ship))));
     let info = ShipCreateInfo::new();
     let base = &info.base;
     base.id.set(ObjectId::new(id));
     base.archetype_id.set(archetype.get_id());
     base.position.set(position);
-    base.orientation.set(Quaternion::new(
-        (yaw * 0.5).cos(),
+    base.orientation.set(Quat::from_xyzw(
         0.0,
         (yaw * 0.5).sin(),
         0.0,
+        (yaw * 0.5).cos(),
     ));
     base.hit_points
         .set(archetype.archetype_root_base().hit_points.get() as i32);
@@ -876,7 +873,10 @@ pub fn dump_camera() {
         line(&format!(
             "camera {} {} v {} fov {} {} clip {} {} clear {},{},{} {}{}",
             camera_name(&camera),
-            t(Transform::new(camera.orientation(), camera.position())),
+            t(Affine3::from_mat3_translation(
+                camera.orientation(),
+                camera.position()
+            )),
             v(camera.get_velocity()),
             f(camera.fov_x()),
             f(camera.fov_y()),
@@ -925,7 +925,7 @@ pub fn dump_lists() {
 pub fn dump(setup: &Setup, scenario: &str) {
     start_game(setup);
     seed(1234);
-    TestDriver::set_gun_aim(Some(Vector::new(0.0, 0.0, 0.0)));
+    TestDriver::set_gun_aim(Some(Vec3::new(0.0, 0.0, 0.0)));
     HudCameraBase::set_visit_timer(-1.0e9);
     scenarios::run(setup, scenario);
     dump_sent();

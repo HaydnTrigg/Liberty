@@ -12,7 +12,7 @@ use crate::content::random_missions::random_mission_info_save;
 use crate::server::ControllersCreateParameters;
 use crate::server::ControllersCreateParametersBase;
 use crate::server::controllers_create_parameters_destruct;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_files::ini::Numbers;
 use std::cell::Cell;
@@ -23,7 +23,7 @@ use std::rc::Weak;
 pub struct DestroyMissionInfo {
     pub this: Weak<Self>,
     pub base: RandomMissionInfoBase,
-    pub objective_position: Cell<Vector>,
+    pub objective_position: Cell<Vec3>,
     pub objective_zone: Cell<u32>,
     pub random_seed: Cell<i32>,
     pub tree_path: Rc<VignetteTreePath>,
@@ -35,7 +35,7 @@ impl DestroyMissionInfo {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: RandomMissionInfoBase::new(),
-            objective_position: Cell::new(Vector::default()),
+            objective_position: Cell::new(Vec3::default()),
             objective_zone: Cell::new(0),
             random_seed: Cell::new(0),
             tree_path: VignetteTreePath::new(),

@@ -6,7 +6,7 @@ use crate::test::Autopilot;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::GameObject;
 use liberty_game::common::ObjectId;
 use liberty_game::common::Ship;
@@ -17,8 +17,8 @@ use std::rc::Rc;
 pub struct DeathRoute {
     death: String,
     target: ObjectId,
-    point: Vector,
-    goal: Vector,
+    point: Vec3,
+    goal: Vec3,
     radius: f32,
     launch: bool,
     backing: bool,
@@ -88,7 +88,7 @@ impl DeathRoute {
         let ship = Autopilot::player_ship();
         if now.wrapping_sub(self.last_status) >= Self::STATUS_INTERVAL {
             self.last_status = now;
-            let distance = (self.point - Autopilot::player_object().get_position()).magnitude();
+            let distance = (self.point - Autopilot::player_object().get_position()).length();
             TestDriver::report(&format!(
                 "{}; hull {:.0}; {distance:.0} m from the point",
                 self.death,
@@ -102,7 +102,7 @@ impl DeathRoute {
             _ => PlayerControls::set_throttle(0.0),
         }
     }
-    fn fly_at(point: Vector) {
+    fn fly_at(point: Vec3) {
         if Autopilot::face(point) {
             PlayerControls::set_throttle(1.0);
             PlayerControls::set_cruise(true);
@@ -116,9 +116,9 @@ impl DeathRoute {
         let object = Autopilot::common_object(&target).expect("The target has no common object.");
         let center = object.get_center_of_mass();
         let away = Autopilot::player_object().get_position() - center;
-        let gap = away.magnitude() - object.get_radius();
+        let gap = away.length() - object.get_radius();
         let now = Autopilot::game_now();
-        if ship.get_velocity().magnitude() > 20.0 || self.moving == 0 {
+        if ship.get_velocity().length() > 20.0 || self.moving == 0 {
             self.moving = now;
         }
         if if self.backing {
@@ -131,7 +131,7 @@ impl DeathRoute {
             Autopilot::set_last_order(0);
         }
         Self::fly_at(if self.backing {
-            center + away * ((object.get_radius() + Self::RUN_UP_GAP * 2.0) / away.magnitude())
+            center + away * ((object.get_radius() + Self::RUN_UP_GAP * 2.0) / away.length())
         } else {
             center
         });
@@ -139,13 +139,13 @@ impl DeathRoute {
     fn roam(&mut self) {
         let now = Autopilot::game_now();
         if now.wrapping_sub(self.leg_start) > Self::LEG_TIME
-            || (self.goal - Autopilot::player_object().get_position()).magnitude() < 300.0
+            || (self.goal - Autopilot::player_object().get_position()).length() < 300.0
         {
             self.leg_start = now;
             Autopilot::set_last_order(0);
             let mut offset = || (self.random.next_double() as f32 * 1.4 - 0.7) * self.radius;
             let (x, y, z) = (offset(), offset() * 0.2, offset());
-            self.goal = self.point + Vector::new(x, y, z);
+            self.goal = self.point + Vec3::new(x, y, z);
         }
         Self::fly_at(self.goal);
     }

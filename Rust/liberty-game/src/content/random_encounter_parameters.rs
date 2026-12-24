@@ -27,10 +27,8 @@ use crate::content::systems::SystemInfo;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsPositionSelectionType;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -50,7 +48,7 @@ pub struct RandomEncounterParametersBase {
     pub faction: Cell<ReputationGroupId>,
     pub pilot: Cell<IdString>,
     pub labels: RefCell<Vec<u32>>,
-    pub spawns: Rc<WeightedList<Vector>>,
+    pub spawns: Rc<WeightedList<Vec3>>,
     pub ships_created: Cell<i32>,
     pub encounters: Cell<i32>,
     pub min_encounters: Cell<i32>,
@@ -150,7 +148,7 @@ pub trait RandomEncounterParameters: Any {
     }
     fn create_ships(
         &self,
-        spawn: Transform,
+        spawn: Affine3,
         count: i32,
         orders: ShipOrders,
         classes: Option<&[WeightedShipClasses]>,
@@ -189,7 +187,7 @@ pub trait RandomEncounterParameters: Any {
             info.set_nickname(nickname);
             info.base.controller.set(base.controller.get());
             info.position.set(spawn.translation);
-            info.orientation.set(spawn.orientation);
+            info.orientation.set(spawn.matrix3);
             info.despawn_time.set(if !launch_object.is_valid() {
                 NpcDespawnTime::IN_WING
             } else {
@@ -266,18 +264,17 @@ pub fn random_encounter_parameters_spawn<This: RandomEncounterParameters + ?Size
     _now: bool,
 ) {
     let base = this.random_encounter_parameters_base();
-    let mut position = Vector::default();
-    let mut orientation = Matrix3::default();
+    let mut position = Vec3::ZERO;
+    let mut orientation = Mat3::ZERO;
     base.ship_counter.set(0);
     base.ships_created.set(0);
     SpaceObjects::get_location_orientation(base.target_ship.get(), &mut position, &mut orientation);
-    let choices = WeightedList::<Vector>::new();
+    let choices = WeightedList::<Vec3>::new();
     choices
         .base
         .borrow_mut()
         .extend(base.spawns.base.borrow().iter().copied());
-    let mut turn = Matrix3::default();
-    turn.set_y_rotation(MathConstants::PI);
+    let turn = Mat3::from_rotation_y(MathConstants::PI);
     let directives = DirectiveList::new();
     let required = NpcDirectiveBase::require(NpcDirectiveType::GotoShip);
     let directive =
@@ -297,10 +294,10 @@ pub fn random_encounter_parameters_spawn<This: RandomEncounterParameters + ?Size
     let mut encounter_index = 0;
     while encounter_index < base.encounters.get() {
         let choice_index = choices.pick();
-        let mut origin = Transform::identity();
+        let mut origin = Affine3::IDENTITY;
         origin.translation = position;
-        origin.orientation = orientation;
-        let mut placement = Transform::identity();
+        origin.matrix3 = orientation;
+        let mut placement = Affine3::IDENTITY;
         SpaceGeometry::get_random_placement(
             origin,
             base.spawn_angle.get(),
@@ -336,7 +333,7 @@ pub fn random_encounter_parameters_spawn<This: RandomEncounterParameters + ?Size
         if choice_index != -1 {
             choices.base.borrow_mut().remove(choice_index as usize);
         }
-        spawn_at.orientation = turn * orientation;
+        spawn_at.matrix3 = turn * orientation;
         this.create_ships(
             spawn_at,
             -1,

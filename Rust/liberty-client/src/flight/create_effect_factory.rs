@@ -13,8 +13,7 @@ use crate::flight::GameLightBase;
 use crate::flight::LightAnimations;
 use crate::flight::ParticleEffectBase;
 use crate::flight::client_game_object::ClientObjectCast;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::IdString;
 use liberty_game::common::SpaceObject;
@@ -99,7 +98,7 @@ impl CreateEffectFactory {
         name: IdString,
         owner: Option<&Rc<dyn SpaceObject>>,
         engine_instance: Option<&Rc<EngineInstance>>,
-        transform: Transform,
+        transform: Affine3,
         instance: Option<&Rc<EffectInstance>>,
     ) -> bool {
         let mut made = false;
@@ -117,8 +116,8 @@ impl CreateEffectFactory {
     pub fn create(
         &self,
         name: IdString,
-        transform: Transform,
-        velocity: Vector,
+        transform: Affine3,
+        velocity: Vec3,
         instance: Option<&Rc<EffectInstance>>,
     ) -> bool {
         let mut made = false;
@@ -181,7 +180,7 @@ impl CreateEffectFactory {
         archetype: Option<&Rc<EffectArchetype>>,
         owner: Option<&Rc<dyn SpaceObject>>,
         engine_instance: Option<&Rc<EngineInstance>>,
-        transform: Transform,
+        transform: Affine3,
         instance: Option<&Rc<EffectInstance>>,
     ) -> bool {
         let Some(archetype) =
@@ -211,8 +210,8 @@ impl CreateEffectFactory {
     pub fn create_archetype(
         &self,
         archetype: Option<&Rc<EffectArchetype>>,
-        transform: Transform,
-        velocity: Vector,
+        transform: Affine3,
+        velocity: Vec3,
         instance: Option<&Rc<EffectInstance>>,
     ) -> bool {
         let Some(archetype) =

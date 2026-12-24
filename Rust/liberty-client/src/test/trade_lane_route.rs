@@ -7,7 +7,7 @@ use crate::test::Autopilot;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ObjectId;
 use liberty_game::common::Timing;
 use liberty_game::common::Universe;
@@ -28,7 +28,7 @@ impl TradeLaneRoute {
     const DEFAULT_FIRST_RING: i32 = 47;
     const DEFAULT_LAST_RING: i32 = 53;
     pub const ARRIVED_DISTANCE: f32 = 5000.0;
-    pub fn find_object(nickname: &str) -> Option<Vector> {
+    pub fn find_object(nickname: &str) -> Option<Vec3> {
         let system = Universe::get_system(Player::system())?;
         let object = UniverseStarSystemSystemObject::new();
         (0..system.get_object_count() as i32).find_map(|index| {
@@ -37,16 +37,16 @@ impl TradeLaneRoute {
             .then(|| object.position.get())
         })
     }
-    fn ring_ahead(rings: &[String], last_ring: Vector) -> &str {
+    fn ring_ahead(rings: &[String], last_ring: Vec3) -> &str {
         let position = Autopilot::player_object().get_position();
-        let distance_left = (position - last_ring).magnitude();
+        let distance_left = (position - last_ring).length();
         let mut ahead = &rings[rings.len() - 1];
         let mut ahead_distance = f32::MAX;
         for ring in &rings[..rings.len() - 1] {
             if let Some(ring_position) = Self::find_object(ring)
-                .filter(|&ring_position| (ring_position - last_ring).magnitude() < distance_left)
+                .filter(|&ring_position| (ring_position - last_ring).length() < distance_left)
             {
-                let distance = (ring_position - position).magnitude();
+                let distance = (ring_position - position).length();
                 if distance < ahead_distance {
                     ahead = ring;
                     ahead_distance = distance;
@@ -55,7 +55,7 @@ impl TradeLaneRoute {
         }
         ahead
     }
-    fn find_lane(rings: &[String]) -> Option<Vector> {
+    fn find_lane(rings: &[String]) -> Option<Vec3> {
         let last_ring = if rings.len() < 2 {
             None
         } else {
@@ -126,7 +126,7 @@ impl TradeLaneRoute {
                 if Autopilot::player_behavior() == BehaviorType::Dock {
                     continue;
                 }
-                if (Autopilot::player_object().get_position() - last_ring).magnitude()
+                if (Autopilot::player_object().get_position() - last_ring).length()
                     < Self::ARRIVED_DISTANCE
                 {
                     PlayerControls::set_throttle(0.0);

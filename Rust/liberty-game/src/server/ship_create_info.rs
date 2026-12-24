@@ -1,7 +1,7 @@
 use crate::common::ClientId;
 use crate::server::EquippedObjectCreateInfo;
 use crate::server::EquippedObjectCreateInfoBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -11,8 +11,8 @@ pub struct ShipCreateInfo {
     pub base: EquippedObjectCreateInfoBase,
     pub owner_player: Cell<ClientId>,
     pub rank: Cell<u32>,
-    pub velocity: Cell<Vector>,
-    pub angular_velocity: Cell<Vector>,
+    pub velocity: Cell<Vec3>,
+    pub angular_velocity: Cell<Vec3>,
     pub player_vibe: Cell<i32>,
     pub group_id: Cell<u32>,
     pub using_tradelane: Cell<bool>,
@@ -25,8 +25,8 @@ impl ShipCreateInfo {
             base: EquippedObjectCreateInfoBase::new(),
             owner_player: Cell::new(ClientId::default()),
             rank: Cell::new(0),
-            velocity: Cell::new(Vector::default()),
-            angular_velocity: Cell::new(Vector::default()),
+            velocity: Cell::new(Vec3::default()),
+            angular_velocity: Cell::new(Vec3::default()),
             player_vibe: Cell::new(-1),
             group_id: Cell::new(0),
             using_tradelane: Cell::new(false),

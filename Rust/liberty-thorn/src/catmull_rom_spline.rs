@@ -1,12 +1,13 @@
-use liberty_engine::mathematics::{Quaternion, Vector};
+use glam::{Quat, Vec3};
+use liberty_engine::mathematics::spline_squad;
 
 const SAMPLES: u32 = 16;
 
 const SAMPLE_STEP: f32 = 1.0 / 16.0;
 
 pub(crate) struct CatmullRomSpline {
-    points: Vec<Vector>,
-    orientations: Vec<Quaternion>,
+    points: Vec<Vec3>,
+    orientations: Vec<Quat>,
     lengths: Vec<f32>,
     tables: Vec<Vec<f32>>,
     point_count: u32,
@@ -18,7 +19,7 @@ pub(crate) struct CatmullRomSpline {
 }
 
 impl CatmullRomSpline {
-    pub(crate) fn new(control_points: &[Vector]) -> CatmullRomSpline {
+    pub(crate) fn new(control_points: &[Vec3]) -> CatmullRomSpline {
         let mut spline = CatmullRomSpline {
             points: Vec::new(),
             orientations: Vec::new(),
@@ -39,10 +40,10 @@ impl CatmullRomSpline {
         spline.last = count;
         spline.first = 1;
         count += 3;
-        spline.points = vec![Vector::default(); count as usize];
+        spline.points = vec![Vec3::default(); count as usize];
         spline.lengths = vec![0.0; count as usize];
         spline.tables = vec![Vec::new(); count as usize];
-        spline.orientations = vec![Quaternion::default(); count as usize];
+        spline.orientations = vec![Quat::default(); count as usize];
 
         for point_index in spline.first..=spline.last {
             spline.points[point_index as usize] = control_points[point_index as usize - 1];
@@ -97,7 +98,7 @@ impl CatmullRomSpline {
         self.normalize();
     }
 
-    pub(crate) fn set_point_orientation(&mut self, index: u32, orientation: Quaternion) {
+    pub(crate) fn set_point_orientation(&mut self, index: u32, orientation: Quat) {
         if !self.has_orientations {
             return;
         }
@@ -129,12 +130,12 @@ impl CatmullRomSpline {
         if count != 0 {
             self.has_orientations = true;
             for point_index in 0..count {
-                self.set_point_orientation(point_index, Quaternion::identity());
+                self.set_point_orientation(point_index, Quat::IDENTITY);
             }
         }
     }
 
-    pub(crate) fn get_tangent(&self, progress: f32, tangent: &mut Vector) {
+    pub(crate) fn get_tangent(&self, progress: f32, tangent: &mut Vec3) {
         self.tangent_at(
             self.find_point(progress).wrapping_sub(self.first).max(1),
             progress,
@@ -142,7 +143,7 @@ impl CatmullRomSpline {
         );
     }
 
-    pub(crate) fn get_position(&self, progress: f32, position: &mut Vector) {
+    pub(crate) fn get_position(&self, progress: f32, position: &mut Vec3) {
         if self.points.is_empty() {
             return;
         }
@@ -161,7 +162,7 @@ impl CatmullRomSpline {
         );
     }
 
-    pub(crate) fn get_orientation(&self, progress: f32, orientation: &mut Quaternion) {
+    pub(crate) fn get_orientation(&self, progress: f32, orientation: &mut Quat) {
         if !self.has_orientations {
             return;
         }
@@ -181,10 +182,10 @@ impl CatmullRomSpline {
     fn calculate_segment(
         &mut self,
         segment: u32,
-        point0: Vector,
-        point1: Vector,
-        point2: Vector,
-        point3: Vector,
+        point0: Vec3,
+        point1: Vec3,
+        point2: Vec3,
+        point3: Vec3,
         start: f32,
     ) -> f32 {
         let mut table = vec![0.0f32; (SAMPLES + 1) as usize];
@@ -204,7 +205,7 @@ impl CatmullRomSpline {
             let step = position - previous;
             previous = position;
 
-            segment_length += step.magnitude();
+            segment_length += step.length();
             table[(sample + 1) as usize] = segment_length + start;
         }
         self.tables[segment as usize] = table;
@@ -294,7 +295,7 @@ impl CatmullRomSpline {
         (sample as u32, fraction)
     }
 
-    fn position_at(&self, segment: u32, progress: f32, position_out: &mut Vector) {
+    fn position_at(&self, segment: u32, progress: f32, position_out: &mut Vec3) {
         if !self.has_segment(segment) {
             return;
         }
@@ -321,7 +322,7 @@ impl CatmullRomSpline {
         *position_out = sample_position + (next_sample_position - sample_position) * fraction;
     }
 
-    fn tangent_at(&self, segment: u32, progress: f32, tangent_out: &mut Vector) {
+    fn tangent_at(&self, segment: u32, progress: f32, tangent_out: &mut Vec3) {
         if !self.has_segment(segment) {
             return;
         }
@@ -348,7 +349,7 @@ impl CatmullRomSpline {
         *tangent_out = sample_tangent + (next_sample_tangent - sample_tangent) * fraction;
     }
 
-    fn orientation_at(&self, segment: u32, progress: f32, orientation: &mut Quaternion) {
+    fn orientation_at(&self, segment: u32, progress: f32, orientation: &mut Quat) {
         if !self.has_orientations || !self.has_segment(segment) {
             return;
         }
@@ -357,14 +358,14 @@ impl CatmullRomSpline {
         let index = segment as usize;
         let orientations = &self.orientations;
 
-        let sample_orientation = Quaternion::spline_squad(
+        let sample_orientation = spline_squad(
             orientations[index - 1],
             orientations[index],
             orientations[index + 1],
             orientations[index + 2],
             sample as f32 * SAMPLE_STEP,
         );
-        let next_sample_orientation = Quaternion::spline_squad(
+        let next_sample_orientation = spline_squad(
             orientations[index - 1],
             orientations[index],
             orientations[index + 1],
@@ -372,17 +373,11 @@ impl CatmullRomSpline {
             (sample + 1) as f32 * SAMPLE_STEP,
         );
 
-        *orientation = Quaternion::slerp(sample_orientation, next_sample_orientation, fraction);
+        *orientation = Quat::slerp(sample_orientation, next_sample_orientation, fraction);
     }
 }
 
-fn position(
-    point0: Vector,
-    point1: Vector,
-    point2: Vector,
-    point3: Vector,
-    fraction: f32,
-) -> Vector {
+fn position(point0: Vec3, point1: Vec3, point2: Vec3, point3: Vec3, fraction: f32) -> Vec3 {
     let fraction_squared = fraction * fraction;
     let fraction_cubed = fraction_squared * fraction;
 
@@ -393,19 +388,11 @@ fn position(
         * 0.5
 }
 
-fn tangent(
-    point0: Vector,
-    point1: Vector,
-    point2: Vector,
-    point3: Vector,
-    fraction: f32,
-) -> Vector {
+fn tangent(point0: Vec3, point1: Vec3, point2: Vec3, point3: Vec3, fraction: f32) -> Vec3 {
     let fraction_squared = fraction * fraction;
 
-    let mut tangent = 0.5
-        * (((3.0 * fraction_squared) * (-point0 + (point1 * 3.0) - (point2 * 3.0) + point3))
-            + ((2.0 * fraction) * ((point0 * 2.0) - (point1 * 5.0) + (point2 * 4.0) - point3))
-            + (-point0 + point2));
-    tangent.normalize();
-    tangent
+    (0.5 * (((3.0 * fraction_squared) * (-point0 + (point1 * 3.0) - (point2 * 3.0) + point3))
+        + ((2.0 * fraction) * ((point0 * 2.0) - (point1 * 5.0) + (point2 * 4.0) - point3))
+        + (-point0 + point2)))
+        .normalize()
 }

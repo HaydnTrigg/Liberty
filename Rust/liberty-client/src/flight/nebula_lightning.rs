@@ -6,8 +6,8 @@ use crate::common::Required;
 use crate::common::Shape;
 use crate::flight::LightningBolt;
 use crate::flight::SpaceRandom;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_graphics::BlendFactor;
 use std::cell::Cell;
@@ -21,7 +21,7 @@ pub struct NebulaLightning {
     pub this: Weak<Self>,
     pub timer: Cell<f32>,
     pub intensity: f32,
-    pub color: Cell<Vector>,
+    pub color: Cell<Vec3>,
     pub gap: Cell<f32>,
     pub shapes: RefCell<Vec<Option<Rc<Shape>>>>,
     pub bolts: Vec<Rc<LightningBolt>>,
@@ -56,7 +56,7 @@ impl NebulaLightning {
             if ini.is_value("gap") {
                 self.gap.set(ini.get_float(0));
             } else if ini.is_value("color") {
-                let rgb = Vector::new(ini.get_float(0), ini.get_float(1), ini.get_float(2));
+                let rgb = Vec3::new(ini.get_float(0), ini.get_float(1), ini.get_float(2));
                 self.color.set(rgb / 255.0);
             }
         }
@@ -70,10 +70,10 @@ impl NebulaLightning {
     pub fn stop(&self) {
         self.active.set(false);
     }
-    pub fn draw_bolt(&self, bolt: &Rc<LightningBolt>, camera: Vector) {
-        let mut side = Vector::cross(bolt.end - bolt.start, camera - bolt.start);
+    pub fn draw_bolt(&self, bolt: &Rc<LightningBolt>, camera: Vec3) {
+        let mut side = Vec3::cross(bolt.end - bolt.start, camera - bolt.start);
         let center = (bolt.start + bolt.end) * 0.5;
-        side.resize((center - bolt.start).magnitude());
+        side = side.normalize() * ((center - bolt.start).length());
         let back = (bolt.start - center) * 1.15;
         let across = side * 1.15;
         let corners = [

@@ -1,12 +1,11 @@
 use std::cell::RefCell;
 
-use liberty_engine::mathematics::Quaternion;
-
 use super::{AlchemyRenderer, FxEffectRef, FxParticleKind, FxPool};
+use glam::Quat;
 
 #[derive(Default)]
 pub(crate) struct EffectParticle {
-    pub rotation: Quaternion,
+    pub rotation: Quat,
     life_effect: Option<FxEffectRef>,
     pub death_effect: Option<FxEffectRef>,
 }

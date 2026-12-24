@@ -1,10 +1,11 @@
 use std::cmp::Ordering;
 
-use liberty_engine::mathematics::{FastMath, MathConstants, Vector};
+use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::Numbers;
 use liberty_platform::{DacomCrc, FloatConversion};
 
 use super::{FxRandom, FxSphere};
+use glam::Vec3;
 
 pub(crate) struct FxMath;
 
@@ -49,24 +50,24 @@ impl FxMath {
         polynomial * f32::from_bits(fraction.to_bits() | sign)
     }
 
-    pub fn fast_normalize(direction: &mut Vector) {
-        *direction *= FastMath::inverse_square_root(direction.magnitude_squared());
+    pub fn fast_normalize(direction: &mut Vec3) {
+        *direction *= direction.length_squared().sqrt().recip();
     }
 
-    pub fn random_direction() -> Vector {
+    pub fn random_direction() -> Vec3 {
         let y = (FxRandom::next() - 0.5) * 2.0;
         let x = (FxRandom::next() - 0.5) * 2.0;
         let z = (FxRandom::next() - 0.5) * 2.0;
-        let mut direction = Vector::new(x, y, z);
+        let mut direction = Vec3::new(x, y, z);
         Self::fast_normalize(&mut direction);
         direction
     }
 
-    pub fn cone_direction(min_angle: f32, angle_range: f32) -> Vector {
+    pub fn cone_direction(min_angle: f32, angle_range: f32) -> Vec3 {
         let azimuth = FxRandom::next() * (2.0 * MathConstants::PI);
         let polar = FxRandom::next() * angle_range + min_angle;
         let sin_polar = f64::from(polar).sin();
-        Vector::new(
+        Vec3::new(
             (f64::from(azimuth).cos() * sin_polar) as f32,
             f64::from(polar).cos() as f32,
             (-(f64::from(azimuth).sin() * sin_polar)) as f32,
@@ -75,7 +76,7 @@ impl FxMath {
 
     pub fn grow_sphere(sphere: &mut FxSphere, other: &FxSphere) {
         let mut offset = other.center - sphere.center;
-        let distance = FastMath::length(offset);
+        let distance = offset.length();
         if distance + sphere.radius < other.radius {
             *sphere = *other;
         } else if (other.radius + distance).partial_cmp(&sphere.radius) != Some(Ordering::Less) {

@@ -5,7 +5,7 @@ use crate::common::SystemId;
 use crate::server::ControllerMessage;
 use crate::server::ControllerMessageBase;
 use crate::server::DestroyType;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -18,7 +18,7 @@ pub struct ObjectDestroyedMessage {
     pub system: Cell<SystemId>,
     pub owner_player: Cell<ClientId>,
     pub r#type: Cell<DestroyType>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub loot: Rc<EquipmentItemVector>,
 }
 

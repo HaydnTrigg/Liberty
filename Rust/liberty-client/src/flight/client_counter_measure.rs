@@ -6,9 +6,7 @@ use crate::flight::ClientSimple;
 use crate::flight::ClientSimpleBase;
 use crate::flight::CollisionContact;
 use crate::flight::ObjectKind;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::BaseId;
@@ -78,29 +76,25 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
     fn read_only_space_object_rc(&self) -> Rc<dyn ReadOnlySpaceObject> {
         self.rc()
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         liberty_game::common::linked_space_object_get_position(self)
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         liberty_game::common::linked_space_object_get_velocity(self)
     }
-    fn get_angular_velocity(&self) -> Vector {
+    fn get_angular_velocity(&self) -> Vec3 {
         liberty_game::common::linked_space_object_get_angular_velocity(self)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         liberty_game::common::linked_space_object_get_orientation(self)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         liberty_game::common::linked_space_object_get_transform(self)
     }
-    fn get_center_of_mass(&self) -> Vector {
+    fn get_center_of_mass(&self) -> Vec3 {
         liberty_game::common::linked_space_object_get_center_of_mass(self)
     }
-    fn get_sub_object_center_of_mass(
-        &self,
-        sub_object_id: u16,
-        center: &mut Vector,
-    ) -> ObjectResult {
+    fn get_sub_object_center_of_mass(&self, sub_object_id: u16, center: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_sub_object_center_of_mass(
             self,
             sub_object_id,
@@ -113,10 +107,10 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
     fn get_id(&self) -> ObjectId {
         crate::flight::client_game_object_get_id(self)
     }
-    fn get_archetype_extents(&self, minimum: &mut Vector, maximum: &mut Vector) -> ObjectResult {
+    fn get_archetype_extents(&self, minimum: &mut Vec3, maximum: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_archetype_extents(self, minimum, maximum)
     }
-    fn get_physical_radius(&self, radius: &mut f32, center: &mut Vector) -> ObjectResult {
+    fn get_physical_radius(&self, radius: &mut f32, center: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_physical_radius(self, radius, center)
     }
     fn get_mass(&self) -> f32 {
@@ -149,10 +143,10 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
     fn get_throttle(&self, throttle: &mut f32) {
         liberty_game::common::linked_space_object_get_throttle(self, throttle)
     }
-    fn get_axis_throttle(&self, throttle: &mut Vector) -> ObjectResult {
+    fn get_axis_throttle(&self, throttle: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_axis_throttle(self, throttle)
     }
-    fn get_nudge_vector(&self, nudge: &mut Vector) -> ObjectResult {
+    fn get_nudge_vector(&self, nudge: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_nudge_vector(self, nudge)
     }
     fn get_strafe_direction(&self, direction: &mut StrafeDirection) -> ObjectResult {
@@ -208,13 +202,13 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
     fn enumerate_cargo(&self, enumerator: &Rc<dyn ReadOnlySpaceObjectCargoEnumerator>) {
         liberty_game::common::linked_space_object_enumerate_cargo(self, enumerator)
     }
-    fn get_formation_offset(&self, offset: &mut Vector) {
+    fn get_formation_offset(&self, offset: &mut Vec3) {
         liberty_game::common::linked_space_object_get_formation_offset(self, offset)
     }
     fn get_formation_leader(&self, leader: &mut Option<Rc<dyn SpaceObject>>) {
         liberty_game::common::linked_space_object_get_formation_leader(self, leader)
     }
-    fn get_follow_offset(&self, offset: &mut Vector) {
+    fn get_follow_offset(&self, offset: &mut Vec3) {
         liberty_game::common::linked_space_object_get_follow_offset(self, offset)
     }
     fn get_follow_leader(&self, leader: &mut Option<Rc<dyn SpaceObject>>) {
@@ -226,8 +220,8 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
     fn get_hardpoint_orientation(
         &self,
         name: Option<&str>,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) -> ObjectResult {
         liberty_game::common::linked_space_object_get_hardpoint_orientation(
             self,
@@ -243,9 +237,9 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
         &self,
         index: i32,
         r#type: &mut TerminalType,
-        dock: &mut Transform,
-        first_approach: &mut Transform,
-        second_approach: &mut Transform,
+        dock: &mut Affine3,
+        first_approach: &mut Affine3,
+        second_approach: &mut Affine3,
         radius: &mut f32,
     ) {
         liberty_game::common::linked_space_object_get_dock_hardpoints(
@@ -351,13 +345,13 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
     ) -> ObjectResult {
         liberty_game::common::linked_space_object_get_scanlist(self, list, types, all)
     }
-    fn get_target_lead_fire_position(&self, gun: u16, position: &mut Vector) {
+    fn get_target_lead_fire_position(&self, gun: u16, position: &mut Vec3) {
         liberty_game::common::linked_space_object_get_target_lead_fire_position(self, gun, position)
     }
     fn is_pointing_at(&self, pointing: &mut bool, gun: u16, tolerance: f32) {
         liberty_game::common::linked_space_object_is_pointing_at(self, pointing, gun, tolerance)
     }
-    fn can_point_at(&self, can: &mut bool, gun: u16, position: Vector, tolerance: f32) {
+    fn can_point_at(&self, can: &mut bool, gun: u16, position: Vec3, tolerance: f32) {
         liberty_game::common::linked_space_object_can_point_at(self, can, gun, position, tolerance)
     }
     fn find_equipment(&self, ids: &mut [u16], max_ids: u32, types: EquipType) -> ObjectResult {
@@ -382,10 +376,10 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
     ) -> ObjectResult {
         liberty_game::common::linked_space_object_scan_cargo(self, scanner, cargo)
     }
-    fn get_lane_direction(&self, transform: Transform, forward: &mut bool) -> ObjectResult {
+    fn get_lane_direction(&self, transform: Affine3, forward: &mut bool) -> ObjectResult {
         liberty_game::common::linked_space_object_get_lane_direction(self, transform, forward)
     }
-    fn get_ring_side(&self, transform: Transform, side: &mut bool) {
+    fn get_ring_side(&self, transform: Affine3, side: &mut bool) {
         liberty_game::common::linked_space_object_get_ring_side(self, transform, side)
     }
     fn traverse_rings(&self, ring: &mut ObjectId, forward: bool) -> ObjectResult {
@@ -398,8 +392,8 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
         &self,
         lane: Option<&Rc<dyn ReadOnlySpaceObject>>,
         start: &mut Option<Rc<dyn ReadOnlySpaceObject>>,
-        position: &mut Vector,
-        direction: &mut Vector,
+        position: &mut Vec3,
+        direction: &mut Vec3,
     ) -> ObjectResult {
         liberty_game::common::linked_space_object_get_lane_start(
             self, lane, start, position, direction,
@@ -408,7 +402,7 @@ impl ReadOnlySpaceObject for ClientCounterMeasure {
     fn generate_follow_offset(
         &self,
         leader: Option<&Rc<dyn ReadOnlySpaceObject>>,
-        offset: &mut Transform,
+        offset: &mut Affine3,
     ) -> bool {
         liberty_game::common::linked_space_object_generate_follow_offset(self, leader, offset)
     }
@@ -450,10 +444,10 @@ impl SpaceObject for ClientCounterMeasure {
     fn set_throttle(&self, throttle: f32) {
         crate::flight::client_game_object_set_throttle(self, throttle)
     }
-    fn set_axis_throttle(&self, throttle: Vector) {
+    fn set_axis_throttle(&self, throttle: Vec3) {
         crate::flight::client_game_object_set_axis_throttle(self, throttle)
     }
-    fn set_nudge_vector(&self, nudge: Vector) {
+    fn set_nudge_vector(&self, nudge: Vec3) {
         crate::flight::client_game_object_set_nudge_vector(self, nudge)
     }
     fn set_strafe_direction(&self, direction: StrafeDirection) {
@@ -462,7 +456,7 @@ impl SpaceObject for ClientCounterMeasure {
     fn set_formation_leader(&self, leader: Option<&Rc<dyn SpaceObject>>) {
         crate::flight::client_game_object_set_formation_leader(self, leader)
     }
-    fn set_formation_offset(&self, offset: Vector) {
+    fn set_formation_offset(&self, offset: Vec3) {
         crate::flight::client_game_object_set_formation_offset(self, offset)
     }
     fn add_formation_follower(&self, follower: Option<&Rc<dyn SpaceObject>>) {
@@ -477,7 +471,7 @@ impl SpaceObject for ClientCounterMeasure {
     fn set_follow_leader(&self, leader: Option<&Rc<dyn SpaceObject>>) {
         crate::flight::client_game_object_set_follow_leader(self, leader)
     }
-    fn set_follow_offset(&self, offset: Vector) {
+    fn set_follow_offset(&self, offset: Vec3) {
         crate::flight::client_game_object_set_follow_offset(self, offset)
     }
     fn add_follow_follower(&self, follower: &Rc<dyn SpaceObject>) {
@@ -486,7 +480,7 @@ impl SpaceObject for ClientCounterMeasure {
     fn remove_follow_follower(&self, follower: Option<&Rc<dyn SpaceObject>>) {
         crate::flight::client_game_object_remove_follow_follower(self, follower)
     }
-    fn fire_weapons(&self, guns: &[u16], count: u32, target: Option<Vector>, client: ClientId) {
+    fn fire_weapons(&self, guns: &[u16], count: u32, target: Option<Vec3>, client: ClientId) {
         crate::flight::client_game_object_fire_weapons(self, guns, count, target, client)
     }
     fn jettison_cargo(&self, id: u16, count: u32, client: ClientId) {
@@ -633,7 +627,7 @@ impl ClientGameObject for ClientCounterMeasure {
     fn destroy(&self, r#type: DestroyType) {
         crate::flight::client_simple_destroy(self, r#type)
     }
-    fn explode(&self, position: Option<Vector>) {
+    fn explode(&self, position: Option<Vec3>) {
         crate::flight::client_projectile_explode(self, position)
     }
     fn update_zone(&self, _delta: f32) {

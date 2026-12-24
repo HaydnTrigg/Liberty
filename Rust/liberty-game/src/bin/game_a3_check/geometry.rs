@@ -4,10 +4,7 @@ use crate::out::f;
 use crate::out::m;
 use crate::out::q;
 use crate::out::v;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_game::GameRandom;
 use liberty_game::common::ai::BoxExtents;
 use liberty_game::common::ai::DirectionPickerState;
@@ -42,30 +39,30 @@ impl Lcg {
         let unit = (self.next() >> 8) as f32 / 16777216.0;
         low + (high - low) * unit
     }
-    fn v(&mut self, low: f32, high: f32) -> Vector {
+    fn v(&mut self, low: f32, high: f32) -> Vec3 {
         let x = self.f(low, high);
         let y = self.f(low, high);
         let z = self.f(low, high);
-        Vector::new(x, y, z)
+        Vec3::new(x, y, z)
     }
     fn i(&mut self, count: i32) -> i32 {
         ((self.next() >> 8) % count as u32) as i32
     }
-    fn q(&mut self) -> Quaternion {
+    fn q(&mut self) -> Quat {
         let w = self.f(-1.0, 1.0);
         let x = self.f(-1.0, 1.0);
         let y = self.f(-1.0, 1.0);
         let z = self.f(-1.0, 1.0);
-        let mut quaternion = Quaternion::new(w, x, y, z);
-        quaternion.normalize();
+        let mut quaternion = Quat::from_xyzw(x, y, z, w);
+        quaternion = quaternion.normalize();
         quaternion
     }
-    fn m(&mut self) -> Matrix3 {
-        Matrix3::from_quaternion(self.q())
+    fn m(&mut self) -> Mat3 {
+        Mat3::from_quat(self.q())
     }
-    fn t(&mut self, range: f32) -> Transform {
+    fn t(&mut self, range: f32) -> Affine3 {
         let orientation = self.m();
-        Transform::new(orientation, self.v(-range, range))
+        Affine3::from_mat3_translation(orientation, self.v(-range, range))
     }
 }
 
@@ -106,7 +103,7 @@ fn intersection(out: &mut Out) {
     for i in 0..300 {
         let origin = lcg.v(-600.0, 600.0);
         let mut direction = lcg.v(-1.0, 1.0);
-        direction.normalize();
+        direction = direction.normalize();
 
         let center = lcg.v(-400.0, 400.0);
         let radius = lcg.f(1.0, 500.0);
@@ -117,7 +114,7 @@ fn intersection(out: &mut Out) {
         let transform = lcg.t(300.0);
         let box_extents = extents(&mut lcg);
         let box_origin_point = if i % 6 == 0 {
-            transform.rotate_translate(Vector::new(
+            transform.transform_point3(Vec3::new(
                 (box_extents.low_x + box_extents.high_x) * 0.5,
                 (box_extents.low_y + box_extents.high_y) * 0.5,
                 (box_extents.low_z + box_extents.high_z) * 0.5,
@@ -125,7 +122,7 @@ fn intersection(out: &mut Out) {
         } else {
             origin
         };
-        let mut box_point = Vector::default();
+        let mut box_point = Vec3::default();
         let (box_hit, inside) = IntersectionTests::intersect_box(
             box_origin_point,
             direction,
@@ -160,7 +157,7 @@ fn intersection(out: &mut Out) {
         capsule.axis.delta.set(delta);
         let capsule_direction = if i % 7 == 0 {
             let mut aligned = delta;
-            aligned.normalize();
+            aligned = aligned.normalize();
             aligned
         } else {
             direction
@@ -170,7 +167,7 @@ fn intersection(out: &mut Out) {
         } else {
             origin
         };
-        let mut capsule_point = Vector::default();
+        let mut capsule_point = Vec3::default();
         let capsule_hit = IntersectionTests::intersect_capsule(
             capsule_origin,
             capsule_direction,
@@ -229,8 +226,8 @@ fn intersection(out: &mut Out) {
         ));
 
         let mut axis = lcg.v(-5.0, 5.0);
-        let mut first = Vector::default();
-        let mut second = Vector::default();
+        let mut first = Vec3::default();
+        let mut second = Vec3::default();
         IntersectionTests::generate_orthonormal_basis(&mut first, &mut second, &mut axis, false);
         out.line(&format!(
             "basis {} {} {} {}",
@@ -291,7 +288,7 @@ fn turn_helper(out: &mut Out) {
         ));
 
         let direction = if i % 9 == 0 {
-            Vector::new(0.0, 0.00001, 0.0)
+            Vec3::new(0.0, 0.00001, 0.0)
         } else {
             lcg.v(-1.0, 1.0)
         };
@@ -375,9 +372,9 @@ fn turn_helper(out: &mut Out) {
         ));
 
         let mut from_unit = a;
-        from_unit.normalize();
+        from_unit = from_unit.normalize();
         let mut to_unit = c;
-        to_unit.normalize();
+        to_unit = to_unit.normalize();
         if i % 11 == 0 {
             to_unit = from_unit;
         } else if i % 13 == 0 {
@@ -408,7 +405,7 @@ fn pathfind_shapes(out: &mut Out) {
         r#box.half_extents.set(half_extents);
         let point = lcg.v(-300.0, 300.0);
         let local = lcg.v(-200.0, 200.0);
-        let mut closest = Vector::default();
+        let mut closest = Vec3::default();
         let outside = r#box.get_closest_point(local, &mut closest);
         out.line(&format!(
             "box {} {} {} {} {}",
@@ -450,7 +447,7 @@ fn pathfind_shapes(out: &mut Out) {
         let elapsed = lcg.f(0.0, 1.0);
         memory.update(elapsed);
         let memory_transform = lcg.t(300.0);
-        let mut away = Vector::default();
+        let mut away = Vec3::default();
         let found = memory.get_direction(memory_transform, &mut away);
         out.line(&format!(
             "memory {} {} {} {}",

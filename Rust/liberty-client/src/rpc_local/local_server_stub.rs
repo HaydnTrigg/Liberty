@@ -1,6 +1,6 @@
 use crate::rpc_local::PacketQueue;
 use crate::rpc_local::RpcLocalModule;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
 use liberty_game::common::CharacterId;
@@ -400,7 +400,7 @@ impl IServer for LocalServerStub {
     fn mine_asteroid(
         &self,
         system_id: SystemId,
-        position: Vector,
+        position: Vec3,
         crate_id: ArchetypeId,
         loot_id: ArchetypeId,
         count: u32,

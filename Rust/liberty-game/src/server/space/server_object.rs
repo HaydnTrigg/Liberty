@@ -38,8 +38,7 @@ use crate::server::space::MunitionImpact;
 use crate::server::space::ObjectCollision;
 use crate::server::space::ObjectList;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -81,12 +80,12 @@ impl ServerObjectBase {
     }
     pub fn explosion_thirds(
         explosion: &Rc<ArchetypeExplosion>,
-        position: Vector,
-        center: Vector,
+        position: Vec3,
+        center: Vec3,
         radius: f32,
     ) -> i32 {
         let range_squared = explosion.radius.get() * explosion.radius.get();
-        let mut distance_squared = (position - center).magnitude_squared() - radius * radius;
+        let mut distance_squared = (position - center).length_squared() - radius * radius;
         if distance_squared < 0.0 {
             distance_squared = 0.0;
         }
@@ -323,7 +322,7 @@ pub fn server_object_connect<This: ServerObject + ?Sized>(
             &simple,
             simple.get_position(),
             simple.get_velocity(),
-            Quaternion::from_matrix(simple.get_orientation()),
+            Quat::from_mat3(&simple.get_orientation()),
         );
     }
 
@@ -417,7 +416,7 @@ pub fn server_object_process_collision<This: ServerObject + ?Sized>(
 
     let velocity = this.get_velocity() - collision.other.get_velocity();
     let damage = Collision::compute_damage(
-        velocity.magnitude(),
+        velocity.length(),
         collision.other.get_mass(),
         this.get_mass(),
     );
@@ -459,7 +458,7 @@ pub fn server_object_process_explosion_damage<This: ServerObject + ?Sized>(
     explosion: &Rc<ExplosionDamageEvent>,
     damage: &Rc<DamageList>,
 ) {
-    let mut center = Vector::default();
+    let mut center = Vec3::default();
     let radius = this.common_simple_object().get_physical_radius(&mut center);
     let thirds = ServerObjectBase::explosion_thirds(
         &explosion.explosion,
@@ -673,13 +672,10 @@ pub fn server_object_set_relative_health<This: ServerObject + ?Sized>(this: &Thi
 
 pub fn server_object_set_throttle<This: ServerObject + ?Sized>(_this: &This, _throttle: f32) {}
 
-pub fn server_object_set_axis_throttle<This: ServerObject + ?Sized>(
-    _this: &This,
-    _throttle: Vector,
-) {
+pub fn server_object_set_axis_throttle<This: ServerObject + ?Sized>(_this: &This, _throttle: Vec3) {
 }
 
-pub fn server_object_set_nudge_vector<This: ServerObject + ?Sized>(_this: &This, _nudge: Vector) {}
+pub fn server_object_set_nudge_vector<This: ServerObject + ?Sized>(_this: &This, _nudge: Vec3) {}
 
 pub fn server_object_set_strafe_direction<This: ServerObject + ?Sized>(
     _this: &This,
@@ -695,7 +691,7 @@ pub fn server_object_set_formation_leader<This: ServerObject + ?Sized>(
 
 pub fn server_object_set_formation_offset<This: ServerObject + ?Sized>(
     _this: &This,
-    _offset: Vector,
+    _offset: Vec3,
 ) {
 }
 
@@ -723,8 +719,7 @@ pub fn server_object_set_follow_leader<This: ServerObject + ?Sized>(
 ) {
 }
 
-pub fn server_object_set_follow_offset<This: ServerObject + ?Sized>(_this: &This, _offset: Vector) {
-}
+pub fn server_object_set_follow_offset<This: ServerObject + ?Sized>(_this: &This, _offset: Vec3) {}
 
 pub fn server_object_add_follow_follower<This: ServerObject + ?Sized>(
     _this: &This,
@@ -742,7 +737,7 @@ pub fn server_object_fire_weapons<This: ServerObject + ?Sized>(
     _this: &This,
     _guns: &[u16],
     _count: u32,
-    _target: Option<Vector>,
+    _target: Option<Vec3>,
     _client: ClientId,
 ) {
 }

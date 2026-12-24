@@ -1,11 +1,9 @@
 use crate::common::DisplayManager;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -25,8 +23,8 @@ pub struct BaseCameraImplBase {
     pub half_height: Cell<f32>,
     pub horizontal_projection: Cell<f32>,
     pub vertical_projection: Cell<f32>,
-    pub right: Cell<Vector>,
-    pub top: Cell<Vector>,
+    pub right: Cell<Vec3>,
+    pub top: Cell<Vec3>,
 }
 
 impl BaseCameraImplBase {
@@ -108,9 +106,9 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
     fn get_vpc(&self) -> f32 {
         base_camera_impl_get_vpc(self)
     }
-    fn get_position(&self) -> Vector;
-    fn get_orientation(&self) -> Matrix3;
-    fn get_inverse_transform(&self) -> Transform;
+    fn get_position(&self) -> Vec3;
+    fn get_orientation(&self) -> Mat3;
+    fn get_inverse_transform(&self) -> Affine3;
     fn widened_tan_x(&self) -> f32 {
         let b = self.base_camera_impl_base();
         b.tan_x.get() * DisplayManager::widening(std::ptr::from_ref(self), b.pane_rectangle.get())
@@ -120,8 +118,8 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
         b.fovx
             .set(((b.tan_x.get() as f64).atan() * (180.0 / MathConstants::PI as f64)) as f32);
         let tan_x = self.widened_tan_x();
-        let mut right = Vector::new(1.0, 0.0, tan_x);
-        right.normalize();
+        let mut right = Vec3::new(1.0, 0.0, tan_x);
+        right = right.normalize();
         b.right.set(right);
         b.horizontal_projection.set(b.half_width.get() / tan_x);
     }
@@ -130,8 +128,8 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
         let tan_y = b.tan_y.get();
         b.fovy
             .set(((tan_y as f64).atan() * (180.0 / MathConstants::PI as f64)) as f32);
-        let mut top = Vector::new(0.0, 1.0, tan_y);
-        top.normalize();
+        let mut top = Vec3::new(0.0, 1.0, tan_y);
+        top = top.normalize();
         b.top.set(top);
         b.vertical_projection.set(-(b.half_height.get() / tan_y));
     }
@@ -230,7 +228,7 @@ pub fn base_camera_impl_get_vpc<This: BaseCameraImpl + ?Sized>(this: &This) -> f
 
 pub fn base_camera_impl_object_visibility<This: BaseCameraImpl + ?Sized>(
     this: &This,
-    view_position: Vector,
+    view_position: Vec3,
     radius: f32,
 ) -> Visibility {
     let b = this.base_camera_impl_base();
@@ -295,10 +293,9 @@ pub fn base_camera_impl_point_to_screen<This: BaseCameraImpl + ?Sized>(
     screen_x: &mut f32,
     screen_y: &mut f32,
     depth: &mut f32,
-    world_vector: Vector,
+    world_vector: Vec3,
 ) -> bool {
-    let view =
-        Matrix3::transpose_multiply(this.get_orientation(), world_vector - this.get_position());
+    let view = this.get_orientation().transpose() * (world_vector - this.get_position());
     let b = this.base_camera_impl_base();
     if view.z <= -b.znear.get() {
         let w = -1.0 / view.z;
@@ -315,7 +312,7 @@ pub fn base_camera_impl_point_to_screen<This: BaseCameraImpl + ?Sized>(
 
 pub fn base_camera_impl_screen_to_point<This: BaseCameraImpl + ?Sized>(
     this: &This,
-    world_vector: &mut Vector,
+    world_vector: &mut Vec3,
     screen_x: f32,
     screen_y: f32,
 ) -> f32 {
@@ -324,7 +321,7 @@ pub fn base_camera_impl_screen_to_point<This: BaseCameraImpl + ?Sized>(
     let x = (screen_x - (pane.left as f32 + b.half_width.get())) / b.horizontal_projection.get();
     let y = (screen_y - (pane.top as f32 + b.half_height.get())) / b.vertical_projection.get();
     let orientation = this.get_orientation();
-    *world_vector = orientation.get_i() * x + orientation.get_j() * y - orientation.get_k();
+    *world_vector = orientation.x_axis * x + orientation.y_axis * y - orientation.z_axis;
     *world_vector *= b.znear.get();
     b.znear.get()
 }
@@ -367,14 +364,14 @@ pub fn base_camera_impl_vertical_projection_constant<This: BaseCameraImpl + ?Siz
     this.get_vpc()
 }
 
-pub fn base_camera_impl_position<This: BaseCameraImpl + ?Sized>(this: &This) -> Vector {
+pub fn base_camera_impl_position<This: BaseCameraImpl + ?Sized>(this: &This) -> Vec3 {
     this.get_position()
 }
 
-pub fn base_camera_impl_orientation<This: BaseCameraImpl + ?Sized>(this: &This) -> Matrix3 {
+pub fn base_camera_impl_orientation<This: BaseCameraImpl + ?Sized>(this: &This) -> Mat3 {
     this.get_orientation()
 }
 
-pub fn base_camera_impl_inverse_transform<This: BaseCameraImpl + ?Sized>(this: &This) -> Transform {
+pub fn base_camera_impl_inverse_transform<This: BaseCameraImpl + ?Sized>(this: &This) -> Affine3 {
     this.get_inverse_transform()
 }

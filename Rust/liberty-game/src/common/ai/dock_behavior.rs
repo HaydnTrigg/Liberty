@@ -53,10 +53,8 @@ use crate::server::ShipAiDockDirective;
 use crate::server::ShipAiGotoDirective;
 use crate::server::ShipAiOperation;
 use crate::server::space::ShipRequest;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -82,20 +80,20 @@ pub struct DockBehavior {
     pub straight_in: Cell<bool>,
     pub path: Rc<CatmullRomSplineSegment>,
     pub next_ring: RefCell<Option<Rc<dyn SpaceObject>>>,
-    pub dock_direction: Cell<Vector>,
+    pub dock_direction: Cell<Vec3>,
     pub docked: Cell<bool>,
     pub left_lane: Cell<bool>,
     pub requested: Cell<bool>,
     pub ring_disabled: Cell<bool>,
     pub entry_point: Rc<DockBehaviorWaypoint>,
     pub approach_point: Rc<DockBehaviorWaypoint>,
-    pub dock_position: Cell<Vector>,
+    pub dock_position: Cell<Vec3>,
     pub port_radius: Cell<f32>,
-    pub dock_orientation: Cell<Matrix3>,
-    pub mount_offset: Vector,
+    pub dock_orientation: Cell<Mat3>,
+    pub mount_offset: Vec3,
     pub dock_index: Cell<i32>,
     pub terminal: Cell<TerminalType>,
-    pub formation_offset: Cell<Vector>,
+    pub formation_offset: Cell<Vec3>,
     pub pace: Rc<PaceKeeper>,
     pub max_speed: Cell<f32>,
 }
@@ -132,13 +130,13 @@ impl DockBehavior {
         let face = FaceIdea::new(owner, pilot, manager);
         let spline = SplineMoveIdea::new(owner, pilot, manager);
         base.directed.set(false);
-        let mut mount = Vector::default();
+        let mut mount = Vec3::default();
         let mount_offset = if owner.get_hardpoint(Some("hpmount"), &mut mount) == ObjectResult::Ok {
             let orientation = pilot.own_ship.get_orientation();
             let relative = mount - pilot.own_ship.get_center();
-            Matrix3::transpose_multiply(orientation, relative)
+            orientation.transpose() * relative
         } else {
-            Vector::new(0.0, 0.0, 0.0)
+            Vec3::new(0.0, 0.0, 0.0)
         };
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -158,20 +156,20 @@ impl DockBehavior {
             straight_in: Cell::new(false),
             path,
             next_ring: RefCell::new(None),
-            dock_direction: Cell::new(Vector::default()),
+            dock_direction: Cell::new(Vec3::default()),
             docked: Cell::new(false),
             left_lane: Cell::new(false),
             requested: Cell::new(false),
             ring_disabled: Cell::new(false),
             entry_point,
             approach_point,
-            dock_position: Cell::new(Vector::default()),
+            dock_position: Cell::new(Vec3::default()),
             port_radius: Cell::new(0.0),
-            dock_orientation: Cell::new(Matrix3::default()),
+            dock_orientation: Cell::new(Mat3::default()),
             mount_offset,
             dock_index: Cell::new(0),
             terminal: Cell::new(TerminalType::None),
-            formation_offset: Cell::new(Vector::default()),
+            formation_offset: Cell::new(Vec3::default()),
             pace,
             max_speed: Cell::new(0.0),
         })
@@ -272,12 +270,12 @@ impl DockBehavior {
                     let from_approach =
                         pilot.own_ship.get_center() - self.approach_point.position.get();
                     let mut side =
-                        target.get_orientation().get_i() * TurnHelper::get_radius(&target) * 2.0
+                        target.get_orientation().x_axis * TurnHelper::get_radius(&target) * 2.0
                             / 3.0;
-                    if Vector::dot(from_approach, side) <= 0.0 {
+                    if Vec3::dot(from_approach, side) <= 0.0 {
                         side = -side;
                     }
-                    side += target.get_orientation().get_j()
+                    side += target.get_orientation().y_axis
                         * GameRandom::next_single_minimum_limit(
                             -Self::ENTRY_HEIGHT_WANDER,
                             Self::ENTRY_HEIGHT_WANDER,
@@ -400,7 +398,7 @@ impl DockBehavior {
     }
     pub fn in_corridor(&self) -> bool {
         let center = self.base.pilot.own_ship.get_center();
-        let along = Vector::dot(
+        let along = Vec3::dot(
             center - self.approach_point.position.get(),
             self.dock_direction.get(),
         );
@@ -671,7 +669,7 @@ impl DockBehavior {
         self.base.result.set(status);
         status
     }
-    pub fn set_formation_offset(&self, offset: Vector) {
+    pub fn set_formation_offset(&self, offset: Vec3) {
         self.formation_offset.set(offset);
     }
     pub fn get_dock_points(&self) {
@@ -679,9 +677,9 @@ impl DockBehavior {
             return;
         }
 
-        let mut dock_hardpoint = Transform::identity();
-        let mut approach_hardpoint = Transform::identity();
-        let mut enter_hardpoint = Transform::identity();
+        let mut dock_hardpoint = Affine3::IDENTITY;
+        let mut approach_hardpoint = Affine3::IDENTITY;
+        let mut enter_hardpoint = Affine3::IDENTITY;
         let mut terminal = self.terminal.get();
         let mut port_radius = self.port_radius.get();
         self.required_target().get_dock_hardpoints(
@@ -695,17 +693,15 @@ impl DockBehavior {
         self.terminal.set(terminal);
         self.port_radius.set(port_radius);
         self.dock_position.set(dock_hardpoint.translation);
-        self.dock_orientation.set(dock_hardpoint.orientation);
+        self.dock_orientation.set(dock_hardpoint.matrix3);
         self.approach_point
             .position
             .set(approach_hardpoint.translation);
         self.approach_point
             .orientation
-            .set(approach_hardpoint.orientation);
+            .set(approach_hardpoint.matrix3);
         self.entry_point.position.set(enter_hardpoint.translation);
-        self.entry_point
-            .orientation
-            .set(enter_hardpoint.orientation);
+        self.entry_point.orientation.set(enter_hardpoint.matrix3);
         self.straight_in.set(false);
         let r#type = self.dock_target_type.get();
         if !(r#type == ObjectType::Capital || r#type == ObjectType::Station) {
@@ -717,9 +713,9 @@ impl DockBehavior {
                 as f32)
                 < MathConstants::PI / 32.0
             {
-                let back = -(self.dock_orientation.get().get_k()
-                    + self.approach_point.orientation.get().get_k()
-                    + self.entry_point.orientation.get().get_k());
+                let back = -(self.dock_orientation.get().z_axis
+                    + self.approach_point.orientation.get().z_axis
+                    + self.entry_point.orientation.get().z_axis);
                 if TurnHelper::clamped_dot(outbound, back) > 0.9999 {
                     self.straight_in.set(true);
                 }
@@ -733,7 +729,7 @@ impl DockBehavior {
     }
     pub fn start_spline(&self) {
         let pilot = &self.base.pilot;
-        let mut offset = Vector::new(0.0, 0.0, 0.0);
+        let mut offset = Vec3::new(0.0, 0.0, 0.0);
         if pilot.formation.get_leader().is_none() {
             self.base.owner().get_formation_offset(&mut offset);
             offset = pilot.own_ship.get_orientation() * offset;
@@ -742,8 +738,8 @@ impl DockBehavior {
             let mut points = self.path.points.borrow_mut();
             points[1] = pilot.own_ship.get_center() + offset;
             points[2] = self.approach_point.position.get() + self.formation_offset.get() + offset;
-            let start_tangent = (points[2] - points[1]).magnitude() * Self::SPLINE_TANGENT_IN;
-            let end_tangent = (points[2] - points[1]).magnitude() * Self::SPLINE_TANGENT_OUT;
+            let start_tangent = (points[2] - points[1]).length() * Self::SPLINE_TANGENT_IN;
+            let end_tangent = (points[2] - points[1]).length() * Self::SPLINE_TANGENT_OUT;
             points[0] = -pilot.own_ship.get_heading() * start_tangent + points[1] + offset;
             points[3] = self.dock_direction.get() * end_tangent + points[2] + offset;
         }
@@ -754,16 +750,10 @@ impl DockBehavior {
         game_object.get_status(&mut hit_points);
         hit_points > 0.0
     }
-    pub fn in_cylinder(
-        point: Vector,
-        origin: Vector,
-        axis: Vector,
-        length: f32,
-        radius: f32,
-    ) -> bool {
+    pub fn in_cylinder(point: Vec3, origin: Vec3, axis: Vec3, length: f32, radius: f32) -> bool {
         let relative = point - origin;
-        let along = Vector::dot(axis, relative);
-        length >= along && (relative - axis * along).magnitude_squared() <= radius * radius
+        let along = Vec3::dot(axis, relative);
+        length >= along && (relative - axis * along).length_squared() <= radius * radius
     }
     pub fn direct_approach(dock: &Rc<DockBehavior>) {
         let goto_directive = ShipAiGotoDirective::new();
@@ -825,8 +815,7 @@ impl Behavior for DockBehavior {
                 self.ring_disabled.set(false);
             }
         }
-        if self.required_target().get_velocity().magnitude_squared()
-            > Self::TARGET_SPEED_LIMIT_SQUARED
+        if self.required_target().get_velocity().length_squared() > Self::TARGET_SPEED_LIMIT_SQUARED
         {
             self.face.stop();
             self.r#move.arrival_style.set(ArrivalStyle::Brake);
@@ -901,10 +890,10 @@ impl Behavior for DockBehavior {
             || state == DockStep::Spline
             || state == DockStep::InLane)
     }
-    fn update_direction(&self, direction: Vector) {
+    fn update_direction(&self, direction: Vec3) {
         let goto = self.goto.borrow().clone();
         if let Some(goto) = goto {
-            if direction.magnitude_squared() == 0.0 {
+            if direction.length_squared() == 0.0 {
                 Self::direct_approach(&self.rc());
             } else {
                 goto.update_direction(direction);
@@ -1015,7 +1004,7 @@ impl Behavior for DockBehavior {
 
         if owner.is_player()
             && (self.required_target().get_position() - owner.get_position())
-                .magnitude_squared()
+                .length_squared()
                 .partial_cmp(&Self::PLAYER_DOCK_RANGE_SQUARED)
                 .is_none_or(Ordering::is_ge)
         {
@@ -1024,7 +1013,7 @@ impl Behavior for DockBehavior {
         } else {
             self.set_dock_state(DockStep::Goto);
         }
-        self.r#move.set_approach(Vector::new(0.0, 0.0, 0.0));
+        self.r#move.set_approach(Vec3::new(0.0, 0.0, 0.0));
         self.r#move.set_thrust_angle(MathConstants::PI);
         self.max_speed.set(Self::DEFAULT_SPEED_LIMIT);
     }
@@ -1091,7 +1080,7 @@ impl Behavior for DockBehavior {
         if let Some(current_target) = current_target
             && self.can_dock_with(&current_target)
             && Self::is_alive(&current_target)
-            && current_target.get_velocity().magnitude_squared() < Self::TARGET_SPEED_LIMIT_SQUARED
+            && current_target.get_velocity().length_squared() < Self::TARGET_SPEED_LIMIT_SQUARED
         {
             return EvaluateResult::Allowed;
         }
@@ -1150,8 +1139,8 @@ impl IRequestCallback for DockBehavior {
 #[derive(Default)]
 pub struct DockBehaviorWaypoint {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
 }
 
 impl DockBehaviorWaypoint {

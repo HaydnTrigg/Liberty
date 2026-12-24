@@ -4,8 +4,7 @@ use crate::common::PhysicsSystemControllerState;
 use crate::common::PhysicsSystemIController;
 use crate::common::Ship;
 use crate::common::SwitchableControllerState;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
@@ -16,7 +15,7 @@ pub struct Steering {
     pub this: Weak<Self>,
     pub owner: Option<Weak<Ship>>,
     pub active: Cell<bool>,
-    pub axis_throttle: Cell<Vector>,
+    pub axis_throttle: Cell<Vec3>,
     pub switchable_controller_state: Rc<SwitchableControllerState>,
     pub controller_state: Rc<PhysicsSystemControllerState>,
 }
@@ -31,7 +30,7 @@ impl Steering {
             this: this.clone(),
             owner: Some(owner),
             active: Cell::new(false),
-            axis_throttle: Cell::new(Vector::default()),
+            axis_throttle: Cell::new(Vec3::default()),
             switchable_controller_state: SwitchableControllerState::new(),
             controller_state: PhysicsSystemControllerState::new(),
         })
@@ -55,7 +54,7 @@ impl Steering {
     pub fn delete(&self) {
         self.destruct_default();
     }
-    pub fn get_axis_throttle(&self) -> Vector {
+    pub fn get_axis_throttle(&self) -> Vec3 {
         self.axis_throttle.get()
     }
     pub fn is_active(&self) -> bool {
@@ -84,8 +83,8 @@ impl Steering {
         }
         torque * throttle
     }
-    pub fn set_axis_throttle(&self, throttle: Vector) {
-        let clamped = Vector::new(
+    pub fn set_axis_throttle(&self, throttle: Vec3) {
+        let clamped = Vec3::new(
             Self::clamp(throttle.x, -1.0, 1.0),
             Self::clamp(throttle.y, -1.0, 1.0),
             Self::clamp(throttle.z, -1.0, 1.0),
@@ -93,7 +92,7 @@ impl Steering {
         if !self
             .axis_throttle
             .get()
-            .equal(clamped, Self::AXIS_CHANGE_THRESHOLD)
+            .abs_diff_eq(clamped, Self::AXIS_CHANGE_THRESHOLD)
         {
             self.axis_throttle.set(clamped);
             self.wakeup();
@@ -124,17 +123,14 @@ impl PhysicsSystemIController for Steering {
 
 impl IPhysicsControllerUser for Steering {
     fn simulate(&self, delta_time: f32) {
-        if self.is_active() && self.axis_throttle.get().magnitude_squared() != 0.0 {
+        if self.is_active() && self.axis_throttle.get().length_squared() != 0.0 {
             let owner = self.owner();
-            let mut torque = Matrix3::transpose_multiply(
-                owner.get_transform().orientation,
-                self.axis_throttle.get(),
-            );
+            let mut torque = owner.get_transform().matrix3.transpose() * self.axis_throttle.get();
             let steering_torque = owner.ship_archetype().steering_torque.get();
             torque.x *= steering_torque.x;
             torque.y *= steering_torque.y;
             torque.z *= steering_torque.z;
-            self.rotate(owner.get_transform().rotate(torque), delta_time);
+            self.rotate(owner.get_transform().transform_vector3(torque), delta_time);
         }
     }
 }

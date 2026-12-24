@@ -2,7 +2,6 @@ use std::cell::{Cell, OnceCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_platform::PrimitiveType;
 
 use super::{
@@ -10,6 +9,7 @@ use super::{
     FxNodeProperties, FxParticle, FxParticleKind, FxParticleMotion, FxPooledAppearance, FxSphere,
     FxTextureInfo,
 };
+use glam::{Affine3, Vec3};
 
 const STRETCH_SCALE: f32 = 0.035;
 
@@ -26,9 +26,9 @@ const JOLT_END: f32 = 35.0;
 pub(crate) struct FLDustAppearance {
     pub pooled: FxPooledAppearance<DustParticle>,
     texture: OnceCell<FxTextureInfo>,
-    view_world: Cell<Transform>,
+    view_world: Cell<Affine3>,
     frame_seconds: Cell<f32>,
-    previous_camera: Cell<Vector>,
+    previous_camera: Cell<Vec3>,
     previous_travel: Cell<f32>,
 }
 
@@ -37,9 +37,9 @@ impl FLDustAppearance {
         FLDustAppearance {
             pooled: FxPooledAppearance::new(),
             texture: OnceCell::new(),
-            view_world: Cell::new(Transform::identity()),
+            view_world: Cell::new(Affine3::IDENTITY),
             frame_seconds: Cell::new(0.05),
-            previous_camera: Cell::new(Vector::default()),
+            previous_camera: Cell::new(Vec3::default()),
             previous_travel: Cell::new(0.0),
         }
     }
@@ -85,7 +85,7 @@ impl FLDustAppearance {
                 .borrow_mut()
                 .particle_mut(particle)
                 .data
-                .view_position = self.view_world.get().rotate_translate(motion.position);
+                .view_position = self.view_world.get().transform_point3(motion.position);
         }
     }
 
@@ -167,7 +167,7 @@ impl FLDustAppearance {
         while let Some(slot) = next {
             let particle = pool.particle_mut(slot);
             next = particle.next;
-            let position = view_world.rotate_translate(particle.motion.position);
+            let position = view_world.transform_point3(particle.motion.position);
             if position.z.partial_cmp(&-1.0) != Some(Ordering::Greater)
                 && particle.data.view_position.z.partial_cmp(&-1.0) != Some(Ordering::Greater)
             {
@@ -175,12 +175,12 @@ impl FLDustAppearance {
                 let alpha = properties.alpha.sample(parameter, age_fraction) * fade;
                 let half_size = Self::particle_radius(node, particle) * 0.5;
                 let motion = position - particle.data.view_position;
-                let mut screen_direction = Vector::cross(Vector::cross(position, motion), position);
+                let mut screen_direction = Vec3::cross(Vec3::cross(position, motion), position);
                 FxMath::fast_normalize(&mut screen_direction);
                 let velocity = motion * STRETCH_SCALE / frame_seconds;
-                let mut reach = Vector::dot(velocity, screen_direction) * 0.5;
+                let mut reach = Vec3::dot(velocity, screen_direction) * 0.5;
                 if f64::from(reach) < 0.025 {
-                    screen_direction = Vector::new(0.0, 1.0, 0.0);
+                    screen_direction = Vec3::new(0.0, 1.0, 0.0);
                 }
                 if reach > STRETCH_LIMIT {
                     reach = STRETCH_LIMIT;
@@ -188,7 +188,7 @@ impl FLDustAppearance {
                 let extent = screen_direction * (reach + half_size);
                 let head = extent * 0.65;
                 let tail = extent * 1.5384616;
-                let side = Vector::new(-screen_direction.y, screen_direction.x, 0.0) * half_size;
+                let side = Vec3::new(-screen_direction.y, screen_direction.x, 0.0) * half_size;
                 if alpha > 0.01 {
                     let color = properties.color.sample_packed(parameter, age_fraction)
                         | FxMath::alpha_bits(alpha);
@@ -240,8 +240,8 @@ impl FLDustAppearance {
         let view = camera.inverse_transform();
         self.view_world.set(view * node.world.get());
         let position = camera.position();
-        let travel = view.orientation * (position - self.previous_camera.get());
-        let travel_length = travel.magnitude();
+        let travel = view.matrix3 * (position - self.previous_camera.get());
+        let travel_length = travel.length();
         let fade = self.travel_fade(travel_length);
         let drawn = {
             let mut batch = renderer.dust_batch.borrow_mut();
@@ -261,7 +261,7 @@ impl FLDustAppearance {
                 node,
                 Self::dust_properties(node).blend.get(),
                 &self.texture(node).frame(),
-                &Transform::identity(),
+                &Affine3::IDENTITY,
             );
             renderer.dust_batch.borrow().draw();
         }

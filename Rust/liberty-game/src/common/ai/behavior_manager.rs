@@ -53,9 +53,8 @@ use crate::server::ShipAiOperationResult;
 use crate::server::ShipAiPersonality;
 use crate::server::ShipAiScanResponse;
 use crate::server::StateGraphs;
+use glam::{Mat3, Vec3};
 use indexmap::IndexSet;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::Log;
 use std::any::Any;
 use std::cell::Cell;
@@ -91,9 +90,9 @@ pub struct BehaviorManager {
     pub creation_type: Cell<NpcCreationType>,
     pub result_behavior: Cell<BehaviorType>,
     pub default_behavior: BehaviorType,
-    pub direction: Cell<Vector>,
-    pub ship_up: Cell<Vector>,
-    pub camera_up: Cell<Vector>,
+    pub direction: Cell<Vec3>,
+    pub ship_up: Cell<Vec3>,
+    pub camera_up: Cell<Vec3>,
     pub user_turning_input: Cell<bool>,
     pub camera_mode: Cell<BehaviorManagerCameraView>,
     pub events: RefCell<Vec<Rc<BehaviorManagerFollowerEvent>>>,
@@ -155,9 +154,9 @@ impl BehaviorManager {
                 } else {
                     BehaviorType::Idle
                 },
-                direction: Cell::new(Vector::default()),
-                ship_up: Cell::new(Vector::default()),
-                camera_up: Cell::new(Vector::default()),
+                direction: Cell::new(Vec3::default()),
+                ship_up: Cell::new(Vec3::default()),
+                camera_up: Cell::new(Vec3::default()),
                 user_turning_input: Cell::new(false),
                 camera_mode: Cell::new(BehaviorManagerCameraView::FirstPerson),
                 events: RefCell::new(Vec::new()),
@@ -197,9 +196,9 @@ impl BehaviorManager {
             .time_since_scan
             .set(Self::random_phase(Self::SCANNER_INTERVAL));
         manager.level_camera.set(true);
-        manager.direction.set(Vector::new(0.0, 0.0, 0.0));
-        manager.ship_up.set(Vector::new(0.0, 1.0, 0.0));
-        manager.camera_up.set(Vector::new(0.0, 1.0, 0.0));
+        manager.direction.set(Vec3::new(0.0, 0.0, 0.0));
+        manager.ship_up.set(Vec3::new(0.0, 1.0, 0.0));
+        manager.camera_up.set(Vec3::new(0.0, 1.0, 0.0));
         manager.user_turning_input.set(false);
         manager.maneuvers_locked.set(false);
         manager.target_in_sights.set(ObjectId::none());
@@ -314,7 +313,7 @@ impl BehaviorManager {
         ship_id: ObjectId,
         object_id: ObjectId,
         tether_status: ShipAiIContentCallbackTetherStatusType,
-        position: Vector,
+        position: Vec3,
     ) {
         let content_callback = self.content_callback.borrow().clone();
         if self.pilot.targets.mode.get() != CombatState::Attacking
@@ -330,7 +329,7 @@ impl BehaviorManager {
         object_id: ObjectId,
         progress: ShipAiIContentCallbackLeadProgressType,
         distance: f32,
-        position: Vector,
+        position: Vec3,
     ) {
         let content_callback = self.content_callback.borrow().clone();
         if self.pilot.targets.mode.get() != CombatState::Attacking
@@ -344,7 +343,7 @@ impl BehaviorManager {
         &self,
         reason: ShipAiIContentCallbackFleeReason,
         r#type: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         range: &mut f32,
     ) -> bool {
@@ -434,7 +433,7 @@ impl BehaviorManager {
             self.pilot.weapons.fire_turrets();
         }
         self.pathfind_manager.update(delta_time);
-        if self.required_owner().is_player() && self.direction.get().magnitude_squared() != 0.0 {
+        if self.required_owner().is_player() && self.direction.get().length_squared() != 0.0 {
             self.update_current_behavior_direction(self.direction.get());
         }
 
@@ -552,7 +551,7 @@ impl BehaviorManager {
                     dock_target.query_object_type(&mut r#type);
                     if !follower
                         || (dock_target.get_position() - self.required_owner().get_position())
-                            .magnitude_squared()
+                            .length_squared()
                             < 1000000.0
                     {
                         let kind = if r#type == ObjectType::TradelaneRing {
@@ -688,8 +687,8 @@ impl BehaviorManager {
                 let thrust = self.pilot.thrust();
                 thrust.set_throttle(0.0, ThrottleType::Cruise);
                 thrust.set_throttle(0.0, ThrottleType::Engine);
-                thrust.set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
-                thrust.set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+                thrust.set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
+                thrust.set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
                 thrust.set_strafe_direction(StrafeDirection::None);
                 thrust.engage_afterburner(false);
             }
@@ -736,21 +735,21 @@ impl BehaviorManager {
         }
         let orientation = self.required_owner().get_orientation();
         if force
-            && Vector::dot(orientation.get_k(), Vector::new(0.0, 1.0, 0.0)).abs()
+            && Vec3::dot(orientation.z_axis, Vec3::new(0.0, 1.0, 0.0)).abs()
                 < TurnHelper::LEVEL_COSINE
         {
             self.level_camera.set(false);
             if self.pilot.thrust().get_level_status() {
-                self.ship_up.set(Vector::new(0.0, 1.0, 0.0));
+                self.ship_up.set(Vec3::new(0.0, 1.0, 0.0));
             }
             self.level_camera.set(true);
         }
     }
-    pub fn update_current_behavior_direction(&self, direction: Vector) {
+    pub fn update_current_behavior_direction(&self, direction: Vec3) {
         let mut turn_input = direction;
         turn_input.x = turn_input.x.clamp(-1.0, 1.0);
         turn_input.y = turn_input.y.clamp(-1.0, 1.0);
-        let no_input = turn_input.magnitude_squared() == 0.0;
+        let no_input = turn_input.length_squared() == 0.0;
         self.user_turning_input.set(!no_input);
 
         if self.current_behavior.get() != BehaviorType::None {
@@ -760,20 +759,20 @@ impl BehaviorManager {
                 && self.level_camera.get()
             {
                 let orientation = self.required_owner().get_orientation();
-                let mut level = Matrix3::identity();
+                let mut level = Mat3::IDENTITY;
                 self.level_ship_up(no_input);
                 if !no_input {
                     self.ship_up.set(self.camera_up.get());
                 }
                 let up_direction = self.ship_up.get();
                 if TurnHelper::try_build_level_orientation(
-                    -orientation.get_k(),
+                    -orientation.z_axis,
                     &mut level,
                     TurnHelper::LEVEL_COSINE + Self::LEVEL_MARGIN,
                     Some(up_direction),
                 ) {
-                    let mut right = Matrix3::transpose_multiply(orientation, level.get_i());
-                    let mut top = Matrix3::transpose_multiply(orientation, level.get_j());
+                    let mut right = orientation.transpose() * level.x_axis;
+                    let mut top = orientation.transpose() * level.y_axis;
                     right.x *= turn_input.x;
                     right.y *= -turn_input.x;
                     top.x *= -turn_input.y;
@@ -782,7 +781,7 @@ impl BehaviorManager {
                     turn.z = turn_input.z;
                     behavior.update_direction(turn);
                 } else {
-                    behavior.update_direction(Vector::new(0.0, 0.0, 0.0));
+                    behavior.update_direction(Vec3::new(0.0, 0.0, 0.0));
                 }
             } else {
                 behavior.update_direction(turn_input);
@@ -794,9 +793,9 @@ impl BehaviorManager {
         self.update_now.set(true);
         if self.current_behavior.get() != BehaviorType::None {
             self.get(self.current_behavior.get())
-                .update_direction(Vector::new(0.0, 0.0, 0.0));
+                .update_direction(Vec3::new(0.0, 0.0, 0.0));
         }
-        self.direction.set(Vector::default());
+        self.direction.set(Vec3::default());
     }
     pub fn update_current_behavior_throttle(&self, throttle: f32) {
         if self.current_behavior.get() != BehaviorType::None {
@@ -845,7 +844,7 @@ impl BehaviorManager {
     }
     pub fn update_current_behavior_auto_level(&self, auto_level: bool) {
         self.pilot.thrust().set_auto_level(auto_level);
-        self.update_current_behavior_direction(Vector::new(0.0, 0.0, 0.0));
+        self.update_current_behavior_direction(Vec3::new(0.0, 0.0, 0.0));
     }
     pub fn update_current_behavior_auto_avoidance(&self, auto_avoidance: bool) {
         self.pilot.thrust().set_auto_avoidance(auto_avoidance);
@@ -1029,13 +1028,13 @@ impl BehaviorManager {
     pub fn get_camera_level_status(&self) -> bool {
         self.camera_mode.get() == BehaviorManagerCameraView::ThirdPerson && self.level_camera.get()
     }
-    pub fn submit_camera_up(&self, camera_up: Vector) {
+    pub fn submit_camera_up(&self, camera_up: Vec3) {
         self.camera_up.set(camera_up);
     }
-    pub fn set_ship_up_direction(&self, ship_up: Vector) {
+    pub fn set_ship_up_direction(&self, ship_up: Vec3) {
         self.ship_up.set(ship_up);
     }
-    pub fn get_ship_up_direction(&self) -> Vector {
+    pub fn get_ship_up_direction(&self) -> Vec3 {
         self.ship_up.get()
     }
     pub fn get_user_turning_input_state(&self) -> bool {

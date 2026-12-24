@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::fmt::Write;
 use std::rc::Rc;
 
+use glam::{Mat3, Vec3};
 use liberty_audio::AudioEngine;
 use liberty_client::audio::ClientSoundManager;
 use liberty_client::bases::{CharacterScripts, LocationController, LocationMarket};
@@ -13,7 +14,6 @@ use liberty_client::{
     ServerInfo,
 };
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::{Matrix3, Vector};
 use liberty_engine::scene::SceneEngine;
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
@@ -28,7 +28,7 @@ fn real(value: f32) -> String {
     format!("{:08x}", value.to_bits())
 }
 
-fn vector(value: Vector) -> String {
+fn vector(value: Vec3) -> String {
     format!("{} {} {}", real(value.x), real(value.y), real(value.z))
 }
 
@@ -301,7 +301,7 @@ pub fn images(out: &mut String) -> bool {
         };
         image.render_rects(None, destination);
         image.set_alpha(0.37);
-        image.set_color(&mut Vector::new(0.25, 0.5, 1.0));
+        image.set_color(&mut Vec3::new(0.25, 0.5, 1.0));
         for (left, top, right, bottom) in rectangles {
             if right.max(left) > width || top.max(bottom) > height {
                 continue;
@@ -353,9 +353,9 @@ pub fn audio(out: &mut String) -> bool {
         writeln!(
             out,
             "ear {} | {} | {}",
-            vector(ear.get_i()),
-            vector(ear.get_j()),
-            vector(ear.get_k())
+            vector(ear.x_axis),
+            vector(ear.y_axis),
+            vector(ear.z_axis)
         )
         .unwrap();
         writeln!(
@@ -369,13 +369,14 @@ pub fn audio(out: &mut String) -> bool {
     dump(&manager, out);
     writeln!(out, "startup {} {}", manager.startup(), manager.startup()).unwrap();
     dump(&manager, out);
-    let mut orientation = Matrix3::default();
-    orientation.set_i(Vector::new(0.6, 0.0, -0.8));
-    orientation.set_j(Vector::new(0.0, 1.0, 0.0));
-    orientation.set_k(Vector::new(0.8, 0.0, 0.6));
+    let orientation = Mat3::from_cols(
+        Vec3::new(0.6, 0.0, -0.8),
+        Vec3::new(0.0, 1.0, 0.0),
+        Vec3::new(0.8, 0.0, 0.6),
+    );
     manager.set_ear_orientation(orientation);
-    manager.set_ear_position(Vector::new(1.5, -2.25, 3.0));
-    manager.set_ear_velocity(Vector::new(4.0, 5.0, 6.0));
+    manager.set_ear_position(Vec3::new(1.5, -2.25, 3.0));
+    manager.set_ear_velocity(Vec3::new(4.0, 5.0, 6.0));
     manager.set_master_reverb(EaxEnvironment(3), 0.5, 1.25, 0.75);
     dump(&manager, out);
     manager.shutdown();

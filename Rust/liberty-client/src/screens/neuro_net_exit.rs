@@ -34,8 +34,7 @@ use crate::screens::create_window;
 use crate::screens::current;
 use crate::screens::find_window;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::FormattedText;
 use liberty_game::common::StringId;
 use liberty_game::server::MissionMessageType;
@@ -99,7 +98,7 @@ impl NeuroNetExit {
             return;
         }
         if let Some(window) = create_window::<NeuroNetExit>("NN_Exit", "NN_Exit", None, None) {
-            window.show_at(Vector::new(0.0, 0.0, 0.0));
+            window.show_at(Vec3::new(0.0, 0.0, 0.0));
             window.capture_mouse();
         }
     }
@@ -129,13 +128,13 @@ impl Window3D for NeuroNetExit {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -203,7 +202,7 @@ impl WindowControl for NeuroNetExit {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
         self.move_to(self.window3_d_base().transform.get().translation);
     }
@@ -254,13 +253,13 @@ pub struct NeuroNetExitControlSet {
 
 impl NeuroNetExitControlSet {
     pub fn new(window: &Rc<NeuroNetExit>) -> Rc<Self> {
-        let lowered = Vector::new(0.0, 0.23, 0.0);
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let lowered = Vec3::new(0.0, 0.23, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         window.create_static(
             Some("ExitFrame"),
             StaticSpec {
                 model: Some(WindowManager::DIMMING_FRAME),
-                position: Vector::new(0.0, 0.23, -1.0) - lowered,
+                position: Vec3::new(0.0, 0.23, -1.0) - lowered,
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -276,7 +275,7 @@ impl NeuroNetExitControlSet {
             Some("ExitTextFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\Options\\alt-f4textplain.3db"),
-                position: Vector::new(0.0, 0.26, -1.0) - lowered,
+                position: Vec3::new(0.0, 0.26, -1.0) - lowered,
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -292,7 +291,7 @@ impl NeuroNetExitControlSet {
             Some("ExitText"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(0.0, 0.264, -1.0) - lowered,
+                position: Vec3::new(0.0, 0.264, -1.0) - lowered,
                 hardpoint: None,
                 width: 0.36,
                 height: 0.03,
@@ -310,12 +309,12 @@ impl NeuroNetExitControlSet {
                 format!("ExitButtonBox{button_index}"),
                 format!("ExitButtonText{button_index}"),
             );
-            let button_size = Vector::new(0.089, 0.021, 0.0);
+            let button_size = Vec3::new(0.089, 0.021, 0.0);
             buttons.push(window.create_button(
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(button_left + 0.13, -0.075, -1.0),
+                    position: Vec3::new(button_left + 0.13, -0.075, -1.0),
                     size: button_size,
                     white: false,
                     tool_tip: StringId::None,
@@ -323,7 +322,7 @@ impl NeuroNetExitControlSet {
                     sides: None,
                 },
             ));
-            let text_position = Vector::new(button_left + 0.13000001, -0.071, -1.0);
+            let text_position = Vec3::new(button_left + 0.13000001, -0.071, -1.0);
             button_texts.push(window.create_text(
                 Some(&text_name),
                 TextSpec {

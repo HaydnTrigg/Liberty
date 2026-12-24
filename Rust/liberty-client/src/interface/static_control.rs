@@ -30,11 +30,9 @@ use crate::interface::move_children;
 use crate::interface::move_to_parent;
 use crate::interface::request_text_tip;
 use crate::interface::window3_d_turn_to;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_graphics::CompareFunction;
@@ -48,9 +46,9 @@ use std::rc::Weak;
 #[derive(Clone, Copy)]
 pub struct StaticSpec<'a> {
     pub model: Option<&'a str>,
-    pub position: Vector,
+    pub position: Vec3,
     pub hardpoint: Option<&'a str>,
-    pub size: Vector,
+    pub size: Vec3,
     pub z_enable: bool,
     pub z_clear: bool,
     pub no_mesh_render: bool,
@@ -76,7 +74,7 @@ pub struct StaticControl {
 }
 
 impl StaticControl {
-    pub const RENDER_TO_WINDOW_POSITION: Vector = Vector::new(0.0, 0.0, -87.0);
+    pub const RENDER_TO_WINDOW_POSITION: Vec3 = Vec3::new(0.0, 0.0, -87.0);
     pub const RENDER_TO_WINDOW_FOV_Y: f32 = 35.0;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
@@ -101,13 +99,13 @@ impl StaticControl {
     }
     fn place_object(&self) {
         if let Some(instance) = self.base.object.instance() {
-            instance.set_transform(Transform::from_translation(self.get_position()));
+            instance.set_transform(Affine3::from_translation(self.get_position()));
             instance.update_joints();
         }
     }
     fn find_hardpoint(&self, hardpoint: &str, parent: Option<&Rc<dyn Window3D>>) {
         *self.base.hardpoint.borrow_mut() = hardpoint.to_string();
-        let mut transform = Transform::identity();
+        let mut transform = Affine3::IDENTITY;
         if let Some(control) = parent.and_then(|parent| parent.as_control()) {
             self.base
                 .hardpoint_found
@@ -194,10 +192,10 @@ impl Window3D for StaticControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         self.move_to_own(self.get_hardpoint_position() + position);
         if let Some(instance) = self.base.object.instance() {
             instance.set_position(self.get_position());
@@ -205,7 +203,7 @@ impl Window3D for StaticControl {
         }
         move_children(self);
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         let model_orientation = orientation * self.get_hardpoint_orientation();
         window3_d_turn_to(self, model_orientation);
         if let Some(instance) = self.base.object.instance() {
@@ -318,13 +316,13 @@ impl Window3D for StaticControl {
         let camera = WindowManager::camera();
         let mut view: Rc<dyn IRenderCamera> = camera.clone();
         let mut viewport = [0; 4];
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         if self.render_to_window.get() {
             OpenGl::get_viewport(&mut viewport);
             position = object.get_position();
 
-            let size: Vector = self.base.size.get().into();
-            let mut screen = Vector::default();
+            let size: Vec3 = self.base.size.get().into();
+            let mut screen = Vec3::default();
             let mut pane = ViewPane::default();
             camera.point_to_screen(&mut screen.x, &mut screen.y, &mut screen.z, position - size);
             pane.left = FloatConversion::float_to_int(screen.x);
@@ -376,8 +374,8 @@ impl Window3D for StaticControl {
                 let pipeline = RenderHost::pipeline();
                 pipeline.borrow_mut().states().z_function = CompareFunction::Always;
                 pipeline.borrow_mut().states().z_write_enable = true;
-                let mut modifier = Transform::identity();
-                modifier.orientation.scale(scale);
+                let mut modifier = Affine3::IDENTITY;
+                modifier.matrix3 *= scale;
                 RenderHost::renderer().render_instance(
                     view.as_ref(),
                     Some(&instance),

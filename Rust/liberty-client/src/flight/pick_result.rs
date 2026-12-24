@@ -1,6 +1,6 @@
 use crate::flight::CurrentSystem;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::GameObject;
@@ -45,14 +45,14 @@ impl PickResult {
         skip_cloaked: bool,
     ) -> Rc<PickResult> {
         let camera = camera.expect("Value cannot be null. (Parameter 'camera')");
-        let mut direction = Vector::default();
+        let mut direction = Vec3::default();
         camera.screen_to_point(&mut direction, x, y);
-        direction *= Self::PICK_RANGE / direction.magnitude();
+        direction *= Self::PICK_RANGE / direction.length();
         Self::pick_ray(camera, direction + camera.position(), ignore, skip_cloaked)
     }
     pub fn pick_ray(
         camera: &Rc<dyn IRenderCamera>,
-        end: Vector,
+        end: Vec3,
         ignore: Option<&Rc<dyn GameObject>>,
         skip_cloaked: bool,
     ) -> Rc<PickResult> {
@@ -97,7 +97,7 @@ impl PickResult {
             *result.instance.borrow_mut() = instance;
             result
                 .distance
-                .set((hit.position.get() - camera.position()).magnitude());
+                .set((hit.position.get() - camera.position()).length());
             break;
         }
         result

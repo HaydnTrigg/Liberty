@@ -23,8 +23,7 @@ use crate::interface::window3_d_setup;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetStoryStar;
 use crate::screens::to_upper_invariant;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::StringId;
 use liberty_game::content::mission_scripts::SaveAction;
 use liberty_platform::FloatConversion;
@@ -146,13 +145,13 @@ impl Window3D for MissionObjectiveWindow {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -164,7 +163,7 @@ impl Window3D for MissionObjectiveWindow {
             Some("MissionObjectiveText"),
             TextSpec {
                 font: Some("MissionObjective"),
-                position: Vector::new(-0.516, 0.256, 0.0),
+                position: Vec3::new(-0.516, 0.256, 0.0),
                 hardpoint: None,
                 width: 1.023,
                 height: 0.03,
@@ -193,7 +192,7 @@ impl Window3D for MissionObjectiveWindow {
             );
         }
 
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         window3_d_setup(self, parent, setup)
     }
     fn on_close(&self) {

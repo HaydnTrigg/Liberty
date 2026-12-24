@@ -6,7 +6,7 @@ use crate::content::meta_behaviors::MetaBehaviorDefinition;
 use crate::content::meta_behaviors::MetaBehaviorDefinitionBase;
 use crate::content::meta_behaviors::MetaBehaviorInfo;
 use crate::content::meta_behaviors::MetaBehaviorInfoBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -56,7 +56,7 @@ impl MetaBehaviorDefinition for DockGuideDefinition {
         let offset_z = ini.get_number(3) as f32;
         let offset_y = ini.get_number(2) as f32;
         let offset_x = ini.get_number(1) as f32;
-        base.offset.set(Vector::new(offset_x, offset_y, offset_z));
+        base.offset.set(Vec3::new(offset_x, offset_y, offset_z));
         self.dock_target
             .set(ObjectId::from_nickname(Some(&ini.get_string(4))));
         base.radius.set(ini.get_float(5));

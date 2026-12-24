@@ -1,12 +1,12 @@
 use std::cell::{Ref, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Transform;
 use liberty_engine::scene::{ArchetypeLease, EngineArchetypeRef, PartName, SceneEngine};
 use liberty_files::utf::UtfEntry;
 use liberty_platform::ends_with_ignore_case;
 
 use super::BoneArchetype;
+use liberty_engine::mathematics::affine_from_floats;
 
 pub struct SkeletonArchetype {
     engine: Rc<SceneEngine>,
@@ -43,8 +43,9 @@ impl SkeletonArchetype {
                 continue;
             };
             let skeleton = bone.directory("DFMSkeleton").unwrap_or(bone);
-            let mut bone_to_root = Transform::default();
-            if skeleton.read_value("Bone to root", &mut bone_to_root) {
+            let mut floats = [0.0f32; 12];
+            if skeleton.read_value("Bone to root", &mut floats) {
+                let bone_to_root = affine_from_floats(&floats);
                 let lease = self
                     .engine
                     .create_archetype(&PartName::from_name(&entry.name()), Some(&skeleton));

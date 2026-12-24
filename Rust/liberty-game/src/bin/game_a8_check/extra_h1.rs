@@ -1,6 +1,4 @@
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
 use liberty_game::common::FormattedText;
@@ -61,38 +59,38 @@ fn f(value: f32) -> String {
     format!("{:08x}", value.to_bits())
 }
 
-fn v(value: Vector) -> String {
+fn v(value: Vec3) -> String {
     format!("{} {} {}", f(value.x), f(value.y), f(value.z))
 }
 
-fn m(value: Matrix3) -> String {
+fn m(value: Mat3) -> String {
     format!(
         "{} {} {} {} {} {} {} {} {}",
-        f(value.m00),
-        f(value.m01),
-        f(value.m02),
-        f(value.m10),
-        f(value.m11),
-        f(value.m12),
-        f(value.m20),
-        f(value.m21),
-        f(value.m22)
+        f(value.x_axis.x),
+        f(value.y_axis.x),
+        f(value.z_axis.x),
+        f(value.x_axis.y),
+        f(value.y_axis.y),
+        f(value.z_axis.y),
+        f(value.x_axis.z),
+        f(value.y_axis.z),
+        f(value.z_axis.z)
     )
 }
 
-fn t(value: Transform) -> String {
-    format!("{} {}", m(value.orientation), v(value.translation))
+fn t(value: Affine3) -> String {
+    format!("{} {}", m(value.matrix3), v(value.translation))
 }
 
 fn b(value: bool) -> i32 {
     value as i32
 }
 
-fn random_vector(range: f32) -> Vector {
+fn random_vector(range: f32) -> Vec3 {
     let x = GameRandom::between(-range, range);
     let y = GameRandom::between(-range, range);
     let z = GameRandom::between(-range, range);
-    Vector::new(x, y, z)
+    Vec3::new(x, y, z)
 }
 
 fn systems() -> Vec<Rc<SystemInfo>> {
@@ -190,8 +188,8 @@ fn dump_systems(out: &mut String) {
                 f(zone.get_radius()),
                 b(zone.get_population().is_some())
             );
-            let mut start = Vector::default();
-            let mut end = Vector::default();
+            let mut start = Vec3::default();
+            let mut end = Vec3::default();
             zone.get_ends(&mut start, &mut end);
             let _ = writeln!(out, "ends {} {}", v(start), v(end));
         }
@@ -269,7 +267,7 @@ fn dump_lanes(out: &mut String) {
         let _ = writeln!(out, "system {:08x}", system.system_id.value);
         for lane in &lanes {
             let rings = lane.rings.base.borrow().clone();
-            let probe = lane.start.get() + Vector::new(100.0, 200.0, 300.0);
+            let probe = lane.start.get() + Vec3::new(100.0, 200.0, 300.0);
             let nearest = LaneRingFinder::find_nearest_lane_ring(&system, probe);
             let end = LaneRingFinder::find_nearest_lane_end(&system, probe);
             let between = LaneRingFinder::find_nearest_ring(probe, &rings, Some(lane.end.get()));
@@ -319,8 +317,8 @@ fn dump_lanes(out: &mut String) {
         let count = lanes.len().min(6);
         for from in 0..count {
             for to in 0..count {
-                let origin = lanes[from].start.get() + Vector::new(500.0, 0.0, 0.0);
-                let destination = lanes[to].end.get() + Vector::new(0.0, 0.0, 500.0);
+                let origin = lanes[from].start.get() + Vec3::new(500.0, 0.0, 0.0);
+                let destination = lanes[to].end.get() + Vec3::new(0.0, 0.0, 500.0);
                 let mut waypoints = Vec::new();
                 let planned = RoutePlanning::plan_waypoints(
                     &system,
@@ -360,7 +358,7 @@ fn dump_geometry(out: &mut String) {
         let point = random_vector(10000.0);
         let start = random_vector(10000.0);
         let end = random_vector(10000.0);
-        let mut nearest = Vector::default();
+        let mut nearest = Vec3::default();
         let distance = SpawnPlaces::get_segment_distance(point, start, end, &mut nearest);
         let _ = writeln!(out, "segment {} {}", f(distance), v(nearest));
     }
@@ -402,23 +400,26 @@ fn dump_geometry(out: &mut String) {
             b(SpawnPlaces::check_obstacles(point, None, true, true))
         );
     }
-    let mut sphere = vec![Vector::default(); 256];
-    SpawnPlaces::get_sphere_points(Vector::new(10.0, 20.0, 30.0), 1234.5, &mut sphere);
+    let mut sphere = vec![Vec3::default(); 256];
+    SpawnPlaces::get_sphere_points(Vec3::new(10.0, 20.0, 30.0), 1234.5, &mut sphere);
     for point in &sphere {
         let _ = writeln!(out, "sphere {}", v(*point));
     }
-    let mut wander = vec![Vector::default(); 16];
-    SpawnPlaces::get_wander_points(Vector::new(-50.0, 7.0, 900.0), 100.0, 2000.0, &mut wander);
+    let mut wander = vec![Vec3::default(); 16];
+    SpawnPlaces::get_wander_points(Vec3::new(-50.0, 7.0, 900.0), 100.0, 2000.0, &mut wander);
     for point in &wander {
         let _ = writeln!(out, "wander {}", v(*point));
     }
     for _ in 0..30 {
         let translation = random_vector(10000.0);
         let angles = random_vector(3.0);
-        let origin = Transform::new(OrientationMatrices::from_euler_angles(angles), translation);
+        let origin = Affine3::from_mat3_translation(
+            OrientationMatrices::from_euler_angles(angles),
+            translation,
+        );
         let angle = GameRandom::between(0.0, 6.3);
         let distance = GameRandom::between(100.0, 5000.0);
-        let mut placement = Transform::identity();
+        let mut placement = Affine3::IDENTITY;
         SpaceGeometry::get_random_placement(origin, angle, distance, &mut placement);
         let _ = writeln!(out, "placement {}", t(placement));
         let position = random_vector(6000.0);
@@ -465,7 +466,7 @@ fn dump_geometry(out: &mut String) {
                 continue;
             }
             let object = ObjectId::new(0x1234_0000 + system.system_id.value % 0x1000);
-            path.add_object(object, path.points[0] + Vector::new(10.0, 0.0, 0.0));
+            path.add_object(object, path.points[0] + Vec3::new(10.0, 0.0, 0.0));
             let last = path.points.len() as i32 - 1;
             path.add_object(object, path.points[last as usize]);
             let _ = writeln!(
@@ -524,7 +525,7 @@ fn dump_geometry(out: &mut String) {
             population
                 .repopulation_time
                 .set(GameRandom::between(1.0, 60.0));
-            let place = Transform::from_translation(Zones::get_position(zone.zone));
+            let place = Affine3::from_translation(Zones::get_position(zone.zone));
             let scale = GameRandom::between(0.5, 2.0);
             let _ = writeln!(
                 out,
@@ -552,7 +553,7 @@ fn dump_spawn(out: &mut String) {
             let mut empty = false;
             SpacePop::get_zones_at(
                 &system,
-                Transform::from_translation(position),
+                Affine3::from_translation(position),
                 &mut inside,
                 &mut fields,
                 &mut ahead,
@@ -586,10 +587,10 @@ fn dump_spawn(out: &mut String) {
             }
             let origin = path.points[0];
             let destination = path.points[1];
-            let position = origin + (destination - origin) * 0.5 + Vector::new(300.0, 0.0, 0.0);
+            let position = origin + (destination - origin) * 0.5 + Vec3::new(300.0, 0.0, 0.0);
             let avoid = vec![SpawnObstacle::new_position_radius(position, 400.0)];
-            let mut place = Vector::default();
-            let mut target = Vector::default();
+            let mut place = Vec3::default();
+            let mut target = Vec3::default();
             let mut direction = liberty_game::content::PathDirection::None;
             let found = SpawnPlaces::find_path_spawn_place(
                 SpawnArea {
@@ -635,7 +636,7 @@ fn dump_spawn(out: &mut String) {
                 &mut target,
             );
             let _ = writeln!(out, "open {} {} {}", b(found), v(place), v(target));
-            let mut near = Vector::default();
+            let mut near = Vec3::default();
             let near_found =
                 SpawnPlaces::find_near_object(system.system_id, origin, 1000.0, &mut near);
             let _ = writeln!(

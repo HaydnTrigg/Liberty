@@ -1,4 +1,4 @@
-use liberty_graphics::numerics::Vector4;
+use glam::Vec4;
 use liberty_rendering::materials::AppearanceColor;
 use liberty_rendering::materials::IAppearanceColor;
 use std::cell::Cell;
@@ -34,7 +34,7 @@ impl ObjectColor {
 impl IAppearanceColor for ObjectColor {
     fn appearance_color(&self) -> AppearanceColor {
         AppearanceColor::new(
-            Vector4::new(self.r.get(), self.g.get(), self.b.get(), 1.0),
+            Vec4::new(self.r.get(), self.g.get(), self.b.get(), 1.0),
             self.alpha.get(),
         )
     }

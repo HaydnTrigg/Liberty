@@ -8,7 +8,7 @@ use crate::flight::ClientGameObject;
 use crate::flight::client_archetype_of_equipment;
 use crate::flight::connect_client_equipment;
 use crate::flight::notification_as;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_game::common::Equip;
 use liberty_game::common::INotify;
 use liberty_game::common::notifications::EquipDisconnectingNotification;
@@ -37,7 +37,7 @@ impl ClientInternalEffect {
             let sound: Rc<dyn SoundSource> = SoundSource3DBase::new_rc();
             *client.sound.borrow_mut() = Some(sound.clone());
             sound.set_loop(true);
-            sound.attach(owner.get_instance().as_ref(), Transform::identity());
+            sound.attach(owner.get_instance().as_ref(), Affine3::IDENTITY);
             sound.play_from(Some(&use_sound), 0);
         }
         client

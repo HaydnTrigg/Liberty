@@ -6,6 +6,7 @@ use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
 use crate::world::*;
+use glam::{Affine3, Mat3, Quat, Vec3};
 
 pub struct RealObject {
     this: Weak<RealObject>,
@@ -18,8 +19,8 @@ pub struct RealObject {
     pub exact_synapses: OptLink<RealSynapse>,
     pub invalid_synapses: OptLink<RealSynapse>,
     pub friction_synapses: OptLink<FrictionSynapse>,
-    pub rotation_core_from_object: Cell<Option<FloatQuaternion>>,
-    pub shift_core_from_object: Cell<FloatPoint>,
+    pub rotation_core_from_object: Cell<Option<Quat>>,
+    pub shift_core_from_object: Cell<Vec3>,
     pub cache_object: OptLink<ObjectCache>,
     pub hull_manager: HullManager,
     pub flags: Cell<RealObjectFastFlags>,
@@ -52,8 +53,8 @@ impl RealObject {
         cluster: &Rc<Cluster>,
         surface_manager: Rc<dyn SurfaceManager>,
         real_object_template: &RealObjectTemplate,
-        world_from_object_rotation: &FloatQuaternion,
-        position: &FloatPoint,
+        world_from_object_rotation: &Quat,
+        position: &Vec3,
     ) -> Rc<RealObject> {
         let environment = cluster.environment.get();
         let real_object = Rc::new_cyclic(|this| RealObject {
@@ -68,7 +69,7 @@ impl RealObject {
             invalid_synapses: OptLink::none(),
             friction_synapses: OptLink::none(),
             rotation_core_from_object: Cell::new(None),
-            shift_core_from_object: Cell::new(FloatPoint::default()),
+            shift_core_from_object: Cell::new(Vec3::default()),
             cache_object: OptLink::none(),
             hull_manager: HullManager::new(),
             flags: Cell::new(RealObjectFastFlags::default()),
@@ -95,11 +96,7 @@ impl RealObject {
         real_object.octree_entry.set(None);
         real_object.flags.set(RealObjectFastFlags::default());
         real_object.rotation_core_from_object.set(None);
-        let mut shift_core_from_object = real_object.shift_core_from_object.get();
-        shift_core_from_object.set_to_zero();
-        real_object
-            .shift_core_from_object
-            .set(shift_core_from_object);
+        real_object.shift_core_from_object.set(Vec3::ZERO);
         real_object.cache_object.set(None);
         real_object.controller_phantom.set(None);
 
@@ -229,32 +226,25 @@ impl RealObject {
         }
     }
 
-    pub fn set_new_object_from_core(&self, object_from_core: &TransformMatrix) {
-        let mut core_from_object = TransformMatrix::default();
-        core_from_object.set_orthonormal_inverse(object_from_core);
+    pub fn set_new_object_from_core(&self, object_from_core: &Affine3) {
+        let core_from_object = object_from_core.inverse();
         let mut flags = self.flags.get();
-        let mut shift_core_from_object = self.shift_core_from_object.get();
-        if core_from_object.translation.squared_length()
+        if core_from_object.translation.length_squared()
             < NumericLimits::WORLD_RESOLUTION * NumericLimits::WORLD_RESOLUTION
         {
             flags.shift_core_from_object_is_zero = true;
-            shift_core_from_object.set_to_zero();
+            self.shift_core_from_object.set(Vec3::ZERO);
         } else {
-            shift_core_from_object.set(&core_from_object.translation);
+            self.shift_core_from_object
+                .set(core_from_object.translation);
             flags.shift_core_from_object_is_zero = false;
         }
         self.flags.set(flags);
-        self.shift_core_from_object.set(shift_core_from_object);
-        let transform = object_from_core;
-        if transform.get_element(0, 0) == 1.0
-            && transform.get_element(1, 1) == 1.0
-            && transform.get_element(2, 2) == 1.0
-        {
+        let matrix = object_from_core.matrix3;
+        if matrix.x_axis.x == 1.0 && matrix.y_axis.y == 1.0 && matrix.z_axis.z == 1.0 {
             self.rotation_core_from_object.set(None);
         } else {
-            let mut core_from_object_rotation = FloatQuaternion::default();
-            core_from_object_rotation.set_from_matrix(&core_from_object);
-            core_from_object_rotation.normalize();
+            let core_from_object_rotation = Quat::from_mat3(&core_from_object.matrix3).normalize();
             self.rotation_core_from_object
                 .set(Some(core_from_object_rotation));
         }
@@ -313,14 +303,14 @@ impl RealObject {
 
             let mut rotation_world_from_core_calm_reference =
                 core.rotation_world_from_core_calm_reference.get();
-            rotation_world_from_core_calm_reference[0]
-                .set(&core.rotation_world_from_core_next_psi.get());
+            rotation_world_from_core_calm_reference[0] =
+                core.rotation_world_from_core_next_psi.get();
             core.rotation_world_from_core_calm_reference
                 .set(rotation_world_from_core_calm_reference);
             let mut position_world_from_core_calm_reference =
                 core.position_world_from_core_calm_reference.get();
-            position_world_from_core_calm_reference[0]
-                .set(&core.position_world_from_core_last_psi.get());
+            position_world_from_core_calm_reference[0] =
+                core.position_world_from_core_last_psi.get();
             core.position_world_from_core_calm_reference
                 .set(position_world_from_core_calm_reference);
             let now_time = core.environment.get().current_time.get();
@@ -499,7 +489,7 @@ impl RealObject {
         }
     }
 
-    pub fn get_world_from_object_at(&self, world_from_object_out: &mut TransformMatrix) {
+    pub fn get_world_from_object_at(&self, world_from_object_out: &mut Affine3) {
         self.calculate_at_matrix(
             self.environment.get().current_time.get(),
             world_from_object_out,
@@ -508,8 +498,8 @@ impl RealObject {
 
     pub fn get_world_from_object_rotation_at(
         &self,
-        world_from_object_rotation: &mut FloatQuaternion,
-        position: &mut FloatPoint,
+        world_from_object_rotation: &mut Quat,
+        position: &mut Vec3,
     ) {
         self.calculate_at_quaternion(
             self.environment.get().current_time.get(),
@@ -521,49 +511,45 @@ impl RealObject {
     pub fn calculate_at_matrix(
         &self,
         current_time: PhysicsTime,
-        world_from_object_out: &mut TransformMatrix,
+        world_from_object_out: &mut Affine3,
     ) {
-        let mut world_from_object_rotation = FloatQuaternion::default();
+        let mut world_from_object_rotation = Quat::default();
         let core = self.physical_core.get();
         core.calculate_rotation_at(current_time, &mut world_from_object_rotation);
         core.calculate_position_at(current_time, &mut world_from_object_out.translation);
-        world_from_object_rotation.get_rotation_matrix(world_from_object_out);
+        world_from_object_out.matrix3 = Mat3::from_quat(world_from_object_rotation);
 
         if !self.flags.get().shift_core_from_object_is_zero {
-            let transform = *world_from_object_out;
-            transform.transform_point(
-                &self.shift_core_from_object.get(),
-                &mut world_from_object_out.translation,
-            );
+            world_from_object_out.translation =
+                world_from_object_out.transform_point3(self.shift_core_from_object.get());
         }
 
         if let Some(core_from_object_rotation) = self.rotation_core_from_object.get() {
-            let rotation = world_from_object_rotation;
-            world_from_object_rotation.set_product(&rotation, &core_from_object_rotation);
-            world_from_object_rotation.get_rotation_matrix(world_from_object_out);
+            world_from_object_rotation *= core_from_object_rotation;
+            world_from_object_out.matrix3 = Mat3::from_quat(world_from_object_rotation);
         }
     }
 
     pub fn calculate_at_quaternion(
         &self,
         current_time: PhysicsTime,
-        world_from_object_rotation_out: &mut FloatQuaternion,
-        position_out: &mut FloatPoint,
+        world_from_object_rotation_out: &mut Quat,
+        position_out: &mut Vec3,
     ) {
         let core = self.physical_core.get();
         core.calculate_rotation_at(current_time, world_from_object_rotation_out);
         core.calculate_position_at(current_time, position_out);
 
         if !self.flags.get().shift_core_from_object_is_zero {
-            let mut world_from_object = TransformMatrix::default();
-            world_from_object_rotation_out.get_rotation_matrix(&mut world_from_object);
-            world_from_object.translation.set(position_out);
-            world_from_object.transform_point(&self.shift_core_from_object.get(), position_out);
+            let world_from_object = Affine3::from_mat3_translation(
+                Mat3::from_quat(*world_from_object_rotation_out),
+                *position_out,
+            );
+            *position_out = world_from_object.transform_point3(self.shift_core_from_object.get());
         }
 
         if let Some(core_from_object_rotation) = self.rotation_core_from_object.get() {
-            let rotation = *world_from_object_rotation_out;
-            world_from_object_rotation_out.set_product(&rotation, &core_from_object_rotation);
+            *world_from_object_rotation_out *= core_from_object_rotation;
         }
     }
 
@@ -572,21 +558,17 @@ impl RealObject {
         environment: &Rc<PhysicsEnvironment>,
         real_object_template: &RealObjectTemplate,
     ) {
-        let mut mass_center = FloatPoint::default();
-        let mut mass_axis = FloatQuaternion::default();
-        let mut object_from_core = TransformMatrix::default();
-        mass_axis.set_identity();
+        let mut mass_center = Vec3::ZERO;
 
         let object_type = self.object_type.get();
 
         if let Some(mass_center_override) = real_object_template.mass_center_override {
-            mass_center.set(&mass_center_override.translation);
+            mass_center = mass_center_override.translation;
         } else {
             self.surface_manager.get_mass_center(&mut mass_center);
         }
 
-        mass_axis.get_rotation_matrix(&mut object_from_core);
-        object_from_core.translation.set(&mass_center);
+        let object_from_core = Affine3::from_translation(mass_center);
 
         self.set_new_object_from_core(&object_from_core);
 
@@ -617,62 +599,37 @@ impl RealObject {
         if real_object_template.mass < NumericLimits::WORLD_RESOLUTION {
             mass = 1.0;
         }
-        let mut rotation_inertia = core.rotation_inertia.get();
-
-        if real_object_template.rotation_inertia_is_factor {
-            let mut shape_rotation_inertia = FloatPoint::default();
-            match object_type {
+        let mut rotation_inertia = if real_object_template.rotation_inertia_is_factor {
+            let shape_rotation_inertia = match object_type {
                 ObjectType::Polygon => {
+                    let mut shape_rotation_inertia = Vec3::ZERO;
                     self.surface_manager
                         .get_rotation_inertia(&mut shape_rotation_inertia);
+                    shape_rotation_inertia
                 }
-                ObjectType::Ball => {
-                    let ball_inertia = (2.0f32 / 5.0f32) * radius * radius;
-                    shape_rotation_inertia.set_xyz(ball_inertia, ball_inertia, ball_inertia);
-                }
+                ObjectType::Ball => Vec3::splat((2.0f32 / 5.0f32) * radius * radius),
                 _ => unreachable!(),
-            }
-
-            rotation_inertia.set_pairwise_product(
-                &shape_rotation_inertia,
-                &real_object_template.rotation_inertia,
-            );
-            rotation_inertia.multiply(mass);
+            };
+            shape_rotation_inertia * real_object_template.rotation_inertia * mass
         } else {
-            rotation_inertia.set(&real_object_template.rotation_inertia);
-        }
+            real_object_template.rotation_inertia
+        };
 
         if real_object_template.auto_check_rotation_inertia != 0.0 {
             let min_inertia_value =
                 rotation_inertia.length() * real_object_template.auto_check_rotation_inertia;
-            let mut axis = 0;
-            while axis < 3 {
-                if rotation_inertia.coordinates[axis] < min_inertia_value {
-                    rotation_inertia.coordinates[axis] = min_inertia_value;
-                }
-                axis += 1;
-            }
+            rotation_inertia = rotation_inertia.max(Vec3::splat(min_inertia_value));
         }
 
-        rotation_inertia.hesse_value = mass;
-        core.rotation_inertia.set(rotation_inertia);
+        core.rotation_inertia.set(rotation_inertia.extend(mass));
 
         core.speed_damp_factor
             .set(real_object_template.speed_damp_factor);
-        let mut rotation_speed_damp_factor = core.rotation_speed_damp_factor.get();
-        rotation_speed_damp_factor.set(&real_object_template.rotation_speed_damp_factor);
         core.rotation_speed_damp_factor
-            .set(rotation_speed_damp_factor);
+            .set(real_object_template.rotation_speed_damp_factor);
 
-        let mut core_from_object = TransformMatrix::default();
-        core_from_object.set_orthonormal_inverse(&object_from_core);
-
-        let mut rotation_speed = core.rotation_speed.get();
-        rotation_speed.set_to_zero();
-        core.rotation_speed.set(rotation_speed);
-        let mut speed = core.speed.get();
-        speed.set_to_zero();
-        core.speed.set(speed);
+        core.rotation_speed.set(Vec3::ZERO);
+        core.speed.set(Vec3::ZERO);
 
         core.recalculate_derived_values();
         core.transform_psi_matrices_core(&object_from_core);
@@ -683,9 +640,9 @@ impl RealObject {
         core.calculate_next_psi_matrix_zero_speed(&simulation_event);
     }
 
-    pub fn get_geometric_center_world_space(&self, geometric_center_out: &mut FloatPoint) {
+    pub fn get_geometric_center_world_space(&self, geometric_center_out: &mut Vec3) {
         let world_from_core = self.physical_core.get().world_from_core_last_psi.get();
-        geometric_center_out.set(&world_from_core.translation);
+        *geometric_center_out = world_from_core.translation;
     }
 
     pub fn get_geometric_radius(&self) -> f32 {
@@ -726,8 +683,8 @@ impl RealObject {
 
     pub fn beam_object_to_new_position(
         &self,
-        world_from_object_rotation: &FloatQuaternion,
-        world_from_object_position: &FloatPoint,
+        world_from_object_rotation: &Quat,
+        world_from_object_position: &Vec3,
         optimize_for_repeated_calls: bool,
     ) {
         let core = self.physical_core.get();
@@ -735,23 +692,17 @@ impl RealObject {
         let mut world_from_core_position = *world_from_object_position;
 
         if !self.flags.get().shift_core_from_object_is_zero {
-            let mut world_from_object = TransformMatrix::default();
-            world_from_object_rotation.get_rotation_matrix(&mut world_from_object);
-
-            world_from_object
-                .translation
-                .set(world_from_object_position);
-            let mut inverse_core_from_object_shift = FloatPoint::default();
-            inverse_core_from_object_shift.set_negative(&self.shift_core_from_object.get());
-            world_from_object.transform_point(
-                &inverse_core_from_object_shift,
-                &mut world_from_core_position,
+            let world_from_object = Affine3::from_mat3_translation(
+                Mat3::from_quat(*world_from_object_rotation),
+                *world_from_object_position,
             );
+            world_from_core_position =
+                world_from_object.transform_point3(-self.shift_core_from_object.get());
         }
 
         if let Some(core_from_object_rotation) = self.rotation_core_from_object.get() {
-            world_from_core_rotation
-                .set_unit_quotient(world_from_object_rotation, &core_from_object_rotation);
+            world_from_core_rotation =
+                *world_from_object_rotation * core_from_object_rotation.inverse();
         }
 
         let solver = NextPsiSolver::new(&core);
@@ -762,35 +713,32 @@ impl RealObject {
         );
     }
 
-    pub fn async_add_speed_object_world(&self, speed: &FloatPoint) {
+    pub fn async_add_speed_object_world(&self, speed: &Vec3) {
         self.ensure_in_simulation();
         let core = self.physical_core.get();
-        let mut speed_change = core.speed_change.get();
-        speed_change.add_in_place(speed);
-        core.speed_change.set(speed_change);
+        core.speed_change.set(core.speed_change.get() + *speed);
     }
 
-    pub fn async_add_rotation_speed_object_core(&self, rotation_speed: &FloatPoint) {
+    pub fn async_add_rotation_speed_object_core(&self, rotation_speed: &Vec3) {
         self.ensure_in_simulation();
         let core = self.physical_core.get();
-        let mut rotation_speed_change = core.rotation_speed_change.get();
-        rotation_speed_change.add_in_place(rotation_speed);
-        core.rotation_speed_change.set(rotation_speed_change);
+        core.rotation_speed_change
+            .set(core.rotation_speed_change.get() + *rotation_speed);
     }
 
-    pub fn async_push_object_world(&self, position_world: &FloatPoint, impulse_world: &FloatPoint) {
+    pub fn async_push_object_world(&self, position_world: &Vec3, impulse_world: &Vec3) {
         self.ensure_in_simulation();
         let core = self.physical_core.get();
-        let mut world_from_core = TransformMatrix::default();
+        let mut world_from_core = Affine3::default();
         core.calculate_at_matrix(
             self.environment.get().current_time.get(),
             &mut world_from_core,
         );
 
-        let mut impulse_core = FloatPoint::default();
-        let mut position_core = FloatPoint::default();
-        world_from_core.inverse_transform_point(position_world, &mut position_core);
-        world_from_core.inverse_transform_vector(impulse_world, &mut impulse_core);
+        let rotation_core_from_world = world_from_core.matrix3.transpose();
+        let position_core =
+            rotation_core_from_world * (*position_world - world_from_core.translation);
+        let impulse_core = rotation_core_from_world * *impulse_world;
         core.async_push_core(&position_core, &impulse_core, impulse_world);
     }
 

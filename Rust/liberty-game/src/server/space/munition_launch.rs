@@ -1,8 +1,7 @@
 use crate::common::ArchetypeMunition;
 use crate::common::ObjectId;
 use crate::common::SubObjectIds;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -12,9 +11,9 @@ pub struct MunitionLaunch {
     pub owner_id: Cell<ObjectId>,
     pub launcher_id: Cell<u16>,
     pub munition: Rc<ArchetypeMunition>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
-    pub velocity: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
+    pub velocity: Cell<Vec3>,
     pub target_id: Cell<ObjectId>,
     pub target_sub_object: Cell<u16>,
 }

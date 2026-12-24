@@ -745,6 +745,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "glam"
+version = "0.34.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b93da4f759d49f7398a60c73c09a2a417115ca8056950037a3a7a8fa236ae73c"
+dependencies = [
+ "bytemuck",
+]
+
+[[package]]
 name = "glow"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1024,6 +1033,7 @@ name = "liberty-audio"
 version = "0.0.0"
 dependencies = [
  "cpal",
+ "glam",
  "indexmap",
  "js-sys",
  "liberty-platform",
@@ -1036,6 +1046,7 @@ name = "liberty-client"
 version = "0.0.0"
 dependencies = [
  "bytemuck",
+ "glam",
  "indexmap",
  "js-sys",
  "liberty-audio",
@@ -1057,6 +1068,7 @@ name = "liberty-engine"
 version = "0.0.0"
 dependencies = [
  "bytemuck",
+ "glam",
  "indexmap",
  "liberty-files",
  "liberty-platform",
@@ -1083,6 +1095,7 @@ name = "liberty-game"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "glam",
  "indexmap",
  "js-sys",
  "liberty-engine",
@@ -1101,6 +1114,7 @@ name = "liberty-graphics"
 version = "0.0.0"
 dependencies = [
  "bytemuck",
+ "glam",
  "indexmap",
  "liberty-files",
  "liberty-platform",
@@ -1148,6 +1162,7 @@ dependencies = [
 name = "liberty-physics"
 version = "0.0.0"
 dependencies = [
+ "glam",
  "indexmap",
  "liberty-engine",
  "liberty-files",
@@ -1174,6 +1189,7 @@ version = "0.0.0"
 dependencies = [
  "bytemuck",
  "flate2",
+ "glam",
  "indexmap",
  "liberty-engine",
  "liberty-files",
@@ -1187,6 +1203,7 @@ dependencies = [
 name = "liberty-server"
 version = "0.0.0"
 dependencies = [
+ "glam",
  "indexmap",
  "liberty-acme",
  "liberty-engine",
@@ -1216,6 +1233,7 @@ version = "0.0.0"
 name = "liberty-thorn"
 version = "0.0.0"
 dependencies = [
+ "glam",
  "indexmap",
  "liberty-engine",
  "liberty-files",

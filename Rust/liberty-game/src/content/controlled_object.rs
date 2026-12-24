@@ -5,9 +5,7 @@ use crate::content::ReputationInstance;
 use crate::content::systems::SystemInfo;
 use crate::server::space::CommSpeaker;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -115,19 +113,19 @@ pub trait ControlledObject: Any {
             .clone()
             .expect("The object is in no system.")
     }
-    fn get_transform(&self) -> Transform {
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+    fn get_transform(&self) -> Affine3 {
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         SpaceObjects::get_location_orientation(
             self.controlled_object_base().id.get(),
             &mut position,
             &mut orientation,
         );
-        Transform::new(orientation, position)
+        Affine3::from_mat3_translation(orientation, position)
     }
-    fn get_position(&self) -> Vector {
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+    fn get_position(&self) -> Vec3 {
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         SpaceObjects::get_location_orientation(
             self.controlled_object_base().id.get(),
             &mut position,
@@ -135,9 +133,9 @@ pub trait ControlledObject: Any {
         );
         position
     }
-    fn get_orientation(&self) -> Matrix3 {
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+    fn get_orientation(&self) -> Mat3 {
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         SpaceObjects::get_location_orientation(
             self.controlled_object_base().id.get(),
             &mut position,
@@ -145,7 +143,7 @@ pub trait ControlledObject: Any {
         );
         orientation
     }
-    fn get_motion(&self, velocity: &mut Vector, angular_velocity: &mut Vector) {
+    fn get_motion(&self, velocity: &mut Vec3, angular_velocity: &mut Vec3) {
         SpaceObjects::get_motion(
             self.controlled_object_base().id.get(),
             velocity,

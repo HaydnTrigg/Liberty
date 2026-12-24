@@ -46,9 +46,7 @@ use crate::interface::window3_d_update_disabled;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::IInstanceHandler;
 use liberty_files::ini::IniReader;
 use liberty_game::common::BaseWatcher;
@@ -133,23 +131,23 @@ impl HudManeuvers {
     pub const MAX_FRAME_BUTTONS: i32 = 9;
     pub const FACE_AHEAD: f32 = 10000.0;
     pub const TAB_MODEL: &str = "Interface\\Baseside\\CITY_maneuvertab1.cmp";
-    pub const BUTTON_POSITIONS: [Vector; Self::BUTTON_COUNT as usize] = [
-        Vector {
+    pub const BUTTON_POSITIONS: [Vec3; Self::BUTTON_COUNT as usize] = [
+        Vec3 {
             x: 0.0,
             y: 0.231,
             z: 0.3,
         },
-        Vector {
+        Vec3 {
             x: -0.12,
             y: 0.231,
             z: 0.015,
         },
-        Vector {
+        Vec3 {
             x: -0.07,
             y: 0.231,
             z: 0.015,
         },
-        Vector {
+        Vec3 {
             x: -0.03,
             y: 0.231,
             z: 0.015,
@@ -332,7 +330,7 @@ impl HudManeuvers {
         x -= (shown / 2) as f32 * 0.04;
         for button in self.buttons.borrow().clone().into_iter().flatten() {
             if button.window3_d_base().visible.get() {
-                button.set_model_offset(Vector::new(x, 0.1777, 0.5));
+                button.set_model_offset(Vec3::new(x, 0.1777, 0.5));
                 x += 0.04;
             }
         }
@@ -360,7 +358,7 @@ impl HudManeuvers {
             BehaviorType::Dock => 2,
             _ => 0,
         };
-        let mut offset = Vector::new(0.0, 0.0, 0.0);
+        let mut offset = Vec3::new(0.0, 0.0, 0.0);
         if let Some(under) = self.button(index) {
             offset = under.window_control_base().offset.get();
         }
@@ -442,7 +440,7 @@ impl HudManeuvers {
                 } else {
                     operation.face_type.set(FaceType::Position);
                     operation.position.set(
-                        ship.get_orientation().get_k() * -Self::FACE_AHEAD + ship.get_position(),
+                        ship.get_orientation().z_axis * -Self::FACE_AHEAD + ship.get_position(),
                     );
                     operation.target.set(ObjectId::none());
                 }
@@ -459,7 +457,7 @@ impl HudManeuvers {
                     operation.goto_type.set(GotoType::Object);
                     operation.target.set(target.get_id());
                     let mut radius = 0.0;
-                    let mut center = Vector::default();
+                    let mut center = Vec3::default();
                     target.get_physical_radius(&mut radius, &mut center);
                     let mut r#type = ObjectType::None;
                     let mut factor = 1.0;
@@ -494,7 +492,7 @@ impl HudManeuvers {
                 } else {
                     operation.goto_type.set(GotoType::Position);
                     operation.position.set(
-                        ship.get_orientation().get_k() * -Self::GOTO_AHEAD + ship.get_position(),
+                        ship.get_orientation().z_axis * -Self::GOTO_AHEAD + ship.get_position(),
                     );
                     operation.range.set(500.0);
                 }
@@ -640,7 +638,7 @@ impl HudManeuvers {
         self.frame_size.set(size);
         self.base
             .mouse_area_offset
-            .set(Vector::new(0.002, 0.351, 0.0));
+            .set(Vec3::new(0.002, 0.351, 0.0));
     }
     pub fn is_lane_disrupted(&self) -> bool {
         let Some(target) = Ship::cast_game_object_2(
@@ -676,14 +674,14 @@ impl HudManeuvers {
         )
         .and_then(|ship| ship.get_behavior_interface())
     }
-    pub fn area_transform(control: &Rc<StaticControl>) -> Transform {
+    pub fn area_transform(control: &Rc<StaticControl>) -> Affine3 {
         let base = control.window_control_base();
-        let mut transform = Transform::identity();
+        let mut transform = Affine3::IDENTITY;
         if base.object.is_valid() {
             transform = base
                 .object
                 .instance()
-                .map_or(Transform::identity(), |instance| instance.transform());
+                .map_or(Affine3::IDENTITY, |instance| instance.transform());
         } else {
             transform.translation = control.get_position();
         }
@@ -730,7 +728,7 @@ impl Window3D for HudManeuvers {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         if window_control_hit_test(self, mouse) {
             return true;
         }
@@ -738,10 +736,10 @@ impl Window3D for HudManeuvers {
             .get()
             .hit(Self::area_transform(self.tab.get().unwrap()), mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -749,13 +747,13 @@ impl Window3D for HudManeuvers {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        let none = Vector::new(0.0, 0.0, 0.0);
-        let button_size = Vector::new(0.014, 0.014, 0.0);
+        let none = Vec3::new(0.0, 0.0, 0.0);
+        let button_size = Vec3::new(0.014, 0.014, 0.0);
         let frame = self.create_static(
             Some("ManeuverFrame"),
             StaticSpec {
                 model: Some("Interface\\HUD\\HUD_maneuverbox9.cmp"),
-                position: Vector::new(0.0, 0.176, -0.5),
+                position: Vec3::new(0.0, 0.176, -0.5),
                 hardpoint: None,
                 size: none,
                 z_enable: false,
@@ -803,7 +801,7 @@ impl Window3D for HudManeuvers {
             Some("ManeuverTab"),
             StaticSpec {
                 model: Some(Self::TAB_MODEL),
-                position: Vector::new(0.0, 0.292, -1.0),
+                position: Vec3::new(0.0, 0.292, -1.0),
                 hardpoint: None,
                 size: none,
                 z_enable: false,
@@ -826,7 +824,7 @@ impl Window3D for HudManeuvers {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.0, 0.297, 0.0),
+                offset: Vec3::new(0.0, 0.297, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -843,7 +841,7 @@ impl Window3D for HudManeuvers {
             self.add(event);
         }
 
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         self.move_to(self.base.base.transform.get().translation);
         self.setup_own(parent)
     }

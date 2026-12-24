@@ -37,7 +37,7 @@ use crate::interface::WindowEventType;
 use crate::interface::WindowManager;
 use crate::screens::Chat;
 use crate::screens::GeneralDialogs;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::animation::AnimationOptions;
 use liberty_game::common::Archetype;
 use liberty_game::common::IdString;
@@ -72,7 +72,7 @@ pub struct PagePilotSelect {
     pub time: Cell<f64>,
     pub closing: Cell<bool>,
     pub choice: Cell<PilotPageChoice>,
-    pub frame_position: Cell<Vector>,
+    pub frame_position: Cell<Vec3>,
     controls: RefCell<Option<Rc<PagePilotSelectControlSet>>>,
     pub name_label_text: Rc<dyn RenderDisplayList>,
     pub base_heading: Rc<dyn RenderDisplayList>,
@@ -122,7 +122,7 @@ impl PagePilotSelect {
             time: Cell::new(0.0),
             closing: Cell::new(false),
             choice: Cell::new(PilotPageChoice::None),
-            frame_position: Cell::new(Vector::default()),
+            frame_position: Cell::new(Vec3::default()),
             controls: RefCell::new(None),
             name_label_text: RenderDisplayListBase::new_rc(),
             base_heading: RenderDisplayListBase::new_rc(),
@@ -513,16 +513,16 @@ impl Window3D for PagePilotSelect {
             }
             if self.time.get() < 0.0 {
                 let time = self.time.get();
-                let left = Vector::new(time as f32, 0.0, 0.0);
-                let right = Vector::new((-time) as f32, 0.0, 0.0);
-                let down = Vector::new(0.0, time as f32, 0.0);
+                let left = Vec3::new(time as f32, 0.0, 0.0);
+                let right = Vec3::new((-time) as f32, 0.0, 0.0);
+                let down = Vec3::new(0.0, time as f32, 0.0);
                 controls.back.set_model_offset(left);
                 controls.select_ship.set_model_offset(right);
                 controls
                     .data_frame
                     .move_to(self.frame_position.get() + down);
             } else {
-                let none = Vector::new(0.0, 0.0, 0.0);
+                let none = Vec3::new(0.0, 0.0, 0.0);
                 controls.back.set_model_offset(none);
                 controls.select_ship.set_model_offset(none);
                 controls.data_frame.move_to(self.frame_position.get());
@@ -559,9 +559,9 @@ impl Window3D for PagePilotSelect {
             self.time
                 .set(self.time.get() - FrameTiming::get_delta() * 1.5);
             let time = self.time.get();
-            let left = Vector::new(time as f32, 0.0, 0.0);
-            let right = Vector::new((-time) as f32, 0.0, 0.0);
-            let down = Vector::new(0.0, time as f32, 0.0);
+            let left = Vec3::new(time as f32, 0.0, 0.0);
+            let right = Vec3::new((-time) as f32, 0.0, 0.0);
+            let down = Vec3::new(0.0, time as f32, 0.0);
             controls.back.set_model_offset(left);
             controls.select_ship.set_model_offset(right);
             controls

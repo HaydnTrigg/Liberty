@@ -20,7 +20,7 @@ use crate::common::ai::base_follower_behavior_activate;
 use crate::common::ai::base_follower_behavior_deactivate;
 use crate::server::ShipAiOperation;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -31,7 +31,7 @@ pub struct FormationBehavior {
     pub look_ahead_distance: f32,
     pub cruise_look_ahead_distance: f32,
     pub turning: Cell<bool>,
-    pub turn_input: Cell<Vector>,
+    pub turn_input: Cell<Vec3>,
 }
 
 impl FormationBehavior {
@@ -49,7 +49,7 @@ impl FormationBehavior {
             look_ahead_distance: 200.0,
             cruise_look_ahead_distance: 500.0,
             turning: Cell::new(false),
-            turn_input: Cell::new(Vector::default()),
+            turn_input: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -93,8 +93,8 @@ impl Behavior for FormationBehavior {
         self.set_directed(true);
         true
     }
-    fn update_direction(&self, direction: Vector) {
-        if direction.magnitude_squared() > 0.0 {
+    fn update_direction(&self, direction: Vec3) {
+        if direction.length_squared() > 0.0 {
             self.turning.set(true);
             let mut turn_input = self.turn_input.get();
             TurnHelper::get_input_turn_throttle(
@@ -171,7 +171,7 @@ impl Behavior for FormationBehavior {
                 if allowed {
                     let to_target =
                         target.get_position() - self.base.base.pilot.own_ship.get_center();
-                    if to_target.magnitude_squared() <= 25000000.0 {
+                    if to_target.length_squared() <= 25000000.0 {
                         let mut attitude = 0.0f32;
                         let observer: Rc<dyn ReadOnlySpaceObject> = owner.clone();
                         target.get_attitude_towards(&mut attitude, Some(&observer));
@@ -210,7 +210,7 @@ impl BaseFollowerBehavior for FormationBehavior {
         let mut offset = follower.offset.get();
         owner.get_formation_offset(&mut offset);
         follower.offset.set(offset);
-        let mut leader_offset = Vector::new(0.0, 0.0, 0.0);
+        let mut leader_offset = Vec3::new(0.0, 0.0, 0.0);
         leader.get_formation_offset(&mut leader_offset);
         let origin = center - leader_orientation * leader_offset;
         let formation_point = leader_orientation * offset + origin;
@@ -224,7 +224,7 @@ impl BaseFollowerBehavior for FormationBehavior {
             self.look_ahead_distance
         };
         let mut look_ahead = 0.0f32;
-        if Vector::dot(leader_heading, pilot.own_ship.get_heading()) > 0.0 {
+        if Vec3::dot(leader_heading, pilot.own_ship.get_heading()) > 0.0 {
             look_ahead = pilot.own_ship.get_radius() + ahead;
             if look_ahead < 0.0 {
                 look_ahead = 0.0;
@@ -236,20 +236,20 @@ impl BaseFollowerBehavior for FormationBehavior {
             .face
             .face_position(leader_orientation * look_offset + origin);
         if pilot.surroundings.roll_active() {
-            follower.face.set_up_direction(Vector::new(0.0, 0.0, 1.0));
+            follower.face.set_up_direction(Vec3::new(0.0, 0.0, 1.0));
         }
         if self.turning.get() {
             follower.face.turn(self.turn_input.get());
             follower
                 .r#move
-                .set_direction(-pilot.own_ship.get_orientation().get_k());
+                .set_direction(-pilot.own_ship.get_orientation().z_axis);
         }
         follower.face.update(delta_time);
         follower.r#match.set_target(&leader, formation_point);
         follower.r#match.update(delta_time);
     }
-    fn get_leader_offset(&self, leader: &Rc<dyn SpaceObject>) -> Vector {
-        let mut offset = Vector::new(0.0, 0.0, 0.0);
+    fn get_leader_offset(&self, leader: &Rc<dyn SpaceObject>) -> Vec3 {
+        let mut offset = Vec3::new(0.0, 0.0, 0.0);
         self.base.base.owner().get_formation_offset(&mut offset);
         TurnHelper::get_orientation(leader) * offset
     }

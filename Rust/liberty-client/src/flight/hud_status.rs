@@ -63,8 +63,7 @@ use crate::interface::WindowSize;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
 use crate::screens::ToolTip;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::text::AsciiLowerCaseComparer;
 use liberty_game::ResourceFormat;
 use liberty_game::common::Archetype;
@@ -202,69 +201,69 @@ impl HudStatus {
         UserCommand::RemappableDown,
         UserCommand::CollectLoot,
     ];
-    const REPAIR_BUTTON_PLACES: [Vector; 3] = [
-        Vector {
+    const REPAIR_BUTTON_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: 0.341,
             y: -0.371,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: 0.341,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: 0.3,
             y: -0.171,
             z: 0.0,
         },
     ];
-    const REPAIR_COUNT_PLACES: [Vector; 3] = [
-        Vector {
+    const REPAIR_COUNT_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: 0.347,
             y: -0.359,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: 0.347,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: 0.306,
             y: -0.16,
             z: 0.0,
         },
     ];
-    const BATTERY_BUTTON_PLACES: [Vector; 3] = [
-        Vector {
+    const BATTERY_BUTTON_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: 0.397,
             y: -0.371,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: 0.397,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: 0.357,
             y: -0.171,
             z: 0.0,
         },
     ];
-    const BATTERY_COUNT_PLACES: [Vector; 3] = [
-        Vector {
+    const BATTERY_COUNT_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: 0.404,
             y: -0.359,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: 0.404,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: 0.365,
             y: -0.16,
             z: 0.0,
@@ -273,7 +272,7 @@ impl HudStatus {
     pub fn instance() -> Option<Rc<HudStatus>> {
         Self::with_instance(|cell| cell.borrow().clone())
     }
-    fn repair_controls(&self) -> [(&Rc<dyn WindowControl>, [Vector; 3]); 4] {
+    fn repair_controls(&self) -> [(&Rc<dyn WindowControl>, [Vec3; 3]); 4] {
         [
             (
                 self.repair_button.get().unwrap(),
@@ -415,12 +414,12 @@ impl HudStatus {
         let status = Self::unset();
         Self::with_instance(|cell| *cell.borrow_mut() = Some(status.clone()));
         let base = &status.base;
-        base.open_position.set(Vector::new(0.295, -0.367, 0.0));
+        base.open_position.set(Vec3::new(0.295, -0.367, 0.0));
         status.weapon_list_shown.set(true);
         status.rows_show_weapon_list.set(true);
         status.setup(None, None);
         base.base.base.set_name(Some("HUD_Status".to_string()));
-        base.view_center.set(Vector::new(0.418, -0.29, -1.0));
+        base.view_center.set(Vec3::new(0.418, -0.29, -1.0));
         *base.base.base.r#type.borrow_mut() = Some("HUD_Status".to_string());
         base.view_half_width.set(0.11);
         base.view_half_height.set(0.11);
@@ -830,7 +829,7 @@ impl HudStatus {
         self.clamp_first_weapon();
         let weapons = self.weapons.borrow().clone();
 
-        let mut direction = Vector::default();
+        let mut direction = Vec3::default();
         MouseRay::pixel_direction(&mut direction);
         for (row, weapon) in
             (0..Self::WEAPON_ROW_COUNT).zip(weapons.iter().skip(self.first_weapon.get() as usize))
@@ -883,7 +882,7 @@ impl HudStatus {
         let mut next = ObjectDatabase::first(ObjectKind::Loot);
         while let Some(loot) = next {
             let offset = loot.get_position() - player.get_position();
-            if offset.magnitude_squared() < Self::LOOT_RANGE_SQUARED
+            if offset.length_squared() < Self::LOOT_RANGE_SQUARED
                 && ship.get_space_for_cargo_type(
                     &loot
                         .required_common_object()
@@ -907,7 +906,7 @@ impl HudStatus {
         let mut next = ObjectDatabase::first(ObjectKind::Loot);
         while let Some(object) = next {
             let offset = object.get_position() - player.get_position();
-            if offset.magnitude_squared() < Self::LOOT_RANGE_SQUARED {
+            if offset.length_squared() < Self::LOOT_RANGE_SQUARED {
                 let mut value = 0.0;
                 if let Some(item) = Loot::cast_game_object(
                     ReadOnlySpaceObject::get_common_object(&*object).as_ref(),
@@ -976,13 +975,13 @@ impl Window3D for HudStatus {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::flight::hud_target_base_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -990,14 +989,14 @@ impl Window3D for HudStatus {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        let none = Vector::new(0.0, 0.0, 0.0);
-        let button_size = Vector::new(0.014, 0.014, 0.0);
+        let none = Vec3::new(0.0, 0.0, 0.0);
+        let button_size = Vec3::new(0.014, 0.014, 0.0);
         let base = &self.base.base;
         self.set_frame_window(self.create_static(
             Some("StatusBackground"),
             StaticSpec {
                 model: Some("Interface\\hud\\HUD_shipinfo.cmp"),
-                position: Vector::new(0.3387, -0.243, -0.91),
+                position: Vec3::new(0.3387, -0.243, -0.91),
                 hardpoint: None,
                 size: none,
                 z_enable: false,
@@ -1013,7 +1012,7 @@ impl Window3D for HudStatus {
             Some("StatusMinimizedFrame"),
             StaticSpec {
                 model: Some("Interface\\hud\\HUD_shipinfo_min.cmp"),
-                position: Vector::new(0.4101, -0.37, -1.0),
+                position: Vec3::new(0.4101, -0.37, -1.0),
                 hardpoint: None,
                 size: none,
                 z_enable: false,
@@ -1026,7 +1025,7 @@ impl Window3D for HudStatus {
             },
         ));
         base.size.set(WindowSize::new_x_y_z(0.105, 0.02, 0.0));
-        base.mouse_area_offset.set(Vector::new(0.4, -0.371, 0.0));
+        base.mouse_area_offset.set(Vec3::new(0.4, -0.371, 0.0));
         self.set_open_button(self.create_button_control(
             Some("HudStatusOpen"),
             ButtonSpec {
@@ -1036,7 +1035,7 @@ impl Window3D for HudStatus {
                 event_name: None,
                 offset: self.base.open_position.get(),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: Self::IDS_PLAYER_STATUS,
@@ -1057,7 +1056,7 @@ impl Window3D for HudStatus {
                 Some(&name),
                 TextSpec {
                     font: Some("HudSmall"),
-                    position: Vector::new(x, y, 0.0),
+                    position: Vec3::new(x, y, 0.0),
                     hardpoint: None,
                     width,
                     height,
@@ -1112,7 +1111,7 @@ impl Window3D for HudStatus {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.383, -0.307, -0.5),
+                offset: Vec3::new(0.383, -0.307, -0.5),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -1139,7 +1138,7 @@ impl Window3D for HudStatus {
             },
             UserCommand::RepairHealth,
         ));
-        let count_text = |name: &str, place: Vector, tool_tip: StringId| {
+        let count_text = |name: &str, place: Vec3, tool_tip: StringId| {
             let text = self.create_text(
                 Some(name),
                 TextSpec {
@@ -1186,7 +1185,7 @@ impl Window3D for HudStatus {
         ));
         let _ = self.weapon_scroll.set(self.create_scroll(
             Some("WeaponListScroll"),
-            Vector::new(0.49, -0.234, -1.0),
+            Vec3::new(0.49, -0.234, -1.0),
             0.016,
             0.118,
             ScrollRange {
@@ -1202,7 +1201,7 @@ impl Window3D for HudStatus {
             Some("SpecialModeText"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.513, -0.29, 0.0),
+                position: Vec3::new(-0.513, -0.29, 0.0),
                 hardpoint: None,
                 width: 1.022,
                 height: 0.03,
@@ -1216,7 +1215,7 @@ impl Window3D for HudStatus {
             Some("SpecialModeTextCancel"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(-0.513, -0.321, 0.0),
+                position: Vec3::new(-0.513, -0.321, 0.0),
                 hardpoint: None,
                 width: 1.028,
                 height: 0.03,
@@ -1237,7 +1236,7 @@ impl Window3D for HudStatus {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.21, -0.37, 0.0),
+                offset: Vec3::new(0.21, -0.37, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -1249,7 +1248,7 @@ impl Window3D for HudStatus {
         );
         loot_button.hide();
         let _ = self.loot_button.set(loot_button);
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         self.move_to(base.base.transform.get().translation);
         self.setup_own(parent)
     }
@@ -1475,13 +1474,13 @@ impl HudTargetBase for HudStatus {
                 self,
                 &self.open_button(),
                 self.base.open_position.get(),
-                Vector::new(0.371, -0.27, 0.0),
+                Vec3::new(0.371, -0.27, 0.0),
             );
             IButtonMover::add(
                 self,
                 self.minimized_frame.get().unwrap(),
-                Vector::new(0.4101, -0.37, -1.0),
-                Vector::new(0.4101, -0.4, -1.0),
+                Vec3::new(0.4101, -0.37, -1.0),
+                Vec3::new(0.4101, -0.4, -1.0),
             );
             for (control, [closed, hidden, _]) in self.repair_controls() {
                 IButtonMover::add(self, control, closed, hidden);
@@ -1521,14 +1520,11 @@ impl IButtonMover for HudStatus {
         } else {
             self.base.is_open.set(false);
             Hud::update_interface_state(Hud::interface_state() & !InterfaceState::StatusOpen);
-            self.base
-                .base
-                .size
-                .set(Vector::new(0.105, 0.02, 0.0).into());
+            self.base.base.size.set(Vec3::new(0.105, 0.02, 0.0).into());
             self.base
                 .base
                 .mouse_area_offset
-                .set(Vector::new(0.4, -0.371, 0.0));
+                .set(Vec3::new(0.4, -0.371, 0.0));
         }
     }
 }
@@ -1710,15 +1706,15 @@ impl IButtonScaler for HudStatus {
                 self.show_rows(true);
             }
             minimized_frame.hide();
-            base.size.set(Vector::new(0.131, 0.117, 0.0).into());
-            base.mouse_area_offset.set(Vector::new(0.376, -0.267, 0.0));
+            base.size.set(Vec3::new(0.131, 0.117, 0.0).into());
+            base.mouse_area_offset.set(Vec3::new(0.376, -0.267, 0.0));
         } else {
             minimized_frame.show();
             IButtonMover::begin(self, HudTargetBaseBase::WINDOW_MOVE_TIME);
             IButtonMover::add(
                 self,
                 &self.open_button(),
-                Vector::new(0.371, -0.27, 0.0),
+                Vec3::new(0.371, -0.27, 0.0),
                 self.base.open_position.get(),
             );
             for (control, [closed, hidden, _]) in self.repair_controls() {
@@ -1728,8 +1724,8 @@ impl IButtonScaler for HudStatus {
             IButtonMover::add(
                 self,
                 minimized_frame,
-                Vector::new(0.4101, -0.4, -1.0),
-                Vector::new(0.4101, -0.37, -1.0),
+                Vec3::new(0.4101, -0.4, -1.0),
+                Vec3::new(0.4101, -0.37, -1.0),
             );
             self.seconds_since_refresh.set(Self::REFRESH_INTERVAL);
         }

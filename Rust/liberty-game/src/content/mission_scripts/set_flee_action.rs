@@ -3,7 +3,7 @@ use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::ScriptFleeKind;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -17,7 +17,7 @@ pub struct SetFleeAction {
     pub base: TriggerActionBase,
     pub ship: RefCell<String>,
     pub mode: Cell<ScriptFleeKind>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub object: RefCell<String>,
     pub distance: Cell<f32>,
     pub dock: Cell<bool>,
@@ -30,7 +30,7 @@ impl SetFleeAction {
             base: TriggerActionBase::new(mission.clone()),
             ship: RefCell::new(String::new()),
             mode: Cell::new(ScriptFleeKind::Clear),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             object: RefCell::new(String::new()),
             distance: Cell::new(0.0),
             dock: Cell::new(false),
@@ -79,7 +79,7 @@ impl TriggerAction for SetFleeAction {
                 let z = ini.get_float(4);
                 let y = ini.get_float(3);
                 let x = ini.get_float(2);
-                self.position.set(Vector::new(x, y, z));
+                self.position.set(Vec3::new(x, y, z));
                 self.distance.set(ini.get_float(5));
                 self.dock.set(ini.get_bool(6));
             }

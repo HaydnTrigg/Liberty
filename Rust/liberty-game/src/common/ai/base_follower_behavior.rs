@@ -35,7 +35,7 @@ use crate::server::ShipAiDockDirective;
 use crate::server::ShipAiGotoDirective;
 use crate::server::ShipAiOperation;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -55,7 +55,7 @@ pub struct BaseFollowerBehaviorBase {
     pub goto_active: Cell<bool>,
     pub leader_left_system: Cell<bool>,
     pub keep_throttle: Cell<bool>,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
 }
 
 impl BaseFollowerBehaviorBase {
@@ -89,7 +89,7 @@ impl BaseFollowerBehaviorBase {
             goto_active: Cell::new(false),
             leader_left_system: Cell::new(false),
             keep_throttle: Cell::new(false),
-            offset: Cell::new(Vector::default()),
+            offset: Cell::new(Vec3::default()),
         }
     }
     pub fn can_follow(
@@ -150,7 +150,7 @@ pub trait BaseFollowerBehavior: Behavior {
     fn base_follower_behavior_base(&self) -> &BaseFollowerBehaviorBase;
     fn base_follower_behavior_rc(&self) -> Rc<dyn BaseFollowerBehavior>;
     fn fly_to_leader(&self);
-    fn get_leader_offset(&self, leader: &Rc<dyn SpaceObject>) -> Vector;
+    fn get_leader_offset(&self, leader: &Rc<dyn SpaceObject>) -> Vec3;
     fn exit_formation(&self, delta_time: f32) {
         let follower = self.base_follower_behavior_base();
         let pilot = &follower.base.pilot;
@@ -173,11 +173,11 @@ pub trait BaseFollowerBehavior: Behavior {
                 follower.face.update(delta_time);
                 follower
                     .r#move
-                    .set_direction(-pilot.own_ship.get_orientation().get_k());
+                    .set_direction(-pilot.own_ship.get_orientation().z_axis);
                 follower.r#move.update(delta_time);
             }
             FormationExitMode::BrakeReverse => {
-                pilot.thrust().set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
+                pilot.thrust().set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
                 pilot.thrust().set_throttle(-1.0, ThrottleType::Engine);
             }
             FormationExitMode::Outrun => {
@@ -287,7 +287,7 @@ pub fn base_follower_behavior_update<This: BaseFollowerBehavior + ?Sized>(
 
     if follower.catch_up.get() {
         if !TurnHelper::is_reachable(&pilot.own_ship, &leader, 200.0)
-            && leader.get_velocity().magnitude_squared() < 100.0
+            && leader.get_velocity().length_squared() < 100.0
         {
             let goto = manager.goto();
             if !follower.goto_active.get() {
@@ -339,10 +339,10 @@ pub fn base_follower_behavior_update<This: BaseFollowerBehavior + ?Sized>(
         None
     } {
         let mut radius = 0.0f32;
-        let mut ring_center = Vector::default();
+        let mut ring_center = Vec3::default();
         ring.get_physical_radius(&mut radius, &mut ring_center);
         if formation_info.instant.get()
-            || (pilot.own_ship.get_center() - ring_center).magnitude() < radius
+            || (pilot.own_ship.get_center() - ring_center).length() < radius
         {
             let next_ring = pilot.surroundings.find(formation_info.next_ring.get());
             let entrance: Rc<dyn ReadOnlySpaceObject> = ring.clone();

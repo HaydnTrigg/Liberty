@@ -22,9 +22,8 @@ use crate::common::object_action_destruct;
 use crate::server::ShipAiIDirectiveCallback;
 use crate::server::ShipAiLaunchDirective;
 use crate::server::ShipAiOperation;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -43,11 +42,11 @@ pub struct Launch {
     pub base_type: ObjectType,
     pub dock_index: i32,
     pub elapsed_time: Cell<f32>,
-    pub position: Cell<Vector>,
-    pub direction: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub direction: Cell<Vec3>,
     pub instant: Cell<bool>,
     pub done: Cell<bool>,
-    pub orientation: Cell<Matrix3>,
+    pub orientation: Cell<Mat3>,
     pub coast_distance: Cell<f32>,
     pub controller_state: Rc<PhysicsSystemControllerState>,
 }
@@ -85,11 +84,11 @@ impl Launch {
             base_type,
             dock_index,
             elapsed_time: Cell::new(0.0),
-            position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            direction: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            direction: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             instant: Cell::new(false),
             done: Cell::new(false),
-            orientation: Cell::new(Matrix3::identity()),
+            orientation: Cell::new(Mat3::IDENTITY),
             coast_distance: Cell::new(0.0),
             controller_state: PhysicsSystemControllerState::new(),
         })
@@ -118,13 +117,13 @@ impl Launch {
             self.base_2
                 .get_launch_point(&mut position, &mut orientation, self.dock_index);
             self.orientation.set(orientation);
-            position += -orientation.get_k() * LaunchTimes::LAUNCH_OFFSET;
-            let mut mount = Vector::default();
+            position += -orientation.z_axis * LaunchTimes::LAUNCH_OFFSET;
+            let mut mount = Vec3::default();
             let instance = object.engine_object_base().instance.borrow().clone();
             Hierarchy::hardpoint_position(instance.as_ref(), Some("hpmount"), &mut mount);
             position += object.get_position() - mount;
             self.position.set(position);
-            self.direction.set(orientation.get_k());
+            self.direction.set(orientation.z_axis);
             self.coast_distance
                 .set(LaunchTimes::LAUNCH_SPEED * LaunchTimes::LAUNCH_COAST_TIME);
             let controller: Rc<dyn PhysicsSystemIController> = self.rc();
@@ -185,7 +184,7 @@ impl ObjectAction for Launch {
                     let object = self.required_ship().required_common_object();
                     PhysicsSystem::add_to_velocity(
                         &object,
-                        object.get_orientation().get_k() * -LaunchTimes::LAUNCH_SPEED,
+                        object.get_orientation().z_axis * -LaunchTimes::LAUNCH_SPEED,
                     );
                 }
             }
@@ -193,11 +192,11 @@ impl ObjectAction for Launch {
                 let object = self.required_ship().required_common_object();
                 if !GameMode::is_single_player() && self.required_ship().is_player() {
                     let mut turned = self.required_ship().get_orientation();
-                    turned.y_rotate_right(GameRandom::next_single_minimum_limit(
+                    turned *= Mat3::from_rotation_y(GameRandom::next_single_minimum_limit(
                         -MathConstants::PI / 8.0,
                         MathConstants::PI / 8.0,
                     ));
-                    turned.x_rotate_right(GameRandom::next_single_minimum_limit(
+                    turned *= Mat3::from_rotation_x(GameRandom::next_single_minimum_limit(
                         -MathConstants::PI / 8.0,
                         MathConstants::PI / 8.0,
                     ));

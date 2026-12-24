@@ -1,14 +1,15 @@
 use std::rc::{Rc, Weak};
 
 use crate::collisions::CompactLedge;
-use crate::utility::{FixedArray3, FloatTriple, OptLink};
+use crate::utility::{FixedArray3, OptLink};
+use glam::Vec3;
 
 pub struct CompactLedgeTreeNode {
     this: Weak<CompactLedgeTreeNode>,
     left: OptLink<CompactLedgeTreeNode>,
     right: OptLink<CompactLedgeTreeNode>,
 
-    pub center: FloatTriple,
+    pub center: Vec3,
 
     pub radius: f32,
 
@@ -18,11 +19,7 @@ pub struct CompactLedgeTreeNode {
 }
 
 impl CompactLedgeTreeNode {
-    pub fn new(
-        center: FloatTriple,
-        radius: f32,
-        box_sizes: FixedArray3<u8>,
-    ) -> Rc<CompactLedgeTreeNode> {
+    pub fn new(center: Vec3, radius: f32, box_sizes: FixedArray3<u8>) -> Rc<CompactLedgeTreeNode> {
         Rc::new_cyclic(|this| CompactLedgeTreeNode {
             this: this.clone(),
             left: OptLink::none(),

@@ -13,7 +13,7 @@ use crate::interface::WindowManager;
 use crate::interface::same_window;
 use crate::interface::window3_d_delete;
 use crate::interface::window3_d_on_close;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -91,7 +91,7 @@ pub fn text_window_setup<This: TextWindow + ?Sized>(
     true
 }
 
-pub fn text_window_hit_test<This: TextWindow + ?Sized>(this: &This, mouse: Vector) -> bool {
+pub fn text_window_hit_test<This: TextWindow + ?Sized>(this: &This, mouse: Vec3) -> bool {
     let base = this.text_window_base();
     let translation = this.window3_d_base().transform.get().translation;
     let hit_point = mouse * (translation.z / mouse.z);

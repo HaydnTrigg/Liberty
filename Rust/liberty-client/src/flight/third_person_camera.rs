@@ -16,15 +16,12 @@ use crate::flight::hud_camera_update;
 use crate::interface::EventIHandler;
 use crate::interface::UserCommand;
 use crate::screens::NeuroNet;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::GameObject;
 use liberty_game::common::SpaceObject;
@@ -38,16 +35,16 @@ use std::rc::Weak;
 pub struct ThirdPersonCamera {
     pub this: Weak<Self>,
     pub base: HudCameraBase,
-    pub cockpit_position: Cell<Vector>,
-    pub cockpit_orientation: Cell<Matrix3>,
-    pub eye_position: Cell<Vector>,
+    pub cockpit_position: Cell<Vec3>,
+    pub cockpit_orientation: Cell<Mat3>,
+    pub eye_position: Cell<Vec3>,
     pub level_camera: Cell<bool>,
-    pub offset: Cell<Vector>,
-    pub extra_offset: Cell<Vector>,
-    pub last_view_orientation: Cell<Matrix3>,
-    pub view_direction: Cell<Vector>,
+    pub offset: Cell<Vec3>,
+    pub extra_offset: Cell<Vec3>,
+    pub last_view_orientation: Cell<Mat3>,
+    pub view_direction: Cell<Vec3>,
     pub angular_speed: Cell<f32>,
-    pub target_orientation: Cell<Matrix3>,
+    pub target_orientation: Cell<Mat3>,
     pub angular_acceleration: Cell<f32>,
     pub angular_slerp_multiplier: Cell<f32>,
     pub horizontal_turn_angle: Cell<f32>,
@@ -60,7 +57,7 @@ pub struct ThirdPersonCamera {
     pub lagged_speed: Cell<f32>,
     pub lag_distance: Cell<f32>,
     pub level_rate: f32,
-    pub up_direction: Cell<Vector>,
+    pub up_direction: Cell<Vec3>,
     pub view_kept: Cell<bool>,
 }
 
@@ -70,16 +67,16 @@ impl ThirdPersonCamera {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: HudCameraBase::new(),
-            cockpit_position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            cockpit_orientation: Cell::new(Matrix3::identity()),
-            eye_position: Cell::new(Vector::default()),
+            cockpit_position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            cockpit_orientation: Cell::new(Mat3::IDENTITY),
+            eye_position: Cell::new(Vec3::default()),
             level_camera: Cell::new(true),
-            offset: Cell::new(Vector::new(0.0, 7.0, 60.0)),
-            extra_offset: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            last_view_orientation: Cell::new(Matrix3::identity()),
-            view_direction: Cell::new(Vector::new(0.0, 0.0, -1.0)),
+            offset: Cell::new(Vec3::new(0.0, 7.0, 60.0)),
+            extra_offset: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            last_view_orientation: Cell::new(Mat3::IDENTITY),
+            view_direction: Cell::new(Vec3::new(0.0, 0.0, -1.0)),
             angular_speed: Cell::new(0.0),
-            target_orientation: Cell::new(Matrix3::default()),
+            target_orientation: Cell::new(Mat3::default()),
             angular_acceleration: Cell::new(MathConstants::PI / 64.0),
             angular_slerp_multiplier: Cell::new(2.0),
             horizontal_turn_angle: Cell::new(0.2),
@@ -92,7 +89,7 @@ impl ThirdPersonCamera {
             lagged_speed: Cell::new(0.0),
             lag_distance: Cell::new(0.0),
             level_rate: 2.0,
-            up_direction: Cell::new(Vector::new(0.0, 1.0, 0.0)),
+            up_direction: Cell::new(Vec3::new(0.0, 1.0, 0.0)),
             view_kept: Cell::new(false),
         })
     }
@@ -101,35 +98,29 @@ impl ThirdPersonCamera {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn upright(orientation: Matrix3, up_axis: Vector) -> Matrix3 {
-        let z_axis = orientation.get_k();
+    pub fn upright(orientation: Mat3, up_axis: Vec3) -> Mat3 {
+        let z_axis = orientation.z_axis;
         let mut x_axis;
-        if f64::from(Vector::dot(up_axis, z_axis).abs()) < 0.999 {
-            x_axis = Vector::cross(up_axis, z_axis);
-            x_axis.normalize();
+        if f64::from(Vec3::dot(up_axis, z_axis).abs()) < 0.999 {
+            x_axis = Vec3::cross(up_axis, z_axis);
+            x_axis = x_axis.normalize();
         } else {
-            x_axis = orientation.get_i();
+            x_axis = orientation.x_axis;
         }
-        let y_axis = Vector::cross(z_axis, x_axis);
-        let mut result = Matrix3::default();
-        result.set_i(x_axis);
-        result.set_j(y_axis);
-        result.set_k(z_axis);
-        result
+        let y_axis = Vec3::cross(z_axis, x_axis);
+
+        Mat3::from_cols(x_axis, y_axis, z_axis)
     }
-    pub fn facing(up_axis: Vector, direction: Vector, orientation: Matrix3) -> Matrix3 {
-        if f64::from(Vector::dot(up_axis, direction).abs()) >= 0.9999 {
+    pub fn facing(up_axis: Vec3, direction: Vec3, orientation: Mat3) -> Mat3 {
+        if f64::from(Vec3::dot(up_axis, direction).abs()) >= 0.9999 {
             return orientation;
         }
-        let mut side = Vector::cross(direction, up_axis);
-        side.normalize();
-        let mut top = Vector::cross(side, direction);
-        top.normalize();
-        let mut result = Matrix3::default();
-        result.set_i(side);
-        result.set_j(top);
-        result.set_k(-direction);
-        result
+        let mut side = Vec3::cross(direction, up_axis);
+        side = side.normalize();
+        let mut top = Vec3::cross(side, direction);
+        top = top.normalize();
+
+        Mat3::from_cols(side, top, -direction)
     }
     pub fn load(&self, file: &str) {
         let mut ini = IniReader::new();
@@ -144,7 +135,7 @@ impl ThirdPersonCamera {
 
         HudCameraBase::check_aspect(&self.engine_camera_rc());
     }
-    pub fn compute_view(&self, view: &mut Transform, delta_time: f32, reset: bool) -> bool {
+    pub fn compute_view(&self, view: &mut Affine3, delta_time: f32, reset: bool) -> bool {
         if HudCameraBase::target_ship(self.game_camera_base().target.get().as_ref()).is_none() {
             return false;
         }
@@ -154,21 +145,21 @@ impl ThirdPersonCamera {
         let orientation = ship.get_orientation();
         let mut view_orientation = orientation;
         let mut position = ship.get_position();
-        let speed = ship.get_velocity().magnitude();
+        let speed = ship.get_velocity().length();
         let behavior = BehaviorManager::get_or_create(Some(&target));
         if reset {
             self.last_speed.set(speed);
             self.lagged_speed.set(speed);
             self.lag_distance.set(0.0);
-            self.view_direction.set(Vector::new(0.0, 0.0, -1.0));
+            self.view_direction.set(Vec3::new(0.0, 0.0, -1.0));
             self.last_view_orientation.set(ship.get_orientation());
             self.up_direction
-                .set(self.last_view_orientation.get().get_j());
+                .set(self.last_view_orientation.get().y_axis);
             if let Some(behavior) = &behavior {
                 behavior
                     .camera_mode
                     .set(BehaviorManagerCameraView::ThirdPerson);
-                behavior.submit_camera_up(self.last_view_orientation.get().get_j());
+                behavior.submit_camera_up(self.last_view_orientation.get().y_axis);
             }
         }
 
@@ -198,60 +189,55 @@ impl ThirdPersonCamera {
         }
         distance += lag_distance;
         let mut eye_offset = self.cockpit_position.get();
-        eye_offset += self.offset.get() + self.extra_offset.get() + Vector::new(0.0, 0.0, distance);
+        eye_offset += self.offset.get() + self.extra_offset.get() + Vec3::new(0.0, 0.0, distance);
 
         if let Some(behavior) = behavior
             .filter(|behavior| self.level_camera.get() && behavior.get_camera_level_status())
         {
             if behavior.get_user_turning_input_state() {
-                behavior.submit_camera_up(self.last_view_orientation.get().get_j());
-                let from = Quaternion::from_matrix(Self::upright(
+                behavior.submit_camera_up(self.last_view_orientation.get().y_axis);
+                let from =
+                    Quat::from_mat3(&Self::upright(view_orientation, self.up_direction.get()));
+                let toward = Quat::from_mat3(&Self::upright(
                     view_orientation,
-                    self.up_direction.get(),
+                    self.last_view_orientation.get().y_axis,
                 ));
-                let toward = Quaternion::from_matrix(Self::upright(
-                    view_orientation,
-                    self.last_view_orientation.get().get_j(),
-                ));
-                let turned = Matrix3::from_quaternion(Quaternion::slerp(
-                    from,
-                    toward,
-                    delta_time * self.level_rate,
-                ));
+                let turned =
+                    Mat3::from_quat(Quat::slerp(from, toward, delta_time * self.level_rate));
                 view_orientation = turned;
-                self.up_direction.set(turned.get_j());
+                self.up_direction.set(turned.y_axis);
             } else {
                 let mut ship_up = behavior.get_ship_up_direction();
                 let client_ship = ship.require_client::<ClientShip>();
                 if HudCameraBase::in_jump_tunnel(&client_ship)
                     && (ship_up.x != 0.0 || ship_up.y != 1.0 || ship_up.z != 0.0)
                 {
-                    ship_up = Vector::new(0.0, 1.0, 0.0);
-                    behavior.set_ship_up_direction(Vector::new(0.0, 1.0, 0.0));
+                    ship_up = Vec3::new(0.0, 1.0, 0.0);
+                    behavior.set_ship_up_direction(Vec3::new(0.0, 1.0, 0.0));
                 }
                 let mut level = Self::upright(view_orientation, ship_up);
-                let mut tilt = Vector::dot(ship_up, self.up_direction.get());
-                let agreement = Vector::dot(level.get_j(), orientation.get_j());
+                let mut tilt = Vec3::dot(ship_up, self.up_direction.get());
+                let agreement = Vec3::dot(level.y_axis, orientation.y_axis);
                 if tilt > -0.99 {
                     if tilt.abs() < 0.9999 {
-                        let toward = Quaternion::from_matrix(level);
-                        let from = Quaternion::from_matrix(Self::upright(
+                        let toward = Quat::from_mat3(&level);
+                        let from = Quat::from_mat3(&Self::upright(
                             view_orientation,
                             self.up_direction.get(),
                         ));
                         if tilt < 0.0 {
                             tilt = 0.0;
                         }
-                        level = Matrix3::from_quaternion(Quaternion::slerp(
+                        level = Mat3::from_quat(Quat::slerp(
                             from,
                             toward,
                             (tilt + 1.0) * self.level_rate * delta_time * 0.5,
                         ));
-                        ship_up = level.get_j();
+                        ship_up = level.y_axis;
                     }
                     self.up_direction.set(ship_up);
                     view_orientation = level;
-                    behavior.submit_camera_up(level.get_j());
+                    behavior.submit_camera_up(level.y_axis);
                 } else if f64::from(agreement) > 0.995 {
                     self.up_direction.set(ship_up);
                 }
@@ -262,32 +248,32 @@ impl ThirdPersonCamera {
             self.last_view_orientation.set(view_orientation);
             position += view_orientation * eye_offset;
         } else {
-            let previous = Quaternion::from_matrix(view_orientation);
-            let mut axis = Vector::default();
+            let previous = Quat::from_mat3(&view_orientation);
+            let mut axis = Vec3::default();
             ship.get_axis_throttle(&mut axis);
-            axis = Matrix3::transpose_multiply(view_orientation, axis);
-            let mut turn = Matrix3::identity();
+            axis = view_orientation.transpose() * axis;
+            let mut turn = Mat3::IDENTITY;
             if axis.x > 0.0 {
-                turn.x_rotate_right(-(axis.x * self.vertical_turn_up_angle.get()));
-                turn.y_rotate_right(-(axis.y * self.horizontal_turn_angle.get()));
+                turn *= Mat3::from_rotation_x(-(axis.x * self.vertical_turn_up_angle.get()));
+                turn *= Mat3::from_rotation_y(-(axis.y * self.horizontal_turn_angle.get()));
             } else {
-                turn.x_rotate_right(-(axis.x * self.vertical_turn_down_angle.get()));
-                turn.y_rotate_right(
+                turn *= Mat3::from_rotation_x(-(axis.x * self.vertical_turn_down_angle.get()));
+                turn *= Mat3::from_rotation_y(
                     (f64::from(-(axis.y * self.horizontal_turn_angle.get()))
                         * (f64::from(axis.x.abs() * Self::PITCH_YAW_GAIN) + 1.0))
                         as f32,
                 );
             }
-            view_orientation = view_orientation * turn;
+            view_orientation *= turn;
 
             let aim = Self::facing(
-                view_orientation.get_j(),
+                view_orientation.y_axis,
                 orientation * self.view_direction.get(),
                 view_orientation,
             );
-            let aimed = Quaternion::from_matrix(aim);
-            let turned = Quaternion::from_matrix(view_orientation);
-            let mut cosine = Vector::dot(aim.get_k(), view_orientation.get_k());
+            let aimed = Quat::from_mat3(&aim);
+            let turned = Quat::from_mat3(&view_orientation);
+            let mut cosine = Vec3::dot(aim.z_axis, view_orientation.z_axis);
             cosine = cosine.clamp(0.0, 1.0);
             let angle = cosine.acos();
             let mut spin = (1.0 / delta_time) * angle;
@@ -303,16 +289,13 @@ impl ThirdPersonCamera {
                 spin = (1.0 / delta_time) * slerp_amount * angle;
             }
             self.angular_speed.set(spin);
-            view_orientation =
-                Matrix3::from_quaternion(Quaternion::slerp(aimed, turned, slerp_amount));
+            view_orientation = Mat3::from_quat(Quat::slerp(aimed, turned, slerp_amount));
             position += view_orientation * eye_offset;
-            self.view_direction.set(-Matrix3::transpose_multiply(
-                orientation,
-                view_orientation.get_k(),
-            ));
+            self.view_direction
+                .set(-(orientation.transpose() * view_orientation.z_axis));
             self.last_view_orientation.set(view_orientation);
-            let now = Quaternion::from_matrix(view_orientation);
-            view_orientation = Matrix3::from_quaternion(Quaternion::slerp(
+            let now = Quat::from_mat3(&view_orientation);
+            view_orientation = Mat3::from_quat(Quat::slerp(
                 now,
                 previous,
                 self.turn_look_ahead_slerp_amount.get(),
@@ -322,7 +305,7 @@ impl ThirdPersonCamera {
         self.eye_position.set(position);
         self.last_speed.set(speed);
         self.shake(&mut view_orientation);
-        view.orientation = view_orientation;
+        view.matrix3 = view_orientation;
         view.translation = self.eye_position.get();
         true
     }
@@ -335,7 +318,7 @@ impl EngineCamera for ThirdPersonCamera {
     fn engine_camera_rc(&self) -> Rc<dyn EngineCamera> {
         self.rc()
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         crate::flight::game_camera_get_velocity(self)
     }
     fn set_parameter(&self, name: Option<&str>, value: Option<&str>) -> bool {
@@ -358,7 +341,7 @@ impl GameCamera for ThirdPersonCamera {
     }
     fn set_target(&self, object: Option<&Rc<dyn SpaceObject>>) {
         hud_camera_set_target(self, object);
-        self.extra_offset.set(Vector::new(0.0, 0.0, 0.0));
+        self.extra_offset.set(Vec3::new(0.0, 0.0, 0.0));
         if let Some(ship) = self.game_camera_base().target.get() {
             if let Some(common_ship) = HudCameraBase::target_ship(Some(&ship)) {
                 let client_object = common_ship
@@ -383,7 +366,7 @@ impl GameCamera for ThirdPersonCamera {
                         .set(client_archetype.camera_vertical_turn_down_angle.get());
                     self.turn_look_ahead_slerp_amount
                         .set(client_archetype.camera_turn_look_ahead_slerp_amount.get());
-                    self.offset.set(Vector::new(
+                    self.offset.set(Vec3::new(
                         0.0,
                         client_archetype.camera_offset_up.get(),
                         client_archetype.camera_offset_back.get(),
@@ -392,7 +375,7 @@ impl GameCamera for ThirdPersonCamera {
             }
 
             self.target_orientation.set(ship.get_orientation());
-            self.up_direction.set(self.target_orientation.get().get_j());
+            self.up_direction.set(self.target_orientation.get().y_axis);
             self.set_transform(ship.get_transform());
             let mut cockpit_position = self.cockpit_position.get();
             let mut cockpit_orientation = self.cockpit_orientation.get();
@@ -400,7 +383,7 @@ impl GameCamera for ThirdPersonCamera {
             self.cockpit_position.set(cockpit_position);
             self.cockpit_orientation.set(cockpit_orientation);
 
-            let mut view = Transform::identity();
+            let mut view = Affine3::IDENTITY;
             self.compute_view(&mut view, 0.0, true);
             self.eye_position.set(view.translation);
             self.set_transform(view);
@@ -418,7 +401,7 @@ impl GameCamera for ThirdPersonCamera {
     }
     fn update(&self, delta: f32) {
         if !self.view_kept.get() {
-            let mut view = Transform::identity();
+            let mut view = Affine3::IDENTITY;
             if self.compute_view(&mut view, delta, false) {
                 self.set_transform(view);
             } else {
@@ -472,7 +455,7 @@ impl IRenderCamera for ThirdPersonCamera {
     fn vertical_projection_constant(&self) -> f32 {
         crate::common::engine_camera_vertical_projection_constant(self)
     }
-    fn object_visibility(&self, view_position: Vector, radius: f32) -> Visibility {
+    fn object_visibility(&self, view_position: Vec3, radius: f32) -> Visibility {
         crate::common::engine_camera_object_visibility(self, view_position, radius)
     }
     fn point_to_screen(
@@ -480,23 +463,23 @@ impl IRenderCamera for ThirdPersonCamera {
         screen_x: &mut f32,
         screen_y: &mut f32,
         depth: &mut f32,
-        world_vector: Vector,
+        world_vector: Vec3,
     ) -> bool {
         crate::common::engine_camera_point_to_screen(self, screen_x, screen_y, depth, world_vector)
     }
-    fn screen_to_point(&self, world_vector: &mut Vector, screen_x: f32, screen_y: f32) -> f32 {
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
         crate::common::engine_camera_screen_to_point(self, world_vector, screen_x, screen_y)
     }
 }
 
 impl IFxCamera for ThirdPersonCamera {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         crate::common::engine_camera_position(self)
     }
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         crate::common::engine_camera_orientation(self)
     }
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         crate::common::engine_camera_inverse_transform(self)
     }
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {

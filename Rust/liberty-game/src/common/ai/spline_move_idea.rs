@@ -15,8 +15,8 @@ use crate::common::ai::MoveIdea;
 use crate::common::ai::PilotState;
 use crate::common::ai::SpeedLimit;
 use crate::common::ai::TurnHelper;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -145,7 +145,7 @@ impl BaseIdea for SplineMoveIdea {
         );
         self.spline_parameter.set(current_parameter);
         let velocity = owner.get_velocity();
-        let direction = if velocity.magnitude() < 1.0 {
+        let direction = if velocity.length() < 1.0 {
             pilot.own_ship.get_heading()
         } else {
             TurnHelper::normalized(velocity)
@@ -166,7 +166,7 @@ impl BaseIdea for SplineMoveIdea {
             );
             let to_next = next_point - look_ahead;
             let mut bend_factor;
-            if to_next.magnitude() < 0.9999 {
+            if to_next.length() < 0.9999 {
                 bend_factor = 1.0;
             } else {
                 bend_factor = TurnHelper::clamped_dot(TurnHelper::normalized(to_next), direction);
@@ -224,7 +224,7 @@ impl BaseIdea for SplineMoveIdea {
             let exit_direction = TurnHelper::normalized(points[3] - points[2]);
             let back_distance = -self.arrive_distance - 1.0;
             if TurnHelper::is_clear(
-                Vector::new(
+                Vec3::new(
                     exit_direction.x * back_distance,
                     exit_direction.y * back_distance,
                     exit_direction.z * back_distance,
@@ -246,7 +246,7 @@ impl BaseIdea for SplineMoveIdea {
         self.base
             .pilot
             .thrust()
-            .set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+            .set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
         self.spline_parameter.set(0.0);
     }
 }

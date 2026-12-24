@@ -1,17 +1,16 @@
+use glam::Vec3;
 use std::rc::Rc;
-
-use liberty_engine::mathematics::Vector;
 
 #[derive(Clone, Debug, Default)]
 pub struct MeshEdges {
     pub angles: Rc<[f32]>,
-    pub points: Rc<[Vector]>,
+    pub points: Rc<[Vec3]>,
     pub point_indices: Rc<[u16]>,
     defined: bool,
 }
 
 impl MeshEdges {
-    pub fn new(angles: Rc<[f32]>, points: Rc<[Vector]>, point_indices: Rc<[u16]>) -> MeshEdges {
+    pub fn new(angles: Rc<[f32]>, points: Rc<[Vec3]>, point_indices: Rc<[u16]>) -> MeshEdges {
         MeshEdges {
             angles,
             points,

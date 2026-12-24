@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use crate::simulation::*;
-use crate::utility::*;
+use glam::{Quat, Vec3};
 
 pub type Polygon = RealObject;
 
@@ -10,8 +10,8 @@ impl RealObject {
         cluster: &Rc<Cluster>,
         surface_manager: Rc<dyn SurfaceManager>,
         real_object_template: &RealObjectTemplate,
-        world_from_object_rotation: &FloatQuaternion,
-        position: &FloatPoint,
+        world_from_object_rotation: &Quat,
+        position: &Vec3,
     ) -> Rc<RealObject> {
         let polygon = RealObject::new(
             cluster,

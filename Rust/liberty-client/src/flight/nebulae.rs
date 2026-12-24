@@ -23,12 +23,11 @@ use crate::flight::RingClouds;
 use crate::flight::Space;
 use crate::flight::SpaceMath;
 use crate::flight::SpaceRandom;
+use glam::{Affine3, Vec3, Vec4};
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
@@ -41,7 +40,6 @@ use liberty_game::common::Universe;
 use liberty_game::common::UniverseZone;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CullMode;
-use liberty_graphics::numerics::Vector4;
 use liberty_platform::FloatConversion;
 use liberty_platform::LightType;
 use liberty_platform::Log;
@@ -106,7 +104,7 @@ pub struct NebulaeNebula {
     pub puff_shape_weights: RefCell<Vec<f32>>,
     pub shape_count: Cell<i32>,
     pub bit_radius: Cell<f32>,
-    pub exterior_color: Cell<Vector>,
+    pub exterior_color: Cell<Vec3>,
     pub opacity: Cell<f32>,
     pub detail_opacity: Cell<f32>,
     pub plane_slices: Cell<i32>,
@@ -125,20 +123,20 @@ pub struct NebulaeNebula {
     pub fog_flash_gap: Cell<f32>,
     pub fog_flash_duration: Cell<f32>,
     pub fog_flash_timer: Cell<f32>,
-    pub fog_flash_tint: Cell<Vector>,
+    pub fog_flash_tint: Cell<Vec3>,
     pub fog_flash_intensity: Cell<f32>,
     pub fog_flashing: Cell<bool>,
     pub lightning_light: RefCell<Option<Rc<dyn GameLight>>>,
     pub light_gap: Cell<f32>,
     pub light_duration: Cell<f32>,
     pub light_timer: Cell<f32>,
-    pub light_color: Cell<Vector>,
+    pub light_color: Cell<Vec3>,
     pub light_intensity: Cell<f32>,
     pub light_flash_bonus: Cell<f32>,
     pub fog_amount: Cell<f32>,
     pub fog_distance: Cell<f32>,
     pub fog_near: Cell<f32>,
-    pub fog_color: Cell<Vector>,
+    pub fog_color: Cell<Vec3>,
     pub fog_start: Cell<f32>,
     pub fade_distance: Cell<f32>,
     pub fog_drawn_full: Cell<bool>,
@@ -171,7 +169,7 @@ impl NebulaeNebula {
             puff_shape_weights: RefCell::new(vec![0.0; Shape::MAX_PUFF_SHAPES as usize]),
             shape_count: Cell::new(0),
             bit_radius: Cell::new(0.0),
-            exterior_color: Cell::new(Vector::default()),
+            exterior_color: Cell::new(Vec3::default()),
             opacity: Cell::new(0.0),
             detail_opacity: Cell::new(0.0),
             plane_slices: Cell::new(0),
@@ -190,20 +188,20 @@ impl NebulaeNebula {
             fog_flash_gap: Cell::new(10.0),
             fog_flash_duration: Cell::new(0.5),
             fog_flash_timer: Cell::new(-1.0),
-            fog_flash_tint: Cell::new(Vector::new(0.25, 0.25, 0.25)),
+            fog_flash_tint: Cell::new(Vec3::new(0.25, 0.25, 0.25)),
             fog_flash_intensity: Cell::new(1.0),
             fog_flashing: Cell::new(false),
             lightning_light: RefCell::new(None),
             light_gap: Cell::new(3.0),
             light_duration: Cell::new(0.5),
             light_timer: Cell::new(-1.0),
-            light_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            light_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             light_intensity: Cell::new(0.25),
             light_flash_bonus: Cell::new(0.75),
             fog_amount: Cell::new(0.0),
             fog_distance: Cell::new(0.0),
             fog_near: Cell::new(0.0),
-            fog_color: Cell::new(Vector::default()),
+            fog_color: Cell::new(Vec3::default()),
             fog_start: Cell::new(0.0),
             fade_distance: Cell::new(0.0),
             fog_drawn_full: Cell::new(false),
@@ -220,7 +218,7 @@ impl NebulaeNebula {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn clip_color(color: &mut Vector) {
+    pub fn clip_color(color: &mut Vec3) {
         color.x = if color.x < 1.0 { color.x } else { 1.0 };
         color.y = if color.y < 1.0 { color.y } else { 1.0 };
         color.z = if color.z < 1.0 { color.z } else { 1.0 };
@@ -335,7 +333,7 @@ impl NebulaeNebula {
                             if let Some(instance) = instance {
                                 instance.set_color_source(Some(made.clone()));
                             }
-                            made.color.set(Vector::new(1.0, 1.0, 1.0));
+                            made.color.set(Vec3::new(1.0, 1.0, 1.0));
                             self.shell_models
                                 .borrow_mut()
                                 .entry(last.zone_shell_name.get().id)
@@ -475,7 +473,7 @@ impl NebulaeNebula {
         if self.light_duration.get() > 0.0 {
             let lightning_light: Rc<dyn GameLight> = GameLightBase::new_rc();
             lightning_light.set_type(LightType::Directional, false);
-            lightning_light.set_position(Vector::new(0.0, 0.0, 0.0));
+            lightning_light.set_position(Vec3::new(0.0, 0.0, 0.0));
             lightning_light.set_color_color(Rgb {
                 r: 255,
                 g: 255,
@@ -568,7 +566,7 @@ impl NebulaeNebula {
                     * radius,
             );
             let roll = (SpaceRandom::next_fraction() * (2.0 * f64::from(MathConstants::PI))) as f32;
-            puff.up_direction.set(Vector::new(
+            puff.up_direction.set(Vec3::new(
                 f64::from(roll).sin() as f32,
                 f64::from(roll).cos() as f32,
                 0.0,
@@ -585,11 +583,10 @@ impl NebulaeNebula {
             }
         }
 
-        let place = |puff: &NebulaePuff, direction: Vector| {
-            let mut position = zone.get_edge_point(center + direction) - center;
-            position
-                .resize(position.magnitude() - self.move_bit_percent.get() * self.bit_radius.get());
-            puff.position.set(position);
+        let place = |puff: &NebulaePuff, direction: Vec3| {
+            let position = zone.get_edge_point(center + direction) - center;
+            let length = position.length() - self.move_bit_percent.get() * self.bit_radius.get();
+            puff.position.set(position.normalize() * length);
         };
         let mut next_puff = 0usize;
         let mut offset = 0.0f32;
@@ -612,7 +609,7 @@ impl NebulaeNebula {
                 let angle = ((2.0 * f64::from(MathConstants::PI) * f64::from(ring_puff_index))
                     / f64::from(ring_puff_count))
                     + f64::from(offset);
-                let direction = Vector::new(
+                let direction = Vec3::new(
                     (angle.cos() * latitude.sin()) as f32,
                     latitude.cos() as f32,
                     (angle.sin() * latitude.sin()) as f32,
@@ -622,9 +619,9 @@ impl NebulaeNebula {
             }
         }
 
-        place(&puffs[next_puff], Vector::new(0.0, 1.0, 0.0));
+        place(&puffs[next_puff], Vec3::new(0.0, 1.0, 0.0));
         next_puff += 1;
-        place(&puffs[next_puff], Vector::new(0.0, -1.0, 0.0));
+        place(&puffs[next_puff], Vec3::new(0.0, -1.0, 0.0));
         *self.puffs.borrow_mut() = puffs;
     }
     pub fn unload(&self) {
@@ -685,7 +682,7 @@ impl NebulaeNebula {
 
         let zone = self.required_zone();
         let mut offset = position - zone.get_position();
-        let distance = offset.magnitude();
+        let distance = offset.length();
         let depth_range = self.fog_distance.get() + self.fog_near.get();
         offset *= 1.0 / distance;
         let outside = distance - zone.get_edge_distance(offset);
@@ -761,19 +758,19 @@ impl NebulaeNebula {
         self.age.set(self.age.get() + seconds);
         self.sort_timer.set(self.sort_timer.get() + seconds);
     }
-    pub fn turn_puffs(&self, position: Vector) {
+    pub fn turn_puffs(&self, position: Vec3) {
         let camera = position - self.required_zone().get_position();
         for puff in self.puffs.borrow().iter() {
             let mut direction = camera - puff.position.get();
-            direction.normalize();
-            if Vector::dot(direction, puff.up_direction.get()).abs() > 0.25 {
-                let mut side = Vector::cross(direction, puff.up_direction.get());
-                side.normalize();
-                puff.up_direction.set(Vector::cross(side, direction));
+            direction = direction.normalize();
+            if Vec3::dot(direction, puff.up_direction.get()).abs() > 0.25 {
+                let mut side = Vec3::cross(direction, puff.up_direction.get());
+                side = side.normalize();
+                puff.up_direction.set(Vec3::cross(side, direction));
             }
         }
     }
-    pub fn draw_billboards(&self, position: Vector) {
+    pub fn draw_billboards(&self, position: Vec3) {
         let Some(fill_shape) = self.fill_shape.borrow().clone() else {
             return;
         };
@@ -785,35 +782,35 @@ impl NebulaeNebula {
         let other_axis;
         let radius;
         if size.x > size.z {
-            axis = orientation.get_i();
+            axis = orientation.x_axis;
             radius = size.x;
-            other_axis = orientation.get_k();
+            other_axis = orientation.z_axis;
         } else {
-            axis = orientation.get_k();
+            axis = orientation.z_axis;
             radius = size.z;
-            other_axis = orientation.get_i();
+            other_axis = orientation.x_axis;
         }
-        let mut axis_j = orientation.get_j();
+        let mut axis_j = orientation.y_axis;
         let direction = SpaceMath::unit_vector(center - position);
         let unit = |value: f32| value.clamp(0.0, 1.0);
 
-        let mut alpha = 1.0 - Vector::dot(direction, axis).abs();
+        let mut alpha = 1.0 - Vec3::dot(direction, axis).abs();
         alpha = unit((alpha - 0.0001) / 0.0049);
-        let mut side = SpaceMath::unit_vector(Vector::cross(direction, axis));
-        side.resize(zone.get_edge_distance(side) * 1.15);
+        let mut side = SpaceMath::unit_vector(Vec3::cross(direction, axis));
+        side = side.normalize() * (zone.get_edge_distance(side) * 1.15);
         axis *= radius * 1.15;
 
-        let mut height_alpha = 1.0 - Vector::dot(axis_j, direction).abs();
+        let mut height_alpha = 1.0 - Vec3::dot(axis_j, direction).abs();
         height_alpha = unit((height_alpha - 0.2) * 5.0);
         if height_alpha > 0.0 {
-            let other_alpha = 1.0 - Vector::dot(other_axis, direction).abs();
+            let other_alpha = 1.0 - Vec3::dot(other_axis, direction).abs();
             height_alpha = (other_alpha - 0.2) * height_alpha * 5.0;
             if height_alpha < 0.0 {
                 height_alpha = 0.0;
             }
         }
-        let mut height_side = SpaceMath::unit_vector(Vector::cross(direction, axis_j));
-        height_side.resize(zone.get_edge_distance(height_side) * 1.15);
+        let mut height_side = SpaceMath::unit_vector(Vec3::cross(direction, axis_j));
+        height_side = height_side.normalize() * (zone.get_edge_distance(height_side) * 1.15);
         axis_j *= size.y * 1.15;
 
         OpenGl::disable(GlCapability::Lighting);
@@ -833,7 +830,7 @@ impl NebulaeNebula {
         OpenGl::end();
         Self::gl_restore_depth();
     }
-    fn draw_fill_quad(shape: &Rc<Shape>, center: Vector, side: Vector, axis: Vector) {
+    fn draw_fill_quad(shape: &Rc<Shape>, center: Vec3, side: Vec3, axis: Vec3) {
         OpenGl::tex_coord2f(shape.u0.get(), shape.v0.get());
         OpenGl::vertex3fv(center + side - axis);
         OpenGl::tex_coord2f(shape.u1.get(), shape.v0.get());
@@ -851,11 +848,11 @@ impl NebulaeNebula {
             return;
         };
 
-        let view = Transform::new(camera.orientation(), camera.position());
+        let view = Affine3::from_mat3_translation(camera.orientation(), camera.position());
         let eye = view.translation;
         let zone = self.required_zone();
         let center = zone.get_position();
-        let local = view.inverse_rotate_translate(center);
+        let local = view.inverse().transform_point3(center);
         if camera.object_visibility(local, zone.get_radius()) < Visibility::PartiallyVisible {
             return;
         }
@@ -866,9 +863,9 @@ impl NebulaeNebula {
                 let mut swaps = 0;
                 for pair in puffs.windows(2) {
                     let previous =
-                        f64::from((center + pair[0].position.get() - eye).magnitude_squared());
+                        f64::from((center + pair[0].position.get() - eye).length_squared());
                     let distance =
-                        f64::from((center + pair[1].position.get() - eye).magnitude_squared());
+                        f64::from((center + pair[1].position.get() - eye).length_squared());
                     if previous < distance && (previous - distance).abs() > 10.0 {
                         swaps += 1;
                         let saved = pair[0].clone_puff();
@@ -920,19 +917,19 @@ impl NebulaeNebula {
         let exterior_color = self.exterior_color.get();
         OpenGl::begin(PrimitiveMode::Quads);
         let mut look = eye - center;
-        look.normalize();
+        look = look.normalize();
         for puff in &puffs {
             let mut intensity = puff_alpha;
             let position = center + puff.position.get();
             let offset = position - eye;
-            let depth = -view.inverse_rotate_translate(position).z;
+            let depth = -view.inverse().transform_point3(position).z;
             if depth <= 0.0 {
                 continue;
             }
             if self.edge_fade || fade < 1.0 {
                 let mut direction = puff.position.get();
-                direction.normalize();
-                let cosine = Vector::dot(direction, look);
+                direction = direction.normalize();
+                let cosine = Vec3::dot(direction, look);
                 if self.edge_fade {
                     if cosine < 0.0 {
                         continue;
@@ -945,10 +942,10 @@ impl NebulaeNebula {
                 }
             }
             let radius = puff.radius.get();
-            let mut side = Vector::cross(offset, puff.up_direction.get());
-            side.resize(radius);
-            let mut upward = Vector::cross(side, offset);
-            upward.resize(radius);
+            let mut side = Vec3::cross(offset, puff.up_direction.get());
+            side = side.normalize() * radius;
+            let mut upward = Vec3::cross(side, offset);
+            upward = upward.normalize() * radius;
             if depth < radius {
                 intensity *= depth / radius;
             }
@@ -1033,7 +1030,7 @@ impl NebulaeNebula {
             OpenGl::disable(GlCapability::DepthTest);
             EngineLightBase::disable_all();
             RenderHost::pipeline().borrow_mut().states().ambient = 0xFFFFFFFF;
-            let view = Transform::new(camera.orientation(), camera.position());
+            let view = Affine3::from_mat3_translation(camera.orientation(), camera.position());
             OpenGl::set_camera(Some(camera));
             self.draw_billboards(view.translation);
             RenderHost::batcher().set_sorting(true);
@@ -1092,12 +1089,8 @@ impl NebulaeNebula {
         model.alpha.set(fade * model.base_alpha.get());
 
         let shell_zone = self.zone_shell.required_zone().zone.clone();
-        let mut transform = Transform::identity();
         let scale = shell_zone.get_radius() * model.scale.get() * 0.001;
-        transform.orientation.m00 = scale;
-        transform.orientation.m11 = scale;
-        transform.orientation.m22 = scale;
-        transform = shell_zone.get_transform() * transform;
+        let transform = shell_zone.get_transform() * Affine3::from_scale(Vec3::splat(scale));
         let instance = model.handle.object_handle_base().instance.borrow().clone();
         if let Some(instance) = instance {
             instance.set_transform(transform);
@@ -1165,11 +1158,11 @@ impl NebulaeNebula {
         OpenGl::depth_mask(true);
         OpenGl::disable(GlCapability::Fog);
     }
-    pub fn get_immersion(&self, position: Vector) -> f32 {
+    pub fn get_immersion(&self, position: Vec3) -> f32 {
         let zone = self.required_zone();
         let mut offset = position - zone.get_position();
         let radius = zone.get_radius();
-        let mut distance = offset.magnitude_squared();
+        let mut distance = offset.length_squared();
         if distance > radius * radius {
             return 0.0;
         }
@@ -1187,7 +1180,7 @@ impl NebulaeNebula {
         }
         depth / self.fog_distance.get()
     }
-    pub fn get_flashing_fog_color(&self) -> Vector {
+    pub fn get_flashing_fog_color(&self) -> Vec3 {
         let fog_color = self.fog_color.get();
         if self.fog_flash_duration.get() <= 0.0 {
             return fog_color;
@@ -1220,7 +1213,7 @@ impl NebulaeNebula {
         Self::clip_color(&mut flash);
         flash
     }
-    pub fn get_fog_end(&self, position: Vector) -> f32 {
+    pub fn get_fog_end(&self, position: Vec3) -> f32 {
         let fade_distance = self.fade_distance.get();
         let shell_zone = self.zone_shell.zone.borrow().clone();
         if let Some(shell_zone) = shell_zone {
@@ -1256,7 +1249,7 @@ impl NebulaeNebula {
     pub fn required_zone(&self) -> Rc<dyn UniverseZone> {
         self.zone.borrow().clone().expect("The nebula has no zone.")
     }
-    pub fn update_lightning(&self, position: Vector) {
+    pub fn update_lightning(&self, position: Vec3) {
         let lightning_light = self.lightning_light.borrow().clone();
         let Some(lightning_light) = lightning_light.filter(|_| {
             self.light_duration
@@ -1280,12 +1273,12 @@ impl NebulaeNebula {
                 let random_z = SpaceRandom::next_fraction();
                 let random_y = SpaceRandom::next_fraction();
                 let random_x = SpaceRandom::next_fraction();
-                let mut direction = Vector::new(
+                let mut direction = Vec3::new(
                     (random_x * 2.0 - 1.0) as f32,
                     (random_y * 2.0 - 1.0) as f32,
                     (random_z * 2.0 - 1.0) as f32,
                 );
-                direction.normalize();
+                direction = direction.normalize();
                 lightning_light.set_direction(direction);
                 Self::light_off(&lightning_light);
                 return;
@@ -1323,10 +1316,10 @@ impl NebulaeNebula {
 #[derive(Default)]
 pub struct NebulaePuff {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub radius: Cell<f32>,
     pub shape: RefCell<Option<Rc<Shape>>>,
-    pub up_direction: Cell<Vector>,
+    pub up_direction: Cell<Vec3>,
 }
 
 impl NebulaePuff {
@@ -1361,11 +1354,11 @@ impl NebulaePuff {
 pub struct NebulaeShellModel {
     pub this: Weak<Self>,
     pub handle: Rc<dyn ObjectHandle>,
-    pub color: Cell<Vector>,
+    pub color: Cell<Vec3>,
     pub alpha: Cell<f32>,
     pub scale: Cell<f32>,
     pub base_alpha: Cell<f32>,
-    pub base_color: Cell<Vector>,
+    pub base_color: Cell<Vec3>,
 }
 
 impl NebulaeShellModel {
@@ -1373,11 +1366,11 @@ impl NebulaeShellModel {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             handle: ObjectHandleBase::new_rc(),
-            color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             alpha: Cell::new(1.0),
             scale: Cell::new(1.0),
             base_alpha: Cell::new(1.0),
-            base_color: Cell::new(Vector::default()),
+            base_color: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -1393,10 +1386,7 @@ impl NebulaeShellModel {
 impl IAppearanceColor for NebulaeShellModel {
     fn appearance_color(&self) -> AppearanceColor {
         let color = self.color.get();
-        AppearanceColor::new(
-            Vector4::new(color.x, color.y, color.z, 1.0),
-            self.alpha.get(),
-        )
+        AppearanceColor::new(Vec4::new(color.x, color.y, color.z, 1.0), self.alpha.get())
     }
 }
 

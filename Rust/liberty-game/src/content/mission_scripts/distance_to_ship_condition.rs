@@ -12,8 +12,7 @@ use crate::content::missions::write_line;
 use crate::server::ControllerMessage;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -113,8 +112,8 @@ impl TriggerCondition for DistanceToShipCondition {
             return false;
         }
         self.object_id.set(mission.find_object_id(&self.object()));
-        let mut location = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut location = Vec3::default();
+        let mut orientation = Mat3::default();
         if !self.object_id.get().is_valid()
             || !SpaceObjects::get_location_orientation(
                 self.object_id.get(),
@@ -126,7 +125,7 @@ impl TriggerCondition for DistanceToShipCondition {
         }
         self.other_object_id
             .set(mission.find_object_id(&self.other_object()));
-        let mut other_location = Vector::default();
+        let mut other_location = Vec3::default();
         if !self.other_object_id.get().is_valid()
             || !SpaceObjects::get_location_orientation(
                 self.other_object_id.get(),
@@ -152,7 +151,7 @@ impl TriggerCondition for DistanceToShipCondition {
             duration: self.duration.get(),
         };
         let result = TriggerConditionBase::count_distance(
-            (location - other_location).magnitude_squared(),
+            (location - other_location).length_squared(),
             rule,
             heartbeat.seconds,
             &mut last,

@@ -1,13 +1,13 @@
 use std::rc::Rc;
 use std::sync::LazyLock;
 
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::{VertexBufferDescription, VertexItem};
 use liberty_platform::VertexFormat;
 
 use crate::materials::IndexMemory;
+use glam::Vec3;
 
-static CORNERS: LazyLock<[Vector; 4]> = LazyLock::new(SphereMeshPatch::make_corners);
+static CORNERS: LazyLock<[Vec3; 4]> = LazyLock::new(SphereMeshPatch::make_corners);
 
 pub(crate) struct SphereMeshPatch {
     vertex_count: i32,
@@ -43,8 +43,8 @@ impl SphereMeshPatch {
             } else {
                 0
             };
-        let mut positions = vec![Vector::default(); count as usize];
-        let mut normals = vec![Vector::default(); count as usize];
+        let mut positions = vec![Vec3::default(); count as usize];
+        let mut normals = vec![Vec3::default(); count as usize];
         let mut coordinates = vec![0.0f32; count as usize * 2];
         self.vertex_count = 0;
         let mut indices = vec![0u16; (6i32 << level) as usize];
@@ -186,24 +186,24 @@ impl SphereMeshPatch {
     #[allow(clippy::too_many_arguments)]
     fn add_vertex(
         &mut self,
-        left: Vector,
-        right: Vector,
+        left: Vec3,
+        right: Vec3,
         u: f32,
         v: f32,
         radius: f32,
-        positions: &mut [Vector],
-        normals: &mut [Vector],
+        positions: &mut [Vec3],
+        normals: &mut [Vec3],
         coordinates: &mut [f32],
     ) {
         let left_weight = 1.0 - u;
-        let mut normal = Vector::new(
+        let mut normal = Vec3::new(
             left.x * left_weight + right.x * u,
             left.y * left_weight + right.y * u,
             left.z * left_weight + right.z * u,
         );
         normal *= Self::inverse_length(normal.z, normal.y, normal.x);
         let at = self.vertex_count as usize;
-        positions[at] = Vector::new(normal.x * radius, normal.y * radius, normal.z * radius);
+        positions[at] = Vec3::new(normal.x * radius, normal.y * radius, normal.z * radius);
         normals[at] = normal;
         coordinates[at * 2] = u;
         coordinates[at * 2 + 1] = v;
@@ -225,15 +225,15 @@ impl SphereMeshPatch {
         *index += 1;
     }
 
-    fn row_ends(v: f32) -> (Vector, Vector) {
+    fn row_ends(v: f32) -> (Vec3, Vec3) {
         let corners = &*CORNERS;
         let top_weight = 1.0 - v;
-        let left = Vector::new(
+        let left = Vec3::new(
             corners[0].x * top_weight + corners[2].x * v,
             corners[0].y * top_weight + corners[2].y * v,
             corners[0].z * top_weight + corners[2].z * v,
         );
-        let right = Vector::new(
+        let right = Vec3::new(
             corners[1].x * top_weight + corners[3].x * v,
             corners[1].y * top_weight + corners[3].y * v,
             corners[1].z * top_weight + corners[3].z * v,
@@ -250,13 +250,13 @@ impl SphereMeshPatch {
         if coordinate > 1.0 { 1.0 } else { coordinate }
     }
 
-    fn make_corners() -> [Vector; 4] {
+    fn make_corners() -> [Vec3; 4] {
         let corner = (1.0 / 3.0f64.sqrt()) as f32;
         [
-            Vector::new(-corner, -corner, corner),
-            Vector::new(corner, -corner, corner),
-            Vector::new(-corner, corner, corner),
-            Vector::new(corner, corner, corner),
+            Vec3::new(-corner, -corner, corner),
+            Vec3::new(corner, -corner, corner),
+            Vec3::new(-corner, corner, corner),
+            Vec3::new(corner, corner, corner),
         ]
     }
 }

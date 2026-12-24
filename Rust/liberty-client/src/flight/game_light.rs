@@ -11,8 +11,7 @@ use crate::flight::LightAnimationsAnimation;
 use crate::flight::LightTree;
 use crate::flight::LightTreeEntry;
 use crate::flight::LightTreeNode;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_engine::scene::DestroyedHandler;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::ini::IniReader;
@@ -38,8 +37,8 @@ pub struct GameLightBase {
     pub reference_count: Cell<i32>,
     pub animation: Rc<GameLightAnimation>,
     pub instance: RefCell<Option<Rc<EngineInstance>>>,
-    pub offset: Cell<Transform>,
-    pub velocity: Cell<Vector>,
+    pub offset: Cell<Affine3>,
+    pub velocity: Cell<Vec3>,
 }
 
 impl GameLightBase {
@@ -66,8 +65,8 @@ impl GameLightBase {
             reference_count: Cell::new(1),
             animation: GameLightAnimation::new(),
             instance: RefCell::new(None),
-            offset: Cell::new(Transform::identity()),
-            velocity: Cell::new(Vector::default()),
+            offset: Cell::new(Affine3::IDENTITY),
+            velocity: Cell::new(Vec3::default()),
         }
     }
     pub fn new_rc() -> Rc<Self> {
@@ -82,7 +81,7 @@ impl GameLightBase {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn create(position: Vector, color: Rgb, range: f32) -> Option<Rc<dyn GameLight>> {
+    pub fn create(position: Vec3, color: Rgb, range: f32) -> Option<Rc<dyn GameLight>> {
         let light = Self::new_rc();
         light.set_type(LightType::Point, true);
         light.set_position(position);
@@ -161,7 +160,7 @@ impl GameLightBase {
     pub fn find_near(
         lights: &mut [Option<Rc<dyn EngineLight>>],
         max_count: i32,
-        position: Vector,
+        position: Vec3,
         radius: f32,
         include_effect_lights: bool,
     ) -> i32 {
@@ -266,10 +265,10 @@ impl Default for GameLightBase {
 pub trait GameLight: EngineLight {
     fn game_light_base(&self) -> &GameLightBase;
     fn game_light_rc(&self) -> Rc<dyn GameLight>;
-    fn set_velocity(&self, velocity: Vector) {
+    fn set_velocity(&self, velocity: Vec3) {
         self.game_light_base().velocity.set(velocity);
     }
-    fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Transform) {
+    fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Affine3) {
         if let Some(current) = self.instance() {
             current.remove_destroyed(&self.instance_destroyed_handler());
         }
@@ -281,10 +280,10 @@ pub trait GameLight: EngineLight {
         base.offset.set(offset);
         self.set_transform(
             self.instance()
-                .map_or(Transform::identity(), |instance| instance.transform())
+                .map_or(Affine3::IDENTITY, |instance| instance.transform())
                 * base.offset.get(),
         );
-        base.velocity.set(Vector::new(0.0, 0.0, 0.0));
+        base.velocity.set(Vec3::new(0.0, 0.0, 0.0));
     }
     fn instance_destroyed_handler(&self) -> DestroyedHandler {
         let base = self.game_light_base();
@@ -361,7 +360,7 @@ pub trait GameLight: EngineLight {
         }
         result
     }
-    fn place(&self, transform: Transform) {
+    fn place(&self, transform: Affine3) {
         if self.instance().is_some() {
             self.game_light_base().offset.set(transform);
         } else {

@@ -3,6 +3,7 @@ use crate::scenario::Scenario;
 use crate::state::number;
 use crate::v;
 use crate::window_dump;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_client::GameClient;
 use liberty_client::PerformanceOptions;
 use liberty_client::bases::LocationController;
@@ -35,9 +36,6 @@ use liberty_client::screens::NeuroNetStoryStar;
 use liberty_client::screens::OfferDialogMode;
 use liberty_client::screens::Player;
 use liberty_client::screens::ToolTip;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
@@ -99,8 +97,8 @@ const OFFER_MODES: [OfferDialogMode; 5] = [
     OfferDialogMode::Information,
 ];
 
-fn position(arguments: &[&str]) -> Vector {
-    Vector::new(
+fn position(arguments: &[&str]) -> Vec3 {
+    Vec3::new(
         number(arguments[0]),
         number(arguments[1]),
         number(arguments[2]),
@@ -198,9 +196,7 @@ pub fn run(scenario: &Scenario, command: &str, a: &[&str]) -> bool {
         "system" => Player::set_system(system(a[0])),
         "place" => Player::set_position(position(a)),
         "turn" => {
-            let mut orientation = Matrix3::identity();
-            orientation.set_y_rotation(number(a[0]));
-            Player::set_orientation(orientation);
+            Player::set_orientation(Mat3::from_rotation_y(number(a[0])));
         }
         "room" => {
             let base = Player::get_base();
@@ -751,7 +747,7 @@ fn find_object(scenario: &Scenario, name: &str) -> Rc<NeuroNetNavMapNavMapObject
         .unwrap_or_else(|| panic!("there is no map object {name}"))
 }
 
-fn point_at(scenario: &Scenario, position: Vector) {
+fn point_at(scenario: &Scenario, position: Vec3) {
     let map = map(scenario);
     let place = map.to_map(&map.get_frame(), position);
     let (mut x, mut y, mut depth) = (0.0, 0.0, 0.0);
@@ -759,7 +755,7 @@ fn point_at(scenario: &Scenario, position: Vector) {
         &mut x,
         &mut y,
         &mut depth,
-        Vector::new(place.x, place.y, NeuroNetNavMap::OVERLAY_DEPTH),
+        Vec3::new(place.x, place.y, NeuroNetNavMap::OVERLAY_DEPTH),
     );
     let point = Point {
         x: (x + 0.5).floor() as i32,
@@ -841,7 +837,7 @@ fn dump_map(scenario: &Scenario, m: &Rc<NeuroNetNavMap>) {
         let transform = o
             .model
             .instance()
-            .map_or(Transform::identity(), |instance| instance.transform());
+            .map_or(Affine3::IDENTITY, |instance| instance.transform());
         let mark = o
             .mark_number
             .get()

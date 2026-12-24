@@ -1,7 +1,7 @@
 use crate::common::IPrimitiveVertex;
 use crate::common::PrimitiveMode;
 use bytemuck::Pod;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_graphics::RenderPipelineRef;
 use liberty_platform::FloatConversion;
 use liberty_platform::PrimitiveType;
@@ -230,7 +230,7 @@ pub trait PrimitiveBuilder<TVertex: IPrimitiveVertex + Pod>: Any {
             vertex.set_a(base.last_a.get());
             vertex.set_u(base.last_u.get());
             vertex.set_v(base.last_v.get());
-            vertex.set_position(Vector::new(x, y, z));
+            vertex.set_position(Vec3::new(x, y, z));
         }
         base.current_vertex.set(base.current_vertex.get() + 1);
         self.verify_buffer();

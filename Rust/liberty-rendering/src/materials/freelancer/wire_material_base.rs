@@ -1,12 +1,12 @@
 use std::cell::{Cell, RefCell};
 
 use liberty_files::ini::Numbers;
-use liberty_graphics::numerics::Vector4;
 
 use crate::materials::freelancer::wire_vertex::WireVertex;
 use crate::materials::freelancer::{ThickWireMaterial, WireMaterial};
 use crate::materials::{MaterialBase, MaterialFields, MaterialReader, MeshEdges};
 use crate::meshes::IMesh;
+use glam::Vec4;
 
 thread_local! {
     static VERTICES: RefCell<Vec<WireVertex>> = const { RefCell::new(Vec::new()) };
@@ -18,11 +18,11 @@ pub trait WireMaterialBase: MaterialBase {
     #[doc(hidden)]
     fn color_changed(&self) {}
 
-    fn color(&self) -> Vector4 {
+    fn color(&self) -> Vec4 {
         self.wire_base().color.get()
     }
 
-    fn set_color(&self, value: Vector4) {
+    fn set_color(&self, value: Vec4) {
         let wire = self.wire_base();
         wire.color.set(value);
         wire.packed_color.set(
@@ -52,7 +52,7 @@ pub fn wire_material_base(material: &dyn MaterialBase) -> Option<&dyn WireMateri
 
 pub struct WireMaterialFields {
     pub(super) base: MaterialFields,
-    color: Cell<Vector4>,
+    color: Cell<Vec4>,
     packed_color: Cell<u32>,
     face_group: Cell<i32>,
 }
@@ -61,7 +61,7 @@ impl WireMaterialFields {
     pub(super) fn new() -> WireMaterialFields {
         WireMaterialFields {
             base: MaterialFields::new(Vec::new()),
-            color: Cell::new(Vector4::default()),
+            color: Cell::new(Vec4::default()),
             packed_color: Cell::new(0),
             face_group: Cell::new(0),
         }
