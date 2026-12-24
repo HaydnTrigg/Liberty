@@ -69,7 +69,7 @@ pub struct Font;
 impl Font {
     pub const NUMBER_CHARS: &str = "-.0123456789MK%/";
     pub const NUMBER_CHAR_COUNT: i32 = 17;
-    pub const BITMAP_SIZE: u32 = 256;
+    pub const BITMAP_SIZE: u32 = 1024;
     pub fn shadow_color() -> Rgba {
         FONT_SHADOW_COLOR.with(Cell::get)
     }
@@ -685,13 +685,36 @@ impl FontRenderedString {
 
         false
     }
+    fn raster_size(&self) -> TextSize {
+        if self.size_generation.get() != Font::generation() {
+            self.size_generation.set(Font::generation());
+            let font = self.font.borrow().clone();
+            if let Some(font) = font {
+                let value = self.text.value.borrow().clone();
+                let measured = font.get_raster_size(value.as_deref(), -1);
+                let size = self.size.get();
+                if measured.width != size.width || measured.height != size.height {
+                    self.release_textures();
+                    self.size.set(measured);
+                }
+            }
+        }
+
+        self.size.get()
+    }
+    fn raster_scale(&self) -> f32 {
+        self.font
+            .borrow()
+            .as_ref()
+            .map_or(1.0, |font| font.get_raster_scale())
+    }
     pub fn render(&self, exact: bool) {
         let Some(font) = self.font.borrow().clone() else {
             return;
         };
 
         let bitmap = Font::bitmap();
-        let mut grid = self.get_size();
+        let mut grid = self.raster_size();
         let size = grid;
         if !exact {
             grid.width = Font::next_power_of_two(size.width);
@@ -821,7 +844,7 @@ impl FontRenderedString {
                             bitmap.device_context.get(),
                             bitmap.bitmap_handle.get(),
                             0,
-                            bitmap_height,
+                            tile_height,
                             bytemuck::cast_slice_mut(&mut bits[..]),
                             &mut format,
                         );
@@ -910,21 +933,12 @@ impl FontString for FontRenderedString {
         }
     }
     fn get_size(&self) -> TextSize {
-        if self.size_generation.get() != Font::generation() {
-            self.size_generation.set(Font::generation());
-            let font = self.font.borrow().clone();
-            if let Some(font) = font {
-                let value = self.text.value.borrow().clone();
-                let measured = font.get_size(value.as_deref(), -1);
-                let size = self.size.get();
-                if measured.width != size.width || measured.height != size.height {
-                    self.release_textures();
-                    self.size.set(measured);
-                }
-            }
-        }
-
-        self.size.get()
+        let size = self.raster_size();
+        let scale = self.raster_scale();
+        TextSize::new_width_height(
+            (size.width as f32 * scale).round() as u32,
+            (size.height as f32 * scale).round() as u32,
+        )
     }
     fn set_shadow_color(&self, color: Rgba) {
         self.shadow_color.set(color);
@@ -982,13 +996,14 @@ impl FontString for FontRenderedString {
         }
 
         QuadCache::set_group(Font::quad_group());
+        let scale = self.raster_scale();
         let mut row = self.get_textures(true);
         while let Some(current_row) = row {
             let mut tile = Some(current_row.clone());
             while let Some(current) = tile {
                 tile = current.next_in_row.borrow().clone();
-                let tile_x = current.text_x.get() as f32 + origin[0] - 0.5;
-                let tile_y = current.text_y.get() as f32 + origin[1] - 0.5;
+                let tile_x = current.text_x.get() as f32 * scale + origin[0] - 0.5;
+                let tile_y = current.text_y.get() as f32 * scale + origin[1] - 0.5;
                 let mut uv = QuadRect {
                     x0: 0.0,
                     y0: 0.0,
@@ -1001,8 +1016,8 @@ impl FontString for FontRenderedString {
                 let mut quad = QuadRect {
                     x0: tile_x,
                     y0: tile_y,
-                    x1: current.used_width.get() as f32 + tile_x,
-                    y1: current.used_height.get() as f32 + tile_y,
+                    x1: current.used_width.get() as f32 * scale + tile_x,
+                    y1: current.used_height.get() as f32 * scale + tile_y,
                 };
                 let mut shadow_quad = QuadRect {
                     x0: quad.x0 + offset,
@@ -1174,11 +1189,13 @@ impl FontNumberGlyphs {
         );
         let bottom = texture.used_height.get() as f32 / texture.height.get() as f32;
         let mut left = 0.0f32;
-        let mut pixel_x = 0.0f32;
         let mut uv = self.uv.borrow_mut();
         for char_index in 0..Font::NUMBER_CHAR_COUNT as usize {
-            pixel_x += widths[char_index] as f32;
-            let right = pixel_x / texture.width.get() as f32;
+            let pixel_x = self
+                .owner_font
+                .get_raster_size(Some(Font::NUMBER_CHARS), char_index as i32 + 1)
+                .width;
+            let right = pixel_x as f32 / texture.width.get() as f32;
             uv[char_index].x0 = left;
             uv[char_index].y0 = 0.0;
             uv[char_index].x1 = right;
@@ -1558,6 +1575,7 @@ pub struct FontGdiFont {
     pub metrics: Cell<TextMetric>,
     pub font_handle_generation: Cell<i32>,
     pub height_offsets_by_screen_width: RefCell<IndexMap<i32, i32>>,
+    pub raster_scale: Cell<f32>,
 }
 
 impl FontGdiFont {
@@ -1576,6 +1594,7 @@ impl FontGdiFont {
             metrics: Cell::new(Default::default()),
             font_handle_generation: Cell::new(Default::default()),
             height_offsets_by_screen_width: RefCell::new(Default::default()),
+            raster_scale: Cell::new(1.0),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -1605,18 +1624,69 @@ impl FontGdiFont {
     pub fn get_ratio(&self, pixel_height: i32, screen_width: i32) -> f32 {
         const SAMPLE: &str = "In the beginning the Earth was without form and void.";
         self.make_font(pixel_height);
-        let size = self.get_size(Some(SAMPLE), -1);
+        let size = self.raster_size(Some(SAMPLE), -1);
         size.width as f32 / screen_width as f32
     }
     pub fn validate(&self) {
         if self.font_handle_generation.get() != Font::generation() {
             self.font_handle_generation.set(Font::generation());
+            self.raster_scale.set(1.0);
             let pixels = self.get_fixed_height() * DisplayManager::layout_height() as f32;
             let offset = self.get_offset();
-            self.make_font(FloatConversion::double_to_int(
-                (f64::from(offset as f32 + pixels) + 0.5).floor(),
-            ));
+            let mut height =
+                FloatConversion::double_to_int((f64::from(offset as f32 + pixels) + 0.5).floor());
+            self.make_font(height);
+            let wanted = height;
+            let limit = Font::BITMAP_SIZE as i32;
+            loop {
+                let size = self.raster_size(Some(Font::NUMBER_CHARS), -1);
+                let largest = size.width.max(size.height) as i32;
+                if largest <= limit || height <= 1 {
+                    break;
+                }
+                height = (height * limit / largest).min(height - 1);
+                self.make_font(height);
+            }
+            if height < wanted {
+                self.raster_scale.set(wanted as f32 / height as f32);
+            }
         }
+    }
+    fn raster_height(&self) -> i32 {
+        self.validate();
+        if self.font_handle.get() != 0 {
+            return self.metrics.get().tm_height;
+        }
+
+        self.get_pixel_height()
+    }
+    fn raster_size(&self, text: Option<&str>, length: i32) -> TextSize {
+        self.validate();
+        let Some(text) = text else {
+            return TextSize::new_width_height(0, 0);
+        };
+        if length == 0 {
+            return TextSize::new_width_height(0, 0);
+        }
+
+        let context = self.device_context.get();
+        let previous_object = gdi::select_object(context, self.font_handle.get());
+        let mut length = length;
+        if length == -1 {
+            length = utf16_length(text) as i32;
+        }
+
+        let mut size = Size::default();
+        let mut result = TextSize::new_width_height(0, 0);
+        if gdi::get_text_extent_point32(self.device_context.get(), text, length, &mut size) {
+            result = TextSize::new_width_height(size.cx as u32, size.cy as u32);
+        }
+
+        gdi::select_object(context, previous_object);
+        result
+    }
+    fn scaled(&self, value: i32) -> i32 {
+        (value as f32 * self.raster_scale.get()).round() as i32
     }
     pub fn init(&self, description: &Rc<FontDescription>) -> bool {
         self.release();
@@ -1691,7 +1761,7 @@ impl FontGdiFont {
         let mut ratio = self.get_ratio(pixels, screen_width);
         let step = if ratio > target_ratio { -1 } else { 1 };
         while f64::from(ratio - target_ratio).abs() > 0.001
-            && (self.get_height() as u32) <= (pixels + offset) as u32
+            && (self.raster_height() as u32) <= (pixels + offset) as u32
         {
             ratio = self.get_ratio(pixels + step + offset, screen_width);
             if step > 0 {
@@ -1770,43 +1840,27 @@ impl IFont for FontGdiFont {
         let mut width = 0i32;
         self.char_width(u32::from(character), &mut width);
         gdi::select_object(context, previous_object);
-        width as f32
+        width as f32 * self.raster_scale.get()
     }
     fn get_height(&self) -> i32 {
-        self.validate();
-        if self.font_handle.get() != 0 {
-            return self.metrics.get().tm_height;
-        }
-
-        self.get_pixel_height()
+        self.scaled(self.raster_height())
     }
     fn get_pixel_height(&self) -> i32 {
         self.pixel_height.get()
     }
     fn get_size(&self, text: Option<&str>, length: i32) -> TextSize {
+        let size = self.raster_size(text, length);
+        TextSize::new_width_height(
+            self.scaled(size.width as i32) as u32,
+            self.scaled(size.height as i32) as u32,
+        )
+    }
+    fn get_raster_size(&self, text: Option<&str>, length: i32) -> TextSize {
+        self.raster_size(text, length)
+    }
+    fn get_raster_scale(&self) -> f32 {
         self.validate();
-        let Some(text) = text else {
-            return TextSize::new_width_height(0, 0);
-        };
-        if length == 0 {
-            return TextSize::new_width_height(0, 0);
-        }
-
-        let context = self.device_context.get();
-        let previous_object = gdi::select_object(context, self.font_handle.get());
-        let mut length = length;
-        if length == -1 {
-            length = utf16_length(text) as i32;
-        }
-
-        let mut size = Size::default();
-        let mut result = TextSize::new_width_height(0, 0);
-        if gdi::get_text_extent_point32(self.device_context.get(), text, length, &mut size) {
-            result = TextSize::new_width_height(size.cx as u32, size.cy as u32);
-        }
-
-        gdi::select_object(context, previous_object);
-        result
+        self.raster_scale.get()
     }
     fn count_fit(&self, width: u32, text: &str, length: i32) -> i32 {
         self.validate();
@@ -1827,6 +1881,7 @@ impl IFont for FontGdiFont {
                 u32::from(units.get(char_index as usize).copied().unwrap_or(0)),
                 &mut char_width,
             );
+            let char_width = self.scaled(char_width);
             if used.wrapping_add(char_width as u32) > width {
                 break;
             }
@@ -1855,7 +1910,7 @@ impl IFont for FontGdiFont {
                 u32::from(units.get(char_index).copied().unwrap_or(0)),
                 &mut width,
             );
-            *slot = width;
+            *slot = self.scaled(width);
         }
 
         gdi::select_object(context, previous_object);
