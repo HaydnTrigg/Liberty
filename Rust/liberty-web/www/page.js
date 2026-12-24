@@ -47,10 +47,24 @@ const megabytes = bytes => `${Math.round(bytes / 1000000).toLocaleString()}\u00a
 
 const send = message => worker.postMessage(message);
 
-const resize = entry => {
+const pixelSize = entry => {
     const pixels = entry.devicePixelContentBoxSize?.[0];
-    const width = Math.max(1, pixels ? pixels.inlineSize : Math.round(entry.contentRect.width * devicePixelRatio));
-    const height = Math.max(1, pixels ? pixels.blockSize : Math.round(entry.contentRect.height * devicePixelRatio));
+    return {
+        width: Math.max(1, pixels ? pixels.inlineSize : Math.round(entry.contentRect.width * devicePixelRatio)),
+        height: Math.max(1, pixels ? pixels.blockSize : Math.round(entry.contentRect.height * devicePixelRatio)),
+    };
+};
+
+const observePixels = (target, callback) => {
+    const observer = new ResizeObserver(entries => callback(pixelSize(entries[entries.length - 1])));
+    try {
+        observer.observe(target, { box: "device-pixel-content-box" });
+    } catch {
+        observer.observe(target);
+    }
+};
+
+const resize = ({ width, height }) => {
     if (width === size.width && height === size.height) {
         return;
     }
@@ -64,13 +78,47 @@ const resize = entry => {
     }
 };
 
-const observeSize = () => {
-    const observer = new ResizeObserver(entries => resize(entries[entries.length - 1]));
-    try {
-        observer.observe(screen, { box: "device-pixel-content-box" });
-    } catch {
-        observer.observe(screen);
+const WIREFRAME_VERTEX = "attribute vec2 position; uniform vec2 scale; void main() { gl_Position = vec4(position * scale, 0.0, 1.0); }";
+const WIREFRAME_FRAGMENT = "precision mediump float; void main() { gl_FragColor = vec4(0.2); }";
+
+const showWireframe = async () => {
+    const canvas = element("wireframe");
+    const gl = canvas.getContext("webgl2", { antialias: true });
+    const response = await fetch("wireframe.bin");
+    if (!gl || !response.ok) {
+        return;
     }
+    const data = await response.arrayBuffer();
+    const [vertices, edges] = new Uint32Array(data, 4, 2);
+    const [aspect] = new Float32Array(data, 12, 1);
+    const wide = vertices > 65536;
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, WIREFRAME_VERTEX], [gl.FRAGMENT_SHADER, WIREFRAME_FRAGMENT]]) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        gl.attachShader(program, shader);
+    }
+    gl.bindAttribLocation(program, 0, "position");
+    gl.linkProgram(program);
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Int16Array(data, 16, vertices * 2), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.SHORT, true, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new (wide ? Uint32Array : Uint16Array)(data, 16 + vertices * 4, edges * 2), gl.STATIC_DRAW);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const scale = gl.getUniformLocation(program, "scale");
+    observePixels(canvas, ({ width, height }) => {
+        canvas.width = width;
+        canvas.height = height;
+        gl.viewport(0, 0, width, height);
+        gl.uniform2f(scale, Math.max(1, aspect * height / width), Math.max(1, width / height / aspect));
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.drawElements(gl.LINES, edges * 2, wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+    });
 };
 
 const actions = {
@@ -272,7 +320,7 @@ const start = async () => {
     worker.onmessage = event => actions[event.data.action]?.(event.data);
     worker.onerror = event => fail(event.message ?? "The game program could not be loaded.");
     listen();
-    observeSize();
+    observePixels(screen, resize);
     showProgress("Loading");
     const data = parameters.get("data") ?? (await configuration()).data ?? "";
     send({
@@ -283,4 +331,5 @@ const start = async () => {
     });
 };
 
+showWireframe().catch(() => {});
 start();
