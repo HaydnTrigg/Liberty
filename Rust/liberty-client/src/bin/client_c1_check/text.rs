@@ -97,6 +97,14 @@ impl IFont for FakeFont {
         TextSize::new_width_height(width.ceil() as u32, self.height as u32)
     }
 
+    fn get_raster_size(&self, text: Option<&str>, length: i32) -> TextSize {
+        self.get_size(text, length)
+    }
+
+    fn get_raster_scale(&self) -> f32 {
+        1.0
+    }
+
     fn count_fit(&self, width: u32, text: &str, length: i32) -> i32 {
         let units: Vec<u16> = text.encode_utf16().collect();
         let mut count = 0;

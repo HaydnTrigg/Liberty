@@ -9,6 +9,8 @@ pub trait IFont: Any {
     fn get_height(&self) -> i32;
     fn get_pixel_height(&self) -> i32;
     fn get_size(&self, text: Option<&str>, length: i32) -> TextSize;
+    fn get_raster_size(&self, text: Option<&str>, length: i32) -> TextSize;
+    fn get_raster_scale(&self) -> f32;
     fn count_fit(&self, width: u32, text: &str, length: i32) -> i32;
     fn get_widths(&self, text: &str, length: i32, widths: &mut [i32]);
 }
