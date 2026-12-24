@@ -8,6 +8,7 @@ import queue
 import threading
 import time
 
+MINIMUM_SIZE = (200, 150)    # a client opens a tiny window before its game window; smaller ones are not placed
 SETTLE_TIME = 5.0    # how long after its first placing a window is put back if it moves itself or comes forward
 # SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS
 MOVE_FLAGS = 0x0001 | 0x0010 | 0x4000
@@ -116,9 +117,11 @@ class WindowGrid:
                 if process_id not in windows or (placed is not None and time.time() - placed > SETTLE_TIME):
                     continue
                 window, rectangle, depth = windows[process_id]
+                width, height = rectangle.right - rectangle.left, rectangle.bottom - rectangle.top
+                if width < MINIMUM_SIZE[0] or height < MINIMUM_SIZE[1]:
+                    continue
                 if self.positions is None:
-                    self.positions = grid(self.area, self.slots, rectangle.right - rectangle.left,
-                                          rectangle.bottom - rectangle.top)
+                    self.positions = grid(self.area, self.slots, width, height)
                 left, top = self.positions[slot]
                 # The rearmost window of the clients started before this one, when it is behind this one.
                 older = [windows[other] for other, entry in clients.items() if entry[3] < number and other in windows]
