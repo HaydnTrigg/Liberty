@@ -7,8 +7,7 @@ use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::RelativePlacement;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -23,7 +22,7 @@ pub struct SpawnShipRelativeAction {
     pub name: RefCell<String>,
     pub relative_object: RefCell<String>,
     pub ship_name: RefCell<String>,
-    pub offset: Cell<Transform>,
+    pub offset: Cell<Affine3>,
     pub mode: Cell<RelativePlacement>,
     pub has_name: Cell<bool>,
     pub objectives: Cell<IdString>,
@@ -38,7 +37,7 @@ impl SpawnShipRelativeAction {
             name: RefCell::new(String::new()),
             relative_object: RefCell::new(String::new()),
             ship_name: RefCell::new(String::new()),
-            offset: Cell::new(Transform::identity()),
+            offset: Cell::new(Affine3::IDENTITY),
             mode: Cell::new(RelativePlacement::default()),
             has_name: Cell::new(false),
             objectives: Cell::new(IdString::new()),
@@ -98,7 +97,7 @@ impl TriggerAction for SpawnShipRelativeAction {
         let y = ini.get_float(5);
         let x = ini.get_float(4);
         let mut offset = self.offset.get();
-        offset.translation = Vector::new(x, y, z);
+        offset.translation = Vec3::new(x, y, z);
         self.offset.set(offset);
         if !ini.is_empty(7) {
             self.angle.set(ini.get_float(7));

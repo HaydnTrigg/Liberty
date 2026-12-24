@@ -1,9 +1,10 @@
 use super::channel_object::ChannelBase;
-use crate::mathematics::Quaternion;
+use crate::mathematics::{quat_from_wxyz, quat_to_wxyz};
+use glam::Quat;
 
 #[derive(Clone, Debug)]
 pub(crate) struct QuaternionStream {
-    pub(crate) last_result: [f32; Quaternion::FLOAT_COUNT as usize],
+    pub(crate) last_result: [f32; 4_usize],
 }
 
 impl QuaternionStream {
@@ -33,15 +34,11 @@ impl QuaternionStream {
         next_value: &[f32],
         ratio: f32,
     ) {
-        let mut result = Quaternion::slerp(
-            Quaternion::from(base_value),
-            Quaternion::from(next_value),
-            ratio,
-        );
+        let mut result = quat_from_wxyz(base_value).slerp(quat_from_wxyz(next_value), ratio);
 
         if base.weight != 1.0 {
-            result = Quaternion::slerp(Quaternion::identity(), result, base.weight);
+            result = Quat::IDENTITY.slerp(result, base.weight);
         }
-        result.copy_to(destination);
+        quat_to_wxyz(result, destination);
     }
 }

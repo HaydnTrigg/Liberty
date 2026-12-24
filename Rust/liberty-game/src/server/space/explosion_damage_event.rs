@@ -1,7 +1,7 @@
 use crate::common::ArchetypeExplosion;
 use crate::common::DamageCause;
 use crate::common::ObjectId;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_physics::world::CollisionGroup;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -12,7 +12,7 @@ pub struct ExplosionDamageEvent {
     pub source_id: Cell<ObjectId>,
     pub attacker_id: Cell<ObjectId>,
     pub cause: Cell<DamageCause>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub explosion: Rc<ArchetypeExplosion>,
     pub collision_group: Cell<CollisionGroup>,
 }

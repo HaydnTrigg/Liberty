@@ -20,9 +20,9 @@ use crate::flight::effect_delete;
 use crate::flight::effect_in_view;
 use crate::flight::effect_start_effect;
 use crate::flight::effect_stop;
+use glam::Vec3;
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::EquippedObjectBase;
 use liberty_platform::Log;
 use liberty_rendering::alchemy::FxEffect;
@@ -255,7 +255,7 @@ pub fn particle_effect_stop<This: ParticleEffect + ?Sized>(this: &This) {
 
 pub fn particle_effect_get_sphere<This: ParticleEffect + ?Sized>(
     this: &This,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> f32 {
     let world = this.get_world_transform();
     *center = world.translation;
@@ -307,7 +307,7 @@ pub fn particle_effect_update_visibility<This: ParticleEffect + ?Sized>(
                             return false;
                         }
                         let world = this.get_world_transform();
-                        if (world.translation - camera.position()).magnitude_squared()
+                        if (world.translation - camera.position()).length_squared()
                             > CameraNebula::fade_distance_squared()
                         {
                             return false;
@@ -319,9 +319,9 @@ pub fn particle_effect_update_visibility<This: ParticleEffect + ?Sized>(
     }
 
     if base.base.priority.get() >= EffectSystem::minimum_priority() {
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         let radius = this.get_sphere(&mut center);
-        let view = camera.inverse_transform().rotate_translate(center);
+        let view = camera.inverse_transform().transform_point3(center);
         let depth = -view.z;
         if depth + radius > camera.z_near() {
             let distance = EffectTypes::require(base.base.kind.get()).draw_distance();
@@ -433,7 +433,7 @@ impl Effect for ParticleEffectBase {
     fn effect_rc(&self) -> Rc<dyn Effect> {
         self.rc()
     }
-    fn get_sphere(&self, center: &mut Vector) -> f32 {
+    fn get_sphere(&self, center: &mut Vec3) -> f32 {
         particle_effect_get_sphere(self, center)
     }
     fn is_active(&self) -> bool {

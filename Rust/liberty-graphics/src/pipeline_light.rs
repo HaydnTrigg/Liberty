@@ -3,8 +3,8 @@ use std::rc::{Rc, Weak};
 
 use liberty_platform::LightType;
 
-use crate::numerics::{Vector3, Vector4};
 use crate::{Light, RenderPipeline};
+use glam::{Vec3, Vec4};
 
 struct PipelineLightData {
     pipeline: Option<Weak<RefCell<RenderPipeline>>>,
@@ -37,8 +37,8 @@ impl PipelineLight {
     fn unset() -> Light {
         Light {
             r#type: LightType::Directional,
-            diffuse: Vector4::new(1.0, 1.0, 1.0, 0.0),
-            direction: Vector3::UNIT_Z,
+            diffuse: Vec4::new(1.0, 1.0, 1.0, 0.0),
+            direction: Vec3::Z,
             ..Light::default()
         }
     }

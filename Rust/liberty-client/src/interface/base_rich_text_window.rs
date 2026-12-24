@@ -27,8 +27,7 @@ use crate::interface::window3_d_update;
 use crate::interface::window3_d_update_disabled;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_files::file_systems::GeneralResult;
 use liberty_game::common::GdiTextContext;
 use liberty_game::common::RenderDisplayList;
@@ -90,7 +89,7 @@ pub struct BaseRichTextWindowBase {
     pub no_hit: Cell<bool>,
     pub frozen: Cell<bool>,
     pub follow_end: Cell<bool>,
-    pub text_offset: Cell<Vector>,
+    pub text_offset: Cell<Vec3>,
 }
 
 impl BaseRichTextWindowBase {
@@ -144,7 +143,7 @@ impl BaseRichTextWindowBase {
             no_hit: Cell::new(false),
             frozen: Cell::new(false),
             follow_end: Cell::new(false),
-            text_offset: Cell::new(Vector::default()),
+            text_offset: Cell::new(Vec3::default()),
         };
         value.text_context.base.origin_y.set(0);
         value.text_context.base.origin_x.set(0);
@@ -303,7 +302,7 @@ pub trait BaseRichTextWindow: WindowControl {
         if let Some(scroll) = &scroll {
             let transform = self.window3_d_base().transform.get();
             scroll.set_offset(
-                transform.orientation * Vector::new(base.margin.get() + base.width.get(), 0.0, 0.0),
+                transform.matrix3 * Vec3::new(base.margin.get() + base.width.get(), 0.0, 0.0),
             );
             scroll.place(transform);
         }
@@ -324,7 +323,7 @@ pub trait BaseRichTextWindow: WindowControl {
             *base.vertical_scroll_bar.borrow_mut() = None;
         }
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         let base = self.base_rich_text_window_base();
         let old = base.text_offset.get();
         base.text_offset.set(position);
@@ -339,8 +338,8 @@ pub trait BaseRichTextWindow: WindowControl {
         base.height.set(height);
         if let Some(scroll_bar) = base.vertical_scroll_bar() {
             scroll_bar.set_size(base.scroll_size, height);
-            let mut right_edge = Transform::identity();
-            right_edge.translation = Vector::new(base.width.get(), 0.0, 0.0);
+            let mut right_edge = Affine3::IDENTITY;
+            right_edge.translation = Vec3::new(base.width.get(), 0.0, 0.0);
             scroll_bar.place(self.window3_d_base().transform.get() * right_edge);
         }
     }
@@ -357,7 +356,7 @@ pub trait BaseRichTextWindow: WindowControl {
         );
 
         let transform = self.window3_d_base().transform.get();
-        let corner = transform.rotate_translate(Vector::new(0.0, 0.0, 0.0));
+        let corner = transform.transform_point3(Vec3::new(0.0, 0.0, 0.0));
         let mut projected_corner = pipeline.borrow().project(corner);
         if projected_corner.w == 0.0 {
             return;
@@ -369,7 +368,7 @@ pub trait BaseRichTextWindow: WindowControl {
         projected_corner.w *= scale;
 
         let opposite_corner =
-            transform.rotate_translate(Vector::new(base.width.get(), -base.height.get(), 0.0));
+            transform.transform_point3(Vec3::new(base.width.get(), -base.height.get(), 0.0));
         let mut projected_opposite_corner = pipeline.borrow().project(opposite_corner);
         if projected_opposite_corner.w == 0.0 {
             return;
@@ -545,7 +544,7 @@ pub fn base_rich_text_window_setup<This: BaseRichTextWindow + ?Sized>(
     base.screen_rectangle.set(Rect::default());
     base.pixel_width.set(0);
     base.pixel_height.set(0);
-    base.text_offset.set(Vector::default());
+    base.text_offset.set(Vec3::default());
     this.invalidate(true, true);
     base.width.set(0.4);
     base.height.set(0.3);
@@ -555,7 +554,7 @@ pub fn base_rich_text_window_setup<This: BaseRichTextWindow + ?Sized>(
 
 pub fn base_rich_text_window_hit_test<This: BaseRichTextWindow + ?Sized>(
     this: &This,
-    mouse: Vector,
+    mouse: Vec3,
 ) -> bool {
     let base = this.base_rich_text_window_base();
     if base.no_hit.get() {
@@ -675,7 +674,7 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
     this.draw_model();
     let image = base.image.borrow().clone();
     if let Some(image) = image {
-        let mut white = Vector::new(1.0, 1.0, 1.0);
+        let mut white = Vec3::new(1.0, 1.0, 1.0);
         image.set_alpha(1.0);
         image.set_color(&mut white);
 
@@ -752,7 +751,7 @@ pub fn base_rich_text_window_handle_command<This: BaseRichTextWindow + ?Sized>(
 
 pub fn base_rich_text_window_move_to<This: BaseRichTextWindow + ?Sized>(
     this: &This,
-    position: Vector,
+    position: Vec3,
 ) {
     window_control_move_to(
         this,
@@ -772,7 +771,7 @@ pub fn base_rich_text_window_update_disabled<This: BaseRichTextWindow + ?Sized>(
 
 pub fn base_rich_text_window_set_model_offset<This: BaseRichTextWindow + ?Sized>(
     this: &This,
-    offset: Vector,
+    offset: Vec3,
 ) {
     this.set_position(offset);
 }

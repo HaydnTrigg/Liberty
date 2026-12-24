@@ -11,7 +11,7 @@ use crate::server::ShipAiDockDirective;
 use crate::server::ShipAiFollowDirective;
 use crate::server::ShipAiGotoDirective;
 use crate::server::ShipAiOperation;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -140,7 +140,7 @@ pub trait Behavior: Any {
     fn allow_steering(&self) -> bool {
         behavior_allow_steering(self)
     }
-    fn update_direction(&self, direction: Vector) {
+    fn update_direction(&self, direction: Vec3) {
         behavior_update_direction(self, direction)
     }
     fn update_throttle(&self, throttle: f32) {
@@ -237,7 +237,7 @@ pub fn behavior_allow_steering<This: Behavior + ?Sized>(_this: &This) -> bool {
     false
 }
 
-pub fn behavior_update_direction<This: Behavior + ?Sized>(_this: &This, _direction: Vector) {}
+pub fn behavior_update_direction<This: Behavior + ?Sized>(_this: &This, _direction: Vec3) {}
 
 pub fn behavior_update_throttle<This: Behavior + ?Sized>(_this: &This, _throttle: f32) {}
 

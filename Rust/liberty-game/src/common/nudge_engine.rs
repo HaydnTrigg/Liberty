@@ -4,7 +4,7 @@ use crate::common::PhysicsSystemControllerState;
 use crate::common::PhysicsSystemIController;
 use crate::common::Ship;
 use crate::common::SwitchableControllerState;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
@@ -15,7 +15,7 @@ pub struct NudgeEngine {
     pub this: Weak<Self>,
     pub owner: Option<Weak<Ship>>,
     pub active: Cell<bool>,
-    pub nudge_vector: Cell<Vector>,
+    pub nudge_vector: Cell<Vec3>,
     pub switchable_controller_state: Rc<SwitchableControllerState>,
     pub controller_state: Rc<PhysicsSystemControllerState>,
 }
@@ -30,7 +30,7 @@ impl NudgeEngine {
             this: this.clone(),
             owner: Some(owner),
             active: Cell::new(false),
-            nudge_vector: Cell::new(Vector::default()),
+            nudge_vector: Cell::new(Vec3::ZERO),
             switchable_controller_state: SwitchableControllerState::new(),
             controller_state: PhysicsSystemControllerState::new(),
         })
@@ -54,7 +54,7 @@ impl NudgeEngine {
     pub fn delete(&self) {
         self.destruct_default();
     }
-    pub fn get_nudge_vector(&self) -> Vector {
+    pub fn get_nudge_vector(&self) -> Vec3 {
         self.nudge_vector.get()
     }
     pub fn is_active(&self) -> bool {
@@ -68,16 +68,16 @@ impl NudgeEngine {
         let owner: Rc<dyn GameObject> = self.owner();
         <dyn ISwitchableController>::control_object_self(&this_value, &owner);
     }
-    pub fn set_nudge_vector(&self, nudge: Vector) {
+    pub fn set_nudge_vector(&self, nudge: Vec3) {
         if self
             .nudge_vector
             .get()
-            .equal(nudge, Self::NUDGE_CHANGE_THRESHOLD)
+            .abs_diff_eq(nudge, Self::NUDGE_CHANGE_THRESHOLD)
         {
             return;
         }
         self.wakeup();
-        let length = nudge.magnitude();
+        let length = nudge.length();
         self.nudge_vector.set(nudge);
         if length as f64 > 1.0 {
             self.nudge_vector
@@ -100,9 +100,11 @@ impl PhysicsSystemIController for NudgeEngine {
 
 impl IPhysicsControllerUser for NudgeEngine {
     fn simulate(&self, delta_time: f32) {
-        if self.is_active() && self.nudge_vector.get().magnitude_squared() != 0.0 {
+        if self.is_active() && self.nudge_vector.get().length_squared() != 0.0 {
             let owner = self.owner();
-            let mut force = owner.get_transform().rotate(self.nudge_vector.get());
+            let mut force = owner
+                .get_transform()
+                .transform_vector3(self.nudge_vector.get());
             force *= owner.ship_archetype().nudge_force.get();
             self.push(force, delta_time);
         }

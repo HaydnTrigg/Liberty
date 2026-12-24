@@ -11,7 +11,7 @@ use crate::content::encounters::EncounterShipGroups;
 use crate::content::encounters::EncounterSpawner;
 use crate::content::encounters::EncounterSpawnerBase;
 use crate::content::players::ContentPlayer;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -20,7 +20,7 @@ pub struct BattleShipSpawnerBase {
     pub this: Weak<Self>,
     pub base: EncounterSpawnerBase,
     pub groups: Rc<EncounterShipGroups>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 impl BattleShipSpawnerBase {
@@ -29,7 +29,7 @@ impl BattleShipSpawnerBase {
             this: Weak::new(),
             base: EncounterSpawnerBase::new(),
             groups: EncounterShipGroups::new(),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
         }
     }
     pub fn new_rc() -> Rc<Self> {
@@ -103,7 +103,7 @@ pub fn battle_ship_spawner_test_rule<This: BattleShipSpawner + ?Sized>(
         if other_player.get_ship().is_none() {
             continue;
         }
-        let distance = (other_player.required_ship().get_position() - position).magnitude_squared();
+        let distance = (other_player.required_ship().get_position() - position).length_squared();
         if if in_range {
             distance < BattleEncounter::COMM_RANGE_SQUARED
         } else {

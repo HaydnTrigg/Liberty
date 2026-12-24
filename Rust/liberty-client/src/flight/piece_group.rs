@@ -11,8 +11,8 @@ use crate::flight::CurrentSystem;
 use crate::flight::FieldPiece;
 use crate::flight::GameLightBase;
 use crate::flight::GroupCell;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::UniverseZone;
@@ -28,10 +28,10 @@ pub struct PieceGroup {
     pub shape: RefCell<Option<Rc<Shape>>>,
     pub zone: RefCell<Option<Rc<dyn UniverseZone>>>,
     pub ambient_intensity: Cell<f32>,
-    pub diffuse: Cell<Vector>,
-    pub ambient: Cell<Vector>,
-    pub color_shift: Cell<Vector>,
-    pub color: Cell<Vector>,
+    pub diffuse: Cell<Vec3>,
+    pub ambient: Cell<Vec3>,
+    pub color_shift: Cell<Vec3>,
+    pub color: Cell<Vec3>,
     pub cells: RefCell<Vec<Rc<GroupCell>>>,
     pub texture_aspect: Cell<f32>,
     pub cell_count: Cell<i32>,
@@ -61,10 +61,10 @@ impl PieceGroup {
             shape: RefCell::new(None),
             zone: RefCell::new(None),
             ambient_intensity: Cell::new(0.0),
-            diffuse: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            ambient: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            color_shift: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            color: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            diffuse: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            ambient: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            color_shift: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            color: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             cells: RefCell::new(Vec::new()),
             texture_aspect: Cell::new(1.0),
             cell_count: Cell::new(0),
@@ -175,17 +175,17 @@ impl PieceGroup {
         if self.offset_percent.get() {
             radius *= offset;
         } else {
-            radius -= Vector::new(offset, offset, offset);
+            radius -= Vec3::new(offset, offset, offset);
         }
 
         for (cell_index, cell) in cells.iter().enumerate() {
             let angle = cell_index as f32 / cell_count as f32 * (2.0 * MathConstants::PI);
-            let local = Vector::new(angle.cos() * radius.x, 0.0, angle.sin() * radius.z);
+            let local = Vec3::new(angle.cos() * radius.x, 0.0, angle.sin() * radius.z);
             cell.position.set(orientation * local + position);
             cell.half_height.set(height);
         }
 
-        let upward = Vector::new(0.0, 1.0, 0.0);
+        let upward = Vec3::new(0.0, 1.0, 0.0);
         for cell_index in 0..cells.len() {
             let previous = if cell_index == 0 {
                 cells.len() - 1
@@ -197,18 +197,18 @@ impl PieceGroup {
             } else {
                 cell_index + 1
             };
-            let mut next_normal = Vector::cross(
+            let mut next_normal = Vec3::cross(
                 upward,
                 cells[next].position.get() - cells[cell_index].position.get(),
             );
-            next_normal.normalize();
-            let mut previous_normal = Vector::cross(
+            next_normal = next_normal.normalize();
+            let mut previous_normal = Vec3::cross(
                 upward,
                 cells[cell_index].position.get() - cells[previous].position.get(),
             );
-            previous_normal.normalize();
+            previous_normal = previous_normal.normalize();
             let mut normal = next_normal + previous_normal;
-            normal.normalize();
+            normal = normal.normalize();
             cells[cell_index].normal.set(normal);
         }
 
@@ -259,9 +259,9 @@ impl PieceGroup {
                 last - cell_count
             };
             let start_radius =
-                (piece.position.get() - cells[start_cell as usize].position.get()).magnitude();
+                (piece.position.get() - cells[start_cell as usize].position.get()).length();
             let end_radius =
-                (piece.position.get() - cells[end_cell as usize].position.get()).magnitude();
+                (piece.position.get() - cells[end_cell as usize].position.get()).length();
             piece.radius.set(if end_radius < start_radius {
                 start_radius
             } else {
@@ -287,7 +287,7 @@ impl PieceGroup {
         }
 
         let rgb = CurrentSystem::get_ambient();
-        let mut light = Vector::new(f32::from(rgb.r), f32::from(rgb.g), f32::from(rgb.b));
+        let mut light = Vec3::new(f32::from(rgb.r), f32::from(rgb.g), f32::from(rgb.b));
         light /= 255.0;
         light += self.color.get();
         light = ColorMath::modulate(light, self.ambient.get());
@@ -299,10 +299,10 @@ impl PieceGroup {
             }
             let found_light = Required::require(found_light.as_ref());
             if found_light.engine_light_base().r#type.get() == LightType::Directional {
-                let mut direction = Vector::default();
-                let mut color = Vector::default();
+                let mut direction = Vec3::default();
+                let mut color = Vec3::default();
                 found_light.illuminate(position, &mut direction, &mut light, &mut color);
-                direction.normalize();
+                direction = direction.normalize();
                 let sun = PieceGroupLightZoneSun::new();
                 sun.direction.set(direction);
                 sun.color.set(color);
@@ -316,7 +316,7 @@ impl PieceGroup {
             let mut front = light;
             let mut back = light;
             for sun in &suns {
-                let mut dot = Vector::dot(sun.direction.get(), cell.normal.get());
+                let mut dot = Vec3::dot(sun.direction.get(), cell.normal.get());
                 if dot > -Self::LIGHT_WRAP {
                     back += ColorMath::modulate(sun.color.get(), diffuse)
                         * ((Self::LIGHT_WRAP + dot) / (Self::LIGHT_WRAP + 1.0));
@@ -334,7 +334,7 @@ impl PieceGroup {
         }
         self.lit.set(true);
     }
-    pub fn update(&self, camera_position: Vector) {
+    pub fn update(&self, camera_position: Vec3) {
         if !self.lit.get() {
             self.unlit_frames.set(self.unlit_frames.get() + 1);
             if self.unlit_frames.get() > 1 {
@@ -438,10 +438,10 @@ impl PieceGroup {
                 let half_height = cell_a.half_height.get();
                 let position_a = cell_a.position.get();
                 let position_b = cell_b.position.get();
-                let bottom_a = Vector::new(position_a.x, position_a.y - half_height, position_a.z);
-                let top_a = Vector::new(position_a.x, position_a.y + half_height, position_a.z);
-                let bottom_b = Vector::new(position_b.x, position_b.y - half_height, position_b.z);
-                let top_b = Vector::new(position_b.x, position_b.y + half_height, position_b.z);
+                let bottom_a = Vec3::new(position_a.x, position_a.y - half_height, position_a.z);
+                let top_a = Vec3::new(position_a.x, position_a.y + half_height, position_a.z);
+                let bottom_b = Vec3::new(position_b.x, position_b.y - half_height, position_b.z);
+                let top_b = Vec3::new(position_b.x, position_b.y + half_height, position_b.z);
                 OpenGl::color4f(color_a.x, color_a.y, color_a.z, fade_a);
                 OpenGl::tex_coord2f(texture_start, 1.0);
                 OpenGl::vertex3fv(top_a);
@@ -465,13 +465,13 @@ impl PieceGroup {
         let index = (piece - self.first_piece.get()).max(0);
         self.pieces.borrow()[index as usize].clone()
     }
-    pub fn get_piece_position(&self, piece: i32) -> Vector {
+    pub fn get_piece_position(&self, piece: i32) -> Vec3 {
         self.piece_of(piece).position.get()
     }
     pub fn get_piece_radius(&self, piece: i32) -> f32 {
         self.piece_of(piece).radius.get()
     }
-    pub fn set_lighting(&self, diffuse: Vector, ambient: Vector) {
+    pub fn set_lighting(&self, diffuse: Vec3, ambient: Vec3) {
         let mut diffuse = ColorMath::modulate(self.color_shift.get(), diffuse);
         let mut ambient = ColorMath::modulate(self.color_shift.get(), ambient);
         ColorMath::saturate(&mut diffuse);
@@ -479,7 +479,7 @@ impl PieceGroup {
         self.diffuse.set(diffuse);
         self.ambient.set(ambient);
     }
-    pub fn set_color(&self, color: Vector) {
+    pub fn set_color(&self, color: Vec3) {
         self.color.set(color);
     }
 }
@@ -487,8 +487,8 @@ impl PieceGroup {
 #[derive(Default)]
 pub struct PieceGroupLightZoneSun {
     pub this: Weak<Self>,
-    pub direction: Cell<Vector>,
-    pub color: Cell<Vector>,
+    pub direction: Cell<Vec3>,
+    pub color: Cell<Vec3>,
 }
 
 impl PieceGroupLightZoneSun {

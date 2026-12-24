@@ -67,8 +67,7 @@ use crate::screens::current;
 use crate::screens::element;
 use crate::screens::same_object;
 use crate::screens::show_node;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_files::ini::Numbers;
@@ -406,8 +405,7 @@ impl NeuroNetPreferences {
         let tabs = &self.controls().sliding_tabs;
         for (tab_index, (button, text)) in tabs.iter().enumerate() {
             let offset_x = (tabs.len() - tab_index) as f64 * 0.1 + self.tab_slide.get();
-            let position =
-                Vector::new(if offset_x > 0.0 { 0.0 } else { offset_x as f32 }, 0.0, 0.0);
+            let position = Vec3::new(if offset_x > 0.0 { 0.0 } else { offset_x as f32 }, 0.0, 0.0);
             button.move_to(position);
             text.move_to(position);
         }
@@ -1815,7 +1813,7 @@ impl NeuroNetPreferences {
                 }
                 Self::IDS_OPTION_GRAPHICS_DETAIL => {
                     scroll.set_size(0.353 + shift, 0.018);
-                    scroll.move_to(Vector::new(-0.11, 0.0, 0.0));
+                    scroll.move_to(Vec3::new(-0.11, 0.0, 0.0));
                     if !self.spreading_detail.get() {
                         let applied = applied_value(&PerformanceOptions::require_callback(
                             "general_graphics",
@@ -2507,13 +2505,13 @@ impl Window3D for NeuroNetPreferences {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -2577,7 +2575,7 @@ impl Window3D for NeuroNetPreferences {
         if in_game {
             self.show_interface_page();
         }
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         self.move_to(self.window3_d_base().transform.get().translation);
         self.window3_d_base().z_order.set(100);
         self.window3_d_base()
@@ -2608,14 +2606,12 @@ impl Window3D for NeuroNetPreferences {
                 self.show_interface_page();
                 self.show_interface_page();
                 self.page_chosen.set(false);
-                controls.r#box().move_to(Vector::new(0.0, 0.0, 0.0));
+                controls.r#box().move_to(Vec3::new(0.0, 0.0, 0.0));
                 self.tab_slide.set(1.0);
             } else {
-                controls.r#box().move_to(Vector::new(
-                    (self.tab_slide.get() * -1.2) as f32,
-                    0.0,
-                    0.0,
-                ));
+                controls
+                    .r#box()
+                    .move_to(Vec3::new((self.tab_slide.get() * -1.2) as f32, 0.0, 0.0));
             }
             if self.tab_slide.get() > -0.8 && self.tab_slide.get() < -0.1 {
                 InterfaceSound::play(InterfaceSoundId::MotionSwish);
@@ -2640,7 +2636,7 @@ impl Window3D for NeuroNetPreferences {
             }
             controls
                 .r#box()
-                .move_to(Vector::new((self.tab_slide.get() * -1.2) as f32, 0.0, 0.0));
+                .move_to(Vec3::new((self.tab_slide.get() * -1.2) as f32, 0.0, 0.0));
         }
         if in_game {
             Self::show_chosen_page(&self.rc());
@@ -2663,7 +2659,7 @@ impl Window3D for NeuroNetPreferences {
                 self.model_turn_degrees.get()
             };
             let orientation =
-                OrientationMatrices::from_yaw_pitch_roll(Vector::new(degrees as f32, 0.0, 0.0));
+                OrientationMatrices::from_yaw_pitch_roll(Vec3::new(degrees as f32, 0.0, 0.0));
             if let Some(instance) = controls.r#box().window_control_base().object.instance() {
                 instance.set_orientation(orientation);
                 instance.update_joints();
@@ -2874,14 +2870,14 @@ pub struct NeuroNetPreferencesControlSet {
 impl NeuroNetPreferencesControlSet {
     pub fn new(window: &Rc<NeuroNetPreferences>) -> Rc<Self> {
         type Window = NeuroNetPreferences;
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         let in_game = window.in_game.get();
         let r#box = if in_game {
             window.create_static(
                 Some("Options_BlackPlane"),
                 StaticSpec {
                     model: Some(WindowManager::BLACK_PLANE),
-                    position: Vector::new(0.0, 0.0, -1.0),
+                    position: Vec3::new(0.0, 0.0, -1.0),
                     hardpoint: None,
                     size: zero,
                     z_enable: false,
@@ -2897,7 +2893,7 @@ impl NeuroNetPreferencesControlSet {
                 Some("OptionsBox"),
                 StaticSpec {
                     model: Some("Interface\\NeuroNet\\Inventory\\FRONT_options_box2.cmp"),
-                    position: Vector::new(0.0, -0.075, -1.0),
+                    position: Vec3::new(0.0, -0.075, -1.0),
                     hardpoint: None,
                     size: zero,
                     z_enable: false,
@@ -2915,7 +2911,7 @@ impl NeuroNetPreferencesControlSet {
                 Some("big box"),
                 StaticSpec {
                     model: Some("Interface\\NeuroNet\\Inventory\\FRONT_shortoptions_box2.cmp"),
-                    position: Vector::new(0.15, -0.051, -1.0),
+                    position: Vec3::new(0.15, -0.051, -1.0),
                     hardpoint: None,
                     size: zero,
                     z_enable: false,
@@ -2936,9 +2932,9 @@ impl NeuroNetPreferencesControlSet {
                     toggled_model: None,
                     sound: Some("ui_select_item"),
                     event_name: None,
-                    offset: Vector::new(0.43, 0.231, 0.0),
+                    offset: Vec3::new(0.43, 0.231, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.02, 0.02, 0.0),
+                    size: Vec3::new(0.02, 0.02, 0.0),
                     no_mesh_render: false,
                     no_color_change: false,
                     tool_tip: ResourceStrings::IDS_CLOSE,
@@ -2949,7 +2945,7 @@ impl NeuroNetPreferencesControlSet {
         });
         let make_text = |name: &str,
                          font: &str,
-                         position: Vector,
+                         position: Vec3,
                          width: f32,
                          height: f32,
                          ids: StringId,
@@ -2975,7 +2971,7 @@ impl NeuroNetPreferencesControlSet {
             TextAlignment::Center,
             TextAlignment::Far,
         );
-        let title_position = Vector::new(-0.09, if in_game { 0.247 } else { 0.279 }, 0.0);
+        let title_position = Vec3::new(-0.09, if in_game { 0.247 } else { 0.279 }, 0.0);
         let screen_title = make_text(
             "Screen Title",
             "PageHeader",
@@ -3001,9 +2997,9 @@ impl NeuroNetPreferencesControlSet {
                     toggled_model: None,
                     sound: Some("ui_select_item"),
                     event_name: None,
-                    offset: Vector::new(tab_x, y, 0.0),
+                    offset: Vec3::new(tab_x, y, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.13, height, 0.0),
+                    size: Vec3::new(0.13, height, 0.0),
                     no_mesh_render: false,
                     no_color_change: false,
                     tool_tip: StringId::None,
@@ -3025,7 +3021,7 @@ impl NeuroNetPreferencesControlSet {
             let text = make_text(
                 name,
                 "ButtonText",
-                Vector::new(text_x, y as f32, 0.0),
+                Vec3::new(text_x, y as f32, 0.0),
                 0.258,
                 0.03,
                 ids,
@@ -3069,21 +3065,20 @@ impl NeuroNetPreferencesControlSet {
         let tab_texts = vec![keys_text, interface_text, video_text, audio_text];
 
         let top: f32 = if in_game { 0.195 } else { 0.205 };
-        let make_button =
-            |name: &str, position: Vector, size: Vector, sides: Option<FrameSides>| {
-                window.create_button(
-                    Some(name),
-                    WireButtonSpec {
-                        sound: Some("ui_select_item"),
-                        position,
-                        size,
-                        white: false,
-                        tool_tip: StringId::None,
-                        command: UserCommand::None,
-                        sides,
-                    },
-                )
-            };
+        let make_button = |name: &str, position: Vec3, size: Vec3, sides: Option<FrameSides>| {
+            window.create_button(
+                Some(name),
+                WireButtonSpec {
+                    sound: Some("ui_select_item"),
+                    position,
+                    size,
+                    white: false,
+                    tool_tip: StringId::None,
+                    command: UserCommand::None,
+                    sides,
+                },
+            )
+        };
         let mut option_title_texts = Vec::new();
         let mut option_texts = Vec::new();
         let mut option_toggles = Vec::new();
@@ -3100,7 +3095,7 @@ impl NeuroNetPreferencesControlSet {
             option_title_texts.push(make_text(
                 &format!("opt_titleText {index}"),
                 "PageHeader",
-                Vector::new(-0.03, row_y, 0.0),
+                Vec3::new(-0.03, row_y, 0.0),
                 0.215,
                 0.03,
                 StringId::None,
@@ -3110,7 +3105,7 @@ impl NeuroNetPreferencesControlSet {
             let option_text = make_text(
                 &format!("opt_text {index}"),
                 "SubHeader",
-                Vector::new(0.0, row_y, 0.0),
+                Vec3::new(0.0, row_y, 0.0),
                 0.215,
                 0.03,
                 StringId::None,
@@ -3127,9 +3122,9 @@ impl NeuroNetPreferencesControlSet {
                     toggled_model: Some("Interface\\NeuroNet\\Inventory\\repairblackbox.3db"),
                     sound: Some("ui_shipview_select"),
                     event_name: None,
-                    offset: Vector::new(0.415, row_y, 0.0),
+                    offset: Vec3::new(0.415, row_y, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.015, 0.015, 0.0),
+                    size: Vec3::new(0.015, 0.015, 0.0),
                     no_mesh_render: false,
                     no_color_change: false,
                     tool_tip: Window::IDS_ENABLED,
@@ -3145,7 +3140,7 @@ impl NeuroNetPreferencesControlSet {
             option_toggle_texts.push(make_text(
                 &format!("opt_toggleText {index}"),
                 "SubHeader",
-                Vector::new(0.28, row_y - 0.003, 0.0),
+                Vec3::new(0.28, row_y - 0.003, 0.0),
                 0.22,
                 0.03,
                 StringId::None,
@@ -3154,7 +3149,7 @@ impl NeuroNetPreferencesControlSet {
             ));
             let scroll = window.create_scroll(
                 Some(&format!("opt_scroll {index}")),
-                Vector::new(0.19, top + 0.007 - index as f32 * 0.035, -1.0),
+                Vec3::new(0.19, top + 0.007 - index as f32 * 0.035, -1.0),
                 0.24,
                 0.014,
                 ScrollRange {
@@ -3170,7 +3165,7 @@ impl NeuroNetPreferencesControlSet {
             option_small_texts.push(make_text(
                 &format!("opt_smallText {index}"),
                 "HudSmall",
-                Vector::new(0.133, row_y, 0.0),
+                Vec3::new(0.133, row_y, 0.0),
                 0.11,
                 0.02,
                 StringId::None,
@@ -3180,7 +3175,7 @@ impl NeuroNetPreferencesControlSet {
             option_scroll_texts_left.push(make_text(
                 &format!("opt_scrollTextLeft {index}"),
                 "ToolTip",
-                Vector::new(0.26, row_y + 0.017, 0.0),
+                Vec3::new(0.26, row_y + 0.017, 0.0),
                 0.11,
                 0.02,
                 StringId::None,
@@ -3190,7 +3185,7 @@ impl NeuroNetPreferencesControlSet {
             option_scroll_texts_right.push(make_text(
                 &format!("opt_scrollTextRight {index}"),
                 "ToolTip",
-                Vector::new(0.359, row_y + 0.017, 0.0),
+                Vec3::new(0.359, row_y + 0.017, 0.0),
                 0.11,
                 0.02,
                 StringId::None,
@@ -3199,8 +3194,8 @@ impl NeuroNetPreferencesControlSet {
             ));
             let small_button = make_button(
                 &format!("opt_smallBtn {index}"),
-                Vector::new(0.32, row_y, 0.0),
-                Vector::new(0.09, 0.011, 0.0),
+                Vec3::new(0.32, row_y, 0.0),
+                Vec3::new(0.09, 0.011, 0.0),
                 None,
             );
             small_button
@@ -3212,7 +3207,7 @@ impl NeuroNetPreferencesControlSet {
             option_small_button_texts.push(make_text(
                 &format!("opt_smallBtnText {index}"),
                 "ItemName",
-                Vector::new(0.32, row_y - 0.003, 0.0),
+                Vec3::new(0.32, row_y - 0.003, 0.0),
                 0.18,
                 0.03,
                 StringId::None,
@@ -3222,7 +3217,7 @@ impl NeuroNetPreferencesControlSet {
             let choice_y = index as f32 * 0.035;
             let cycle = window.create_cycle(
                 Some(&format!("opt_cycle {index}")),
-                Vector::new(0.415, 0.219 - choice_y, -1.0),
+                Vec3::new(0.415, 0.219 - choice_y, -1.0),
                 0.012,
                 0.025,
                 ScrollRange {
@@ -3236,8 +3231,8 @@ impl NeuroNetPreferencesControlSet {
             let choice_box = |name: &str, x: f32, width: f32| {
                 window.create_wire_static(
                     Some(&format!("{name} {index}")),
-                    Vector::new(x, 0.412 - choice_y * 2.0, -1.0),
-                    Vector::new(width, 0.025, 0.0),
+                    Vec3::new(x, 0.412 - choice_y * 2.0, -1.0),
+                    Vec3::new(width, 0.025, 0.0),
                     false,
                     StringId::None,
                     None,
@@ -3250,7 +3245,7 @@ impl NeuroNetPreferencesControlSet {
             let text = make_text(
                 &format!("opt_cycleText {index}"),
                 "ItemName",
-                Vector::new(0.301, 0.202 - choice_y, 0.0),
+                Vec3::new(0.301, 0.202 - choice_y, 0.0),
                 0.219,
                 0.03,
                 StringId::None,
@@ -3268,7 +3263,7 @@ impl NeuroNetPreferencesControlSet {
 
         let options_scroll = window.create_scroll(
             Some("opt_rows_scroll"),
-            Vector::new(0.415, top + 0.015, -1.0),
+            Vec3::new(0.415, top + 0.015, -1.0),
             0.015,
             Window::OPTION_ROW_COUNT as f32 * 0.035 - 0.005,
             ScrollRange {
@@ -3281,22 +3276,22 @@ impl NeuroNetPreferencesControlSet {
         options_scroll.hide();
         let option_static_bar = window.create_wire_static(
             Some("opt_static_bar"),
-            Vector::new(0.31 + Window::SCROLLED_ROW_SHIFT / 2.0, 0.31, -1.0),
-            Vector::new(0.53 + Window::SCROLLED_ROW_SHIFT, 0.0295, 0.0),
+            Vec3::new(0.31 + Window::SCROLLED_ROW_SHIFT / 2.0, 0.31, -1.0),
+            Vec3::new(0.53 + Window::SCROLLED_ROW_SHIFT, 0.0295, 0.0),
             false,
             StringId::None,
             Some(FrameSides::top_only()),
         );
         let cancel_button = make_button(
             "opt_cancel_btn",
-            Vector::new(0.301, -0.295, 0.0),
-            Vector::new(0.07, 0.015, 0.0),
+            Vec3::new(0.301, -0.295, 0.0),
+            Vec3::new(0.07, 0.015, 0.0),
             None,
         );
         let defaults_button = make_button(
             "opt_set_defaults_btn",
-            Vector::new(-0.015, -0.295, 0.0),
-            Vector::new(0.07, 0.015, 0.0),
+            Vec3::new(-0.015, -0.295, 0.0),
+            Vec3::new(0.07, 0.015, 0.0),
             None,
         );
         cancel_button
@@ -3310,7 +3305,7 @@ impl NeuroNetPreferencesControlSet {
         let cancel_text = make_text(
             "opt_cancel_txt",
             "ItemName",
-            Vector::new(0.301, -0.297, 0.0),
+            Vec3::new(0.301, -0.297, 0.0),
             0.27,
             0.03,
             ResourceStrings::IDS_CANCEL,
@@ -3320,7 +3315,7 @@ impl NeuroNetPreferencesControlSet {
         let defaults_text = make_text(
             "opt_set_defaults_txt",
             "ItemName",
-            Vector::new(-0.015, -0.297, 0.0),
+            Vec3::new(-0.015, -0.297, 0.0),
             0.27,
             0.03,
             Window::IDS_DEFAULT,
@@ -3330,7 +3325,7 @@ impl NeuroNetPreferencesControlSet {
         let key_count = window.get_group_keys(0).len() as i32;
         let keymap_scroll = window.create_scroll(
             Some("keymap_scroll"),
-            Vector::new(0.415, 0.1055, -1.0),
+            Vec3::new(0.415, 0.1055, -1.0),
             0.015,
             0.36,
             ScrollRange {
@@ -3343,11 +3338,11 @@ impl NeuroNetPreferencesControlSet {
 
         let mut group_buttons = Vec::new();
         for button_index in 0..Window::KEY_GROUP_COUNT {
-            let position = Vector::new((button_index as f64 * 0.175 - 0.03) as f32, 0.19, 0.0);
+            let position = Vec3::new((button_index as f64 * 0.175 - 0.03) as f32, 0.19, 0.0);
             let button = make_button(
                 &format!("IGroup_Btn_Row{button_index}"),
                 position,
-                Vector::new(0.07, 0.015, 0.0),
+                Vec3::new(0.07, 0.015, 0.0),
                 None,
             );
             button.wire_static_control_base().blink_over.set(false);
@@ -3357,7 +3352,7 @@ impl NeuroNetPreferencesControlSet {
             make_text(
                 "IGroup_Txt_Row1",
                 "ItemName",
-                Vector::new(-0.028, 0.1875, 0.0),
+                Vec3::new(-0.028, 0.1875, 0.0),
                 0.125,
                 0.0295,
                 Window::IDS_SHIP_CONTROLS,
@@ -3367,7 +3362,7 @@ impl NeuroNetPreferencesControlSet {
             make_text(
                 "IGroup_Txt_Row2",
                 "ItemName",
-                Vector::new(0.148, 0.1875, 0.0),
+                Vec3::new(0.148, 0.1875, 0.0),
                 0.125,
                 0.0295,
                 Window::IDS_USER_INTERFACE,
@@ -3377,7 +3372,7 @@ impl NeuroNetPreferencesControlSet {
             make_text(
                 "IGroup_Txt_Row3",
                 "ItemName",
-                Vector::new(0.324, 0.1875, 0.0),
+                Vec3::new(0.324, 0.1875, 0.0),
                 0.125,
                 0.0295,
                 Window::IDS_MULTIPLAYER,
@@ -3398,10 +3393,10 @@ impl NeuroNetPreferencesControlSet {
             let button_y = (0.1745 - button_index as f64 * 0.059) as f32;
             let text_y =
                 |base: f32| (base as f64 - (button_index as f64 + 1.5) * 0.0295f32 as f64) as f32;
-            let button_size = Vector::new(0.15, 0.0295, 0.0);
+            let button_size = Vec3::new(0.15, 0.0295, 0.0);
             let button = make_button(
                 &format!("IBtn_Row{button_index}"),
-                Vector::new(0.34, button_y, -1.0),
+                Vec3::new(0.34, button_y, -1.0),
                 button_size,
                 Some(FrameSides::left_and_right()),
             );
@@ -3409,7 +3404,7 @@ impl NeuroNetPreferencesControlSet {
             key_buttons.push(button);
             let second_button = make_button(
                 &format!("IBtn_alt_Row{button_index}"),
-                Vector::new(0.64, button_y, -1.0),
+                Vec3::new(0.64, button_y, -1.0),
                 button_size,
                 None,
             );
@@ -3421,7 +3416,7 @@ impl NeuroNetPreferencesControlSet {
             let command_text = make_text(
                 &format!("ICommand_Row{button_index}"),
                 "ItemName",
-                Vector::new(-0.014, text_y(0.128), 0.0),
+                Vec3::new(-0.014, text_y(0.128), 0.0),
                 0.196,
                 0.03,
                 StringId::None,
@@ -3434,7 +3429,7 @@ impl NeuroNetPreferencesControlSet {
             let key_text = make_text(
                 &format!("IKey_Row{button_index}"),
                 "ItemName",
-                Vector::new(0.17, text_y(0.133), 0.0),
+                Vec3::new(0.17, text_y(0.133), 0.0),
                 0.145,
                 0.017,
                 StringId::None,
@@ -3444,7 +3439,7 @@ impl NeuroNetPreferencesControlSet {
             let second_key_text = make_text(
                 &format!("IKey_alt_Row{button_index}"),
                 "ItemName",
-                Vector::new(0.316, text_y(0.133), 0.0),
+                Vec3::new(0.316, text_y(0.133), 0.0),
                 0.145,
                 0.017,
                 StringId::None,
@@ -3459,7 +3454,7 @@ impl NeuroNetPreferencesControlSet {
         let keymap_primary_heading = make_text(
             "keymap_col1",
             "ItemName",
-            Vector::new(0.17, 0.1235, 0.0),
+            Vec3::new(0.17, 0.1235, 0.0),
             0.145,
             0.017,
             Window::IDS_PRIMARY,
@@ -3469,7 +3464,7 @@ impl NeuroNetPreferencesControlSet {
         let keymap_secondary_heading = make_text(
             "keymap_col2",
             "ItemName",
-            Vector::new(0.316, 0.1235, 0.0),
+            Vec3::new(0.316, 0.1235, 0.0),
             0.145,
             0.017,
             Window::IDS_SECONDARY,
@@ -3479,7 +3474,7 @@ impl NeuroNetPreferencesControlSet {
         let mouse_sensitivity_text = make_text(
             "mouse_sensitivity_text",
             "SubHeader",
-            Vector::new(-0.014, 0.151, 0.0),
+            Vec3::new(-0.014, 0.151, 0.0),
             0.215,
             0.03,
             Window::IDS_OPTION_MOUSE_SENSITIVITY,
@@ -3488,7 +3483,7 @@ impl NeuroNetPreferencesControlSet {
         );
         let mouse_sensitivity_scroll = window.create_scroll(
             Some("mouse_sensitivity_scroll"),
-            Vector::new(0.19, 0.158, -1.0),
+            Vec3::new(0.19, 0.158, -1.0),
             0.24,
             0.014,
             ScrollRange {
@@ -3501,11 +3496,11 @@ impl NeuroNetPreferencesControlSet {
         Window::make_discrete(&mouse_sensitivity_scroll);
         let mut row_frames = Vec::new();
         for index in 1..=Window::KEY_ROW_COUNT + 1 {
-            let position = Vector::new(0.287, (0.1745 - (index - 1) as f64 * 0.059) as f32, -1.0);
+            let position = Vec3::new(0.287, (0.1745 - (index - 1) as f64 * 0.059) as f32, -1.0);
             row_frames.push(window.create_wire_static(
                 Some(&format!("Istatics_Row{index}")),
                 position,
-                Vector::new(0.53, 0.0295, 0.0),
+                Vec3::new(0.53, 0.0295, 0.0),
                 false,
                 StringId::None,
                 Some(FrameSides::top_only()),
@@ -3520,7 +3515,7 @@ impl NeuroNetPreferencesControlSet {
             Some("CreditsMessageText"),
             0.5,
             0.44,
-            Vector::new(-0.113, 0.208, -1.0),
+            Vec3::new(-0.113, 0.208, -1.0),
             false,
         );
         credits_message.clear();
@@ -3538,7 +3533,7 @@ impl NeuroNetPreferencesControlSet {
             Some("SetKeyFrame"),
             StaticSpec {
                 model: Some(WindowManager::DIMMING_FRAME),
-                position: Vector::new(0.0, 0.0, -1.0),
+                position: Vec3::new(0.0, 0.0, -1.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -3553,7 +3548,7 @@ impl NeuroNetPreferencesControlSet {
         let set_key_top_text = make_text(
             "SetKeyFrameText1",
             "ConfirmText",
-            Vector::new(-0.011, 0.08, 0.0),
+            Vec3::new(-0.011, 0.08, 0.0),
             0.27,
             0.03,
             Window::IDS_PRESS_NEW_KEY_FOR,
@@ -3563,7 +3558,7 @@ impl NeuroNetPreferencesControlSet {
         let set_key_middle_text = make_text(
             "SetKeyFrameText2",
             "ConfirmText",
-            Vector::new(-0.011, 0.04, 0.0),
+            Vec3::new(-0.011, 0.04, 0.0),
             0.27,
             0.03,
             StringId::None,
@@ -3573,7 +3568,7 @@ impl NeuroNetPreferencesControlSet {
         let set_key_bottom_text = make_text(
             "SetKeyFrameText3",
             "ConfirmText",
-            Vector::new(-0.011, -0.006, 0.0),
+            Vec3::new(-0.011, -0.006, 0.0),
             0.27,
             0.03,
             StringId::None,
@@ -3582,14 +3577,14 @@ impl NeuroNetPreferencesControlSet {
         );
         let set_key_overwrite_button = make_button(
             "SetKeyOverwriteBtn",
-            Vector::new(-0.112, -0.07, 0.0),
-            Vector::new(0.1, 0.021, 0.0),
+            Vec3::new(-0.112, -0.07, 0.0),
+            Vec3::new(0.1, 0.021, 0.0),
             None,
         );
         let set_key_cancel_button = make_button(
             "SetKeyCancelBtn",
-            Vector::new(0.112, -0.07, 0.0),
-            Vector::new(0.1, 0.021, 0.0),
+            Vec3::new(0.112, -0.07, 0.0),
+            Vec3::new(0.1, 0.021, 0.0),
             None,
         );
         set_key_cancel_button
@@ -3599,7 +3594,7 @@ impl NeuroNetPreferencesControlSet {
         let set_key_overwrite_text = make_text(
             "keymap_keyBtnText1",
             "ButtonText",
-            Vector::new(-0.112, -0.07, 0.0),
+            Vec3::new(-0.112, -0.07, 0.0),
             0.27,
             0.03,
             Window::IDS_CONTINUE,
@@ -3609,7 +3604,7 @@ impl NeuroNetPreferencesControlSet {
         let set_key_cancel_text = make_text(
             "keymap_keyBtnText2",
             "ButtonText",
-            Vector::new(0.112, -0.07, 0.0),
+            Vec3::new(0.112, -0.07, 0.0),
             0.27,
             0.03,
             ResourceStrings::IDS_CANCEL,
@@ -3745,7 +3740,7 @@ impl NeuroNetPreferencesControlSet {
         }
     }
     fn shift_option_row(&self, row: usize, shift: f32) {
-        let offset = Vector::new(shift, 0.0, 0.0);
+        let offset = Vec3::new(shift, 0.0, 0.0);
         self.option_toggles[row].move_to(offset);
         self.option_scrolls[row].move_to(offset);
         self.option_small_texts[row].move_to(offset);

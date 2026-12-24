@@ -27,8 +27,7 @@ use crate::screens::Player;
 use crate::screens::create_window;
 use crate::screens::current;
 use crate::screens::to_upper_invariant;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::FormatArgument;
 use liberty_game::ResourceFormat;
 use liberty_game::common::StringId;
@@ -272,13 +271,13 @@ impl Window3D for NeuroNetArrivalText {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -290,7 +289,7 @@ impl Window3D for NeuroNetArrivalText {
             Some("ArrivalText"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.45, 0.24, 0.0),
+                position: Vec3::new(-0.45, 0.24, 0.0),
                 hardpoint: None,
                 width: 0.95,
                 height: 0.06,
@@ -303,7 +302,7 @@ impl Window3D for NeuroNetArrivalText {
         *self.text.borrow_mut() = Some(text.clone());
         text.set_custom_color(InterfaceColors::light_green(), true);
         text.hide();
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         self.move_to(self.window3_d_base().transform.get().translation);
         self.show_time_left.set(2.0);
         self.delay.set(4.0);

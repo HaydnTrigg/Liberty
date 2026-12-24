@@ -41,9 +41,7 @@ use crate::interface::window_control_move_to;
 use crate::interface::window3_d_turn_to;
 use crate::interface::window3_d_update;
 use crate::interface::window3_d_update_disabled;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::StringId;
 use liberty_platform::FloatConversion;
@@ -55,7 +53,7 @@ use std::rc::Weak;
 #[derive(Clone, Copy)]
 pub struct TextSpec<'a> {
     pub font: Option<&'a str>,
-    pub position: Vector,
+    pub position: Vec3,
     pub hardpoint: Option<&'a str>,
     pub width: f32,
     pub height: f32,
@@ -184,7 +182,7 @@ fn typed_text(text: &str, count: i32) -> &str {
     text
 }
 
-fn text_origin<This: TextControl + ?Sized>(this: &This) -> Vector {
+fn text_origin<This: TextControl + ?Sized>(this: &This) -> Vec3 {
     let base = this.text_control_base();
     let mut position = this.get_hardpoint_position();
     if !base.top_left.get() {
@@ -197,9 +195,9 @@ fn text_origin<This: TextControl + ?Sized>(this: &This) -> Vector {
 pub trait TextControl: WindowControl {
     fn text_control_base(&self) -> &TextControlBase;
     fn text_control_rc(&self) -> Rc<dyn TextControl>;
-    fn get_half_size(&self, half: &mut Vector) {
+    fn get_half_size(&self, half: &mut Vec3) {
         let base = self.text_control_base();
-        *half = Vector::new(base.width.get() * 0.5, base.height.get() * 0.5, 0.0);
+        *half = Vec3::new(base.width.get() * 0.5, base.height.get() * 0.5, 0.0);
     }
     fn block(&self) -> Rc<TextBlock> {
         self.text_control_base()
@@ -285,7 +283,7 @@ pub trait TextControl: WindowControl {
             self.block().set_font(Some(font));
         }
     }
-    fn place_box(&self, r#box: &Rc<TextBox>, position: Vector, extent: ScreenPoint) {
+    fn place_box(&self, r#box: &Rc<TextBox>, position: Vec3, extent: ScreenPoint) {
         let base = self.text_control_base();
         if base.keeps_place.get() {
             if base.cached_width.get() != DisplayManager::screen_width() {
@@ -400,18 +398,18 @@ pub fn text_control_setup<This: TextControl + ?Sized>(
     true
 }
 
-pub fn text_control_hit_test<This: TextControl + ?Sized>(this: &This, mouse: Vector) -> bool {
+pub fn text_control_hit_test<This: TextControl + ?Sized>(this: &This, mouse: Vec3) -> bool {
     let base = this.text_control_base();
     if base.tool_tip_ids.get() == StringId::None && !base.clickable.get() {
         return false;
     }
 
-    let mut half_size = Vector::default();
+    let mut half_size = Vec3::default();
     this.get_half_size(&mut half_size);
     let mut center = this.get_position();
     center.x += half_size.x;
     center.y -= half_size.y;
-    if !WindowSize::from(half_size).hit(Transform::from_translation(center), mouse) {
+    if !WindowSize::from(half_size).hit(Affine3::from_translation(center), mouse) {
         return false;
     }
 
@@ -481,7 +479,7 @@ pub fn text_control_draw<This: TextControl + ?Sized>(this: &This) {
         } else {
             Font::set_color(base.color.get());
             if base.clickable.get() {
-                let mut ray = Vector::default();
+                let mut ray = Vec3::default();
                 MouseRay::direction(&mut ray);
                 if this.hit_test(ray) && base.mouse_blink.get() {
                     Font::set_color(InterfaceColors::blink());
@@ -538,7 +536,7 @@ pub fn text_control_on_mouse_button<This: TextControl + ?Sized>(
     false
 }
 
-pub fn text_control_move_to<This: TextControl + ?Sized>(this: &This, position: Vector) {
+pub fn text_control_move_to<This: TextControl + ?Sized>(this: &This, position: Vec3) {
     this.window_control_base().hardpoint_found.set(true);
     window_control_move_to(this, text_origin(this) + position);
     let width = this.text_control_base().width.get();
@@ -547,7 +545,7 @@ pub fn text_control_move_to<This: TextControl + ?Sized>(this: &This, position: V
     }
 }
 
-pub fn text_control_turn_to<This: TextControl + ?Sized>(this: &This, orientation: Matrix3) {
+pub fn text_control_turn_to<This: TextControl + ?Sized>(this: &This, orientation: Mat3) {
     this.window_control_base().hardpoint_found.set(true);
     window3_d_turn_to(this, orientation * this.get_hardpoint_orientation());
 }
@@ -610,7 +608,7 @@ pub fn text_control_update<This: TextControl + ?Sized>(this: &This) {
     }
 }
 
-pub fn text_control_set_model_offset<This: TextControl + ?Sized>(this: &This, offset: Vector) {
+pub fn text_control_set_model_offset<This: TextControl + ?Sized>(this: &This, offset: Vec3) {
     this.window_control_base().offset.set(offset);
     if this.window_control_base().object.instance().is_some() {
         window_control_move_to(this, text_origin(this) + offset);
@@ -666,13 +664,13 @@ impl Window3D for TextControlBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         text_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         text_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         text_control_turn_to(self, orientation)
     }
     fn setup(
@@ -714,7 +712,7 @@ impl WindowControl for TextControlBase {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         text_control_set_model_offset(self, offset)
     }
     fn replace_text(&self, text: Option<&str>) {

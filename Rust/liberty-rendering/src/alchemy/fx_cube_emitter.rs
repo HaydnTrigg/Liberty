@@ -1,12 +1,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{MathConstants, Vector};
+use liberty_engine::mathematics::MathConstants;
 
 use super::{
     FxCubeEmitterProperties, FxEmitter, FxMath, FxNode, FxNodeProperties, FxParticleMotion,
     FxRandom,
 };
+use glam::Vec3;
 
 pub(crate) struct FxCubeEmitter {
     min_angle: Cell<f32>,
@@ -52,8 +53,8 @@ impl FxCubeEmitter {
         _node: &FxNode,
         emitter: &FxEmitter,
         particle_age: f32,
-        position: Vector,
-        velocity: Vector,
+        position: Vec3,
+        velocity: Vec3,
     ) {
         let direction = FxMath::cone_direction(self.min_angle.get(), self.angle_range.get());
         let y = (FxRandom::next() - 0.5) * self.height.get() * 2.0;
@@ -61,7 +62,7 @@ impl FxCubeEmitter {
         let z = (FxRandom::next() - 0.5) * self.depth.get() * 2.0;
         let motion = FxParticleMotion {
             velocity: direction,
-            position: Vector::new(x, y, z),
+            position: Vec3::new(x, y, z),
         };
         emitter.launch(motion, particle_age, position, velocity);
     }

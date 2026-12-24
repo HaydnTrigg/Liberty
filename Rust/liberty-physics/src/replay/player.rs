@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
 use indexmap::IndexMap;
-use liberty_engine::mathematics::{Quaternion, Vector};
 use liberty_files::file_systems::FileSystem;
 
 use crate::replay::{Callback, Function, Record, ReplayUser, TraceReader};
@@ -16,6 +15,7 @@ use crate::world::{
     PhysicsPhantomParameters, PhysicsRayHit, PhysicsShape, PhysicsSurface, PhysicsWorld,
     PhysicsWorldParameters,
 };
+use glam::{Quat, Vec3};
 
 #[derive(Clone)]
 pub enum Handle {
@@ -312,11 +312,11 @@ impl Replay {
         self.reader.read_bytes(size as i64)
     }
 
-    fn read_vector(&self) -> Vector {
+    fn read_vector(&self) -> Vec3 {
         TraceReader::vector_at(self.read_structure(12), 0)
     }
 
-    fn read_quaternion(&self) -> Quaternion {
+    fn read_quaternion(&self) -> Quat {
         TraceReader::quaternion_at(self.read_structure(16), 0)
     }
 
@@ -424,13 +424,13 @@ impl Replay {
         self.put_bytes(&value.to_le_bytes());
     }
 
-    fn put_vector(&self, vector: &Vector) {
+    fn put_vector(&self, vector: &Vec3) {
         self.put_f32(vector.x);
         self.put_f32(vector.y);
         self.put_f32(vector.z);
     }
 
-    fn put_quaternion(&self, quaternion: &Quaternion) {
+    fn put_quaternion(&self, quaternion: &Quat) {
         self.put_f32(quaternion.x);
         self.put_f32(quaternion.y);
         self.put_f32(quaternion.z);
@@ -489,12 +489,12 @@ impl Replay {
         self.check("an output");
     }
 
-    fn output_vector(&self, output: &Vector) {
+    fn output_vector(&self, output: &Vec3) {
         self.put_vector(output);
         self.check("an output");
     }
 
-    fn output_quaternion(&self, output: &Quaternion) {
+    fn output_quaternion(&self, output: &Quat) {
         self.put_quaternion(output);
         self.check("an output");
     }
@@ -1449,11 +1449,7 @@ impl Replay {
         self.end_callback(outer);
     }
 
-    pub fn predict(
-        &self,
-        golem_user: &ReplayUser,
-        delta_time: f32,
-    ) -> (Vector, Vector, Quaternion) {
+    pub fn predict(&self, golem_user: &ReplayUser, delta_time: f32) -> (Vec3, Vec3, Quat) {
         let outer = self.begin_callback(Callback::RemotePredict);
         self.check_user(golem_user.address);
         self.check_argument_f32(delta_time);

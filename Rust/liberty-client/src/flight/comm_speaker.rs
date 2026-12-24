@@ -32,10 +32,8 @@ use crate::interface::Window3D;
 use crate::interface::WindowCast;
 use crate::interface::WindowControl;
 use crate::interface::WindowManager;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::animation::AnimationOptions;
 use liberty_game::common::Costume;
 use liberty_game::common::CostumeDescriptions;
@@ -65,9 +63,9 @@ pub struct CommSpeaker {
     pub view: Rc<CommView>,
     pub head: RefCell<Option<Rc<EngineCharacter>>>,
     pub no_head: Cell<bool>,
-    pub head_rotation: Cell<Matrix3>,
-    pub male_offset: Cell<Vector>,
-    pub female_offset: Cell<Vector>,
+    pub head_rotation: Cell<Mat3>,
+    pub male_offset: Cell<Vec3>,
+    pub female_offset: Cell<Vec3>,
     pub message_name_ids: Cell<StringId>,
     pub silence_left: Cell<f32>,
     pub text_window: RefCell<Option<Rc<dyn Window3D>>>,
@@ -163,8 +161,8 @@ impl CommSpeaker {
             *self.head.borrow_mut() = head.clone();
             self.no_head.set(false);
             if let Some(head) = head {
-                let mut transform = Transform::identity();
-                transform.orientation = self.head_rotation.get();
+                let mut transform = Affine3::IDENTITY;
+                transform.matrix3 = self.head_rotation.get();
                 let gender = CostumeDescriptions::required().get_costume_gender(costume);
                 if gender == Gender::Male {
                     transform.translation = self.male_offset.get();
@@ -176,7 +174,7 @@ impl CommSpeaker {
                 }
                 head.set_floor_height(transform.translation.y);
                 head.set_position(transform.translation);
-                head.set_orientation(transform.orientation);
+                head.set_orientation(transform.matrix3);
 
                 let scripts = profile.get_scripts();
                 for script in &scripts {
@@ -221,7 +219,7 @@ impl CommSpeaker {
         control.initialize(
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(-0.51, 0.229, -1.0),
+                position: Vec3::new(-0.51, 0.229, -1.0),
                 hardpoint: None,
                 width: 0.129,
                 height: 0.06,
@@ -354,7 +352,7 @@ impl CommSpeaker {
         EngineLightBase::disable_all();
         RenderHost::pipeline().borrow_mut().states().ambient = 0xFFFFFFFF;
         RenderHost::pipeline().borrow_mut().states().cull_mode = CullMode::None;
-        let world = Transform::from_translation(Vector::new(0.0, 0.0, 0.0));
+        let world = Affine3::from_translation(Vec3::new(0.0, 0.0, 0.0));
         OpenGl::world_transform(None, world);
         OpenGl::disable(GlCapability::DepthTest);
         OpenGl::disable(GlCapability::CullFace);
@@ -364,7 +362,7 @@ impl CommSpeaker {
         OpenGl::begin(PrimitiveMode::Lines);
         let color = InterfaceColors::light_blue_alpha();
         OpenGl::color4ubv(&[color.r, color.g, color.b, color.a]);
-        let top_left = self.view.window_position.get() + Vector::new(-0.105, 0.105, 0.0);
+        let top_left = self.view.window_position.get() + Vec3::new(-0.105, 0.105, 0.0);
         let mut top_right = top_left;
         top_right.x += Self::FRAME_SIZE;
         let mut bottom_left = top_left;

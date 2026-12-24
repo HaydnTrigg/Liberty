@@ -1,6 +1,5 @@
 use crate::interface::Object3D;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use std::rc::Rc;
 
 #[derive(Clone, Copy, Default)]
@@ -21,13 +20,13 @@ impl WindowSize {
     pub fn new_x_y_z(x: f32, y: f32, z: f32) -> Self {
         Self { x, y, z }
     }
-    pub fn hit(&self, box_transform: Transform, mouse: Vector) -> bool {
+    pub fn hit(&self, box_transform: Affine3, mouse: Vec3) -> bool {
         if self.x == 0.0 && self.y == 0.0 && self.z == 0.0 {
             return false;
         }
 
         let origin = -box_transform.translation;
-        let local_mouse = box_transform.inverse_rotate_translate(mouse);
+        let local_mouse = box_transform.inverse().transform_point3(mouse);
         let direction = local_mouse - origin;
         if direction.x != 0.0 {
             let distance = -(origin.x / direction.x);
@@ -70,14 +69,14 @@ impl WindowSize {
     }
 }
 
-impl From<WindowSize> for Vector {
-    fn from(value: WindowSize) -> Vector {
-        Vector::new(value.x, value.y, value.z)
+impl From<WindowSize> for Vec3 {
+    fn from(value: WindowSize) -> Vec3 {
+        Vec3::new(value.x, value.y, value.z)
     }
 }
 
-impl From<Vector> for WindowSize {
-    fn from(value: Vector) -> WindowSize {
+impl From<Vec3> for WindowSize {
+    fn from(value: Vec3) -> WindowSize {
         Self::new_x_y_z(value.x, value.y, value.z)
     }
 }

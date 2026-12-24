@@ -21,7 +21,7 @@ use crate::server::DockHostResponse;
 use crate::server::ShipAiInstantTradelaneDirective;
 use crate::server::ShipAiOperation;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -107,8 +107,8 @@ impl Behavior for InstantTradeLaneBehavior {
             LaneStep::Start => {
                 if self.next_ring.borrow().is_none() {
                     let mut start: Option<Rc<dyn ReadOnlySpaceObject>> = None;
-                    let mut lane_position = Vector::default();
-                    let mut lane_direction = Vector::default();
+                    let mut lane_position = Vec3::default();
+                    let mut lane_direction = Vec3::default();
                     let ring = self
                         .ring
                         .borrow()

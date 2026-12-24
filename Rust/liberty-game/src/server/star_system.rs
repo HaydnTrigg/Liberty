@@ -145,10 +145,8 @@ use crate::server::space::ServerObject;
 use crate::server::space::ServerShip;
 use crate::server::space::ServerSolar;
 use crate::server::space::ServerSpace;
+use glam::{Mat3, Quat, Vec3};
 use indexmap::IndexSet;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
@@ -713,9 +711,7 @@ impl StarSystem {
         parameters
             .base
             .angular_velocity
-            .set(RandomPoints::inside_sphere(
-                launch.velocity.get().magnitude(),
-            ));
+            .set(RandomPoints::inside_sphere(launch.velocity.get().length()));
         parameters.owner.set(launch.owner_id.get());
         Self::require_common::<Mine>(&mine.common_simple_object()).initialize_create_parameters(
             &(parameters.clone() as Rc<dyn crate::common::ProjectileCreateParameters>),
@@ -731,7 +727,7 @@ impl StarSystem {
         packet.position.set(parameters.base.position.get());
         packet
             .orientation
-            .set(Quaternion::from_matrix(parameters.base.orientation.get()));
+            .set(Quat::from_mat3(&parameters.base.orientation.get()));
         packet.velocity.set(parameters.base.velocity.get());
         packet
             .angular_velocity
@@ -778,9 +774,7 @@ impl StarSystem {
         parameters
             .base
             .angular_velocity
-            .set(RandomPoints::inside_sphere(
-                launch.velocity.get().magnitude(),
-            ));
+            .set(RandomPoints::inside_sphere(launch.velocity.get().length()));
         parameters.owner.set(launch.owner_id.get());
         Self::require_common::<CounterMeasure>(&counter_measure.common_simple_object())
             .initialize_create_parameters(
@@ -800,7 +794,7 @@ impl StarSystem {
         packet.position.set(parameters.base.position.get());
         packet
             .orientation
-            .set(Quaternion::from_matrix(parameters.base.orientation.get()));
+            .set(Quat::from_mat3(&parameters.base.orientation.get()));
         packet.velocity.set(parameters.base.velocity.get());
         packet
             .angular_velocity
@@ -858,9 +852,9 @@ impl StarSystem {
         packet.archetype_id.set(launch.munition.get_id());
         packet.id.set(parameters.base.base.id.get());
         packet.position.set(parameters.base.base.position.get());
-        packet.orientation.set(Quaternion::from_matrix(
-            parameters.base.base.orientation.get(),
-        ));
+        packet
+            .orientation
+            .set(Quat::from_mat3(&parameters.base.base.orientation.get()));
         packet.owner_id.set(launch.owner_id.get());
         packet.target_sub_object.set(launch.target_sub_object.get());
         packet.target_id.set(launch.target_id.get());
@@ -960,7 +954,7 @@ impl StarSystem {
             .base
             .base
             .orientation
-            .set(Matrix3::from_quaternion(info.base.orientation.get()));
+            .set(Mat3::from_quat(info.base.orientation.get()));
         parameters.visit.set(solar_info.visit.get());
         parameters.base.base_2.set(info.base.base_2.get());
         parameters.dock_base.set(info.base.base_2.get());
@@ -1054,7 +1048,7 @@ impl StarSystem {
                 .base
                 .base
                 .orientation
-                .set(Matrix3::from_quaternion(creation.base.orientation.get()));
+                .set(Mat3::from_quat(creation.base.orientation.get()));
             parameters.base.base.velocity.set(creation.velocity.get());
             parameters
                 .base
@@ -1216,7 +1210,7 @@ impl StarSystem {
                 }
 
                 let mut direction = simple.get_center_of_mass() - event.position.get();
-                let length_squared = direction.magnitude_squared();
+                let length_squared = direction.length_squared();
                 if length_squared != 0.0 {
                     direction *= 1.0 / length_squared.sqrt();
                 } else {
@@ -1338,7 +1332,7 @@ impl StarSystem {
         &self,
         ids: &mut [ObjectId],
         max_ids: u32,
-        position: Vector,
+        position: Vec3,
         radius: f32,
         types: ObjectTypeSet,
     ) -> u32 {
@@ -1732,8 +1726,8 @@ impl StarSystem {
         &self,
         ship: &Rc<dyn ServerObject>,
         gate: Option<&Rc<dyn ServerObject>>,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
     ) {
         let mut r#type = ObjectType::None;
         if let Some(gate) = gate {
@@ -1757,7 +1751,7 @@ impl StarSystem {
         packet.ship.set(ship.get_id());
         packet.gate_type.set(r#type);
         packet.position.set(position);
-        packet.orientation.set(Quaternion::from_matrix(orientation));
+        packet.orientation.set(Quat::from_mat3(&orientation));
         let module = ServerModule::current();
         let observers = self.observers.borrow().clone();
         for observer in &observers {
@@ -1857,8 +1851,8 @@ impl StarSystem {
         &self,
         ship: &Rc<dyn ServerObject>,
         parameters: &Rc<PhysicsSystemCreateParameters>,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
     ) {
         parameters.system.set(self.get_id());
 
@@ -1867,7 +1861,7 @@ impl StarSystem {
         transform.translation = position;
         common_object.engine_object_base().transform.set(transform);
         let mut transform = common_object.engine_object_base().transform.get();
-        transform.orientation = orientation;
+        transform.matrix3 = orientation;
         common_object.engine_object_base().transform.set(transform);
         let instance = common_object.engine_object_base().instance.borrow().clone();
         if let Some(instance) = instance {
@@ -2178,7 +2172,7 @@ impl StarSystem {
     }
     pub fn spawn_loot(
         &self,
-        position: Vector,
+        position: Vec3,
         crate_: ArchetypeId,
         contents: ArchetypeId,
         units: u32,
@@ -2208,13 +2202,13 @@ impl StarSystem {
         loot.hit_points
             .set(loot.crate_().archetype_root_base().hit_points.get());
         loot.position.set(position);
-        loot.orientation.set(Matrix3::identity());
+        loot.orientation.set(Mat3::IDENTITY);
         loot.velocity.set(RandomPoints::inside_sphere(20.0));
         loot.angular_velocity.set(RandomPoints::inside_sphere(3.0));
         self.create_loot(ObjectId::none(), LootKind::Spawned, &[loot], 1);
     }
     pub fn send_comm(&self, comm: &CommMessage, global: bool) {
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         let no_sender = !comm.sender.is_valid();
         if !no_sender {
             let Some(object) = self.find(comm.sender) else {
@@ -2244,7 +2238,7 @@ impl StarSystem {
             } else if global {
                 let object = self.find(ship);
                 if object.is_some_and(|object| {
-                    (object.get_position() - position).magnitude_squared()
+                    (object.get_position() - position).length_squared()
                         <= Self::GLOBAL_COMM_RANGE_SQUARED
                 }) {
                     observer.send_comm(comm);
@@ -2357,7 +2351,7 @@ impl StarSystem {
             }
         }
     }
-    pub fn guns_fired(&self, shooter: ObjectId, guns: &[u16], target: Vector, client: ClientId) {
+    pub fn guns_fired(&self, shooter: ObjectId, guns: &[u16], target: Vec3, client: ClientId) {
         let request = FireWeaponRequest::new();
         request.object.set(shooter);
         request.target.set(target);
@@ -2787,7 +2781,7 @@ impl StarSystem {
         creation
             .base
             .orientation
-            .set(Quaternion::from_matrix(ship.get_orientation()));
+            .set(Quat::from_mat3(&ship.get_orientation()));
         creation.velocity.set(ship.get_velocity());
         creation.angular_velocity.set(ship.get_angular_velocity());
         creation.base.id.set(ship.get_id());
@@ -2837,7 +2831,7 @@ impl StarSystem {
         creation
             .base
             .orientation
-            .set(Quaternion::from_matrix(solar.get_orientation()));
+            .set(Quat::from_mat3(&solar.get_orientation()));
         creation.base.id.set(solar.get_id());
         creation.base.loadout.set(0);
         solar.get_equipment_items(&creation.base.equipment);
@@ -2894,7 +2888,7 @@ impl StarSystem {
 
         item.position.set(loot.get_position());
         item.orientation
-            .set(Quaternion::from_matrix(loot.get_orientation()));
+            .set(Quat::from_mat3(&loot.get_orientation()));
         item.velocity.set(loot.get_velocity());
         item.temporary.set(loot.temporary.get());
     }
@@ -2904,7 +2898,7 @@ impl StarSystem {
         packet.launcher_id.set(SubObjectIds::NONE);
         packet
             .orientation
-            .set(Quaternion::from_matrix(projectile.get_orientation()));
+            .set(Quat::from_mat3(&projectile.get_orientation()));
         packet.owner_id.set(projectile.get_owner());
         packet.position.set(projectile.get_position());
         packet.velocity.set(projectile.get_velocity());
@@ -2915,7 +2909,7 @@ impl StarSystem {
         packet.position.set(guided.get_position());
         packet
             .orientation
-            .set(Quaternion::from_matrix(guided.get_orientation()));
+            .set(Quat::from_mat3(&guided.get_orientation()));
         packet.owner_id.set(guided.get_owner());
         packet.target_id.set(match guided.get_target() {
             Some(target) => target.get_id(),

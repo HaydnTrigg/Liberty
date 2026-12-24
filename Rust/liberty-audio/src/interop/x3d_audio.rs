@@ -29,7 +29,8 @@ use std::f32::consts::{FRAC_1_SQRT_2, PI};
 
 use liberty_platform::interop::HResult;
 
-use crate::{SourcePcm, Vector3};
+use crate::SourcePcm;
+use glam::Vec3;
 
 const TWO_PI: f32 = 2.0 * PI;
 const FLAT_CURVE: [CurvePoint; 2] = [
@@ -78,17 +79,17 @@ pub(crate) struct X3DAudioHandle {
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Listener {
-    pub orient_front: Vector3,
-    pub orient_top: Vector3,
-    pub position: Vector3,
-    pub velocity: Vector3,
+    pub orient_front: Vec3,
+    pub orient_top: Vec3,
+    pub position: Vec3,
+    pub velocity: Vec3,
 }
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct EmitterSettings {
     pub channel_count: u32,
-    pub position: Vector3,
-    pub velocity: Vector3,
+    pub position: Vec3,
+    pub velocity: Vec3,
     pub curve_distance_scaler: f32,
     pub doppler_scaler: f32,
 }
@@ -214,16 +215,16 @@ fn pan_pair(
 fn channel_coefficients(
     speakers: &[Speaker],
     listener: &Listener,
-    channel_position: Vector3,
+    channel_position: Vec3,
     attenuation: f32,
     channel: usize,
     source_channels: usize,
     matrix: &mut [f32],
 ) {
-    let right = Vector3::cross(listener.orient_top, listener.orient_front);
-    let elevation = Vector3::dot(listener.orient_top, channel_position);
+    let right = Vec3::cross(listener.orient_top, listener.orient_front);
+    let elevation = Vec3::dot(listener.orient_top, channel_position);
     let plane = channel_position - listener.orient_top * elevation;
-    let radial_distance = Vector3::dot(plane, plane).sqrt();
+    let radial_distance = Vec3::dot(plane, plane).sqrt();
     let (all, matching, opposite) = diffusion_factors(radial_distance);
 
     if all > 0.0 {
@@ -232,8 +233,8 @@ fn channel_coefficients(
             matrix[speaker.matrix_index * source_channels + channel] += energy;
         }
     }
-    let x = Vector3::dot(listener.orient_front, plane);
-    let y = Vector3::dot(right, plane);
+    let x = Vec3::dot(listener.orient_front, plane);
+    let y = Vec3::dot(right, plane);
     if matching > 0.0 {
         let mut azimuth = y.atan2(x);
         if azimuth < 0.0 {
@@ -339,7 +340,7 @@ impl X3DAudio {
         }
         let source_channels = emitter.channel_count as usize;
         let emitter_to_listener = listener.position - emitter.position;
-        let distance = Vector3::dot(emitter_to_listener, emitter_to_listener).sqrt();
+        let distance = Vec3::dot(emitter_to_listener, emitter_to_listener).sqrt();
         let normalized_distance = distance / emitter.curve_distance_scaler;
 
         if flags & X3DAudio::CALCULATE_MATRIX != 0 {
@@ -380,9 +381,8 @@ impl X3DAudio {
             && distance > f32::EPSILON
             && emitter.doppler_scaler > 0.0
         {
-            let listener_component =
-                Vector3::dot(emitter_to_listener, listener.velocity) / distance;
-            let emitter_component = Vector3::dot(emitter_to_listener, emitter.velocity) / distance;
+            let listener_component = Vec3::dot(emitter_to_listener, listener.velocity) / distance;
+            let emitter_component = Vec3::dot(emitter_to_listener, emitter.velocity) / distance;
             let epsilon = instance.speed_of_sound_epsilon;
             let scaled_listener =
                 (listener_component * emitter.doppler_scaler).clamp(-epsilon, epsilon);

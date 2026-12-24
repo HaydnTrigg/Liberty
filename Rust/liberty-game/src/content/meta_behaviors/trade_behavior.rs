@@ -23,8 +23,7 @@ use crate::content::meta_behaviors::TradeState;
 use crate::content::space::RoutePlanning;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -57,7 +56,7 @@ impl TradeBehavior {
         let wanted_good = parameters.wanted_good.get();
 
         let mut radius = 0.0f32;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         SpaceObjects::get_radius(base.destination.get(), &mut radius, &mut center);
         let owner = parameters.base.owner.borrow().clone();
         let task: Rc<dyn BehaviorTask> = ApproachTask::new_owner_position_radius(
@@ -159,14 +158,14 @@ impl MetaBehavior for TradeBehavior {
     fn get_destination(
         &self,
         kind: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         radius: &mut f32,
     ) -> bool {
         let mut waypoints: Vec<Rc<GuideWaypoint>> = Vec::new();
         let from = self.required_owner().get_position();
-        let mut destination = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut destination = Vec3::default();
+        let mut orientation = Mat3::default();
 
         SpaceObjects::get_location_orientation(
             self.base.destination.get(),
@@ -188,17 +187,17 @@ impl MetaBehavior for TradeBehavior {
         }
 
         let waypoint = waypoints[0].clone();
-        let mut ring = Vector::default();
-        let mut ring_orientation = Matrix3::default();
+        let mut ring = Vec3::default();
+        let mut ring_orientation = Mat3::default();
         SpaceObjects::get_location_orientation(
             waypoint.start_ring.get(),
             &mut ring,
             &mut ring_orientation,
         );
 
-        if (ring - from).magnitude_squared() > RouteBehaviorBase::MAX_TRADE_DISTANCE_SQUARED {
+        if (ring - from).length_squared() > RouteBehaviorBase::MAX_TRADE_DISTANCE_SQUARED {
             let mut offset = ring - from;
-            offset.normalize();
+            offset = offset.normalize();
             *position = offset * RouteBehaviorBase::MAX_TRADE_DISTANCE + from;
             *kind = FleeDestinationType::Position;
             *radius = 500.0;
@@ -245,10 +244,10 @@ impl RouteBehavior for TradeBehavior {
         let approach = (self.task.clone() as Rc<dyn Any>)
             .downcast::<ApproachTask>()
             .expect("Specified cast is not valid.");
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         let mut radius = 0.0f32;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
 
         SpaceObjects::get_location_orientation(
             self.base.destination.get(),

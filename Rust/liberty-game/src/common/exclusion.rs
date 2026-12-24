@@ -1,7 +1,7 @@
 use crate::common::IdString;
 use crate::common::UniverseZone;
 use crate::common::ZoneShape;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::FloatConversion;
 use liberty_platform::ListSort;
 use liberty_platform::Log;
@@ -71,17 +71,17 @@ impl ExclusionAsteroidExclusionZone {
     pub fn delete(&self) {
         self.destruct();
     }
-    pub fn update_distance(&self, position: Vector) {
+    pub fn update_distance(&self, position: Vec3) {
         let mut offset = position - self.zone.get_position();
         let length;
         let edge;
         match self.zone.get_shape() {
             ZoneShape::Sphere => {
-                length = offset.magnitude();
+                length = offset.length();
                 edge = self.zone.get_radius();
             }
             ZoneShape::Ellipsoid => {
-                length = offset.magnitude();
+                length = offset.length();
                 offset /= length;
                 edge = self.zone.get_edge_distance(offset);
             }
@@ -115,15 +115,15 @@ pub trait ExclusionExclusionZoneManager: Any {
     fn push_back(&self, zone: &Rc<dyn UniverseZone>, field_zone: Option<&Rc<dyn UniverseZone>>);
     fn is_excluded_density(
         &self,
-        position: Vector,
+        position: Vec3,
         r#type: ExclusionExcludeObjectType,
         density: &mut f32,
     ) -> bool;
-    fn is_excluded(&self, position: Vector, r#type: ExclusionExcludeObjectType) -> bool {
+    fn is_excluded(&self, position: Vec3, r#type: ExclusionExcludeObjectType) -> bool {
         let mut density = 0.0;
         self.is_excluded_density(position, r#type, &mut density)
     }
-    fn sort(&self, viewpoint: Vector);
+    fn sort(&self, viewpoint: Vec3);
 }
 
 #[derive(Default)]
@@ -178,7 +178,7 @@ impl ExclusionAsteroidExclusionZoneManager {
     fn zone_list(&self) -> Vec<Rc<ExclusionAsteroidExclusionZone>> {
         self.zones.borrow().clone()
     }
-    fn is_client_asteroid_excluded(&self, position: Vector, density: &mut f32) -> bool {
+    fn is_client_asteroid_excluded(&self, position: Vec3, density: &mut f32) -> bool {
         *density = -1.0;
 
         let zones = self.zone_list();
@@ -198,7 +198,7 @@ impl ExclusionAsteroidExclusionZoneManager {
         }
         excluded
     }
-    fn is_common_asteroid_excluded(&self, position: Vector, density: &mut f32) -> bool {
+    fn is_common_asteroid_excluded(&self, position: Vec3, density: &mut f32) -> bool {
         *density = -1.0;
 
         for zone in self.zone_list().iter() {
@@ -211,7 +211,7 @@ impl ExclusionAsteroidExclusionZoneManager {
         }
         false
     }
-    fn is_billboard_excluded(&self, position: Vector, count: &mut f32) -> bool {
+    fn is_billboard_excluded(&self, position: Vec3, count: &mut f32) -> bool {
         let mut found = false;
 
         for zone in self.zone_list().iter() {
@@ -229,7 +229,7 @@ impl ExclusionAsteroidExclusionZoneManager {
         }
         false
     }
-    fn is_dynamic_asteroid_excluded(&self, position: Vector) -> bool {
+    fn is_dynamic_asteroid_excluded(&self, position: Vec3) -> bool {
         let zones = self.zone_list();
         let mut excluded = false;
 
@@ -283,7 +283,7 @@ impl ExclusionExclusionZoneManager for ExclusionAsteroidExclusionZoneManager {
     }
     fn is_excluded_density(
         &self,
-        position: Vector,
+        position: Vec3,
         r#type: ExclusionExcludeObjectType,
         density: &mut f32,
     ) -> bool {
@@ -301,7 +301,7 @@ impl ExclusionExclusionZoneManager for ExclusionAsteroidExclusionZoneManager {
             _ => false,
         }
     }
-    fn sort(&self, viewpoint: Vector) {
+    fn sort(&self, viewpoint: Vec3) {
         for zone in self.zone_list().iter() {
             zone.update_distance(viewpoint);
         }
@@ -338,9 +338,9 @@ impl ExclusionNebulaExclusionZone {
     pub fn delete(&self) {
         self.destruct();
     }
-    pub fn update_distance(&self, position: Vector) {
+    pub fn update_distance(&self, position: Vec3) {
         self.distance
-            .set((position - self.zone.get_position()).magnitude() - self.zone.get_radius());
+            .set((position - self.zone.get_position()).length() - self.zone.get_radius());
         if self.distance.get() < 0.0 {
             self.distance.set(0.0);
         } else {
@@ -409,7 +409,7 @@ impl ExclusionNebulaExclusionZoneManager {
     }
     pub fn is_in_exclusion_zone(
         &self,
-        position: Vector,
+        position: Vec3,
         found: &mut Option<Rc<ExclusionNebulaExclusionZone>>,
         immersion: &mut f32,
         check_distance: bool,
@@ -463,7 +463,7 @@ impl ExclusionExclusionZoneManager for ExclusionNebulaExclusionZoneManager {
     }
     fn is_excluded_density(
         &self,
-        position: Vector,
+        position: Vec3,
         r#type: ExclusionExcludeObjectType,
         _density: &mut f32,
     ) -> bool {
@@ -479,7 +479,7 @@ impl ExclusionExclusionZoneManager for ExclusionNebulaExclusionZoneManager {
         }
         false
     }
-    fn sort(&self, viewpoint: Vector) {
+    fn sort(&self, viewpoint: Vec3) {
         let zones = self.zones.borrow().clone();
         for zone in zones.iter() {
             zone.update_distance(viewpoint);

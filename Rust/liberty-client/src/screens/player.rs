@@ -13,9 +13,8 @@ use crate::screens::MissionObjective;
 use crate::screens::MissionObjectives;
 use crate::screens::NeuroNetStoryStar;
 use crate::screens::PlayerWaypoint;
+use glam::{Mat3, Vec3};
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeEquippedObject;
 use liberty_game::common::ArchetypeId;
@@ -55,8 +54,8 @@ thread_local! {
     static PLAYER_GROUP_MISSION_SEQUENCE: RefCell<Option<Rc<ScriptSequence>>> = RefCell::new(Default::default());
     static PLAYER_MISSION_OBJECTIVES_BY_ID: RefCell<BTreeMap<u32, Rc<MissionObjectives>>> = RefCell::new(Default::default());
     static PLAYER_VISITED_STATES: RefCell<IndexMap<u32, VisitState>> = RefCell::new(Default::default());
-    static PLAYER_POSITION: Cell<Vector> = Cell::new(Default::default());
-    static PLAYER_ORIENTATION: Cell<Matrix3> = Cell::new(Default::default());
+    static PLAYER_POSITION: Cell<Vec3> = Cell::new(Default::default());
+    static PLAYER_ORIENTATION: Cell<Mat3> = Cell::new(Default::default());
     static PLAYER_WAYPOINTS: RefCell<Vec<Rc<PlayerWaypoint>>> = RefCell::new((0..Player::MAX_WAYPOINTS).map(|_| PlayerWaypoint::new()).collect());
     static PLAYER_WAYPOINT_COUNT: Cell<i32> = Cell::new(Default::default());
     static PLAYER_BEST_PATH_OBJECT: Cell<ObjectId> = Cell::new(Default::default());
@@ -124,16 +123,16 @@ impl Player {
     pub fn with_visited_states<R>(f: impl FnOnce(&RefCell<IndexMap<u32, VisitState>>) -> R) -> R {
         PLAYER_VISITED_STATES.with(f)
     }
-    pub fn static_position() -> Vector {
+    pub fn static_position() -> Vec3 {
         PLAYER_POSITION.with(Cell::get)
     }
-    pub fn set_static_position(value: Vector) {
+    pub fn set_static_position(value: Vec3) {
         PLAYER_POSITION.with(|cell| cell.set(value));
     }
-    pub fn static_orientation() -> Matrix3 {
+    pub fn static_orientation() -> Mat3 {
         PLAYER_ORIENTATION.with(Cell::get)
     }
-    pub fn set_static_orientation(value: Matrix3) {
+    pub fn set_static_orientation(value: Mat3) {
         PLAYER_ORIENTATION.with(|cell| cell.set(value));
     }
     pub fn with_waypoints<R>(f: impl FnOnce(&RefCell<Vec<Rc<PlayerWaypoint>>>) -> R) -> R {
@@ -251,16 +250,16 @@ impl Player {
             Self::visit_system(Self::system());
         }
     }
-    pub fn get_position() -> Vector {
+    pub fn get_position() -> Vec3 {
         Self::static_position()
     }
-    pub fn set_position(value: Vector) {
+    pub fn set_position(value: Vec3) {
         Self::set_static_position(value);
     }
-    pub fn get_orientation() -> Matrix3 {
+    pub fn get_orientation() -> Mat3 {
         Self::static_orientation()
     }
-    pub fn set_orientation(value: Matrix3) {
+    pub fn set_orientation(value: Mat3) {
         Self::set_static_orientation(value);
     }
     pub fn get_visited_state(id: u32, state: &mut VisitState) -> bool {
@@ -331,7 +330,7 @@ impl Player {
         }
         number
     }
-    pub fn add_waypoint(position: Vector, system: SystemId, object: ObjectId) {
+    pub fn add_waypoint(position: Vec3, system: SystemId, object: ObjectId) {
         if Self::waypoint_count() >= Self::MAX_WAYPOINTS {
             return;
         }
@@ -348,12 +347,7 @@ impl Player {
         waypoint.number.set(number + 1);
         waypoint.system_id.set(system);
     }
-    pub fn request_best_path(
-        from: Vector,
-        destination: Vector,
-        object: ObjectId,
-        system: SystemId,
-    ) {
+    pub fn request_best_path(from: Vec3, destination: Vec3, object: ObjectId, system: SystemId) {
         Self::set_best_path_object(object);
         let request = BestPath::new();
         request.id.set(Self::reputation() as u32);

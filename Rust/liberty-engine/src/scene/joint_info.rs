@@ -1,19 +1,20 @@
 use liberty_platform::eq_ignore_case;
 
 use super::JointType;
-use crate::mathematics::{Matrix3, Pose, Quaternion, Vector};
+use crate::mathematics::Pose;
+use glam::{Mat3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct JointInfo {
     pub r#type: JointType,
 
-    pub parent_point: Vector,
+    pub parent_point: Vec3,
 
-    pub child_point: Vector,
+    pub child_point: Vec3,
 
-    pub relative_orientation: Matrix3,
+    pub relative_orientation: Mat3,
 
-    pub axis: Vector,
+    pub axis: Vec3,
 
     pub min0: f32,
 
@@ -52,8 +53,8 @@ impl JointInfo {
             JointType::Revolute => 1,
             JointType::Prismatic => 1,
             JointType::Cylindrical => 2,
-            JointType::Translational => Vector::FLOAT_COUNT,
-            JointType::Spherical => Quaternion::FLOAT_COUNT,
+            JointType::Translational => 3,
+            JointType::Spherical => 4,
             JointType::Loose => Pose::FLOAT_COUNT,
             _ => 0,
         }
@@ -85,10 +86,12 @@ impl JointInfo {
     }
 
     pub fn copy_to(&self, floats: &mut [f32]) {
-        self.parent_point.copy_to(floats);
-        self.child_point.copy_to(&mut floats[3..]);
-        self.relative_orientation.copy_to(&mut floats[6..]);
-        self.axis.copy_to(&mut floats[15..]);
+        self.parent_point.write_to_slice(floats);
+        self.child_point.write_to_slice(&mut floats[3..]);
+        self.relative_orientation
+            .transpose()
+            .write_cols_to_slice(&mut floats[6..]);
+        self.axis.write_to_slice(&mut floats[15..]);
         floats[18] = self.min0;
         floats[19] = self.max0;
         floats[20] = self.min1;

@@ -12,7 +12,6 @@ use crate::fixed_function_state::FixedFunctionState;
 use crate::graphics_device::{ERROR_DEVICE_REMOVED, GraphicsDevice};
 use crate::graphics_settings::GraphicsSettings;
 use crate::interop::{DrawCall, Viewport};
-use crate::numerics::Matrix4x4;
 use crate::pipeline_options::PipelineOptions;
 use crate::resources::{Dds, GeometryBuffer, PixelConversion, Texture};
 use crate::{
@@ -20,6 +19,7 @@ use crate::{
     PipelineIndexBuffer, PipelineLight, PipelineTexture, PipelineVertexBuffer, PixelFormat,
     PixelRectangle, RenderStates, ScreenArea, StageStates, TextureOperation,
 };
+use glam::{Mat4, Vec4};
 
 pub type RenderPipelineRef = Rc<RefCell<RenderPipeline>>;
 
@@ -715,17 +715,17 @@ impl RenderPipeline {
         !self.view_space_lights()
     }
 
-    pub fn set_world(&mut self, world: Matrix4x4) {
+    pub fn set_world(&mut self, world: Mat4) {
         let view = self.state.view();
         self.set_world_view(world, view);
     }
 
-    pub fn set_view(&mut self, view: Matrix4x4) {
+    pub fn set_view(&mut self, view: Mat4) {
         let world = self.state.world();
         self.set_world_view(world, FixedFunctionState::mirrored(view));
     }
 
-    pub fn set_model_view(&mut self, model_view: Matrix4x4) {
+    pub fn set_model_view(&mut self, model_view: Mat4) {
         let flipped = self.is_view_flipped();
         self.set_world_view(
             if flipped {
@@ -734,24 +734,24 @@ impl RenderPipeline {
                 FixedFunctionState::mirrored(model_view)
             },
             if flipped {
-                FixedFunctionState::mirrored(Matrix4x4::IDENTITY)
+                FixedFunctionState::mirrored(Mat4::IDENTITY)
             } else {
-                Matrix4x4::IDENTITY
+                Mat4::IDENTITY
             },
         );
     }
 
-    fn set_world_view(&mut self, world: Matrix4x4, view: Matrix4x4) {
+    fn set_world_view(&mut self, world: Mat4, view: Mat4) {
         if self.buffers_created {
             self.state.set_world_view(world, view);
         }
     }
 
-    pub fn projection(&self) -> Matrix4x4 {
+    pub fn projection(&self) -> Mat4 {
         self.state.projection()
     }
 
-    pub fn set_projection(&mut self, value: Matrix4x4) {
+    pub fn set_projection(&mut self, value: Mat4) {
         if self.buffers_created {
             self.state.set_projection(value);
         }
@@ -766,16 +766,17 @@ impl RenderPipeline {
         near_z: f32,
         far_z: f32,
     ) {
-        self.set_projection(Matrix4x4 {
-            m11: 2.0 / (right - left),
-            m22: 2.0 / (top - bottom),
-            m33: 2.0 / (far_z - near_z),
-            m41: -(right + left) / (right - left),
-            m42: -(bottom + top) / (top - bottom),
-            m43: -near_z / (far_z - near_z),
-            m44: 1.0,
-            ..Matrix4x4::ZERO
-        });
+        self.set_projection(Mat4::from_cols(
+            Vec4::new(2.0 / (right - left), 0.0, 0.0, 0.0),
+            Vec4::new(0.0, 2.0 / (top - bottom), 0.0, 0.0),
+            Vec4::new(0.0, 0.0, 2.0 / (far_z - near_z), 0.0),
+            Vec4::new(
+                -(right + left) / (right - left),
+                -(bottom + top) / (top - bottom),
+                -near_z / (far_z - near_z),
+                1.0,
+            ),
+        ));
     }
 
     pub fn set_perspective(&mut self, field_of_view_y: f32, aspect: f32, near_z: f32, far_z: f32) {
@@ -784,17 +785,15 @@ impl RenderPipeline {
         }
         let cotangent = 1.0 / (field_of_view_y * (std::f32::consts::PI / 180.0)).tan();
         let inverse_depth = 1.0 / (far_z - near_z);
-        self.set_projection(Matrix4x4 {
-            m11: cotangent / aspect,
-            m22: cotangent,
-            m33: far_z * inverse_depth,
-            m34: 1.0,
-            m43: -far_z * near_z * inverse_depth,
-            ..Matrix4x4::ZERO
-        });
+        self.set_projection(Mat4::from_cols(
+            Vec4::new(cotangent / aspect, 0.0, 0.0, 0.0),
+            Vec4::new(0.0, cotangent, 0.0, 0.0),
+            Vec4::new(0.0, 0.0, far_z * inverse_depth, 1.0),
+            Vec4::new(0.0, 0.0, -far_z * near_z * inverse_depth, 0.0),
+        ));
     }
 
-    pub fn set_texture_transform(&mut self, stage: u32, transform: Matrix4x4) {
+    pub fn set_texture_transform(&mut self, stage: u32, transform: Mat4) {
         if self.buffers_created && stage < Self::STAGE_COUNT as u32 {
             self.state.set_texture_transform(stage, transform);
         }

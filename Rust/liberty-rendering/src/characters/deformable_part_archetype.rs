@@ -2,7 +2,6 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::{FastMath, Transform, Vector};
 use liberty_engine::scene::PartName;
 use liberty_files::utf::UtfEntry;
 use liberty_platform::{Log, starts_with_ignore_case};
@@ -13,6 +12,7 @@ use super::{
 };
 use crate::PipelineExtensions;
 use crate::materials::{MaterialContext, UVBone, UVBoneContext};
+use glam::{Affine3, Vec3};
 
 const EYE_MATERIAL_TYPE: &str = "EyeMaterial";
 
@@ -30,7 +30,7 @@ pub struct DeformablePartArchetype {
     uvs: Vec<f32>,
     uv_indices: Vec<u32>,
     sphere_valid: Cell<bool>,
-    sphere_center: Cell<Vector>,
+    sphere_center: Cell<Vec3>,
     sphere_radius: Cell<f32>,
     face_groups: Vec<DfmFaceGroup>,
     uv_bones: Vec<DfmUVBone>,
@@ -59,7 +59,7 @@ impl DeformablePartArchetype {
             uvs: Vec::new(),
             uv_indices: Vec::new(),
             sphere_valid: Cell::new(false),
-            sphere_center: Cell::new(Vector::default()),
+            sphere_center: Cell::new(Vec3::default()),
             sphere_radius: Cell::new(0.0),
             face_groups: Vec::new(),
             uv_bones: Vec::new(),
@@ -191,8 +191,8 @@ impl DeformablePartArchetype {
 
         geometry.read_array("Point_indices", &mut self.point_indices);
 
-        let mut positions = Vec::<Vector>::new();
-        let mut normals = Vec::<Vector>::new();
+        let mut positions = Vec::<Vec3>::new();
+        let mut normals = Vec::<Vec3>::new();
         geometry.read_array("Points", &mut positions);
         geometry.read_array("Vertex_normals", &mut normals);
         self.points = vec![DfmPoint::default(); positions.len()];
@@ -201,7 +201,7 @@ impl DeformablePartArchetype {
             self.points[point_index].normal = if point_index < normals.len() {
                 normals[point_index]
             } else {
-                Vector::new(0.0, 0.0, 0.0)
+                Vec3::new(0.0, 0.0, 0.0)
             };
         }
 
@@ -326,7 +326,7 @@ impl DeformablePartArchetype {
         true
     }
 
-    fn compute_bounding_sphere(points: &[Vector]) -> Option<(Vector, f32)> {
+    fn compute_bounding_sphere(points: &[Vec3]) -> Option<(Vec3, f32)> {
         if points.is_empty() {
             return None;
         }
@@ -359,7 +359,7 @@ impl DeformablePartArchetype {
         let extent_z = points[max_z].z - points[min_z].z;
 
         let mut center = 0.5
-            * Vector::new(
+            * Vec3::new(
                 points[min_x].x + points[max_x].x,
                 points[max_y].y + points[min_y].y,
                 points[max_z].z + points[min_z].z,
@@ -374,7 +374,7 @@ impl DeformablePartArchetype {
 
         for &point in points {
             let delta = point - center;
-            let distance_squared = Vector::dot(delta, delta);
+            let distance_squared = Vec3::dot(delta, delta);
             if distance_squared > radius_squared {
                 let distance = (distance_squared as f64).sqrt() as f32;
                 radius = 0.5 * (radius + distance);
@@ -386,24 +386,16 @@ impl DeformablePartArchetype {
         Some((center, radius))
     }
 
-    fn scale(transform: &Transform, factor: f32) -> Transform {
-        let mut elements = [0.0f32; Transform::FLOAT_COUNT as usize];
-        transform.copy_to(&mut elements);
-        for element in elements.iter_mut() {
-            *element *= factor;
+    fn scale(transform: &Affine3, factor: f32) -> Affine3 {
+        Affine3 {
+            matrix3: transform.matrix3 * factor,
+            translation: transform.translation * factor,
         }
-        Transform::from(&elements)
     }
 
-    fn add_scaled(sum: &mut Transform, addend: &Transform, factor: f32) {
-        let mut sum_elements = [0.0f32; Transform::FLOAT_COUNT as usize];
-        let mut addend_elements = [0.0f32; Transform::FLOAT_COUNT as usize];
-        sum.copy_to(&mut sum_elements);
-        addend.copy_to(&mut addend_elements);
-        for element_index in 0..sum_elements.len() {
-            sum_elements[element_index] += factor * addend_elements[element_index];
-        }
-        *sum = Transform::from(&sum_elements);
+    fn add_scaled(sum: &mut Affine3, addend: &Affine3, factor: f32) {
+        sum.matrix3 += addend.matrix3 * factor;
+        sum.translation += addend.translation * factor;
     }
 }
 
@@ -424,9 +416,9 @@ impl DeformableMesh for DeformablePartArchetype {
         self.point_indices.len() as i32
     }
 
-    fn get_bounding_sphere(&self) -> Option<(f32, Vector)> {
+    fn get_bounding_sphere(&self) -> Option<(f32, Vec3)> {
         if !self.sphere_valid.get() {
-            let mut points = vec![Vector::default(); self.points.len()];
+            let mut points = vec![Vec3::default(); self.points.len()];
             for (point_index, slot) in points.iter_mut().enumerate() {
                 let point = self.points[point_index / 2];
                 *slot = if (point_index & 1) == 0 {
@@ -442,7 +434,7 @@ impl DeformableMesh for DeformablePartArchetype {
                     self.sphere_valid.set(true);
                 }
                 None => {
-                    self.sphere_center.set(Vector::default());
+                    self.sphere_center.set(Vec3::default());
                     self.sphere_radius.set(0.0);
                     self.sphere_valid.set(false);
                 }
@@ -472,7 +464,7 @@ impl DeformableMesh for DeformablePartArchetype {
                     bone.set_changed(false);
                     if !moved.is_empty() {
                         if !self.dynamic {
-                            bone.set_skin(Transform::identity());
+                            bone.set_skin(Affine3::IDENTITY);
                         } else {
                             bone.update(&root_inverse);
                             for &moved_point_index in moved {
@@ -517,8 +509,8 @@ impl DeformableMesh for DeformablePartArchetype {
                 let mut normal;
 
                 if count == 1 {
-                    position = skin.rotate_translate(point.position);
-                    normal = skin.orientation * point.normal;
+                    position = skin.transform_point3(point.position);
+                    normal = skin.matrix3 * point.normal;
                 } else {
                     let mut blend = Self::scale(&skin, first_weight.weight);
                     if count <= MAXIMUM_BLENDED_BONES {
@@ -534,9 +526,9 @@ impl DeformableMesh for DeformablePartArchetype {
                         }
                     }
 
-                    position = blend.rotate_translate(point.position);
-                    normal = blend.orientation * point.normal;
-                    normal *= FastMath::inverse_square_root(normal.magnitude_squared());
+                    position = blend.transform_point3(point.position);
+                    normal = blend.matrix3 * point.normal;
+                    normal *= normal.length_squared().sqrt().recip();
                 }
 
                 for &vertex_index in &self.point_vertices[point_index] {
@@ -580,7 +572,7 @@ impl DeformableMesh for DeformablePartArchetype {
         } else {
             pipeline
                 .borrow_mut()
-                .set_world_transform(&Transform::identity());
+                .set_world_transform(&Affine3::IDENTITY);
         }
 
         let mut context = MaterialContext {

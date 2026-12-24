@@ -1,13 +1,10 @@
 use crate::Setup;
 use crate::more;
 use crate::world::*;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_client::common::*;
 use liberty_client::flight::*;
 use liberty_client::screens::Player;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_game::common::notifications::Notification;
 use liberty_game::common::notifications::SystemGateNotification;
@@ -44,14 +41,14 @@ pub fn light_list() -> String {
     lights.join(" ")
 }
 
-fn yaw_quaternion(yaw: f32) -> Quaternion {
-    Quaternion::new((yaw * 0.5).cos(), 0.0, (yaw * 0.5).sin(), 0.0)
+fn yaw_quaternion(yaw: f32) -> Quat {
+    Quat::from_xyzw(0.0, (yaw * 0.5).sin(), 0.0, (yaw * 0.5).cos())
 }
 
-pub fn beam(client: &Rc<dyn ClientGameObject>, position: Vector, yaw: f32) {
+pub fn beam(client: &Rc<dyn ClientGameObject>, position: Vec3, yaw: f32) {
     client.required_common_object().beam_object(
         position,
-        Matrix3::from_quaternion(yaw_quaternion(yaw)),
+        Mat3::from_quat(yaw_quaternion(yaw)),
         false,
     );
 }
@@ -72,7 +69,7 @@ pub fn common(client: &Rc<dyn ClientGameObject>) -> Rc<dyn EquippedObject> {
         .expect("an equipped object")
 }
 
-pub fn enter(setup: &Setup, system: &str, position: Vector) {
+pub fn enter(setup: &Setup, system: &str, position: Vec3) {
     load_system(setup, system);
     set_player("li_elite", "li_n_li_elite_loadout01");
     beam(&(player_ship() as Rc<dyn ClientGameObject>), position, 0.0);
@@ -110,8 +107,8 @@ pub fn third_person() {
     camera(Space::instance().third_person.clone());
 }
 
-pub fn open_space() -> Vector {
-    Vector::new(-30000.0, 2000.0, -25000.0)
+pub fn open_space() -> Vec3 {
+    Vec3::new(-30000.0, 2000.0, -25000.0)
 }
 
 pub fn join(values: &[u16]) -> String {
@@ -244,7 +241,7 @@ fn ships(setup: &Setup) {
             ship,
             loadout,
             faction,
-            open_space() + Vector::new(0.0, 0.0, -200.0 * (id - 0x1ff) as f32),
+            open_space() + Vec3::new(0.0, 0.0, -200.0 * (id - 0x1ff) as f32),
             0.3,
         );
         id += 1;
@@ -272,7 +269,7 @@ fn combat(setup: &Setup) {
         "pi_fighter",
         "fc_lr_pi_fighter_loadout01",
         "fc_lr_grp",
-        open_space() + Vector::new(10.0, 0.0, -300.0),
+        open_space() + Vec3::new(10.0, 0.0, -300.0),
         0.0,
     );
     create_ship(
@@ -280,7 +277,7 @@ fn combat(setup: &Setup) {
         "li_fighter",
         "MSN01b_Epsilon",
         "li_n_grp",
-        open_space() + Vector::new(-150.0, 20.0, -200.0),
+        open_space() + Vec3::new(-150.0, 20.0, -200.0),
         0.4,
     );
     let player = player_ship();
@@ -331,8 +328,8 @@ fn combat(setup: &Setup) {
             packet.archetype_id.set(missile);
             packet
                 .position
-                .set(enemy.get_position() + Vector::new(0.0, 0.0, 40.0));
-            packet.orientation.set(Quaternion::new(0.0, 0.0, 1.0, 0.0));
+                .set(enemy.get_position() + Vec3::new(0.0, 0.0, 40.0));
+            packet.orientation.set(Quat::from_xyzw(0.0, 1.0, 0.0, 0.0));
             packet.target_id.set(player.get_id());
             packet.target_sub_object.set(SubObjectIds::ROOT);
             packet.owner_id.set(enemy.get_id());
@@ -345,9 +342,9 @@ fn combat(setup: &Setup) {
             packet.archetype_id.set(mine);
             packet
                 .position
-                .set(friend.get_position() + Vector::new(0.0, 0.0, 30.0));
+                .set(friend.get_position() + Vec3::new(0.0, 0.0, 30.0));
             packet.owner_id.set(friend.get_id());
-            packet.velocity.set(Vector::new(0.0, 1.0, 0.0));
+            packet.velocity.set(Vec3::new(0.0, 1.0, 0.0));
             client().send_create_mine(Player::client_id(), &packet);
         }
         if tick == 115 && flare.is_valid() {
@@ -356,9 +353,9 @@ fn combat(setup: &Setup) {
             packet.archetype_id.set(flare);
             packet
                 .position
-                .set(player.get_position() + Vector::new(0.0, 0.0, 30.0));
+                .set(player.get_position() + Vec3::new(0.0, 0.0, 30.0));
             packet.owner_id.set(player.get_id());
-            packet.velocity.set(Vector::new(0.0, -1.0, 5.0));
+            packet.velocity.set(Vec3::new(0.0, -1.0, 5.0));
             client().send_create_counter_measure(Player::client_id(), &packet);
         }
         if tick == 120 {
@@ -366,8 +363,8 @@ fn combat(setup: &Setup) {
             update.object_id.set(enemy.get_id());
             update
                 .position
-                .set(enemy.get_position() + Vector::new(5.0, 0.0, -40.0));
-            update.direction.set(Quaternion::new(1.0, 0.0, 0.0, 0.0));
+                .set(enemy.get_position() + Vec3::new(5.0, 0.0, -40.0));
+            update.direction.set(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0));
             update.timestamp.set(1.0);
             update.throttle.set(0.7);
             client().send_update_object(Player::client_id(), &update);
@@ -399,7 +396,7 @@ fn damage(setup: &Setup) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        open_space() + Vector::new(10.0, 0.0, -150.0),
+        open_space() + Vec3::new(10.0, 0.0, -150.0),
         0.8,
     );
     create_ship(
@@ -407,7 +404,7 @@ fn damage(setup: &Setup) {
         "li_cruiser",
         "li_n_li_cruiser",
         "li_n_grp",
-        open_space() + Vector::new(-400.0, 20.0, -900.0),
+        open_space() + Vec3::new(-400.0, 20.0, -900.0),
         0.4,
     );
     let enemy = find(0x201, ObjectKind::Ship).expect("the enemy");
@@ -416,7 +413,7 @@ fn damage(setup: &Setup) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        open_space() + Vector::new(90.0, 0.0, -180.0),
+        open_space() + Vec3::new(90.0, 0.0, -180.0),
         0.2,
     );
     let wreck = find(0x203, ObjectKind::Ship).expect("the wreck");
@@ -518,8 +515,8 @@ fn damage(setup: &Setup) {
             item.archetype_id.set(equipment_id("ammo_crate"));
             item.hit_points.set(500.0);
             item.position
-                .set(player_ship().get_position() + Vector::new(0.0, -20.0, -80.0));
-            item.orientation.set(Quaternion::identity());
+                .set(player_ship().get_position() + Vec3::new(0.0, -20.0, -80.0));
+            item.orientation.set(Quat::IDENTITY);
             let packet = CreateLootPacket::new();
             packet.owner_id.set(Player::ship_id());
             packet.kind.set(LootKind::Jettisoned);
@@ -559,7 +556,7 @@ fn cameras(setup: &Setup) {
         "pi_fighter",
         "fc_lr_pi_fighter_loadout01",
         "fc_lr_grp",
-        open_space() + Vector::new(100.0, 30.0, -400.0),
+        open_space() + Vec3::new(100.0, 30.0, -400.0),
         0.8,
     );
     let space = Space::instance();
@@ -574,14 +571,14 @@ fn cameras(setup: &Setup) {
     ];
     for (start, view_camera) in all.into_iter().enumerate() {
         heading(&view_camera);
-        let view = Transform::new(
-            Matrix3::from_quaternion(Quaternion::new(0.8, 0.0, 0.6, 0.0)),
-            player_ship().get_position() + Vector::new(20.0, 30.0, 100.0),
+        let view = Affine3::from_mat3_translation(
+            Mat3::from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
+            player_ship().get_position() + Vec3::new(20.0, 30.0, 100.0),
         );
         match start {
             4 => {
                 space.death.set_transform(view);
-                space.death.rotation.set(view.orientation);
+                space.death.rotation.set(view.matrix3);
                 space.death.place.set(view.translation);
                 space.death.time_left.set(space.death.duration);
                 space.death.drift_factor.set(1.0);
@@ -640,7 +637,7 @@ fn lanes(setup: &Setup) {
         v(TradeLane::lane_position(&first_object, false))
     ));
     let mut direction = second.get_position() - first.get_position();
-    direction.normalize();
+    direction = direction.normalize();
     create_ship(
         0x201,
         "li_fighter",
@@ -728,13 +725,13 @@ fn jump(setup: &Setup) {
     let gate = find_solar(ObjectType::JumpGate, |_| true);
     let gate_client: Rc<dyn ClientGameObject> = gate.clone();
     let orientation = gate.get_orientation();
-    let ahead = gate.get_position() + orientation.get_k() * 1500.0;
+    let ahead = gate.get_position() + orientation.z_axis * 1500.0;
     create_ship(
         0x201,
         "li_fighter",
         "MSN01b_Epsilon",
         "li_n_grp",
-        ahead + Vector::new(100.0, 0.0, 0.0),
+        ahead + Vec3::new(100.0, 0.0, 0.0),
         0.0,
     );
     beam(&(player_ship() as Rc<dyn ClientGameObject>), ahead, 0.0);
@@ -803,11 +800,11 @@ fn tour(setup: &Setup) {
     enter(setup, "li01", open_space());
     third_person();
     for solar in each_object(ObjectKind::Solar) {
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         let radius = solar.get_radius(&mut center);
         beam(
             &(player_ship() as Rc<dyn ClientGameObject>),
-            center + Vector::new(0.0, radius * 0.4, radius * 2.5 + 60.0),
+            center + Vec3::new(0.0, radius * 0.4, radius * 2.5 + 60.0),
             0.0,
         );
         line(&format!("solar {:08x}", solar.get_id().value));

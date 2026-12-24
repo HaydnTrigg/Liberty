@@ -3,7 +3,7 @@ use crate::common::ObjectId;
 use crate::common::SystemId;
 use crate::server::ControllerMessage;
 use crate::server::ControllerMessageBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -16,7 +16,7 @@ pub struct SystemEnterMessage {
     pub from_system: Cell<SystemId>,
     pub client: Cell<ClientId>,
     pub gate: Cell<ObjectId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 impl SystemEnterMessage {

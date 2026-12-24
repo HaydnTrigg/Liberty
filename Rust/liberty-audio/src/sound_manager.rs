@@ -8,8 +8,9 @@ use crate::interop::XAudio2Library;
 use crate::{
     ArchetypeOptions, AudioEngine, AudioSourceRef, AudioStatistics, Positional, Reverb,
     ReverbSettings, SoundArchetype, SoundArchetypeRef, SoundCone, SoundInstance, SoundInstanceRef,
-    SoundListener, SoundManagerOptions, SoundSourceState, Vector3,
+    SoundListener, SoundManagerOptions, SoundSourceState,
 };
+use glam::Vec3;
 
 const MIN_DISTANCE_LIMIT: f32 = 1.0;
 const MAX_DISTANCE_LIMIT: f32 = 1000000000.0;
@@ -41,10 +42,10 @@ pub struct SoundManager {
 
     reverb: ReverbSettings,
 
-    ear_front: Vector3,
-    ear_top: Vector3,
-    ear_position: Vector3,
-    ear_velocity: Vector3,
+    ear_front: Vec3,
+    ear_top: Vec3,
+    ear_position: Vec3,
+    ear_velocity: Vec3,
 
     doppler_factor: f32,
     rolloff_factor: f32,
@@ -87,10 +88,10 @@ impl SoundManager {
             max_pan: Positional::MAX_PAN_DECIBELS,
             handedness: 1,
             reverb: ReverbSettings::new(EaxEnvironment::Generic, 0.0, 0.0, 0.0),
-            ear_front: Vector3::UNIT_Z,
-            ear_top: Vector3::UNIT_Y,
-            ear_position: Vector3::ZERO,
-            ear_velocity: Vector3::ZERO,
+            ear_front: Vec3::Z,
+            ear_top: Vec3::Y,
+            ear_position: Vec3::ZERO,
+            ear_velocity: Vec3::ZERO,
             doppler_factor: 1.0,
             rolloff_factor: 1.0,
         }
@@ -205,20 +206,20 @@ impl SoundManager {
         }
     }
 
-    pub fn set_ear_orientation(&mut self, front: Vector3, top: Vector3) {
+    pub fn set_ear_orientation(&mut self, front: Vec3, top: Vec3) {
         self.ear_front = self.mirror(-front);
         self.ear_top = self.mirror(top);
     }
 
-    pub fn set_ear_position(&mut self, position: Vector3) {
+    pub fn set_ear_position(&mut self, position: Vec3) {
         self.ear_position = self.mirror(position);
     }
 
-    pub fn set_ear_velocity(&mut self, velocity: Vector3) {
+    pub fn set_ear_velocity(&mut self, velocity: Vec3) {
         self.ear_velocity = self.mirror(velocity);
     }
 
-    pub fn ear(&self) -> (Vector3, Vector3, Vector3, Vector3) {
+    pub fn ear(&self) -> (Vec3, Vec3, Vec3, Vec3) {
         (
             -self.mirror(self.ear_front),
             self.mirror(self.ear_top),
@@ -416,8 +417,8 @@ impl SoundManager {
         }
     }
 
-    fn mirror(&self, vector: Vector3) -> Vector3 {
-        Vector3 {
+    fn mirror(&self, vector: Vec3) -> Vec3 {
+        Vec3 {
             z: vector.z * self.handedness as f32,
             ..vector
         }
@@ -571,8 +572,8 @@ impl SoundManager {
                             .log10()) as f32;
                 }
                 if instance_is_pan && distance > 0.0 {
-                    let right = Vector3::cross(self.ear_top, self.ear_front);
-                    instance.pan = Vector3::dot(offset / distance, right) * self.max_pan;
+                    let right = Vec3::cross(self.ear_top, self.ear_front);
+                    instance.pan = Vec3::dot(offset / distance, right) * self.max_pan;
                 }
             }
         } else if instance_is_pan {

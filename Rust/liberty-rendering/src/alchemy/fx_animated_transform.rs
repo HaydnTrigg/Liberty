@@ -1,9 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Transform, Vector};
-
 use super::{FxAnimatedSingle, FxAnimatedSingleRamp};
+use glam::{Affine3, Mat3, Vec3};
 
 const DEFAULT_VALUES: [f32; 9] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
 
@@ -59,8 +58,8 @@ impl FxAnimatedTransform {
             .set(self.is_constant(6) && self.is_constant(7) && self.is_constant(8));
     }
 
-    pub fn sample(&self, parameter: f32, time: f32) -> Transform {
-        let mut result = Transform::identity();
+    pub fn sample(&self, parameter: f32, time: f32) -> Affine3 {
+        let mut result = Affine3::IDENTITY;
         if self.is_identity() {
             return result;
         }
@@ -68,32 +67,22 @@ impl FxAnimatedTransform {
             let yaw = self.channels[4].sample(parameter, time);
             let roll = self.channels[5].sample(parameter, time);
             let pitch = self.channels[3].sample(parameter, time);
-            result.orientation.set_orientation(pitch, roll, yaw);
+            result.matrix3 = Mat3::from_rotation_z(roll.to_radians())
+                * Mat3::from_rotation_x(pitch.to_radians())
+                * Mat3::from_rotation_y(yaw.to_radians());
         }
         if !self.scale_constant.get() {
-            let mut scale = Transform::identity();
-            scale.orientation.set_i(Vector::new(
-                self.channels[6].sample(parameter, time),
-                0.0,
-                0.0,
-            ));
-            scale.orientation.set_j(Vector::new(
-                0.0,
-                self.channels[7].sample(parameter, time),
-                0.0,
-            ));
-            scale.orientation.set_k(Vector::new(
-                0.0,
-                0.0,
-                self.channels[8].sample(parameter, time),
-            ));
+            let mut scale = Affine3::IDENTITY;
+            scale.matrix3.x_axis = Vec3::new(self.channels[6].sample(parameter, time), 0.0, 0.0);
+            scale.matrix3.y_axis = Vec3::new(0.0, self.channels[7].sample(parameter, time), 0.0);
+            scale.matrix3.z_axis = Vec3::new(0.0, 0.0, self.channels[8].sample(parameter, time));
             result = scale * result;
         }
         if !self.translation_constant.get() {
             let z = self.channels[2].sample(parameter, time);
             let y = self.channels[1].sample(parameter, time);
             let x = self.channels[0].sample(parameter, time);
-            result.translation = Vector::new(x, y, z);
+            result.translation = Vec3::new(x, y, z);
         }
         result
     }

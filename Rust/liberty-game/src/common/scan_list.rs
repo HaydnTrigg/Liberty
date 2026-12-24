@@ -6,7 +6,7 @@ use crate::common::SpaceObjectDatabase;
 use crate::common::SpaceObjectDatabaseIterator;
 use crate::common::SpatialPartitionQueryResult;
 use crate::common::Watcher;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -56,7 +56,7 @@ impl ScanList {
     }
     pub fn add_in_range(
         &self,
-        position: Vector,
+        position: Vec3,
         range: f32,
         database: &Rc<dyn SpaceObjectDatabase>,
         types: ObjectTypeSet,

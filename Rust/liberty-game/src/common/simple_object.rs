@@ -11,9 +11,8 @@ use crate::common::SpaceObjectDatabase;
 use crate::common::StringId;
 use crate::common::UniverseZone;
 use crate::common::WatchableState;
+use glam::{Mat3, Vec3};
 use indexmap::IndexSet;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -29,7 +28,7 @@ pub struct SimpleObjectBase {
     pub owner_player: Cell<ClientId>,
     pub hit_points: Cell<f32>,
     pub damaged_hardpoints: RefCell<IndexSet<String>>,
-    pub physical_center: Cell<Vector>,
+    pub physical_center: Cell<Vec3>,
     pub physical_radius: Cell<f32>,
     pub r#type: Cell<ObjectType>,
     pub watchable_state: Rc<WatchableState>,
@@ -47,7 +46,7 @@ impl SimpleObjectBase {
             owner_player: Cell::new(ClientId::default()),
             hit_points: Cell::new(0.0),
             damaged_hardpoints: RefCell::new(IndexSet::new()),
-            physical_center: Cell::new(Vector::default()),
+            physical_center: Cell::new(Vec3::default()),
             physical_radius: Cell::new(-1.0),
             r#type: Cell::new(ObjectType::None),
             watchable_state: WatchableState::new(),
@@ -86,7 +85,7 @@ pub trait SimpleObject: GameObject + IWatchable {
             .clone()
             .expect("The object is in no object database.")
     }
-    fn initialize_physics(&self, velocity: Vector, angular_velocity: Vector);
+    fn initialize_physics(&self, velocity: Vec3, angular_velocity: Vec3);
     fn targetable(&self) -> bool {
         self.simple_object_base().targetable.get()
     }
@@ -257,7 +256,7 @@ pub fn simple_object_open<This: SimpleObject + ?Sized>(this: &This, root: Rc<dyn
 
 pub fn simple_object_get_physical_radius<This: SimpleObject + ?Sized>(
     this: &This,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> f32 {
     let base = this.simple_object_base();
     if base.physical_radius.get() == -1.0 {
@@ -269,8 +268,8 @@ pub fn simple_object_get_physical_radius<This: SimpleObject + ?Sized>(
 
 pub fn simple_object_beam_object<This: SimpleObject + ?Sized>(
     this: &This,
-    position: Vector,
-    orientation: Matrix3,
+    position: Vec3,
+    orientation: Mat3,
     wake: bool,
 ) {
     crate::common::game_object_beam_object(this, position, orientation, wake);
@@ -290,7 +289,7 @@ pub fn simple_object_cache_physical_properties<This: SimpleObject + ?Sized>(this
         base.physical_radius.set(radius);
     } else {
         base.physical_radius.set(-1.0);
-        base.physical_center.set(Vector::default());
+        base.physical_center.set(Vec3::default());
         let instance = this.engine_object_base().instance.borrow().clone();
         if let Some(instance) = instance {
             let (radius, center) = instance.get_bounding_sphere(true);
@@ -301,7 +300,7 @@ pub fn simple_object_cache_physical_properties<This: SimpleObject + ?Sized>(this
             this.engine_object_base()
                 .transform
                 .get()
-                .rotate_translate(base.physical_center.get()),
+                .transform_point3(base.physical_center.get()),
         );
     }
 }
@@ -346,10 +345,10 @@ pub struct SimpleObjectCreateParametersBase {
     pub object_database: RefCell<Option<Rc<dyn SpaceObjectDatabase>>>,
     pub owner_player: Cell<ClientId>,
     pub hit_points: Cell<f32>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
-    pub velocity: Cell<Vector>,
-    pub angular_velocity: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
+    pub velocity: Cell<Vec3>,
+    pub angular_velocity: Cell<Vec3>,
 }
 
 impl SimpleObjectCreateParametersBase {
@@ -359,10 +358,10 @@ impl SimpleObjectCreateParametersBase {
             object_database: RefCell::new(None),
             owner_player: Cell::new(ClientId::default()),
             hit_points: Cell::new(-1.0),
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Matrix3::identity()),
-            velocity: Cell::new(Vector::default()),
-            angular_velocity: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Mat3::IDENTITY),
+            velocity: Cell::new(Vec3::default()),
+            angular_velocity: Cell::new(Vec3::default()),
         }
     }
 }

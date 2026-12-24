@@ -6,7 +6,7 @@ use crate::test::FlyRoute;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::GameObject;
 use liberty_game::common::ObjectId;
@@ -24,7 +24,7 @@ impl CollideRoute {
     pub const ROUTE: TestRoute = TestRoute::new("collide", || Box::pin(Self::run()));
     pub const FACING: f32 = 0.9995;
     pub const RAY_BEYOND: f32 = 1000.0;
-    pub fn find_target(ship: &Rc<Ship>) -> Option<Vector> {
+    pub fn find_target(ship: &Rc<Ship>) -> Option<Vec3> {
         let position = ship.get_position();
         let mut nearest_distance = 0.0;
         let mut found = None;
@@ -36,7 +36,7 @@ impl CollideRoute {
                 continue;
             };
             let offset = solar.get_position() - position;
-            let distance = offset.magnitude();
+            let distance = offset.length();
             if found.is_some() && distance >= nearest_distance {
                 continue;
             }
@@ -51,7 +51,7 @@ impl CollideRoute {
         }
         found
     }
-    pub fn ship_collided(ship: &Rc<Ship>) -> Option<Vector> {
+    pub fn ship_collided(ship: &Rc<Ship>) -> Option<Vec3> {
         let ship: Rc<dyn GameObject> = ship.clone();
         CollisionLog::contacts()
             .iter()
@@ -61,7 +61,7 @@ impl CollideRoute {
             })
             .map(|contact| contact.normal)
     }
-    fn face_target() -> Option<Vector> {
+    fn face_target() -> Option<Vec3> {
         let ship = Autopilot::player_ship();
         let Some(aim) = Self::find_target(&ship) else {
             TestDriver::finish(false, Some("no solar with a surface in line"));
@@ -78,7 +78,7 @@ impl CollideRoute {
         }
         TestDriver::report(&format!(
             "turning to a solar {:.0} m away",
-            (aim - ship.get_position()).magnitude()
+            (aim - ship.get_position()).length()
         ));
         Some(aim)
     }
@@ -101,36 +101,30 @@ impl CollideRoute {
         let mut last_velocity = loop {
             let ship = Self::next_ship().await;
             let mut to_aim = aim - ship.get_position();
-            to_aim.normalize();
-            if Vector::dot(Autopilot::forward(&ship), to_aim) > Self::FACING {
+            to_aim = to_aim.normalize();
+            if Vec3::dot(Autopilot::forward(&ship), to_aim) > Self::FACING {
                 Autopilot::set_directive(&ship, BehaviorType::FreeFlight, None);
                 PlayerControls::set_throttle(1.0);
                 TestDriver::report("facing it, full throttle");
                 break ship.get_velocity();
             }
         };
-        let mut collision: Option<(Vector, Vector)> = None;
+        let mut collision: Option<(Vec3, Vec3)> = None;
         loop {
             let ship = Self::next_ship().await;
             let velocity = ship.get_velocity();
             if let Some(normal) = Self::ship_collided(&ship) {
                 if collision.is_none() {
-                    TestDriver::report(&format!(
-                        "collided at {:.1} m/s",
-                        last_velocity.magnitude()
-                    ));
+                    TestDriver::report(&format!("collided at {:.1} m/s", last_velocity.length()));
                 }
                 collision = Some((last_velocity, normal));
             }
             last_velocity = velocity;
             if let Some((before, normal)) = collision
-                && (velocity.magnitude() < 0.5 * before.magnitude()
-                    || Vector::dot(velocity, normal) * Vector::dot(before, normal) < 0.0)
+                && (velocity.length() < 0.5 * before.length()
+                    || Vec3::dot(velocity, normal) * Vec3::dot(before, normal) < 0.0)
             {
-                TestDriver::report(&format!(
-                    "{:.1} m/s after the collision",
-                    velocity.magnitude()
-                ));
+                TestDriver::report(&format!("{:.1} m/s after the collision", velocity.length()));
                 TestDriver::finish(true, None);
             }
         }

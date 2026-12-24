@@ -1,6 +1,6 @@
 use crate::common::LibraryTexture;
 use crate::common::LibraryTextureBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -8,7 +8,7 @@ use std::rc::Weak;
 pub struct GateTunnelLayer {
     pub this: Weak<Self>,
     pub base: LibraryTextureBase,
-    pub color: Cell<Vector>,
+    pub color: Cell<Vec3>,
     pub near_alpha: Cell<f32>,
     pub far_alpha: Cell<f32>,
     pub radius_factor: Cell<f32>,
@@ -24,7 +24,7 @@ impl GateTunnelLayer {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: LibraryTextureBase::new(),
-            color: Cell::new(Vector::default()),
+            color: Cell::new(Vec3::default()),
             near_alpha: Cell::new(0.0),
             far_alpha: Cell::new(0.0),
             radius_factor: Cell::new(0.0),

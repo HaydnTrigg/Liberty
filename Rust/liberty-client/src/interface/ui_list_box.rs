@@ -10,8 +10,7 @@ use crate::interface::Window3DBase;
 use crate::interface::WindowEvent;
 use crate::interface::list_box_draw;
 use crate::interface::window3_d_place;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -60,13 +59,13 @@ impl Window3D for UIListBox {
     fn delete(&self) {
         crate::interface::list_box_delete(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::list_box_hit_test(self, mouse)
     }
-    fn place(&self, placement: Transform) {
+    fn place(&self, placement: Affine3) {
         window3_d_place(self, placement);
 
-        let orientation = self.window3_d_base().transform.get().orientation;
+        let orientation = self.window3_d_base().transform.get().matrix3;
         self.base.width.set(UIStaticText::projected_width(
             orientation,
             self.box_width.get(),

@@ -34,7 +34,7 @@ use crate::content::random_missions::VignetteParameters;
 use crate::content::random_missions::VignetteShipChoice;
 use crate::content::random_missions::VignetteWave;
 use crate::content::systems::SystemInfo;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::FloatConversion;
 use std::any::Any;
 use std::cell::Cell;
@@ -128,7 +128,7 @@ impl VignetteStageBase {
         parameters: &Rc<VignetteParameters>,
         spawner: &Rc<dyn BattleShipSpawner>,
         wave: &Rc<VignetteWave>,
-        position: Vector,
+        position: Vec3,
         friendly: bool,
         target_name: Option<&Rc<NpcReputationInfo>>,
     ) -> bool {
@@ -190,7 +190,7 @@ impl VignetteStageBase {
                 .loot
                 .hit_points_fraction
                 .set(GameRandom::fraction() as f32 * 0.7 + 0.3);
-            part.base.relative_offset.set(Vector::default());
+            part.base.relative_offset.set(Vec3::default());
         }
         let first_role = if wave.target.get() {
             EncounterShipRole::Big
@@ -331,7 +331,7 @@ impl VignetteStageBase {
                     group.base.faction.set(faction);
                     let mut transform = group.base.transform.get();
                     transform.translation = parameters.position.get() + entry.transform.translation;
-                    transform.orientation = entry.transform.orientation;
+                    transform.matrix3 = entry.transform.matrix3;
                     group.base.transform.set(transform);
                     group.base.archetype.set(solar.archetype.get());
                     group.base.loadout.set(solar.loadout.get());

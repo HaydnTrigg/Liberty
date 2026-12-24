@@ -10,7 +10,7 @@ use crate::content::space::LaneRingFinder;
 use crate::content::space::RoutePlanner;
 use crate::content::systems::SystemInfo;
 use crate::server::ShipAiDirectivePriority;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::rc::Rc;
 
 pub struct RoutePlanning;
@@ -21,8 +21,8 @@ impl RoutePlanning {
     pub const LANE_END_RANGE_SQUARED: f32 = 121000000.0;
     pub fn plan_waypoints(
         system: &Rc<SystemInfo>,
-        origin: Vector,
-        destination: Vector,
+        origin: Vec3,
+        destination: Vec3,
         waypoints: &mut Vec<Rc<GuideWaypoint>>,
         radius: f32,
     ) -> bool {
@@ -34,7 +34,7 @@ impl RoutePlanning {
         let current = TradeLaneRing::new();
         planner.pick_route(system, &current);
         planner.remove_lane(current.ring.get());
-        let mut arrived = (current.position.get() - target.position.get()).magnitude_squared()
+        let mut arrived = (current.position.get() - target.position.get()).length_squared()
             <= Self::LANE_END_RANGE_SQUARED;
         while current.ring.get() != target.ring.get()
             && !planner.routes.borrow().is_empty()
@@ -43,7 +43,7 @@ impl RoutePlanning {
             planner.extend(&current);
             planner.pick_route(system, &current);
             planner.remove_lane(current.ring.get());
-            arrived = (current.position.get() - target.position.get()).magnitude_squared()
+            arrived = (current.position.get() - target.position.get()).length_squared()
                 <= Self::LANE_END_RANGE_SQUARED;
         }
         planner.get_route(&current, waypoints, false);
@@ -52,7 +52,7 @@ impl RoutePlanning {
             destination,
         ));
         if planner.get_cost(system, waypoints)
-            > (origin - destination).magnitude() / Self::CRUISE_SPEED
+            > (origin - destination).length() / Self::CRUISE_SPEED
         {
             return Self::straight_route(origin, destination, radius, waypoints);
         }
@@ -76,8 +76,8 @@ impl RoutePlanning {
     }
     pub fn find_player_path(
         system: &Rc<SystemInfo>,
-        origin: Vector,
-        destination: Vector,
+        origin: Vec3,
+        destination: Vec3,
         path: &mut Vec<Rc<GuideWaypoint>>,
         radius: f32,
     ) -> bool {
@@ -90,8 +90,8 @@ impl RoutePlanning {
     }
     pub fn plan_route(
         system: &Rc<SystemInfo>,
-        origin: Vector,
-        destination: Vector,
+        origin: Vec3,
+        destination: Vec3,
         directives: &Rc<DirectiveList>,
         radius: f32,
     ) {
@@ -132,13 +132,13 @@ impl RoutePlanning {
         reverse
     }
     pub fn straight_route(
-        origin: Vector,
-        destination: Vector,
+        origin: Vec3,
+        destination: Vec3,
         radius: f32,
         waypoints: &mut Vec<Rc<GuideWaypoint>>,
     ) -> bool {
         waypoints.clear();
-        if (origin - destination).magnitude_squared() > radius * radius {
+        if (origin - destination).length_squared() > radius * radius {
             waypoints.push(GuideWaypoint::new_start_end(origin, destination));
             return true;
         }

@@ -68,8 +68,7 @@ use crate::interface::window_control_draw;
 use crate::interface::window3_d_update_disabled;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::ResourceFormat;
 use liberty_game::common::EquipType;
@@ -320,7 +319,7 @@ impl HudContactList {
                 Hud::target_object(object.get_id(), SubObjectIds::NONE);
                 return;
             }
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             let mut system = SystemId::none();
             if objective.get_location(&mut position, &mut system) {
                 HudWaypoint::required().set_waypoint(position, false, index, index);
@@ -340,7 +339,7 @@ impl HudContactList {
         }
         if Player::get_objective_count() > 0 {
             let objective = Player::require_objective(0);
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             let mut system = SystemId::none();
             if objective.get_location(&mut position, &mut system)
                 && HudWaypoint::required().is_at(position)
@@ -475,11 +474,11 @@ impl HudContactList {
         let position = ContactEntry::list_position();
 
         if short_scanner_range {
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             let radius = object
                 .required_common_object()
                 .get_physical_radius(&mut center);
-            if ((center - position).magnitude() - radius).abs() > max_range {
+            if ((center - position).length() - radius).abs() > max_range {
                 return;
             }
         }
@@ -488,7 +487,7 @@ impl HudContactList {
         let hostile = object.get_standing() == Standing::Hostile;
         let hostile_nearby = hostile
             && filter == ContactFilter::Important
-            && (simple.get_position() - position).magnitude_squared() < Self::NEAR_RANGE_SQUARED;
+            && (simple.get_position() - position).length_squared() < Self::NEAR_RANGE_SQUARED;
 
         let list_solars =
             filter == ContactFilter::Solars || filter == ContactFilter::All || hostile_nearby;
@@ -500,7 +499,7 @@ impl HudContactList {
             }
             if r#type == ObjectType::TradelaneRing {
                 if (simple.get_position() - position)
-                    .magnitude_squared()
+                    .length_squared()
                     .partial_cmp(&Self::NEAR_RANGE_SQUARED)
                     .is_none_or(Ordering::is_ge)
                 {
@@ -524,7 +523,7 @@ impl HudContactList {
             }
         } else {
             if (simple.get_position() - position)
-                .magnitude_squared()
+                .length_squared()
                 .partial_cmp(&Self::NEAR_RANGE_SQUARED)
                 .is_none_or(Ordering::is_ge)
             {
@@ -685,7 +684,7 @@ impl HudContactList {
                     }
                     let delta = other.get_position() - position;
                     if same_client_object(Some(&object), Some(&player))
-                        || !(delta.magnitude_squared() < range_squared || other.is_player())
+                        || !(delta.length_squared() < range_squared || other.is_player())
                     {
                         continue;
                     }
@@ -740,14 +739,14 @@ impl HudContactList {
                         continue;
                     }
                     if short_scanner_range {
-                        let mut center = Vector::default();
+                        let mut center = Vec3::default();
                         let radius = object
                             .required_common_object()
                             .get_physical_radius(&mut center);
-                        if ((center - position).magnitude() - radius).abs() > max_range {
+                        if ((center - position).length() - radius).abs() > max_range {
                             continue;
                         }
-                    } else if (object.get_position() - position).magnitude_squared()
+                    } else if (object.get_position() - position).length_squared()
                         > Self::NEAR_RANGE_SQUARED
                     {
                         continue;
@@ -850,7 +849,7 @@ impl HudContactList {
                 let system = Universe::require_system(Player::system());
                 for objective_index in 0..objectives {
                     let objective = Player::require_objective(objective_index);
-                    let mut location = Vector::default();
+                    let mut location = Vec3::default();
                     let mut location_system = SystemId::none();
                     if objective.get_object().is_some()
                         || (objective.get_location(&mut location, &mut location_system)
@@ -982,7 +981,7 @@ impl HudContactList {
         if active {
             color = InterfaceColors::yellow();
         } else {
-            let mut direction = Vector::default();
+            let mut direction = Vec3::default();
             MouseRay::pixel_direction(&mut direction);
             if (icon_button.hit_test(direction)
                 || range_text.hit_test(direction)
@@ -1101,13 +1100,13 @@ impl Window3D for HudContactList {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -1123,7 +1122,7 @@ impl Window3D for HudContactList {
             Some("FormationTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.189, 0.043, 0.0),
+                position: Vec3::new(-0.189, 0.043, 0.0),
                 hardpoint: None,
                 width: 0.269,
                 height: 0.015,
@@ -1143,7 +1142,7 @@ impl Window3D for HudContactList {
                 Some(&name),
                 TextSpec {
                     font: Some("HudSmall"),
-                    position: Vector::new(-0.126, 0.0075 + y, 0.0),
+                    position: Vec3::new(-0.126, 0.0075 + y, 0.0),
                     hardpoint: None,
                     width: 0.043,
                     height: 0.015,
@@ -1156,7 +1155,7 @@ impl Window3D for HudContactList {
             range_text.set_clickable(true);
             self.range_texts.borrow_mut().push(range_text);
             let name = format!("ContactListNameText{row}");
-            let position = Vector::new(-0.107, 0.015 + y, 0.0);
+            let position = Vec3::new(-0.107, 0.015 + y, 0.0);
             let name_text = self.create_text(
                 Some(&name),
                 TextSpec {
@@ -1184,9 +1183,9 @@ impl Window3D for HudContactList {
                     toggled_model: None,
                     sound: Some("ui_select_item"),
                     event_name: None,
-                    offset: Vector::new(-0.17, 0.019 - (row + 1) as f32 * Self::ROW_HEIGHT, 0.0),
+                    offset: Vec3::new(-0.17, 0.019 - (row + 1) as f32 * Self::ROW_HEIGHT, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.006, 0.006, 0.0),
+                    size: Vec3::new(0.006, 0.006, 0.0),
                     no_mesh_render: false,
                     no_color_change: false,
                     tool_tip: FormattedStringIds::IDS_SPACE,
@@ -1197,7 +1196,7 @@ impl Window3D for HudContactList {
             self.icon_buttons.borrow_mut().push(button);
         }
 
-        let button_size = Vector::new(0.014, 0.014, 0.0);
+        let button_size = Vec3::new(0.014, 0.014, 0.0);
         let filter_button = |name: &str, model: &str, x: f32, tool_tip: StringId| {
             self.create_button_control(
                 Some(name),
@@ -1206,7 +1205,7 @@ impl Window3D for HudContactList {
                     toggled_model: None,
                     sound: Some("ui_filter_select"),
                     event_name: None,
-                    offset: Vector::new(x, 0.024, 0.0),
+                    offset: Vec3::new(x, 0.024, 0.0),
                     hardpoint: None,
                     size: button_size,
                     no_mesh_render: false,
@@ -1254,7 +1253,7 @@ impl Window3D for HudContactList {
 
         let _ = self.scroll.set(self.create_scroll(
             Some("ContactListScroll"),
-            Vector::new(-0.267, -0.234, -1.0),
+            Vec3::new(-0.267, -0.234, -1.0),
             0.016,
             0.118,
             ScrollRange {
@@ -1265,7 +1264,7 @@ impl Window3D for HudContactList {
             false,
         ));
 
-        self.set_offset(Vector::new(-0.323, -0.241, -1.0));
+        self.set_offset(Vec3::new(-0.323, -0.241, -1.0));
         self.move_to(self.base.base.transform.get().translation);
         self.set_hidden(true);
 

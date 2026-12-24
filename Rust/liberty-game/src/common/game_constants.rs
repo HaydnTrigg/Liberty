@@ -9,7 +9,7 @@ use crate::common::PhysicsSystem;
 use crate::common::RoomId;
 use crate::common::ShieldConstants;
 use crate::common::ThrusterConstants;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_files::ini::Numbers;
@@ -951,11 +951,11 @@ impl GameConstantsConstant for GameConstantsIntConstant {
 pub struct GameConstantsVectorConstant {
     pub this: Weak<Self>,
     pub base: GameConstantsConstantBase,
-    variable: GameConstantsConstantVariable<Vector>,
+    variable: GameConstantsConstantVariable<Vec3>,
 }
 
 impl GameConstantsVectorConstant {
-    pub fn new(name: &str, variable: &GameConstantsConstantVariable<Vector>) -> Rc<Self> {
+    pub fn new(name: &str, variable: &GameConstantsConstantVariable<Vec3>) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: GameConstantsConstantBase::new(name),
@@ -984,7 +984,7 @@ impl GameConstantsConstant for GameConstantsVectorConstant {
         });
     }
     fn census(&self, census: &Rc<CensusWriter>) {
-        let mut value = Vector::default();
+        let mut value = Vec3::default();
         (self.variable)(&mut |variable| value = *variable);
         census.vector(Some(&self.base.name), value);
     }

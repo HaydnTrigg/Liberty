@@ -1,12 +1,12 @@
 use super::IRenderCamera;
-use crate::mathematics::{Matrix3, Transform, Vector};
+use glam::{Affine3, Mat3, Vec3};
 
 pub trait IFxCamera {
-    fn position(&self) -> Vector;
+    fn position(&self) -> Vec3;
 
-    fn orientation(&self) -> Matrix3;
+    fn orientation(&self) -> Mat3;
 
-    fn inverse_transform(&self) -> Transform;
+    fn inverse_transform(&self) -> Affine3;
 
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {
         None

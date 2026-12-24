@@ -1,12 +1,11 @@
 use std::cell::RefCell;
 
-use liberty_engine::mathematics::Vector;
-
 use super::{AlchemyRenderer, FxParticleKind, FxPool};
+use glam::Vec3;
 
 #[derive(Default)]
 pub(crate) struct PerpParticle {
-    pub up_direction: Vector,
+    pub up_direction: Vec3,
 }
 
 impl FxParticleKind for PerpParticle {

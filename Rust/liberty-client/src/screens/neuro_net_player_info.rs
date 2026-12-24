@@ -48,8 +48,7 @@ use crate::screens::same_object;
 use crate::screens::share_button_sides;
 use crate::screens::size_to_model;
 use crate::screens::styled_list;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::GameMode;
@@ -370,13 +369,13 @@ impl Window3D for NeuroNetPlayerInfo {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -392,7 +391,7 @@ impl Window3D for NeuroNetPlayerInfo {
         self.set_controls(NeuroNetPlayerInfoControlSet::new(&self.rc()));
         self.faction_count.set(0);
         self.controls().scroll_bar.set_scroll_range(0, -1);
-        self.set_offset(Vector::new(0.0, 0.0, 0.0));
+        self.set_offset(Vec3::new(0.0, 0.0, 0.0));
         self.move_to(self.window3_d_base().transform.get().translation);
         self.statistics_request_timer.set(1.0);
         window3_d_setup(self, parent, setup)
@@ -588,9 +587,9 @@ impl NeuroNetPlayerInfoControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.405, 0.239, 0.0),
+                offset: Vec3::new(0.405, 0.239, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.018, 0.018, 0.0),
+                size: Vec3::new(0.018, 0.018, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -602,7 +601,7 @@ impl NeuroNetPlayerInfoControlSet {
             Some("PlayerInfoMainTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.418, 0.257, 0.0),
+                position: Vec3::new(-0.418, 0.257, 0.0),
                 hardpoint: None,
                 width: 0.839,
                 height: 0.03,
@@ -616,7 +615,7 @@ impl NeuroNetPlayerInfoControlSet {
             Some("PlayerInfoTitle"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(-0.405, 0.21, 0.0),
+                position: Vec3::new(-0.405, 0.21, 0.0),
                 hardpoint: None,
                 width: 0.35,
                 height: 0.03,
@@ -630,7 +629,7 @@ impl NeuroNetPlayerInfoControlSet {
             Some("PlayerStatsTitle"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(0.009, 0.21, 0.0),
+                position: Vec3::new(0.009, 0.21, 0.0),
                 hardpoint: None,
                 width: 0.355,
                 height: 0.03,
@@ -644,7 +643,7 @@ impl NeuroNetPlayerInfoControlSet {
             Some("FactionInfoCard"),
             0.384,
             0.34,
-            Vector::new(0.01, 0.172, 0.0),
+            Vec3::new(0.01, 0.172, 0.0),
             true,
         );
         infocard.window3_d_base().visible.set(false);
@@ -652,8 +651,8 @@ impl NeuroNetPlayerInfoControlSet {
             Some("NavMapCloseInfocardButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(0.2, -0.21, 0.0),
-                size: Vector::new(0.133, 0.026, 0.0),
+                position: Vec3::new(0.2, -0.21, 0.0),
+                size: Vec3::new(0.133, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetPlayerInfo::IDS_CLOSE_INFOCARD_TOOL_TIP,
                 command: UserCommand::None,
@@ -664,7 +663,7 @@ impl NeuroNetPlayerInfoControlSet {
             Some("NavMapCloseInfocardText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(0.07, -0.19, 0.0),
+                position: Vec3::new(0.07, -0.19, 0.0),
                 hardpoint: None,
                 width: 0.262,
                 height: 0.03,
@@ -685,8 +684,8 @@ impl NeuroNetPlayerInfoControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_item_select"),
-                    position: Vector::new(-0.231, 0.149 + row_offset, 0.0),
-                    size: Vector::new(0.173, 0.034, 0.0),
+                    position: Vec3::new(-0.231, 0.149 + row_offset, 0.0),
+                    size: Vec3::new(0.173, 0.034, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -698,7 +697,7 @@ impl NeuroNetPlayerInfoControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(-0.22500001, 0.16 + row_offset, 0.0),
+                    position: Vec3::new(-0.22500001, 0.16 + row_offset, 0.0),
                     hardpoint: None,
                     width: 0.358,
                     height: 0.04,
@@ -714,9 +713,9 @@ impl NeuroNetPlayerInfoControlSet {
                 Some(&name),
                 StaticSpec {
                     model: Some("Interface\\NeuroNet\\Inventory\\PSTAT_grandienthate.3db"),
-                    position: Vector::new(-0.292, bar_y, 0.0),
+                    position: Vec3::new(-0.292, bar_y, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.061, 0.014, 0.0),
+                    size: Vec3::new(0.061, 0.014, 0.0),
                     z_enable: false,
                     z_clear: false,
                     no_mesh_render: true,
@@ -733,9 +732,9 @@ impl NeuroNetPlayerInfoControlSet {
                 Some(&name),
                 StaticSpec {
                     model: Some("Interface\\NeuroNet\\Inventory\\PSTAT_grandientlove.3db"),
-                    position: Vector::new(-0.17040001, bar_y, 0.0),
+                    position: Vec3::new(-0.17040001, bar_y, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.061, 0.014, 0.0),
+                    size: Vec3::new(0.061, 0.014, 0.0),
                     z_enable: false,
                     z_clear: false,
                     no_mesh_render: true,
@@ -750,7 +749,7 @@ impl NeuroNetPlayerInfoControlSet {
         }
         let scroll_bar = window.create_scroll(
             Some("PlayerInfoScroll"),
-            Vector::new(-0.045, 0.176, 0.0),
+            Vec3::new(-0.045, 0.176, 0.0),
             0.019,
             0.412,
             ScrollRange {
@@ -776,7 +775,7 @@ impl NeuroNetPlayerInfoControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(0.19, top, 0.0),
+                    position: Vec3::new(0.19, top, 0.0),
                     hardpoint: None,
                     width: 0.358,
                     height: 0.04,
@@ -791,7 +790,7 @@ impl NeuroNetPlayerInfoControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(0.38, top, 0.0),
+                    position: Vec3::new(0.38, top, 0.0),
                     hardpoint: None,
                     width: 0.188,
                     height: 0.04,

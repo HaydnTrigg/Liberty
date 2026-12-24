@@ -1,14 +1,12 @@
 use crate::common::FrameTiming;
 use crate::common::SoundSource;
+use glam::{Mat3, Vec3};
 use liberty_audio::ArchetypeOptions;
 use liberty_audio::AudioSourceRef;
 use liberty_audio::ReverbSettings;
 use liberty_audio::SoundArchetypeRef;
 use liberty_audio::SoundManager;
 use liberty_audio::SoundManagerOptions;
-use liberty_audio::Vector3;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_files::profile::ProfileFile;
 use liberty_platform::EaxEnvironment;
 use liberty_platform::FloatConversion;
@@ -61,11 +59,11 @@ impl ClientSoundManager {
     pub fn is_available() -> bool {
         Self::with_static_current(|cell| cell.borrow().is_some())
     }
-    pub fn to_audio(value: Vector) -> Vector3 {
-        Vector3::new(value.x, value.y, value.z)
+    pub fn to_audio(value: Vec3) -> Vec3 {
+        Vec3::new(value.x, value.y, value.z)
     }
-    fn to_vector(value: Vector3) -> Vector {
-        Vector::new(value.x, value.y, value.z)
+    fn to_vector(value: Vec3) -> Vec3 {
+        Vec3::new(value.x, value.y, value.z)
     }
     pub fn set_master_reverb(
         &self,
@@ -89,22 +87,22 @@ impl ClientSoundManager {
             reverb.damping,
         )
     }
-    pub fn set_ear_orientation(&self, orientation: Matrix3) {
-        let top = orientation.get_j();
-        let front = orientation.get_k();
+    pub fn set_ear_orientation(&self, orientation: Mat3) {
+        let top = orientation.y_axis;
+        let front = orientation.z_axis;
         self.set_ear_orientation_front_top(front, top);
     }
-    fn set_ear_orientation_front_top(&self, front: Vector, top: Vector) {
+    fn set_ear_orientation_front_top(&self, front: Vec3, top: Vec3) {
         self.audio
             .borrow_mut()
             .set_ear_orientation(Self::to_audio(front), Self::to_audio(top));
     }
-    pub fn set_ear_position(&self, position: Vector) {
+    pub fn set_ear_position(&self, position: Vec3) {
         self.audio
             .borrow_mut()
             .set_ear_position(Self::to_audio(position));
     }
-    pub fn set_ear_velocity(&self, velocity: Vector) {
+    pub fn set_ear_velocity(&self, velocity: Vec3) {
         self.audio
             .borrow_mut()
             .set_ear_velocity(Self::to_audio(velocity));
@@ -115,30 +113,27 @@ impl ClientSoundManager {
     pub fn set_ear_rolloff_factor(&self, factor: f32) {
         self.audio.borrow_mut().set_rolloff_factor(factor);
     }
-    pub fn get_ear_orientation(&self) -> Matrix3 {
+    pub fn get_ear_orientation(&self) -> Mat3 {
         let (front, top) = self.get_ear_orientation_front_top();
 
         let right_handed = self.right_handed.get();
         let handedness = if right_handed { -1.0f32 } else { 1.0f32 };
-        let ear_front = Vector::new(-front.x, -front.y, -front.z * handedness);
-        let ear_top = Vector::new(top.x, top.y, top.z * handedness);
+        let ear_front = Vec3::new(-front.x, -front.y, -front.z * handedness);
+        let ear_top = Vec3::new(top.x, top.y, top.z * handedness);
         let mut right = if right_handed {
-            Vector::cross(ear_front, ear_top)
+            Vec3::cross(ear_front, ear_top)
         } else {
-            Vector::cross(ear_top, ear_front)
+            Vec3::cross(ear_top, ear_front)
         };
         right.z *= handedness;
-        let mut orientation = Matrix3::default();
-        orientation.set_i(right);
-        orientation.set_j(top);
-        orientation.set_k(front);
-        orientation
+
+        Mat3::from_cols(right, top, front)
     }
-    fn get_ear_orientation_front_top(&self) -> (Vector, Vector) {
+    fn get_ear_orientation_front_top(&self) -> (Vec3, Vec3) {
         let (front, top, _, _) = self.audio.borrow().ear();
         (Self::to_vector(front), Self::to_vector(top))
     }
-    pub fn get_ear_position(&self) -> Vector {
+    pub fn get_ear_position(&self) -> Vec3 {
         Self::to_vector(self.audio.borrow().ear().2)
     }
     pub fn create_archetype(

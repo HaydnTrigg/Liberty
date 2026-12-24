@@ -10,8 +10,7 @@ use crate::common::ai::BehaviorManager;
 use crate::common::ai::BehaviorType;
 use crate::common::ai::PilotState;
 use crate::common::ai::TurnHelper;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -20,7 +19,7 @@ pub struct ThrustManager {
     pub this: Weak<Self>,
     pub pilot: Rc<PilotState>,
     pub max_throttle: Cell<f32>,
-    pub axis_throttle: Cell<Vector>,
+    pub axis_throttle: Cell<Vec3>,
     pub cruise_on: Cell<bool>,
     pub cruise_allowed: Cell<bool>,
     pub engine_on: Cell<bool>,
@@ -69,7 +68,7 @@ impl ThrustManager {
         self.engine_on.set(false);
         self.cruise_on.set(false);
         self.max_throttle.set(5.0);
-        self.axis_throttle.set(Vector::new(0.0, 0.0, 0.0));
+        self.axis_throttle.set(Vec3::new(0.0, 0.0, 0.0));
         self.cruise_allowed.set(true);
     }
     pub fn update(&self) {
@@ -141,7 +140,7 @@ impl ThrustManager {
         }
         true
     }
-    pub fn set_axis_throttle(&self, throttle: Vector) {
+    pub fn set_axis_throttle(&self, throttle: Vec3) {
         if self.pilot.ship.watched().is_some() {
             let mut axis_throttle = self.axis_throttle.get();
             let result = self
@@ -149,43 +148,41 @@ impl ThrustManager {
                 .required_ship()
                 .get_axis_throttle(&mut axis_throttle);
             self.axis_throttle.set(axis_throttle);
-            if result == ObjectResult::Ok && !throttle.equal(axis_throttle, 0.001) {
+            if result == ObjectResult::Ok && !throttle.abs_diff_eq(axis_throttle, 0.001) {
                 self.pilot.required_ship().set_axis_throttle(throttle);
                 self.axis_throttle.set(throttle);
             }
         }
     }
-    pub fn set_nudge_vector(&self, nudge: Vector) {
+    pub fn set_nudge_vector(&self, nudge: Vec3) {
         self.set_engine(true);
         let mut clamped_nudge = nudge;
-        if clamped_nudge.magnitude_squared() > 1.0 {
+        if clamped_nudge.length_squared() > 1.0 {
             clamped_nudge = TurnHelper::normalized(clamped_nudge);
         }
-        let ship_frame_nudge = Matrix3::transpose_multiply(
-            TurnHelper::get_orientation(&self.pilot.required_ship()),
-            clamped_nudge,
-        );
-        let mut current = Vector::default();
+        let ship_frame_nudge =
+            (TurnHelper::get_orientation(&self.pilot.required_ship())).transpose() * clamped_nudge;
+        let mut current = Vec3::default();
         if self.pilot.required_ship().get_nudge_vector(&mut current) == ObjectResult::Ok
-            && !ship_frame_nudge.equal(current, 0.001)
+            && !ship_frame_nudge.abs_diff_eq(current, 0.001)
         {
             self.pilot
                 .required_ship()
                 .set_nudge_vector(ship_frame_nudge);
         }
     }
-    pub fn ramp_nudge_vector(&self, nudge: Vector, scale: f32) {
+    pub fn ramp_nudge_vector(&self, nudge: Vec3, scale: f32) {
         let mut ramped = nudge;
-        let mut current = Vector::default();
+        let mut current = Vec3::default();
         self.pilot.required_ship().get_nudge_vector(&mut current);
         current = self.pilot.own_ship.get_orientation() * current;
         let nudge_direction = TurnHelper::normalized(ramped);
         let current_direction = TurnHelper::normalized(current);
         if TurnHelper::clamped_dot(current_direction, nudge_direction) < 0.99 {
-            current = Vector::new(0.0, 0.0, 0.0);
+            current = Vec3::new(0.0, 0.0, 0.0);
         }
-        let length = ramped.magnitude();
-        if length > current.magnitude() {
+        let length = ramped.length();
+        if length > current.length() {
             ramped = current + ramped * Self::NUDGE_GAIN * scale * length;
         }
         self.set_nudge_vector(ramped);

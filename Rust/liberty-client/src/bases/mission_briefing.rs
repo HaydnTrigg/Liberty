@@ -19,7 +19,7 @@ use crate::interface::WindowManager;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetStoryStar;
 use crate::screens::Player;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::BaseId;
 use liberty_game::common::FormattedStringIds;
 use liberty_game::common::IdString;
@@ -204,9 +204,9 @@ impl GameEnvironment for MissionBriefing {
         if let Some(window) = window {
             window.initialize(StaticSpec {
                 model: Some("Interface\\NeuroNet\\Inventory\\repairblackbox.3db"),
-                position: Vector::new(0.0, 0.0, 0.0),
+                position: Vec3::new(0.0, 0.0, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -215,7 +215,7 @@ impl GameEnvironment for MissionBriefing {
                 render_to_window: false,
                 force_radius: 0,
             });
-            window.move_to(Vector::new(-0.62, 0.3, -1.25));
+            window.move_to(Vec3::new(-0.62, 0.3, -1.25));
             window.hide();
         }
     }

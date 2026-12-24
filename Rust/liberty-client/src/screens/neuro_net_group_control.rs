@@ -49,8 +49,7 @@ use crate::screens::same_object;
 use crate::screens::show_node;
 use crate::screens::size_to_model;
 use crate::screens::style_node;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::ClientId;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::ICommonObjectLink;
@@ -661,13 +660,13 @@ impl Window3D for NeuroNetGroupControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -678,7 +677,7 @@ impl Window3D for NeuroNetGroupControl {
         if !window3_d_setup(self, parent, None) {
             return false;
         }
-        self.base.offset.set(Vector::new(0.0, 0.052, 0.0));
+        self.base.offset.set(Vec3::new(0.0, 0.052, 0.0));
         self.set_model(
             "Interface\\intro\\objects\\MULTI_attentionreq'd.cmp".to_string(),
             None,
@@ -828,7 +827,7 @@ impl NeuroNetGroupControlControlSet {
             None,
         );
         if let Some(display) = &request_display {
-            display.set_position(Vector::new(Chat::REQUEST_X, Chat::REQUEST_Y, 0.0));
+            display.set_position(Vec3::new(Chat::REQUEST_X, Chat::REQUEST_Y, 0.0));
             display.set_size(Chat::REQUEST_WIDTH, Chat::REQUEST_HEIGHT);
             display.set_auto_scroll_bar(true);
             display.set_outline_color(InterfaceColors::light_blue_alpha());
@@ -838,7 +837,7 @@ impl NeuroNetGroupControlControlSet {
             base.has_tip.set(true);
         }
         let make_button =
-            |name: &str, position: Vector, tip: StringId, text: &Rc<dyn RenderDisplayList>| {
+            |name: &str, position: Vec3, tip: StringId, text: &Rc<dyn RenderDisplayList>| {
                 let button = window.create_rich_text_button(
                     Some(name),
                     WireButtonSpec {
@@ -880,9 +879,9 @@ impl NeuroNetGroupControlControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.23, 0.23, 0.0),
+                offset: Vec3::new(0.23, 0.23, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -890,7 +889,7 @@ impl NeuroNetGroupControlControlSet {
             },
             UserCommand::None,
         );
-        let title_position = Vector::new(
+        let title_position = Vec3::new(
             Chat::REQUEST_X,
             Chat::ATTENTION_TITLE_HEIGHT + Chat::REQUEST_Y,
             0.0,

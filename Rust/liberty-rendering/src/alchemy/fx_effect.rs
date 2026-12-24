@@ -3,12 +3,12 @@ use std::cmp::Ordering;
 use std::rc::{Rc, Weak};
 
 use liberty_engine::cameras::IFxCamera;
-use liberty_engine::mathematics::Transform;
 use liberty_platform::Log;
 
 use super::{
     AlchemyRenderer, FxEffectArchetype, FxMath, FxNode, FxNodeRef, FxSphere, FxTransformSelector,
 };
+use glam::Affine3;
 
 pub type FxEffectRef = Rc<FxEffect>;
 
@@ -217,7 +217,7 @@ impl FxEffect {
         life_span
     }
 
-    pub fn set_transform(&self, selector: FxTransformSelector, transform: &Transform) {
+    pub fn set_transform(&self, selector: FxTransformSelector, transform: &Affine3) {
         let attachment = self.attachment.get();
         if attachment >= 0 {
             self.node_at(attachment).set_transform(selector, transform);

@@ -6,10 +6,7 @@ use crate::content::SolarFormationEntry;
 use crate::content::SolarFormationType;
 use crate::content::SolarKind;
 use crate::content::VectorSet;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -124,20 +121,20 @@ impl SolarFormation {
                         Archetype::find_name(&kinds.borrow(), Some(&ini.get_string(1)), &mut kind)
                     });
 
-                    let mut transform = Transform::identity();
+                    let mut transform = Affine3::IDENTITY;
                     let z = ini.get_float(4);
                     let y = ini.get_float(3);
                     let x = ini.get_float(2);
-                    transform.translation = Vector::new(x, y, z);
+                    transform.translation = Vec3::new(x, y, z);
                     if !ini.is_empty(5) {
                         let rotation_z = ini.get_float(8);
                         let rotation_y = ini.get_float(7);
                         let rotation_x = ini.get_float(6);
                         let rotation_w = ini.get_float(5);
                         let mut rotation =
-                            Quaternion::new(rotation_w, rotation_x, rotation_y, rotation_z);
-                        rotation.normalize();
-                        transform.orientation = Matrix3::from_quaternion(rotation);
+                            Quat::from_xyzw(rotation_x, rotation_y, rotation_z, rotation_w);
+                        rotation = rotation.normalize();
+                        transform.matrix3 = Mat3::from_quat(rotation);
                     }
 
                     formation

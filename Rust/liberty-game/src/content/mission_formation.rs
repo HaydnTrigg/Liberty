@@ -3,7 +3,7 @@ use crate::common::ObjectId;
 use crate::content::MissionShip;
 use crate::content::NameLimits;
 use crate::content::systems::SystemInfo;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,7 +14,7 @@ pub struct MissionFormation {
     pub this: Weak<Self>,
     pub nickname: RefCell<String>,
     pub system: RefCell<Option<Rc<SystemInfo>>>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub relative_angle: Cell<f32>,
     pub relative_object: RefCell<String>,
     pub relative_distance: Cell<f32>,
@@ -33,7 +33,7 @@ impl MissionFormation {
             this: this.clone(),
             nickname: RefCell::new(String::new()),
             system: RefCell::new(None),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             relative_angle: Cell::new(0.0),
             relative_object: RefCell::new(String::new()),
             relative_distance: Cell::new(2500.0),

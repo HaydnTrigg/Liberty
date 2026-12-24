@@ -1,13 +1,13 @@
 use std::rc::Rc;
 
 use liberty_graphics::Material;
-use liberty_graphics::numerics::Vector4;
 
 use crate::materials::freelancer::StandardMaterial;
 use crate::materials::{
     MaterialBase, MaterialContext, MaterialFields, MaterialReader, MaterialStates, MaterialTexture,
     verify_states_base,
 };
+use glam::Vec4;
 
 pub struct EngineGlowMaterial {
     parent: StandardMaterial,
@@ -50,8 +50,8 @@ impl MaterialBase for EngineGlowMaterial {
 
     fn verify_states(&self) -> bool {
         self.base().material.set(Material {
-            diffuse: Vector4::new(0.0, 0.0, 0.0, 1.0),
-            emissive: Vector4::new(0.75, 0.7, 0.7, 1.0),
+            diffuse: Vec4::new(0.0, 0.0, 0.0, 1.0),
+            emissive: Vec4::new(0.75, 0.7, 0.7, 1.0),
             ..Material::default()
         });
         verify_states_base(self)

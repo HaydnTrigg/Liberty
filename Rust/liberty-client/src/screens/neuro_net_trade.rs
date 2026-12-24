@@ -66,9 +66,7 @@ use crate::screens::first_material_library;
 use crate::screens::same_object;
 use crate::screens::size_to_model;
 use crate::screens::styled_list;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::PartName;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
@@ -676,7 +674,7 @@ impl NeuroNetTrade {
             .base
             .object
             .instance()
-            .map_or(Transform::identity(), |instance| instance.transform());
+            .map_or(Affine3::IDENTITY, |instance| instance.transform());
         dim_box(bar_transform, size.x, fill_edge_x, size.y, 0.0);
         draw_model_instance(&**bar);
         OpenGl::disable(GlCapability::Blend);
@@ -714,13 +712,13 @@ impl Window3D for NeuroNetTrade {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -735,7 +733,7 @@ impl Window3D for NeuroNetTrade {
         *self.own_ship.borrow_mut() = Ship::cast_i_common_object_link_2(player.as_ref());
         self.player_cargo
             .set(Player::get_cargo_space_occupied() as f64);
-        self.base.offset.set(Vector::new(0.0, -0.257, 0.0));
+        self.base.offset.set(Vec3::new(0.0, -0.257, 0.0));
         self.set_model(
             "interface\\multiplayer\\trade\\TRADE_background.cmp".to_string(),
             None,
@@ -854,19 +852,20 @@ impl WindowControl for NeuroNetTrade {
     fn get_hardpoint_transform(
         &self,
         hardpoint: Option<&str>,
-        hardpoint_transform: &mut Transform,
+        hardpoint_transform: &mut Affine3,
     ) -> bool {
         if let Some(instance) = self.base.object.instance()
             && let Some(hardpoint_info) = instance
                 .archetype()
                 .try_get_hardpoint(&PartName::from_name(hardpoint.unwrap_or_default()))
         {
-            *hardpoint_transform = Transform::new(hardpoint_info.orientation, hardpoint_info.point);
+            *hardpoint_transform =
+                Affine3::from_mat3_translation(hardpoint_info.orientation, hardpoint_info.point);
             hardpoint_transform.translation += self.base.offset.get();
             hardpoint_transform.translation.z = 0.0;
             return true;
         }
-        *hardpoint_transform = Transform::identity();
+        *hardpoint_transform = Affine3::IDENTITY;
         false
     }
     fn handle_message(
@@ -1052,7 +1051,7 @@ pub struct NeuroNetTradeControlSet {
 
 impl NeuroNetTradeControlSet {
     pub fn new(window: &Rc<NeuroNetTrade>) -> Rc<Self> {
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         let title_frame = window.create_static(
             Some(&NeuroNetTradeControlName::new(Some("TitleFrame")).text),
             StaticSpec {
@@ -1266,7 +1265,7 @@ impl NeuroNetTradeControlSet {
                 force_radius: 0,
             },
         );
-        let mut center_list_transform = Transform::identity();
+        let mut center_list_transform = Affine3::IDENTITY;
         window
             .get_hardpoint_transform(Some("hp_center_inventory_list"), &mut center_list_transform);
         let parent: Rc<dyn WindowControl> = window.clone();
@@ -1274,7 +1273,7 @@ impl NeuroNetTradeControlSet {
             None,
             false,
             &parent,
-            center_list_transform.translation + Vector::new(0.015, -0.032, 0.0),
+            center_list_transform.translation + Vec3::new(0.015, -0.032, 0.0),
         );
         let quantity_title = window.create_text(
             Some(&NeuroNetTradeControlName::new(Some("QuantTitTxt")).text),
@@ -1311,7 +1310,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("QuantText")).text),
             TextSpec {
                 font: Some("ItemName"),
-                position: Vector::new(0.0, 0.01, 0.0),
+                position: Vec3::new(0.0, 0.01, 0.0),
                 hardpoint: Some("hp_quantity_number_frame"),
                 width: quantity_frame.base.size.get().x * 2.0,
                 height: quantity_frame.base.size.get().y,
@@ -1442,7 +1441,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("PICFrame")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_infoframe.3db"),
-                position: Vector::new(0.002, -0.007, 0.0),
+                position: Vec3::new(0.002, -0.007, 0.0),
                 hardpoint: Some("hp_player_infocard_center"),
                 size: zero,
                 z_enable: false,
@@ -1477,10 +1476,10 @@ impl NeuroNetTradeControlSet {
         let player_infocard_model = window.create_ship_view(
             Some(&NeuroNetTradeControlName::new(Some("PICModel")).text),
             ShipViewSpec {
-                rotation_speed: Vector::new(0.0, 0.0, 30.0),
+                rotation_speed: Vec3::new(0.0, 0.0, 30.0),
                 offset: zero,
-                ypr: Vector::new(0.0, 270.0, 0.0),
-                view_size: Vector::new(0.13, -0.047, 0.0),
+                ypr: Vec3::new(0.0, 270.0, 0.0),
+                view_size: Vec3::new(0.13, -0.047, 0.0),
                 hardpoint: Some("hp_player_infocard_model"),
                 rectangle_color: Rgba::new_u8_u8_u8_u8(0, 0, 0, 0),
                 wire_color: Rgba::new_u8_u8_u8_u8(0, 0, 0, 0),
@@ -1491,7 +1490,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("PICTitle")).text),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(0.095, 0.0125, 0.0),
+                position: Vec3::new(0.095, 0.0125, 0.0),
                 hardpoint: Some("hp_player_infocard_itemname"),
                 width: 0.255,
                 height: 0.01,
@@ -1508,13 +1507,13 @@ impl NeuroNetTradeControlSet {
             None,
         );
         player_infocard_text.set_size(0.23, 0.205);
-        player_infocard_text.set_position(Vector::new(-0.124, 0.0325, 0.0));
+        player_infocard_text.set_position(Vec3::new(-0.124, 0.0325, 0.0));
         player_infocard_text.hide();
         let other_infocard_frame = window.create_static(
             Some(&NeuroNetTradeControlName::new(Some("TICFrame")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_infoframe.3db"),
-                position: Vector::new(0.01, -0.007, 0.0),
+                position: Vec3::new(0.01, -0.007, 0.0),
                 hardpoint: Some("hp_target_infocard_center"),
                 size: zero,
                 z_enable: false,
@@ -1534,7 +1533,7 @@ impl NeuroNetTradeControlSet {
                 toggled_model: Some("interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db"),
                 sound: None,
                 event_name: None,
-                offset: Vector::new(0.01, 0.0, 0.0),
+                offset: Vec3::new(0.01, 0.0, 0.0),
                 hardpoint: Some("hp_target_infocard_close"),
                 size: zero,
                 no_mesh_render: false,
@@ -1549,10 +1548,10 @@ impl NeuroNetTradeControlSet {
         let other_infocard_model = window.create_ship_view(
             Some(&NeuroNetTradeControlName::new(Some("TICModel")).text),
             ShipViewSpec {
-                rotation_speed: Vector::new(0.0, 0.0, 30.0),
-                offset: Vector::new(0.01, 0.0, 0.0),
-                ypr: Vector::new(0.0, 270.0, 0.0),
-                view_size: Vector::new(0.13, -0.047, 0.0),
+                rotation_speed: Vec3::new(0.0, 0.0, 30.0),
+                offset: Vec3::new(0.01, 0.0, 0.0),
+                ypr: Vec3::new(0.0, 270.0, 0.0),
+                view_size: Vec3::new(0.13, -0.047, 0.0),
                 hardpoint: Some("hp_target_infocard_model"),
                 rectangle_color: Rgba::new_u8_u8_u8_u8(0, 0, 0, 0),
                 wire_color: Rgba::new_u8_u8_u8_u8(0, 0, 0, 0),
@@ -1563,7 +1562,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("TICTitle")).text),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(0.105, 0.0125, 0.0),
+                position: Vec3::new(0.105, 0.0125, 0.0),
                 hardpoint: Some("hp_target_infocard_itemname"),
                 width: 0.255,
                 height: 0.01,
@@ -1580,7 +1579,7 @@ impl NeuroNetTradeControlSet {
             None,
         );
         other_infocard_text.set_size(0.23, 0.205);
-        other_infocard_text.set_position(Vector::new(-0.117, 0.0325, 0.0));
+        other_infocard_text.set_position(Vec3::new(-0.117, 0.0325, 0.0));
         other_infocard_text.hide();
         let close_button = window.create_button_control(
             Some(&NeuroNetTradeControlName::new(Some("TradeClose")).text),

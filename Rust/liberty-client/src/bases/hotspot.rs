@@ -1,8 +1,8 @@
 use crate::bases::HotspotMouse;
 use crate::bases::HotspotMouseEvent;
 use crate::bases::SupportObject;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::ScreenProjection;
 use liberty_game::common::ScreenRectangle;
 use liberty_platform::FloatConversion;
@@ -101,7 +101,7 @@ pub trait Hotspot: Any {
         let position = b
             .target
             .get_instance()
-            .map_or(Vector::default(), |instance| instance.position());
+            .map_or(Vec3::default(), |instance| instance.position());
         let (mut x, mut y, mut radius) = (0.0f32, 0.0f32, 0.0f32);
         if ScreenProjection::get_bounding_circle(camera, position, 1.0, &mut x, &mut y, &mut radius)
         {

@@ -7,10 +7,8 @@ use crate::bases::ThornComponent;
 use crate::bases::ThornComponentBase;
 use crate::bases::ThornScene;
 use crate::bases::ThornScript;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::animation::AnimationOptions;
 use liberty_game::common::Csys;
@@ -93,8 +91,8 @@ impl ThornDeformable {
     pub fn allocate_aim(
         &self,
         ik_event: Rc<ThornIKEvent>,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
     ) -> i32 {
         let slot = self
             .aims
@@ -122,7 +120,7 @@ impl ThornDeformable {
         frame.orientation.set(
             instance
                 .as_ref()
-                .map_or(Matrix3::identity(), |instance| instance.orientation()),
+                .map_or(Mat3::IDENTITY, |instance| instance.orientation()),
         );
         frame
     }
@@ -207,12 +205,12 @@ impl ThornComponent for ThornDeformable {
 }
 
 impl ThornControl for ThornDeformable {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         if let Some(deformable) = self.get_deformable() {
             deformable.set_position(self.base.scene_frame.transform_from_frame(position));
         }
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         if let Some(deformable) = self.get_deformable() {
             deformable.set_orientation(
                 self.base
@@ -221,7 +219,7 @@ impl ThornControl for ThornDeformable {
             );
         }
     }
-    fn get_position(&self, _position: Vector) -> Vector {
+    fn get_position(&self, _position: Vec3) -> Vec3 {
         self.base.scene_frame.transform_to_frame(
             self.character
                 .get_instance()
@@ -229,11 +227,11 @@ impl ThornControl for ThornDeformable {
                 .unwrap_or_default(),
         )
     }
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
         self.base.scene_frame.transform_to_frame_orientation(
             self.character
                 .get_instance()
-                .map_or(Matrix3::identity(), |instance| instance.orientation()),
+                .map_or(Mat3::IDENTITY, |instance| instance.orientation()),
         )
     }
     fn start_motion(&self, motion: &Rc<ThornMotionEvent>) -> bool {
@@ -317,7 +315,7 @@ impl ThornControl for ThornDeformable {
     }
     fn set_floor_height(&self, height: f32) {
         self.floor_height.set(height);
-        let floor = self.base.scene_frame.transform_from_frame(Vector::new(
+        let floor = self.base.scene_frame.transform_from_frame(Vec3::new(
             0.0,
             self.floor_height.get(),
             0.0,
@@ -356,10 +354,10 @@ impl ThornControl for ThornDeformable {
         &self,
         target_type: ThornTargetType,
         target_part: Option<&str>,
-        mut transform: Transform,
-    ) -> Transform {
-        let mut position = Vector::new(0.0, 0.0, 0.0);
-        let mut orientation = Matrix3::identity();
+        mut transform: Affine3,
+    ) -> Affine3 {
+        let mut position = Vec3::new(0.0, 0.0, 0.0);
+        let mut orientation = Mat3::IDENTITY;
 
         if target_type == ThornTargetType::Root {
             let Some(instance) = self.character.get_instance() else {
@@ -399,14 +397,14 @@ impl ThornControl for ThornDeformable {
             part.orientation.set(
                 instance
                     .as_ref()
-                    .map_or(Matrix3::identity(), |instance| instance.orientation()),
+                    .map_or(Mat3::IDENTITY, |instance| instance.orientation()),
             );
             position = part.transform_from_frame(placement.point);
             orientation = part.transform_from_frame_orientation(placement.orientation);
         }
 
         transform.translation = self.base.scene_frame.transform_to_frame(position);
-        transform.orientation = self
+        transform.matrix3 = self
             .base
             .scene_frame
             .transform_to_frame_orientation(orientation);
@@ -415,12 +413,7 @@ impl ThornControl for ThornDeformable {
     fn get_floor_height(&self) -> f32 {
         self.floor_height.get()
     }
-    fn start_ik(
-        &self,
-        ik_event: &Rc<ThornIKEvent>,
-        position: Vector,
-        orientation: Matrix3,
-    ) -> bool {
+    fn start_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vec3, orientation: Mat3) -> bool {
         let end_effector = self
             .character
             .find_part(ik_event.end_effector.borrow().clone());
@@ -502,7 +495,7 @@ impl ThornControl for ThornDeformable {
             self.release_aim(aim);
         }
     }
-    fn update_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vector, orientation: Matrix3) {
+    fn update_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vec3, orientation: Mat3) {
         let mut slot = -1;
         for (aim_index, aim) in self.aims[..Self::MAX_AIMS as usize].iter().enumerate() {
             if aim.active.get()

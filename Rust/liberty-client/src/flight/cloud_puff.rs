@@ -1,5 +1,5 @@
 use crate::flight::SpaceRandom;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::GameRandom;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -8,15 +8,15 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct CloudPuff {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
-    pub color: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub color: Cell<Vec3>,
     pub size: Cell<f32>,
     pub shape: Cell<i32>,
-    pub flash_position: Cell<Vector>,
-    pub flash_up: Cell<Vector>,
+    pub flash_position: Cell<Vec3>,
+    pub flash_up: Cell<Vec3>,
     pub flash_time: Cell<f32>,
     pub flash_brightness: Cell<f32>,
-    pub drift: Cell<Vector>,
+    pub drift: Cell<Vec3>,
     pub placed: Cell<bool>,
     pub hidden: Cell<bool>,
     pub depth: Cell<f32>,
@@ -47,10 +47,10 @@ impl CloudPuff {
     }
     pub fn init(
         &self,
-        position: Vector,
+        position: Vec3,
         radius: f32,
-        color_a: Vector,
-        color_b: Vector,
+        color_a: Vec3,
+        color_b: Vec3,
         weights: &[f32],
         shape_count: i32,
     ) {

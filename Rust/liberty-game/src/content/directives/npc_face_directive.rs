@@ -6,7 +6,7 @@ use crate::content::directives::NpcDirectiveBase;
 use crate::content::directives::NpcDirectiveType;
 use crate::server::ShipAiFaceDirective;
 use crate::server::ShipAiOperation;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::RefCell;
@@ -82,7 +82,7 @@ impl NpcDirective for NpcFaceDirective {
             let z = ini.get_float(3);
             let y = ini.get_float(2);
             let x = ini.get_float(1);
-            self.operation.position.set(Vector::new(x, y, z));
+            self.operation.position.set(Vec3::new(x, y, z));
             if !ini.is_empty(4) {
                 self.operation.engine_kill.set(ini.get_bool(4));
             }

@@ -18,9 +18,7 @@ use crate::common::VisitState;
 use crate::common::WeightedVector;
 use crate::common::ZoneProperties;
 use crate::common::ZoneShape;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniPosition;
@@ -263,17 +261,17 @@ pub trait UniverseStarSystem: Any {
     fn get_zone_tree(&self) -> Rc<dyn SpatialPartition<dyn UniverseZone>>;
     fn get_zone_properties(&self, sphere: GeometrySphere) -> ZoneProperties;
     fn get_nested_properties(&self, sphere: GeometrySphere) -> ZoneProperties;
-    fn find_flight_zone(&self, position: Vector) -> Option<Rc<dyn UniverseZone>>;
+    fn find_flight_zone(&self, position: Vec3) -> Option<Rc<dyn UniverseZone>>;
     fn find_zone_with_properties(
         &self,
-        position: Vector,
+        position: Vec3,
         properties: ZoneProperties,
     ) -> Option<Rc<dyn UniverseZone>>;
     fn get_connection_count(&self) -> i32;
     fn get_connection(&self, index: i32, connection: &Rc<UniverseStarSystemConnection>);
     fn get_object_count(&self) -> u32;
     fn get_object(&self, index: i32, object: &Rc<UniverseStarSystemSystemObject>) -> bool;
-    fn get_position(&self) -> Vector;
+    fn get_position(&self) -> Vec3;
     fn get_visit(&self) -> VisitState;
     fn get_nav_map_scale(&self) -> f32;
     fn get_music(&self) -> u32;
@@ -307,7 +305,7 @@ impl UniverseStarSystemZoneEntry {
 pub struct UniverseStarSystemSystemObject {
     pub this: Weak<Self>,
     pub nickname: RefCell<String>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub archetype_id: Cell<ArchetypeId>,
     pub ids_name: Cell<StringId>,
     pub ids_info: Cell<StringId>,
@@ -359,7 +357,7 @@ impl UniverseStarSystemSystemObject {
     }
     pub fn zero(&self) {
         *self.nickname.borrow_mut() = String::new();
-        self.position.set(Vector::default());
+        self.position.set(Vec3::default());
         self.archetype_id.set(ArchetypeId::none());
         self.ids_name.set(StringId::None);
         self.ids_info.set(StringId::None);
@@ -379,7 +377,7 @@ pub struct UniverseStarSystemConnection {
     pub destination_system: Cell<SystemId>,
     pub gate_nickname: Cell<IdString>,
     pub gate: Cell<ObjectId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub visit: Cell<VisitState>,
     pub r#type: Cell<GateKind>,
 }
@@ -413,7 +411,7 @@ impl UniverseStarSystemConnection {
         self.destination_system.set(SystemId::none());
         self.gate_nickname.set(IdString::default());
         self.gate.set(ObjectId::none());
-        self.position.set(Vector::default());
+        self.position.set(Vec3::default());
         self.visit.set(VisitState::default());
         self.r#type.set(GateKind::None);
     }
@@ -431,7 +429,7 @@ impl UniverseZoneImmersionBase {
 pub trait UniverseZoneImmersion: Any {
     fn universe_zone_immersion_base(&self) -> &UniverseZoneImmersionBase;
     fn universe_zone_immersion_rc(&self) -> Rc<dyn UniverseZoneImmersion>;
-    fn get_immersion(&self, position: Vector) -> f32;
+    fn get_immersion(&self, position: Vec3) -> f32;
 }
 
 #[derive(Default)]
@@ -452,22 +450,22 @@ pub trait UniverseZone: UniverseZoneImmersion {
     fn universe_zone_rc(&self) -> Rc<dyn UniverseZone>;
     fn get_id(&self) -> u32;
     fn get_system(&self) -> SystemId;
-    fn get_transform(&self) -> Transform;
-    fn get_position(&self) -> Vector;
-    fn get_orientation(&self) -> Matrix3;
+    fn get_transform(&self) -> Affine3;
+    fn get_position(&self) -> Vec3;
+    fn get_orientation(&self) -> Mat3;
     fn get_shape(&self) -> ZoneShape;
     fn get_properties(&self) -> ZoneProperties;
     fn has_fog(&self) -> bool;
-    fn get_fog_color(&self) -> Vector;
-    fn get_size(&self) -> Vector;
+    fn get_fog_color(&self) -> Vec3;
+    fn get_size(&self) -> Vec3;
     fn get_radius(&self) -> f32;
-    fn in_zone(&self, position: Vector, radius: f32) -> bool;
-    fn in_zone_xz(&self, position: Vector, radius: f32) -> bool;
-    fn get_distance(&self, position: Vector) -> f32;
-    fn get_edge_distance(&self, direction: Vector) -> f32;
-    fn get_edge_point(&self, position: Vector) -> Vector;
-    fn classify_point(&self, position: Vector) -> f32;
-    fn intersect(&self, start: Vector, end: Vector, intersection: &mut Vector) -> bool;
+    fn in_zone(&self, position: Vec3, radius: f32) -> bool;
+    fn in_zone_xz(&self, position: Vec3, radius: f32) -> bool;
+    fn get_distance(&self, position: Vec3) -> f32;
+    fn get_edge_distance(&self, direction: Vec3) -> f32;
+    fn get_edge_point(&self, position: Vec3) -> Vec3;
+    fn classify_point(&self, position: Vec3) -> f32;
+    fn intersect(&self, start: Vec3, end: Vec3, intersection: &mut Vec3) -> bool;
     fn get_edge_fraction(&self) -> f32;
     fn changes_flight(&self) -> bool;
     fn get_drag_modifier(&self) -> f32;

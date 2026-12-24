@@ -5,6 +5,7 @@ use crate::collisions::*;
 use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
+use glam::Vec3;
 
 pub struct FrictionSystem {
     this: Weak<FrictionSystem>,
@@ -349,12 +350,8 @@ impl FrictionSystem {
             let core = self.movable_cores_of_friction_system.borrow()[core_index].clone();
             core.fast_piling_allowed.set(true);
             if !self.core_is_terminal_in_system(&core) {
-                let mut speed = core.speed.get();
-                speed.set_to_zero();
-                core.speed.set(speed);
-                let mut rotation_speed = core.rotation_speed.get();
-                rotation_speed.set_to_zero();
-                core.rotation_speed.set(rotation_speed);
+                core.speed.set(Vec3::ZERO);
+                core.rotation_speed.set(Vec3::ZERO);
             }
         }
     }
@@ -385,13 +382,8 @@ impl FrictionSystem {
         let core_count = self.cores_of_friction_system.borrow().len();
         for core_index in (0..core_count).rev() {
             let core = self.cores_of_friction_system.borrow()[core_index].clone();
-            let mut speed = FloatPoint::default();
-            let mut rotation_speed = FloatPoint::default();
-            speed.add(&core.speed.get(), &core.speed_change.get());
-            rotation_speed.add(
-                &core.rotation_speed.get(),
-                &core.rotation_speed_change.get(),
-            );
+            let speed = core.speed.get() + core.speed_change.get();
+            let rotation_speed = core.rotation_speed.get() + core.rotation_speed_change.get();
             sum += core.get_energy_on_test(&speed, &rotation_speed);
         }
         sum

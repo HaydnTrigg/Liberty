@@ -1,7 +1,7 @@
 use crate::common::ObjectId;
 use crate::common::SystemId;
 use crate::server::ConnectionType;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -11,7 +11,7 @@ pub struct SystemConnection {
     pub this: Weak<Self>,
     pub object: Cell<ObjectId>,
     pub r#type: Cell<ConnectionType>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub system: Cell<SystemId>,
     pub destination: Cell<ObjectId>,
 }

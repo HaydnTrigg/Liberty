@@ -10,11 +10,11 @@ use crate::common::ModelLibraries;
 use crate::common::ModelLibraryRegister;
 use crate::common::SoundClass;
 use crate::common::SoundPersistence;
+use glam::Vec3;
 use liberty_audio::ArchetypeOptions;
 use liberty_audio::SoundArchetypeRef;
 use liberty_audio::SoundCone;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineArchetype;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
@@ -1796,9 +1796,9 @@ client_object!(ArchetypeClientGun {
 pub struct ArchetypeClientLight {
     pub this: Weak<Self>,
     pub base: ArchetypeClientRootBase,
-    pub color: Cell<Vector>,
-    pub glow_color: Cell<Vector>,
-    pub min_color: Cell<Vector>,
+    pub color: Cell<Vec3>,
+    pub glow_color: Cell<Vec3>,
+    pub min_color: Cell<Vec3>,
     pub bulb_size: Cell<f32>,
     pub glow_size: Cell<f32>,
     pub average_delay: Cell<f32>,

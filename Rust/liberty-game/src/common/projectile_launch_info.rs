@@ -1,7 +1,6 @@
 use crate::common::SimpleObject;
 use crate::common::SubObjectIds;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -10,9 +9,9 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct ProjectileLaunchInfo {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
-    pub velocity: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
+    pub velocity: Cell<Vec3>,
     pub target: RefCell<Option<Rc<dyn SimpleObject>>>,
     pub target_sub_object_id: Cell<u16>,
 }

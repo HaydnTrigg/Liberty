@@ -2,8 +2,7 @@ use crate::common::IdString;
 use crate::common::IniReaderExtensionsTrait;
 use crate::content::ContentModule;
 use crate::content::FormationPosition;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -15,8 +14,8 @@ use std::rc::Weak;
 pub struct Formation {
     pub this: Weak<Self>,
     pub id: Cell<IdString>,
-    pub position: Vector,
-    pub orientation: Matrix3,
+    pub position: Vec3,
+    pub orientation: Mat3,
     pub positions: RefCell<Vec<Rc<FormationPosition>>>,
 }
 
@@ -25,8 +24,8 @@ impl Formation {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             id: Cell::new(IdString::new()),
-            position: Vector::default(),
-            orientation: Matrix3::identity(),
+            position: Vec3::default(),
+            orientation: Mat3::IDENTITY,
             positions: RefCell::new(Vec::new()),
         })
     }
@@ -35,14 +34,14 @@ impl Formation {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn get_position(&self, index: u32) -> Vector {
+    pub fn get_position(&self, index: u32) -> Vec3 {
         let positions = self.positions.borrow();
         if index < positions.len() as u32 {
             return self.orientation * positions[index as usize].position + self.position;
         }
-        Vector::new(0.0, 0.0, 0.0)
+        Vec3::new(0.0, 0.0, 0.0)
     }
-    pub fn get_placement(&self, index: u32, position: &mut Vector, orientation: &mut Matrix3) {
+    pub fn get_placement(&self, index: u32, position: &mut Vec3, orientation: &mut Mat3) {
         let positions = self.positions.borrow();
         if index >= positions.len() as u32 {
             return;
@@ -57,7 +56,7 @@ impl Formation {
     pub fn read(ini: &mut IniReader) {
         let formation = Formation::new();
         let mut nickname = IdString::new();
-        let orientation = Matrix3::identity();
+        let orientation = Mat3::IDENTITY;
 
         while ini.read_value() {
             if ini.is_value("nickname") {

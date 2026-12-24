@@ -5,8 +5,8 @@ use crate::test::Autopilot;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
+use glam::Vec3;
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Vector;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
 use liberty_game::TestHooks;
@@ -472,7 +472,7 @@ struct Benchmark {
     spawned: usize,
     replacements: usize,
     player_vibe: i32,
-    center: Vector,
+    center: Vec3,
     system: Rc<SystemInfo>,
 }
 
@@ -493,9 +493,9 @@ impl Benchmark {
         self.returning
             .retain(|&id| living.iter().any(|living| living.id == id));
         for living in &self.living {
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             SpaceObjects::get_location(living.id, &mut position);
-            if (position - self.center).magnitude() > LEASH_DISTANCE {
+            if (position - self.center).length() > LEASH_DISTANCE {
                 if self.returning.insert(living.id) {
                     Self::send(
                         &living.ship,
@@ -626,24 +626,24 @@ impl Benchmark {
         ));
         true
     }
-    fn sphere_point(center: Vector, random: &mut DotNetRandom) -> Vector {
+    fn sphere_point(center: Vec3, random: &mut DotNetRandom) -> Vec3 {
         let mut coordinate = || random.next_double() as f32 * 2.0 - 1.0;
         let direction = loop {
-            let direction = Vector::new(coordinate(), coordinate(), coordinate());
-            if (0.0001..=1.0).contains(&direction.magnitude_squared()) {
+            let direction = Vec3::new(coordinate(), coordinate(), coordinate());
+            if (0.0001..=1.0).contains(&direction.length_squared()) {
                 break direction;
             }
         };
         let cube = |distance: f32| distance as f64 * distance as f64 * distance as f64;
         let (nearest, farthest) = (cube(NEAREST_POINT), cube(FARTHEST_POINT));
         let radius = (nearest + random.next_double() * (farthest - nearest)).cbrt() as f32;
-        center + direction / direction.magnitude() * radius
+        center + direction / direction.length() * radius
     }
     fn send(
         ship: &Rc<NpcShip>,
         points: i32,
         priority: ShipAiDirectivePriority,
-        center: Vector,
+        center: Vec3,
         random: &mut DotNetRandom,
     ) {
         let directives = DirectiveList::new();
@@ -679,9 +679,9 @@ impl Benchmark {
         let mut hull = 0.0;
         SpaceObjects::get_relative_health(player, &mut hull);
         let farthest = self.living.iter().fold(0.0f32, |farthest, living| {
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             SpaceObjects::get_location(living.id, &mut position);
-            farthest.max((position - self.center).magnitude())
+            farthest.max((position - self.center).length())
         });
         format!(
             "{targeting} with a target, player hull {:.1}%; farthest ship {farthest:.0} m from the hole, {} returning",
@@ -706,7 +706,7 @@ impl BenchmarkRoute {
         let system = SystemInfo::get(system_id);
         let center_name = TestDriver::variable("LIBERTY_TEST_TARGET");
         let mut player_vibe = 0;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         let placed = system.is_some()
             && SpaceObjects::get_reputation(player, &mut player_vibe)
             && center_name.as_ref().is_some_and(|name| {

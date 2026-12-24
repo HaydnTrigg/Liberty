@@ -29,9 +29,8 @@ use crate::screens::justify_node;
 use crate::screens::reference_node;
 use crate::screens::same_object;
 use crate::screens::text_node;
+use glam::{Affine3, Vec3};
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::ArchetypeRoot;
@@ -129,12 +128,12 @@ impl Chat {
         StringId(0x60030),
     ];
     pub const COLUMN_POSITIONS: [f32; 4] = [0.0, 0.086143, 0.163329, 0.234];
-    pub const MESSAGE_POSITION_DEFAULT: Vector = Vector::new(-0.51, 0.25, -1.0);
-    pub const MESSAGE_POSITION_TRADING: Vector = Vector::new(-0.275, 0.045, -1.0);
-    pub const GROUP_BUTTON_SIZE: Vector = Vector::new(0.089, 0.021, 0.0);
-    pub const ACCEPT_POSITION: Vector = Vector::new(-0.11, -0.03, 0.0);
-    pub const DECLINE_POSITION: Vector = Vector::new(0.12, -0.03, 0.0);
-    pub const LEAVE_POSITION: Vector = Vector::new(0.0, -0.1, 0.0);
+    pub const MESSAGE_POSITION_DEFAULT: Vec3 = Vec3::new(-0.51, 0.25, -1.0);
+    pub const MESSAGE_POSITION_TRADING: Vec3 = Vec3::new(-0.275, 0.045, -1.0);
+    pub const GROUP_BUTTON_SIZE: Vec3 = Vec3::new(0.089, 0.021, 0.0);
+    pub const ACCEPT_POSITION: Vec3 = Vec3::new(-0.11, -0.03, 0.0);
+    pub const DECLINE_POSITION: Vec3 = Vec3::new(0.12, -0.03, 0.0);
+    pub const LEAVE_POSITION: Vec3 = Vec3::new(0.0, -0.1, 0.0);
     pub const COLOR_UNIVERSE: Rgba = Rgba {
         r: 255,
         g: 255,
@@ -490,7 +489,7 @@ impl Chat {
             create_window::<NeuroNetGroupControl>("NN_GroupControl", "NN_GroupControl", None, None);
         CHAT_GROUP_CONTROL.with(|cell| *cell.borrow_mut() = control.clone());
         if let Some(control) = control {
-            control.move_to(Vector::new(0.0, 0.0, -1.0));
+            control.move_to(Vec3::new(0.0, 0.0, -1.0));
             control.hide();
         }
     }
@@ -645,7 +644,7 @@ impl Chat {
                     ) else {
                         return;
                     };
-                    input.move_to(Vector::new(Self::INPUT_X, Self::INPUT_Y, -1.0));
+                    input.move_to(Vec3::new(Self::INPUT_X, Self::INPUT_Y, -1.0));
                     input
                 }
             };
@@ -1093,7 +1092,7 @@ impl ChatChatImage {
         self.loaded.set(texture != TextureLease::none());
         *self.texture.borrow_mut() = texture;
     }
-    pub fn draw(&self, transform: Transform, width: f32, height: f32) {
+    pub fn draw(&self, transform: Affine3, width: f32, height: f32) {
         let (repeat_width, repeat_height) = (self.repeat_width.get(), self.repeat_height.get());
         if repeat_width == 0.0 || repeat_height == 0.0 || !self.loaded.get() {
             return;

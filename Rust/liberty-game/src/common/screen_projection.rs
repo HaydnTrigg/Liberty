@@ -1,7 +1,6 @@
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::FloatConversion;
 use std::rc::Rc;
 
@@ -10,15 +9,16 @@ pub struct ScreenProjection;
 impl ScreenProjection {
     pub fn get_bounding_circle(
         camera: &Rc<dyn IRenderCamera>,
-        center: Vector,
+        center: Vec3,
         radius: f32,
         x: &mut f32,
         y: &mut f32,
         screen_radius: &mut f32,
     ) -> bool {
         let mut radius = radius;
-        let view = Transform::new(camera.orientation(), camera.position())
-            .inverse_rotate_translate(center);
+        let view = Affine3::from_mat3_translation(camera.orientation(), camera.position())
+            .inverse()
+            .transform_point3(center);
         if view.z > -camera.z_near() {
             return false;
         }
@@ -51,7 +51,7 @@ impl ScreenProjection {
     }
     pub fn get_bounding_rectangle(
         camera: &Rc<dyn IRenderCamera>,
-        center: Vector,
+        center: Vec3,
         radius: f32,
         bounds: &mut ViewPane,
     ) -> bool {

@@ -1,4 +1,5 @@
 use crate::Setup;
+use glam::{Affine3, Mat3, Vec3, Vec4};
 use liberty_client::CommandLine;
 use liberty_client::common::ArchetypeClientIniSound;
 use liberty_client::common::ArchetypeClientSoundArchetype;
@@ -29,9 +30,6 @@ use liberty_client::common::VoiceProfile;
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::profile::ProfileFile;
@@ -59,35 +57,35 @@ fn d(value: f64) -> String {
     format!("{:016x}", value.to_bits())
 }
 
-fn v(value: Vector) -> String {
+fn v(value: Vec3) -> String {
     format!("{} {} {}", f(value.x), f(value.y), f(value.z))
 }
 
-fn m(value: Matrix3) -> String {
+fn m(value: Mat3) -> String {
     format!(
         "{} | {} | {}",
-        v(value.get_i()),
-        v(value.get_j()),
-        v(value.get_k())
+        v(value.x_axis),
+        v(value.y_axis),
+        v(value.z_axis)
     )
 }
 
-fn t(value: Transform) -> String {
-    format!("{} | {}", m(value.orientation), v(value.translation))
+fn t(value: Affine3) -> String {
+    format!("{} | {}", m(value.matrix3), v(value.translation))
 }
 
 fn b(value: bool) -> &'static str {
     if value { "1" } else { "0" }
 }
 
-fn turned() -> Transform {
-    Transform::new(
-        Matrix3::new(
-            [0.8660254, 0.0, 0.5],
-            [0.0, 1.0, 0.0],
-            [-0.5, 0.0, 0.8660254],
+fn turned() -> Affine3 {
+    Affine3::from_mat3_translation(
+        Mat3::from_cols(
+            Vec3::new(0.8660254, 0.0, -0.5),
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::new(0.5, 0.0, 0.8660254),
         ),
-        Vector::new(10.0, -5.0, 100.0),
+        Vec3::new(10.0, -5.0, 100.0),
     )
 }
 
@@ -170,7 +168,7 @@ fn dump_sound_archetypes(setup: &Setup, out: &mut String) {
         base.r#type.set(sound.get_sound_type());
         base.pitch.set(7.0);
         source.set_volume(-3.0);
-        source.update_priority(Vector::new(1.0, 2.0, 3.0));
+        source.update_priority(Vec3::new(1.0, 2.0, 3.0));
         let lod = base
             .sound_archetype
             .borrow()
@@ -462,7 +460,7 @@ fn dump_cameras(out: &mut String) {
             false,
             3.0f32,
             250000.0f32,
-            Transform::identity(),
+            Affine3::IDENTITY,
         ),
         (
             ViewPane::new(0, 0, 1023, 767),
@@ -486,7 +484,7 @@ fn dump_cameras(out: &mut String) {
             false,
             0.5,
             100000.0,
-            Transform::from_translation(Vector::new(-3.0, 4.0, 5.0)),
+            Affine3::from_translation(Vec3::new(-3.0, 4.0, 5.0)),
         ),
     ];
     let screens = [
@@ -497,23 +495,23 @@ fn dump_cameras(out: &mut String) {
         (1500.0, 20.0),
     ];
     let worlds = [
-        Vector::new(0.0, 0.0, -10.0),
-        Vector::new(5.0, 3.0, -100.0),
-        Vector::new(-50.0, 20.0, -30.0),
-        Vector::new(0.0, 0.0, 5.0),
-        Vector::new(1.0, 1.0, -2.9),
-        Vector::new(12.0, -4.0, 80.0),
+        Vec3::new(0.0, 0.0, -10.0),
+        Vec3::new(5.0, 3.0, -100.0),
+        Vec3::new(-50.0, 20.0, -30.0),
+        Vec3::new(0.0, 0.0, 5.0),
+        Vec3::new(1.0, 1.0, -2.9),
+        Vec3::new(12.0, -4.0, 80.0),
     ];
     let views = [
-        (Vector::new(0.0, 0.0, -10.0), 1.0f32),
-        (Vector::new(0.0, 0.0, -2.0), 0.5),
-        (Vector::new(100.0, 0.0, -10.0), 5.0),
-        (Vector::new(0.0, 0.0, -300000.0), 10.0),
-        (Vector::new(0.0, 0.0, -249995.0), 10.0),
-        (Vector::new(3.0, 3.0, -5.0), 1.0),
-        (Vector::new(0.0, 0.0, 1.0), 5.0),
-        (Vector::new(-7.0, 6.0, -12.0), 4.0),
-        (Vector::new(0.0, 40.0, -60.0), 2.0),
+        (Vec3::new(0.0, 0.0, -10.0), 1.0f32),
+        (Vec3::new(0.0, 0.0, -2.0), 0.5),
+        (Vec3::new(100.0, 0.0, -10.0), 5.0),
+        (Vec3::new(0.0, 0.0, -300000.0), 10.0),
+        (Vec3::new(0.0, 0.0, -249995.0), 10.0),
+        (Vec3::new(3.0, 3.0, -5.0), 1.0),
+        (Vec3::new(0.0, 0.0, 1.0), 5.0),
+        (Vec3::new(-7.0, 6.0, -12.0), 4.0),
+        (Vec3::new(0.0, 40.0, -60.0), 2.0),
     ];
     let render_camera: Rc<dyn IRenderCamera> = camera.clone();
     for (index, (pane, fov, vertical, near, far, transform)) in setups.into_iter().enumerate() {
@@ -528,7 +526,7 @@ fn dump_cameras(out: &mut String) {
         camera.set_transform(transform);
         dump_camera(out, &camera);
         for (x, y) in screens {
-            let mut world = Vector::default();
+            let mut world = Vec3::default();
             let near = camera.screen_to_point(&mut world, x, y);
             let _ = writeln!(
                 out,
@@ -543,7 +541,7 @@ fn dump_cameras(out: &mut String) {
         for world in worlds {
             let (mut screen_x, mut screen_y, mut depth) = (-1.0f32, -1.0f32, -1.0f32);
             let visible = camera.point_to_screen(&mut screen_x, &mut screen_y, &mut depth, world);
-            let mut screen = Vector::new(-2.0, -2.0, -2.0);
+            let mut screen = Vec3::new(-2.0, -2.0, -2.0);
             let vector = camera.vector_to_screen(&mut screen, world);
             let _ = writeln!(
                 out,
@@ -596,18 +594,15 @@ fn dump_ray_picks(out: &mut String) {
     out.push_str("[ray picks]\n");
     let pick = RayPick::new();
     let rays = [
-        (Vector::new(0.0, 0.0, 0.0), Vector::new(0.0, 0.0, -10.0)),
-        (Vector::new(1.0, 2.0, 3.0), Vector::new(-4.0, 5.0, 60.0)),
-        (
-            Vector::new(10.0, -5.0, 100.0),
-            Vector::new(10.0, -5.0, 99.0),
-        ),
+        (Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, -10.0)),
+        (Vec3::new(1.0, 2.0, 3.0), Vec3::new(-4.0, 5.0, 60.0)),
+        (Vec3::new(10.0, -5.0, 100.0), Vec3::new(10.0, -5.0, 99.0)),
     ];
     let spheres = [
-        (Vector::new(0.0, 0.0, -20.0), 2.0f32),
-        (Vector::new(3.0, 0.0, -5.0), 1.0),
-        (Vector::new(0.0, 0.0, 10.0), 4.0),
-        (Vector::new(0.5, 0.0, -1.0), 10.0),
+        (Vec3::new(0.0, 0.0, -20.0), 2.0f32),
+        (Vec3::new(3.0, 0.0, -5.0), 1.0),
+        (Vec3::new(0.0, 0.0, 10.0), 4.0),
+        (Vec3::new(0.5, 0.0, -1.0), 10.0),
     ];
     for (start, target) in rays {
         pick.set_ray(start, target);
@@ -620,9 +615,9 @@ fn dump_ray_picks(out: &mut String) {
             f(pick.nearest_negative_cosine.get())
         );
         for (center, radius) in spheres {
-            for transform in [Transform::identity(), turned()] {
-                let mut ray_point = Vector::new(9.0, 9.0, 9.0);
-                let mut sphere_point = Vector::new(8.0, 8.0, 8.0);
+            for transform in [Affine3::IDENTITY, turned()] {
+                let mut ray_point = Vec3::new(9.0, 9.0, 9.0);
+                let mut sphere_point = Vec3::new(8.0, 8.0, 8.0);
                 let cosine = RayPick::closest(
                     pick.origin.get(),
                     pick.direction.get(),
@@ -912,12 +907,12 @@ fn dump_sounds(out: &mut String) {
     Sound::set_interface_volume(1.0);
 
     let ears = [
-        Vector::new(0.0, 0.0, 0.0),
-        Vector::new(100.0, -20.0, 5.0),
-        Vector::new(1.0, 0.5, 0.25),
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(100.0, -20.0, 5.0),
+        Vec3::new(1.0, 0.5, 0.25),
     ];
-    SoundSource::set_position(&*positional, Vector::new(3.0, 4.0, 12.0));
-    SoundSource::set_velocity(&*positional, Vector::new(1.0, -2.0, 0.5));
+    SoundSource::set_position(&*positional, Vec3::new(3.0, 4.0, 12.0));
+    SoundSource::set_velocity(&*positional, Vec3::new(1.0, -2.0, 0.5));
     let _ = write!(out, "cone {}", b(positional.has_cone()));
     positional.set_cone_angles(30.0, 90.0);
     let _ = write!(out, " {}", b(positional.has_cone()));
@@ -977,7 +972,7 @@ fn dump_sounds(out: &mut String) {
 fn dump_object_handle(out: &mut String) {
     out.push_str("[object handle]\n");
     let handle = ObjectHandleBase::new_rc();
-    let mut center = Vector::new(5.0, 5.0, 5.0);
+    let mut center = Vec3::new(5.0, 5.0, 5.0);
     let radius = handle.get_bounding_sphere(&mut center);
     let _ = writeln!(
         out,
@@ -989,7 +984,7 @@ fn dump_object_handle(out: &mut String) {
         f(radius),
         v(center)
     );
-    handle.set_position(Vector::new(1.0, 2.0, 3.0));
+    handle.set_position(Vec3::new(1.0, 2.0, 3.0));
     handle.update_instance();
     let _ = writeln!(
         out,
@@ -1039,7 +1034,7 @@ fn dump_d3d_light(out: &mut String, light: D3DLight) {
 
 fn dump_pipeline_light(out: &mut String, pipeline: &PipelineLight) {
     let light = pipeline.values();
-    let vector4 = |value: liberty_graphics::numerics::Vector4| {
+    let vector4 = |value: Vec4| {
         format!(
             "{} {} {} {}",
             f(value.x),
@@ -1048,9 +1043,7 @@ fn dump_pipeline_light(out: &mut String, pipeline: &PipelineLight) {
             f(value.w)
         )
     };
-    let vector3 = |value: liberty_graphics::numerics::Vector3| {
-        format!("{} {} {}", f(value.x), f(value.y), f(value.z))
-    };
+    let vector3 = |value: Vec3| format!("{} {} {}", f(value.x), f(value.y), f(value.z));
     let _ = write!(
         out,
         "    pipeline live {} enabled {} type {} diffuse {}",
@@ -1137,8 +1130,8 @@ fn dump_lights(setup: &Setup, out: &mut String) {
     let _ = writeln!(
         out,
         " black {} {}",
-        b(EngineLightBase::is_black(Vector::new(0.001, 0.001, 0.001))),
-        b(EngineLightBase::is_black(Vector::new(0.002, 0.001, 0.001)))
+        b(EngineLightBase::is_black(Vec3::new(0.001, 0.001, 0.001))),
+        b(EngineLightBase::is_black(Vec3::new(0.002, 0.001, 0.001)))
     );
 
     let pipeline = if ProfileFile::open_dacom(&FileSystem::join(&setup.exe, "dacom.ini")) {
@@ -1197,10 +1190,10 @@ fn dump_lights(setup: &Setup, out: &mut String) {
     camera.set_transform(turned());
     let camera: Rc<dyn IRenderCamera> = camera;
     let points = [
-        Vector::new(0.0, 0.0, 0.0),
-        Vector::new(10.0, 20.0, -30.0),
-        Vector::new(400.0, 0.0, 0.0),
-        Vector::new(15.0, 25.0, -20.0),
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(10.0, 20.0, -30.0),
+        Vec3::new(400.0, 0.0, 0.0),
+        Vec3::new(15.0, 25.0, -20.0),
     ];
     let types = [
         LightType::Point,
@@ -1216,16 +1209,16 @@ fn dump_lights(setup: &Setup, out: &mut String) {
         lights.push(light.clone());
         dump_light(out, "new", &light);
         light.set_falloff(500.0);
-        light.set_position(Vector::new(10.0, 20.0, -30.0));
-        light.set_orientation(turned().orientation);
+        light.set_position(Vec3::new(10.0, 20.0, -30.0));
+        light.set_orientation(turned().matrix3);
         light.set_cone(40.0);
         light.set_attenuation(1.0, 0.01, 0.0001);
         dump_light(out, "set", &light);
         let enabled = light.enable();
         let _ = writeln!(out, "  enable {}", b(enabled));
         dump_light(out, "enabled", &light);
-        let mut direction = Vector::new(1.0, -1.0, 0.5);
-        direction.normalize();
+        let mut direction = Vec3::new(1.0, -1.0, 0.5);
+        direction = direction.normalize();
         light.set_direction(direction);
         light.set_range(800.0);
         light.update_light();
@@ -1238,11 +1231,11 @@ fn dump_lights(setup: &Setup, out: &mut String) {
         for point in points {
             let mut distance = -5.0f32;
             let toward = light.get_direction_point_distance(Some(point), &mut distance);
-            let mut color = Vector::new(-1.0, -1.0, -1.0);
+            let mut color = Vec3::new(-1.0, -1.0, -1.0);
             let changed = light.get_color(distance, &mut color);
-            let mut lit = Vector::new(-1.0, -1.0, -1.0);
-            let mut shared = Vector::new(0.1, 0.2, 0.3);
-            let mut shade = Vector::new(-1.0, -1.0, -1.0);
+            let mut lit = Vec3::new(-1.0, -1.0, -1.0);
+            let mut shared = Vec3::new(0.1, 0.2, 0.3);
+            let mut shade = Vec3::new(-1.0, -1.0, -1.0);
             light.illuminate(point, &mut lit, &mut shared, &mut shade);
             let _ = writeln!(
                 out,
@@ -1258,10 +1251,10 @@ fn dump_lights(setup: &Setup, out: &mut String) {
                 v(shade)
             );
         }
-        let mut ambient_share = Vector::new(0.1, 0.1, 0.1);
+        let mut ambient_share = Vec3::new(0.1, 0.1, 0.1);
         light.update_for_view(
             Some(&camera),
-            Some(Vector::new(1.0, 2.0, 3.0)),
+            Some(Vec3::new(1.0, 2.0, 3.0)),
             &mut ambient_share,
         );
         dump_light(out, "viewed", &light);
@@ -1299,10 +1292,10 @@ fn dump_lights(setup: &Setup, out: &mut String) {
     ] {
         dump_light(out, name, light);
         for distance in [0.0f32, 50.0, 150.0, 299.0, 1200.0] {
-            let mut color = Vector::default();
+            let mut color = Vec3::default();
             let changed = light.get_color(distance, &mut color);
-            let mut share = Vector::new(0.5, 0.5, 0.5);
-            light.add_ambient_share(&mut share, Vector::new(1.0, 0.5, 0.25), distance);
+            let mut share = Vec3::new(0.5, 0.5, 0.5);
+            light.add_ambient_share(&mut share, Vec3::new(1.0, 0.5, 0.25), distance);
             let _ = writeln!(
                 out,
                 "  distance {}: {} {} share {}",
@@ -1312,8 +1305,8 @@ fn dump_lights(setup: &Setup, out: &mut String) {
                 v(share)
             );
         }
-        let mut viewed = Vector::new(0.0, 0.0, 0.0);
-        light.update_for_view(Some(&camera), Some(Vector::new(5.0, 5.0, 5.0)), &mut viewed);
+        let mut viewed = Vec3::new(0.0, 0.0, 0.0);
+        light.update_for_view(Some(&camera), Some(Vec3::new(5.0, 5.0, 5.0)), &mut viewed);
         dump_light(out, &format!("{name} viewed"), light);
         let _ = writeln!(out, "  ambient {}", v(viewed));
     }
@@ -1347,7 +1340,7 @@ fn dump_lights(setup: &Setup, out: &mut String) {
     values.r#type = LightType::Directional;
     fixed_light.set_light(values);
     dump_light(out, "directional", &fixed_light);
-    let mut fixed_ambient = Vector::default();
+    let mut fixed_ambient = Vec3::default();
     fixed_light.update_for_view(Some(&camera), None, &mut fixed_ambient);
     dump_light(out, "viewed", &fixed_light);
 

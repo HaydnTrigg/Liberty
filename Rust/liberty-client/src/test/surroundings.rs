@@ -4,7 +4,7 @@ use crate::screens::Player;
 use crate::test::Autopilot;
 use crate::test::CollisionLog;
 use crate::test::TestDriver;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::EngineObject;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::GameObject;
@@ -39,7 +39,7 @@ impl Surroundings {
             at.x,
             at.y,
             at.z,
-            ship.get_velocity().magnitude()
+            ship.get_velocity().length()
         );
         if let Some(behavior) = behavior.filter(|_| current == Some(BehaviorType::Dock))
             && let Some(target) = behavior
@@ -51,12 +51,12 @@ impl Surroundings {
             let dock = behavior.dock();
             let to_entry = dock.entry_point.position.get() - at;
             let facing =
-                Vector::dot(Autopilot::forward(&ship), to_entry) / to_entry.magnitude().max(1.0);
+                Vec3::dot(Autopilot::forward(&ship), to_entry) / to_entry.length().max(1.0);
             doing += &format!(
                 ", dock step {:?} with {}; entry point {:.0} m away, facing {facing:.2}, steering {:?}",
                 dock.dock_state.get(),
                 Self::describe(&target, at),
-                to_entry.magnitude(),
+                to_entry.length(),
                 behavior.pathfind_manager.steering_goal.mode.get()
             );
         }
@@ -86,9 +86,7 @@ impl Surroundings {
             for object in Autopilot::objects(kind) {
                 if !Autopilot::same(&object, &player)
                     && let Some(near) = Autopilot::common_object(&object)
-                    && (object.get_position() - at).magnitude()
-                        - ship.get_radius()
-                        - near.get_radius()
+                    && (object.get_position() - at).length() - ship.get_radius() - near.get_radius()
                         < Self::NEAR
                 {
                     TestDriver::report(&format!("near {}", Self::describe(&near, at)));
@@ -100,7 +98,7 @@ impl Surroundings {
             Some(next) => next.position.get() - at,
             None => Autopilot::forward(&ship) * Self::AHEAD,
         };
-        let length = toward.magnitude();
+        let length = toward.length();
         if length < 1.0 {
             return;
         }
@@ -127,7 +125,7 @@ impl Surroundings {
             }
         }
     }
-    pub fn describe(object: &Rc<dyn GameObject>, from: Vector) -> String {
+    pub fn describe(object: &Rc<dyn GameObject>, from: Vec3) -> String {
         let simple = object.as_simple_object();
         let mut name = String::new();
         if let (Some(simple), Some(system)) = (&simple, Universe::get_system(Player::system())) {
@@ -151,8 +149,8 @@ impl Surroundings {
                 .get()
                 .get_string(),
             object.get_radius(),
-            (object.get_position() - from).magnitude(),
-            object.get_velocity().magnitude()
+            (object.get_position() - from).length(),
+            object.get_velocity().length()
         )
     }
 }

@@ -1,6 +1,5 @@
 use bytemuck::{Pod, Zeroable};
-
-use crate::numerics::Matrix4x4;
+use glam::Mat4;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
@@ -17,7 +16,7 @@ pub(crate) struct StageConstants {
     pub coordinate_index: u32,
     pub transform_flags: u32,
     pub texture_kind: u32,
-    pub transform: Matrix4x4,
+    pub transform: Mat4,
 }
 
 impl StageConstants {

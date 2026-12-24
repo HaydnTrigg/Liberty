@@ -28,8 +28,7 @@ use crate::server::ServerModule;
 use crate::server::messages::TimerExpiredMessage;
 use crate::server::players::PlayerFiles;
 use crate::server::space::GameServer;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
@@ -90,8 +89,8 @@ impl GameApi {
     pub fn find_hardpoint(
         name: Option<&str>,
         archetype_id: ArchetypeId,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) {
         let Some(ship) = Archetype::get_ship(archetype_id) else {
             return;

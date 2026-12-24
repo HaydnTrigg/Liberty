@@ -1,6 +1,6 @@
 use crate::rpc_local::PacketQueue;
 use crate::rpc_local::RpcLocalModule;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::AmbientScriptProperties;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
@@ -592,7 +592,7 @@ impl IClient for LocalClient {
     fn send_formation_members(&self, client: ClientId, members: &mut Vec<ObjectId>) {
         liberty_game::network::client_stub_send_formation_members(self, client, members)
     }
-    fn send_formation_update(&self, client: ClientId, ship: ObjectId, offset: &mut Vector) {
+    fn send_formation_update(&self, client: ClientId, ship: ObjectId, offset: &mut Vec3) {
         liberty_game::network::client_stub_send_formation_update(self, client, ship, offset)
     }
     fn send_set_music(&self, client: ClientId, music: ClientAudioMusicSet) {

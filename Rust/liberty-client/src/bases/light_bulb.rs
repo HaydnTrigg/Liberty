@@ -6,9 +6,8 @@ use crate::common::ModelLoader;
 use crate::common::OpenGl;
 use crate::common::PrimitiveMode;
 use crate::flight::SpaceRandom;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Csys;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CompareFunction;
@@ -28,10 +27,10 @@ thread_local! {
 #[derive(Default)]
 pub struct LightBulb {
     pub this: Weak<Self>,
-    pub color: Vector,
-    pub min_color: Vector,
-    pub bulb_color: Cell<Vector>,
-    pub glow_color: Cell<Vector>,
+    pub color: Vec3,
+    pub min_color: Vec3,
+    pub bulb_color: Cell<Vec3>,
+    pub glow_color: Cell<Vec3>,
     pub rate: f32,
     pub phase: Cell<f32>,
     pub bulb_size: f32,
@@ -39,7 +38,7 @@ pub struct LightBulb {
     pub on_fraction: f32,
     pub cone_min: f32,
     pub cone_max: f32,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
 }
 
 impl LightBulb {
@@ -50,8 +49,8 @@ impl LightBulb {
         LIGHT_BULB_SHINE_TEXTURE.with(f)
     }
     pub fn new_vector_vector_f32_f32_f32_f32_f32(
-        color: Vector,
-        min_color: Vector,
+        color: Vec3,
+        min_color: Vec3,
         delay: f32,
         phase: f32,
         on_time: f32,
@@ -73,7 +72,7 @@ impl LightBulb {
             bulb_size,
             glow_size,
             on_fraction,
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             ..Default::default()
         })
     }
@@ -103,7 +102,7 @@ impl LightBulb {
             on_fraction,
             cone_min: archetype.flare_cone_min.get(),
             cone_max: archetype.flare_cone_max.get(),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             ..Default::default()
         })
     }
@@ -170,7 +169,7 @@ impl LightBulb {
         OpenGl::enable(GlCapability::Blend);
         OpenGl::blend_function(BlendFactor::SourceAlpha, BlendFactor::InverseSourceAlpha);
     }
-    pub fn draw_billboard(center: Vector, right: Vector, upward: Vector) {
+    pub fn draw_billboard(center: Vec3, right: Vec3, upward: Vec3) {
         OpenGl::tex_coord2f(0.0, 0.0);
         OpenGl::vertex3fv(center - right + upward);
         OpenGl::tex_coord2f(1.0, 0.0);
@@ -216,7 +215,7 @@ impl LightBulb {
         let transform = self.transform.get();
         let mut direction = transform.translation - camera.position();
         Self::normalize_by_double_root(&mut direction);
-        let cosine = Vector::dot(direction, transform.orientation.get_k());
+        let cosine = Vec3::dot(direction, transform.matrix3.z_axis);
         if cosine < self.cone_max {
             return 0.0;
         }
@@ -225,7 +224,7 @@ impl LightBulb {
         }
         1.0
     }
-    fn normalize_by_double_root(direction: &mut Vector) {
+    fn normalize_by_double_root(direction: &mut Vec3) {
         let inverse_magnitude = (1.0
             / ((direction.x * direction.x + direction.y * direction.y + direction.z * direction.z)
                 as f64)
@@ -244,8 +243,8 @@ impl LightBulb {
         let orientation = camera.orientation();
         Self::draw_billboard(
             self.transform.get().translation,
-            orientation.get_i() * self.glow_size,
-            orientation.get_j() * self.glow_size,
+            orientation.x_axis * self.glow_size,
+            orientation.y_axis * self.glow_size,
         );
     }
     pub fn draw_bulb(&self, camera: &Rc<dyn IRenderCamera>) {
@@ -257,8 +256,8 @@ impl LightBulb {
         let orientation = camera.orientation();
         Self::draw_billboard(
             self.transform.get().translation,
-            orientation.get_i() * self.bulb_size,
-            orientation.get_j() * self.bulb_size,
+            orientation.x_axis * self.bulb_size,
+            orientation.y_axis * self.bulb_size,
         );
     }
 }

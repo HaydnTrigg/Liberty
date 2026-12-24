@@ -11,11 +11,9 @@ use crate::flight::ColorMath;
 use crate::flight::SpaceMath;
 use crate::flight::SpaceRandom;
 use crate::flight::VertexBatch;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::ExclusionNebulaExclusionZoneManager;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -51,9 +49,9 @@ pub struct RingClouds {
     pub puff_shapes: RefCell<Vec<Option<Rc<Shape>>>>,
     pub shape_weights: RefCell<Vec<f32>>,
     pub shape_count: Cell<i32>,
-    pub up_axis: Cell<Vector>,
-    pub colors: RefCell<Vec<Vector>>,
-    pub lightning_color: Cell<Vector>,
+    pub up_axis: Cell<Vec3>,
+    pub colors: RefCell<Vec<Vec3>>,
+    pub lightning_color: Cell<Vec3>,
     pub lightning_gap: Cell<f32>,
     pub lightning_duration: Cell<f32>,
     pub puff_radius: Cell<f32>,
@@ -69,7 +67,7 @@ pub struct RingClouds {
     pub fog_fade: Cell<f32>,
     pub near_fade_distances: RefCell<Vec<f32>>,
     pub loaded: Cell<bool>,
-    pub center: Cell<Vector>,
+    pub center: Cell<Vec3>,
     pub spread: Cell<f32>,
     pub full_alpha_fog_amount: Cell<f32>,
     pub all_puffs_fog_amount: Cell<f32>,
@@ -92,7 +90,7 @@ impl RingClouds {
             radius_scale: Cell::new(1.0),
             puff_shapes: RefCell::new(vec![None; Shape::MAX_PUFF_SHAPES as usize]),
             shape_weights: RefCell::new(vec![0.0; Shape::MAX_PUFF_SHAPES as usize]),
-            colors: RefCell::new(vec![Vector::default(); 2]),
+            colors: RefCell::new(vec![Vec3::default(); 2]),
             near_fade_distances: RefCell::new(vec![0.0; 2]),
             ..Default::default()
         })
@@ -115,8 +113,8 @@ impl RingClouds {
     pub fn load(&self, ini: &mut IniReader, shapes: &Rc<dyn ShapeMap>) {
         self.unload();
         self.disable_lightning_flash.set(false);
-        let mut up_axis = Vector::new(1.0, 1.0, 0.0);
-        up_axis.normalize();
+        let mut up_axis = Vec3::new(1.0, 1.0, 0.0);
+        up_axis = up_axis.normalize();
         self.up_axis.set(up_axis);
 
         self.lightning_intensity.set(1.0);
@@ -248,7 +246,7 @@ impl RingClouds {
     }
     fn is_hidden(
         exclusions: Option<&Rc<ExclusionNebulaExclusionZoneManager>>,
-        position: Vector,
+        position: Vec3,
     ) -> bool {
         let mut zone = None;
         let mut immersion = -1.0f32;
@@ -329,8 +327,8 @@ impl RingClouds {
         let spread = self.spread.get();
         self.center_distance.set(self.edge_distance.get() + spread);
         let keep_distance_squared = spread * spread * 1.02;
-        let view = Transform::new(camera.orientation(), camera.position());
-        let center = view.rotate_translate(Vector::new(0.0, 0.0, -self.center_distance.get()));
+        let view = Affine3::from_mat3_translation(camera.orientation(), camera.position());
+        let center = view.transform_point3(Vec3::new(0.0, 0.0, -self.center_distance.get()));
         self.center.set(center);
 
         let mut puffs = self.puffs.borrow().clone();
@@ -341,7 +339,7 @@ impl RingClouds {
                 puff.hidden.set(true);
             }
             if puff.placed.get() {
-                if (center - puff.position.get()).magnitude_squared() > keep_distance_squared {
+                if (center - puff.position.get()).length_squared() > keep_distance_squared {
                     puff.placed.set(false);
                     puff.hidden.set(true);
                 } else {
@@ -401,8 +399,8 @@ impl RingClouds {
                         OrientationMatrices::look(puff.flash_position.get() - camera.position());
                     let angle =
                         (SpaceRandom::next_fraction() * f64::from(2.0 * MathConstants::PI)) as f32;
-                    let mut flash_up = look * Vector::new(angle.cos(), angle.sin(), 0.0);
-                    flash_up.resize(5.0);
+                    let mut flash_up = look * Vec3::new(angle.cos(), angle.sin(), 0.0);
+                    flash_up = flash_up.normalize() * 5.0;
                     puff.flash_up.set(flash_up);
                     SpaceRandom::next_fraction();
                 }
@@ -463,11 +461,11 @@ impl RingClouds {
             return;
         };
 
-        let view = Transform::new(camera.orientation(), camera.position());
-        let forward = view.rotate(Vector::new(0.0, 0.0, 1.0));
-        let side = Vector::cross(self.up_axis.get(), forward);
+        let view = Affine3::from_mat3_translation(camera.orientation(), camera.position());
+        let forward = view.transform_vector3(Vec3::new(0.0, 0.0, 1.0));
+        let side = Vec3::cross(self.up_axis.get(), forward);
         self.up_axis
-            .set(SpaceMath::unit_vector(Vector::cross(forward, side)));
+            .set(SpaceMath::unit_vector(Vec3::cross(forward, side)));
 
         let center_distance = self.center_distance.get();
         let fade_start = center_distance * 0.8;
@@ -493,7 +491,7 @@ impl RingClouds {
             states.alpha_blend_enable = true;
             (lighting, cull_mode)
         };
-        OpenGl::world_transform(None, Transform::identity());
+        OpenGl::world_transform(None, Affine3::IDENTITY);
         let texture = first.get_pipeline_handle(0);
         let alpha_reference = {
             let mut pipeline = pipeline.borrow_mut();
@@ -511,10 +509,10 @@ impl RingClouds {
             std::mem::replace(&mut pipeline.states().alpha_reference, 5)
         };
 
-        let mut upward = Matrix3::transpose_multiply(view.orientation, self.up_axis.get());
+        let mut upward = view.matrix3.transpose() * self.up_axis.get();
         upward.z = 0.0;
         upward = SpaceMath::unit_vector(upward);
-        let right = SpaceMath::unit_vector(Vector::cross(upward, Vector::new(0.0, 0.0, 1.0)));
+        let right = SpaceMath::unit_vector(Vec3::cross(upward, Vec3::new(0.0, 0.0, 1.0)));
 
         let spread = self.spread.get();
         let near_fade_distances = self.near_fade_distances.borrow().clone();
@@ -529,15 +527,14 @@ impl RingClouds {
                 continue;
             }
 
-            let position = view.inverse_rotate_translate(puff.position.get());
+            let position = view.inverse().transform_point3(puff.position.get());
             let depth = -position.z;
             puff.depth.set(depth);
             if depth <= near_fade_distances[0] {
                 continue;
             }
             if depth > fade_start {
-                let distance =
-                    (Vector::new(0.0, 0.0, -center_distance) - position).magnitude_squared();
+                let distance = (Vec3::new(0.0, 0.0, -center_distance) - position).length_squared();
                 if distance > outer_squared {
                     continue;
                 }

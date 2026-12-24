@@ -36,10 +36,8 @@ use crate::server::SetDirectivePacket;
 use crate::server::UserZoneType;
 use crate::server::ZoneMode;
 use crate::server::space::ServerSpace;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -135,14 +133,12 @@ impl ShipAi {
                         zone.r#type.set(UserZoneType::Box);
                         let corner = parameters.corner.get();
                         let center = (corner + parameters.opposite_corner.get()) * 0.5;
-                        let half = Vector::new(
+                        let half = Vec3::new(
                             (corner.x - center.x).abs(),
                             (corner.y - center.y).abs(),
                             (corner.z - center.z).abs(),
                         );
-                        zone.r#box
-                            .transform
-                            .set(Transform::from_translation(center));
+                        zone.r#box.transform.set(Affine3::from_translation(center));
                         zone.r#box.half_extents.set(half);
                     }
                     UserZoneType::ObjectSphere => {
@@ -253,7 +249,7 @@ impl ShipAi {
             ShipAiOperationResult::Failed
         }
     }
-    pub fn update_formation_state(ship: ObjectId, leader: ObjectId, offset: Vector) {
+    pub fn update_formation_state(ship: ObjectId, leader: ObjectId, offset: Vec3) {
         let Some(object) = ServerSpace::get_live_object(ship) else {
             return;
         };
@@ -638,7 +634,7 @@ pub trait ShipAiIContentCallback: Any {
         _ship: ObjectId,
         _object_id: ObjectId,
         _status: ShipAiIContentCallbackTetherStatusType,
-        _position: Vector,
+        _position: Vec3,
     ) {
     }
     fn lead_object_event(
@@ -646,7 +642,7 @@ pub trait ShipAiIContentCallback: Any {
         _object_id: ObjectId,
         _status: ShipAiIContentCallbackLeadProgressType,
         _distance: f32,
-        _position: Vector,
+        _position: Vec3,
     ) {
     }
     fn ship_in_sights_event(&self, _object_id: ObjectId) {}
@@ -654,7 +650,7 @@ pub trait ShipAiIContentCallback: Any {
         &self,
         _reason: ShipAiIContentCallbackFleeReason,
         _destination_type: &mut FleeDestinationType,
-        _position: &mut Vector,
+        _position: &mut Vec3,
         _object_id: &mut ObjectId,
         _distance: &mut f32,
     ) -> bool {
@@ -789,10 +785,10 @@ pub struct ShipAiSetZoneBehaviorParameters {
     pub base: ShipAiOperationBase,
     pub zone_type: Cell<UserZoneType>,
     pub mode: Cell<ZoneMode>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub object: Cell<ObjectId>,
-    pub corner: Cell<Vector>,
-    pub opposite_corner: Cell<Vector>,
+    pub corner: Cell<Vec3>,
+    pub opposite_corner: Cell<Vec3>,
     pub radius: Cell<f32>,
 }
 
@@ -803,10 +799,10 @@ impl ShipAiSetZoneBehaviorParameters {
             base: ShipAiOperationBase::new(ShipAiOperationType::SetZoneBehavior),
             zone_type: Cell::new(UserZoneType::default()),
             mode: Cell::new(ZoneMode::Clear),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             object: Cell::new(ObjectId::default()),
-            corner: Cell::new(Vector::default()),
-            opposite_corner: Cell::new(Vector::default()),
+            corner: Cell::new(Vec3::default()),
+            opposite_corner: Cell::new(Vec3::default()),
             radius: Cell::new(0.0),
         })
     }
@@ -830,7 +826,7 @@ impl ShipAiOperation for ShipAiSetZoneBehaviorParameters {
                 return false;
             }
             if self.object.get() == ObjectId::none() {
-                return self.position.get().magnitude_squared() > 0.0;
+                return self.position.get().length_squared() > 0.0;
             }
         }
         true
@@ -876,14 +872,14 @@ impl ShipAiOperation for ShipAiSetFlagParameters {
 #[derive(Default)]
 pub struct ShipAiPathSpline {
     pub this: Weak<Self>,
-    pub points: RefCell<Vec<Vector>>,
+    pub points: RefCell<Vec<Vec3>>,
 }
 
 impl ShipAiPathSpline {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            points: RefCell::new(vec![Vector::default(); 4]),
+            points: RefCell::new(vec![Vec3::default(); 4]),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -897,7 +893,7 @@ pub struct ShipAiGotoDirective {
     pub this: Weak<Self>,
     pub base: ShipAiOperationBase,
     pub goto_type: Cell<GotoType>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub target: Cell<ObjectId>,
     pub spline: Rc<ShipAiPathSpline>,
     pub range: Cell<f32>,
@@ -918,7 +914,7 @@ impl ShipAiGotoDirective {
             this: this.clone(),
             base: ShipAiOperationBase::new(ShipAiOperationType::DirectiveGoto),
             goto_type: Cell::new(GotoType::None),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             target: Cell::new(ObjectId::default()),
             spline: ShipAiPathSpline::new(),
             range: Cell::new(500.0),
@@ -934,10 +930,10 @@ impl ShipAiGotoDirective {
         });
         {
             let mut points = value.spline.points.borrow_mut();
-            points[0] = Vector::new(0.0, 0.0, 0.0);
-            points[1] = Vector::new(0.0, 0.0, 0.0);
-            points[2] = Vector::new(0.0, 0.0, 0.0);
-            points[3] = Vector::new(0.0, 0.0, 0.0);
+            points[0] = Vec3::new(0.0, 0.0, 0.0);
+            points[1] = Vec3::new(0.0, 0.0, 0.0);
+            points[2] = Vec3::new(0.0, 0.0, 0.0);
+            points[3] = Vec3::new(0.0, 0.0, 0.0);
         }
         value
     }
@@ -983,7 +979,7 @@ pub struct ShipAiFollowDirective {
     pub base: ShipAiOperationBase,
     pub target: Cell<ObjectId>,
     pub distance: Cell<f32>,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
     pub max_range: Cell<f32>,
 }
 
@@ -994,7 +990,7 @@ impl ShipAiFollowDirective {
             base: ShipAiOperationBase::new(ShipAiOperationType::DirectiveFollow),
             target: Cell::new(ObjectId::default()),
             distance: Cell::new(150.0),
-            offset: Cell::new(Vector::default()),
+            offset: Cell::new(Vec3::default()),
             max_range: Cell::new(400.0),
         })
     }
@@ -1093,8 +1089,8 @@ pub struct ShipAiFaceDirective {
     pub base: ShipAiOperationBase,
     pub face_type: Cell<FaceType>,
     pub target: Cell<ObjectId>,
-    pub position: Cell<Vector>,
-    pub orientation: Matrix3,
+    pub position: Cell<Vec3>,
+    pub orientation: Mat3,
     pub engine_kill: Cell<bool>,
 }
 
@@ -1105,8 +1101,8 @@ impl ShipAiFaceDirective {
             base: ShipAiOperationBase::new(ShipAiOperationType::DirectiveFace),
             face_type: Cell::new(FaceType::default()),
             target: Cell::new(ObjectId::default()),
-            position: Cell::new(Vector::default()),
-            orientation: Matrix3::default(),
+            position: Cell::new(Vec3::default()),
+            orientation: Mat3::default(),
             engine_kill: Cell::new(true),
         })
     }

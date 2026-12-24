@@ -7,7 +7,7 @@ use crate::flight::EffectInstance;
 use crate::flight::client_archetype_of_equipment;
 use crate::flight::connect_client_equipment;
 use crate::flight::notification_as;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::common::AttachedFxEquip;
 use liberty_game::common::Equip;
@@ -43,7 +43,7 @@ impl ClientAttachedEffect {
                     particles,
                     Some(&owner.space_object_rc()),
                     effect_equipment.get_parent_connector(false).as_ref(),
-                    Transform::new(placement.orientation, placement.point),
+                    Affine3::from_mat3_translation(placement.orientation, placement.point),
                     Some(&client.effect),
                 );
             }

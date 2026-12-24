@@ -24,9 +24,8 @@ use crate::flight::Space;
 use crate::flight::particle_effect_update;
 use crate::flight::same_client_object;
 use crate::screens::NeuroNetArrivalText;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::LinkedList;
 use liberty_game::common::BaseWatcher;
@@ -55,8 +54,8 @@ thread_local! {
     static TRADE_LANE_LANES: Rc<TradeLaneLaneList> = TradeLane::initial_lanes();
     static TRADE_LANE_FREE_LANES: Rc<TradeLaneLaneList> = TradeLane::initial_free_lanes();
 
-    static TRADE_LANE_RIGHT_LANE_POINT: Cell<Vector> = Cell::new(Default::default());
-    static TRADE_LANE_LEFT_LANE_POINT: Cell<Vector> = Cell::new(Default::default());
+    static TRADE_LANE_RIGHT_LANE_POINT: Cell<Vec3> = Cell::new(Default::default());
+    static TRADE_LANE_LEFT_LANE_POINT: Cell<Vec3> = Cell::new(Default::default());
     static TRADE_LANE_LANE_POINTS_FOUND: Cell<bool> = Cell::new(Default::default());
 }
 
@@ -98,16 +97,16 @@ impl TradeLane {
     }
     pub const RIGHT_LANE_HARDPOINT: &str = "HpRightLane";
     pub const LEFT_LANE_HARDPOINT: &str = "HpLeftLane";
-    pub fn right_lane_point() -> Vector {
+    pub fn right_lane_point() -> Vec3 {
         TRADE_LANE_RIGHT_LANE_POINT.with(Cell::get)
     }
-    pub fn set_right_lane_point(value: Vector) {
+    pub fn set_right_lane_point(value: Vec3) {
         TRADE_LANE_RIGHT_LANE_POINT.with(|cell| cell.set(value));
     }
-    pub fn left_lane_point() -> Vector {
+    pub fn left_lane_point() -> Vec3 {
         TRADE_LANE_LEFT_LANE_POINT.with(Cell::get)
     }
-    pub fn set_left_lane_point(value: Vector) {
+    pub fn set_left_lane_point(value: Vec3) {
         TRADE_LANE_LEFT_LANE_POINT.with(|cell| cell.set(value));
     }
     pub fn lane_points_found() -> bool {
@@ -148,7 +147,7 @@ impl TradeLane {
             self.active_effect.stop();
         }
     }
-    pub fn get_lane_point(ring: &Rc<dyn SpaceObject>, side: bool) -> Vector {
+    pub fn get_lane_point(ring: &Rc<dyn SpaceObject>, side: bool) -> Vec3 {
         if !Self::lane_points_found() {
             Self::set_lane_points_found(true);
             let mut part = None;
@@ -175,8 +174,9 @@ impl TradeLane {
             Self::left_lane_point()
         }
     }
-    pub fn lane_position(ring: &Rc<dyn SpaceObject>, side: bool) -> Vector {
-        ring.get_transform() * Self::get_lane_point(ring, side)
+    pub fn lane_position(ring: &Rc<dyn SpaceObject>, side: bool) -> Vec3 {
+        ring.get_transform()
+            .transform_point3(Self::get_lane_point(ring, side))
     }
     fn ship_effect(ship: &Rc<ClientShip>, name: IdString, instance: Option<&Rc<EffectInstance>>) {
         let owner: Rc<dyn SpaceObject> = ship.clone();
@@ -184,18 +184,18 @@ impl TradeLane {
             name,
             Some(&owner),
             ship.get_instance().as_ref(),
-            Transform::identity(),
+            Affine3::IDENTITY,
             instance,
         );
     }
     pub fn player_camera_effect(ship: &Rc<ClientShip>, name: IdString) {
         let mut radius = 0.0;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         ship.get_physical_radius(&mut radius, &mut center);
         CreateEffectFactory::camera().create(
             name,
-            Transform::from_translation(Vector::new(0.0, 0.0, -radius)),
-            Vector::new(0.0, 0.0, 0.0),
+            Affine3::from_translation(Vec3::new(0.0, 0.0, -radius)),
+            Vec3::new(0.0, 0.0, 0.0),
             None,
         );
     }
@@ -498,7 +498,7 @@ impl TradeLane {
                 archetype.ring_active.get(),
                 Some(&ring),
                 ring.get_instance().as_ref(),
-                Transform::from_translation(Self::get_lane_point(&ring, self.side.get())),
+                Affine3::from_translation(Self::get_lane_point(&ring, self.side.get())),
                 Some(&self.active_effect),
             );
         }
@@ -579,14 +579,14 @@ impl TradeLane {
         if same_client_object(Some(ship), Space::get_player().as_ref()) {
             let mut orientation = self.required_ring().get_orientation();
             if !progress.lane_side {
-                orientation.set_k(-orientation.get_k());
+                orientation.z_axis = -orientation.z_axis;
             }
             let owner: Rc<dyn SpaceObject> = ship.clone();
             Self::particle_tunnel_factory().create_owner_engine_instance(
                 archetype.player_travel.get(),
                 Some(&owner),
                 None,
-                Transform::new(orientation, ship.get_position()),
+                Affine3::from_mat3_translation(orientation, ship.get_position()),
                 Some(&ship.lane_state.tunnel_effect),
             );
         } else {
@@ -613,11 +613,11 @@ impl TradeLane {
             Self::player_camera_effect(ship, archetype.player_splash.get());
         } else {
             let transform =
-                Transform::from_translation(Self::lane_position(&ring, progress.lane_side));
+                Affine3::from_translation(Self::lane_position(&ring, progress.lane_side));
             CreateEffectFactory::basic().create(
                 archetype.ship_splash.get(),
                 transform,
-                Vector::new(0.0, 0.0, 0.0),
+                Vec3::new(0.0, 0.0, 0.0),
                 None,
             );
         }
@@ -736,11 +736,11 @@ impl TradeLane {
 
             let ring = self.required_ring();
             let archetype = Self::get_lane_archetype(&ring);
-            let distance = (ship.get_position() - ring.get_position()).magnitude();
+            let distance = (ship.get_position() - ring.get_position()).length();
             let speed = if ship.lane_state.progress.get().traveling {
                 Self::LANE_SPEED
             } else {
-                ship.get_velocity().magnitude()
+                ship.get_velocity().length()
             };
             let mut seconds_to_ring = Self::SECONDS_TO_RING_WHEN_STILL;
             if speed > 1.0 {
@@ -812,7 +812,7 @@ impl Effect for TradeLaneParticleTunnel {
     fn effect_rc(&self) -> Rc<dyn Effect> {
         self.rc()
     }
-    fn get_sphere(&self, center: &mut Vector) -> f32 {
+    fn get_sphere(&self, center: &mut Vec3) -> f32 {
         crate::flight::particle_effect_get_sphere(self, center)
     }
     fn is_active(&self) -> bool {
@@ -833,7 +833,10 @@ impl Effect for TradeLaneParticleTunnel {
         let world = self.get_world_transform();
         self.effect_base()
             .transform
-            .set(Transform::new(world.orientation, camera.position()));
+            .set(Affine3::from_mat3_translation(
+                world.matrix3,
+                camera.position(),
+            ));
         particle_effect_update(self, seconds, camera)
     }
     fn draw(&self, camera: &Rc<dyn IRenderCamera>) {

@@ -214,7 +214,7 @@ use crate::server::UseItemPacket;
 use crate::server::UseItemRequest;
 use crate::server::VisitEntry;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -440,7 +440,7 @@ pub trait ClientStub: Any + IClient + IChatClient {
 
             info.object.set(received.object.get());
             let target = received.target.get();
-            info.target.set(Vector::new(target.x, target.y, target.z));
+            info.target.set(Vec3::new(target.x, target.y, target.z));
             *info.hardpoint_ids.borrow_mut() = received.hardpoint_ids.borrow().clone();
             self.game_server().fire_weapon(client, &info);
         } else if packet_type == PacketType::SetWeaponGroup {
@@ -548,11 +548,8 @@ pub trait ClientStub: Any + IClient + IChatClient {
             let data = cast::<CommonUpdateObjectPacket>(packet).data.get();
             let info = ObjectUpdateInfo::new();
 
-            info.position.set(Vector::new(
-                data.position.x,
-                data.position.y,
-                data.position.z,
-            ));
+            info.position
+                .set(Vec3::new(data.position.x, data.position.y, data.position.z));
             let mut direction = info.direction.get();
             direction.w = data.orientation.w;
             direction.x = data.orientation.x;
@@ -586,7 +583,7 @@ pub trait ClientStub: Any + IClient + IChatClient {
             let position = received.position.get();
             self.game_server().mine_asteroid(
                 received.system_id.get(),
-                Vector::new(position.x, position.y, position.z),
+                Vec3::new(position.x, position.y, position.z),
                 received.crate_id.get(),
                 received.loot_id.get(),
                 received.count.get(),
@@ -1914,7 +1911,7 @@ pub fn client_stub_send_formation_update<This: ClientStub + ?Sized>(
     this: &This,
     client: ClientId,
     ship: ObjectId,
-    offset: &mut Vector,
+    offset: &mut Vec3,
 ) {
     if let Some(packet) =
         new_packet::<ServerFormationUpdatePacket, This>(this, PacketType::FormationUpdate)

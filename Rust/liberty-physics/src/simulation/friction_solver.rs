@@ -4,6 +4,7 @@ use crate::collisions::*;
 use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
+use glam::Vec3;
 
 pub struct FrictionSolver<'a> {
     pub distance_change_matrix: GreatMatrixManyZero,
@@ -51,12 +52,12 @@ impl<'a> FrictionSolver<'a> {
     pub fn get_closing_speed_of_core(
         info: &LongTermImpactSolver,
         core_index: i32,
-        rotation_speed_core_space: &FloatPoint,
-        speed_world_space: &mut FloatPoint,
+        rotation_speed_core_space: &Vec3,
+        speed_world_space: &mut Vec3,
     ) -> f32 {
-        speed_world_space.dot_product(&info.situation.surface_normal.get())
+        speed_world_space.dot(info.situation.surface_normal.get())
             + rotation_speed_core_space
-                .dot_product(&info.contact_cross_normal_core_space.get()[core_index as usize])
+                .dot(info.contact_cross_normal_core_space.get()[core_index as usize])
     }
 
     pub fn get_inverse_virtual_mass(info: &LongTermImpactSolver) -> f32 {
@@ -65,98 +66,72 @@ impl<'a> FrictionSolver<'a> {
 
     pub fn apply_impulse(info: &LongTermImpactSolver, impulse: f32) {
         if let Some(first_core) = info.contact_cores[0].get() {
-            let mut rotation_response = FloatPoint::default();
-            rotation_response.set_pairwise_product(
-                &info.contact_cross_normal_core_space.get()[0],
-                &first_core.inverse_rotation_inertia.get(),
+            let rotation_response = info.contact_cross_normal_core_space.get()[0]
+                * first_core.inverse_rotation_inertia.get().truncate();
+            first_core
+                .rotation_speed
+                .set(first_core.rotation_speed.get() - rotation_response * impulse);
+            first_core.speed.set(
+                first_core.speed.get()
+                    - info.situation.surface_normal.get() * (impulse * first_core.inverse_mass()),
             );
-            let mut rotation_speed = first_core.rotation_speed.get();
-            rotation_speed.add_multiple_in_place(&rotation_response, -impulse);
-            first_core.rotation_speed.set(rotation_speed);
-            let mut speed = first_core.speed.get();
-            speed.add_multiple_in_place(
-                &info.situation.surface_normal.get(),
-                -impulse * first_core.inverse_mass(),
-            );
-            first_core.speed.set(speed);
         }
 
         if let Some(second_core) = info.contact_cores[1].get() {
-            let mut rotation_response = FloatPoint::default();
-            rotation_response.set_pairwise_product(
-                &info.contact_cross_normal_core_space.get()[1],
-                &second_core.inverse_rotation_inertia.get(),
+            let rotation_response = info.contact_cross_normal_core_space.get()[1]
+                * second_core.inverse_rotation_inertia.get().truncate();
+            second_core
+                .rotation_speed
+                .set(second_core.rotation_speed.get() + rotation_response * impulse);
+            second_core.speed.set(
+                second_core.speed.get()
+                    + info.situation.surface_normal.get() * (impulse * second_core.inverse_mass()),
             );
-            let mut rotation_speed = second_core.rotation_speed.get();
-            rotation_speed.add_multiple_in_place(&rotation_response, impulse);
-            second_core.rotation_speed.set(rotation_speed);
-            let mut speed = second_core.speed.get();
-            speed.add_multiple_in_place(
-                &info.situation.surface_normal.get(),
-                impulse * second_core.inverse_mass(),
-            );
-            second_core.speed.set(speed);
         }
     }
 
     pub fn async_apply_impulse(info: &LongTermImpactSolver, impulse: f32) {
         if let Some(first_core) = info.contact_cores[0].get() {
-            let mut rotation_response = FloatPoint::default();
-            rotation_response.set_pairwise_product(
-                &info.contact_cross_normal_core_space.get()[0],
-                &first_core.inverse_rotation_inertia.get(),
+            let rotation_response = info.contact_cross_normal_core_space.get()[0]
+                * first_core.inverse_rotation_inertia.get().truncate();
+            first_core
+                .rotation_speed_change
+                .set(first_core.rotation_speed_change.get() - rotation_response * impulse);
+            first_core.speed_change.set(
+                first_core.speed_change.get()
+                    - info.situation.surface_normal.get() * (impulse * first_core.inverse_mass()),
             );
-            let mut rotation_speed_change = first_core.rotation_speed_change.get();
-            rotation_speed_change.add_multiple_in_place(&rotation_response, -impulse);
-            first_core.rotation_speed_change.set(rotation_speed_change);
-            let mut speed_change = first_core.speed_change.get();
-            speed_change.add_multiple_in_place(
-                &info.situation.surface_normal.get(),
-                -impulse * first_core.inverse_mass(),
-            );
-            first_core.speed_change.set(speed_change);
         }
 
         if let Some(second_core) = info.contact_cores[1].get() {
-            let mut rotation_response = FloatPoint::default();
-            rotation_response.set_pairwise_product(
-                &info.contact_cross_normal_core_space.get()[1],
-                &second_core.inverse_rotation_inertia.get(),
+            let rotation_response = info.contact_cross_normal_core_space.get()[1]
+                * second_core.inverse_rotation_inertia.get().truncate();
+            second_core
+                .rotation_speed_change
+                .set(second_core.rotation_speed_change.get() + rotation_response * impulse);
+            second_core.speed_change.set(
+                second_core.speed_change.get()
+                    + info.situation.surface_normal.get() * (impulse * second_core.inverse_mass()),
             );
-            let mut rotation_speed_change = second_core.rotation_speed_change.get();
-            rotation_speed_change.add_multiple_in_place(&rotation_response, impulse);
-            second_core.rotation_speed_change.set(rotation_speed_change);
-            let mut speed_change = second_core.speed_change.get();
-            speed_change.add_multiple_in_place(
-                &info.situation.surface_normal.get(),
-                impulse * second_core.inverse_mass(),
-            );
-            second_core.speed_change.set(speed_change);
         }
     }
 
     pub fn test_push_core(
         info: &LongTermImpactSolver,
         core_index: i32,
-        rotation_change: &mut FloatPoint,
-        speed_change: &mut FloatPoint,
+        rotation_change: &mut Vec3,
+        speed_change: &mut Vec3,
         factor: f32,
     ) {
         let core = info.contact_cores[core_index as usize].get();
         debug_assert!(core.is_some());
         let core = core.unwrap();
-        rotation_change.set_pairwise_product(
-            &info.contact_cross_normal_core_space.get()[core_index as usize],
-            &core.inverse_rotation_inertia.get(),
-        );
+        *rotation_change = info.contact_cross_normal_core_space.get()[core_index as usize]
+            * core.inverse_rotation_inertia.get().truncate();
         if factor < 0.0 {
-            let source = *rotation_change;
-            rotation_change.set_negative(&source);
+            *rotation_change = -*rotation_change;
         }
-        speed_change.set_multiple(
-            &info.situation.surface_normal.get(),
-            core.inverse_mass() * factor,
-        );
+        *speed_change = info.situation.surface_normal.get() * (core.inverse_mass() * factor);
     }
 
     pub fn calculate_desired_gap_speed(
@@ -460,8 +435,8 @@ impl<'a> FrictionSolver<'a> {
         current_contact_point_index: i32,
         core: &Rc<Core>,
         friction_info: &FrictionInfoForCore,
-        rotation_change: &mut FloatPoint,
-        translation_change: &mut FloatPoint,
+        rotation_change: &mut Vec3,
+        translation_change: &mut Vec3,
     ) {
         let mut spring_index = 0;
         while spring_index < friction_info.friction_springs.borrow().len() as i32 {
@@ -532,8 +507,8 @@ impl<'a> FrictionSolver<'a> {
             }
 
             if let Some(first_core) = info.contact_cores[0].get() {
-                let mut rotation_change = FloatPoint::default();
-                let mut translation_change = FloatPoint::default();
+                let mut rotation_change = Vec3::default();
+                let mut translation_change = Vec3::default();
                 Self::test_push_core(
                     &info,
                     0,
@@ -552,8 +527,8 @@ impl<'a> FrictionSolver<'a> {
             }
 
             if let Some(second_core) = info.contact_cores[1].get() {
-                let mut rotation_change = FloatPoint::default();
-                let mut translation_change = FloatPoint::default();
+                let mut rotation_change = Vec3::default();
+                let mut translation_change = Vec3::default();
                 Self::test_push_core(&info, 1, &mut rotation_change, &mut translation_change, 1.0);
                 let friction_info = info.friction.friction_infos[1].get().unwrap();
                 self.calculate_distance_matrix_column(
@@ -587,8 +562,8 @@ impl<'a> FrictionSolver<'a> {
     pub fn ease_two_contact_points(
         first_contact: &ContactPoint,
         second_contact: &ContactPoint,
-        first_ease_difference: &mut FloatPoint,
-        second_ease_difference: &mut FloatPoint,
+        first_ease_difference: &mut Vec3,
+        second_ease_difference: &mut Vec3,
         ease_factor: f32,
     ) {
         let reference_core = first_contact
@@ -613,51 +588,35 @@ impl<'a> FrictionSolver<'a> {
         let first_info = first_contact.contact_info();
         let second_info = second_contact.contact_info();
 
-        let mut first_spring_world_space = FloatPoint::default();
-        let mut second_spring_world_space = FloatPoint::default();
         let first_span_vectors = first_info.friction_span_vectors.get();
         let first_span_coordinates = first_contact.friction_span_coordinates.get();
-        first_spring_world_space.set_multiple(&first_span_vectors[0], first_span_coordinates[0]);
-        first_spring_world_space
-            .add_multiple_in_place(&first_span_vectors[1], first_span_coordinates[1]);
+        let first_spring_world_space = first_span_vectors[0] * first_span_coordinates[0]
+            + first_span_vectors[1] * first_span_coordinates[1];
 
         let second_span_vectors = second_info.friction_span_vectors.get();
         let second_span_coordinates = second_contact.friction_span_coordinates.get();
-        second_spring_world_space.set_multiple(&second_span_vectors[0], second_span_coordinates[0]);
-        second_spring_world_space
-            .add_multiple_in_place(&second_span_vectors[1], second_span_coordinates[1]);
+        let second_spring_world_space = second_span_vectors[0] * second_span_coordinates[0]
+            + second_span_vectors[1] * second_span_coordinates[1];
 
         let first_contact_point_world_space = first_info.situation.contact_point_world_space.get();
         let second_contact_point_world_space =
             second_info.situation.contact_point_world_space.get();
 
-        let mut connection_direction =
-            first_contact_point_world_space - second_contact_point_world_space;
+        let connection_direction = (first_contact_point_world_space
+            - second_contact_point_world_space)
+            .normalize_or_zero();
 
-        connection_direction.normalize();
+        let first_part_length = connection_direction.dot(first_spring_world_space);
+        let second_part_length = connection_direction.dot(second_spring_world_space);
 
-        let mut first_ease_part = FloatPoint::default();
-        let mut second_ease_part = FloatPoint::default();
-        let first_part_length = connection_direction.dot_product(&first_spring_world_space);
-        let second_part_length = connection_direction.dot_product(&second_spring_world_space);
+        let first_ease_part = connection_direction * first_part_length;
+        let second_ease_part = connection_direction * (second_part_length * reverse_factor);
 
-        first_ease_part.set_multiple(&connection_direction, first_part_length);
-        second_ease_part.set_multiple(&connection_direction, second_part_length * reverse_factor);
+        let optimal_part = (first_ease_part + second_ease_part) * 0.5;
 
-        let mut optimal_part = first_ease_part + second_ease_part;
-        optimal_part.multiply(0.5);
-
-        let mut first_difference = FloatPoint::default();
-        let mut second_difference = FloatPoint::default();
-        first_difference.subtract_and_multiply(&optimal_part, &first_ease_part, ease_factor);
-        second_difference.subtract_and_multiply(
-            &optimal_part,
-            &second_ease_part,
-            ease_factor * reverse_factor,
-        );
-
-        first_ease_difference.add_in_place(&first_difference);
-        second_ease_difference.add_in_place(&second_difference);
+        *first_ease_difference += (optimal_part - first_ease_part) * ease_factor;
+        *second_ease_difference +=
+            (optimal_part - second_ease_part) * (ease_factor * reverse_factor);
     }
 
     pub fn ease_friction_pair(pair: &FrictionCorePair) {
@@ -666,14 +625,14 @@ impl<'a> FrictionSolver<'a> {
 
         let easing_factor = 1.0f32 / (contact_count as f32 + NumericLimits::DOUBLE_EPSILON);
 
-        let mut ease_differences = vec![FloatPoint::default(); contact_count as usize];
+        let mut ease_differences = vec![Vec3::default(); contact_count as usize];
 
         let mut first_index;
         first_index = pair.contact_points.borrow().len() as i32 - 1;
         while first_index >= 0 {
             let contact_point = pair.contact_points.borrow()[first_index as usize].clone();
             contact_points[first_index as usize] = Some(contact_point);
-            ease_differences[first_index as usize].set_to_zero();
+            ease_differences[first_index as usize] = Vec3::ZERO;
             first_index -= 1;
         }
 
@@ -692,9 +651,7 @@ impl<'a> FrictionSolver<'a> {
                             .situation
                             .surface_normal
                             .get()
-                            .dot_product(
-                                &second_contact.contact_info().situation.surface_normal.get(),
-                            );
+                            .dot(second_contact.contact_info().situation.surface_normal.get());
 
                         normal_deviation = normal_deviation.abs() - 1.0;
                         normal_deviation = normal_deviation.abs();

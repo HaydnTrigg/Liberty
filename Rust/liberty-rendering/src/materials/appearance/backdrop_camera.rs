@@ -1,17 +1,17 @@
 use std::cmp::Ordering;
 
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::{IFxCamera, IRenderCamera, ViewPane, Visibility};
-use liberty_engine::mathematics::{Matrix3, Transform, Vector};
 use liberty_graphics::RenderPipeline;
 
 pub struct BackdropCamera<'a> {
     camera: Option<&'a dyn IRenderCamera>,
     own_planes: bool,
     own_transform: bool,
-    transform: Transform,
-    inverse_transform: Transform,
-    side_plane: Vector,
-    top_plane: Vector,
+    transform: Affine3,
+    inverse_transform: Affine3,
+    side_plane: Vec3,
+    top_plane: Vec3,
 }
 
 impl<'a> BackdropCamera<'a> {
@@ -24,10 +24,10 @@ impl<'a> BackdropCamera<'a> {
             camera: None,
             own_planes: false,
             own_transform: false,
-            transform: Transform::identity(),
-            inverse_transform: Transform::identity(),
-            side_plane: Vector::default(),
-            top_plane: Vector::default(),
+            transform: Affine3::IDENTITY,
+            inverse_transform: Affine3::IDENTITY,
+            side_plane: Vec3::default(),
+            top_plane: Vec3::default(),
         }
     }
 
@@ -53,13 +53,14 @@ impl<'a> BackdropCamera<'a> {
             let half_width = (pane.right - pane.left) as f32 * 0.5;
             let tan_x = half_width / self.horizontal_projection_constant();
             let tan_y = tan_x / self.aspect();
-            self.side_plane = Vector::new(1.0, 0.0, tan_x);
-            self.side_plane.normalize();
-            self.top_plane = Vector::new(0.0, 1.0, tan_y);
-            self.top_plane.normalize();
+            self.side_plane = Vec3::new(1.0, 0.0, tan_x);
+            self.side_plane = self.side_plane.normalize();
+            self.top_plane = Vec3::new(0.0, 1.0, tan_y);
+            self.top_plane = self.top_plane.normalize();
         }
         if self.own_transform {
-            self.transform = Transform::new(new_camera.orientation(), Vector::new(0.0, 0.0, 0.0));
+            self.transform =
+                Affine3::from_mat3_translation(new_camera.orientation(), Vec3::new(0.0, 0.0, 0.0));
             self.inverse_transform = self.transform.inverse();
         }
     }
@@ -81,7 +82,7 @@ impl Default for BackdropCamera<'_> {
 }
 
 impl IFxCamera for BackdropCamera<'_> {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         if self.own_transform {
             self.transform.translation
         } else {
@@ -89,15 +90,15 @@ impl IFxCamera for BackdropCamera<'_> {
         }
     }
 
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         if self.own_transform {
-            self.transform.orientation
+            self.transform.matrix3
         } else {
             self.camera().orientation()
         }
     }
 
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         if self.own_transform {
             self.inverse_transform
         } else {
@@ -161,7 +162,7 @@ impl IRenderCamera for BackdropCamera<'_> {
         }
     }
 
-    fn object_visibility(&self, view_position: Vector, radius: f32) -> Visibility {
+    fn object_visibility(&self, view_position: Vec3, radius: f32) -> Visibility {
         if !self.own_planes {
             return self.camera().object_visibility(view_position, radius);
         }
@@ -208,13 +209,13 @@ impl IRenderCamera for BackdropCamera<'_> {
         screen_x: &mut f32,
         screen_y: &mut f32,
         depth: &mut f32,
-        world_vector: Vector,
+        world_vector: Vec3,
     ) -> bool {
         self.camera()
             .point_to_screen(screen_x, screen_y, depth, world_vector)
     }
 
-    fn screen_to_point(&self, world_vector: &mut Vector, screen_x: f32, screen_y: f32) -> f32 {
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
         self.camera()
             .screen_to_point(world_vector, screen_x, screen_y)
     }

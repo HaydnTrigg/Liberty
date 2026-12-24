@@ -1,8 +1,8 @@
 use crate::common::FrameTiming;
 use crate::interface::ButtonScalerState;
 use crate::interface::WindowControl;
+use glam::Affine3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Transform;
 use std::any::Any;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -58,8 +58,8 @@ pub trait IButtonScaler: Any {
                 .as_ref()
                 .and_then(|window| window.window_control_base().object.instance())
             {
-                let mut transform = Transform::from_translation(instance.transform().translation);
-                transform.orientation.scale(value);
+                let mut transform = Affine3::from_translation(instance.transform().translation);
+                transform.matrix3 *= value;
                 instance.set_transform(transform);
                 instance.update_joints();
             }

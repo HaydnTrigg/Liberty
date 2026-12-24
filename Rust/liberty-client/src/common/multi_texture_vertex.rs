@@ -1,13 +1,13 @@
 use crate::common::IPrimitiveVertex;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::VertexFormat;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct MultiTextureVertex {
-    pub position: Vector,
+    pub position: Vec3,
     pub b: u8,
     pub g: u8,
     pub r: u8,
@@ -29,10 +29,10 @@ impl IPrimitiveVertex for MultiTextureVertex {
     {
         MultiTextureVertex::FORMAT
     }
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         self.position
     }
-    fn set_position(&mut self, value: Vector) {
+    fn set_position(&mut self, value: Vec3) {
         self.position = value;
     }
     fn b(&self) -> u8 {

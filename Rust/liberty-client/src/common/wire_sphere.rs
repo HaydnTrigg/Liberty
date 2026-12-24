@@ -1,28 +1,27 @@
 use crate::common::GlCapability;
 use crate::common::OpenGl;
 use crate::common::PrimitiveMode;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 thread_local! {
-    static WIRE_SPHERE_POINTS: RefCell<Vec<Vector>> = RefCell::new(vec![Vector::default(); WireSphere::MAX_POINTS as usize]);
+    static WIRE_SPHERE_POINTS: RefCell<Vec<Vec3>> = RefCell::new(vec![Vec3::default(); WireSphere::MAX_POINTS as usize]);
 }
 
 pub struct WireSphere;
 
 impl WireSphere {
-    pub fn with_points<R>(f: impl FnOnce(&RefCell<Vec<Vector>>) -> R) -> R {
+    pub fn with_points<R>(f: impl FnOnce(&RefCell<Vec<Vec3>>) -> R) -> R {
         WIRE_SPHERE_POINTS.with(f)
     }
     const MAX_POINTS: i32 = 1024;
     const MAX_SEGMENTS: i32 = 256;
     pub fn draw(
         camera: Option<&Rc<dyn IRenderCamera>>,
-        transform: Transform,
+        transform: Affine3,
         radius: f32,
         segments: i32,
         rings: i32,
@@ -34,7 +33,7 @@ impl WireSphere {
         let points = WireSphere::with_points(|points| points.borrow().clone());
         WireSphere::draw_lines(&points, segments, rings);
     }
-    pub fn compute_points(points: &mut [Vector], radius: f32, segments: i32, rings: i32) {
+    pub fn compute_points(points: &mut [Vec3], radius: f32, segments: i32, rings: i32) {
         let mut cosines = [0.0f32; WireSphere::MAX_SEGMENTS as usize];
         let mut sines = [0.0f32; WireSphere::MAX_SEGMENTS as usize];
 
@@ -62,7 +61,7 @@ impl WireSphere {
             latitude += ring_step;
         }
     }
-    pub fn draw_lines(points: &[Vector], segments: i32, rings: i32) {
+    pub fn draw_lines(points: &[Vec3], segments: i32, rings: i32) {
         OpenGl::disable(GlCapability::Texture2D);
 
         let mut point_index = segments as usize;

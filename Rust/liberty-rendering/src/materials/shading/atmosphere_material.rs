@@ -1,7 +1,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_engine::scene::EngineInstance;
 use liberty_graphics::{CompareFunction, ScopedState};
 use liberty_platform::{Log, PrimitiveType};
@@ -13,6 +12,7 @@ use crate::materials::{
     MaterialTexture,
 };
 use crate::pipeline_extensions;
+use glam::{Affine3, Vec3};
 
 const EPSILON: f32 = 1.0e-7;
 
@@ -142,10 +142,7 @@ impl MaterialBase for AtmosphereMaterial {
                 vertex_size - MaterialVertexFormat::size_of_texture_coordinates(vertices.format);
             let scale = self.scale.get();
 
-            let mut scale_transform = Transform::identity();
-            scale_transform.orientation.m00 = scale;
-            scale_transform.orientation.m11 = scale;
-            scale_transform.orientation.m22 = scale;
+            let scale_transform = Affine3::from_scale(Vec3::splat(scale));
             let scaled_object_to_world = context.object_to_world * scale_transform;
             pipeline_ref.borrow_mut().set_object_transform(
                 &context.world_to_view,
@@ -165,8 +162,8 @@ impl MaterialBase for AtmosphereMaterial {
             let inner_radius = radius / scale;
 
             let object_to_view = context.world_to_view * context.object_to_world;
-            let mut eye = object_to_view.inverse_rotate_translate(Vector::new(0.0, 0.0, 0.0));
-            let mut distance = eye.magnitude();
+            let mut eye = object_to_view.inverse().translation;
+            let mut distance = eye.length();
             if distance <= 0.0 {
                 distance = EPSILON;
             }

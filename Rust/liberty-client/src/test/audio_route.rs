@@ -78,7 +78,7 @@ impl AudioRoute {
             let manager = ClientSoundManager::current();
             parameters
                 .position
-                .set(manager.get_ear_position() + manager.get_ear_orientation().get_i() * 100.0);
+                .set(manager.get_ear_position() + manager.get_ear_orientation().x_axis * 100.0);
         }
         let mut instance: Option<Rc<dyn SoundSource>> = None;
         let playing = Sound::play_instance(Some(&sound), Some(&parameters), &mut instance, false);

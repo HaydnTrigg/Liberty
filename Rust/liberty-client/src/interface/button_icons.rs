@@ -9,8 +9,8 @@ use crate::common::Rgba;
 use crate::common::ShapeMap;
 use crate::common::ShapeMapBase;
 use crate::interface::ButtonIcon;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusScope;
@@ -59,7 +59,7 @@ impl ButtonIcons {
     pub fn draw(
         camera: Rc<dyn IRenderCamera>,
         icon: Option<&Rc<ButtonIcon>>,
-        position: Vector,
+        position: Vec3,
         color: Rgba,
         size: f32,
         orientation: i32,

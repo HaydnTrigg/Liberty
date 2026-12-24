@@ -33,9 +33,7 @@ use crate::interface::window_control_move_to;
 use crate::interface::window_control_on_mouse_button;
 use crate::interface::window3_d_setup;
 use crate::interface::window3_d_update;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::CensusWriter;
 use liberty_platform::FloatConversion;
 use std::any::Any;
@@ -73,12 +71,12 @@ pub struct UIScrollBase {
     pub step: Cell<f32>,
     pub dragging: Cell<bool>,
     pub drag_offset: Cell<f32>,
-    pub inverse: Cell<Transform>,
+    pub inverse: Cell<Affine3>,
     pub frame_color: RefCell<Vec<u8>>,
     pub fill_color: RefCell<Vec<u8>>,
     pub hot_frame_color: RefCell<Vec<u8>>,
     pub hot_fill_color: RefCell<Vec<u8>>,
-    pub origin: Cell<Vector>,
+    pub origin: Cell<Vec3>,
     pub saved_page: Cell<f32>,
     pub horizontal: Cell<bool>,
 }
@@ -130,12 +128,12 @@ impl UIScrollBase {
             step: Cell::new(0.0),
             dragging: Cell::new(false),
             drag_offset: Cell::new(0.0),
-            inverse: Cell::new(Transform::identity()),
+            inverse: Cell::new(Affine3::IDENTITY),
             frame_color: bytes(light_blue),
             fill_color: bytes(light_blue),
             hot_frame_color: bytes(light_blue),
             hot_fill_color: bytes(light_blue),
-            origin: Cell::new(Vector::default()),
+            origin: Cell::new(Vec3::default()),
             saved_page: Cell::new(0.0),
             horizontal: Cell::new(false),
         }
@@ -215,15 +213,15 @@ impl Default for UIScrollBase {
 pub trait UIScroll: WindowControl {
     fn ui_scroll_base(&self) -> &UIScrollBase;
     fn ui_scroll_rc(&self) -> Rc<dyn UIScroll>;
-    fn to_plane(&self, mouse: Vector) -> Vector {
+    fn to_plane(&self, mouse: Vec3) -> Vec3 {
         let mut plane_point = mouse;
         plane_point *= self.window3_d_base().transform.get().translation.z / plane_point.z;
         self.ui_scroll_base()
             .inverse
             .get()
-            .rotate_translate(plane_point)
+            .transform_point3(plane_point)
     }
-    fn on_bar(&self, point: Vector) -> bool {
+    fn on_bar(&self, point: Vec3) -> bool {
         let base = self.ui_scroll_base();
         point.x >= 0.0
             && point.x < base.width.get()
@@ -451,7 +449,7 @@ pub trait UIScroll: WindowControl {
 
         base.draw_frame_color(part.hot.get());
     }
-    fn set_origin(&self, position: Vector) {
+    fn set_origin(&self, position: Vec3) {
         let base = self.ui_scroll_base();
         let old = base.origin.get();
         base.origin.set(position);
@@ -496,7 +494,7 @@ pub fn ui_scroll_setup<This: UIScroll + ?Sized>(
     result
 }
 
-pub fn ui_scroll_move_to<This: UIScroll + ?Sized>(this: &This, position: Vector) {
+pub fn ui_scroll_move_to<This: UIScroll + ?Sized>(this: &This, position: Vec3) {
     let base = this.ui_scroll_base();
     window_control_move_to(
         this,
@@ -504,7 +502,7 @@ pub fn ui_scroll_move_to<This: UIScroll + ?Sized>(this: &This, position: Vector)
     );
 
     base.inverse
-        .set(this.window3_d_base().transform.get().general_inverse());
+        .set(this.window3_d_base().transform.get().inverse());
 }
 
 pub fn ui_scroll_update<This: UIScroll + ?Sized>(this: &This) {
@@ -672,7 +670,7 @@ pub fn ui_scroll_draw<This: UIScroll + ?Sized>(this: &This) {
     }
 }
 
-pub fn ui_scroll_on_mouse_over<This: UIScroll + ?Sized>(this: &This, mouse: Vector) {
+pub fn ui_scroll_on_mouse_over<This: UIScroll + ?Sized>(this: &This, mouse: Vec3) {
     let base = this.ui_scroll_base();
     if !base.dragging.get() || !base.enabled.get() {
         return;
@@ -712,7 +710,7 @@ pub fn ui_scroll_on_mouse_over<This: UIScroll + ?Sized>(this: &This, mouse: Vect
     }
 }
 
-pub fn ui_scroll_on_mouse_leave<This: UIScroll + ?Sized>(this: &This, _mouse: Vector) {
+pub fn ui_scroll_on_mouse_leave<This: UIScroll + ?Sized>(this: &This, _mouse: Vec3) {
     this.ui_scroll_base().repeat.set(ScrollArrow::None);
 }
 
@@ -808,7 +806,7 @@ pub fn ui_scroll_on_mouse_button<This: UIScroll + ?Sized>(
     true
 }
 
-pub fn ui_scroll_hit_test<This: UIScroll + ?Sized>(this: &This, mouse: Vector) -> bool {
+pub fn ui_scroll_hit_test<This: UIScroll + ?Sized>(this: &This, mouse: Vec3) -> bool {
     if !this.on_bar(this.to_plane(mouse)) {
         return false;
     }
@@ -817,11 +815,11 @@ pub fn ui_scroll_hit_test<This: UIScroll + ?Sized>(this: &This, mouse: Vector) -
     true
 }
 
-pub fn ui_scroll_set_model_offset<This: UIScroll + ?Sized>(this: &This, offset: Vector) {
+pub fn ui_scroll_set_model_offset<This: UIScroll + ?Sized>(this: &This, offset: Vec3) {
     this.set_origin(offset);
     this.ui_scroll_base()
         .inverse
-        .set(this.window3_d_base().transform.get().general_inverse());
+        .set(this.window3_d_base().transform.get().inverse());
 }
 
 pub fn ui_scroll_set_scroll_range<This: UIScroll + ?Sized>(this: &This, first: i32, last: i32) {
@@ -867,13 +865,13 @@ impl Window3D for UIScrollBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         ui_scroll_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         ui_scroll_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -889,10 +887,10 @@ impl Window3D for UIScrollBase {
     fn update(&self) {
         ui_scroll_update(self)
     }
-    fn on_mouse_over(&self, mouse: Vector) {
+    fn on_mouse_over(&self, mouse: Vec3) {
         ui_scroll_on_mouse_over(self, mouse)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         ui_scroll_on_mouse_leave(self, mouse)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
@@ -918,7 +916,7 @@ impl WindowControl for UIScrollBase {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         ui_scroll_set_model_offset(self, offset)
     }
     fn set_scroll_range(&self, first: i32, last: i32) {

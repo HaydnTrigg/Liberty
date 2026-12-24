@@ -5,9 +5,7 @@ use crate::out::f;
 use crate::out::m;
 use crate::out::t;
 use crate::out::v;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::IInstanceHandler;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
@@ -177,7 +175,7 @@ fn collision_group(
         child_impulse: Cell::new(0.0),
         mass: Cell::new(1.0),
         has_rotation_inertia: Cell::new(false),
-        rotation_inertia: Cell::new(Vector::default()),
+        rotation_inertia: Cell::new(Vec3::default()),
         separation_explosion: Cell::new(IdString::default()),
         debris_type: Cell::new(IdString::default()),
         explosion_resistance: Cell::new(1.0),
@@ -205,7 +203,7 @@ fn group_instance(
         debris_object: RefCell::new(None),
         sphere_cached: Cell::new(false),
         sphere_radius: Cell::new(0.0),
-        sphere_center: Cell::new(Vector::default()),
+        sphere_center: Cell::new(Vec3::default()),
     })
 }
 
@@ -382,9 +380,9 @@ fn collision_groups(out: &mut Out) {
     out.line(&format!("debris {}", b(debris.is_some())));
     let mut radius = 5.0;
     group.get_radius(&mut radius);
-    let mut velocity = Vector::new(1.0, 2.0, 3.0);
+    let mut velocity = Vec3::new(1.0, 2.0, 3.0);
     let has_velocity = group.get_velocity(&mut velocity);
-    let mut center = Vector::new(1.0, 2.0, 3.0);
+    let mut center = Vec3::new(1.0, 2.0, 3.0);
     let has_center = group.get_center_of_mass(&mut center);
     out.line(&format!(
         "geometry {} {} {} {} {}",
@@ -432,55 +430,39 @@ fn collision_groups(out: &mut Out) {
 }
 
 fn gun_maths(out: &mut Out) {
-    let cases: [(Vector, Vector, f32); 10] = [
+    let cases: [(Vec3, Vec3, f32); 10] = [
+        (Vec3::new(100.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.0), 50.0),
         (
-            Vector::new(100.0, 0.0, 0.0),
-            Vector::new(0.0, 0.0, 0.0),
-            50.0,
-        ),
-        (
-            Vector::new(0.0, 0.0, -500.0),
-            Vector::new(10.0, 5.0, 0.0),
+            Vec3::new(0.0, 0.0, -500.0),
+            Vec3::new(10.0, 5.0, 0.0),
             900.0,
         ),
         (
-            Vector::new(300.0, -200.0, 50.0),
-            Vector::new(-40.0, 30.0, 10.0),
+            Vec3::new(300.0, -200.0, 50.0),
+            Vec3::new(-40.0, 30.0, 10.0),
             600.0,
         ),
+        (Vec3::new(10.0, 0.0, 0.0), Vec3::new(100.0, 0.0, 0.0), 50.0),
+        (Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.0), 100.0),
+        (Vec3::new(1000.0, 0.0, 0.0), Vec3::new(-50.0, 0.0, 0.0), 0.0),
         (
-            Vector::new(10.0, 0.0, 0.0),
-            Vector::new(100.0, 0.0, 0.0),
-            50.0,
-        ),
-        (
-            Vector::new(0.0, 0.0, 0.0),
-            Vector::new(0.0, 0.0, 0.0),
-            100.0,
-        ),
-        (
-            Vector::new(1000.0, 0.0, 0.0),
-            Vector::new(-50.0, 0.0, 0.0),
-            0.0,
-        ),
-        (
-            Vector::new(-250.0, 125.0, 900.0),
-            Vector::new(20.0, -15.0, 60.0),
+            Vec3::new(-250.0, 125.0, 900.0),
+            Vec3::new(20.0, -15.0, 60.0),
             1000000000.0,
         ),
         (
-            Vector::new(1234.5, -678.25, 91.125),
-            Vector::new(-310.0, 120.5, 77.75),
+            Vec3::new(1234.5, -678.25, 91.125),
+            Vec3::new(-310.0, 120.5, 77.75),
             333.3,
         ),
         (
-            Vector::new(-50.0, 20.0, 0.0),
-            Vector::new(60.0, 10.0, 0.0),
+            Vec3::new(-50.0, 20.0, 0.0),
+            Vec3::new(60.0, 10.0, 0.0),
             61.0,
         ),
         (
-            Vector::new(400.0, 0.0, 0.0),
-            Vector::new(-100.0, 0.0, 0.0),
+            Vec3::new(400.0, 0.0, 0.0),
+            Vec3::new(-100.0, 0.0, 0.0),
             100.0,
         ),
     ];
@@ -613,7 +595,7 @@ fn attached_base(
         fate: Cell::new(DamageEntrySubObjectFate::Alive),
         sphere_cached: Cell::new(false),
         sphere_radius: Cell::new(0.0),
-        sphere_center: Cell::new(Vector::default()),
+        sphere_center: Cell::new(Vec3::default()),
     }
 }
 
@@ -1181,16 +1163,16 @@ fn equip_manager(out: &mut Out) {
 
 fn small_types(out: &mut Out) {
     let nozzle = ExhaustNozzleInfo::new();
-    let mut frame = Transform::identity();
+    let mut frame = Affine3::IDENTITY;
     let result = nozzle.get_object_space_frame(&mut frame);
     out.line(&format!("nozzle {} {}", b(result), t(frame)));
     nozzle.sub_object_id.set(5);
-    nozzle.orientation.set(Matrix3::new(
-        [0.0, 1.0, 0.0],
-        [-1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
+    nozzle.orientation.set(Mat3::from_cols(
+        Vec3::new(0.0, -1.0, 0.0),
+        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 1.0),
     ));
-    nozzle.position.set(Vector::new(1.5, -2.25, 30.0));
+    nozzle.position.set(Vec3::new(1.5, -2.25, 30.0));
     let result = nozzle.get_object_space_frame(&mut frame);
     out.line(&format!("nozzle {} {}", b(result), t(frame)));
     let launch = ProjectileLaunchInfo::new();
@@ -1515,8 +1497,8 @@ fn projectiles(out: &mut Out) {
     beam.projectile_base().owner.set(ObjectId::new(0x1234));
     beam.projectile_base().lifetime.set(1.0);
     beam.projectile_base().owner_safe_time.set(0.25);
-    beam.set_position(Vector::new(10.0, -5.0, 2.5));
-    beam.set_velocity(Vector::new(300.0, 0.5, -1200.0));
+    beam.set_position(Vec3::new(10.0, -5.0, 2.5));
+    beam.set_velocity(Vec3::new(300.0, 0.5, -1200.0));
     out.line(&format!(
         "beam {} {} {} {} {}",
         v(beam.get_last_position()),
@@ -1595,46 +1577,46 @@ fn munition_archetype(range: f32, cosine: f32) -> Rc<ArchetypeMunition> {
 
 fn seeker(out: &mut Out) {
     let munition = munition_archetype(1000.0, 0.7);
-    let cases: [(Vector, Vector, Vector); 8] = [
+    let cases: [(Vec3, Vec3, Vec3); 8] = [
         (
-            Vector::new(0.0, 0.0, 0.0),
-            Vector::new(0.0, 0.0, -500.0),
-            Vector::new(0.0, 0.0, -1.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, -500.0),
+            Vec3::new(0.0, 0.0, -1.0),
         ),
         (
-            Vector::new(0.0, 0.0, 0.0),
-            Vector::new(0.0, 0.0, -1500.0),
-            Vector::new(0.0, 0.0, -1.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, -1500.0),
+            Vec3::new(0.0, 0.0, -1.0),
         ),
         (
-            Vector::new(0.0, 0.0, 0.0),
-            Vector::new(500.0, 0.0, -500.0),
-            Vector::new(0.0, 0.0, -1.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(500.0, 0.0, -500.0),
+            Vec3::new(0.0, 0.0, -1.0),
         ),
         (
-            Vector::new(0.0, 0.0, 0.0),
-            Vector::new(600.0, 0.0, -500.0),
-            Vector::new(0.0, 0.0, -1.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(600.0, 0.0, -500.0),
+            Vec3::new(0.0, 0.0, -1.0),
         ),
         (
-            Vector::new(10.0, 20.0, 30.0),
-            Vector::new(10.0, 20.0, 30.0),
-            Vector::new(0.0, 1.0, 0.0),
+            Vec3::new(10.0, 20.0, 30.0),
+            Vec3::new(10.0, 20.0, 30.0),
+            Vec3::new(0.0, 1.0, 0.0),
         ),
         (
-            Vector::new(100.0, -50.0, 25.0),
-            Vector::new(-200.0, 300.0, -400.0),
-            Vector::new(-0.4, 0.5, -0.7),
+            Vec3::new(100.0, -50.0, 25.0),
+            Vec3::new(-200.0, 300.0, -400.0),
+            Vec3::new(-0.4, 0.5, -0.7),
         ),
         (
-            Vector::new(0.0, 0.0, 0.0),
-            Vector::new(1000.0, 0.0, 0.0),
-            Vector::new(1.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1000.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
         ),
         (
-            Vector::new(0.0, 0.0, 0.0),
-            Vector::new(999.9, 0.0, 0.0),
-            Vector::new(0.70710677, 0.70710677, 0.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(999.9, 0.0, 0.0),
+            Vec3::new(0.70710677, 0.70710677, 0.0),
         ),
     ];
     for (seeker_position, target_position, heading) in cases {
@@ -1654,15 +1636,13 @@ fn seeker(out: &mut Out) {
     let guided = Guided::new(GameObjectClass::Guided);
     let root: Rc<dyn ArchetypeRoot> = munition_archetype(800.0, 0.9);
     *guided.game_object_base().archetype.borrow_mut() = Some(root);
-    guided.set_position(Vector::new(5.0, 5.0, 5.0));
-    let mut orientation = Matrix3::identity();
-    orientation.set_y_rotation(0.5);
-    guided.set_orientation(orientation);
+    guided.set_position(Vec3::new(5.0, 5.0, 5.0));
+    guided.set_orientation(Mat3::from_rotation_y(0.5));
     for target in [
-        Vector::new(5.0, 5.0, -500.0),
-        Vector::new(-300.0, 5.0, -500.0),
-        Vector::new(-200.0, 5.0, -600.0),
-        Vector::new(5.0, 5.0, 500.0),
+        Vec3::new(5.0, 5.0, -500.0),
+        Vec3::new(-300.0, 5.0, -500.0),
+        Vec3::new(-200.0, 5.0, -600.0),
+        Vec3::new(5.0, 5.0, 500.0),
     ] {
         out.line(&format!(
             "instance {} {}",
@@ -1824,8 +1804,8 @@ fn ship_archetype(hit_points: f32) -> Rc<ArchetypeShip> {
         exhaust_nozzle_count: Cell::new(0),
         hold_size: Cell::new(0.0),
         linear_drag: Cell::new(0.0),
-        angular_drag: Cell::new(Vector::default()),
-        steering_torque: Cell::new(Vector::default()),
+        angular_drag: Cell::new(Vec3::default()),
+        steering_torque: Cell::new(Vec3::default()),
         nudge_force: Cell::new(0.0),
         strafe_force: Cell::new(0.0),
         strafe_power_usage: Cell::new(0.0),
@@ -2039,11 +2019,11 @@ fn eqobj_ship(out: &mut Out) {
         b(owner.sub_object_id_to_instance(99).is_some()),
         b(owner.sub_object_id_to_instance(5).is_some())
     ));
-    let mut velocity = Vector::new(1.0, 1.0, 1.0);
+    let mut velocity = Vec3::new(1.0, 1.0, 1.0);
     let has_velocity = owner.get_sub_object_velocity(40, &mut velocity);
-    let mut center = Vector::new(1.0, 1.0, 1.0);
+    let mut center = Vec3::new(1.0, 1.0, 1.0);
     let has_center = owner.get_sub_object_center_of_mass(40, &mut center);
-    let mut group_center = Vector::new(2.0, 2.0, 2.0);
+    let mut group_center = Vec3::new(2.0, 2.0, 2.0);
     let has_group_center = owner.get_sub_object_center_of_mass(9, &mut group_center);
     out.line(&format!(
         "motion {} {} {} {} {} {}",
@@ -2200,9 +2180,9 @@ fn eqobj_solar_groups(out: &mut Out) {
             .collect::<Vec<_>>()
             .join(" ")
     ));
-    let mut velocity = Vector::new(1.0, 1.0, 1.0);
+    let mut velocity = Vec3::new(1.0, 1.0, 1.0);
     let has_velocity = owner.get_sub_object_velocity(3, &mut velocity);
-    let mut center = Vector::new(1.0, 1.0, 1.0);
+    let mut center = Vec3::new(1.0, 1.0, 1.0);
     let has_center = owner.get_sub_object_center_of_mass(7, &mut center);
     out.line(&format!(
         "motion {} {} {} {}",
@@ -2386,7 +2366,7 @@ fn eqobj_attached(out: &mut Out) {
     ));
 }
 
-fn test_loot(id: u32, position: Vector, units: u32, volume: f32) -> Rc<Loot> {
+fn test_loot(id: u32, position: Vec3, units: u32, volume: f32) -> Rc<Loot> {
     let loot = Loot::new(GameObjectClass::Loot);
     loot.simple_object_base().id.set(ObjectId::new(id));
     loot.set_position(position);
@@ -2400,7 +2380,7 @@ fn test_loot(id: u32, position: Vector, units: u32, volume: f32) -> Rc<Loot> {
 
 fn eqobj_tractor(out: &mut Out) {
     let ship = test_ship(500.0);
-    ship.set_position(Vector::new(100.0, 0.0, 0.0));
+    ship.set_position(Vec3::new(100.0, 0.0, 0.0));
     let tractor_archetype = Rc::new_cyclic(|this: &Weak<ArchetypeTractor>| ArchetypeTractor {
         this: this.clone(),
         ..Default::default()
@@ -2420,11 +2400,11 @@ fn eqobj_tractor(out: &mut Out) {
         b(tractor.is_active()),
         tractor.count_active_arms()
     ));
-    let near = test_loot(1001, Vector::new(100.0, 50.0, -200.0), 3, 2.0);
-    let far = test_loot(1002, Vector::new(900.0, 0.0, 0.0), 1, 1.0);
-    let empty = test_loot(1003, Vector::new(110.0, 0.0, 0.0), 0, 1.0);
-    let bulky = test_loot(1004, Vector::new(120.0, 0.0, 0.0), 1, 50.0);
-    let second = test_loot(1005, Vector::new(160.0, 10.0, 0.0), 2, 1.5);
+    let near = test_loot(1001, Vec3::new(100.0, 50.0, -200.0), 3, 2.0);
+    let far = test_loot(1002, Vec3::new(900.0, 0.0, 0.0), 1, 1.0);
+    let empty = test_loot(1003, Vec3::new(110.0, 0.0, 0.0), 0, 1.0);
+    let bulky = test_loot(1004, Vec3::new(120.0, 0.0, 0.0), 1, 50.0);
+    let second = test_loot(1005, Vec3::new(160.0, 10.0, 0.0), 2, 1.5);
     out.line(&format!(
         "verify {:?} {:?} {:?} {:?} {:?} {:?}",
         tractor.verify_target(None),

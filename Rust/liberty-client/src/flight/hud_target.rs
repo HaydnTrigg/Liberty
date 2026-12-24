@@ -73,9 +73,8 @@ use crate::screens::NeuroNetScanner;
 use crate::screens::NeuroNetTrade;
 use crate::screens::Player;
 use crate::screens::ToolTip;
+use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::common::ArchetypeId;
@@ -153,11 +152,11 @@ pub struct HudTarget {
     pub scan_point_count: Cell<i32>,
     pub scan_next_hardpoint: Cell<i32>,
     pub scanner_open: Cell<bool>,
-    pub scan_from: Cell<Vector>,
-    pub scan_to: Cell<Vector>,
+    pub scan_from: Cell<Vec3>,
+    pub scan_to: Cell<Vec3>,
     pub scan_time: Cell<f32>,
     pub scan_restart: Cell<bool>,
-    pub scan_trail: RefCell<Vec<Vector>>,
+    pub scan_trail: RefCell<Vec<Vec3>>,
     pub scan_trail_count: Cell<i32>,
     pub minimized_frame: OnceCell<Rc<dyn WindowControl>>,
     pub contact_list_button: OnceCell<Rc<dyn WindowControl>>,
@@ -223,86 +222,86 @@ impl HudTarget {
         UserCommand::ClearTarget,
         UserCommand::ScanCargo,
     ];
-    const NEXT_ENEMY_PLACES: [Vector; 3] = [
-        Vector {
+    const NEXT_ENEMY_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: -0.479,
             y: -0.37,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.479,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.465,
             y: -0.171,
             z: 0.0,
         },
     ];
-    const SCAN_PLACES: [Vector; 3] = [
-        Vector {
+    const SCAN_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: -0.411,
             y: -0.37,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.411,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.397,
             y: -0.171,
             z: 0.0,
         },
     ];
-    const COMM_PLACES: [Vector; 3] = [
-        Vector {
+    const COMM_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: -0.445,
             y: -0.37,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.445,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.431,
             y: -0.171,
             z: 0.0,
         },
     ];
-    const CONTACT_LIST_PLACES: [Vector; 3] = [
-        Vector {
+    const CONTACT_LIST_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: -0.343,
             y: -0.37,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.343,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.295,
             y: -0.171,
             z: 0.0,
         },
     ];
-    const TARGET_PLACES: [Vector; 3] = [
-        Vector {
+    const TARGET_PLACES: [Vec3; 3] = [
+        Vec3 {
             x: -0.377,
             y: -0.37,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.377,
             y: -0.4,
             z: 0.0,
         },
-        Vector {
+        Vec3 {
             x: -0.329,
             y: -0.171,
             z: 0.0,
@@ -314,7 +313,7 @@ impl HudTarget {
     fn control<T: ?Sized>(cell: &OnceCell<Rc<T>>) -> &Rc<T> {
         cell.get().expect("The target window is not set up.")
     }
-    fn moved_controls(&self) -> [(&Rc<dyn WindowControl>, [Vector; 3]); 7] {
+    fn moved_controls(&self) -> [(&Rc<dyn WindowControl>, [Vec3; 3]); 7] {
         [
             (
                 Self::control(&self.next_enemy_button),
@@ -419,11 +418,11 @@ impl HudTarget {
             scan_point_count: Cell::new(0),
             scan_next_hardpoint: Cell::new(0),
             scanner_open: Cell::new(false),
-            scan_from: Cell::new(Vector::default()),
-            scan_to: Cell::new(Vector::default()),
+            scan_from: Cell::new(Vec3::default()),
+            scan_to: Cell::new(Vec3::default()),
             scan_time: Cell::new(0.0),
             scan_restart: Cell::new(false),
-            scan_trail: RefCell::new(vec![Vector::default(); Self::SCAN_TRAIL_LENGTH as usize]),
+            scan_trail: RefCell::new(vec![Vec3::default(); Self::SCAN_TRAIL_LENGTH as usize]),
             scan_trail_count: Cell::new(0),
             minimized_frame: OnceCell::new(),
             contact_list_button: OnceCell::new(),
@@ -444,10 +443,10 @@ impl HudTarget {
         });
         Self::with_current(|cell| *cell.borrow_mut() = Some(target.clone()));
         let base = &target.base;
-        base.open_position.set(Vector::new(-0.296, -0.367, 0.0));
+        base.open_position.set(Vec3::new(-0.296, -0.367, 0.0));
         target.setup(None, None);
         base.base.base.set_name(Some("HUD_Target".to_string()));
-        base.view_center.set(Vector::new(-0.387, -0.29, -1.0));
+        base.view_center.set(Vec3::new(-0.387, -0.29, -1.0));
         *base.base.base.r#type.borrow_mut() = Some("HUD_Target".to_string());
         base.view_half_width.set(0.11);
         base.view_half_height.set(0.11);
@@ -549,7 +548,7 @@ impl HudTarget {
             && let Some(player) = Space::get_player()
         {
             let distance =
-                (self.required_shown_object().get_position() - player.get_position()).magnitude();
+                (self.required_shown_object().get_position() - player.get_position()).length();
             if let Some(own) = Ship::cast_game_object_2(player.common_object().as_ref()) {
                 let scanner = ScannerEquip::cast(
                     own.equipped_object_base()
@@ -586,7 +585,7 @@ impl HudTarget {
             && let Some(player) = Space::get_player()
         {
             distance =
-                (self.required_shown_object().get_position() - player.get_position()).magnitude();
+                (self.required_shown_object().get_position() - player.get_position()).length();
         }
         let trading = || NeuroNetTrade::with_open_window(|window| window.borrow().is_some());
         if distance > Self::TRADE_RANGE && (Self::trade_request_sent() || trading()) {
@@ -626,7 +625,7 @@ impl HudTarget {
     pub fn draw_sphere(&self, simple: &Rc<dyn SimpleObject>) {
         let color = Rgba::scale(InterfaceColors::light_blue_alpha(), 0.8);
         OpenGl::color4ubv(&[color.r, color.g, color.b, color.a]);
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         let radius = simple.get_physical_radius(&mut center);
         WireSphere::draw(
             Some(&(self.base.camera.clone() as Rc<dyn IRenderCamera>)),
@@ -646,11 +645,11 @@ impl HudTarget {
         ) else {
             return;
         };
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         if !object.get_sub_object_center_of_mass(sub_object, &mut position) {
             position = self.required_shown_object().get_position();
         }
-        let mut screen = Vector::default();
+        let mut screen = Vec3::default();
         if self.base.camera.vector_to_screen(&mut screen, position) {
             self.flash
                 .draw(Some(&WindowManager::get_camera()), &mut screen);
@@ -723,7 +722,7 @@ impl HudTarget {
         }
         parts.len() as i32
     }
-    pub fn next_scan_point(&self, point: &mut Vector) {
+    pub fn next_scan_point(&self, point: &mut Vec3) {
         if self.scan_next_hardpoint.get() >= self.scan_point_count.get() {
             self.scan_next_hardpoint.set(0);
         }
@@ -749,7 +748,7 @@ impl HudTarget {
         };
 
         let camera = &self.base.camera;
-        let world = instance.transform().rotate_translate(hardpoint.point);
+        let world = instance.transform().transform_point3(hardpoint.point);
         if !camera.vector_to_screen(point, world) {
             point.x = camera.engine_camera_base().center_x.get();
             point.y = camera.engine_camera_base().center_y.get();
@@ -764,7 +763,7 @@ impl HudTarget {
             self.scan_restart.set(true);
             return;
         }
-        let next_point = |cell: &Cell<Vector>| {
+        let next_point = |cell: &Cell<Vec3>| {
             let mut point = cell.get();
             self.next_scan_point(&mut point);
             cell.set(point);
@@ -788,7 +787,7 @@ impl HudTarget {
         let progress = self.scan_time.get() / Self::SCAN_STEP_TIME;
         let from = self.scan_from.get();
         let delta = self.scan_to.get() - from;
-        let point = Vector::new(
+        let point = Vec3::new(
             (delta.x * progress + from.x + 0.49999).floor(),
             (delta.y * progress + from.y + 0.49999).floor(),
             0.0,
@@ -805,7 +804,7 @@ impl HudTarget {
         let screen = self.base.camera.engine_camera_base().screen_pane.get();
         let height = (screen.bottom - screen.top + 1) as f32;
         let width = (screen.right - screen.left + 1) as f32;
-        let draw_cross = |point: Vector| {
+        let draw_cross = |point: Vec3| {
             OpenGl::vertex3f(point.x, 0.0, 0.0);
             OpenGl::vertex3f(point.x, height, 0.0);
             OpenGl::vertex3f(0.0, point.y, 0.0);
@@ -889,13 +888,13 @@ impl Window3D for HudTarget {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::flight::hud_target_base_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -903,13 +902,13 @@ impl Window3D for HudTarget {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        let none = Vector::new(0.0, 0.0, 0.0);
+        let none = Vec3::new(0.0, 0.0, 0.0);
         let base = &self.base.base;
         self.set_frame_window(self.create_static(
             Some("TargetBackground"),
             StaticSpec {
                 model: Some("Interface\\hud\\HUD_target.cmp"),
-                position: Vector::new(-0.3405, -0.243, -0.91),
+                position: Vec3::new(-0.3405, -0.243, -0.91),
                 hardpoint: None,
                 size: none,
                 z_enable: false,
@@ -925,7 +924,7 @@ impl Window3D for HudTarget {
             Some("TargetMinimizedFrame"),
             StaticSpec {
                 model: Some("Interface\\hud\\HUD_target_min.cmp"),
-                position: Vector::new(-0.4105, -0.37, -1.0),
+                position: Vec3::new(-0.4105, -0.37, -1.0),
                 hardpoint: None,
                 size: none,
                 z_enable: false,
@@ -938,7 +937,7 @@ impl Window3D for HudTarget {
             },
         ));
         base.size.set(WindowSize::new_x_y_z(0.109, 0.02, 0.0));
-        base.mouse_area_offset.set(Vector::new(-0.402, -0.371, 0.0));
+        base.mouse_area_offset.set(Vec3::new(-0.402, -0.371, 0.0));
         self.set_open_button(self.create_button_control(
             Some("HudTargetOpen"),
             ButtonSpec {
@@ -948,7 +947,7 @@ impl Window3D for HudTarget {
                 event_name: None,
                 offset: self.base.open_position.get(),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: Self::IDS_TARGET_STATUS,
@@ -958,7 +957,7 @@ impl Window3D for HudTarget {
         ));
         self.open_button().set_rotate(true);
 
-        let name_text = |name: &str, position: Vector| {
+        let name_text = |name: &str, position: Vec3| {
             let text = self.create_text(
                 Some(name),
                 TextSpec {
@@ -979,16 +978,16 @@ impl Window3D for HudTarget {
         };
         let _ = self
             .name_text
-            .set(name_text("TargetShipName", Vector::new(-0.488, -0.2, 0.0)));
+            .set(name_text("TargetShipName", Vec3::new(-0.488, -0.2, 0.0)));
         let _ = self
             .sub_target_text
-            .set(name_text("SubtargetName", Vector::new(-0.488, -0.218, 0.0)));
+            .set(name_text("SubtargetName", Vec3::new(-0.488, -0.218, 0.0)));
 
         let button = |cell: &OnceCell<Rc<dyn WindowControl>>,
                       name: &str,
                       model: &str,
                       sound: &str,
-                      position: Vector,
+                      position: Vec3,
                       tool_tip: StringId,
                       command: UserCommand| {
             let control = self.create_button_control(
@@ -1000,7 +999,7 @@ impl Window3D for HudTarget {
                     event_name: None,
                     offset: position,
                     hardpoint: None,
-                    size: Vector::new(0.014, 0.014, 0.0),
+                    size: Vec3::new(0.014, 0.014, 0.0),
                     no_mesh_render: false,
                     no_color_change: false,
                     tool_tip,
@@ -1015,7 +1014,7 @@ impl Window3D for HudTarget {
             "TargetPreviousButton",
             "interface\\hud\\HUD_previoussub.3db",
             "ui_item_select",
-            Vector::new(-0.262, -0.237, 0.0),
+            Vec3::new(-0.262, -0.237, 0.0),
             Self::IDS_PREVIOUS_SUB_TARGET,
             UserCommand::None,
         );
@@ -1024,7 +1023,7 @@ impl Window3D for HudTarget {
             "TargetNextButton",
             "interface\\hud\\HUD_nextsub.3db",
             "ui_item_select",
-            Vector::new(-0.262, -0.268, 0.0),
+            Vec3::new(-0.262, -0.268, 0.0),
             Self::IDS_NEXT_SUB_TARGET,
             UserCommand::None,
         );
@@ -1069,7 +1068,7 @@ impl Window3D for HudTarget {
             "TargetTradeButton",
             "interface\\hud\\HUD_trade.3db",
             "ui_item_select",
-            Vector::new(-0.202, -0.37, 0.0),
+            Vec3::new(-0.202, -0.37, 0.0),
             Self::IDS_REQUEST_TRADE,
             UserCommand::None,
         );
@@ -1078,7 +1077,7 @@ impl Window3D for HudTarget {
             "TargetCloseButton",
             "interface\\NeuroNet\\Inventory\\x.3db",
             "ui_select_item",
-            Vector::new(-0.386, -0.308, -0.5),
+            Vec3::new(-0.386, -0.308, -0.5),
             ResourceStrings::IDS_CLOSE,
             UserCommand::None,
         );
@@ -1114,7 +1113,7 @@ impl Window3D for HudTarget {
             "FormationList",
             "interface\\HUD\\HUD_formation.3db",
             "ui_select_item",
-            Vector::new(-0.278, -0.37, 0.0),
+            Vec3::new(-0.278, -0.37, 0.0),
             Self::IDS_FORMATION_MEMBERS,
             UserCommand::FormationList,
         );
@@ -1123,7 +1122,7 @@ impl Window3D for HudTarget {
             Some("TargetRankText"),
             TextSpec {
                 font: Some("HudSmall"),
-                position: Vector::new(-0.49, -0.361, 0.0),
+                position: Vec3::new(-0.49, -0.361, 0.0),
                 hardpoint: None,
                 width: 0.228,
                 height: 0.03,
@@ -1153,7 +1152,7 @@ impl Window3D for HudTarget {
         if RichText::read_infocard(Self::TRADE_REQUEST_TITLE_INFOCARD, title) {
             RichText::remove_last_paragraph(title);
         }
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         self.move_to(base.base.transform.get().translation);
         self.setup_own(parent)
     }
@@ -1185,7 +1184,7 @@ impl Window3D for HudTarget {
             let other = Ship::cast_game_object_2(object.common_object().as_ref());
             if other.is_some_and(|other| other.equipped_object_base().cloak_percentage.get() >= 1.0)
                 || (!listed
-                    && (watched.get_position() - object.get_position()).magnitude_squared()
+                    && (watched.get_position() - object.get_position()).length_squared()
                         > Self::TARGET_RANGE_SQUARED)
             {
                 watched.set_target(None, SubObjectIds::NONE, Player::client_id());
@@ -1435,7 +1434,7 @@ impl HudTargetBase for HudTarget {
                 self,
                 &self.open_button(),
                 self.base.open_position.get(),
-                Vector::new(-0.375, -0.27, 0.0),
+                Vec3::new(-0.375, -0.27, 0.0),
             );
             for (control, [closed, hidden, _]) in self.moved_controls() {
                 IButtonMover::add(self, control, closed, hidden);
@@ -1443,8 +1442,8 @@ impl HudTargetBase for HudTarget {
             IButtonMover::add(
                 self,
                 Self::control(&self.minimized_frame),
-                Vector::new(-0.4105, -0.37, -1.0),
-                Vector::new(-0.4105, -0.4, -1.0),
+                Vec3::new(-0.4105, -0.37, -1.0),
+                Vec3::new(-0.4105, -0.4, -1.0),
             );
             self.details_timer.set(Self::REFRESH_TIME);
             Self::control(&self.name_text).type_out(Self::TYPE_SPEED);
@@ -1677,14 +1676,11 @@ impl IButtonMover for HudTarget {
             self.base.is_open.set(false);
             Hud::update_interface_state(Hud::interface_state() & !InterfaceState::TargetOpen);
             self.select_mode_buttons();
-            self.base
-                .base
-                .size
-                .set(Vector::new(0.109, 0.02, 0.0).into());
+            self.base.base.size.set(Vec3::new(0.109, 0.02, 0.0).into());
             self.base
                 .base
                 .mouse_area_offset
-                .set(Vector::new(-0.402, -0.371, 0.0));
+                .set(Vec3::new(-0.402, -0.371, 0.0));
             self.details_timer.set(Self::REFRESH_TIME);
         }
     }
@@ -1846,7 +1842,7 @@ impl IButtonScaler for HudTarget {
             }
             HudTargetBaseBase::set_control_offset(
                 Self::control(&self.formation_list),
-                Vector::new(-0.363, -0.171, 0.0),
+                Vec3::new(-0.363, -0.171, 0.0),
             );
             if self.mode.get() != TargetWindowMode::Target {
                 self.set_hidden(true);
@@ -1867,14 +1863,14 @@ impl IButtonScaler for HudTarget {
             Self::control(&self.next_enemy_button).show();
             Self::control(&self.formation_list).set_shown(self.formation_shown.get());
             self.select_mode_buttons();
-            base.size.set(Vector::new(0.131, 0.117, 0.0).into());
-            base.mouse_area_offset.set(Vector::new(-0.379, -0.266, 0.0));
+            base.size.set(Vec3::new(0.131, 0.117, 0.0).into());
+            base.mouse_area_offset.set(Vec3::new(-0.379, -0.266, 0.0));
         } else {
             IButtonMover::begin(self, HudTargetBaseBase::WINDOW_MOVE_TIME);
             IButtonMover::add(
                 self,
                 &self.open_button(),
-                Vector::new(-0.375, -0.27, 0.0),
+                Vec3::new(-0.375, -0.27, 0.0),
                 self.base.open_position.get(),
             );
             for (control, [closed, hidden, _]) in self.moved_controls() {
@@ -1882,15 +1878,12 @@ impl IButtonScaler for HudTarget {
                 IButtonMover::add(self, control, hidden, closed);
             }
             minimized_frame.show();
-            HudTargetBaseBase::set_control_offset(
-                minimized_frame,
-                Vector::new(-0.4105, -0.4, -1.0),
-            );
+            HudTargetBaseBase::set_control_offset(minimized_frame, Vec3::new(-0.4105, -0.4, -1.0));
             IButtonMover::add(
                 self,
                 minimized_frame,
-                Vector::new(-0.4105, -0.4, -1.0),
-                Vector::new(-0.4105, -0.37, -1.0),
+                Vec3::new(-0.4105, -0.4, -1.0),
+                Vec3::new(-0.4105, -0.37, -1.0),
             );
         }
     }

@@ -2,7 +2,8 @@ use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
 use crate::collisions::{CompactLedge, CompactTriangle};
-use crate::utility::{FloatPoint, WeakLink};
+use crate::utility::WeakLink;
+use glam::Vec3;
 
 pub struct CompactEdge {
     this: Weak<CompactEdge>,
@@ -85,7 +86,11 @@ impl CompactEdge {
         self.triangle().compact_ledge()
     }
 
-    pub fn get_start_point(&self, ledge: &CompactLedge) -> FloatPoint {
+    pub fn get_start_point(&self, ledge: &CompactLedge) -> Vec3 {
         ledge.get_point(self.start_point_index.get())
+    }
+
+    pub fn get_start_point_client_data(&self, ledge: &CompactLedge) -> u32 {
+        ledge.get_point_client_data(self.start_point_index.get())
     }
 }

@@ -23,9 +23,7 @@ use crate::interface::window_control_handle_message;
 use crate::interface::window_control_move_to;
 use crate::interface::window3_d_setup;
 use crate::interface::window3_d_turn_to;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::StringId;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -35,7 +33,7 @@ use std::rc::Weak;
 pub struct WireStaticControlBase {
     pub this: Weak<Self>,
     pub base: WindowControlBase,
-    pub center: Cell<Transform>,
+    pub center: Cell<Affine3>,
     pub mouse_over: Cell<bool>,
     pub highlight: Cell<bool>,
     pub down: Cell<bool>,
@@ -56,7 +54,7 @@ impl WireStaticControlBase {
         Self {
             this: Weak::new(),
             base: WindowControlBase::new(),
-            center: Cell::new(Transform::identity()),
+            center: Cell::new(Affine3::IDENTITY),
             mouse_over: Cell::new(false),
             highlight: Cell::new(false),
             down: Cell::new(false),
@@ -92,9 +90,12 @@ impl Default for WireStaticControlBase {
     }
 }
 
-fn set_center<This: WireStaticControl + ?Sized>(this: &This, translation: Vector) {
+fn set_center<This: WireStaticControl + ?Sized>(this: &This, translation: Vec3) {
     let center = &this.wire_static_control_base().center;
-    center.set(Transform::new(center.get().orientation, translation));
+    center.set(Affine3::from_mat3_translation(
+        center.get().matrix3,
+        translation,
+    ));
 }
 
 pub trait WireStaticControl: WindowControl {
@@ -102,8 +103,8 @@ pub trait WireStaticControl: WindowControl {
     fn wire_static_control_rc(&self) -> Rc<dyn WireStaticControl>;
     fn initialize(
         &self,
-        position: Vector,
-        size: Vector,
+        position: Vec3,
+        size: Vec3,
         white: bool,
         tool_tip: StringId,
         sides: Option<FrameSides>,
@@ -120,7 +121,7 @@ pub trait WireStaticControl: WindowControl {
 
 pub fn wire_static_control_hit_test<This: WireStaticControl + ?Sized>(
     _this: &This,
-    _mouse: Vector,
+    _mouse: Vec3,
 ) -> bool {
     false
 }
@@ -181,10 +182,10 @@ pub fn wire_static_control_draw<This: WireStaticControl + ?Sized>(this: &This) {
     let outer = WireControls::pack_color(0, line_color.r, line_color.g, line_color.b);
 
     let size = base.base.size.get();
-    let lower_left = Vector::new(-size.x, -size.y, -size.z);
-    let lower_right = Vector::new(size.x, -size.y, -size.z);
-    let upper_right = Vector::new(size.x, size.y, -size.z);
-    let upper_left = Vector::new(-size.x, size.y, -size.z);
+    let lower_left = Vec3::new(-size.x, -size.y, -size.z);
+    let lower_right = Vec3::new(size.x, -size.y, -size.z);
+    let upper_right = Vec3::new(size.x, size.y, -size.z);
+    let upper_left = Vec3::new(-size.x, size.y, -size.z);
     let sides = base.sides.get();
     for (shown, from, end) in [
         (sides.bottom, lower_left, lower_right),
@@ -210,10 +211,7 @@ pub fn wire_static_control_draw<This: WireStaticControl + ?Sized>(this: &This) {
     }
 }
 
-pub fn wire_static_control_move_to<This: WireStaticControl + ?Sized>(
-    this: &This,
-    position: Vector,
-) {
+pub fn wire_static_control_move_to<This: WireStaticControl + ?Sized>(this: &This, position: Vec3) {
     this.window_control_base().hardpoint_found.set(true);
     window_control_move_to(this, position + this.get_hardpoint_position());
     set_center(
@@ -224,13 +222,16 @@ pub fn wire_static_control_move_to<This: WireStaticControl + ?Sized>(
 
 pub fn wire_static_control_turn_to<This: WireStaticControl + ?Sized>(
     this: &This,
-    orientation: Matrix3,
+    orientation: Mat3,
 ) {
     this.window_control_base().hardpoint_found.set(true);
     let frame_orientation = orientation * this.get_hardpoint_orientation();
     window3_d_turn_to(this, frame_orientation);
     let center = &this.wire_static_control_base().center;
-    center.set(Transform::new(frame_orientation, center.get().translation));
+    center.set(Affine3::from_mat3_translation(
+        frame_orientation,
+        center.get().translation,
+    ));
 }
 
 pub fn wire_static_control_set_draw_disabled<This: WireStaticControl + ?Sized>(
@@ -319,13 +320,13 @@ impl Window3D for WireStaticControlBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         wire_static_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         wire_static_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         wire_static_control_turn_to(self, orientation)
     }
     fn setup(

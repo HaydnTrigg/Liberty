@@ -95,7 +95,7 @@ impl GcsHandler for GcsChatterHandler {
             while partner.is_none() && !candidates.is_empty() {
                 let candidate_index = GameRandom::index(candidates.len() as i32) as usize;
                 let npc_position = candidates[candidate_index].get_position();
-                if (position - npc_position).magnitude_squared()
+                if (position - npc_position).length_squared()
                     < GcsHandlers::CHATTER_DISTANCE_SQUARED
                     && !GcsHandlers::is_group_in_combat(&candidates[candidate_index])
                 {
@@ -110,7 +110,7 @@ impl GcsHandler for GcsChatterHandler {
                         if !talked.contains(&other)
                             && other.has_ship()
                             && (other.required_ship().get_position() - npc_position)
-                                .magnitude_squared()
+                                .length_squared()
                                 < GcsHandlers::CHATTER_DISTANCE_SQUARED
                         {
                             talked.add_unique(&other);

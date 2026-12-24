@@ -36,8 +36,7 @@ use crate::server::messages::TradelaneEnterMessage;
 use crate::server::messages::TradelaneLeaveMessage;
 use crate::server::players::Player;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -47,7 +46,7 @@ use std::rc::Weak;
 pub struct MissionNavPath {
     pub this: Weak<Self>,
     pub objectives: Rc<OwnedObjectiveList>,
-    pub target_position: Cell<Vector>,
+    pub target_position: Cell<Vec3>,
     pub target_id: Cell<ObjectId>,
     pub target_radius: Cell<f32>,
     pub target_name: RefCell<String>,
@@ -69,7 +68,7 @@ impl MissionNavPath {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             objectives: OwnedObjectiveList::new(),
-            target_position: Cell::new(Vector::default()),
+            target_position: Cell::new(Vec3::default()),
             target_id: Cell::new(ObjectId::default()),
             target_radius: Cell::new(0.0),
             target_name: RefCell::new(String::new()),
@@ -231,7 +230,7 @@ impl MissionNavPath {
         let z = ini.get_float(4);
         let y = ini.get_float(3);
         let x = ini.get_float(2);
-        self.target_position.set(Vector::new(x, y, z));
+        self.target_position.set(Vec3::new(x, y, z));
         if !ini.is_empty(5) {
             self.set_target_name(ini.get_string(5));
         }
@@ -248,7 +247,7 @@ impl MissionNavPath {
             return;
         };
         let mut target = ObjectId::none();
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         if system.get_id() == self.target_system.get() {
             if owner.required_owner_player().ship.borrow().is_some()
                 && !self.target_name.borrow().is_empty()
@@ -257,14 +256,14 @@ impl MissionNavPath {
                     self.target_id
                         .set(owner.find_object_id(&self.target_name()));
                     if self.target_id.get().is_valid() {
-                        let mut center = Vector::default();
+                        let mut center = Vec3::default();
                         let mut radius = self.target_radius.get();
                         SpaceObjects::get_radius(self.target_id.get(), &mut radius, &mut center);
                         self.target_radius.set(radius);
                     }
                 }
                 target = self.target_id.get();
-                let mut orientation = Matrix3::default();
+                let mut orientation = Mat3::default();
                 let mut target_position = self.target_position.get();
                 SpaceObjects::get_location_orientation(
                     target,
@@ -388,7 +387,7 @@ impl MissionNavPath {
         self.target_radius.set(0.0);
         self.path_ids.set(FormattedStringIds::IDS_SPACE);
         self.arrival_ids.set(FormattedStringIds::IDS_SPACE);
-        self.target_position.set(Vector::new(0.0, 0.0, 0.0));
+        self.target_position.set(Vec3::new(0.0, 0.0, 0.0));
         self.target_system.set(SystemId::none());
         self.path_state.set(MissionNavPathState::None);
         self.has_arrived.set(false);

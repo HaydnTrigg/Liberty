@@ -4,8 +4,7 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketType;
 use crate::network::transfer_cell;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -14,8 +13,8 @@ pub struct CreateGuidedPacket {
     pub this: Weak<Self>,
     pub base: PacketBase,
     pub id: Cell<ObjectId>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Quaternion>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Quat>,
     pub target_id: Cell<ObjectId>,
     pub target_sub_object: Cell<u16>,
     pub archetype_id: Cell<ArchetypeId>,

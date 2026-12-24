@@ -23,8 +23,7 @@ use crate::common::ai::MissileEvent;
 use crate::common::ai::PilotState;
 use crate::common::ai::ShipInfo;
 use crate::common::ai::TurnHelper;
-use liberty_engine::mathematics::FastMath;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::ListSort;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -221,7 +220,7 @@ impl Surroundings {
         self.closest_missile.set_t(None);
         let mut found = false;
         let mut closest_distance = f32::MAX;
-        let mut velocity = Vector::default();
+        let mut velocity = Vec3::default();
 
         let mut index = 0usize;
         while index < self.missiles.borrow().len() {
@@ -231,8 +230,8 @@ impl Surroundings {
                 continue;
             };
             let from_missile = pilot.own_ship.get_center() - missile.get_position();
-            if Vector::dot(from_missile, missile.get_velocity()) > 0.0 {
-                let distance = from_missile.magnitude();
+            if Vec3::dot(from_missile, missile.get_velocity()) > 0.0 {
+                let distance = from_missile.length();
                 if distance
                     < pilot
                         .personality
@@ -255,7 +254,7 @@ impl Surroundings {
             let missile_direction = TurnHelper::normalized(velocity);
             let cosine = TurnHelper::clamped_dot(own_direction, missile_direction);
             let time = closest_distance
-                / (velocity.magnitude() - pilot.own_ship.get_velocity().magnitude() * cosine);
+                / (velocity.length() - pilot.own_ship.get_velocity().length() * cosine);
             if time < self.time_until_missile_hit.get() && time > 0.0 {
                 self.time_until_missile_hit.set(time);
             }
@@ -442,7 +441,7 @@ impl Surroundings {
                         };
                         if Self::scan_types().contains(ship_info.get_object_type()) {
                             self.found.borrow_mut().push((
-                                (ship.get_position() - position).magnitude_squared(),
+                                (ship.get_position() - position).length_squared(),
                                 ship_info,
                                 ship,
                             ));
@@ -507,7 +506,7 @@ impl Surroundings {
             {
                 let own_center = pilot.own_ship.get_center();
                 let other_center = other.get_center();
-                let length = FastMath::length(other_center - own_center);
+                let length = (other_center - own_center).length();
                 closest = if length < closest { length } else { closest };
             }
         }
@@ -550,8 +549,8 @@ impl Surroundings {
         let range_squared = range * range;
 
         let mut r#box = BoxExtents::default();
-        let mut box_min = Vector::default();
-        let mut box_max = Vector::default();
+        let mut box_min = Vec3::default();
+        let mut box_max = Vec3::default();
         if pilot
             .required_ship()
             .get_archetype_extents(&mut box_min, &mut box_max)
@@ -586,8 +585,8 @@ impl Surroundings {
                 continue;
             }
             let to_other = other.get_center() - position;
-            if Vector::dot(to_other, forward) < 0.0
-                || to_other.magnitude_squared() > range_squared
+            if Vec3::dot(to_other, forward) < 0.0
+                || to_other.length_squared() > range_squared
                 || other.get_id() == ignored_id
                 || other.get_id() == pilot.own_ship.get_id()
             {
@@ -615,8 +614,8 @@ impl Surroundings {
             let other_ahead = other.get_speed() * look_ahead_time;
 
             let hit = if compare_boxes {
-                let mut other_min = Vector::default();
-                let mut other_max = Vector::default();
+                let mut other_min = Vec3::default();
+                let mut other_max = Vec3::default();
                 if other
                     .get_ship()
                     .get_archetype_extents(&mut other_min, &mut other_max)
@@ -652,7 +651,7 @@ impl Surroundings {
             };
 
             if hit {
-                let distance = FastMath::length(center - position);
+                let distance = (center - position).length();
                 if distance < closest {
                     closest = distance;
                     obstacle = Some(other.get_ship());
@@ -690,14 +689,14 @@ impl Surroundings {
             }
             let other_center = other.get_center();
             let from_other = pilot.own_ship.get_center() - other_center;
-            let along = Vector::dot(from_other, pilot.own_ship.get_heading());
+            let along = Vec3::dot(from_other, pilot.own_ship.get_heading());
             if along > 0.0
-                && from_other.magnitude_squared() < range * range
-                && other.get_velocity().magnitude_squared() > 100.0
-                && Vector::dot(other.get_heading(), pilot.own_ship.get_heading()) > 0.95
+                && from_other.length_squared() < range * range
+                && other.get_velocity().length_squared() > 100.0
+                && Vec3::dot(other.get_heading(), pilot.own_ship.get_heading()) > 0.95
                 && other.get_my_attitude() <= Reputation::HOSTILE_REPUTATION
             {
-                let ratio = along / from_other.magnitude();
+                let ratio = along / from_other.length();
                 let cosine = if 1.0 < ratio { 1.0 } else { ratio };
                 if cosine.acos() <= angle {
                     return true;

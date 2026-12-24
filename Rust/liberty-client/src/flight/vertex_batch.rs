@@ -1,5 +1,5 @@
 use crate::common::PipelineVertex;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_graphics::RenderPipelineRef;
 use liberty_platform::FloatConversion;
 use liberty_platform::PrimitiveType;
@@ -83,7 +83,7 @@ impl VertexBatch {
         let index = self.vertex_count.get();
         self.vertex_count.set(index + 1);
         self.vertices.borrow_mut()[index as usize] = PipelineVertex::new(
-            Vector::new(x, y, z),
+            Vec3::new(x, y, z),
             self.color.get(),
             self.texture_u.get(),
             self.texture_v.get(),

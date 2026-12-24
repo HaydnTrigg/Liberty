@@ -18,7 +18,7 @@ use crate::screens::NeuroNetTradeControlName;
 use crate::screens::TradeEquipmentList;
 use crate::screens::current;
 use crate::screens::size_to_model;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::CacheString;
 use liberty_game::common::EquipmentItem;
@@ -48,10 +48,10 @@ impl TradeEquipmentListLine {
         owner: Option<&Weak<TradeEquipmentList>>,
         has_infocard_button: bool,
         parent: &Rc<dyn WindowControl>,
-        position: Vector,
+        position: Vec3,
     ) -> Rc<Self> {
-        let zero = Vector::new(0.0, 0.0, 0.0);
-        let info_frame_position = Vector::new(position.x + 0.029, position.y, position.z);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
+        let info_frame_position = Vec3::new(position.x + 0.029, position.y, position.z);
         let infocard_button = has_infocard_button.then(|| {
             let button = parent.create_button_control(
                 Some(&NeuroNetTradeControlName::new(Some("InfoCard")).text),
@@ -60,7 +60,7 @@ impl TradeEquipmentListLine {
                     toggled_model: Some("interface\\multiplayer\\trade\\TRADE_question.3db"),
                     sound: None,
                     event_name: None,
-                    offset: info_frame_position + Vector::new(0.119, 0.021, 0.0),
+                    offset: info_frame_position + Vec3::new(0.119, 0.021, 0.0),
                     hardpoint: None,
                     size: zero,
                     no_mesh_render: false,
@@ -100,7 +100,7 @@ impl TradeEquipmentListLine {
                 toggled_model: Some("interface\\multiplayer\\trade\\TRADE_item_view.3db"),
                 sound: None,
                 event_name: None,
-                offset: info_frame_position - Vector::new(0.175, 0.0, 0.0),
+                offset: info_frame_position - Vec3::new(0.175, 0.0, 0.0),
                 hardpoint: None,
                 size: zero,
                 no_mesh_render: true,
@@ -116,7 +116,7 @@ impl TradeEquipmentListLine {
             Some(&NeuroNetTradeControlName::new(Some("IconMesh")).text),
             StaticSpec {
                 model: Some("interface\\multiplayer\\trade\\TRADE_item_view.3db"),
-                position: info_frame_position - Vector::new(0.175, 0.0, 0.0),
+                position: info_frame_position - Vec3::new(0.175, 0.0, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -133,7 +133,7 @@ impl TradeEquipmentListLine {
             Some(&NeuroNetTradeControlName::new(Some("ItemName")).text),
             TextSpec {
                 font: Some("ItemName"),
-                position: info_frame_position - Vector::new(0.01, 0.0, 0.0),
+                position: info_frame_position - Vec3::new(0.01, 0.0, 0.0),
                 hardpoint: None,
                 width: 0.23,
                 height: 0.066,
@@ -147,7 +147,7 @@ impl TradeEquipmentListLine {
             Some(&NeuroNetTradeControlName::new(Some("ItemCount")).text),
             TextSpec {
                 font: Some("ItemName"),
-                position: info_frame_position + Vector::new(0.03, -0.01, 0.0),
+                position: info_frame_position + Vec3::new(0.03, -0.01, 0.0),
                 hardpoint: None,
                 width: 0.19,
                 height: 0.025,
@@ -166,11 +166,11 @@ impl TradeEquipmentListLine {
         cargo_bar
             .base
             .size
-            .set(Vector::new(0.0264, 0.0032, 0.0).into());
+            .set(Vec3::new(0.0264, 0.0032, 0.0).into());
         cargo_bar
             .base
             .offset
-            .set(info_frame_position - Vector::new(0.176, 0.0272, 0.0));
+            .set(info_frame_position - Vec3::new(0.176, 0.0272, 0.0));
         cargo_bar.capacity.set(100.0);
         cargo_bar.used.set(100.0);
         cargo_bar.color.set(Rgba::new_u8_u8_u8_u8(0, 200, 0, 255));

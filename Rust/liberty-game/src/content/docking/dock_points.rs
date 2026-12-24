@@ -20,9 +20,7 @@ use crate::server::Reputations;
 use crate::server::players::Player;
 use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsTerminalInfo;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
@@ -46,8 +44,8 @@ impl DockPoints {
             return false;
         }
 
-        let mut point = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut point = Vec3::default();
+        let mut orientation = Mat3::default();
         if !SpaceObjects::get_hardpoint_orientation(
             target,
             Some(&terminal.hardpoint.borrow()),
@@ -61,7 +59,7 @@ impl DockPoints {
             return false;
         }
 
-        let mut position = Vector::default();
+        let mut position = Vec3::default();
         if !SpaceObjects::get_location(ship, &mut position) {
             return false;
         }
@@ -70,9 +68,9 @@ impl DockPoints {
             TerminalType::Berth
             | TerminalType::MoorSmall
             | TerminalType::MoorMedium
-            | TerminalType::MoorLarge => (position - point).magnitude_squared() < 200.0 * 200.0,
-            TerminalType::Jump => (position - point).magnitude_squared() < 2500.0 * 2500.0,
-            TerminalType::Airlock => (position - point).magnitude_squared() < 500.0 * 500.0,
+            | TerminalType::MoorLarge => (position - point).length_squared() < 200.0 * 200.0,
+            TerminalType::Jump => (position - point).length_squared() < 2500.0 * 2500.0,
+            TerminalType::Airlock => (position - point).length_squared() < 500.0 * 500.0,
             TerminalType::Ring => {
                 let over_landing_pad = ((point.x - position.x).abs() as f64) < 10.0
                     && ((point.z - position.z).abs() as f64) < 10.0;
@@ -80,10 +78,10 @@ impl DockPoints {
                     return true;
                 }
 
-                let bay = Transform::new(orientation, point);
-                let far_end = bay.rotate_translate(Vector::new(0.0, 0.0, -5000.0));
+                let bay = Affine3::from_mat3_translation(orientation, point);
+                let far_end = bay.transform_point3(Vec3::new(0.0, 0.0, -5000.0));
                 let on_approach_line = ((5000.0f32
-                    - ((position - far_end).magnitude() + (position - point).magnitude()))
+                    - ((position - far_end).length() + (position - point).length()))
                 .abs() as f64)
                     < 25.0;
                 if on_approach_line {
@@ -91,9 +89,9 @@ impl DockPoints {
                 }
 
                 let mut radius = 0.0f32;
-                let mut center = Vector::default();
+                let mut center = Vec3::default();
                 SpaceObjects::get_radius(target, &mut radius, &mut center);
-                (position - point).magnitude() < radius * 1.85
+                (position - point).length() < radius * 1.85
             }
             _ => false,
         }
@@ -101,7 +99,7 @@ impl DockPoints {
     pub fn pick_dock_point(
         classes: &Rc<VectorSet<u32>>,
         target: ObjectId,
-        position: Option<Vector>,
+        position: Option<Vec3>,
         index: &mut i32,
     ) -> DockHostResponse {
         let mut point_exists = false;
@@ -146,7 +144,7 @@ impl DockPoints {
                         let mut nearest = -1;
                         let mut nearest_distance = f32::MAX;
                         for point_index in &free_points {
-                            let mut point = Vector::default();
+                            let mut point = Vec3::default();
                             SpaceObjects::get_terminal_info(target, *point_index, &terminal);
                             SpaceObjects::get_hardpoint(
                                 target,
@@ -154,7 +152,7 @@ impl DockPoints {
                                 &mut point,
                             );
                             point -= from;
-                            let distance = point.magnitude_squared();
+                            let distance = point.length_squared();
                             if distance < nearest_distance {
                                 nearest = *point_index;
                                 nearest_distance = distance;
@@ -178,7 +176,7 @@ impl DockPoints {
         classes: &Rc<VectorSet<u32>>,
         reputation: i32,
         ship: ObjectId,
-        position: Option<Vector>,
+        position: Option<Vec3>,
         target: ObjectId,
         index: &mut i32,
     ) -> DockHostResponse {
@@ -229,11 +227,10 @@ impl DockPoints {
             let terminal = SpaceObjectsTerminalInfo::new();
             SpaceObjects::get_terminal_info(target, *index, &terminal);
 
-            let mut velocity = Vector::default();
-            let mut angular_velocity = Vector::default();
+            let mut velocity = Vec3::default();
+            let mut angular_velocity = Vec3::default();
             if SpaceObjects::get_motion(target, &mut velocity, &mut angular_velocity)
-                && (velocity.magnitude() as f64 > 0.01
-                    || angular_velocity.magnitude() as f64 > 0.01)
+                && (velocity.length() as f64 > 0.01 || angular_velocity.length() as f64 > 0.01)
             {
                 result = DockHostResponse::DockInUse;
             }

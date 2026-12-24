@@ -11,8 +11,8 @@ use crate::flight::FieldVertex;
 use crate::flight::MeshBuffers;
 use crate::flight::ObjectDatabase;
 use crate::flight::Space;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeRoot;
@@ -56,7 +56,7 @@ pub struct DynamicAsteroidManager {
     pub max_angular_velocity: Cell<f32>,
     pub placement_radius: Cell<f32>,
     pub placement_offset: Cell<f32>,
-    pub camera_position: Cell<Vector>,
+    pub camera_position: Cell<Vec3>,
     pub active: Cell<bool>,
     pub any_visible: Cell<bool>,
     pub vertex_description: RefCell<VertexBufferDescription>,
@@ -65,9 +65,9 @@ pub struct DynamicAsteroidManager {
     pub primitive_type: Cell<PrimitiveType>,
     pub buffers: RefCell<Option<Rc<MeshBuffers>>>,
     pub vertex_count: Cell<i32>,
-    pub diffuse: Cell<Vector>,
-    pub ambient: Cell<Vector>,
-    pub color_shift: Cell<Vector>,
+    pub diffuse: Cell<Vec3>,
+    pub ambient: Cell<Vec3>,
+    pub color_shift: Cell<Vec3>,
     pub density: Cell<f32>,
     pub inverse_density: Cell<f32>,
 }
@@ -90,7 +90,7 @@ impl DynamicAsteroidManager {
             max_angular_velocity: Cell::new(5.0),
             placement_radius: Cell::new(150.0),
             placement_offset: Cell::new(75.0),
-            camera_position: Cell::new(Vector::default()),
+            camera_position: Cell::new(Vec3::default()),
             active: Cell::new(false),
             any_visible: Cell::new(false),
             vertex_description: RefCell::new(VertexBufferDescription::default()),
@@ -99,9 +99,9 @@ impl DynamicAsteroidManager {
             primitive_type: Cell::new(PrimitiveType::default()),
             buffers: RefCell::new(None),
             vertex_count: Cell::new(0),
-            diffuse: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            ambient: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            color_shift: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            diffuse: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            ambient: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            color_shift: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             density: Cell::new(1.0),
             inverse_density: Cell::new(0.0),
         })
@@ -128,7 +128,7 @@ impl DynamicAsteroidManager {
         self.inverse_density.set(1.0 / self.density.get());
         self.make_asteroids();
     }
-    pub fn set_lighting(&self, diffuse_color: Vector, ambient_color: Vector) {
+    pub fn set_lighting(&self, diffuse_color: Vec3, ambient_color: Vec3) {
         let mut diffuse = ColorMath::modulate(self.color_shift.get(), diffuse_color);
         let mut ambient = ColorMath::modulate(self.color_shift.get(), ambient_color);
         ColorMath::saturate(&mut diffuse);
@@ -291,8 +291,7 @@ impl DynamicAsteroidManager {
             self.make_asteroids();
         }
 
-        let center =
-            camera.position() + camera.orientation().get_k() * -self.placement_offset.get();
+        let center = camera.position() + camera.orientation().z_axis * -self.placement_offset.get();
 
         let ship = Space::get_player()
             .and_then(|player| Ship::cast_game_object_2(player.common_object().as_ref()));
@@ -322,7 +321,7 @@ impl DynamicAsteroidManager {
                 .filter(|asteroid| asteroid.has_position.get())
             {
                 let distance_squared =
-                    f64::from((asteroid.get_position() - center).magnitude_squared());
+                    f64::from((asteroid.get_position() - center).length_squared());
                 if distance_squared > outer_squared {
                     asteroid.has_position.set(false);
                 } else {

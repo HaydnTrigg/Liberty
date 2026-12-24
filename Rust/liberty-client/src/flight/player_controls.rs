@@ -1,6 +1,6 @@
 use crate::flight::HudStatus;
 use crate::flight::Space;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::EngineEquip;
 use liberty_game::common::Equip;
 use liberty_game::common::EquipType;
@@ -34,7 +34,7 @@ impl PlayerControls {
             return;
         }
         if let Some(manager) = Self::player_behavior_manager() {
-            manager.update_current_behavior_direction(Vector::new(x, y, z));
+            manager.update_current_behavior_direction(Vec3::new(x, y, z));
         }
     }
     pub fn reset_direction() {

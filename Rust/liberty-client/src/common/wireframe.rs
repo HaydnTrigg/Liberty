@@ -3,11 +3,10 @@ use crate::ConfigOption;
 use crate::common::DepthStates;
 use crate::common::Required;
 use crate::common::Rgba;
+use glam::{Affine3, Vec4};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Transform;
 use liberty_engine::scene::EngineInstance;
-use liberty_graphics::numerics::Vector4;
 use liberty_rendering::interop::RenderHost;
 use liberty_rendering::materials::MaterialBase;
 use liberty_rendering::materials::appearance::AppearanceMaterial;
@@ -116,7 +115,7 @@ impl Wireframe {
         false
     }
     pub fn set_color(material: &Rc<dyn MaterialBase>, color: Rgba) {
-        let value = Vector4::new(
+        let value = Vec4::new(
             (f64::from(color.r) * (1.0 / 255.0)) as f32,
             (f64::from(color.g) * (1.0 / 255.0)) as f32,
             (f64::from(color.b) * (1.0 / 255.0)) as f32,
@@ -136,8 +135,8 @@ impl Wireframe {
         material: Option<&Rc<dyn MaterialBase>>,
     ) -> Visibility {
         if scale != 1.0 {
-            let mut transform = Transform::identity();
-            transform.orientation.scale(scale);
+            let mut transform = Affine3::IDENTITY;
+            transform.matrix3 *= scale;
             return RenderHost::renderer().render_instance(
                 camera.as_ref(),
                 instance,

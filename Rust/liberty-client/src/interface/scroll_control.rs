@@ -32,11 +32,8 @@ use crate::interface::parent_hardpoint;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_move_to;
 use crate::interface::window3_d_turn_to;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::FastMath;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
@@ -47,20 +44,20 @@ use std::rc::Weak;
 #[derive(Clone, Copy)]
 pub struct ScrollPartSpec<'a> {
     pub mesh: Option<&'a str>,
-    pub offset: Vector,
+    pub offset: Vec3,
     pub hardpoint: Option<&'a str>,
-    pub mouse: Vector,
+    pub mouse: Vec3,
     pub no_mesh_render: bool,
 }
 
 #[derive(Clone, Copy)]
 pub struct ScrollThumbSpec<'a> {
     pub mesh: Option<&'a str>,
-    pub first_offset: Vector,
-    pub last_offset: Vector,
+    pub first_offset: Vec3,
+    pub last_offset: Vec3,
     pub first_hardpoint: Option<&'a str>,
     pub last_hardpoint: Option<&'a str>,
-    pub mouse: Vector,
+    pub mouse: Vec3,
     pub no_mesh_render: bool,
 }
 
@@ -80,33 +77,33 @@ pub struct ScrollControl {
     pub this: Weak<Self>,
     pub base: WindowControlBase,
     pub back_mesh: Rc<Object3D>,
-    pub back_offset: Cell<Vector>,
-    pub back_transform: Cell<Transform>,
+    pub back_offset: Cell<Vec3>,
+    pub back_transform: Cell<Affine3>,
     pub back_mouse: Cell<WindowSize>,
     pub back_no_mesh_render: Cell<bool>,
-    pub back_hardpoint: Cell<Transform>,
+    pub back_hardpoint: Cell<Affine3>,
     pub next_button_mesh: Rc<Object3D>,
-    pub next_button_offset: Cell<Vector>,
-    pub next_button_transform: Cell<Transform>,
+    pub next_button_offset: Cell<Vec3>,
+    pub next_button_transform: Cell<Affine3>,
     pub next_button_mouse: Cell<WindowSize>,
     pub next_button_no_mesh_render: Cell<bool>,
-    pub next_button_hardpoint: Cell<Transform>,
+    pub next_button_hardpoint: Cell<Affine3>,
     pub previous_button_mesh: Rc<Object3D>,
-    pub previous_button_offset: Cell<Vector>,
-    pub previous_button_transform: Cell<Transform>,
+    pub previous_button_offset: Cell<Vec3>,
+    pub previous_button_transform: Cell<Affine3>,
     pub previous_button_mouse: Cell<WindowSize>,
     pub previous_button_no_mesh_render: Cell<bool>,
-    pub previous_button_hardpoint: Cell<Transform>,
+    pub previous_button_hardpoint: Cell<Affine3>,
     pub thumb_mesh: Rc<Object3D>,
-    pub thumb_first_transform: Cell<Transform>,
-    pub thumb_last_transform: Cell<Transform>,
-    pub thumb_first_offset: Cell<Vector>,
-    pub thumb_last_offset: Cell<Vector>,
-    pub thumb_transform: Cell<Transform>,
+    pub thumb_first_transform: Cell<Affine3>,
+    pub thumb_last_transform: Cell<Affine3>,
+    pub thumb_first_offset: Cell<Vec3>,
+    pub thumb_last_offset: Cell<Vec3>,
+    pub thumb_transform: Cell<Affine3>,
     pub thumb_mouse: Cell<WindowSize>,
     pub thumb_no_mesh_render: Cell<bool>,
-    pub thumb_first_hardpoint: Cell<Transform>,
-    pub thumb_last_hardpoint: Cell<Transform>,
+    pub thumb_first_hardpoint: Cell<Affine3>,
+    pub thumb_last_hardpoint: Cell<Affine3>,
     pub min_range: Cell<i32>,
     pub max_range: Cell<i32>,
     pub page_size: Cell<i32>,
@@ -132,33 +129,33 @@ impl ScrollControl {
             this: this.clone(),
             base: WindowControlBase::new(),
             back_mesh: Object3D::new(),
-            back_offset: Cell::new(Vector::default()),
-            back_transform: Cell::new(Transform::identity()),
+            back_offset: Cell::new(Vec3::default()),
+            back_transform: Cell::new(Affine3::IDENTITY),
             back_mouse: Cell::new(WindowSize::new()),
             back_no_mesh_render: Cell::new(false),
-            back_hardpoint: Cell::new(Transform::identity()),
+            back_hardpoint: Cell::new(Affine3::IDENTITY),
             next_button_mesh: Object3D::new(),
-            next_button_offset: Cell::new(Vector::default()),
-            next_button_transform: Cell::new(Transform::identity()),
+            next_button_offset: Cell::new(Vec3::default()),
+            next_button_transform: Cell::new(Affine3::IDENTITY),
             next_button_mouse: Cell::new(WindowSize::new()),
             next_button_no_mesh_render: Cell::new(false),
-            next_button_hardpoint: Cell::new(Transform::identity()),
+            next_button_hardpoint: Cell::new(Affine3::IDENTITY),
             previous_button_mesh: Object3D::new(),
-            previous_button_offset: Cell::new(Vector::default()),
-            previous_button_transform: Cell::new(Transform::identity()),
+            previous_button_offset: Cell::new(Vec3::default()),
+            previous_button_transform: Cell::new(Affine3::IDENTITY),
             previous_button_mouse: Cell::new(WindowSize::new()),
             previous_button_no_mesh_render: Cell::new(false),
-            previous_button_hardpoint: Cell::new(Transform::identity()),
+            previous_button_hardpoint: Cell::new(Affine3::IDENTITY),
             thumb_mesh: Object3D::new(),
-            thumb_first_transform: Cell::new(Transform::identity()),
-            thumb_last_transform: Cell::new(Transform::identity()),
-            thumb_first_offset: Cell::new(Vector::default()),
-            thumb_last_offset: Cell::new(Vector::default()),
-            thumb_transform: Cell::new(Transform::identity()),
+            thumb_first_transform: Cell::new(Affine3::IDENTITY),
+            thumb_last_transform: Cell::new(Affine3::IDENTITY),
+            thumb_first_offset: Cell::new(Vec3::default()),
+            thumb_last_offset: Cell::new(Vec3::default()),
+            thumb_transform: Cell::new(Affine3::IDENTITY),
             thumb_mouse: Cell::new(WindowSize::new()),
             thumb_no_mesh_render: Cell::new(false),
-            thumb_first_hardpoint: Cell::new(Transform::identity()),
-            thumb_last_hardpoint: Cell::new(Transform::identity()),
+            thumb_first_hardpoint: Cell::new(Affine3::IDENTITY),
+            thumb_last_hardpoint: Cell::new(Affine3::IDENTITY),
             min_range: Cell::new(0),
             max_range: Cell::new(0),
             page_size: Cell::new(1),
@@ -191,8 +188,8 @@ impl ScrollControl {
             let first = self.thumb_first_transform.get();
             let fraction =
                 position.wrapping_sub(minimum) as f32 / maximum.wrapping_sub(minimum) as f32;
-            let transform = Transform::new(
-                first.orientation,
+            let transform = Affine3::from_mat3_translation(
+                first.matrix3,
                 first.translation
                     + (self.thumb_last_transform.get().translation - first.translation) * fraction,
             );
@@ -205,7 +202,7 @@ impl ScrollControl {
     pub fn place_parts(&self) {
         if parent_control(self).is_some() {
             let position = self.get_position();
-            let place = |hardpoint: &Cell<Transform>, offset: &Cell<Vector>| {
+            let place = |hardpoint: &Cell<Affine3>, offset: &Cell<Vec3>| {
                 let mut transform = hardpoint.get();
                 transform.translation += offset.get() + position;
                 transform
@@ -233,7 +230,7 @@ impl ScrollControl {
         self.update_thumb();
     }
     pub fn set_page_direction(&self, screen_x: u32, screen_y: u32) {
-        let thumb = self.thumb_transform.get() * Vector::default();
+        let thumb = self.thumb_transform.get().translation;
         let mut along = 0.0;
         let mut length = 0.0;
         let position = self.scroll_position.get();
@@ -241,7 +238,7 @@ impl ScrollControl {
         if self.max_range.get().wrapping_sub(position).abs()
             < self.min_range.get().wrapping_sub(position).abs()
         {
-            let first = self.thumb_first_transform.get() * Vector::default();
+            let first = self.thumb_first_transform.get().translation;
             let measured = Self::measure_along(
                 first,
                 thumb,
@@ -252,7 +249,7 @@ impl ScrollControl {
             );
             self.page_back.set(!measured || along < length);
         } else {
-            let last = self.thumb_last_transform.get() * Vector::default();
+            let last = self.thumb_last_transform.get().translation;
             let measured = Self::measure_along(
                 last,
                 thumb,
@@ -284,12 +281,12 @@ impl ScrollControl {
         self.notify();
     }
     pub fn page(&self) {
-        let thumb = self.thumb_transform.get() * Vector::default();
-        let end = (if self.page_back.get() {
-            self.thumb_first_transform.get()
+        let thumb = self.thumb_transform.get().translation;
+        let end = if self.page_back.get() {
+            self.thumb_first_transform.get().translation
         } else {
-            self.thumb_last_transform.get()
-        }) * Vector::default();
+            self.thumb_last_transform.get().translation
+        };
         let mouse = Mouse::position();
         let mut along = 0.0;
         let mut length = 0.0;
@@ -310,8 +307,8 @@ impl ScrollControl {
         }
     }
     pub fn drag(&self, screen_x: u32, screen_y: u32) {
-        let first = self.thumb_first_transform.get() * Vector::default();
-        let last = self.thumb_last_transform.get() * Vector::default();
+        let first = self.thumb_first_transform.get().translation;
+        let last = self.thumb_last_transform.get().translation;
         let mut along = 0.0;
         let mut length = 0.0;
         if Self::measure_along(
@@ -345,7 +342,7 @@ impl ScrollControl {
             self.scroll_position.get(),
         );
     }
-    pub fn set_mesh(&self, file: &str, mesh: &Rc<Object3D>, part_transform: Transform) {
+    pub fn set_mesh(&self, file: &str, mesh: &Rc<Object3D>, part_transform: Affine3) {
         mesh.release();
         if !file.is_empty() {
             mesh.load(Some(file), None, false);
@@ -473,29 +470,29 @@ impl ScrollControl {
         self.page_size.set(page_size);
         self.slider_behavior.set(slider_behavior);
     }
-    pub fn place_model(mesh: &Rc<Object3D>, part_transform: Transform) {
+    pub fn place_model(mesh: &Rc<Object3D>, part_transform: Affine3) {
         if let Some(instance) = mesh.instance() {
             instance.set_transform(part_transform);
             instance.update_joints();
         }
     }
-    pub fn move_model(mesh: &Rc<Object3D>, position: Vector) {
+    pub fn move_model(mesh: &Rc<Object3D>, position: Vec3) {
         if let Some(instance) = mesh.instance() {
             instance.set_position(position);
             instance.update_joints();
         }
     }
     pub fn measure_along(
-        from: Vector,
-        to_point: Vector,
+        from: Vec3,
+        to_point: Vec3,
         screen_x: f32,
         screen_y: f32,
         along: &mut f32,
         length: &mut f32,
     ) -> bool {
         let camera = WindowManager::camera();
-        let mut from_screen = Vector::default();
-        let mut to_screen = Vector::default();
+        let mut from_screen = Vec3::default();
+        let mut to_screen = Vec3::default();
         if !camera.point_to_screen(
             &mut from_screen.x,
             &mut from_screen.y,
@@ -511,14 +508,14 @@ impl ScrollControl {
         }
 
         let line = to_screen - from_screen;
-        let line_length = FastMath::length(line);
-        let point_offset = Vector::new(screen_x, screen_y, 0.0) - from_screen;
-        let point_distance = FastMath::length(point_offset);
+        let line_length = line.length();
+        let point_offset = Vec3::new(screen_x, screen_y, 0.0) - from_screen;
+        let point_distance = point_offset.length();
         if line_length == 0.0 || point_distance == 0.0 {
             return false;
         }
 
-        *along = Vector::dot(line / line_length, point_offset / point_distance) * point_distance;
+        *along = Vec3::dot(line / line_length, point_offset / point_distance) * point_distance;
         *length = line_length;
         true
     }
@@ -561,7 +558,7 @@ impl Window3D for ScrollControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         self.back_mouse.get().hit(self.back_transform.get(), mouse)
             || self
                 .next_button_mouse
@@ -577,11 +574,11 @@ impl Window3D for ScrollControl {
                     .get()
                     .hit(self.thumb_transform.get(), mouse))
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         window_control_move_to(self, position);
         self.place_parts();
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         window3_d_turn_to(self, orientation);
         self.place_parts();
     }
@@ -728,10 +725,10 @@ impl Window3D for ScrollControl {
         }
         self.repeat_time.set(FrameTiming::total_time() as f32);
     }
-    fn on_mouse_over(&self, mouse: Vector) {
+    fn on_mouse_over(&self, mouse: Vec3) {
         self.on_mouse_enter(mouse);
     }
-    fn on_mouse_enter(&self, mouse: Vector) {
+    fn on_mouse_enter(&self, mouse: Vec3) {
         self.next_button_hover.set(
             self.next_button_mouse
                 .get()
@@ -755,7 +752,7 @@ impl Window3D for ScrollControl {
             }
         }
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         self.on_mouse_enter(mouse);
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
@@ -789,7 +786,7 @@ impl Window3D for ScrollControl {
             return true;
         }
 
-        let mut direction = Vector::default();
+        let mut direction = Vec3::default();
         MouseRay::pixel_direction(&mut direction);
         let mouse = Mouse::position();
 
@@ -932,7 +929,7 @@ impl WindowControl for ScrollControl {
         self.rc()
     }
     fn update_hardpoint(&self) {}
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         self.base.offset.set(offset);
         self.place_parts();
     }
@@ -967,7 +964,7 @@ impl WindowControl for ScrollControl {
     fn get_scroll_position(&self) -> i32 {
         self.scroll_position.get()
     }
-    fn move_hardpoint(&self, delta: Vector) {
+    fn move_hardpoint(&self, delta: Vec3) {
         for hardpoint in [
             &self.back_hardpoint,
             &self.next_button_hardpoint,

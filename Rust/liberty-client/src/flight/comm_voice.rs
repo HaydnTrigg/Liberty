@@ -13,8 +13,8 @@ use crate::flight::ObjectDatabase;
 use crate::flight::ObjectKind;
 use crate::flight::RadioMessage;
 use crate::flight::Space;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::BaseWatcher;
 use liberty_game::common::IdString;
 use liberty_game::common::ObjectId;
@@ -185,9 +185,9 @@ pub trait CommVoice: Any {
             {
                 let offset = speaker.get_position() - camera.position();
                 let orientation = camera.orientation();
-                let x = Vector::dot(offset, orientation.get_i());
-                let y = -Vector::dot(offset, orientation.get_j());
-                let z = Vector::dot(offset, orientation.get_k());
+                let x = Vec3::dot(offset, orientation.x_axis);
+                let y = -Vec3::dot(offset, orientation.y_axis);
+                let z = Vec3::dot(offset, orientation.z_axis);
                 pan = self.get_pan(x, y, z);
             }
         }

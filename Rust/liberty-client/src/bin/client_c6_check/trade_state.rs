@@ -3,6 +3,7 @@ use crate::scenario::Scenario;
 use crate::scenario::list_text;
 use crate::state::number;
 use crate::v;
+use glam::{Quat, Vec3};
 use liberty_client::ClientConfig;
 use liberty_client::ClientMain;
 use liberty_client::ConfigOption;
@@ -49,8 +50,6 @@ use liberty_client::screens::Player;
 use liberty_client::screens::TradeEquipmentList;
 use liberty_client::screens::TradeListHardpoints;
 use liberty_client::screens::TradeMode;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeEquippedObject;
 use liberty_game::common::ArchetypeId;
@@ -230,7 +229,7 @@ pub fn run(scenario: &Scenario, command: &str, a: &[&str]) -> bool {
                 .window(a[0])
                 .as_control()
                 .expect("not a control")
-                .show_at(Vector::new(number(a[1]), number(a[2]), number(a[3])));
+                .show_at(Vec3::new(number(a[1]), number(a[2]), number(a[3])));
         }
         "leave-base" => LocationController::instance()
             .current_base
@@ -800,10 +799,10 @@ fn space_ship(scenario: &Scenario, a: &[&str]) {
     info.base.id.set(object_id(a[0]));
     info.base.archetype_id.set(ship_of_package(a[2]));
     info.base.hit_points.set(1000);
-    info.base.position.set(Vector::new(number(a[3]), 0.0, 0.0));
+    info.base.position.set(Vec3::new(number(a[3]), 0.0, 0.0));
     info.base
         .orientation
-        .set(Quaternion::new(1.0, 0.0, 0.0, 0.0));
+        .set(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0));
     let equipment = package(a[2], &a[4..]).equip.borrow().clone();
     info.base.equipment.equip.borrow_mut().extend(equipment);
     GameClient::instance().send_create_ship(Player::client_id(), &info);

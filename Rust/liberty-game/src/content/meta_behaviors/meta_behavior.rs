@@ -19,7 +19,7 @@ use crate::content::meta_behaviors::TradeBehavior;
 use crate::content::meta_behaviors::WanderBehavior;
 use crate::content::meta_behaviors::goto_guide_definition_of;
 use crate::server::ControllerMessage;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
@@ -173,7 +173,7 @@ pub trait MetaBehavior: Any + IReferenceCounted {
     fn get_destination(
         &self,
         kind: &mut FleeDestinationType,
-        position: &mut Vector,
+        position: &mut Vec3,
         object_id: &mut ObjectId,
         radius: &mut f32,
     ) -> bool {
@@ -227,7 +227,7 @@ pub fn meta_behavior_scan_state_change<This: MetaBehavior + ?Sized>(_this: &This
 pub fn meta_behavior_get_destination<This: MetaBehavior + ?Sized>(
     _this: &This,
     _kind: &mut FleeDestinationType,
-    _position: &mut Vector,
+    _position: &mut Vec3,
     _object_id: &mut ObjectId,
     _radius: &mut f32,
 ) -> bool {

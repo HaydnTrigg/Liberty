@@ -4,16 +4,15 @@ mod tool {
     use std::io::{Read, Write};
     use std::rc::Rc;
 
+    use glam::{Affine3, Mat3, Vec3, Vec4};
     use liberty_engine::cameras::{IFxCamera, IRenderCamera, ViewPane, Visibility};
     use liberty_engine::components::EngineHost;
-    use liberty_engine::mathematics::{Matrix3, Transform, Vector};
     use liberty_engine::scene::animation::AnimationOptions;
     use liberty_engine::scene::{ArchetypeLease, IEngineComponent, PartName, SceneEngine};
     use liberty_files::DataFolder;
     use liberty_files::file_systems::FileSystem;
     use liberty_files::profile::ProfileFile;
     use liberty_files::text::AsciiLowerCaseComparer;
-    use liberty_graphics::numerics::{Vector3, Vector4};
     use liberty_graphics::textures::{TextureLibrary, TextureSet};
     use liberty_graphics::{
         BuffersInfo, ColorDepth, CullMode, DrawTrace, Light, PipelineLight, RenderPipeline,
@@ -31,22 +30,16 @@ mod tool {
     const SIZE: i32 = 256;
 
     struct Camera {
-        transform: Transform,
-        inverse: Transform,
+        transform: Affine3,
+        inverse: Affine3,
         fov: f32,
         z_near: f32,
         z_far: f32,
     }
 
     impl Camera {
-        fn new(
-            position: Vector,
-            orientation: Matrix3,
-            fov: f32,
-            z_near: f32,
-            z_far: f32,
-        ) -> Camera {
-            let transform = Transform::new(orientation, position);
+        fn new(position: Vec3, orientation: Mat3, fov: f32, z_near: f32, z_far: f32) -> Camera {
+            let transform = Affine3::from_mat3_translation(orientation, position);
             Camera {
                 transform,
                 inverse: transform.inverse(),
@@ -62,15 +55,15 @@ mod tool {
     }
 
     impl IFxCamera for Camera {
-        fn position(&self) -> Vector {
+        fn position(&self) -> Vec3 {
             self.transform.translation
         }
 
-        fn orientation(&self) -> Matrix3 {
-            self.transform.orientation
+        fn orientation(&self) -> Mat3 {
+            self.transform.matrix3
         }
 
-        fn inverse_transform(&self) -> Transform {
+        fn inverse_transform(&self) -> Affine3 {
             self.inverse
         }
 
@@ -112,7 +105,7 @@ mod tool {
             self.projection_constant()
         }
 
-        fn object_visibility(&self, _view_position: Vector, _radius: f32) -> Visibility {
+        fn object_visibility(&self, _view_position: Vec3, _radius: f32) -> Visibility {
             Visibility::FullyVisible
         }
 
@@ -121,17 +114,12 @@ mod tool {
             _screen_x: &mut f32,
             _screen_y: &mut f32,
             _depth: &mut f32,
-            _world_vector: Vector,
+            _world_vector: Vec3,
         ) -> bool {
             false
         }
 
-        fn screen_to_point(
-            &self,
-            _world_vector: &mut Vector,
-            _screen_x: f32,
-            _screen_y: f32,
-        ) -> f32 {
+        fn screen_to_point(&self, _world_vector: &mut Vec3, _screen_x: f32, _screen_y: f32) -> f32 {
             0.0
         }
     }
@@ -177,16 +165,16 @@ mod tool {
 
     fn light(
         r#type: LightType,
-        diffuse: Vector4,
-        position: Vector3,
-        direction: Vector3,
+        diffuse: Vec4,
+        position: Vec3,
+        direction: Vec3,
         range: f32,
     ) -> Light {
         Light {
             r#type,
             diffuse,
-            specular: Vector4::new(0.0, 0.0, 0.0, 0.0),
-            ambient: Vector4::new(0.0, 0.0, 0.0, 0.0),
+            specular: Vec4::new(0.0, 0.0, 0.0, 0.0),
+            ambient: Vec4::new(0.0, 0.0, 0.0, 0.0),
             position,
             direction,
             range,
@@ -281,24 +269,24 @@ mod tool {
         fn create_lights(&self, lights: Lights, radius: f32) -> Vec<PipelineLight> {
             let mut values = vec![light(
                 LightType::Directional,
-                Vector4::new(1.0, 0.95, 0.9, 1.0),
-                Vector3::new(0.0, 0.0, 0.0),
-                Vector3::new(-0.57735026, -0.57735026, -0.57735026),
+                Vec4::new(1.0, 0.95, 0.9, 1.0),
+                Vec3::new(0.0, 0.0, 0.0),
+                Vec3::new(-0.57735026, -0.57735026, -0.57735026),
                 0.0,
             )];
             if lights == Lights::Scene {
                 values.push(light(
                     LightType::Point,
-                    Vector4::new(0.2, 0.4, 1.0, 1.0),
-                    Vector3::new(radius, 0.0, radius),
-                    Vector3::new(0.0, 0.0, 0.0),
+                    Vec4::new(0.2, 0.4, 1.0, 1.0),
+                    Vec3::new(radius, 0.0, radius),
+                    Vec3::new(0.0, 0.0, 0.0),
                     radius * 4.0,
                 ));
                 let mut spot = light(
                     LightType::Spot,
-                    Vector4::new(1.0, 0.3, 0.2, 1.0),
-                    Vector3::new(-radius, radius, radius * 2.0),
-                    Vector3::new(0.40824828, -0.40824828, -0.81649655),
+                    Vec4::new(1.0, 0.3, 0.2, 1.0),
+                    Vec3::new(-radius, radius, radius * 2.0),
+                    Vec3::new(0.40824828, -0.40824828, -0.81649655),
                     radius * 8.0,
                 );
                 spot.linear_attenuation = 0.5 / radius;
@@ -345,13 +333,14 @@ mod tool {
                 .engine
                 .create_instance(Some(lease.archetype()), None)
                 .expect("the instance is made");
-            let mut orientation = Matrix3::identity();
-            orientation.set_orientation(angles.0, angles.1, angles.2);
-            instance.set_transform(Transform::new(orientation, Vector::new(0.0, 0.0, 0.0)));
+            let orientation = Mat3::from_rotation_z(angles.1.to_radians())
+                * Mat3::from_rotation_x(angles.0.to_radians())
+                * Mat3::from_rotation_y(angles.2.to_radians());
+            instance.set_transform(Affine3::from_mat3(orientation));
             let (radius, _) = instance.get_bounding_sphere(true);
             let camera = Camera::new(
-                Vector::new(0.0, radius * 0.3, radius * 2.4),
-                Matrix3::identity(),
+                Vec3::new(0.0, radius * 0.3, radius * 2.4),
+                Mat3::IDENTITY,
                 50.0,
                 radius * 0.05,
                 radius * 10.0,
@@ -375,7 +364,7 @@ mod tool {
                         let material = RenderHost::appearance()
                             .get_material(kind)
                             .expect("the appearance material exists");
-                        let color = Vector4::new(0.2, 0.8, 0.4, 0.7);
+                        let color = Vec4::new(0.2, 0.8, 0.4, 0.7);
                         if let Some(colorize) = material.downcast_ref::<ColorizeMaterial>() {
                             colorize.set_color(color);
                         } else if let Some(wire) = wire_material_base(&*material) {
@@ -454,10 +443,8 @@ mod tool {
                 .create(&mut parts)
                 .expect("the character is made");
             character.set_floor_height(-1.0);
-            character.set_position(Vector::new(0.0, 0.0, -5.0));
-            let mut orientation = Matrix3::identity();
-            orientation.set_orientation(0.0, 0.0, 180.0);
-            character.set_orientation(orientation);
+            character.set_position(Vec3::new(0.0, 0.0, -5.0));
+            character.set_orientation(Mat3::from_rotation_y(180.0_f32.to_radians()));
             let animations = DataFolder::open_archive(r"characters\animations\bodygenericmale.anm")
                 .expect("the animations open");
             let scripts = self
@@ -483,13 +470,7 @@ mod tool {
                 self.engine.animation().update_instance(Some(&root), 0.1);
                 root.update_joints();
             }
-            let camera = Camera::new(
-                Vector::new(0.0, 1.0, -2.0),
-                Matrix3::identity(),
-                50.0,
-                0.1,
-                100.0,
-            );
+            let camera = Camera::new(Vec3::new(0.0, 1.0, -2.0), Mat3::IDENTITY, 50.0, 0.1, 100.0);
             self.frame(scene, |tool| {
                 tool.set_camera(&camera);
                 let created = tool.create_lights(Lights::Key, 2.0);
@@ -526,8 +507,8 @@ mod tool {
             effect_crc: i32,
             frames: i32,
             draw_every: i32,
-            motion: Vector,
-            flight: Vector,
+            motion: Vec3,
+            flight: Vec3,
             batched: bool,
         ) {
             let texture_sets: Vec<TextureSet> = textures
@@ -556,15 +537,16 @@ mod tool {
                 .create(Some(&node), effect_crc as u32)
                 .expect("the effect is made");
             alchemy.add_node(Some(alchemy.root()), &node);
-            let mut placement = Transform::identity();
-            placement.orientation.set_orientation(10.0, 20.0, 30.0);
-            placement.translation = Vector::new(0.0, 0.0, -30.0);
+            let orientation = Mat3::from_rotation_z(20.0_f32.to_radians())
+                * Mat3::from_rotation_x(10.0_f32.to_radians())
+                * Mat3::from_rotation_y(30.0_f32.to_radians());
+            let translation = Vec3::new(0.0, 0.0, -30.0);
             effect.set_parameter(1.0);
             self.frame(scene, |tool| {
                 for step in 0..frames {
-                    let moved = Transform::new(
-                        placement.orientation,
-                        placement.translation + motion * step as f32,
+                    let moved = Affine3::from_mat3_translation(
+                        orientation,
+                        translation + motion * step as f32,
                     );
                     effect.set_transform(FxTransformSelector::World, &moved);
                     effect.update_transforms();
@@ -572,7 +554,7 @@ mod tool {
                     if step % draw_every == draw_every - 1 {
                         let camera: Rc<Camera> = Rc::new(Camera::new(
                             flight * step as f32,
-                            Matrix3::identity(),
+                            Mat3::IDENTITY,
                             60.0,
                             1.0,
                             1000.0,
@@ -621,16 +603,19 @@ mod tool {
             let ids: Vec<u32> = effects.archetypes().keys().copied().collect();
             println!("every effect: {} files, {} effects", files.len(), ids.len());
             let camera: Rc<Camera> = Rc::new(Camera::new(
-                Vector::new(100.0, -50.0, 160.0),
-                Matrix3::identity(),
+                Vec3::new(100.0, -50.0, 160.0),
+                Mat3::IDENTITY,
                 60.0,
                 1.0,
                 100000.0,
             ));
             let fx_camera: Rc<dyn IFxCamera> = camera.clone();
-            let mut placement = Transform::identity();
-            placement.orientation.set_orientation(10.0, 20.0, 30.0);
-            placement.translation = Vector::new(100.0, -50.0, 25.0);
+            let placement = Affine3::from_mat3_translation(
+                Mat3::from_rotation_z(20.0_f32.to_radians())
+                    * Mat3::from_rotation_x(10.0_f32.to_radians())
+                    * Mat3::from_rotation_y(30.0_f32.to_radians()),
+                Vec3::new(100.0, -50.0, 25.0),
+            );
             FxRandom::reset();
             self.frame(scene, |tool| {
                 tool.set_camera(&camera);
@@ -900,7 +885,7 @@ mod tool {
             Variant::Shadows,
         );
         tool.character("character_benchmark_male");
-        let still = Vector::new(0.0, 0.0, 0.0);
+        let still = Vec3::new(0.0, 0.0, 0.0);
         let engine_textures = [r"fx\beam.txm", r"fx\kioncannon.txm", r"fx\planetflare.txm"];
         tool.effect(
             "effect_engine_fire",
@@ -920,7 +905,7 @@ mod tool {
             378442497,
             45,
             15,
-            Vector::new(0.4, 0.1, -0.3),
+            Vec3::new(0.4, 0.1, -0.3),
             still,
             true,
         );
@@ -969,8 +954,8 @@ mod tool {
             -229130586,
             90,
             30,
-            Vector::new(0.0, 0.0, -1.5),
-            Vector::new(0.0, 0.0, -1.5),
+            Vec3::new(0.0, 0.0, -1.5),
+            Vec3::new(0.0, 0.0, -1.5),
             false,
         );
         tool.every_effect("effect_every");

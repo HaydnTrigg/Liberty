@@ -2,8 +2,8 @@ use crate::common::GeometryFrustum;
 use crate::common::GeometryPlane;
 use crate::common::GeometryPlaneBase;
 use crate::common::GeometrySphere;
+use glam::Vec3;
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
 use std::any::TypeId;
@@ -61,7 +61,7 @@ pub trait SpatialPartition<T: ?Sized + 'static>: Any {
     fn clear(&self);
     fn remove(&self, object: Option<&Rc<T>>);
     fn add(&self, entry: &Rc<SpatialPartitionEntry<T>>);
-    fn add_object_position_radius(&self, object: Option<&Rc<T>>, position: Vector, radius: f32) {
+    fn add_object_position_radius(&self, object: Option<&Rc<T>>, position: Vec3, radius: f32) {
         self.add(&SpatialPartitionEntry::new_entry_object_position_radius(
             object.cloned(),
             position,
@@ -105,7 +105,7 @@ impl<T: ?Sized + 'static> SpatialPartitionEntry<T> {
     }
     pub fn new_entry_object_position_radius(
         entry_object: Option<Rc<T>>,
-        position: Vector,
+        position: Vec3,
         radius: f32,
     ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
@@ -137,7 +137,7 @@ impl<T: ?Sized + 'static> SpatialPartitionEntry<T> {
     pub fn zero(&self) {
         *self.object.borrow_mut() = None;
         let mut sphere = self.sphere.get();
-        sphere.center = Vector::default();
+        sphere.center = Vec3::default();
         sphere.radius = 0.0;
         self.sphere.set(sphere);
     }
@@ -253,7 +253,7 @@ impl<T: ?Sized + 'static> SpatialPartition<T> for SpatialPartitionLinearPartitio
             let entry_sphere = entry.sphere.get();
             let offset = entry_sphere.center - sphere.center;
             let reach = entry_sphere.radius + sphere.radius;
-            if offset.magnitude_squared() < reach * reach {
+            if offset.length_squared() < reach * reach {
                 result.add(entry.object.borrow().as_ref());
             }
         }
@@ -364,7 +364,7 @@ impl<T: ?Sized + 'static> SpatialPartitionBspPartition<T> {
         back: &mut Vec<Rc<SpatialPartitionEntry<T>>>,
     ) -> Rc<SpatialPartitionSplitPlane<T>> {
         let count = entries.len() as i32;
-        let mut sum = Vector::new(0.0, 0.0, 0.0);
+        let mut sum = Vec3::new(0.0, 0.0, 0.0);
         for entry in entries.iter() {
             sum += entry.sphere.get().center;
         }
@@ -374,7 +374,7 @@ impl<T: ?Sized + 'static> SpatialPartitionBspPartition<T> {
         let plane = SpatialPartitionSplitPlane::new();
         for entry in entries.iter() {
             let direction = entry.sphere.get().center - center;
-            if (direction.magnitude_squared() as f64) < 0.05 {
+            if (direction.length_squared() as f64) < 0.05 {
                 continue;
             }
 
@@ -486,7 +486,7 @@ impl<T: ?Sized + 'static> SpatialPartitionBspPartition<T> {
             let entry_sphere = entry.sphere.get();
             let offset = entry_sphere.center - sphere.center;
             let reach = entry_sphere.radius + sphere.radius;
-            if offset.magnitude_squared() < reach * reach {
+            if offset.length_squared() < reach * reach {
                 result.add(object.as_ref());
             }
         }
@@ -526,8 +526,7 @@ impl<T: ?Sized + 'static> SpatialPartitionBspPartition<T> {
             frustum.far_distance
         };
 
-        sphere.center =
-            frustum.transform.translation - frustum.transform.orientation.get_k() * distance;
+        sphere.center = frustum.transform.translation - frustum.transform.matrix3.z_axis * distance;
         sphere
     }
 }
@@ -559,7 +558,7 @@ impl<T: ?Sized + 'static> SpatialPartition<T> for SpatialPartitionBspPartition<T
         if self.root.borrow().is_none() {
             let root = Self::new_node();
             root.plane
-                .set(Vector::new(0.0, 0.0, 0.0), Vector::new(1.0, 0.0, 0.0));
+                .set(Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0));
             *self.root.borrow_mut() = Some(root);
         }
         let root = self
@@ -691,7 +690,7 @@ impl<T: ?Sized + 'static> SpatialPartitionBspPartitionBspNode<T> {
                 .map(|_| SpatialPartitionEntry::new())
                 .collect(),
         });
-        node.plane.base.normal.set(Vector::new(0.0, 0.0, 0.0));
+        node.plane.base.normal.set(Vec3::new(0.0, 0.0, 0.0));
         node.plane.base.offset.set(0.0);
         for entry in node.entries.iter() {
             entry.zero();
@@ -704,7 +703,7 @@ impl<T: ?Sized + 'static> SpatialPartitionBspPartitionBspNode<T> {
             .expect("The object is no longer shared.")
     }
     pub fn is_split(&self) -> bool {
-        (1.0 - self.plane.base.normal.get().magnitude_squared() as f64).abs() < 0.05
+        (1.0 - self.plane.base.normal.get().length_squared() as f64).abs() < 0.05
     }
     pub fn full(&self) -> bool {
         self.entries[(SpatialPartitionBspPartition::<T>::LEAF_CAPACITY - 1) as usize]
@@ -805,7 +804,7 @@ impl<T: ?Sized + 'static> SpatialPartitionSplitPlane<T> {
     }
     pub fn between(&self, near_sphere: GeometrySphere, far_sphere: GeometrySphere) -> bool {
         let direction = far_sphere.center - near_sphere.center;
-        if direction.magnitude_squared() as f64 > 0.001 {
+        if direction.length_squared() as f64 > 0.001 {
             self.set(
                 near_sphere.center + self.base.normal.get() * (near_sphere.radius + 0.1),
                 direction,
@@ -815,7 +814,7 @@ impl<T: ?Sized + 'static> SpatialPartitionSplitPlane<T> {
         false
     }
     pub fn fit(&self, entries: &[Rc<SpatialPartitionEntry<T>>], count: i32) {
-        let mut center = Vector::new(0.0, 0.0, 0.0);
+        let mut center = Vec3::new(0.0, 0.0, 0.0);
         for entry_index in 0..count {
             center += entries[entry_index as usize].sphere.get().center;
         }
@@ -824,23 +823,23 @@ impl<T: ?Sized + 'static> SpatialPartitionSplitPlane<T> {
         let mut direction;
         if count == 2 {
             direction = entries[0].sphere.get().center - center;
-            direction.normalize();
+            direction = direction.normalize();
         } else {
-            direction = Vector::new(0.0, 0.0, 0.0);
+            direction = Vec3::new(0.0, 0.0, 0.0);
             for entry_index in 0..count {
                 let offset = entries[entry_index as usize].sphere.get().center - center;
-                let length = offset.magnitude();
+                let length = offset.length();
                 if length as f64 > 0.01 {
                     direction += offset * (1.0 / length);
                 }
             }
 
-            let direction_length = direction.magnitude();
+            let direction_length = direction.length();
             if direction_length as f64 > 0.25 {
                 direction *= 1.0 / direction_length;
             } else {
                 direction = entries[0].sphere.get().center - center;
-                direction.normalize();
+                direction = direction.normalize();
             }
         }
         self.set(center, direction);

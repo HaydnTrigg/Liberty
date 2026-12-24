@@ -8,11 +8,9 @@ use crate::common::GraphRange;
 use crate::common::Required;
 use crate::common::Rgb;
 use crate::common::Rgba;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::IniText;
 use liberty_graphics::PipelineLight;
 use liberty_platform::LightType;
@@ -39,8 +37,8 @@ pub struct EngineLightBase {
     pub next_active: RefCell<Option<Rc<dyn EngineLight>>>,
     pub previous_active: RefCell<Option<Rc<dyn EngineLight>>>,
     pub light: Cell<D3DLight>,
-    pub transform: Cell<Transform>,
-    pub color: Cell<Vector>,
+    pub transform: Cell<Affine3>,
+    pub color: Cell<Vec3>,
     pub r#type: Cell<LightType>,
     pub effect_owned: Cell<bool>,
     pub animated: Cell<bool>,
@@ -69,8 +67,8 @@ impl EngineLightBase {
             next_active: RefCell::new(None),
             previous_active: RefCell::new(None),
             light: Cell::new(D3DLight::default()),
-            transform: Cell::new(Transform::identity()),
-            color: Cell::new(Vector::default()),
+            transform: Cell::new(Affine3::IDENTITY),
+            color: Cell::new(Vec3::default()),
             r#type: Cell::new(LightType::default()),
             effect_owned: Cell::new(false),
             animated: Cell::new(false),
@@ -85,7 +83,7 @@ impl EngineLightBase {
         };
         value.modify_light(|light| light.linear_attenuation = 1.0);
         value.set_type(light_type, false);
-        value.color.set(Vector::new(1.0, 1.0, 1.0));
+        value.color.set(Vec3::new(1.0, 1.0, 1.0));
         *value.ambient_curve.borrow_mut() = None;
         *value.attenuation_curve.borrow_mut() = None;
         *value.color_curve.borrow_mut() = None;
@@ -137,7 +135,7 @@ impl EngineLightBase {
         lights: &mut [Option<Rc<dyn EngineLight>>],
         count: u32,
         camera: Option<&Rc<dyn IRenderCamera>>,
-        viewer: Option<Vector>,
+        viewer: Option<Vec3>,
     ) {
         if !ClientConfig::is_option_on(ConfigOption::Lighting) {
             Self::disable_all();
@@ -182,16 +180,16 @@ impl EngineLightBase {
         ));
         LightType::Invalid
     }
-    pub fn is_black(color: Vector) -> bool {
+    pub fn is_black(color: Vec3) -> bool {
         color.x + color.y + color.z < 1.0 / 255.0
     }
-    pub fn set_pipeline_vector(destination: &mut Vector, source: Vector) {
+    pub fn set_pipeline_vector(destination: &mut Vec3, source: Vec3) {
         destination.x = source.x;
         destination.y = source.y;
         destination.z = -source.z;
     }
-    pub fn parse_vector(value: &str) -> Vector {
-        Vector::new(
+    pub fn parse_vector(value: &str) -> Vec3 {
+        Vec3::new(
             IniText::field_number(value, 0) as f32,
             IniText::field_number(value, 1) as f32,
             IniText::field_number(value, 2) as f32,
@@ -256,7 +254,7 @@ pub trait EngineLight: Any {
             base.pipeline_light.set_enabled(false);
         }
     }
-    fn add_ambient_share(&self, ambient: &mut Vector, color: Vector, distance: f32) {
+    fn add_ambient_share(&self, ambient: &mut Vec3, color: Vec3, distance: f32) {
         let base = self.engine_light_base();
         let mut share = 1.0f32;
         let ambient_curve = base.ambient_curve.borrow().clone();
@@ -269,8 +267,8 @@ pub trait EngineLight: Any {
     fn update_for_view(
         &self,
         camera: Option<&Rc<dyn IRenderCamera>>,
-        viewer: Option<Vector>,
-        ambient: &mut Vector,
+        viewer: Option<Vec3>,
+        ambient: &mut Vec3,
     ) {
         let base = self.engine_light_base();
         let mut lit = false;
@@ -290,7 +288,7 @@ pub trait EngineLight: Any {
                     self.set_direction(direction);
                 }
 
-                let mut color = Vector::default();
+                let mut color = Vec3::default();
                 if self.get_color(distance, &mut color) {
                     base.modify_light(|light| {
                         light.diffuse.r = color.x;
@@ -310,7 +308,7 @@ pub trait EngineLight: Any {
                 if base.r#type.get() != LightType::Directional {
                     let position = Required::require(camera)
                         .inverse_transform()
-                        .rotate_translate(base.transform.get().translation);
+                        .transform_point3(base.transform.get().translation);
                     base.modify_light(|light| {
                         EngineLightBase::set_pipeline_vector(&mut light.position, position)
                     });
@@ -318,7 +316,7 @@ pub trait EngineLight: Any {
                 if base.r#type.get() != LightType::Point {
                     let rotated = Required::require(camera)
                         .inverse_transform()
-                        .rotate(direction);
+                        .transform_vector3(direction);
                     base.modify_light(|light| {
                         EngineLightBase::set_pipeline_vector(&mut light.direction, rotated)
                     });
@@ -332,7 +330,7 @@ pub trait EngineLight: Any {
             self.set_active(lit);
         }
     }
-    fn get_color(&self, distance: f32, color: &mut Vector) -> bool {
+    fn get_color(&self, distance: f32, color: &mut Vec3) -> bool {
         let base = self.engine_light_base();
         let mut changed = false;
 
@@ -358,13 +356,7 @@ pub trait EngineLight: Any {
         }
         changed
     }
-    fn illuminate(
-        &self,
-        point: Vector,
-        direction: &mut Vector,
-        ambient: &mut Vector,
-        color: &mut Vector,
-    ) {
+    fn illuminate(&self, point: Vec3, direction: &mut Vec3, ambient: &mut Vec3, color: &mut Vec3) {
         let base = self.engine_light_base();
         if !base.enabled.get() {
             return;
@@ -377,7 +369,7 @@ pub trait EngineLight: Any {
             self.add_ambient_share(ambient, *color, distance);
         }
     }
-    fn reaches(&self, point: Vector, radius: f32) -> bool {
+    fn reaches(&self, point: Vec3, radius: f32) -> bool {
         let base = self.engine_light_base();
         if !base.enabled.get() {
             return false;
@@ -388,7 +380,7 @@ pub trait EngineLight: Any {
 
         let offset = point - base.transform.get().translation;
         let reach = base.light.get().range + radius;
-        offset.magnitude_squared() < reach * reach
+        offset.length_squared() < reach * reach
     }
     fn delete(&self) {
         engine_light_delete(self)
@@ -409,7 +401,7 @@ pub trait EngineLight: Any {
                 .set_values(pipeline_values(&base.light.get()));
         }
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         let base = self.engine_light_base();
         let mut transform = base.transform.get();
         transform.translation = position;
@@ -421,10 +413,10 @@ pub trait EngineLight: Any {
         }
         self.update_light();
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         let base = self.engine_light_base();
         let mut transform = base.transform.get();
-        transform.orientation = orientation;
+        transform.matrix3 = orientation;
         base.transform.set(transform);
         if base.r#type.get() != LightType::Point {
             let direction = self.get_direction();
@@ -434,9 +426,9 @@ pub trait EngineLight: Any {
         }
         self.update_light();
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         self.set_position(transform.translation);
-        self.set_orientation(transform.orientation);
+        self.set_orientation(transform.matrix3);
     }
     fn set_type(&self, light_type: LightType, effect_owned: bool) {
         let base = self.engine_light_base();
@@ -510,7 +502,7 @@ pub trait EngineLight: Any {
         });
         self.update_light();
     }
-    fn get_direction_point_distance(&self, point: Option<Vector>, distance: &mut f32) -> Vector {
+    fn get_direction_point_distance(&self, point: Option<Vec3>, distance: &mut f32) -> Vec3 {
         let base = self.engine_light_base();
         let r#type = base.r#type.get();
         let positional = r#type == LightType::Point
@@ -519,7 +511,7 @@ pub trait EngineLight: Any {
 
         if let Some(position) = point {
             let offset = position - base.transform.get().translation;
-            let length = offset.magnitude();
+            let length = offset.length();
             *distance = length;
             if positional {
                 return offset * (1.0 / f64::from(length)) as f32;
@@ -527,10 +519,10 @@ pub trait EngineLight: Any {
         }
         self.get_direction()
     }
-    fn get_direction(&self) -> Vector {
-        -self.engine_light_base().transform.get().orientation.get_k()
+    fn get_direction(&self) -> Vec3 {
+        -self.engine_light_base().transform.get().matrix3.z_axis
     }
-    fn set_direction(&self, direction: Vector) {
+    fn set_direction(&self, direction: Vec3) {
         let base = self.engine_light_base();
         if base.r#type.get() != LightType::Point {
             base.modify_light(|light| {
@@ -538,7 +530,7 @@ pub trait EngineLight: Any {
             });
         }
         let mut transform = base.transform.get();
-        transform.orientation.set_k(-direction);
+        transform.matrix3.z_axis = -direction;
         base.transform.set(transform);
         self.update_light();
     }
@@ -578,7 +570,7 @@ pub trait EngineLight: Any {
             self.set_attenuation(attenuation.x, attenuation.y, attenuation.z);
         } else if eq_ignore_case(name, "direction") {
             let mut direction = EngineLightBase::parse_vector(value);
-            direction.normalize();
+            direction = direction.normalize();
             self.set_direction(direction);
         } else if eq_ignore_case(name, "ambient_curve") {
             self.set_ambient_curve(Some(value));

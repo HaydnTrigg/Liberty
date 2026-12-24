@@ -1,11 +1,11 @@
 use std::any::Any;
 use std::cell::{RefCell, RefMut};
 
-use liberty_engine::mathematics::{Matrix3, Quaternion, Vector};
 use liberty_files::ini::Numbers;
 
 use crate::IMotionPath;
 use crate::catmull_rom_spline::CatmullRomSpline;
+use glam::{Mat3, Quat, Vec3};
 
 const NUMBER_CHARACTERS: &[u16] = &[
     b'-' as u16,
@@ -25,7 +25,7 @@ const NUMBER_CHARACTERS: &[u16] = &[
 pub trait SplinePath: IMotionPath + Any {
     fn base(&self) -> &SplinePathBase;
 
-    fn set_control_points(&self, points: &[Vector]);
+    fn set_control_points(&self, points: &[Vec3]);
 
     fn set_from_string(&self, text: Option<&str>);
 }
@@ -45,11 +45,11 @@ impl SplinePathBase {
         self.spline.borrow_mut()
     }
 
-    pub(crate) fn set_spline_points(&self, points: &[Vector]) {
+    pub(crate) fn set_spline_points(&self, points: &[Vec3]) {
         *self.spline.borrow_mut() = Some(CatmullRomSpline::new(points));
     }
 
-    pub(crate) fn get_position_base(&self, progress: f32, position: &mut Vector) -> bool {
+    pub(crate) fn get_position_base(&self, progress: f32, position: &mut Vec3) -> bool {
         let spline = self.spline.borrow();
         let Some(spline) = spline.as_ref() else {
             return false;
@@ -58,7 +58,7 @@ impl SplinePathBase {
         true
     }
 
-    pub(crate) fn get_tangent_base(&self, progress: f32, tangent: &mut Vector) -> bool {
+    pub(crate) fn get_tangent_base(&self, progress: f32, tangent: &mut Vec3) -> bool {
         let spline = self.spline.borrow();
         let Some(spline) = spline.as_ref() else {
             return false;
@@ -71,21 +71,21 @@ impl SplinePathBase {
         text.starts_with(&"CLOSED".encode_utf16().collect::<Vec<u16>>())
     }
 
-    pub(crate) fn parse_vector(text: &[u16], next: &mut i32) -> Option<Vector> {
-        let mut values = vec![0.0f32; Vector::FLOAT_COUNT as usize];
+    pub(crate) fn parse_vector(text: &[u16], next: &mut i32) -> Option<Vec3> {
+        let mut values = vec![0.0f32; 3_usize];
         let parsed = parse_numbers(text, next, &mut values);
         if parsed {
-            Some(Vector::new(values[0], values[1], values[2]))
+            Some(Vec3::new(values[0], values[1], values[2]))
         } else {
             None
         }
     }
 
-    pub(crate) fn parse_quaternion(text: &[u16], next: &mut i32) -> Option<Quaternion> {
-        let mut values = vec![0.0f32; Quaternion::FLOAT_COUNT as usize];
+    pub(crate) fn parse_quaternion(text: &[u16], next: &mut i32) -> Option<Quat> {
+        let mut values = vec![0.0f32; 4_usize];
         let parsed = parse_numbers(text, next, &mut values);
         if parsed {
-            Some(Quaternion::new(values[0], values[1], values[2], values[3]))
+            Some(Quat::from_xyzw(values[1], values[2], values[3], values[0]))
         } else {
             None
         }
@@ -103,7 +103,7 @@ impl SplinePath for SplinePathBase {
         self
     }
 
-    fn set_control_points(&self, points: &[Vector]) {
+    fn set_control_points(&self, points: &[Vec3]) {
         self.set_spline_points(points);
     }
 
@@ -115,7 +115,7 @@ impl SplinePath for SplinePathBase {
 
         let closed = SplinePathBase::is_closed(&text);
 
-        let mut points: Vec<Vector> = Vec::new();
+        let mut points: Vec<Vec3> = Vec::new();
         let mut next: i32 = 0;
         loop {
             if let Some(point) = SplinePathBase::parse_vector(&text, &mut next) {
@@ -136,37 +136,37 @@ impl SplinePath for SplinePathBase {
 }
 
 impl IMotionPath for SplinePathBase {
-    fn get_position(&self, progress: f32, position: &mut Vector) -> bool {
+    fn get_position(&self, progress: f32, position: &mut Vec3) -> bool {
         self.get_position_base(progress, position)
     }
 
-    fn get_orientation(&self, progress: f32, orientation: &mut Quaternion) -> bool {
+    fn get_orientation(&self, progress: f32, orientation: &mut Quat) -> bool {
         let spline = self.spline.borrow();
         let Some(spline) = spline.as_ref() else {
             return false;
         };
 
-        let mut back_axis = Vector::default();
-        let mut basis = Matrix3::default();
+        let mut back_axis = Vec3::default();
+        let mut basis = Mat3::default();
 
         spline.get_tangent(progress, &mut back_axis);
-        back_axis.normalize();
+        back_axis = back_axis.normalize();
         back_axis = -back_axis;
 
-        let mut side_axis = Vector::cross(Vector::new(0.0, 1.0, 0.0), back_axis);
-        side_axis.normalize();
+        let mut side_axis = Vec3::cross(Vec3::new(0.0, 1.0, 0.0), back_axis);
+        side_axis = side_axis.normalize();
 
-        let mut up_axis = Vector::cross(back_axis, side_axis);
-        up_axis.normalize();
+        let mut up_axis = Vec3::cross(back_axis, side_axis);
+        up_axis = up_axis.normalize();
 
-        basis.set_j(up_axis);
-        basis.set_i(side_axis);
-        basis.set_k(back_axis);
-        *orientation = Quaternion::from_matrix(basis);
+        basis.y_axis = up_axis;
+        basis.x_axis = side_axis;
+        basis.z_axis = back_axis;
+        *orientation = Quat::from_mat3(&basis);
         true
     }
 
-    fn get_tangent(&self, progress: f32, tangent: &mut Vector) -> bool {
+    fn get_tangent(&self, progress: f32, tangent: &mut Vec3) -> bool {
         self.get_tangent_base(progress, tangent)
     }
 }

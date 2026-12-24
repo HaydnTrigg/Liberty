@@ -26,10 +26,8 @@ use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiLaunchDirective;
 use crate::server::ShipAiOperation;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -49,7 +47,7 @@ pub struct LaunchBehavior {
     pub wait_timer: Cell<f32>,
     pub elapsed_time: Cell<f32>,
     pub max_time: f32,
-    pub mount_offset: Cell<Vector>,
+    pub mount_offset: Cell<Vec3>,
     pub outer: Rc<Csys>,
     pub middle: Rc<Csys>,
     pub inner: Rc<Csys>,
@@ -92,7 +90,7 @@ impl LaunchBehavior {
             wait_timer: Cell::new(0.0),
             elapsed_time: Cell::new(0.0),
             max_time,
-            mount_offset: Cell::new(Vector::default()),
+            mount_offset: Cell::new(Vec3::default()),
             outer,
             middle,
             inner,
@@ -125,9 +123,9 @@ impl LaunchBehavior {
         };
 
         let mut r#type = TerminalType::None;
-        let mut first = Transform::identity();
-        let mut second = Transform::identity();
-        let mut third = Transform::identity();
+        let mut first = Affine3::IDENTITY;
+        let mut second = Affine3::IDENTITY;
+        let mut third = Affine3::IDENTITY;
         let mut radius = 0.0f32;
         launch_object.get_dock_hardpoints(
             self.port.get(),
@@ -138,22 +136,22 @@ impl LaunchBehavior {
             &mut radius,
         );
         self.inner.position.set(first.translation);
-        self.inner.orientation.set(first.orientation);
+        self.inner.orientation.set(first.matrix3);
         self.middle.position.set(second.translation);
-        self.middle.orientation.set(second.orientation);
+        self.middle.orientation.set(second.matrix3);
         self.outer.position.set(third.translation);
-        self.outer.orientation.set(third.orientation);
+        self.outer.orientation.set(third.matrix3);
 
         let first_leg =
             TurnHelper::normalized(self.middle.position.get() - self.inner.position.get());
         let second_leg =
             TurnHelper::normalized(self.outer.position.get() - self.middle.position.get());
         let straight = TurnHelper::clamped_dot(first_leg, second_leg);
-        let facing = TurnHelper::clamped_dot(self.middle.orientation.get().get_k(), first_leg);
+        let facing = TurnHelper::clamped_dot(self.middle.orientation.get().z_axis, first_leg);
         let sum = TurnHelper::normalized(
-            self.inner.orientation.get().get_k()
-                + self.middle.orientation.get().get_k()
-                + self.outer.orientation.get().get_k(),
+            self.inner.orientation.get().z_axis
+                + self.middle.orientation.get().z_axis
+                + self.outer.orientation.get().z_axis,
         );
         let along = TurnHelper::clamped_dot(first_leg, sum);
         self.aligned
@@ -169,7 +167,7 @@ impl LaunchBehavior {
                 }
                 for frame in [&self.inner, &self.middle, &self.outer] {
                     let mut orientation = frame.orientation.get();
-                    orientation.y_rotate_right(MathConstants::PI);
+                    orientation *= Mat3::from_rotation_y(MathConstants::PI);
                     frame.orientation.set(orientation);
                 }
             }
@@ -231,9 +229,9 @@ impl Behavior for LaunchBehavior {
                 self.wait_timer.set(self.wait_timer.get() + delta_time);
             }
             LaunchStep::ReadPath => {
-                let mut first = Transform::identity();
-                let mut second = Transform::identity();
-                let mut third = Transform::identity();
+                let mut first = Affine3::IDENTITY;
+                let mut second = Affine3::IDENTITY;
+                let mut third = Affine3::IDENTITY;
                 let mut r#type = TerminalType::None;
                 let mut radius = 0.0f32;
                 launch_object.get_dock_hardpoints(
@@ -245,24 +243,24 @@ impl Behavior for LaunchBehavior {
                     &mut radius,
                 );
                 self.inner.position.set(first.translation);
-                self.inner.orientation.set(first.orientation);
+                self.inner.orientation.set(first.matrix3);
                 self.middle.position.set(second.translation);
-                self.middle.orientation.set(second.orientation);
+                self.middle.orientation.set(second.matrix3);
                 self.outer.position.set(third.translation);
-                self.outer.orientation.set(third.orientation);
+                self.outer.orientation.set(third.matrix3);
 
-                let mut mount_position = Vector::default();
-                let mut mount_orientation = Matrix3::default();
+                let mut mount_position = Vec3::default();
+                let mut mount_orientation = Mat3::default();
                 if self.base.owner().get_hardpoint_orientation(
                     Some("hpmount"),
                     &mut mount_position,
                     &mut mount_orientation,
                 ) == ObjectResult::Ok
                 {
-                    self.mount_offset.set(Matrix3::transpose_multiply(
-                        pilot.own_ship.get_orientation(),
-                        mount_position - pilot.own_ship.get_center(),
-                    ));
+                    self.mount_offset.set(
+                        pilot.own_ship.get_orientation().transpose()
+                            * (mount_position - pilot.own_ship.get_center()),
+                    );
                     self.r#move.set_approach(self.mount_offset.get());
                 }
                 self.launch_state.set(LaunchStep::FollowPort);
@@ -302,7 +300,7 @@ impl Behavior for LaunchBehavior {
                 let result = self.r#move.update(delta_time);
                 let second_leg = self.outer.position.get() - self.middle.position.get();
                 let past_outer = pilot.own_ship.get_center() - self.outer.position.get();
-                if result == IdeaStatus::Done || Vector::dot(past_outer, second_leg) > 0.0 {
+                if result == IdeaStatus::Done || Vec3::dot(past_outer, second_leg) > 0.0 {
                     self.r#move.stop();
                     pilot.weapons.enable_shield(true);
                     if self.half_throttle_out.get() {
@@ -310,7 +308,7 @@ impl Behavior for LaunchBehavior {
                     }
                     if self.turn_around.get() {
                         let mut orientation = self.outer.orientation.get();
-                        orientation.y_rotate_right(MathConstants::PI);
+                        orientation *= Mat3::from_rotation_y(MathConstants::PI);
                         self.outer.orientation.set(orientation);
                         self.launch_state.set(LaunchStep::TurnAround);
                     } else {

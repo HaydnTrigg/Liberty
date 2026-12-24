@@ -2,8 +2,7 @@ use crate::common::ArchetypeEquipment;
 use crate::common::ClientId;
 use crate::common::ObjectId;
 use crate::common::StringId;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -20,10 +19,10 @@ pub struct LootLaunch {
     pub units: Cell<u32>,
     pub flagged_client: Cell<ClientId>,
     pub infocard: Cell<StringId>,
-    pub velocity: Cell<Vector>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
-    pub angular_velocity: Cell<Vector>,
+    pub velocity: Cell<Vec3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
+    pub angular_velocity: Cell<Vec3>,
     pub can_ai_tractor: Cell<bool>,
     pub temporary: Cell<bool>,
 }

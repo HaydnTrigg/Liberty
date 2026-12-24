@@ -35,8 +35,8 @@ use crate::flight::StarSphere;
 use crate::flight::TradeLane;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::Archetype;
@@ -637,7 +637,7 @@ impl CurrentSystem {
             Self::set_current_music(id);
         }
     }
-    pub fn get_clear_color(position: Vector, color: &mut [u8]) {
+    pub fn get_clear_color(position: Vec3, color: &mut [u8]) {
         let (nebula, immersion) = Self::find_nebula(position, None);
         if let Some(nebula) = nebula.filter(|_| immersion >= 1.0) {
             let fog = nebula.get_flashing_fog_color();
@@ -655,7 +655,7 @@ impl CurrentSystem {
         CURRENT_SYSTEM_NEBULAE.with(|cell| cell.borrow().clone())
     }
     pub fn find_nebula(
-        position: Vector,
+        position: Vec3,
         first: Option<&Rc<NebulaeNebula>>,
     ) -> (Option<Rc<NebulaeNebula>>, f32) {
         if ClientConfig::is_option_on(ConfigOption::Effects)
@@ -696,7 +696,7 @@ impl CurrentSystem {
         Self::ambient()
     }
     pub fn light_object(
-        position: Vector,
+        position: Vec3,
         radius: f32,
         camera: Option<&Rc<dyn IRenderCamera>>,
         nebula: Option<&Rc<NebulaeNebula>>,

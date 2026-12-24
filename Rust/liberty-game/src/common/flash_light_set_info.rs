@@ -1,8 +1,7 @@
 use crate::common::Csys;
 use crate::common::HardpointSummary;
 use crate::common::RoomData;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -12,7 +11,7 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct FlashLightSetInfo {
     pub this: Weak<Self>,
-    pub color: Cell<Vector>,
+    pub color: Cell<Vec3>,
     pub scale: Cell<f32>,
     pub gap: Cell<f32>,
     pub blink: Cell<f32>,
@@ -35,7 +34,7 @@ impl FlashLightSetInfo {
     pub fn new() -> Rc<Self> {
         let info = Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            color: Cell::new(Vector::default()),
+            color: Cell::new(Vec3::default()),
             scale: Cell::new(0.0),
             gap: Cell::new(0.0),
             blink: Cell::new(0.0),
@@ -64,7 +63,7 @@ impl FlashLightSetInfo {
         self.destruct();
     }
     pub fn clear(&self) {
-        self.color.set(Vector::new(1.0, 1.0, 1.0));
+        self.color.set(Vec3::new(1.0, 1.0, 1.0));
         self.scale.set(2.0);
         self.gap.set(0.1);
         self.blink.set(0.2);
@@ -104,10 +103,13 @@ impl FlashLightSetInfo {
                         let instance = summary.find_name_instance(Some(&hardpoint));
                         let parent = instance
                             .map(|instance| instance.transform())
-                            .unwrap_or(Transform::identity());
+                            .unwrap_or(Affine3::IDENTITY);
                         self.points[point_index].set_transform(
                             parent
-                                * Transform::new(hardpoint_info.orientation, hardpoint_info.point),
+                                * Affine3::from_mat3_translation(
+                                    hardpoint_info.orientation,
+                                    hardpoint_info.point,
+                                ),
                         );
                     }
                     None => Log::error(&format!(

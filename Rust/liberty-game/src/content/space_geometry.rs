@@ -1,16 +1,14 @@
 use crate::common::ObjectId;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 
 pub struct SpaceGeometry;
 
 impl SpaceGeometry {
     pub fn get_distance_squared(first_object: ObjectId, second_object: ObjectId) -> f32 {
-        let mut first_position = Vector::default();
-        let mut second_position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut first_position = Vec3::default();
+        let mut second_position = Vec3::default();
+        let mut orientation = Mat3::default();
         if !SpaceObjects::get_location_orientation(
             first_object,
             &mut first_position,
@@ -25,37 +23,37 @@ impl SpaceGeometry {
         ) {
             return -1.0;
         }
-        (first_position - second_position).magnitude_squared()
+        (first_position - second_position).length_squared()
     }
-    pub fn get_distance_squared_object_position(object: ObjectId, position: Vector) -> f32 {
-        let mut location = Vector::default();
-        let mut orientation = Matrix3::default();
+    pub fn get_distance_squared_object_position(object: ObjectId, position: Vec3) -> f32 {
+        let mut location = Vec3::default();
+        let mut orientation = Mat3::default();
         if !SpaceObjects::get_location_orientation(object, &mut location, &mut orientation) {
             return -1.0;
         }
-        (location - position).magnitude_squared()
+        (location - position).length_squared()
     }
     pub fn get_random_placement(
-        origin: Transform,
+        origin: Affine3,
         angle: f32,
         distance: f32,
-        placement: &mut Transform,
+        placement: &mut Affine3,
     ) {
-        let offset = Vector::new(
+        let offset = Vec3::new(
             ((angle as f64).cos() * distance as f64) as f32,
             0.0,
             (-((angle as f64).sin() * distance as f64)) as f32,
         );
-        placement.translation = origin.rotate_translate(offset);
+        placement.translation = origin.transform_point3(offset);
         let mut forward = placement.translation - origin.translation;
-        forward.normalize();
-        let mut right = Vector::cross(Vector::new(0.0, 1.0, 0.0), forward);
-        right.normalize();
-        let upward = -Vector::cross(right, forward);
-        placement.orientation = Matrix3::new(
-            [right.x, upward.x, forward.x],
-            [right.y, upward.y, forward.y],
-            [right.z, upward.z, forward.z],
+        forward = forward.normalize();
+        let mut right = Vec3::cross(Vec3::new(0.0, 1.0, 0.0), forward);
+        right = right.normalize();
+        let upward = -Vec3::cross(right, forward);
+        placement.matrix3 = Mat3::from_cols(
+            Vec3::new(right.x, right.y, right.z),
+            Vec3::new(upward.x, upward.y, upward.z),
+            Vec3::new(forward.x, forward.y, forward.z),
         );
     }
 }

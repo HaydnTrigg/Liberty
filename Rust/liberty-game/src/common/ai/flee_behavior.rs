@@ -14,7 +14,7 @@ use crate::server::ShipAiDockDirective;
 use crate::server::ShipAiGotoDirective;
 use crate::server::ShipAiIContentCallbackFleeReason;
 use crate::server::ShipAiOperation;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -125,7 +125,7 @@ impl Behavior for FleeBehavior {
             let mut range = 500.0f32;
             let mut destination_type = FleeDestinationType::None;
             let mut destination_object = ObjectId::none();
-            let mut destination_position = Vector::default();
+            let mut destination_position = Vec3::default();
             if !manager.request_flee_destination(
                 self.reason.get(),
                 &mut destination_type,
@@ -135,7 +135,7 @@ impl Behavior for FleeBehavior {
             ) {
                 destination_type = FleeDestinationType::Position;
                 let center = pilot.own_ship.get_center();
-                destination_position = Vector::new(center.x + 10000.0, center.y, center.z);
+                destination_position = Vec3::new(center.x + 10000.0, center.y, center.z);
                 range = 500.0;
             }
             self.destination_type.set(destination_type);

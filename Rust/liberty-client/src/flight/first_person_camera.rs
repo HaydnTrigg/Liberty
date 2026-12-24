@@ -27,13 +27,11 @@ use crate::flight::hud_camera_update;
 use crate::interface::EventIHandler;
 use crate::interface::UserCommand;
 use crate::screens::NeuroNet;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CompoundInstances;
 use liberty_game::common::OrientationMatrices;
@@ -54,11 +52,11 @@ thread_local! {
 pub struct FirstPersonCamera {
     pub this: Weak<Self>,
     pub base: HudCameraBase,
-    pub cockpit_position: Cell<Vector>,
-    pub cockpit_orientation: Cell<Matrix3>,
-    pub camera_part_position: Cell<Vector>,
-    pub camera_part_orientation: Cell<Matrix3>,
-    pub eye_position: Cell<Vector>,
+    pub cockpit_position: Cell<Vec3>,
+    pub cockpit_orientation: Cell<Mat3>,
+    pub camera_part_position: Cell<Vec3>,
+    pub camera_part_orientation: Cell<Mat3>,
+    pub eye_position: Cell<Vec3>,
     pub cockpit_model: Rc<dyn ObjectHandle>,
     pub camera_mode_pending: Cell<bool>,
 }
@@ -84,11 +82,11 @@ impl FirstPersonCamera {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: HudCameraBase::new(),
-            cockpit_position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            cockpit_orientation: Cell::new(Matrix3::identity()),
-            camera_part_position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            camera_part_orientation: Cell::new(Matrix3::identity()),
-            eye_position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            cockpit_position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            cockpit_orientation: Cell::new(Mat3::IDENTITY),
+            camera_part_position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            camera_part_orientation: Cell::new(Mat3::IDENTITY),
+            eye_position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             cockpit_model: ObjectHandleBase::new_rc(),
             camera_mode_pending: Cell::new(true),
         })
@@ -123,7 +121,7 @@ impl FirstPersonCamera {
         if !mesh.is_empty() {
             self.cockpit_model.load_model(Some(&mesh), Some(&materials));
         }
-        self.cockpit_model.set_position(Vector::new(0.0, 0.0, 0.0));
+        self.cockpit_model.set_position(Vec3::new(0.0, 0.0, 0.0));
         self.cockpit_model.update_instance();
 
         let cockpit = self
@@ -161,7 +159,7 @@ impl EngineCamera for FirstPersonCamera {
     fn engine_camera_rc(&self) -> Rc<dyn EngineCamera> {
         self.rc()
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         crate::flight::game_camera_get_velocity(self)
     }
     fn set_parameter(&self, name: Option<&str>, value: Option<&str>) -> bool {
@@ -193,13 +191,13 @@ impl GameCamera for FirstPersonCamera {
             self.cockpit_position.set(cockpit_position);
             self.cockpit_orientation.set(cockpit_orientation);
 
-            let ship_orientation = self.engine_camera_base().transform.get().orientation;
+            let ship_orientation = self.engine_camera_base().transform.get().matrix3;
             let orientation = ship_orientation * cockpit_orientation;
             let mut position = ship.get_position();
             position += ship_orientation * cockpit_position;
             position += orientation * self.camera_part_position.get();
             self.eye_position.set(position);
-            self.set_transform(Transform::new(orientation, position));
+            self.set_transform(Affine3::from_mat3_translation(orientation, position));
         }
         self.camera_mode_pending.set(true);
     }
@@ -229,7 +227,7 @@ impl GameCamera for FirstPersonCamera {
             self.cockpit_model.set_orientation(frame);
             self.cockpit_model.update_instance();
 
-            let velocity = Matrix3::transpose_multiply(orientation, ship.get_velocity());
+            let velocity = orientation.transpose() * ship.get_velocity();
             let mut acceleration = 0.0f32;
             if delta > 0.0 {
                 acceleration = (velocity.z - Self::last_forward_speed()) / delta;
@@ -252,15 +250,15 @@ impl GameCamera for FirstPersonCamera {
             frame = self.cockpit_model.get_orientation();
             position = self.cockpit_model.get_position() + frame * self.camera_part_position.get();
 
-            let turn = Matrix3::transpose_multiply(orientation, ship.get_angular_velocity());
+            let turn = orientation.transpose() * ship.get_angular_velocity();
             let mut angle = turn.y * Self::COCKPIT_ROLL_PER_TURN_RATE;
             angle = angle.clamp(-Self::COCKPIT_ROLL_MAX, Self::COCKPIT_ROLL_MAX);
-            let roll = OrientationMatrices::from_yaw_pitch_roll(Vector::new(0.0, 0.0, angle));
+            let roll = OrientationMatrices::from_yaw_pitch_roll(Vec3::new(0.0, 0.0, angle));
 
-            let pivot = Vector::new(0.0, Self::COCKPIT_PIVOT_HEIGHT, 0.0);
+            let pivot = Vec3::new(0.0, Self::COCKPIT_PIVOT_HEIGHT, 0.0);
             let offset =
                 self.camera_part_position.get() - self.camera_part_orientation.get() * pivot;
-            let eye = roll * (pivot + Vector::new(0.0, 0.0, -Self::sway())) + offset;
+            let eye = roll * (pivot + Vec3::new(0.0, 0.0, -Self::sway())) + offset;
             self.eye_position
                 .set(frame * eye + self.cockpit_model.get_position());
 
@@ -272,12 +270,15 @@ impl GameCamera for FirstPersonCamera {
             ) < 0.999
             {
                 self.eye_position.set(position);
-                frame = frame * self.camera_part_orientation.get();
+                frame *= self.camera_part_orientation.get();
             } else {
                 frame = frame * self.camera_part_orientation.get() * roll;
             }
             self.shake(&mut frame);
-            self.set_transform(Transform::new(frame, self.eye_position.get()));
+            self.set_transform(Affine3::from_mat3_translation(
+                frame,
+                self.eye_position.get(),
+            ));
         }
         hud_camera_update(self, delta);
         self.camera_mode_pending.set(false);
@@ -319,7 +320,7 @@ impl GameCamera for FirstPersonCamera {
                     EngineLightBase::set_ambient(ambient);
                 }
             } else {
-                let mut center = Vector::default();
+                let mut center = Vec3::default();
                 let radius = self.cockpit_model.get_bounding_sphere(&mut center);
                 let all_light_kinds =
                     f64::from(EffectSystem::get_generic_effect_performance()) >= 0.999;
@@ -388,7 +389,7 @@ impl IRenderCamera for FirstPersonCamera {
     fn vertical_projection_constant(&self) -> f32 {
         crate::common::engine_camera_vertical_projection_constant(self)
     }
-    fn object_visibility(&self, view_position: Vector, radius: f32) -> Visibility {
+    fn object_visibility(&self, view_position: Vec3, radius: f32) -> Visibility {
         crate::common::engine_camera_object_visibility(self, view_position, radius)
     }
     fn point_to_screen(
@@ -396,23 +397,23 @@ impl IRenderCamera for FirstPersonCamera {
         screen_x: &mut f32,
         screen_y: &mut f32,
         depth: &mut f32,
-        world_vector: Vector,
+        world_vector: Vec3,
     ) -> bool {
         crate::common::engine_camera_point_to_screen(self, screen_x, screen_y, depth, world_vector)
     }
-    fn screen_to_point(&self, world_vector: &mut Vector, screen_x: f32, screen_y: f32) -> f32 {
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
         crate::common::engine_camera_screen_to_point(self, world_vector, screen_x, screen_y)
     }
 }
 
 impl IFxCamera for FirstPersonCamera {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         crate::common::engine_camera_position(self)
     }
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         crate::common::engine_camera_orientation(self)
     }
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         crate::common::engine_camera_inverse_transform(self)
     }
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {

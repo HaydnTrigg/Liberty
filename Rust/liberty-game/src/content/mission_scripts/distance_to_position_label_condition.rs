@@ -9,8 +9,7 @@ use crate::content::missions::write_line;
 use crate::server::ControllerMessage;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -22,7 +21,7 @@ use std::rc::Weak;
 pub struct DistanceToPositionLabelCondition {
     pub this: Weak<Self>,
     pub base: TriggerConditionBase,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub label: Cell<IdString>,
     pub distance_squared: Cell<f32>,
     pub inside: Cell<bool>,
@@ -36,7 +35,7 @@ impl DistanceToPositionLabelCondition {
         let condition = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: TriggerConditionBase::new(mission.clone()),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             label: Cell::new(IdString::new()),
             distance_squared: Cell::new(0.0),
             inside: Cell::new(false),
@@ -61,8 +60,8 @@ impl DistanceToPositionLabelCondition {
             .label_objects
             .first(self.label.get().id);
         while let Some(current) = node {
-            let mut location = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut location = Vec3::default();
+            let mut orientation = Mat3::default();
             if SpaceObjects::get_location_orientation(
                 current.value(),
                 &mut location,
@@ -93,8 +92,8 @@ impl DistanceToPositionLabelCondition {
             .label_objects
             .first(self.label.get().id);
         while let Some(current) = node {
-            let mut location = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut location = Vec3::default();
+            let mut orientation = Mat3::default();
             if SpaceObjects::get_location_orientation(
                 current.value(),
                 &mut location,

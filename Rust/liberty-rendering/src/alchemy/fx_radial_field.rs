@@ -1,15 +1,14 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Vector;
-
 use super::{FxNode, FxNodeProperties, FxParticleMotion, FxRadialFieldProperties};
+use glam::Vec3;
 
 pub(crate) struct FxRadialField {
     negative_magnitude: Cell<f32>,
     blend: Cell<f32>,
     inverse_radius: Cell<f32>,
-    center: Cell<Vector>,
+    center: Cell<Vec3>,
 }
 
 impl FxRadialField {
@@ -18,7 +17,7 @@ impl FxRadialField {
             negative_magnitude: Cell::new(0.0),
             blend: Cell::new(0.0),
             inverse_radius: Cell::new(0.0),
-            center: Cell::new(Vector::default()),
+            center: Cell::new(Vec3::default()),
         }
     }
 
@@ -57,7 +56,7 @@ impl FxRadialField {
 
     pub fn affect(&self, node: &FxNode, particle: &mut FxParticleMotion) {
         let mut offset = self.center.get() - particle.position;
-        let mut distance = Vector::dot(offset, offset).sqrt() * self.inverse_radius.get();
+        let mut distance = Vec3::dot(offset, offset).sqrt() * self.inverse_radius.get();
         if distance > 1.0 {
             distance = 1.0;
         }
@@ -66,6 +65,6 @@ impl FxRadialField {
             .attenuation
             .sample(node.parameter.get(), distance)
             * self.negative_magnitude.get();
-        particle.velocity = Vector::lerp(particle.velocity, offset, self.blend.get());
+        particle.velocity = Vec3::lerp(particle.velocity, offset, self.blend.get());
     }
 }

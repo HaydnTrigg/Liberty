@@ -108,8 +108,8 @@ impl DockAssist {
 
         Self::set_waited(Self::waited() + delta);
         let position = ship.get_position();
-        let near = (position - station.get_position()).magnitude() <= Self::NEAR_DISTANCE
-            || (position - dock.dock_position.get()).magnitude() <= Self::NEAR_DISTANCE;
+        let near = (position - station.get_position()).length() <= Self::NEAR_DISTANCE
+            || (position - dock.dock_position.get()).length() <= Self::NEAR_DISTANCE;
         if Self::waited() >= Self::TOUCH_TIME && touched
             || Self::waited() >= Self::NEAR_TIME && near
         {

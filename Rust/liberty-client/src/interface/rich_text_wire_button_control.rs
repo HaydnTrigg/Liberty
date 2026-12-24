@@ -20,8 +20,7 @@ use crate::interface::WireButtonControlBase;
 use crate::interface::WireButtonSpec;
 use crate::interface::WireStaticControl;
 use crate::interface::WireStaticControlBase;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::JustifyNode;
 use liberty_game::common::RdlEntry;
 use liberty_game::common::RdlNode;
@@ -85,7 +84,7 @@ impl RichTextWireButtonControl {
         let control = self.window_control_base();
         let offset = control.offset.get();
         let size = control.size.get();
-        rich_text.set_position(Vector::new(offset.x - size.x, offset.y + size.y, offset.z));
+        rich_text.set_position(Vec3::new(offset.x - size.x, offset.y + size.y, offset.z));
         rich_text.set_size(size.x * 2.0, size.y * 2.0);
         rich_text.set_auto_scroll_bar(false);
         rich_text.base_rich_text_window_base().no_hit.set(true);
@@ -131,13 +130,13 @@ impl Window3D for RichTextWireButtonControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::wire_button_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::wire_static_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::wire_static_control_turn_to(self, orientation)
     }
     fn setup(
@@ -153,10 +152,10 @@ impl Window3D for RichTextWireButtonControl {
     fn update(&self) {
         crate::interface::wire_button_control_update(self)
     }
-    fn on_mouse_enter(&self, mouse: Vector) {
+    fn on_mouse_enter(&self, mouse: Vec3) {
         crate::interface::wire_button_control_on_mouse_enter(self, mouse)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         crate::interface::wire_button_control_on_mouse_leave(self, mouse)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {

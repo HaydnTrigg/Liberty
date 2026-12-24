@@ -35,8 +35,7 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window_control_delete;
 use crate::screens::NeuroNet;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::EquippedObjectBase;
@@ -169,13 +168,13 @@ impl Window3D for HudCore {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -183,15 +182,15 @@ impl Window3D for HudCore {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        let none = Vector::new(0.0, 0.0, 0.0);
-        let bar_size = Vector::new(0.085, 0.0055, 0.0);
+        let none = Vec3::new(0.0, 0.0, 0.0);
+        let bar_size = Vec3::new(0.085, 0.0055, 0.0);
 
         self.set_model("Interface\\hud\\HUD_guagewindow.cmp".to_string(), None);
         let number_boxes = self.create_static(
             Some("Background2"),
             StaticSpec {
                 model: Some("Interface\\hud\\HUD_numberboxes.cmp"),
-                position: Vector::new(0.005, -0.365, -1.0),
+                position: Vec3::new(0.005, -0.365, -1.0),
                 hardpoint: None,
                 size: none,
                 z_enable: false,
@@ -208,7 +207,7 @@ impl Window3D for HudCore {
             Some("HealthBar"),
             StaticSpec {
                 model: Some("Interface\\hud\\HUD_hullgauge.3db"),
-                position: Vector::new(0.005, -0.376, -1.0),
+                position: Vec3::new(0.005, -0.376, -1.0),
                 hardpoint: None,
                 size: bar_size,
                 z_enable: false,
@@ -226,7 +225,7 @@ impl Window3D for HudCore {
             Some("ShieldBar"),
             StaticSpec {
                 model: Some("Interface\\hud\\HUD_shieldgauge.3db"),
-                position: Vector::new(0.005, -0.366, -1.0),
+                position: Vec3::new(0.005, -0.366, -1.0),
                 hardpoint: None,
                 size: bar_size,
                 z_enable: false,
@@ -244,7 +243,7 @@ impl Window3D for HudCore {
             Some("PowerBar"),
             StaticSpec {
                 model: Some("Interface\\hud\\HUD_energygauge.3db"),
-                position: Vector::new(0.005, -0.355, -1.0),
+                position: Vec3::new(0.005, -0.355, -1.0),
                 hardpoint: None,
                 size: bar_size,
                 z_enable: false,
@@ -262,7 +261,7 @@ impl Window3D for HudCore {
             Some("VelocityText"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.108, 0.008, 0.0),
+                position: Vec3::new(0.108, 0.008, 0.0),
                 hardpoint: None,
                 width: 0.056,
                 height: 0.03,
@@ -277,7 +276,7 @@ impl Window3D for HudCore {
             Some("ThrustText"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(-0.16, 0.008, 0.0),
+                position: Vec3::new(-0.16, 0.008, 0.0),
                 hardpoint: None,
                 width: 0.056,
                 height: 0.03,
@@ -288,12 +287,10 @@ impl Window3D for HudCore {
             true,
         );
         let _ = self.thrust_text.set(thrust_text);
-        self.base.size.set(Vector::new(0.1, 0.02, 0.0).into());
-        self.base
-            .mouse_area_offset
-            .set(Vector::new(0.005, 0.0, 0.0));
+        self.base.size.set(Vec3::new(0.1, 0.02, 0.0).into());
+        self.base.mouse_area_offset.set(Vec3::new(0.005, 0.0, 0.0));
         self.add(UserCommand::MinimizeHud);
-        self.set_offset(Vector::new(0.005, -0.365, -1.0));
+        self.set_offset(Vec3::new(0.005, -0.365, -1.0));
         self.move_to(self.base.base.transform.get().translation);
         self.setup_own(parent)
     }
@@ -357,7 +354,7 @@ impl Window3D for HudCore {
         if ship.is_using_tradelane() {
             speed = ship.get_tradelane_speed();
         } else {
-            speed = -Vector::dot(ship.get_orientation().get_k(), ship.get_velocity());
+            speed = -Vec3::dot(ship.get_orientation().z_axis, ship.get_velocity());
             if ship.is_cruise_active() && speed > 300.0 {
                 speed = 300.0;
             }

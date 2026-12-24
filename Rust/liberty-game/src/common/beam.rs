@@ -16,9 +16,7 @@ use crate::common::SimpleObject;
 use crate::common::SimpleObjectBase;
 use crate::common::UpdateLevel;
 use crate::common::WatchableState;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -32,8 +30,8 @@ pub struct Beam {
     pub this: Weak<Self>,
     pub base: MunitionBase,
     pub collision_group: Cell<CollisionGroup>,
-    pub velocity: Cell<Vector>,
-    pub last_position: Cell<Vector>,
+    pub velocity: Cell<Vec3>,
+    pub last_position: Cell<Vec3>,
     pub moved: Cell<bool>,
 }
 
@@ -43,8 +41,8 @@ impl Beam {
             this: this.clone(),
             base: MunitionBase::new(object_class),
             collision_group: Cell::new(CollisionGroup::default()),
-            velocity: Cell::new(Vector::default()),
-            last_position: Cell::new(Vector::default()),
+            velocity: Cell::new(Vec3::default()),
+            last_position: Cell::new(Vec3::default()),
             moved: Cell::new(false),
         })
     }
@@ -64,13 +62,13 @@ impl Beam {
             None => None,
         }
     }
-    pub fn get_last_position(&self) -> Vector {
+    pub fn get_last_position(&self) -> Vec3 {
         if self.moved.get() {
             return self.last_position.get();
         }
         self.get_position()
     }
-    pub fn set_velocity(&self, velocity: Vector) {
+    pub fn set_velocity(&self, velocity: Vec3) {
         self.velocity.set(velocity);
     }
     pub fn r#move(&self, delta: f32) {
@@ -106,7 +104,7 @@ impl GameObject for Beam {
     fn game_object_rc(&self) -> Rc<dyn GameObject> {
         self.rc()
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         self.velocity.get()
     }
     fn open(&self, root: Rc<dyn ArchetypeRoot>) {
@@ -118,13 +116,13 @@ impl GameObject for Beam {
     fn unmake_physical(&self) {
         crate::common::simple_object_unmake_physical(self)
     }
-    fn get_physical_radius(&self, center: &mut Vector) -> f32 {
+    fn get_physical_radius(&self, center: &mut Vec3) -> f32 {
         crate::common::simple_object_get_physical_radius(self, center)
     }
     fn get_mass(&self) -> f32 {
         0.0
     }
-    fn beam_object(&self, position: Vector, orientation: Matrix3, wake: bool) {
+    fn beam_object(&self, position: Vec3, orientation: Mat3, wake: bool) {
         crate::common::simple_object_beam_object(self, position, orientation, wake)
     }
 }
@@ -136,7 +134,7 @@ impl SimpleObject for Beam {
     fn simple_object_rc(&self) -> Rc<dyn SimpleObject> {
         self.rc()
     }
-    fn initialize_physics(&self, velocity: Vector, _angular_velocity: Vector) {
+    fn initialize_physics(&self, velocity: Vec3, _angular_velocity: Vec3) {
         let instance = self.engine_object_base().instance.borrow().clone();
         if let Some(instance) = instance {
             instance.set_owner(Some(self.rc()));
@@ -185,22 +183,22 @@ impl IInstanceHandler for Beam {
     fn destroy_instance(&self) {
         crate::common::game_object_destroy_instance(self)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         crate::common::engine_object_set_position(self, position)
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         crate::common::engine_object_get_position(self)
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         crate::common::engine_object_set_orientation(self, orientation)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         crate::common::engine_object_get_orientation(self)
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         crate::common::engine_object_set_transform(self, transform)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         crate::common::engine_object_get_transform(self)
     }
     fn joint_changed(&self) -> bool {

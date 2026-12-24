@@ -1,14 +1,12 @@
 use crate::Setup;
 use crate::scenarios::*;
 use crate::world::*;
+use glam::{Affine3, Quat, Vec3};
 use liberty_audio::SoundSourceState;
 use liberty_client::audio::ClientSoundManager;
 use liberty_client::common::*;
 use liberty_client::flight::*;
 use liberty_client::screens::Player;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::*;
 use liberty_game::server::CreateGuidedPacket;
 use liberty_game::server::DestroyType;
@@ -39,7 +37,7 @@ fn all_effects(setup: &Setup) {
     for (index, archetype) in all_archetypes().into_iter().enumerate() {
         let instance = EffectInstance::new();
         let made = if index % 2 == 0 {
-            let transform = Transform::from_translation(Vector::new(0.0, 0.0, -40.0));
+            let transform = Affine3::from_translation(Vec3::new(0.0, 0.0, -40.0));
             CreateEffectFactory::basic().create_archetype_owner_engine_instance(
                 Some(&archetype),
                 Some(&owner),
@@ -49,11 +47,11 @@ fn all_effects(setup: &Setup) {
             )
         } else {
             let transform =
-                Transform::from_translation(player.get_position() + Vector::new(0.0, 5.0, -60.0));
+                Affine3::from_translation(player.get_position() + Vec3::new(0.0, 5.0, -60.0));
             CreateEffectFactory::basic().create_archetype(
                 Some(&archetype),
                 transform,
-                Vector::new(0.0, 3.0, 0.0),
+                Vec3::new(0.0, 3.0, 0.0),
                 Some(&instance),
             )
         };
@@ -91,7 +89,7 @@ fn all_effects(setup: &Setup) {
             effect.attach(
                 Some(&owner),
                 player.get_instance().as_ref(),
-                Transform::from_translation(Vector::new(0.0, 2.0, -50.0)),
+                Affine3::from_translation(Vec3::new(0.0, 2.0, -50.0)),
             );
             let shown: Rc<dyn Effect> = effect.clone();
             line(&format!(
@@ -117,7 +115,7 @@ fn explosions(setup: &Setup) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        open_space() + Vector::new(10.0, 0.0, -150.0),
+        open_space() + Vec3::new(10.0, 0.0, -150.0),
         0.8,
     );
     third_person();
@@ -169,8 +167,7 @@ fn state_text(sound: Option<Rc<dyn SoundSource>>) -> String {
     };
     let mut state = SoundSourceState::new(sound.audio_source());
     sound.describe(&mut state);
-    let vector =
-        |value: liberty_audio::Vector3| format!("{},{},{}", f(value.x), f(value.y), f(value.z));
+    let vector = |value: Vec3| format!("{},{},{}", f(value.x), f(value.y), f(value.z));
     format!(
         "{}{}{} {} {} {} {} {} {} {} {} {}",
         b(state.is_on),
@@ -196,7 +193,7 @@ fn sounds(setup: &Setup) {
         "pi_fighter",
         "fc_lr_pi_fighter_loadout01",
         "fc_lr_grp",
-        open_space() + Vector::new(10.0, 0.0, -300.0),
+        open_space() + Vec3::new(10.0, 0.0, -300.0),
         0.0,
     );
     let player = player_ship();
@@ -222,7 +219,7 @@ fn sounds(setup: &Setup) {
             player.fire_weapons(
                 &guns,
                 guns.len() as u32,
-                Some(player.get_position() + Vector::new(0.0, 0.0, -500.0)),
+                Some(player.get_position() + Vec3::new(0.0, 0.0, -500.0)),
                 Player::client_id(),
             );
         }
@@ -269,7 +266,7 @@ fn extras(setup: &Setup) {
         "li_elite",
         "MSN04_Nomad_Liberty_Heavy_Fighter_Pursuer",
         "fc_n_grp",
-        open_space() + Vector::new(10.0, 0.0, -150.0),
+        open_space() + Vec3::new(10.0, 0.0, -150.0),
         0.8,
     );
     create_ship(
@@ -277,7 +274,7 @@ fn extras(setup: &Setup) {
         "li_fighter",
         "MSN01b_Epsilon",
         "li_n_grp",
-        open_space() + Vector::new(-150.0, 20.0, -200.0),
+        open_space() + Vec3::new(-150.0, 20.0, -200.0),
         0.4,
     );
     third_person();
@@ -305,8 +302,8 @@ fn extras(setup: &Setup) {
             packet.archetype_id.set(missile);
             packet
                 .position
-                .set(player.get_position() + Vector::new(0.0, 0.0, -60.0));
-            packet.orientation.set(Quaternion::new(0.0, 0.0, 1.0, 0.0));
+                .set(player.get_position() + Vec3::new(0.0, 0.0, -60.0));
+            packet.orientation.set(Quat::from_xyzw(0.0, 1.0, 0.0, 0.0));
             packet.target_id.set(player.get_id());
             packet.target_sub_object.set(SubObjectIds::ROOT);
             packet.owner_id.set(friend.get_id());
@@ -318,10 +315,10 @@ fn extras(setup: &Setup) {
         {
             let update = SimpleObjectUpdateInfo::new();
             update.object_id.set(guided.get_id());
-            update.position.set(
-                player.get_position() + Vector::new(0.0, 0.0, -60.0 + (tick - 20) as f32 * 4.0),
-            );
-            update.direction.set(Quaternion::new(0.0, 0.0, 1.0, 0.0));
+            update
+                .position
+                .set(player.get_position() + Vec3::new(0.0, 0.0, -60.0 + (tick - 20) as f32 * 4.0));
+            update.direction.set(Quat::from_xyzw(0.0, 1.0, 0.0, 0.0));
             update.timestamp.set(tick as f32 * STEP);
             update.throttle.set(1.0);
             client().send_update_object(Player::client_id(), &update);
@@ -329,8 +326,8 @@ fn extras(setup: &Setup) {
         if tick == 65 {
             let contact = CollisionContact::new();
             contact.position.set(planet.get_position());
-            contact.normal.set(Vector::new(0.0, 1.0, 0.0));
-            contact.impulse.set(Vector::new(0.0, 9000.0, 0.0));
+            contact.normal.set(Vec3::new(0.0, 1.0, 0.0));
+            contact.impulse.set(Vec3::new(0.0, 9000.0, 0.0));
             planet.hit_by_object(&contact, SubObjectIds::ROOT, &player_client);
             friend.hit_by_object(&contact, SubObjectIds::ROOT, &player_client);
             friend.collide(&contact, &player_client, SubObjectIds::ROOT);
@@ -357,8 +354,8 @@ fn extras(setup: &Setup) {
             line(&format!("scan {result} {}", cargo.equip.borrow().len()));
         }
         if tick == 80 {
-            let up = Vector::new(0.0, 1.0, 0.0);
-            let beside = Vector::new(1.0, 2.0, 3.0);
+            let up = Vec3::new(0.0, 1.0, 0.0);
+            let beside = Vec3::new(1.0, 2.0, 3.0);
             for effect in all_archetypes().into_iter().take(10) {
                 player.add_hit_effect(
                     friend.get_id(),
@@ -370,7 +367,7 @@ fn extras(setup: &Setup) {
                     Some(&effect),
                     player.get_position(),
                     up,
-                    Vector::new(3.0, 0.0, 40.0),
+                    Vec3::new(3.0, 0.0, 40.0),
                     None,
                 );
                 friend.add_hit_effect(

@@ -6,9 +6,8 @@ use crate::common::Rgb;
 use crate::interface::InterfaceColors;
 use crate::interface::Object3D;
 use crate::interface::WindowManager;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::OrientationMatrices;
 use liberty_platform::FloatConversion;
@@ -22,8 +21,8 @@ pub struct CommView {
     pub this: Weak<Self>,
     pub shown: Cell<bool>,
     pub static_rect: Cell<Rect>,
-    pub window_position: Cell<Vector>,
-    pub button_position: Cell<Vector>,
+    pub window_position: Cell<Vec3>,
+    pub button_position: Cell<Vec3>,
     pub window_width: Cell<f32>,
     pub window_height: Cell<f32>,
     pub progress: Cell<f32>,
@@ -31,7 +30,7 @@ pub struct CommView {
     pub closing: Cell<bool>,
     pub show_static: Cell<bool>,
     pub corner_model: Rc<Object3D>,
-    pub corners: RefCell<Vec<Transform>>,
+    pub corners: RefCell<Vec<Affine3>>,
 }
 
 impl CommView {
@@ -49,7 +48,7 @@ impl CommView {
             closing: Cell::new(false),
             show_static: Cell::new(false),
             corner_model: Object3D::new(),
-            corners: RefCell::new(vec![Transform::identity(); 4]),
+            corners: RefCell::new(vec![Affine3::IDENTITY; 4]),
         });
         view.reset();
         view
@@ -67,8 +66,8 @@ impl CommView {
     }
     pub fn reset(&self) {
         self.shown.set(false);
-        self.button_position.set(Vector::new(0.0, 0.0, -2.0));
-        self.window_position.set(Vector::new(0.3, 0.3, -1.0));
+        self.button_position.set(Vec3::new(0.0, 0.0, -2.0));
+        self.window_position.set(Vec3::new(0.3, 0.3, -1.0));
         self.opening.set(false);
         self.closing.set(false);
         self.progress.set(0.0);
@@ -119,14 +118,14 @@ impl CommView {
             let z = ini.get_float(2);
             let y = ini.get_float(1);
             let x = ini.get_float(0);
-            self.button_position.set(Vector::new(x, y, z));
+            self.button_position.set(Vec3::new(x, y, z));
             return true;
         }
         if ini.is_value("win_pos") {
             let z = ini.get_float(2);
             let y = ini.get_float(1);
             let x = ini.get_float(0);
-            self.window_position.set(Vector::new(x, y, z));
+            self.window_position.set(Vec3::new(x, y, z));
             return true;
         }
         if ini.is_value("win_size") {
@@ -153,27 +152,24 @@ impl CommView {
         let width = size * self.window_width.get() * 0.5;
         let height = size * self.window_height.get() * 0.5;
 
-        let mut transform = Transform::identity();
-        transform.translation = position + Vector::new(-width, height, 0.0);
+        let mut transform = Affine3::IDENTITY;
+        transform.translation = position + Vec3::new(-width, height, 0.0);
         let first = transform;
-        transform.orientation =
-            OrientationMatrices::from_euler_angles(Vector::new(0.0, 180.0, 0.0));
-        transform.translation = position + Vector::new(width, height, 0.0);
+        transform.matrix3 = OrientationMatrices::from_euler_angles(Vec3::new(0.0, 180.0, 0.0));
+        transform.translation = position + Vec3::new(width, height, 0.0);
         let second = transform;
-        transform.orientation =
-            OrientationMatrices::from_euler_angles(Vector::new(180.0, 0.0, 0.0));
-        transform.translation = position + Vector::new(-width, -height, 0.0);
+        transform.matrix3 = OrientationMatrices::from_euler_angles(Vec3::new(180.0, 0.0, 0.0));
+        transform.translation = position + Vec3::new(-width, -height, 0.0);
         let third = transform;
-        transform.orientation =
-            OrientationMatrices::from_euler_angles(Vector::new(180.0, 180.0, 0.0));
-        transform.translation = position + Vector::new(width, -height, 0.0);
+        transform.matrix3 = OrientationMatrices::from_euler_angles(Vec3::new(180.0, 180.0, 0.0));
+        transform.translation = position + Vec3::new(width, -height, 0.0);
         let fourth = transform;
         self.corners
             .borrow_mut()
             .copy_from_slice(&[first, second, third, fourth]);
 
-        let mut top_left = Vector::default();
-        let mut bottom_right = Vector::default();
+        let mut top_left = Vec3::default();
+        let mut bottom_right = Vec3::default();
         camera.vector_to_screen(&mut top_left, first.translation);
         camera.vector_to_screen(&mut bottom_right, fourth.translation);
         self.static_rect.set(Rect {

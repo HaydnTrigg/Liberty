@@ -36,7 +36,7 @@ use crate::server::TradeResult;
 use crate::server::UseItemRequest;
 use crate::server::VisitEntry;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::rc::Rc;
 
@@ -146,7 +146,7 @@ pub trait IServer: Any {
     fn mine_asteroid(
         &self,
         system_id: SystemId,
-        position: Vector,
+        position: Vec3,
         crate_id: ArchetypeId,
         loot_id: ArchetypeId,
         count: u32,

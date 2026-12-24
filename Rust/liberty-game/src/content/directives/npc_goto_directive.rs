@@ -7,7 +7,7 @@ use crate::content::directives::NpcGotoShipDirective;
 use crate::content::directives::NpcGotoSplineDirective;
 use crate::server::GotoType;
 use crate::server::ShipAiGotoDirective;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -47,7 +47,7 @@ pub trait NpcGotoDirective: NpcDirective {
     }
     fn set_target_vector_f32_f32_object_id_bool_bool(
         &self,
-        position: Vector,
+        position: Vec3,
         range: f32,
         thrust: f32,
         pace_object: ObjectId,

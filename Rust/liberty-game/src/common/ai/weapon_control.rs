@@ -33,9 +33,8 @@ use crate::common::ai::WeaponInfo;
 use crate::common::ai::WeaponKind;
 use crate::game_random::GameRandom;
 use crate::server::FireStyle;
-use liberty_engine::mathematics::FastMath;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -47,7 +46,7 @@ pub struct WeaponControl {
     pub pilot: Weak<PilotState>,
     pub target: Rc<Watcher<Rc<dyn SpaceObject>>>,
     pub target_type: Cell<ObjectType>,
-    pub aim_offset: Cell<Vector>,
+    pub aim_offset: Cell<Vec3>,
     pub aim_time: Cell<f32>,
     pub target_cruise_time: Cell<f32>,
     pub turret_timer: Cell<RandomTimer>,
@@ -93,7 +92,7 @@ impl WeaponControl {
             pilot,
             target: Watcher::new(None),
             target_type: Cell::new(ObjectType::None),
-            aim_offset: Cell::new(Vector::default()),
+            aim_offset: Cell::new(Vec3::default()),
             aim_time: Cell::new(0.0),
             target_cruise_time: Cell::new(0.0),
             turret_timer: Cell::new(RandomTimer::new()),
@@ -435,7 +434,7 @@ impl WeaponControl {
 
                 let barrel = launcher.get_barrel_world_position(0);
                 let other_ship = other.get_ship();
-                let distance_squared = (other_ship.get_position() - barrel).magnitude_squared();
+                let distance_squared = (other_ship.get_position() - barrel).length_squared();
                 let ship = Ship::cast_game_object_2(other_ship.get_common_object().as_ref());
                 if let Some(ship) = ship
                     && let Some(manager) = ship.get_behavior_interface()
@@ -627,8 +626,8 @@ impl WeaponControl {
                             None => false,
                         };
                         if (hit.is::<Solar>() || hit.is::<Ship>()) && !is_target {
-                            if (entry.position.get() - position).magnitude_squared()
-                                < (target_position - position).magnitude_squared()
+                            if (entry.position.get() - position).length_squared()
+                                < (target_position - position).length_squared()
                             {
                                 self.slots.borrow_mut()[slot_index].blocked = true;
                             }
@@ -671,7 +670,7 @@ impl WeaponControl {
             let Some(launcher) = Self::find_launcher(&pilot.required_ship(), id) else {
                 return GunFireCheck::Inactive;
             };
-            result = if FastMath::length(position - launcher.get_barrel_world_position(0)) < range {
+            result = if (position - launcher.get_barrel_world_position(0)).length() < range {
                 GunFireCheck::CanFire
             } else {
                 GunFireCheck::OutOfRange
@@ -698,7 +697,7 @@ impl WeaponControl {
         lead: bool,
         cone: f32,
         id: u16,
-    ) -> Vector {
+    ) -> Vec3 {
         let pilot = self.pilot();
         let mut aim_transform = aim_target.get_transform();
         if lead {
@@ -725,7 +724,7 @@ impl WeaponControl {
         let accuracy_random = GameRandom::next_single();
 
         let angle = if aim_target.is_player() {
-            if aim_target.get_velocity().magnitude_squared() < 10.0 {
+            if aim_target.get_velocity().length_squared() < 10.0 {
                 return aim_transform.translation;
             }
             accuracy_random.powf(pilot.personality.gun.gun_fire_accuracy_power.get()) * cone
@@ -735,8 +734,8 @@ impl WeaponControl {
 
         let random = RandomPoints::vector_of_length(1.0);
         if angle > 0.01 {
-            let mut axis = TurnHelper::normalized(Vector::cross(random, to_aim));
-            axis *= to_aim.magnitude() * angle.tan();
+            let mut axis = TurnHelper::normalized(Vec3::cross(random, to_aim));
+            axis *= to_aim.length() * angle.tan();
             return aim_transform.translation + axis;
         }
         aim_transform.translation
@@ -766,7 +765,7 @@ impl WeaponControl {
             let target_transform = target.get_transform();
             let aim = self.get_aim(&target, false, cone, SubObjectIds::NONE);
             self.aim_offset
-                .set(target_transform.inverse_rotate_translate(aim));
+                .set(target_transform.inverse().transform_point3(aim));
             self.aim_time
                 .set(pilot.personality.gun.gun_target_point_switch_time.get());
         }
@@ -806,7 +805,7 @@ impl WeaponControl {
 
         if count > 0 {
             let mut lead_transform = target.get_transform();
-            let mut lead = Vector::default();
+            let mut lead = Vec3::default();
             let ship = Ship::cast_game_object_2(pilot.required_ship().get_common_object().as_ref());
             let found = match ship {
                 Some(ship) => ship.get_target_lead_fire_position(&mut lead),
@@ -816,7 +815,7 @@ impl WeaponControl {
                 lead = target.get_position();
             }
             lead_transform.translation = lead;
-            let point = lead_transform.rotate_translate(self.aim_offset.get());
+            let point = lead_transform.transform_point3(self.aim_offset.get());
             pilot
                 .required_ship()
                 .fire_weapons(&ids, count as u32, Some(point), ClientId::local());
@@ -878,8 +877,7 @@ impl WeaponControl {
                     {
                         continue;
                     }
-                    let distance =
-                        FastMath::length(target.get_position() - pilot.own_ship.get_center());
+                    let distance = (target.get_position() - pilot.own_ship.get_center()).length();
                     if !(distance
                         > pilot
                             .personality
@@ -952,7 +950,7 @@ impl WeaponControl {
         }
 
         let drop = pilot.surroundings.drop_mines.get().active;
-        if pilot.own_ship.get_velocity().magnitude() > 20.0 && (drop || self.enemy_behind.get()) {
+        if pilot.own_ship.get_velocity().length() > 20.0 && (drop || self.enemy_behind.get()) {
             let mut status = EquipStatus::default();
             for entry in &self.mines[..self.mine_count.get().max(0) as usize] {
                 let mine = entry.clone();

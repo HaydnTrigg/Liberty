@@ -5,6 +5,7 @@ use crate::collisions::*;
 use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
+use glam::Vec3;
 
 pub struct ContactPoint {
     this: Weak<ContactPoint>,
@@ -71,7 +72,7 @@ impl ContactPoint {
 
         if second_synapse.status.get() == SynapsePolygonStatus::Triangle {
             let triangle_edge = second_synapse.edge();
-            let mut triangle_hesse_in_face_space = FloatPoint::default();
+            let mut triangle_hesse_in_face_space = Vec3::default();
             CompactLedgeSolver::calculate_object_hesse_not_normalized(
                 &triangle_edge,
                 &triangle_edge.compact_ledge(),
@@ -122,19 +123,15 @@ impl ContactPoint {
 
     fn calculate_point_face_friction(
         &self,
-        point: &FloatPoint,
+        point: &Vec3,
         triangle_edge: &Rc<CompactEdge>,
         face_cache: &Rc<LedgePointCache>,
         info: &LongTermImpactSolver,
-        _contact_difference: &mut FloatPoint,
+        _contact_difference: &mut Vec3,
     ) {
-        let mut contact_point_world_space = info.situation.contact_point_world_space.get();
-        contact_point_world_space.set(point);
-        info.situation
-            .contact_point_world_space
-            .set(contact_point_world_space);
+        info.situation.contact_point_world_space.set(*point);
 
-        let mut point_in_face_space = FloatPoint::default();
+        let mut point_in_face_space = Vec3::default();
         face_cache
             .cache_object
             .transform_position_to_object_coords(point, &mut point_in_face_space);
@@ -152,15 +149,15 @@ impl ContactPoint {
                 info.friction_is_broken.set(true);
             }
         }
-        let mut face_hesse_in_face_space = FloatPoint::default();
+        let mut face_hesse_in_face_space = Vec3::default();
         CompactLedgeSolver::calculate_object_hesse_not_normalized(
             triangle_edge,
             &face_cache.compact_ledge,
             &mut face_hesse_in_face_space,
         );
-        face_hesse_in_face_space.multiply(self.inverse_triangle_determinant.get());
+        face_hesse_in_face_space *= self.inverse_triangle_determinant.get();
 
-        let mut face_hesse_world_space = FloatPoint::default();
+        let mut face_hesse_world_space = Vec3::default();
         face_cache.cache_object.transform_vector_to_world_coords(
             &face_hesse_in_face_space,
             &mut face_hesse_world_space,
@@ -171,12 +168,10 @@ impl ContactPoint {
         let face_next_in_face_space =
             CompactLedgeSolver::get_object_coordinates_cache(&triangle_edge.next(), face_cache);
         self.last_gap_length.set(
-            face_hesse_in_face_space.dot_product(&point_in_face_space)
-                - face_hesse_in_face_space.dot_product(&face_start_in_face_space),
+            face_hesse_in_face_space.dot(point_in_face_space)
+                - face_hesse_in_face_space.dot(face_start_in_face_space),
         );
-        let mut surface_normal = info.situation.surface_normal.get();
-        surface_normal.set_multiple(&face_hesse_world_space, -1.0);
-        info.situation.surface_normal.set(surface_normal);
+        info.situation.surface_normal.set(-face_hesse_world_space);
 
         let face_edge_in_face_space = face_next_in_face_space - face_start_in_face_space;
         let mut friction_span_vectors = info.friction_span_vectors.get();
@@ -189,84 +184,72 @@ impl ContactPoint {
 
     fn calculate_point_point_friction(
         &self,
-        first_point: &FloatPoint,
-        second_point: &FloatPoint,
+        first_point: &Vec3,
+        second_point: &Vec3,
         info: &LongTermImpactSolver,
-        _contact_difference: &mut FloatPoint,
+        _contact_difference: &mut Vec3,
     ) {
-        let mut connection = *second_point - *first_point;
-        self.last_gap_length
-            .set(connection.get_length_and_normalize());
-        let mut surface_normal = info.situation.surface_normal.get();
-        surface_normal.set(&connection);
+        let mut surface_normal = *second_point - *first_point;
+        let squared_length = surface_normal.length_squared();
+        if squared_length < NumericLimits::DOUBLE_EPSILON {
+            self.last_gap_length.set(0.0);
+        } else {
+            let length = squared_length.sqrt();
+            surface_normal /= length;
+            self.last_gap_length.set(length);
+        }
         info.situation.surface_normal.set(surface_normal);
 
-        let mut arbitrary_axis = FloatPoint::default();
-
-        if surface_normal.coordinates[0] * surface_normal.coordinates[0] < 0.9 {
-            arbitrary_axis.set_xyz(1.0, 0.0, 0.0);
+        let arbitrary_axis = if surface_normal[0] * surface_normal[0] < 0.9 {
+            Vec3::X
         } else {
-            arbitrary_axis.set_xyz(0.0, 0.0, 1.0);
-        }
+            Vec3::Z
+        };
         let mut friction_span_vectors = info.friction_span_vectors.get();
-        friction_span_vectors[0]
-            .calculate_cross_product_and_normalize(&surface_normal, &arbitrary_axis);
+        friction_span_vectors[0] = surface_normal.cross(arbitrary_axis).normalize_or_zero();
         info.friction_span_vectors.set(friction_span_vectors);
-        let mut contact_point_world_space = info.situation.contact_point_world_space.get();
-        contact_point_world_space.set(first_point);
-        info.situation
-            .contact_point_world_space
-            .set(contact_point_world_space);
+        info.situation.contact_point_world_space.set(*first_point);
     }
 
     fn calculate_point_edge_friction(
         &self,
-        point: &FloatPoint,
+        point: &Vec3,
         edge: &Rc<CompactEdge>,
         edge_cache: &Rc<LedgePointCache>,
         info: &LongTermImpactSolver,
-        _contact_difference: &mut FloatPoint,
+        _contact_difference: &mut Vec3,
     ) {
-        let mut edge_start = FloatPoint::default();
+        let mut edge_start = Vec3::default();
         CompactLedgeSolver::get_world_coordinates(edge, edge_cache, &mut edge_start);
-        let mut edge_end = FloatPoint::default();
+        let mut edge_end = Vec3::default();
         CompactLedgeSolver::get_world_coordinates(&edge.next(), edge_cache, &mut edge_end);
 
-        let mut edge_direction = FloatPoint::default();
-        let mut start_to_point = FloatPoint::default();
-        edge_direction.subtract(&edge_end, &edge_start);
-        start_to_point.subtract(point, &edge_start);
-        let inverse_edge_length = FloatMath::inverse_sqrt(edge_direction.squared_length());
+        let edge_direction = edge_end - edge_start;
+        let start_to_point = *point - edge_start;
+        let inverse_edge_length = FloatMath::inverse_sqrt(edge_direction.length_squared());
 
-        let mut perpendicular = FloatPoint::default();
-        perpendicular.calculate_cross_product(&edge_direction, &start_to_point);
+        let mut perpendicular = edge_direction.cross(start_to_point);
         let distance = perpendicular.length() * inverse_edge_length;
         self.last_gap_length.set(distance);
 
         if distance * distance > NumericLimits::DOUBLE_EPSILON {
-            let source = perpendicular;
-            perpendicular.set_multiple(&source, inverse_edge_length / distance);
+            perpendicular *= inverse_edge_length / distance;
         } else {
-            perpendicular.set_xyz(1.0, 0.0, 0.0);
+            perpendicular = Vec3::X;
         }
-        let mut surface_normal = info.situation.surface_normal.get();
-        surface_normal.calculate_cross_product_and_normalize(&edge_direction, &perpendicular);
-        info.situation.surface_normal.set(surface_normal);
-        let mut contact_point_world_space = info.situation.contact_point_world_space.get();
-        contact_point_world_space.set(point);
         info.situation
-            .contact_point_world_space
-            .set(contact_point_world_space);
+            .surface_normal
+            .set(edge_direction.cross(perpendicular).normalize_or_zero());
+        info.situation.contact_point_world_space.set(*point);
 
         let mut friction_span_vectors = info.friction_span_vectors.get();
-        friction_span_vectors[0].set(&perpendicular);
+        friction_span_vectors[0] = perpendicular;
         info.friction_span_vectors.set(friction_span_vectors);
 
         if self.break_status.get() == ContactPointBreakStatus::NeedsRecheck {
             self.break_status.set(ContactPointBreakStatus::Normal);
             let inverse_squared_edge_length = inverse_edge_length * inverse_edge_length;
-            let edge_parameter =
-                edge_direction.dot_product(&start_to_point) * inverse_squared_edge_length;
+            let edge_parameter = edge_direction.dot(start_to_point) * inverse_squared_edge_length;
             if edge_parameter < 0.0 || edge_parameter > 1.0 {
                 info.friction_is_broken.set(true);
             }
@@ -280,112 +263,84 @@ impl ContactPoint {
         first_edge_cache: &Rc<LedgePointCache>,
         second_edge_cache: &Rc<LedgePointCache>,
         info: &LongTermImpactSolver,
-        contact_difference: &mut FloatPoint,
+        contact_difference: &mut Vec3,
     ) {
         let second_edge_parameter: f32;
         let first_edge_parameter: f32;
 
-        let mut common_normal = FloatPoint::default();
-        let mut first_edge_direction = FloatPoint::default();
-        let mut second_edge_direction = FloatPoint::default();
-        let mut first_edge_start = FloatPoint::default();
+        let mut first_edge_start = Vec3::default();
         CompactLedgeSolver::get_world_coordinates(
             first_edge,
             first_edge_cache,
             &mut first_edge_start,
         );
-        let mut first_edge_end = FloatPoint::default();
+        let mut first_edge_end = Vec3::default();
         CompactLedgeSolver::get_world_coordinates(
             &first_edge.next(),
             first_edge_cache,
             &mut first_edge_end,
         );
-        let mut second_edge_start = FloatPoint::default();
+        let mut second_edge_start = Vec3::default();
         CompactLedgeSolver::get_world_coordinates(
             second_edge,
             second_edge_cache,
             &mut second_edge_start,
         );
-        let mut second_edge_end = FloatPoint::default();
+        let mut second_edge_end = Vec3::default();
         CompactLedgeSolver::get_world_coordinates(
             &second_edge.next(),
             second_edge_cache,
             &mut second_edge_end,
         );
 
-        second_edge_direction.subtract(&second_edge_end, &second_edge_start);
-        second_edge_direction.normalize();
-        first_edge_direction.subtract(&first_edge_end, &first_edge_start);
-        first_edge_direction.normalize();
+        let second_edge_direction = (second_edge_end - second_edge_start).normalize_or_zero();
+        let first_edge_direction = (first_edge_end - first_edge_start).normalize_or_zero();
 
-        common_normal.calculate_cross_product(&first_edge_direction, &second_edge_direction);
+        let common_normal = first_edge_direction.cross(second_edge_direction);
 
-        let squared_normal_length = common_normal.squared_length();
+        let squared_normal_length = common_normal.length_squared();
 
         if squared_normal_length
             > (NumericLimits::DOUBLE_RESOLUTION * NumericLimits::DOUBLE_RESOLUTION)
         {
-            let mut first_edge_plane_normal = FloatPoint::default();
-            let mut second_edge_plane_normal = FloatPoint::default();
-            first_edge_plane_normal.calculate_cross_product(&first_edge_direction, &common_normal);
-            second_edge_plane_normal
-                .calculate_cross_product(&second_edge_direction, &common_normal);
+            let first_edge_plane_normal = first_edge_direction.cross(common_normal);
+            let second_edge_plane_normal = second_edge_direction.cross(common_normal);
 
-            let mut start_offset: f32;
-            let mut end_offset: f32;
-            let mut plane_offset: f32;
-            start_offset = first_edge_plane_normal.dot_product(&second_edge_start);
-            end_offset = first_edge_plane_normal.dot_product(&second_edge_end);
+            let mut start_offset = first_edge_plane_normal.dot(second_edge_start);
+            let mut end_offset = first_edge_plane_normal.dot(second_edge_end);
             let mut inverse_offset_difference = 1.0 / (start_offset - end_offset);
-            plane_offset = first_edge_plane_normal.dot_product(&first_edge_start);
+            let mut plane_offset = first_edge_plane_normal.dot(first_edge_start);
             second_edge_parameter = (start_offset - plane_offset) * inverse_offset_difference;
 
-            start_offset = second_edge_plane_normal.dot_product(&first_edge_start);
-            end_offset = second_edge_plane_normal.dot_product(&first_edge_end);
+            start_offset = second_edge_plane_normal.dot(first_edge_start);
+            end_offset = second_edge_plane_normal.dot(first_edge_end);
             inverse_offset_difference = 1.0 / (start_offset - end_offset);
-            plane_offset = second_edge_plane_normal.dot_product(&second_edge_start);
+            plane_offset = second_edge_plane_normal.dot(second_edge_start);
             first_edge_parameter = (start_offset - plane_offset) * inverse_offset_difference;
 
-            let mut first_edge_vector = FloatPoint::default();
-            let mut second_edge_vector = FloatPoint::default();
-            first_edge_vector.subtract(&first_edge_end, &first_edge_start);
-            second_edge_vector.subtract(&second_edge_end, &second_edge_start);
-
-            let mut first_closest_point = FloatPoint::default();
-            let mut second_closest_point = FloatPoint::default();
-            first_closest_point.set_interpolate(
-                &first_edge_start,
-                &first_edge_end,
-                first_edge_parameter,
-            );
-            second_closest_point.set_interpolate(
-                &second_edge_start,
-                &second_edge_end,
-                second_edge_parameter,
-            );
+            let first_closest_point = first_edge_start.lerp(first_edge_end, first_edge_parameter);
+            let second_closest_point =
+                second_edge_start.lerp(second_edge_end, second_edge_parameter);
 
             let closest_points_connection = second_closest_point - first_closest_point;
 
             let length = closest_points_connection.length();
 
-            let mut surface_normal = info.situation.surface_normal.get();
-            if length > NumericLimits::DOUBLE_EPSILON {
+            let surface_normal = if length > NumericLimits::DOUBLE_EPSILON {
                 self.last_gap_length.set(length);
-                surface_normal.set_multiple(&closest_points_connection, 1.0 / length);
+                closest_points_connection / length
             } else {
                 self.last_gap_length.set(0.0);
-                surface_normal.set_multiple(&common_normal, 1.0 / squared_normal_length.sqrt());
-            }
+                common_normal / squared_normal_length.sqrt()
+            };
             info.situation.surface_normal.set(surface_normal);
 
             let mut friction_span_vectors = info.friction_span_vectors.get();
-            friction_span_vectors[0].set(&first_edge_direction);
+            friction_span_vectors[0] = first_edge_direction;
             info.friction_span_vectors.set(friction_span_vectors);
-            let mut contact_point_world_space = info.situation.contact_point_world_space.get();
-            contact_point_world_space.set(&first_closest_point);
             info.situation
                 .contact_point_world_space
-                .set(contact_point_world_space);
+                .set(first_closest_point);
 
             if self.break_status.get() == ContactPointBreakStatus::NeedsRecheck {
                 self.break_status.set(ContactPointBreakStatus::Normal);
@@ -399,19 +354,15 @@ impl ContactPoint {
             }
         } else {
             info.friction_is_broken.set(true);
-            contact_difference.set_to_zero();
+            *contact_difference = Vec3::ZERO;
             self.last_gap_length
                 .set(MinDistanceSettings::instance().keeper_distance.get());
-            let mut contact_point_world_space = info.situation.contact_point_world_space.get();
-            contact_point_world_space.set(&first_edge_start);
             info.situation
                 .contact_point_world_space
-                .set(contact_point_world_space);
-            let mut surface_normal = info.situation.surface_normal.get();
-            surface_normal.set_xyz(1.0, 0.0, 0.0);
-            info.situation.surface_normal.set(surface_normal);
+                .set(first_edge_start);
+            info.situation.surface_normal.set(Vec3::X);
             let mut friction_span_vectors = info.friction_span_vectors.get();
-            friction_span_vectors[0].set_xyz(0.0, 1.0, 0.0);
+            friction_span_vectors[0] = Vec3::Y;
             info.friction_span_vectors.set(friction_span_vectors);
         }
     }
@@ -427,8 +378,7 @@ impl ContactPoint {
         let first_status = first_synapse.status;
         let second_status = second_synapse.status;
 
-        let mut contact_difference = FloatPoint::default();
-        contact_difference.set_to_zero();
+        let mut contact_difference = Vec3::ZERO;
         let second_edge = second_synapse.edge.clone();
         let second_cache =
             LedgePointCache::new(&second_synapse.owner_object, &second_edge.compact_ledge());
@@ -437,12 +387,12 @@ impl ContactPoint {
         let first_cache =
             LedgePointCache::new(&first_synapse.owner_object, &first_edge.compact_ledge());
 
-        let mut first_point_world_space = FloatPoint::default();
+        let mut first_point_world_space = Vec3::default();
 
         match first_status {
             SynapsePolygonStatus::Ball => {
-                first_point_world_space
-                    .set(&first_cache.cache_object.world_from_object.get().translation);
+                first_point_world_space =
+                    first_cache.cache_object.world_from_object.get().translation;
                 self.break_status.set(ContactPointBreakStatus::NeedsRecheck);
             }
             SynapsePolygonStatus::Point => {
@@ -480,7 +430,7 @@ impl ContactPoint {
                     );
                 }
                 SynapsePolygonStatus::Point => {
-                    let mut second_point_world_space = FloatPoint::default();
+                    let mut second_point_world_space = Vec3::default();
                     CompactLedgeSolver::get_world_coordinates(
                         &second_edge,
                         &second_cache,
@@ -516,12 +466,10 @@ impl ContactPoint {
         }
 
         let first_radius = first_synapse.owner_object.extra_radius.get();
-        let mut contact_point_world_space = info.situation.contact_point_world_space.get();
-        contact_point_world_space
-            .add_multiple_in_place(&info.situation.surface_normal.get(), first_radius);
-        info.situation
-            .contact_point_world_space
-            .set(contact_point_world_space);
+        info.situation.contact_point_world_space.set(
+            info.situation.contact_point_world_space.get()
+                + info.situation.surface_normal.get() * first_radius,
+        );
         self.last_gap_length.set(
             self.last_gap_length.get()
                 - (first_radius + second_synapse.owner_object.extra_radius.get()),
@@ -533,33 +481,29 @@ impl ContactPoint {
         first_cache.remove_reference();
         second_cache.remove_reference();
         let mut friction_span_vectors = info.friction_span_vectors.get();
-        friction_span_vectors[0].normalize();
-        let first_span_vector = friction_span_vectors[0];
-        friction_span_vectors[1]
-            .calculate_cross_product(&info.situation.surface_normal.get(), &first_span_vector);
+        friction_span_vectors[0] = friction_span_vectors[0].normalize();
+        friction_span_vectors[1] = info
+            .situation
+            .surface_normal
+            .get()
+            .cross(friction_span_vectors[0]);
         info.friction_span_vectors.set(friction_span_vectors);
 
-        let mut delta_velocity_world_space = FloatPoint::default();
+        let mut delta_velocity_world_space = Vec3::default();
         let first_physical_core = first_synapse.owner_object.physical_core.get();
 
         let first_core = if !first_physical_core.physically_unmovable.get() {
-            let mut surface_normal_core_space = FloatPoint::default();
-
-            let world_from_core = first_physical_core.world_from_core_last_psi.get();
+            let core_from_world = first_physical_core.world_from_core_last_psi.get().inverse();
             let mut contact_point_core_space = info.contact_point_core_space.get();
-            world_from_core.inverse_transform_point(
-                &info.situation.contact_point_world_space.get(),
-                &mut contact_point_core_space[0],
-            );
+            contact_point_core_space[0] =
+                core_from_world.transform_point3(info.situation.contact_point_world_space.get());
             info.contact_point_core_space.set(contact_point_core_space);
-            world_from_core.inverse_transform_vector(
-                &info.situation.surface_normal.get(),
-                &mut surface_normal_core_space,
-            );
+            let surface_normal_core_space =
+                core_from_world.transform_vector3(info.situation.surface_normal.get());
 
             let mut contact_cross_normal_core_space = info.contact_cross_normal_core_space.get();
-            contact_cross_normal_core_space[0]
-                .calculate_cross_product(&contact_point_core_space[0], &surface_normal_core_space);
+            contact_cross_normal_core_space[0] =
+                contact_point_core_space[0].cross(surface_normal_core_space);
             info.contact_cross_normal_core_space
                 .set(contact_cross_normal_core_space);
             first_physical_core.get_surface_speed_on_test(
@@ -569,24 +513,24 @@ impl ContactPoint {
                 &mut delta_velocity_world_space,
             );
 
-            let mut rotation_response = FloatPoint::default();
-            rotation_response.set_pairwise_product(
-                &contact_cross_normal_core_space[0],
-                &first_physical_core.inverse_rotation_inertia.get(),
-            );
+            let rotation_response = contact_cross_normal_core_space[0]
+                * first_physical_core
+                    .inverse_rotation_inertia
+                    .get()
+                    .truncate();
             info.inverse_virtual_mass.set(
-                contact_cross_normal_core_space[0].dot_product(&rotation_response)
+                contact_cross_normal_core_space[0].dot(rotation_response)
                     + first_physical_core.inverse_mass(),
             );
             Some(first_physical_core)
         } else {
-            delta_velocity_world_space.set_to_zero();
+            delta_velocity_world_space = Vec3::ZERO;
             info.inverse_virtual_mass.set(0.0);
             let mut contact_point_core_space = info.contact_point_core_space.get();
-            contact_point_core_space[0].set_to_zero();
+            contact_point_core_space[0] = Vec3::ZERO;
             info.contact_point_core_space.set(contact_point_core_space);
             let mut contact_cross_normal_core_space = info.contact_cross_normal_core_space.get();
-            contact_cross_normal_core_space[0].set_to_zero();
+            contact_cross_normal_core_space[0] = Vec3::ZERO;
             info.contact_cross_normal_core_space
                 .set(contact_cross_normal_core_space);
             None
@@ -594,52 +538,49 @@ impl ContactPoint {
         info.contact_cores[0].set(first_core);
         let second_physical_core = second_synapse.owner_object.physical_core.get();
         let second_core = if !second_physical_core.physically_unmovable.get() {
-            let mut surface_normal_core_space = FloatPoint::default();
-
-            let world_from_core = second_physical_core.world_from_core_last_psi.get();
+            let core_from_world = second_physical_core
+                .world_from_core_last_psi
+                .get()
+                .inverse();
             let mut contact_point_core_space = info.contact_point_core_space.get();
-            world_from_core.inverse_transform_point(
-                &info.situation.contact_point_world_space.get(),
-                &mut contact_point_core_space[1],
-            );
+            contact_point_core_space[1] =
+                core_from_world.transform_point3(info.situation.contact_point_world_space.get());
             info.contact_point_core_space.set(contact_point_core_space);
-            world_from_core.inverse_transform_vector(
-                &info.situation.surface_normal.get(),
-                &mut surface_normal_core_space,
-            );
+            let surface_normal_core_space =
+                core_from_world.transform_vector3(info.situation.surface_normal.get());
 
             let mut contact_cross_normal_core_space = info.contact_cross_normal_core_space.get();
-            contact_cross_normal_core_space[1]
-                .calculate_cross_product(&contact_point_core_space[1], &surface_normal_core_space);
+            contact_cross_normal_core_space[1] =
+                contact_point_core_space[1].cross(surface_normal_core_space);
             info.contact_cross_normal_core_space
                 .set(contact_cross_normal_core_space);
 
-            let mut second_surface_speed_world_space = FloatPoint::default();
+            let mut second_surface_speed_world_space = Vec3::default();
             second_physical_core.get_surface_speed_on_test(
                 &contact_point_core_space[1],
                 &second_physical_core.speed.get(),
                 &second_physical_core.rotation_speed.get(),
                 &mut second_surface_speed_world_space,
             );
-            delta_velocity_world_space.subtract_in_place(&second_surface_speed_world_space);
+            delta_velocity_world_space -= second_surface_speed_world_space;
 
-            let mut rotation_response = FloatPoint::default();
-            rotation_response.set_pairwise_product(
-                &contact_cross_normal_core_space[1],
-                &second_physical_core.inverse_rotation_inertia.get(),
-            );
+            let rotation_response = contact_cross_normal_core_space[1]
+                * second_physical_core
+                    .inverse_rotation_inertia
+                    .get()
+                    .truncate();
             info.inverse_virtual_mass.set(
                 info.inverse_virtual_mass.get()
-                    + (contact_cross_normal_core_space[1].dot_product(&rotation_response)
+                    + (contact_cross_normal_core_space[1].dot(rotation_response)
                         + second_physical_core.inverse_mass()),
             );
             Some(second_physical_core)
         } else {
             let mut contact_point_core_space = info.contact_point_core_space.get();
-            contact_point_core_space[1].set_to_zero();
+            contact_point_core_space[1] = Vec3::ZERO;
             info.contact_point_core_space.set(contact_point_core_space);
             let mut contact_cross_normal_core_space = info.contact_cross_normal_core_space.get();
-            contact_cross_normal_core_space[1].set_to_zero();
+            contact_cross_normal_core_space[1] = Vec3::ZERO;
             info.contact_cross_normal_core_space
                 .set(contact_cross_normal_core_space);
             None
@@ -659,9 +600,9 @@ impl ContactPoint {
         let friction_span_vectors = info.friction_span_vectors.get();
         let mut friction_span_coordinates = self.friction_span_coordinates.get();
         friction_span_coordinates[0] -=
-            delta_velocity_world_space.dot_product(&friction_span_vectors[0]) * delta_time;
+            delta_velocity_world_space.dot(friction_span_vectors[0]) * delta_time;
         friction_span_coordinates[1] -=
-            delta_velocity_world_space.dot_product(&friction_span_vectors[1]) * delta_time;
+            delta_velocity_world_space.dot(friction_span_vectors[1]) * delta_time;
         self.friction_span_coordinates
             .set(friction_span_coordinates);
     }
@@ -702,7 +643,7 @@ impl ContactPoint {
         }
 
         let mut reaction_solver = CoreReactionSolver::new();
-        let mut impulses = FloatPoint::default();
+        let mut impulses = Vec3::default();
         let first_core = info.contact_cores[0].get();
         let second_core = info.contact_cores[1].get();
 
@@ -717,9 +658,9 @@ impl ContactPoint {
 
         let friction_span_coordinates = self.friction_span_coordinates.get();
         let desired_velocity_x = friction_span_coordinates[0] * simulation_event.inverse_delta_time
-            - reaction_solver.delta_velocity_direction_space.coordinates[0];
+            - reaction_solver.delta_velocity_direction_space[0];
         let desired_velocity_y = friction_span_coordinates[1] * simulation_event.inverse_delta_time
-            - reaction_solver.delta_velocity_direction_space.coordinates[1];
+            - reaction_solver.delta_velocity_direction_space[1];
 
         let velocity_from_impulse = &reaction_solver.velocity_from_impulse_direction_space;
 
@@ -728,9 +669,9 @@ impl ContactPoint {
         let mut inverse_yx = 0.0f32;
         let mut inverse_yy = 0.0f32;
 
-        let response_xx = velocity_from_impulse.get_element(0, 0);
-        let response_xy = velocity_from_impulse.get_element(0, 1);
-        let response_yy = velocity_from_impulse.get_element(1, 1);
+        let response_xx = velocity_from_impulse.matrix3.col(0)[0];
+        let response_xy = velocity_from_impulse.matrix3.col(1)[0];
+        let response_yy = velocity_from_impulse.matrix3.col(1)[1];
 
         let invert_result = FloatMath::invert_2x2_matrix(
             response_xx,
@@ -746,17 +687,16 @@ impl ContactPoint {
             return 0.0;
         }
 
-        impulses.coordinates[0] = inverse_xx * desired_velocity_x + inverse_xy * desired_velocity_y;
-        impulses.coordinates[1] = inverse_yx * desired_velocity_x + inverse_yy * desired_velocity_y;
+        impulses[0] = inverse_xx * desired_velocity_x + inverse_xy * desired_velocity_y;
+        impulses[1] = inverse_yx * desired_velocity_x + inverse_yy * desired_velocity_y;
 
-        let squared_impulse: f32 = impulses.coordinates[0] * impulses.coordinates[0]
-            + impulses.coordinates[1] * impulses.coordinates[1];
+        let squared_impulse: f32 = impulses[0] * impulses[0] + impulses[1] * impulses[1];
 
         if squared_impulse > maximum_impulse_force * maximum_impulse_force {
             let inverse_impulse_length = FloatMath::inverse_sqrt(squared_impulse);
             let clip_factor = maximum_impulse_force * inverse_impulse_length;
-            impulses.coordinates[0] *= clip_factor;
-            impulses.coordinates[1] *= clip_factor;
+            impulses[0] *= clip_factor;
+            impulses[1] *= clip_factor;
         }
 
         reaction_solver.exert_two_dimensional_impulse(
@@ -797,12 +737,12 @@ impl ContactPoint {
         }
     }
 
-    pub fn ease_the_friction_force(&self, ease_difference: &mut FloatPoint) {
+    pub fn ease_the_friction_force(&self, ease_difference: &mut Vec3) {
         let info = self.contact_info();
         let friction_span_vectors = info.friction_span_vectors.get();
         let mut friction_span_coordinates = self.friction_span_coordinates.get();
-        friction_span_coordinates[0] += ease_difference.dot_product(&friction_span_vectors[0]);
-        friction_span_coordinates[1] += ease_difference.dot_product(&friction_span_vectors[1]);
+        friction_span_coordinates[0] += ease_difference.dot(friction_span_vectors[0]);
+        friction_span_coordinates[1] += ease_difference.dot(friction_span_vectors[1]);
         self.friction_span_coordinates
             .set(friction_span_coordinates);
     }
@@ -922,7 +862,7 @@ impl ContactPoint {
             if let Some(core) = core {
                 let synapse = self.get_synapse(synapse_index as i32);
                 if synapse.status != SynapsePolygonStatus::Ball {
-                    let mut squared_tangent = core.rotation_speed.get().squared_length() * 1.0
+                    let mut squared_tangent = core.rotation_speed.get().length_squared() * 1.0
                         / Self::COLLISION_DETECTION_MIN_INVERSE_TIME
                         * 1.0
                         / Self::COLLISION_DETECTION_MIN_INVERSE_TIME;

@@ -1,5 +1,5 @@
 use crate::common::ObjectId;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -9,7 +9,7 @@ use std::rc::Weak;
 pub struct FireWeaponRequest {
     pub this: Weak<Self>,
     pub object: Cell<ObjectId>,
-    pub target: Cell<Vector>,
+    pub target: Cell<Vec3>,
     pub hardpoint_ids: RefCell<Vec<u16>>,
 }
 
@@ -18,7 +18,7 @@ impl FireWeaponRequest {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             object: Cell::new(ObjectId::default()),
-            target: Cell::new(Vector::new(f32::MAX, f32::MAX, f32::MAX)),
+            target: Cell::new(Vec3::new(f32::MAX, f32::MAX, f32::MAX)),
             hardpoint_ids: RefCell::new(Vec::new()),
         })
     }

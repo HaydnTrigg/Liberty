@@ -8,7 +8,7 @@ use crate::content::missions::MissionObjectiveBase;
 use crate::content::missions::MissionObjectiveType;
 use crate::content::missions::format_f6;
 use crate::content::players::ContentPlayer;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -93,7 +93,7 @@ pub fn object_objective_ead<This: ObjectObjective + ?Sized>(this: &This, ini: &m
     let z = ini.get_number(8) as f32;
     let y = ini.get_number(7) as f32;
     let x = ini.get_number(6) as f32;
-    base.marker.position.set(Vector::new(x, y, z));
+    base.marker.position.set(Vec3::new(x, y, z));
 }
 
 pub fn object_objective_write<This: ObjectObjective + ?Sized>(this: &This, file: &mut String) {

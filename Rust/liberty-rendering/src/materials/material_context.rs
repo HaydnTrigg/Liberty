@@ -1,11 +1,11 @@
 use std::any::Any;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Transform;
 use liberty_engine::scene::EngineInstanceRef;
 use liberty_graphics::VertexBufferDescription;
 
 use crate::materials::{MaterialIndexBuffer, MaterialRef, MaterialVertexBuffer};
+use glam::Affine3;
 
 #[derive(Clone, Debug)]
 pub struct IndexMemory {
@@ -72,8 +72,8 @@ impl Default for IndexMemory {
 #[derive(Clone)]
 pub struct MaterialContext {
     pub instance: Option<EngineInstanceRef>,
-    pub object_to_world: Transform,
-    pub world_to_view: Transform,
+    pub object_to_world: Affine3,
+    pub world_to_view: Affine3,
     pub vertices: Option<VertexBufferDescription>,
     pub indices: IndexMemory,
     pub vertex_buffer: Option<MaterialVertexBuffer>,
@@ -86,8 +86,8 @@ impl MaterialContext {
     pub fn new() -> MaterialContext {
         MaterialContext {
             instance: None,
-            object_to_world: Transform::identity(),
-            world_to_view: Transform::identity(),
+            object_to_world: Affine3::IDENTITY,
+            world_to_view: Affine3::IDENTITY,
             vertices: None,
             indices: IndexMemory::default(),
             vertex_buffer: None,

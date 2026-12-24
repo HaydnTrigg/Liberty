@@ -68,7 +68,7 @@ use crate::server::TradeResult;
 use crate::server::UseItemPacket;
 use crate::server::VisitEntry;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::rc::Rc;
 
@@ -252,7 +252,7 @@ pub trait IClient: Any {
     fn send_player_group(&self, client: ClientId, player: ClientId, group_id: u32);
     fn send_player_system(&self, client: ClientId, player: ClientId, system: SystemId);
     fn send_formation_members(&self, client: ClientId, members: &mut Vec<ObjectId>);
-    fn send_formation_update(&self, client: ClientId, ship: ObjectId, offset: &mut Vector);
+    fn send_formation_update(&self, client: ClientId, ship: ObjectId, offset: &mut Vec3);
     fn send_set_music(&self, client: ClientId, music: ClientAudioMusicSet);
     fn send_cancel_music(&self, client: ClientId);
     fn send_play_sound_effect(&self, client: ClientId, sound: u32);

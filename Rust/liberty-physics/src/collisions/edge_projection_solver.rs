@@ -1,12 +1,12 @@
 use crate::collisions::{Solver3D, Solver3DBase};
-use crate::utility::{FloatPoint, TransformMatrix};
+use glam::{Affine3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EdgeProjectionSolver {
     pub base: Solver3DBase,
-    pub point_object: FloatPoint,
-    pub edge_start_object: FloatPoint,
-    pub edge_direction_object: FloatPoint,
+    pub point_object: Vec3,
+    pub edge_start_object: Vec3,
+    pub edge_direction_object: Vec3,
 }
 
 impl Solver3D for EdgeProjectionSolver {
@@ -20,20 +20,17 @@ impl Solver3D for EdgeProjectionSolver {
 
     fn get_value(
         &mut self,
-        first_world_from_object: &mut TransformMatrix,
-        second_world_from_object: &mut TransformMatrix,
+        first_world_from_object: &mut Affine3,
+        second_world_from_object: &mut Affine3,
     ) -> f32 {
         let solver = self;
 
-        let mut point_world = FloatPoint::default();
-        let mut edge_start_world = FloatPoint::default();
-        let mut edge_direction_world = FloatPoint::default();
-        first_world_from_object.transform_point(&solver.point_object, &mut point_world);
-        second_world_from_object.transform_point(&solver.edge_start_object, &mut edge_start_world);
-        second_world_from_object
-            .transform_vector(&solver.edge_direction_object, &mut edge_direction_world);
+        let point_world = first_world_from_object.transform_point3(solver.point_object);
+        let edge_start_world = second_world_from_object.transform_point3(solver.edge_start_object);
+        let edge_direction_world =
+            second_world_from_object.transform_vector3(solver.edge_direction_object);
 
         let point_to_edge_start = edge_start_world - point_world;
-        point_to_edge_start.dot_product(&edge_direction_world)
+        point_to_edge_start.dot(edge_direction_world)
     }
 }

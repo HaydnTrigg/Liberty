@@ -950,9 +950,9 @@ fn dump_thorn(out: &mut String) {
                 bits(position.x),
                 bits(position.y),
                 bits(position.z),
-                bits(orientation.m00),
-                bits(orientation.m11),
-                bits(orientation.m02)
+                bits(orientation.x_axis.x),
+                bits(orientation.y_axis.y),
+                bits(orientation.z_axis.x)
             );
         }
     }
@@ -961,7 +961,7 @@ fn dump_thorn(out: &mut String) {
         out,
         "T null {} {}",
         bits(csys.position.get().x),
-        bits(csys.orientation.get().m00)
+        bits(csys.orientation.get().x_axis.x)
     );
 }
 

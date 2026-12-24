@@ -8,7 +8,8 @@ use crate::collisions::{
     SynapsePolygonStatus, TwoPointDistanceSolver, VectorParallelAreaSolver,
 };
 use crate::simulation::{Ball, ObjectCache};
-use crate::utility::{FloatMath, FloatPoint, NumericLimits, PhysicsTime};
+use crate::utility::{FloatMath, NumericLimits, PhysicsTime};
+use glam::Vec3;
 
 pub struct MinDistanceEventSolver {
     pub sum_max_surface_rotation_speed: f32,
@@ -83,24 +84,24 @@ impl MinDistanceEventSolver {
             + face_matrix_cache.core.absolute_omega.get();
         self.event_time_out = self.max_time;
 
-        let mut collision_solver = PointFaceCollisionSolver::default();
-
-        collision_solver
-            .point_object
-            .set(&CompactLedgeSolver::get_object_coordinates_cache(
+        let mut collision_solver = PointFaceCollisionSolver {
+            point_object: CompactLedgeSolver::get_object_coordinates_cache(
                 point,
                 point_ledge_cache,
-            ));
-        collision_solver.point_of_area_object.set(
-            &CompactLedgeSolver::get_object_coordinates_cache(face, face_ledge_cache),
-        );
+            ),
+            point_of_area_object: CompactLedgeSolver::get_object_coordinates_cache(
+                face,
+                face_ledge_cache,
+            ),
+            ..Default::default()
+        };
 
         CompactLedgeSolver::calculate_object_hesse_not_normalized(
             face,
             &face_ledge_cache.compact_ledge,
             &mut collision_solver.hesse_of_area_object,
         );
-        collision_solver.hesse_of_area_object.normalize();
+        collision_solver.hesse_of_area_object = collision_solver.hesse_of_area_object.normalize();
 
         collision_solver.set_max_deviation(self.max_collision_speed);
 
@@ -147,18 +148,18 @@ impl MinDistanceEventSolver {
                 .get();
         sector_change_threshold *= real_distance;
         sector_change_threshold /= self.target_min_distance.collision_distance();
-        let mut face_hesse_world = FloatPoint::default();
-        let mut face_hesse_in_point_object = FloatPoint::default();
-        face_ledge_cache
+        let face_hesse_world = face_ledge_cache
             .cache_object
             .world_from_object
             .get()
-            .transform_vector(&neighbor_solver.hesse_of_area_object, &mut face_hesse_world);
-        point_ledge_cache
+            .transform_vector3(neighbor_solver.hesse_of_area_object);
+        let face_hesse_in_point_object = point_ledge_cache
             .cache_object
             .world_from_object
             .get()
-            .inverse_transform_vector(&face_hesse_world, &mut face_hesse_in_point_object);
+            .matrix3
+            .transpose()
+            * face_hesse_world;
 
         neighbor_solver.set_max_deviation(max_rotation_speed + NumericLimits::DOUBLE_EPSILON);
         let max_gradient_change =
@@ -173,14 +174,13 @@ impl MinDistanceEventSolver {
                 point_ledge_cache,
             );
             let neighbor_direction_object = neighbor_point_object - point_object;
-            let mut gradient = face_hesse_in_point_object.dot_product(&neighbor_direction_object);
-            let squared_length = neighbor_direction_object.squared_length();
+            let mut gradient = face_hesse_in_point_object.dot(neighbor_direction_object);
+            let squared_length = neighbor_direction_object.length_squared();
             let inverse_length = FloatMath::inverse_sqrt(squared_length);
             gradient *= inverse_length;
             if gradient < max_gradient_change {
-                neighbor_solver
-                    .neighbor_direction_object
-                    .set_multiple(&neighbor_direction_object, inverse_length);
+                neighbor_solver.neighbor_direction_object =
+                    neighbor_direction_object * inverse_length;
                 if let Some(time) = neighbor_solver.find_first_time_for_value(
                     sector_change_threshold,
                     self.current_time,
@@ -209,18 +209,21 @@ impl MinDistanceEventSolver {
         let mut ball_matrix_cache = MatrixCache::new(ball_object_cache);
         let mut face_matrix_cache = MatrixCache::new(&face_ledge_cache.cache_object);
 
-        let mut collision_solver = PointFaceCollisionSolver::default();
-        collision_solver.point_object.set_to_zero();
-        collision_solver.point_of_area_object.set(
-            &CompactLedgeSolver::get_object_coordinates_cache(face, face_ledge_cache),
-        );
+        let mut collision_solver = PointFaceCollisionSolver {
+            point_object: Vec3::ZERO,
+            point_of_area_object: CompactLedgeSolver::get_object_coordinates_cache(
+                face,
+                face_ledge_cache,
+            ),
+            ..Default::default()
+        };
 
         CompactLedgeSolver::calculate_object_hesse_not_normalized(
             face,
             &face_ledge_cache.compact_ledge,
             &mut collision_solver.hesse_of_area_object,
         );
-        collision_solver.hesse_of_area_object.normalize();
+        collision_solver.hesse_of_area_object = collision_solver.hesse_of_area_object.normalize();
         collision_solver.set_max_deviation(self.max_collision_speed);
 
         let radius = self.target_min_distance.sum_extra_radius.get();
@@ -274,46 +277,28 @@ impl MinDistanceEventSolver {
             second_ledge_cache,
         );
 
-        collision_solver
-            .first_edge_direction_object
-            .subtract(&first_edge_end, &first_edge_start);
-        collision_solver.first_edge_direction_object.normalize();
-        collision_solver
-            .second_edge_direction_object
-            .subtract(&second_edge_end, &second_edge_start);
-        collision_solver.second_edge_direction_object.normalize();
+        collision_solver.first_edge_direction_object =
+            (first_edge_end - first_edge_start).normalize();
+        collision_solver.second_edge_direction_object =
+            (second_edge_end - second_edge_start).normalize();
 
-        collision_solver
-            .first_edge_point_object
-            .set(&first_edge_start);
-        collision_solver
-            .second_edge_point_object
-            .set(&second_edge_start);
+        collision_solver.first_edge_point_object = first_edge_start;
+        collision_solver.second_edge_point_object = second_edge_start;
         collision_solver.set_max_deviation(self.max_collision_speed);
 
-        let mut first_direction_world_now = FloatPoint::default();
-        let mut second_direction_world_now = FloatPoint::default();
-        second_ledge_cache
+        let first_direction_world_now = first_ledge_cache
             .cache_object
             .world_from_object
             .get()
-            .transform_vector(
-                &collision_solver.second_edge_direction_object,
-                &mut second_direction_world_now,
-            );
-        first_ledge_cache
+            .transform_vector3(collision_solver.first_edge_direction_object);
+        let second_direction_world_now = second_ledge_cache
             .cache_object
             .world_from_object
             .get()
-            .transform_vector(
-                &collision_solver.first_edge_direction_object,
-                &mut first_direction_world_now,
-            );
+            .transform_vector3(collision_solver.second_edge_direction_object);
 
-        let mut cross_product = FloatPoint::default();
-        cross_product
-            .calculate_cross_product(&first_direction_world_now, &second_direction_world_now);
-        let side_value = -cross_product.dot_product(&self.target_min_distance.contact_plane.get());
+        let cross_product = first_direction_world_now.cross(second_direction_world_now);
+        let side_value = -cross_product.dot(self.target_min_distance.contact_plane.get());
 
         if side_value > 0.0f32 {
             side = 0;
@@ -337,13 +322,11 @@ impl MinDistanceEventSolver {
             self.event_type_out = CollisionType::EdgeEdgeCollision;
         }
 
-        let mut parallel_solver = EdgeEdgeParallelSolver::default();
-        parallel_solver
-            .first_edge_direction_object
-            .set(&collision_solver.first_edge_direction_object);
-        parallel_solver
-            .second_edge_direction_object
-            .set(&collision_solver.second_edge_direction_object);
+        let mut parallel_solver = EdgeEdgeParallelSolver {
+            first_edge_direction_object: collision_solver.first_edge_direction_object,
+            second_edge_direction_object: collision_solver.second_edge_direction_object,
+            ..Default::default()
+        };
         let deviation = sum_absolute_omega + sum_absolute_omega;
         parallel_solver.set_max_deviation(deviation + NumericLimits::DOUBLE_EPSILON);
         if let Some(time) = parallel_solver.find_first_time_for_value(
@@ -365,7 +348,7 @@ impl MinDistanceEventSolver {
             second_edge.clone(),
         ];
 
-        let edge_direction_object = |edge_index: i32| -> FloatPoint {
+        let edge_direction_object = |edge_index: i32| -> Vec3 {
             if edge_index < 2 {
                 return collision_solver.second_edge_direction_object;
             }
@@ -391,13 +374,9 @@ impl MinDistanceEventSolver {
         let mut case_index: i32 = 0;
         while case_index <= 3 {
             if reversed[case_index as usize] == 0 {
-                edge_face_solver
-                    .edge_direction_object
-                    .set_multiple(&edge_direction_object(case_index), -1.0f32);
+                edge_face_solver.edge_direction_object = -edge_direction_object(case_index);
             } else {
-                edge_face_solver
-                    .edge_direction_object
-                    .set(&edge_direction_object(case_index));
+                edge_face_solver.edge_direction_object = edge_direction_object(case_index);
             }
             let face = &faces[case_index as usize];
             CompactLedgeSolver::calculate_object_hesse_not_normalized(
@@ -405,7 +384,8 @@ impl MinDistanceEventSolver {
                 &ledge_caches[(3 - case_index) as usize].compact_ledge,
                 &mut edge_face_solver.hesse_of_area_object,
             );
-            edge_face_solver.hesse_of_area_object.normalize();
+            edge_face_solver.hesse_of_area_object =
+                edge_face_solver.hesse_of_area_object.normalize();
 
             let (edge_matrix_cache, face_matrix_cache) = if case_index < 2 {
                 (&mut second_matrix_cache, &mut first_matrix_cache)
@@ -446,22 +426,19 @@ impl MinDistanceEventSolver {
         let second_core = second_ledge_cache.owner_object.physical_core.get();
 
         self.event_time_out = self.max_time;
-        let mut points_object: [FloatPoint; 2] = [FloatPoint::default(); 2];
+        let mut points_object: [Vec3; 2] = [Vec3::ZERO; 2];
         let first_point_object =
             CompactLedgeSolver::get_object_coordinates_cache(first_point, first_ledge_cache);
         let second_point_object =
             CompactLedgeSolver::get_object_coordinates_cache(second_point, second_ledge_cache);
         points_object[0] = first_point_object;
         points_object[1] = second_point_object;
-        let mut collision_solver = TwoPointDistanceSolver::default();
-        collision_solver.first_point_object.set(&first_point_object);
-        collision_solver
-            .second_point_object
-            .set(&second_point_object);
-
-        collision_solver
-            .normalized_direction_world_at_start
-            .set_multiple(&self.target_min_distance.contact_plane.get(), -1.0f32);
+        let mut collision_solver = TwoPointDistanceSolver {
+            first_point_object,
+            second_point_object,
+            normalized_direction_world_at_start: -self.target_min_distance.contact_plane.get(),
+            ..Default::default()
+        };
         collision_solver.set_max_deviation(self.max_collision_speed);
         let radius = self.target_min_distance.sum_extra_radius.get();
         if let Some(time) = collision_solver.find_first_time_for_collision_value(
@@ -482,9 +459,9 @@ impl MinDistanceEventSolver {
         let mut max_point_distance = self.target_min_distance.length.get();
         max_point_distance += self.worst_case_speed * (self.event_time_out - self.current_time);
 
-        let first_speed = first_point_object.fast_length() * first_core.absolute_omega.get()
+        let first_speed = first_point_object.length() * first_core.absolute_omega.get()
             + first_core.current_speed.get();
-        let second_speed = second_point_object.fast_length() * second_core.absolute_omega.get()
+        let second_speed = second_point_object.length() * second_core.absolute_omega.get()
             + second_core.current_speed.get();
         deviation[0] =
             first_speed + second_speed + max_point_distance * second_core.absolute_omega.get();
@@ -529,9 +506,11 @@ impl MinDistanceEventSolver {
             let point_object = points_object[point_index as usize];
             let other_point_object = points_object[(1 - point_index) as usize];
 
-            let mut projection_solver = EdgeProjectionSolver::default();
-            projection_solver.point_object.set(&point_object);
-            projection_solver.edge_start_object.set(&other_point_object);
+            let mut projection_solver = EdgeProjectionSolver {
+                point_object,
+                edge_start_object: other_point_object,
+                ..Default::default()
+            };
             projection_solver.set_max_deviation(deviation[point_index as usize]);
 
             let mut neighbor_edge = other_point.previous().opposite();
@@ -541,14 +520,10 @@ impl MinDistanceEventSolver {
                     ledge_caches[(1 - point_index) as usize],
                 );
 
-                projection_solver
-                    .edge_direction_object
-                    .subtract(&neighbor_end_object, &other_point_object);
-                let squared_length = projection_solver.edge_direction_object.squared_length();
+                let edge_direction = neighbor_end_object - other_point_object;
+                let squared_length = edge_direction.length_squared();
                 let inverse_length = FloatMath::inverse_sqrt(squared_length);
-                projection_solver
-                    .edge_direction_object
-                    .multiply(inverse_length);
+                projection_solver.edge_direction_object = edge_direction * inverse_length;
 
                 let sector_change_threshold =
                     negative_max_safe_s_value * squared_length * inverse_length;
@@ -593,18 +568,16 @@ impl MinDistanceEventSolver {
 
         self.event_time_out = self.max_time;
 
-        let mut ball_center_object = FloatPoint::default();
-        ball_center_object.set_to_zero();
+        let ball_center_object = Vec3::ZERO;
         let point_object =
             CompactLedgeSolver::get_object_coordinates_cache(point, point_ledge_cache);
 
-        let mut collision_solver = TwoPointDistanceSolver::default();
-        collision_solver.first_point_object.set(&ball_center_object);
-        collision_solver.second_point_object.set(&point_object);
-
-        collision_solver
-            .normalized_direction_world_at_start
-            .set_multiple(&self.target_min_distance.contact_plane.get(), -1.0f32);
+        let mut collision_solver = TwoPointDistanceSolver {
+            first_point_object: ball_center_object,
+            second_point_object: point_object,
+            normalized_direction_world_at_start: -self.target_min_distance.contact_plane.get(),
+            ..Default::default()
+        };
 
         collision_solver.set_max_deviation(self.max_collision_speed);
         let radius = self.target_min_distance.sum_extra_radius.get();
@@ -627,7 +600,7 @@ impl MinDistanceEventSolver {
         max_point_distance += self.worst_case_speed * (self.event_time_out - self.current_time);
 
         let ball_speed = ball_core.current_speed.get();
-        let point_speed = point_object.fast_length() * point_core.absolute_omega.get()
+        let point_speed = point_object.length() * point_core.absolute_omega.get()
             + point_core.current_speed.get();
         let deviation: f32 =
             ball_speed + point_speed + max_point_distance * point_core.absolute_omega.get();
@@ -647,9 +620,11 @@ impl MinDistanceEventSolver {
                 squared_collision_distance
             }) * inverse_object_diameter;
 
-        let mut projection_solver = EdgeProjectionSolver::default();
-        projection_solver.point_object.set(&ball_center_object);
-        projection_solver.edge_start_object.set(&point_object);
+        let mut projection_solver = EdgeProjectionSolver {
+            point_object: ball_center_object,
+            edge_start_object: point_object,
+            ..Default::default()
+        };
         projection_solver.set_max_deviation(deviation);
 
         let mut neighbor_edge = point.previous().opposite();
@@ -659,14 +634,10 @@ impl MinDistanceEventSolver {
                 point_ledge_cache,
             );
 
-            projection_solver
-                .edge_direction_object
-                .subtract(&neighbor_end_object, &point_object);
-            let squared_length = projection_solver.edge_direction_object.squared_length();
+            let edge_direction = neighbor_end_object - point_object;
+            let squared_length = edge_direction.length_squared();
             let inverse_length = FloatMath::inverse_sqrt(squared_length);
-            projection_solver
-                .edge_direction_object
-                .multiply(inverse_length);
+            projection_solver.edge_direction_object = edge_direction * inverse_length;
             let sector_change_threshold =
                 negative_max_safe_s_value * squared_length * inverse_length;
 
@@ -701,15 +672,13 @@ impl MinDistanceEventSolver {
         let first_center_world = first_object_cache.world_from_object.get().translation;
         let second_center_world = second_object_cache.world_from_object.get().translation;
 
-        let mut collision_solver = TwoPointDistanceSolver::default();
-        collision_solver.first_point_object.set_to_zero();
-        collision_solver.second_point_object.set_to_zero();
-        collision_solver
-            .normalized_direction_world_at_start
-            .subtract(&second_center_world, &first_center_world);
-        collision_solver
-            .normalized_direction_world_at_start
-            .normalize();
+        let mut collision_solver = TwoPointDistanceSolver {
+            first_point_object: Vec3::ZERO,
+            second_point_object: Vec3::ZERO,
+            normalized_direction_world_at_start: (second_center_world - first_center_world)
+                .normalize(),
+            ..Default::default()
+        };
 
         collision_solver.set_max_deviation(self.max_collision_speed);
         let radius = self.target_min_distance.sum_extra_radius.get();
@@ -755,47 +724,28 @@ impl MinDistanceEventSolver {
         let edge_end_object =
             CompactLedgeSolver::get_object_coordinates_cache(&edge.next(), edge_ledge_cache);
 
-        collision_solver.point_object.set(&point_object);
-        collision_solver.edge_start_object.set(&edge_start_object);
-        collision_solver
-            .edge_direction_object
-            .subtract(&edge_end_object, &edge_start_object);
-        collision_solver.edge_direction_object.normalize();
+        collision_solver.point_object = point_object;
+        collision_solver.edge_start_object = edge_start_object;
+        collision_solver.edge_direction_object = (edge_end_object - edge_start_object).normalize();
         collision_solver.set_max_deviation(self.max_collision_speed);
         let radius = self.target_min_distance.sum_extra_radius.get();
         collision_solver.plane_offset =
             0.5f32 * (self.target_min_distance.collision_distance() + radius);
 
-        let mut point_world = FloatPoint::default();
-        let mut edge_start_world = FloatPoint::default();
-        let mut edge_direction_world = FloatPoint::default();
-        point_ledge_cache
+        let point_world = point_ledge_cache
             .cache_object
-            .transform_position_to_world_coords(&collision_solver.point_object, &mut point_world);
-        edge_ledge_cache
-            .cache_object
-            .transform_position_to_world_coords(
-                &collision_solver.edge_start_object,
-                &mut edge_start_world,
-            );
-        edge_ledge_cache
-            .cache_object
-            .transform_vector_to_world_coords(
-                &collision_solver.edge_direction_object,
-                &mut edge_direction_world,
-            );
+            .world_from_object
+            .get()
+            .transform_point3(collision_solver.point_object);
+        let edge_to_world = edge_ledge_cache.cache_object.world_from_object.get();
+        let edge_start_world = edge_to_world.transform_point3(collision_solver.edge_start_object);
+        let edge_direction_world =
+            edge_to_world.transform_vector3(collision_solver.edge_direction_object);
 
         let point_to_edge_start = edge_start_world - point_world;
-        let mut cross_product = FloatPoint::default();
-        cross_product.calculate_cross_product(&point_to_edge_start, &edge_direction_world);
-
-        edge_ledge_cache
-            .cache_object
-            .transform_vector_to_object_coords(
-                &cross_product,
-                &mut collision_solver.edge_perpendicular_object,
-            );
-        collision_solver.edge_perpendicular_object.normalize();
+        let cross_product = point_to_edge_start.cross(edge_direction_world);
+        collision_solver.edge_perpendicular_object =
+            (edge_to_world.matrix3.transpose() * cross_product).normalize();
 
         if let Some(time) = collision_solver.find_first_time_for_collision_value(
             self.target_min_distance.collision_distance() + radius,
@@ -815,14 +765,13 @@ impl MinDistanceEventSolver {
         let mut point_face_solver = PointFaceCollisionSolver::default();
         point_face_solver.set_max_deviation(self.worst_case_speed);
 
-        point_face_solver.point_object.set(&point_object);
+        point_face_solver.point_object = point_object;
 
         let faces: [Rc<CompactEdge>; 2] = [edge.clone(), edge.opposite()];
 
         let mut face_index: i32 = 0;
         while face_index <= 1 {
             let face = &faces[face_index as usize];
-            let mut face_edge_direction = FloatPoint::default();
             let face_start_object =
                 CompactLedgeSolver::get_object_coordinates_cache(face, edge_ledge_cache);
             let face_next_object =
@@ -831,21 +780,12 @@ impl MinDistanceEventSolver {
                 &face.previous(),
                 edge_ledge_cache,
             );
-            face_edge_direction.subtract(&face_next_object, &face_start_object);
-            let mut face_hesse = FloatPoint::default();
-            face_hesse.set_perpendicular_to_three_points(
-                &face_start_object,
-                &face_previous_object,
-                &face_next_object,
-            );
-            point_face_solver
-                .hesse_of_area_object
-                .calculate_cross_product(&face_edge_direction, &face_hesse);
-            point_face_solver.hesse_of_area_object.normalize();
+            let face_edge_direction = face_next_object - face_start_object;
+            let face_hesse = face_edge_direction.cross(face_previous_object - face_start_object);
+            point_face_solver.hesse_of_area_object =
+                face_edge_direction.cross(face_hesse).normalize();
 
-            point_face_solver
-                .point_of_area_object
-                .set(&face_start_object);
+            point_face_solver.point_of_area_object = face_start_object;
 
             if let Some(time) = point_face_solver.find_first_time_for_value(
                 -MinDistanceSettings::instance()
@@ -871,7 +811,7 @@ impl MinDistanceEventSolver {
         }
 
         let point_radius_vector = point_object;
-        let point_speed = point_radius_vector.fast_length() * point_core.absolute_omega.get()
+        let point_speed = point_radius_vector.length() * point_core.absolute_omega.get()
             + point_ledge_cache
                 .owner_object
                 .physical_core
@@ -894,14 +834,12 @@ impl MinDistanceEventSolver {
         let max_deviation: f32 =
             (point_speed + edge_speed) / min_possible_distance + sum_absolute_omega;
 
-        let mut edge_edge_solver = PointEdgeToEdgeEdgeSolver::default();
-
-        edge_edge_solver.point_object.set(&point_object);
-        edge_edge_solver.edge_start_object.set(&edge_start_object);
-        edge_edge_solver
-            .edge_direction_object
-            .subtract(&edge_end_object, &edge_start_object);
-        edge_edge_solver.edge_direction_object.normalize();
+        let mut edge_edge_solver = PointEdgeToEdgeEdgeSolver {
+            point_object,
+            edge_start_object,
+            edge_direction_object: (edge_end_object - edge_start_object).normalize(),
+            ..Default::default()
+        };
         edge_edge_solver.set_max_deviation(max_deviation);
         let collision_distance = self.target_min_distance.collision_distance();
         let distance: f32 = if current_distance < collision_distance {
@@ -926,10 +864,8 @@ impl MinDistanceEventSolver {
                 point_ledge_cache,
             );
 
-            edge_edge_solver
-                .neighbor_edge_direction_object
-                .subtract(&neighbor_end_object, &point_object);
-            edge_edge_solver.neighbor_edge_direction_object.normalize();
+            edge_edge_solver.neighbor_edge_direction_object =
+                (neighbor_end_object - point_object).normalize();
 
             if let Some(time) = edge_edge_solver.find_first_time_for_value(
                 sector_change_threshold,
@@ -960,8 +896,7 @@ impl MinDistanceEventSolver {
 
         self.event_time_out = self.max_time;
 
-        let mut ball_center_object = FloatPoint::default();
-        ball_center_object.set_to_zero();
+        let ball_center_object = Vec3::ZERO;
 
         let mut collision_solver = PointEdgeCollisionSolver::default();
         let edge_start_object =
@@ -969,45 +904,24 @@ impl MinDistanceEventSolver {
         let edge_end_object =
             CompactLedgeSolver::get_object_coordinates_cache(&edge.next(), edge_ledge_cache);
 
-        collision_solver.point_object.set(&ball_center_object);
-        collision_solver.edge_start_object.set(&edge_start_object);
-        collision_solver
-            .edge_direction_object
-            .subtract(&edge_end_object, &edge_start_object);
-        collision_solver.edge_direction_object.normalize();
+        collision_solver.point_object = ball_center_object;
+        collision_solver.edge_start_object = edge_start_object;
+        collision_solver.edge_direction_object = (edge_end_object - edge_start_object).normalize();
         collision_solver.set_max_deviation(self.max_collision_speed);
         let radius = self.target_min_distance.sum_extra_radius.get();
         collision_solver.plane_offset =
             0.5f32 * (self.target_min_distance.collision_distance() + radius);
 
-        let mut edge_start_world = FloatPoint::default();
-        let mut edge_direction_world = FloatPoint::default();
         let ball_center_world = ball_object_cache.world_from_object.get().translation;
-
-        edge_ledge_cache
-            .cache_object
-            .transform_position_to_world_coords(
-                &collision_solver.edge_start_object,
-                &mut edge_start_world,
-            );
-        edge_ledge_cache
-            .cache_object
-            .transform_vector_to_world_coords(
-                &collision_solver.edge_direction_object,
-                &mut edge_direction_world,
-            );
+        let edge_to_world = edge_ledge_cache.cache_object.world_from_object.get();
+        let edge_start_world = edge_to_world.transform_point3(collision_solver.edge_start_object);
+        let edge_direction_world =
+            edge_to_world.transform_vector3(collision_solver.edge_direction_object);
 
         let ball_to_edge_start = edge_start_world - ball_center_world;
-        let mut cross_product = FloatPoint::default();
-        cross_product.calculate_cross_product(&ball_to_edge_start, &edge_direction_world);
-
-        edge_ledge_cache
-            .cache_object
-            .transform_vector_to_object_coords(
-                &cross_product,
-                &mut collision_solver.edge_perpendicular_object,
-            );
-        collision_solver.edge_perpendicular_object.normalize();
+        let cross_product = ball_to_edge_start.cross(edge_direction_world);
+        collision_solver.edge_perpendicular_object =
+            (edge_to_world.matrix3.transpose() * cross_product).normalize();
 
         if let Some(time) = collision_solver.find_first_time_for_collision_value(
             self.target_min_distance.collision_distance() + radius,
@@ -1027,14 +941,13 @@ impl MinDistanceEventSolver {
         let mut point_face_solver = PointFaceCollisionSolver::default();
         point_face_solver.set_max_deviation(self.worst_case_speed);
 
-        point_face_solver.point_object.set(&ball_center_object);
+        point_face_solver.point_object = ball_center_object;
 
         let faces: [Rc<CompactEdge>; 2] = [edge.clone(), edge.opposite()];
 
         let mut face_index: i32 = 0;
         while face_index <= 1 {
             let face = &faces[face_index as usize];
-            let mut face_edge_direction = FloatPoint::default();
             let face_start_object =
                 CompactLedgeSolver::get_object_coordinates_cache(face, edge_ledge_cache);
             let face_next_object =
@@ -1043,21 +956,12 @@ impl MinDistanceEventSolver {
                 &face.previous(),
                 edge_ledge_cache,
             );
-            face_edge_direction.subtract(&face_next_object, &face_start_object);
-            let mut face_hesse = FloatPoint::default();
-            face_hesse.set_perpendicular_to_three_points(
-                &face_start_object,
-                &face_previous_object,
-                &face_next_object,
-            );
-            point_face_solver
-                .hesse_of_area_object
-                .calculate_cross_product(&face_edge_direction, &face_hesse);
-            point_face_solver.hesse_of_area_object.normalize();
+            let face_edge_direction = face_next_object - face_start_object;
+            let face_hesse = face_edge_direction.cross(face_previous_object - face_start_object);
+            point_face_solver.hesse_of_area_object =
+                face_edge_direction.cross(face_hesse).normalize();
 
-            point_face_solver
-                .point_of_area_object
-                .set(&face_start_object);
+            point_face_solver.point_of_area_object = face_start_object;
 
             if let Some(time) = point_face_solver.find_first_time_for_value(
                 -MinDistanceSettings::instance()

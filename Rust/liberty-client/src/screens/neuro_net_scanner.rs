@@ -29,8 +29,7 @@ use crate::screens::neuro_net_inventory_handle_command;
 use crate::screens::neuro_net_inventory_handle_message;
 use crate::screens::neuro_net_inventory_setup;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
@@ -46,7 +45,7 @@ pub struct NeuroNetScanner {
 
 impl NeuroNetScanner {
     pub const IDS_SCANNER_TITLE: StringId = StringId(3019);
-    pub const SCANNER_POSITION: Vector = Vector::new(0.0, 0.076, -1.288);
+    pub const SCANNER_POSITION: Vec3 = Vec3::new(0.0, 0.076, -1.288);
     pub const VISIBLE_ROWS: u32 = 5;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
@@ -128,13 +127,13 @@ impl Window3D for NeuroNetScanner {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::screens::neuro_net_inventory_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(

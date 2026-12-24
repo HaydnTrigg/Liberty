@@ -1,7 +1,6 @@
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_graphics::textures::TextureFrame;
 use liberty_platform::PrimitiveType;
 
@@ -10,6 +9,7 @@ use super::{
     FxNodeProperties, FxParticleKind, FxParticleMotion, FxPooledAppearance, FxSphere,
     FxTextureInfo,
 };
+use glam::{Affine3, Vec3};
 
 const BLUR_TIME: f32 = 0.033_333_3;
 
@@ -147,7 +147,7 @@ impl FxBasicAppearance {
                 node,
                 Self::basic_properties(node).blend.get(),
                 &self.texture(node).frame(),
-                &Transform::identity(),
+                &Affine3::IDENTITY,
             );
             renderer.basic_batch.borrow().draw();
         }
@@ -175,7 +175,7 @@ impl FxBasicAppearance {
         while let Some(slot) = next {
             let particle = pool.particle(slot);
             next = particle.next;
-            let position = view_world.rotate_translate(particle.motion.position);
+            let position = view_world.transform_point3(particle.motion.position);
             if position.z > 0.0 {
                 continue;
             }
@@ -204,12 +204,12 @@ impl FxBasicAppearance {
                 }
             }
             let (corner3, corner2, corner1, corner0) = if motion_blur {
-                let velocity = view_world.orientation * particle.motion.velocity;
-                let mut along = Vector::cross(Vector::cross(position, velocity), position);
+                let velocity = view_world.matrix3 * particle.motion.velocity;
+                let mut along = Vec3::cross(Vec3::cross(position, velocity), position);
                 FxMath::fast_normalize(&mut along);
-                let tail = position - along * (Vector::dot(velocity, along) * BLUR_TIME);
+                let tail = position - along * (Vec3::dot(velocity, along) * BLUR_TIME);
                 along *= size;
-                let across = Vector::new(-along.y, along.x, 0.0) * aspect;
+                let across = Vec3::new(-along.y, along.x, 0.0) * aspect;
                 (
                     batch.add_vertex(
                         tail.x - along.x - across.x,
@@ -350,7 +350,7 @@ impl FxBasicAppearance {
             if alpha < 0.01 {
                 continue;
             }
-            let position = view_world.rotate_translate(particle.motion.position);
+            let position = view_world.transform_point3(particle.motion.position);
             let color =
                 FxMath::alpha_bits(alpha) | properties.color.sample_packed(parameter, age_fraction);
             let radius = size + size;

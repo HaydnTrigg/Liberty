@@ -1,13 +1,13 @@
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{FastMath, Vector};
 use liberty_platform::PrimitiveType;
 
 use super::{
     FxAppearance, FxBatchQueue, FxMath, FxNode, FxNodeProperties, FxParticleKind, FxParticleMotion,
     FxPooledAppearance, FxRectAppearanceProperties, FxSphere, FxTextureInfo, RectParticle,
 };
+use glam::Vec3;
 
 const BLUR_TIME: f32 = 0.03333;
 
@@ -158,11 +158,11 @@ impl FxRectAppearance {
         let centered = properties.center_on_position.get();
         let angle_fade = properties.viewing_angle_fade.get();
 
-        let world_to_appearance = node.world.get().general_inverse();
+        let world_to_appearance = node.world.get().inverse();
         let mut shown_frame = -1;
         let mut frame = texture.frame();
         FxAppearance::flip_frame(&mut frame, properties);
-        let camera = world_to_appearance.rotate_translate(renderer.camera().position());
+        let camera = world_to_appearance.transform_point3(renderer.camera().position());
         let parameter = node.parameter.get();
         let lod = properties.lod_curve.sample(parameter, node.intensity.get());
         let pool = RectParticle::pool(&renderer).borrow();
@@ -180,21 +180,21 @@ impl FxRectAppearance {
             }
             let position = particle.motion.position;
             let mut direction = particle.motion.velocity;
-            let speed = FastMath::length(direction);
+            let speed = direction.length();
             direction = if speed <= 0.000001 {
-                Vector::new(0.0, 1.0, 0.0)
+                Vec3::new(0.0, 1.0, 0.0)
             } else {
                 direction / speed
             };
             let mut to_eye = position - camera;
             if angle_fade {
-                let eye_distance = FastMath::length(to_eye);
+                let eye_distance = to_eye.length();
                 to_eye = if eye_distance <= 0.000001 {
-                    Vector::new(0.0, 1.0, 0.0)
+                    Vec3::new(0.0, 1.0, 0.0)
                 } else {
                     to_eye / eye_distance
                 };
-                let alignment = Vector::dot(to_eye, direction).abs();
+                let alignment = Vec3::dot(to_eye, direction).abs();
                 if alignment > Self::FADE_END {
                     continue;
                 }
@@ -234,8 +234,8 @@ impl FxRectAppearance {
                 (position, direction * reach + position)
             };
 
-            let mut side = Vector::cross(direction, to_eye);
-            let side_length = FastMath::length(side);
+            let mut side = Vec3::cross(direction, to_eye);
+            let side_length = side.length();
             if side_length <= 0.000001 {
                 continue;
             }

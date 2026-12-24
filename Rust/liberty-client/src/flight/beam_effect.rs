@@ -22,9 +22,8 @@ use crate::flight::Space;
 use crate::flight::effect_delete;
 use crate::flight::effect_in_view;
 use crate::flight::effect_stop;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CullMode;
 use liberty_platform::Log;
@@ -132,7 +131,7 @@ impl BeamEffect {
         states.cull_mode = CullMode::Clockwise;
         states.color_vertex = false;
     }
-    pub fn draw_spear(&self, world: Transform, traveled: f32, fade: f32) {
+    pub fn draw_spear(&self, world: Affine3, traveled: f32, fade: f32) {
         let look = self.required_look();
         let builder = Self::builder();
         let mut width = look.core_width.get();
@@ -146,23 +145,23 @@ impl BeamEffect {
         let tip = look.tip_length.get() - width;
         let tail = look.tail_length.get() - width;
 
-        let core_x = Vector::new(width, 0.0, 0.0);
-        let core_y = Vector::new(0.0, width, 0.0);
-        let head_x = Vector::new(head, 0.0, 0.0);
-        let head_y = Vector::new(0.0, head, 0.0);
-        let front = Vector::new(0.0, 0.0, -(tip * traveled + width));
-        let back = Vector::new(0.0, 0.0, tail * traveled + width);
+        let core_x = Vec3::new(width, 0.0, 0.0);
+        let core_y = Vec3::new(0.0, width, 0.0);
+        let head_x = Vec3::new(head, 0.0, 0.0);
+        let head_y = Vec3::new(0.0, head, 0.0);
+        let front = Vec3::new(0.0, 0.0, -(tip * traveled + width));
+        let back = Vec3::new(0.0, 0.0, tail * traveled + width);
         let center = world.translation;
-        let core_right = world * core_x;
-        let core_left = world * -core_x;
-        let core_up = world * core_y;
-        let core_down = world * -core_y;
-        let head_right = world * head_x;
-        let head_left = world * -head_x;
-        let head_up = world * head_y;
-        let head_down = world * -head_y;
-        let tip_point = world * front;
-        let tail_point = world * back;
+        let core_right = world.transform_point3(core_x);
+        let core_left = world.transform_point3(-core_x);
+        let core_up = world.transform_point3(core_y);
+        let core_down = world.transform_point3(-core_y);
+        let head_right = world.transform_point3(head_x);
+        let head_left = world.transform_point3(-head_x);
+        let head_up = world.transform_point3(head_y);
+        let head_down = world.transform_point3(-head_y);
+        let tip_point = world.transform_point3(front);
+        let tail_point = world.transform_point3(back);
 
         let mut head_start = 0.0f32;
         let mut head_end = 0.0f32;
@@ -258,7 +257,7 @@ impl BeamEffect {
         builder.index_triangle(trail_center_vertex, tail_vertex, core_up_vertex);
         builder.index_triangle(trail_center_vertex, tail_vertex, core_down_vertex);
     }
-    pub fn draw_bolt(&self, world: Transform, traveled: f32, fade: f32) {
+    pub fn draw_bolt(&self, world: Affine3, traveled: f32, fade: f32) {
         let look = self.required_look();
         let builder = Self::builder();
         let mut width = look.core_width.get();
@@ -282,29 +281,29 @@ impl BeamEffect {
             core = 0.0;
         }
 
-        let core_x = Vector::new(width, 0.0, 0.0);
-        let core_y = Vector::new(0.0, width, 0.0);
-        let head_x = Vector::new(head, 0.0, 0.0);
-        let head_y = Vector::new(0.0, head, 0.0);
-        let offset = Vector::new(0.0, 0.0, core * traveled);
-        let front = Vector::new(0.0, 0.0, -(tip * traveled + width));
-        let back = Vector::new(0.0, 0.0, tail * traveled + width);
+        let core_x = Vec3::new(width, 0.0, 0.0);
+        let core_y = Vec3::new(0.0, width, 0.0);
+        let head_x = Vec3::new(head, 0.0, 0.0);
+        let head_y = Vec3::new(0.0, head, 0.0);
+        let offset = Vec3::new(0.0, 0.0, core * traveled);
+        let front = Vec3::new(0.0, 0.0, -(tip * traveled + width));
+        let back = Vec3::new(0.0, 0.0, tail * traveled + width);
         let center = world.translation;
-        let core_right = world * core_x;
-        let core_left = world * -core_x;
-        let core_up = world * core_y;
-        let core_down = world * -core_y;
-        let head_right = world * head_x;
-        let head_left = world * -head_x;
-        let head_up = world * head_y;
-        let head_down = world * -head_y;
-        let tip_point = world * front;
-        let tail_point = world * (back + offset);
-        let core_end = world * offset;
-        let core_end_right = world * (core_x + offset);
-        let core_end_left = world * (-core_x + offset);
-        let core_end_up = world * (core_y + offset);
-        let core_end_down = world * (-core_y + offset);
+        let core_right = world.transform_point3(core_x);
+        let core_left = world.transform_point3(-core_x);
+        let core_up = world.transform_point3(core_y);
+        let core_down = world.transform_point3(-core_y);
+        let head_right = world.transform_point3(head_x);
+        let head_left = world.transform_point3(-head_x);
+        let head_up = world.transform_point3(head_y);
+        let head_down = world.transform_point3(-head_y);
+        let tip_point = world.transform_point3(front);
+        let tail_point = world.transform_point3(back + offset);
+        let core_end = world.transform_point3(offset);
+        let core_end_right = world.transform_point3(core_x + offset);
+        let core_end_left = world.transform_point3(-core_x + offset);
+        let core_end_up = world.transform_point3(core_y + offset);
+        let core_end_down = world.transform_point3(-core_y + offset);
 
         let mut head_start = 0.0f32;
         let mut head_end = 0.0f32;
@@ -486,7 +485,7 @@ impl Effect for BeamEffect {
     fn effect_rc(&self) -> Rc<dyn Effect> {
         self.rc()
     }
-    fn get_sphere(&self, center: &mut Vector) -> f32 {
+    fn get_sphere(&self, center: &mut Vec3) -> f32 {
         let world = self.get_world_transform();
         *center = world.translation;
         self.radius
@@ -497,9 +496,9 @@ impl Effect for BeamEffect {
     fn update_visibility(&self, _seconds: f32, camera: &Rc<dyn IRenderCamera>) -> bool {
         if Self::with_texture(|texture| texture.borrow().is_some()) {
             if self.base.priority.get() >= EffectSystem::minimum_priority() {
-                let mut center = Vector::default();
+                let mut center = Vec3::default();
                 let radius = self.get_sphere(&mut center);
-                let view = camera.inverse_transform().rotate_translate(center);
+                let view = camera.inverse_transform().transform_point3(center);
                 let depth = -view.z;
                 if depth + radius > camera.z_near() {
                     let distance = EffectTypes::require(self.base.kind.get()).draw_distance();

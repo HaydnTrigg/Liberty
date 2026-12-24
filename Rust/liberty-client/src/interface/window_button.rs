@@ -7,11 +7,9 @@ use crate::interface::Object3D;
 use crate::interface::WindowManager;
 use crate::interface::WindowObject;
 use crate::interface::WindowObjectBase;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::OrientationMatrices;
 use liberty_game::common::ScreenProjection;
 use std::cell::Cell;
@@ -19,7 +17,7 @@ use std::rc::Rc;
 
 pub struct WindowButtonBase {
     pub base: WindowObjectBase,
-    pub base_2: Cell<Transform>,
+    pub base_2: Cell<Affine3>,
     pub mouse_over: Cell<bool>,
     pub angle: Cell<f32>,
     pub speed: f32,
@@ -29,7 +27,7 @@ impl WindowButtonBase {
     pub fn new() -> Self {
         Self {
             base: WindowObjectBase::new(),
-            base_2: Cell::new(Transform::identity()),
+            base_2: Cell::new(Affine3::IDENTITY),
             mouse_over: Cell::new(false),
             angle: Cell::new(0.0),
             speed: 180.0,
@@ -41,7 +39,7 @@ impl WindowButtonBase {
         }
 
         let mut radius = -1.0;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         if let Some(instance) = object.instance() {
             (radius, center) = instance.get_bounding_sphere(true);
             center += instance.position();
@@ -98,14 +96,14 @@ pub trait WindowButton: WindowObject {
     fn window_button_rc(&self) -> Rc<dyn WindowButton>;
 }
 
-pub fn window_button_turn_to<This: WindowButton + ?Sized>(this: &This, orientation: Matrix3) {
+pub fn window_button_turn_to<This: WindowButton + ?Sized>(this: &This, orientation: Mat3) {
     let mut transform = this.window3_d_base().transform.get();
-    transform.orientation = orientation;
+    transform.matrix3 = orientation;
     this.window_button_base().base_2.set(transform);
     this.set_transform(transform);
 }
 
-pub fn window_button_move_to<This: WindowButton + ?Sized>(this: &This, position: Vector) {
+pub fn window_button_move_to<This: WindowButton + ?Sized>(this: &This, position: Vec3) {
     let base = &this.window_button_base().base_2;
     let mut transform = base.get();
     transform.translation = position;
@@ -113,17 +111,17 @@ pub fn window_button_move_to<This: WindowButton + ?Sized>(this: &This, position:
     this.set_transform(transform);
 }
 
-pub fn window_button_on_mouse_over<This: WindowButton + ?Sized>(this: &This, mouse: Vector) {
+pub fn window_button_on_mouse_over<This: WindowButton + ?Sized>(this: &This, mouse: Vec3) {
     this.window_button_base()
         .mouse_over
         .set(this.hit_test(mouse));
 }
 
-pub fn window_button_on_mouse_leave<This: WindowButton + ?Sized>(this: &This, _mouse: Vector) {
+pub fn window_button_on_mouse_leave<This: WindowButton + ?Sized>(this: &This, _mouse: Vec3) {
     this.window_button_base().mouse_over.set(false);
 }
 
-pub fn window_button_hit_test<This: WindowButton + ?Sized>(this: &This, _mouse: Vector) -> bool {
+pub fn window_button_hit_test<This: WindowButton + ?Sized>(this: &This, _mouse: Vec3) -> bool {
     let mut screen_bounds = ViewPane::default();
     if !WindowButtonBase::get_screen_bounds(&this.window_object_base().object, &mut screen_bounds) {
         return false;
@@ -148,9 +146,9 @@ pub fn window_button_update<This: WindowButton + ?Sized>(this: &This) {
     ));
 
     let place = base.base_2.get();
-    this.set_transform(Transform::new(
-        place.orientation
-            * OrientationMatrices::from_yaw_pitch_roll(Vector::new(0.0, base.angle.get(), 0.0)),
+    this.set_transform(Affine3::from_mat3_translation(
+        place.matrix3
+            * OrientationMatrices::from_yaw_pitch_roll(Vec3::new(0.0, base.angle.get(), 0.0)),
         place.translation,
     ));
 

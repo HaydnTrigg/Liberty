@@ -31,8 +31,7 @@ use crate::screens::NeuroNet;
 use crate::screens::NeuroNetPause;
 use crate::screens::current;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::StringId;
 use liberty_platform::VirtualKey;
 use std::cell::Cell;
@@ -103,13 +102,13 @@ impl Window3D for NeuroNetError {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -122,7 +121,7 @@ impl Window3D for NeuroNetError {
             Some("Frame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\errorexplanation.cmp"),
-                position: Vector::new(0.0, 0.0, -1.7),
+                position: Vec3::new(0.0, 0.0, -1.7),
                 hardpoint: None,
                 size: GeneralDialogs::ORIGIN,
                 z_enable: false,
@@ -138,7 +137,7 @@ impl Window3D for NeuroNetError {
             Some("Text"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(0.0, 0.0, -1.0),
+                position: Vec3::new(0.0, 0.0, -1.0),
                 hardpoint: None,
                 width: 0.53,
                 height: 0.1335,
@@ -154,8 +153,8 @@ impl Window3D for NeuroNetError {
             Some("ErrorOkayButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(-0.012, -0.075, -1.0),
-                size: Vector::new(0.133, 0.026, 0.0),
+                position: Vec3::new(-0.012, -0.075, -1.0),
+                size: Vec3::new(0.133, 0.026, 0.0),
                 white: false,
                 tool_tip: StringId::None,
                 command: UserCommand::None,
@@ -167,7 +166,7 @@ impl Window3D for NeuroNetError {
             Some("ErrorOkayText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(-0.023, -0.09, -1.0),
+                position: Vec3::new(-0.023, -0.09, -1.0),
                 hardpoint: None,
                 width: 0.158,
                 height: 0.06,
@@ -224,7 +223,7 @@ impl WindowControl for NeuroNetError {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         GeneralDialogs::show_dialog_at(&self.window_control_rc(), offset);
     }
     fn handle_message(

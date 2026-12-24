@@ -53,9 +53,7 @@ use crate::common::WatchableState;
 use crate::common::equipment_archetype_as;
 use crate::common::notifications::Notification;
 use crate::common::notifications::SystemGateNotification;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -454,9 +452,9 @@ impl Solar {
         }
         self.update_zones();
     }
-    pub fn get_atmosphere_immersion(&self, position: Vector) -> f32 {
+    pub fn get_atmosphere_immersion(&self, position: Vec3) -> f32 {
         let range = self.atmosphere_range.get();
-        if range > 0.0 && (position - self.get_position()).magnitude_squared() < range * range {
+        if range > 0.0 && (position - self.get_position()).length_squared() < range * range {
             return 1.0;
         }
         0.0
@@ -712,15 +710,15 @@ impl GameObject for Solar {
     fn game_object_rc(&self) -> Rc<dyn GameObject> {
         self.rc()
     }
-    fn get_velocity(&self) -> Vector {
-        Vector::new(0.0, 0.0, 0.0)
+    fn get_velocity(&self) -> Vec3 {
+        Vec3::new(0.0, 0.0, 0.0)
     }
-    fn get_angular_velocity(&self) -> Vector {
+    fn get_angular_velocity(&self) -> Vec3 {
         if self.is_planetary() && self.game_object_base().physical.borrow().is_some() {
             let this: Rc<dyn GameObject> = self.rc();
             return self.get_orientation() * PhysicsSystem::get_local_angular_velocity(&this);
         }
-        Vector::new(0.0, 0.0, 0.0)
+        Vec3::new(0.0, 0.0, 0.0)
     }
     fn open(&self, root: Rc<dyn ArchetypeRoot>) {
         crate::common::simple_object_open(self, root)
@@ -741,13 +739,13 @@ impl GameObject for Solar {
     fn unmake_physical(&self) {
         crate::common::simple_object_unmake_physical(self)
     }
-    fn get_physical_radius(&self, center: &mut Vector) -> f32 {
+    fn get_physical_radius(&self, center: &mut Vec3) -> f32 {
         crate::common::simple_object_get_physical_radius(self, center)
     }
     fn get_mass(&self) -> f32 {
         self.get_archetype().archetype_root_base().mass.get()
     }
-    fn beam_object(&self, position: Vector, orientation: Matrix3, wake: bool) {
+    fn beam_object(&self, position: Vec3, orientation: Mat3, wake: bool) {
         crate::common::simple_object_beam_object(self, position, orientation, wake)
     }
 }
@@ -762,23 +760,23 @@ impl SimpleObject for Solar {
     fn is_targetable(&self) -> bool {
         crate::common::equipped_object_is_targetable(self)
     }
-    fn initialize_physics(&self, _velocity: Vector, angular_velocity: Vector) {
+    fn initialize_physics(&self, _velocity: Vec3, angular_velocity: Vec3) {
         let parameters = PhysicsSystemCreateParameters::new();
         parameters
             .collision_group
             .set(PhysicsSystem::collision_group_of(
                 self.simple_object_base().id.get(),
             ));
-        if angular_velocity.magnitude_squared() > 0.0 {
+        if angular_velocity.length_squared() > 0.0 {
             parameters.unmovable.set(false);
             parameters.linear_damping.set(1.0e12);
-            parameters.angular_damping.set(Vector::default());
+            parameters.angular_damping.set(Vec3::default());
         } else {
             parameters.unmovable.set(true);
             parameters.linear_damping.set(1000000.0);
             parameters
                 .angular_damping
-                .set(Vector::new(1000000.0, 1000000.0, 1000000.0));
+                .set(Vec3::new(1000000.0, 1000000.0, 1000000.0));
         }
         parameters
             .mass
@@ -912,22 +910,22 @@ impl IInstanceHandler for Solar {
     fn destroy_instance(&self) {
         crate::common::game_object_destroy_instance(self)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         crate::common::engine_object_set_position(self, position)
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         crate::common::engine_object_get_position(self)
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         crate::common::engine_object_set_orientation(self, orientation)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         crate::common::engine_object_get_orientation(self)
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         crate::common::engine_object_set_transform(self, transform)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         crate::common::engine_object_get_transform(self)
     }
     fn joint_changed(&self) -> bool {

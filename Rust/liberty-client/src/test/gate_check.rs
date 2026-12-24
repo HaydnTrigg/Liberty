@@ -1,7 +1,7 @@
 use crate::flight::Space;
 use crate::test::Autopilot;
 use crate::test::TestDriver;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::ObjectType;
 use liberty_game::common::ai::BehaviorType;
@@ -36,8 +36,8 @@ impl GateCheck {
         };
         GATE_CHECK_CHECKED.set(true);
         let from = player.get_position() - gate.get_position();
-        let axis = gate.get_orientation().get_k();
-        let off = (from - axis * Vector::dot(from, axis)).magnitude();
+        let axis = gate.get_orientation().z_axis;
+        let off = (from - axis * Vec3::dot(from, axis)).length();
         let text = format!("jumping through a gate {off:.0} m off its axis");
         TestDriver::report(&text);
         if off > Self::MAX_OFF_AXIS {

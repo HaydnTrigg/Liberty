@@ -51,8 +51,7 @@ use crate::screens::neuro_net_inventory_handle_message;
 use crate::screens::same_object;
 use crate::screens::tab_category;
 use crate::screens::to_upper_invariant;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::text::AsciiLowerCaseComparer;
 use liberty_game::ResourceFormat;
 use liberty_game::common::Archetype;
@@ -768,13 +767,13 @@ impl Window3D for NeuroNetDealer {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::screens::neuro_net_inventory_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -1397,7 +1396,7 @@ impl NeuroNetDealerControlSet {
             Some("PlayerTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(origin_x + 0.219, -0.039, 0.0),
+                position: Vec3::new(origin_x + 0.219, -0.039, 0.0),
                 hardpoint: None,
                 width: 0.394,
                 height: 0.03,
@@ -1415,8 +1414,8 @@ impl NeuroNetDealerControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_item_select"),
-                    position: Vector::new(origin_x + 0.067, row_offset - 0.131, 0.0),
-                    size: Vector::new(0.035, 0.0335, 0.0),
+                    position: Vec3::new(origin_x + 0.067, row_offset - 0.131, 0.0),
+                    size: Vec3::new(0.035, 0.0335, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -1428,8 +1427,8 @@ impl NeuroNetDealerControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_item_select"),
-                    position: Vector::new(origin_x + 0.248, row_offset - 0.131, 0.0),
-                    size: Vector::new(0.138, 0.034, 0.0),
+                    position: Vec3::new(origin_x + 0.248, row_offset - 0.131, 0.0),
+                    size: Vec3::new(0.138, 0.034, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -1441,9 +1440,9 @@ impl NeuroNetDealerControlSet {
                 Some(&name),
                 StaticSpec {
                     model: Some("equipment\\models\\weapons\\li_rad_launcher.cmp"),
-                    position: Vector::new(origin_x + 0.067, row_offset - 0.131, 0.0),
+                    position: Vec3::new(origin_x + 0.067, row_offset - 0.131, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.036, 0.041, 0.0),
+                    size: Vec3::new(0.036, 0.041, 0.0),
                     z_enable: false,
                     z_clear: false,
                     no_mesh_render: false,
@@ -1458,7 +1457,7 @@ impl NeuroNetDealerControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(origin_x + 0.256, row_offset - 0.118, 0.0),
+                    position: Vec3::new(origin_x + 0.256, row_offset - 0.118, 0.0),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.04,
@@ -1473,7 +1472,7 @@ impl NeuroNetDealerControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(origin_x + 0.174, row_offset - 0.148, 0.0),
+                    position: Vec3::new(origin_x + 0.174, row_offset - 0.148, 0.0),
                     hardpoint: None,
                     width: 0.1,
                     height: 0.04,
@@ -1488,7 +1487,7 @@ impl NeuroNetDealerControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(
+                    position: Vec3::new(
                         price_offset_x + (origin_x + 0.293),
                         row_offset - 0.152,
                         0.0,
@@ -1508,9 +1507,9 @@ impl NeuroNetDealerControlSet {
                     Some(&name),
                     StaticSpec {
                         model: Some("Interface\\NeuroNet\\Inventory\\INV_green_square.3db"),
-                        position: Vector::new(origin_x + 0.365, row_offset - 0.148, 0.0001),
+                        position: Vec3::new(origin_x + 0.365, row_offset - 0.148, 0.0001),
                         hardpoint: None,
-                        size: Vector::new(0.012, 0.012, 0.0),
+                        size: Vec3::new(0.012, 0.012, 0.0),
                         z_enable: false,
                         z_clear: false,
                         no_mesh_render: false,
@@ -1526,14 +1525,14 @@ impl NeuroNetDealerControlSet {
             Some("InfoCard_Info"),
             1.09,
             0.255,
-            Vector::new(0.09, -0.537, 0.0),
+            Vec3::new(0.09, -0.537, 0.0),
             true,
         );
         let facts = window.create_rich_text(
             Some("InfoCard_Facts"),
             0.5,
             0.265,
-            Vector::new(0.09, -0.537, 0.0),
+            Vec3::new(0.09, -0.537, 0.0),
             true,
         );
         facts.hide();
@@ -1541,7 +1540,7 @@ impl NeuroNetDealerControlSet {
             Some("InfoCard_Stats"),
             0.29,
             0.265,
-            Vector::new(0.69, -0.537, 0.0),
+            Vec3::new(0.69, -0.537, 0.0),
             true,
         );
         statistic_names.hide();
@@ -1549,7 +1548,7 @@ impl NeuroNetDealerControlSet {
             Some("InfoCard_Values"),
             0.17,
             0.265,
-            Vector::new(0.99, -0.537, 0.0),
+            Vec3::new(0.99, -0.537, 0.0),
             true,
         );
         statistic_values.hide();
@@ -1560,7 +1559,7 @@ impl NeuroNetDealerControlSet {
         ));
         window.create_scroll(
             Some("Inventory_Scroll"),
-            Vector::new(origin_x + 0.3989, -0.099, 0.0),
+            Vec3::new(origin_x + 0.3989, -0.099, 0.0),
             0.019,
             0.335,
             ScrollRange {
@@ -1577,9 +1576,9 @@ impl NeuroNetDealerControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(1.251, -0.04, 0.0),
+                offset: Vec3::new(1.251, -0.04, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -1592,7 +1591,7 @@ impl NeuroNetDealerControlSet {
             Some("WelcomeText"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(0.645, -0.05, 0.0),
+                position: Vec3::new(0.645, -0.05, 0.0),
                 hardpoint: None,
                 width: 0.37,
                 height: 0.06,
@@ -1613,9 +1612,9 @@ impl NeuroNetDealerControlSet {
             Some("WelcomeLine"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\Inventory\\partitionline.3db"),
-                position: Vector::new(0.643, line_y, 0.0),
+                position: Vec3::new(0.643, line_y, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -1648,7 +1647,7 @@ impl NeuroNetDealerControlSet {
             Some("WelcomeHelp"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.657, help_y, 0.0),
+                position: Vec3::new(0.657, help_y, 0.0),
                 hardpoint: None,
                 width: 0.35,
                 height: 0.06,
@@ -1677,7 +1676,7 @@ impl NeuroNetDealerControlSet {
             Some("BuyText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(0.683, -0.081, 0.0),
+                position: Vec3::new(0.683, -0.081, 0.0),
                 hardpoint: None,
                 width: 0.164,
                 height: 0.06,
@@ -1691,9 +1690,9 @@ impl NeuroNetDealerControlSet {
             Some("BuyArrow"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\Inventory\\INV_buyarrow.3db"),
-                position: Vector::new(0.563, -0.074, 0.0),
+                position: Vec3::new(0.563, -0.074, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -1707,7 +1706,7 @@ impl NeuroNetDealerControlSet {
             Some("SellText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(0.601, -0.081, 0.0),
+                position: Vec3::new(0.601, -0.081, 0.0),
                 hardpoint: None,
                 width: 0.164,
                 height: 0.06,
@@ -1721,9 +1720,9 @@ impl NeuroNetDealerControlSet {
             Some("SellArrow"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\Inventory\\INV_sellarrow.3db"),
-                position: Vector::new(0.726, -0.073, 0.0),
+                position: Vec3::new(0.726, -0.073, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -1737,8 +1736,8 @@ impl NeuroNetDealerControlSet {
             Some("BuySellTradeButton"),
             WireButtonSpec {
                 sound: Some("ui_item_select"),
-                position: Vector::new(0.645, -0.073, 0.0),
-                size: Vector::new(0.134, 0.026, 0.0),
+                position: Vec3::new(0.645, -0.073, 0.0),
+                size: Vec3::new(0.134, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetDealer::IDS_BUY,
                 command: UserCommand::None,
@@ -1747,16 +1746,16 @@ impl NeuroNetDealerControlSet {
         );
         let transfer_button = window.create_wire_static(
             Some("TransferItemButton"),
-            Vector::new(transfer_x + 0.067, transfer_y - 0.131, 0.0),
-            Vector::new(0.035, 0.0335, 0.0),
+            Vec3::new(transfer_x + 0.067, transfer_y - 0.131, 0.0),
+            Vec3::new(0.035, 0.0335, 0.0),
             false,
             StringId::None,
             None,
         );
         let transfer_view = window.create_wire_static(
             Some("TransferItemView"),
-            Vector::new(0.683, transfer_y - 0.131, 0.0),
-            Vector::new(0.138, 0.034, 0.0),
+            Vec3::new(0.683, transfer_y - 0.131, 0.0),
+            Vec3::new(0.138, 0.034, 0.0),
             false,
             StringId::None,
             None,
@@ -1765,9 +1764,9 @@ impl NeuroNetDealerControlSet {
             Some("TransferItemMesh"),
             StaticSpec {
                 model: Some("equipment\\models\\weapons\\li_rad_launcher.cmp"),
-                position: Vector::new(transfer_x + 0.067, transfer_y - 0.131, 0.0),
+                position: Vec3::new(transfer_x + 0.067, transfer_y - 0.131, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.036, 0.041, 0.0),
+                size: Vec3::new(0.036, 0.041, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -1781,7 +1780,7 @@ impl NeuroNetDealerControlSet {
             Some("TransferItemName"),
             TextSpec {
                 font: Some("ItemName"),
-                position: Vector::new(transfer_x + 0.256, transfer_y - 0.118, 0.0),
+                position: Vec3::new(transfer_x + 0.256, transfer_y - 0.118, 0.0),
                 hardpoint: None,
                 width: 0.27,
                 height: 0.04,
@@ -1795,7 +1794,7 @@ impl NeuroNetDealerControlSet {
             Some("TransferItemQuantity"),
             TextSpec {
                 font: Some("ItemName"),
-                position: Vector::new(transfer_x + 0.174, transfer_y - 0.148, 0.0),
+                position: Vec3::new(transfer_x + 0.174, transfer_y - 0.148, 0.0),
                 hardpoint: None,
                 width: 0.1,
                 height: 0.04,
@@ -1809,9 +1808,9 @@ impl NeuroNetDealerControlSet {
             Some("TransferItemDamage"),
             CargoBarSpec {
                 model: "",
-                offset: Vector::new(transfer_x + 0.067, transfer_y - 0.158, 0.001),
+                offset: Vec3::new(transfer_x + 0.067, transfer_y - 0.158, 0.001),
                 hardpoint_name: None,
-                mouse_size: Vector::new(0.03, 0.003, 0.0),
+                mouse_size: Vec3::new(0.03, 0.003, 0.0),
                 label_ids: NeuroNetRepair::IDS_HEALTH_TIP,
                 color: InterfaceColors::green(),
             },
@@ -1821,7 +1820,7 @@ impl NeuroNetDealerControlSet {
             Some("TransferItemPrice"),
             TextSpec {
                 font: Some("ItemName"),
-                position: Vector::new(
+                position: Vec3::new(
                     price_offset_x + (transfer_x + 0.293),
                     transfer_y - 0.152,
                     0.0,
@@ -1839,9 +1838,9 @@ impl NeuroNetDealerControlSet {
             Some("TransferItemGoodDeal"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\Inventory\\INV_green_square.3db"),
-                position: Vector::new(transfer_x + 0.365, transfer_y - 0.148, 0.001),
+                position: Vec3::new(transfer_x + 0.365, transfer_y - 0.148, 0.001),
                 hardpoint: None,
-                size: Vector::new(0.012, 0.012, 0.0),
+                size: Vec3::new(0.012, 0.012, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -1880,7 +1879,7 @@ impl NeuroNetDealerControlSet {
             Some("QuantityPrompt"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.648, prompt_y, 0.0),
+                position: Vec3::new(0.648, prompt_y, 0.0),
                 hardpoint: None,
                 width: 0.384,
                 height: 0.06,
@@ -1892,7 +1891,7 @@ impl NeuroNetDealerControlSet {
         );
         let quantity_slider = window.create_scroll(
             Some("QuantitySlider"),
-            Vector::new(0.494, slider_y, 0.0),
+            Vec3::new(0.494, slider_y, 0.0),
             0.314,
             0.019,
             ScrollRange {
@@ -1908,7 +1907,7 @@ impl NeuroNetDealerControlSet {
             Some("QuantityText"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.706, text_y, 0.0),
+                position: Vec3::new(0.706, text_y, 0.0),
                 hardpoint: None,
                 width: 0.384,
                 height: 0.06,
@@ -1922,7 +1921,7 @@ impl NeuroNetDealerControlSet {
             Some("QuantityPrice"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.706, price_y, 0.0),
+                position: Vec3::new(0.706, price_y, 0.0),
                 hardpoint: None,
                 width: 0.384,
                 height: 0.06,
@@ -1936,7 +1935,7 @@ impl NeuroNetDealerControlSet {
             Some("QuantityTotal"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.706, total_y, 0.0),
+                position: Vec3::new(0.706, total_y, 0.0),
                 hardpoint: None,
                 width: 0.384,
                 height: 0.06,
@@ -1950,7 +1949,7 @@ impl NeuroNetDealerControlSet {
             Some("TransferPriceText"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.864, price_y, 0.0),
+                position: Vec3::new(0.864, price_y, 0.0),
                 hardpoint: None,
                 width: 0.384,
                 height: 0.06,
@@ -1964,7 +1963,7 @@ impl NeuroNetDealerControlSet {
             Some("QuantityTotalText"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.864, total_y, 0.0),
+                position: Vec3::new(0.864, total_y, 0.0),
                 hardpoint: None,
                 width: 0.384,
                 height: 0.06,
@@ -1978,7 +1977,7 @@ impl NeuroNetDealerControlSet {
             Some("ErrorHelp"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.645, -0.072, 0.0),
+                position: Vec3::new(0.645, -0.072, 0.0),
                 hardpoint: None,
                 width: 0.352,
                 height: 0.06,
@@ -1995,7 +1994,7 @@ impl NeuroNetDealerControlSet {
             Some("PlusMinus"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.677, total_y, 0.0),
+                position: Vec3::new(0.677, total_y, 0.0),
                 hardpoint: None,
                 width: 0.05,
                 height: 0.06,
@@ -2009,7 +2008,7 @@ impl NeuroNetDealerControlSet {
             Some("QuantityEdit"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.864, text_y, 0.0),
+                position: Vec3::new(0.864, text_y, 0.0),
                 hardpoint: None,
                 width: 0.384,
                 height: 0.06,
@@ -2031,8 +2030,8 @@ impl NeuroNetDealerControlSet {
                 Some("ContinueButton"),
                 WireButtonSpec {
                     sound: Some("ui_item_select"),
-                    position: Vector::new(0.645, -0.473, 0.0),
-                    size: Vector::new(0.134, 0.026, 0.0),
+                    position: Vec3::new(0.645, -0.473, 0.0),
+                    size: Vec3::new(0.134, 0.026, 0.0),
                     white: false,
                     tool_tip: NeuroNetDealer::IDS_PROCEED_TO_TRANSFER_TIP,
                     command: UserCommand::None,
@@ -2043,7 +2042,7 @@ impl NeuroNetDealerControlSet {
                 Some("ContinueText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: Vector::new(0.643, -0.4816, 0.0),
+                    position: Vec3::new(0.643, -0.4816, 0.0),
                     hardpoint: None,
                     width: 0.265,
                     height: 0.06,
@@ -2061,9 +2060,9 @@ impl NeuroNetDealerControlSet {
                         toggled_model: None,
                         sound: Some("ui_select_item"),
                         event_name: None,
-                        offset: Vector::new(1.21, -0.04, 0.0),
+                        offset: Vec3::new(1.21, -0.04, 0.0),
                         hardpoint: None,
-                        size: Vector::new(0.02, 0.02, 0.0),
+                        size: Vec3::new(0.02, 0.02, 0.0),
                         no_mesh_render: false,
                         no_color_change: false,
                         tool_tip: NeuroNetDealer::IDS_BACK_TO_SHIPS_TIP,
@@ -2075,7 +2074,7 @@ impl NeuroNetDealerControlSet {
                     Some("ShipDealerShipPrice"),
                     TextSpec {
                         font: Some("SubHeader"),
-                        position: Vector::new(1.051, -0.072, 0.0),
+                        position: Vec3::new(1.051, -0.072, 0.0),
                         hardpoint: None,
                         width: 0.403,
                         height: 0.03,
@@ -2089,7 +2088,7 @@ impl NeuroNetDealerControlSet {
                     Some("ShipBuyProblem"),
                     TextSpec {
                         font: Some("SubHeader"),
-                        position: Vector::new(0.474, -0.431, 0.0),
+                        position: Vec3::new(0.474, -0.431, 0.0),
                         hardpoint: None,
                         width: 0.36,
                         height: 0.06,

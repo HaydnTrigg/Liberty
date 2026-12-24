@@ -1,7 +1,6 @@
 use std::cell::OnceCell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{FastMath, Vector};
 use liberty_platform::PrimitiveType;
 
 use super::{
@@ -9,6 +8,7 @@ use super::{
     FxPerpAppearanceProperties, FxPooledAppearance, FxRectAppearance, FxSphere, FxTextureInfo,
     PerpParticle,
 };
+use glam::Vec3;
 
 pub(crate) struct FxPerpAppearance {
     pub pooled: FxPooledAppearance<PerpParticle>,
@@ -64,10 +64,10 @@ impl FxPerpAppearance {
                 .borrow_mut()
                 .particle_mut(particle)
                 .data
-                .up_direction = if motion.velocity.equal(Vector::new(1.0, 0.0, 0.0), 0.001) {
-                Vector::new(0.0, 0.0, 1.0)
+                .up_direction = if motion.velocity.abs_diff_eq(Vec3::new(1.0, 0.0, 0.0), 0.001) {
+                Vec3::new(0.0, 0.0, 1.0)
             } else {
-                Vector::new(1.0, 0.0, 0.0)
+                Vec3::new(1.0, 0.0, 0.0)
             };
         }
     }
@@ -153,7 +153,7 @@ impl FxPerpAppearance {
             texture.frame_count() != 1 && !properties.use_common_texture_frame.get();
         let angle_fade = properties.viewing_angle_fade.get();
 
-        let world_to_appearance = node.world.get().general_inverse();
+        let world_to_appearance = node.world.get().inverse();
         let mut frame = texture.frame();
         let mut shown_frame = -1;
         FxAppearance::flip_frame(&mut frame, properties);
@@ -173,26 +173,26 @@ impl FxPerpAppearance {
             }
             let mut direction = particle.motion.velocity;
             let previous_up = particle.data.up_direction;
-            let speed = FastMath::length(direction);
+            let speed = direction.length();
             if speed <= 0.000001 {
-                direction = Vector::new(0.0, 1.0, 0.0);
-                if Vector::new(0.0, 1.0, 0.0).equal(previous_up, 0.0001) {
-                    direction = Vector::new(1.0, 0.0, 0.0);
+                direction = Vec3::new(0.0, 1.0, 0.0);
+                if Vec3::new(0.0, 1.0, 0.0).abs_diff_eq(previous_up, 0.0001) {
+                    direction = Vec3::new(1.0, 0.0, 0.0);
                 }
             } else {
                 direction /= speed;
             }
             let position = particle.motion.position;
             if angle_fade {
-                let mut to_camera = world_to_appearance.rotate_translate(camera) - position;
-                let distance = FastMath::length(to_camera);
+                let mut to_camera = world_to_appearance.transform_point3(camera) - position;
+                let distance = to_camera.length();
                 to_camera = if distance <= 0.000001 {
-                    Vector::new(0.0, 1.0, 0.0)
+                    Vec3::new(0.0, 1.0, 0.0)
                 } else {
                     to_camera / distance
                 };
 
-                let edge_on = (1.0 - f64::from(Vector::dot(direction, to_camera).abs())) as f32;
+                let edge_on = (1.0 - f64::from(Vec3::dot(direction, to_camera).abs())) as f32;
                 if edge_on > FxRectAppearance::FADE_END {
                     continue;
                 }
@@ -221,9 +221,9 @@ impl FxPerpAppearance {
                     FxAppearance::flip_frame(&mut frame, properties);
                 }
             }
-            let mut across = Vector::cross(previous_up, direction);
+            let mut across = Vec3::cross(previous_up, direction);
             FxMath::fast_normalize(&mut across);
-            let mut new_up = Vector::cross(direction, across);
+            let mut new_up = Vec3::cross(direction, across);
             particle.data.up_direction = new_up;
             across *= half_size;
             new_up *= half_size;

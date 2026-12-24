@@ -51,10 +51,8 @@ use crate::screens::NeuroNetShipTrader;
 use crate::screens::Player;
 use crate::screens::Rollover;
 use crate::screens::ToolTip;
+use glam::{Affine3, Mat3, Vec3};
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::Archetype;
@@ -183,10 +181,10 @@ impl NavBar {
     }
     fn initial_repair_panel() -> Rc<NavBarVendorPanel> {
         NavBarVendorPanel::new(
-            Vector::new(0.0, -0.35, 0.0),
+            Vec3::new(0.0, -0.35, 0.0),
             0.08,
             "Interface\\NeuroNet\\Inventory\\repair_bakgrnd.cmp",
-            Vector::new(0.0, 0.0, -1.1),
+            Vec3::new(0.0, 0.0, -1.1),
         )
     }
     fn repair_panel() -> Rc<NavBarVendorPanel> {
@@ -194,10 +192,10 @@ impl NavBar {
     }
     fn initial_ship_dealer_panel() -> Rc<NavBarVendorPanel> {
         NavBarVendorPanel::new(
-            Vector::new(0.0, -0.35, 0.0),
+            Vec3::new(0.0, -0.35, 0.0),
             0.05,
             "Interface\\NeuroNet\\Inventory\\INV_biginforcard_center.cmp",
-            Vector::new(0.0, -0.086, -1.288),
+            Vec3::new(0.0, -0.086, -1.288),
         )
     }
     fn ship_dealer_panel() -> Rc<NavBarVendorPanel> {
@@ -205,10 +203,10 @@ impl NavBar {
     }
     fn initial_news_panel() -> Rc<NavBarVendorPanel> {
         NavBarVendorPanel::new(
-            Vector::new(0.0, -0.4, 0.0),
+            Vec3::new(0.0, -0.4, 0.0),
             0.08,
             "Interface\\NeuroNet\\NewsVendor\\NEWS_background.cmp",
-            Vector::new(0.0, -0.1, -1.498),
+            Vec3::new(0.0, -0.1, -1.498),
         )
     }
     fn news_panel() -> Rc<NavBarVendorPanel> {
@@ -283,7 +281,7 @@ impl NavBar {
     fn set_active(entry: &Rc<NavBarEntry>, active: bool) {
         entry.button.window3_d_base().active.set(active);
     }
-    fn button_offset(entry: &Rc<NavBarEntry>) -> Vector {
+    fn button_offset(entry: &Rc<NavBarEntry>) -> Vec3 {
         entry.button.window_control_base().offset.get()
     }
     fn is_button_selected(button: &Rc<dyn WindowControl>) -> bool {
@@ -679,7 +677,7 @@ impl NavBar {
         }
         let maneuver_tab = self.maneuver_tab();
         maneuver_tab.set_model(Self::TAB_MODELS[count as usize].to_string(), None);
-        maneuver_tab.set_model_offset(Vector::new(position.x, 0.295, -1.0));
+        maneuver_tab.set_model_offset(Vec3::new(position.x, 0.295, -1.0));
 
         let offset = Self::TAB_OFFSETS[count as usize];
         let mut offset_index = 0;
@@ -692,7 +690,7 @@ impl NavBar {
                 continue;
             }
             if !entry.disabled.get() {
-                let destination = Vector::new(
+                let destination = Vec3::new(
                     offset[offset_index] + position.x,
                     position.y - 0.065,
                     position.z,
@@ -739,7 +737,7 @@ impl NavBar {
                 if offset_index >= offset.len() {
                     continue;
                 }
-                let position = Vector::new(offset[offset_index], 0.007, 0.0);
+                let position = Vec3::new(offset[offset_index], 0.007, 0.0);
                 offset_index += 1;
                 entry.button.set_model_offset(position);
             }
@@ -1418,7 +1416,7 @@ impl NavBar {
             self.open_panel(entry);
         }
     }
-    pub fn create_background(&self, scale: f32, file: Option<&str>, position: Vector) {
+    pub fn create_background(&self, scale: f32, file: Option<&str>, position: Vec3) {
         self.destroy_background();
         let background = self.create_static(
             Some("ScaledBackground"),
@@ -1426,7 +1424,7 @@ impl NavBar {
                 model: file,
                 position,
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -1445,9 +1443,9 @@ impl NavBar {
             .borrow()
             .clone();
         if let Some(instance) = instance {
-            let mut transform = Transform::identity();
+            let mut transform = Affine3::IDENTITY;
             transform.translation = instance.transform().translation;
-            transform.orientation.scale(scale);
+            transform.matrix3 *= scale;
             instance.set_transform(transform);
             instance.update_joints();
         }
@@ -1477,13 +1475,13 @@ impl Window3D for NavBar {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -1495,9 +1493,9 @@ impl Window3D for NavBar {
             Some("ManeuverFrame"),
             StaticSpec {
                 model: Some("Interface\\HUD\\HUD_maneuverbox6.cmp"),
-                position: Vector::new(0.0, 0.176, -0.5),
+                position: Vec3::new(0.0, 0.176, -0.5),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -1511,9 +1509,9 @@ impl Window3D for NavBar {
             Some("ManeuverTab"),
             StaticSpec {
                 model: Some("Interface\\Baseside\\CITY_maneuvertab3.cmp"),
-                position: Vector::new(0.0, 0.282, -1.0),
+                position: Vec3::new(0.0, 0.282, -1.0),
                 hardpoint: None,
-                size: Vector::new(0.0, 0.0, 0.0),
+                size: Vec3::new(0.0, 0.0, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -1840,7 +1838,7 @@ impl IButtonScaler for NavBar {
                     window
                         .as_control()
                         .expect("The window is not a control.")
-                        .show_at(Vector::new(0.0, 0.0, -1.1));
+                        .show_at(Vec3::new(0.0, 0.0, -1.1));
                 }
             }
             HotspotBehavior::StartShipDealer => {
@@ -1861,19 +1859,14 @@ impl IButtonScaler for NavBar {
 #[derive(Default)]
 pub struct NavBarVendorPanel {
     pub this: Weak<Self>,
-    pub lowered: Vector,
+    pub lowered: Vec3,
     pub scale: f32,
     pub background: String,
-    pub background_position: Vector,
+    pub background_position: Vec3,
 }
 
 impl NavBarVendorPanel {
-    pub fn new(
-        lowered: Vector,
-        scale: f32,
-        background: &str,
-        background_position: Vector,
-    ) -> Rc<Self> {
+    pub fn new(lowered: Vec3, scale: f32, background: &str, background_position: Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             lowered,
@@ -1890,7 +1883,7 @@ impl NavBarVendorPanel {
     pub fn equality_contract(&self) -> TypeId {
         TypeId::of::<Self>()
     }
-    pub fn lowered(&self) -> Vector {
+    pub fn lowered(&self) -> Vec3 {
         self.lowered
     }
     pub fn scale(&self) -> f32 {
@@ -1899,7 +1892,7 @@ impl NavBarVendorPanel {
     pub fn background(&self) -> String {
         self.background.clone()
     }
-    pub fn background_position(&self) -> Vector {
+    pub fn background_position(&self) -> Vec3 {
         self.background_position
     }
 }

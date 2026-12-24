@@ -12,8 +12,7 @@ use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
 use crate::content::players::ContentPlayer;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -30,7 +29,7 @@ pub struct NagDistanceTowardsAction {
     pub target: RefCell<String>,
     pub distance: Cell<f32>,
     pub failure: Cell<StringId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub in_combat: Cell<bool>,
     pub out_of_combat: Cell<bool>,
 }
@@ -45,7 +44,7 @@ impl NagDistanceTowardsAction {
             target: RefCell::new(String::new()),
             distance: Cell::new(MissionNags::NAG_DISTANCE),
             failure: Cell::new(MissionBaseBase::DEFAULT_RESULT_TEXT),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             in_combat: Cell::new(false),
             out_of_combat: Cell::new(true),
         })
@@ -102,7 +101,7 @@ impl TriggerAction for NagDistanceTowardsAction {
             let z = ini.get_float(5);
             let y = ini.get_float(4);
             let x = ini.get_float(3);
-            self.position.set(Vector::new(x, y, z));
+            self.position.set(Vec3::new(x, y, z));
             if !ini.is_empty(6) {
                 self.failure.set(StringId(ini.get_int(6) as u32));
             }
@@ -140,7 +139,7 @@ impl TriggerAction for NagDistanceTowardsAction {
         nag_object.out_of_combat.set(self.out_of_combat.get());
         nag_object.has_position.set(true);
         if !target.is_empty() {
-            let mut orientation = Matrix3::default();
+            let mut orientation = Mat3::default();
             nag_object.target.set(mission.find_object_id(&target));
             let mut target_position = nag_object.target_position.get();
             SpaceObjects::get_location_orientation(

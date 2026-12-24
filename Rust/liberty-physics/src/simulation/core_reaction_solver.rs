@@ -1,17 +1,17 @@
 use std::rc::Rc;
 
 use crate::simulation::*;
-use crate::utility::*;
+use glam::{Affine3, Mat3, Vec3, Vec4};
 
 #[derive(Default)]
 pub struct CoreReactionSolver {
-    pub direction_world_space: [FloatPoint; 2],
-    pub first_cross_direction_position_core_space: [FloatPoint; 3],
-    pub second_cross_direction_position_core_space: [FloatPoint; 3],
-    pub first_cross_times_inverse_inertia: [FloatPoint; 3],
-    pub second_cross_times_inverse_inertia: [FloatPoint; 3],
-    pub velocity_from_impulse_direction_space: TransformMatrix,
-    pub delta_velocity_direction_space: FloatPoint,
+    pub direction_world_space: [Vec3; 2],
+    pub first_cross_direction_position_core_space: [Vec4; 3],
+    pub second_cross_direction_position_core_space: [Vec4; 3],
+    pub first_cross_times_inverse_inertia: [Vec4; 3],
+    pub second_cross_times_inverse_inertia: [Vec4; 3],
+    pub velocity_from_impulse_direction_space: Affine3,
+    pub delta_velocity_direction_space: Vec3,
 }
 
 impl CoreReactionSolver {
@@ -21,7 +21,7 @@ impl CoreReactionSolver {
 
     fn initialize_core_translation(
         &mut self,
-        position_world: &FloatPoint,
+        position_world: &Vec3,
         core: &Core,
         side_index: i32,
         sign: f32,
@@ -44,56 +44,30 @@ impl CoreReactionSolver {
 
         let inverse_masses = core.inverse_rotation_inertia.get();
 
-        let mut cross_product_world = FloatPoint::default();
-        cross_product_world
-            .calculate_cross_product(&position_relative_to_core, &self.direction_world_space[0]);
+        let rotation_speed = core.rotation_speed.get();
+        let speed = core.speed.get();
+        let response = &mut self.velocity_from_impulse_direction_space.matrix3;
 
-        world_from_core
-            .inverse_transform_vector(&cross_product_world, &mut cross_direction_position_core[0]);
-        cross_direction_position_core[0].hesse_value = 1.0;
+        for axis in 0..2 {
+            let cross_product_world =
+                position_relative_to_core.cross(self.direction_world_space[axis]);
+            cross_direction_position_core[axis] =
+                (world_from_core.matrix3.transpose() * cross_product_world).extend(1.0);
+            cross_times_inverse_mass[axis] = cross_direction_position_core[axis] * inverse_masses;
+        }
 
-        cross_times_inverse_mass[0]
-            .set_line_wise_multiply4(&cross_direction_position_core[0], &inverse_masses);
+        response.col_mut(0)[0] += cross_times_inverse_mass[0].dot(cross_direction_position_core[0]);
+        response.col_mut(1)[1] += cross_times_inverse_mass[1].dot(cross_direction_position_core[1]);
+        response.col_mut(1)[0] += cross_times_inverse_mass[1]
+            .truncate()
+            .dot(cross_direction_position_core[0].truncate());
 
-        let mut matrix_entry = self.velocity_from_impulse_direction_space.get_element(0, 0)
-            + cross_times_inverse_mass[0].dot_product4(&cross_direction_position_core[0]);
-        self.velocity_from_impulse_direction_space
-            .set_element(0, 0, matrix_entry);
-
-        let mut direction_velocity = core
-            .rotation_speed
-            .get()
-            .dot_product(&cross_direction_position_core[0])
-            + core.speed.get().dot_product(&self.direction_world_space[0]);
-        self.delta_velocity_direction_space.coordinates[0] += direction_velocity * sign;
-
-        cross_product_world = FloatPoint::default();
-        cross_product_world
-            .calculate_cross_product(&position_relative_to_core, &self.direction_world_space[1]);
-
-        world_from_core
-            .inverse_transform_vector(&cross_product_world, &mut cross_direction_position_core[1]);
-        cross_direction_position_core[1].hesse_value = 1.0;
-
-        cross_times_inverse_mass[1]
-            .set_line_wise_multiply4(&cross_direction_position_core[1], &inverse_masses);
-
-        matrix_entry = self.velocity_from_impulse_direction_space.get_element(1, 1)
-            + cross_times_inverse_mass[1].dot_product4(&cross_direction_position_core[1]);
-        self.velocity_from_impulse_direction_space
-            .set_element(1, 1, matrix_entry);
-
-        matrix_entry = self.velocity_from_impulse_direction_space.get_element(0, 1)
-            + cross_times_inverse_mass[1].dot_product(&cross_direction_position_core[0]);
-        self.velocity_from_impulse_direction_space
-            .set_element(0, 1, matrix_entry);
-
-        direction_velocity = core
-            .rotation_speed
-            .get()
-            .dot_product(&cross_direction_position_core[1])
-            + core.speed.get().dot_product(&self.direction_world_space[1]);
-        self.delta_velocity_direction_space.coordinates[1] += direction_velocity * sign;
+        for axis in 0..2 {
+            let direction_velocity = rotation_speed
+                .dot(cross_direction_position_core[axis].truncate())
+                + speed.dot(self.direction_world_space[axis]);
+            self.delta_velocity_direction_space[axis] += direction_velocity * sign;
+        }
 
         if side_index == 0 {
             self.first_cross_direction_position_core_space = cross_direction_position_core;
@@ -108,15 +82,15 @@ impl CoreReactionSolver {
         &mut self,
         first_core: Option<&Rc<Core>>,
         second_core: Option<&Rc<Core>>,
-        position_world: &FloatPoint,
-        first_direction_world: &FloatPoint,
-        second_direction_world: &FloatPoint,
+        position_world: &Vec3,
+        first_direction_world: &Vec3,
+        second_direction_world: &Vec3,
     ) {
         self.direction_world_space[0] = *first_direction_world;
         self.direction_world_space[1] = *second_direction_world;
 
-        self.velocity_from_impulse_direction_space = TransformMatrix::default();
-        self.delta_velocity_direction_space.set_to_zero();
+        self.velocity_from_impulse_direction_space = Affine3::from_mat3(Mat3::ZERO);
+        self.delta_velocity_direction_space = Vec3::ZERO;
 
         if let Some(first_core) = first_core {
             self.initialize_core_translation(position_world, first_core, 0, 1.0);
@@ -131,53 +105,33 @@ impl CoreReactionSolver {
         &self,
         first_core: Option<&Rc<Core>>,
         second_core: Option<&Rc<Core>>,
-        direction_space_impulse: &mut FloatPoint,
+        direction_space_impulse: &mut Vec3,
     ) {
         if let Some(first_core) = first_core {
             let inverse_mass = first_core.inverse_mass();
             let mut speed = first_core.speed.get();
-            speed.add_multiple_in_place(
-                &self.direction_world_space[0],
-                direction_space_impulse.coordinates[0] * inverse_mass,
-            );
-            speed.add_multiple_in_place(
-                &self.direction_world_space[1],
-                direction_space_impulse.coordinates[1] * inverse_mass,
-            );
+            speed += self.direction_world_space[0] * (direction_space_impulse[0] * inverse_mass);
+            speed += self.direction_world_space[1] * (direction_space_impulse[1] * inverse_mass);
             first_core.speed.set(speed);
             let mut rotation_speed = first_core.rotation_speed.get();
-            rotation_speed.add_multiple_in_place(
-                &self.first_cross_times_inverse_inertia[0],
-                direction_space_impulse.coordinates[0],
-            );
-            rotation_speed.add_multiple_in_place(
-                &self.first_cross_times_inverse_inertia[1],
-                direction_space_impulse.coordinates[1],
-            );
+            rotation_speed +=
+                self.first_cross_times_inverse_inertia[0].truncate() * (direction_space_impulse[0]);
+            rotation_speed +=
+                self.first_cross_times_inverse_inertia[1].truncate() * (direction_space_impulse[1]);
             first_core.rotation_speed.set(rotation_speed);
         }
 
         if let Some(second_core) = second_core {
             let inverse_mass = second_core.inverse_mass();
             let mut speed = second_core.speed.get();
-            speed.add_multiple_in_place(
-                &self.direction_world_space[0],
-                -direction_space_impulse.coordinates[0] * inverse_mass,
-            );
-            speed.add_multiple_in_place(
-                &self.direction_world_space[1],
-                -direction_space_impulse.coordinates[1] * inverse_mass,
-            );
+            speed += self.direction_world_space[0] * (-direction_space_impulse[0] * inverse_mass);
+            speed += self.direction_world_space[1] * (-direction_space_impulse[1] * inverse_mass);
             second_core.speed.set(speed);
             let mut rotation_speed = second_core.rotation_speed.get();
-            rotation_speed.add_multiple_in_place(
-                &self.second_cross_times_inverse_inertia[0],
-                -direction_space_impulse.coordinates[0],
-            );
-            rotation_speed.add_multiple_in_place(
-                &self.second_cross_times_inverse_inertia[1],
-                -direction_space_impulse.coordinates[1],
-            );
+            rotation_speed += self.second_cross_times_inverse_inertia[0].truncate()
+                * (-direction_space_impulse[0]);
+            rotation_speed += self.second_cross_times_inverse_inertia[1].truncate()
+                * (-direction_space_impulse[1]);
             second_core.rotation_speed.set(rotation_speed);
         }
     }

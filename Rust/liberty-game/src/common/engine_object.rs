@@ -1,6 +1,4 @@
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -12,18 +10,18 @@ use std::rc::Rc;
 #[derive(Default)]
 pub struct EngineObjectBase {
     pub instance: RefCell<Option<Rc<EngineInstance>>>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub radius: Cell<f32>,
-    pub center: Cell<Vector>,
+    pub center: Cell<Vec3>,
 }
 
 impl EngineObjectBase {
     pub fn new() -> Self {
         Self {
             instance: RefCell::new(None),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             radius: Cell::new(0.0),
-            center: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            center: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
         }
     }
 }
@@ -64,36 +62,33 @@ pub fn engine_object_destroy_instance<This: EngineObject + ?Sized>(this: &This) 
     *this.engine_object_base().instance.borrow_mut() = None;
 }
 
-pub fn engine_object_set_position<This: EngineObject + ?Sized>(this: &This, position: Vector) {
+pub fn engine_object_set_position<This: EngineObject + ?Sized>(this: &This, position: Vec3) {
     let base = this.engine_object_base();
     let mut transform = base.transform.get();
     transform.translation = position;
     base.transform.set(transform);
 }
 
-pub fn engine_object_get_position<This: EngineObject + ?Sized>(this: &This) -> Vector {
+pub fn engine_object_get_position<This: EngineObject + ?Sized>(this: &This) -> Vec3 {
     this.engine_object_base().transform.get().translation
 }
 
-pub fn engine_object_set_orientation<This: EngineObject + ?Sized>(
-    this: &This,
-    orientation: Matrix3,
-) {
+pub fn engine_object_set_orientation<This: EngineObject + ?Sized>(this: &This, orientation: Mat3) {
     let base = this.engine_object_base();
     let mut transform = base.transform.get();
-    transform.orientation = orientation;
+    transform.matrix3 = orientation;
     base.transform.set(transform);
 }
 
-pub fn engine_object_get_orientation<This: EngineObject + ?Sized>(this: &This) -> Matrix3 {
-    this.engine_object_base().transform.get().orientation
+pub fn engine_object_get_orientation<This: EngineObject + ?Sized>(this: &This) -> Mat3 {
+    this.engine_object_base().transform.get().matrix3
 }
 
-pub fn engine_object_set_transform<This: EngineObject + ?Sized>(this: &This, transform: Transform) {
+pub fn engine_object_set_transform<This: EngineObject + ?Sized>(this: &This, transform: Affine3) {
     this.engine_object_base().transform.set(transform);
 }
 
-pub fn engine_object_get_transform<This: EngineObject + ?Sized>(this: &This) -> Transform {
+pub fn engine_object_get_transform<This: EngineObject + ?Sized>(this: &This) -> Affine3 {
     this.engine_object_base().transform.get()
 }
 

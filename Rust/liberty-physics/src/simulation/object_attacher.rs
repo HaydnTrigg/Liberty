@@ -4,6 +4,7 @@ use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
 use crate::world::*;
+use glam::{Affine3, Mat3, Quat, Vec3};
 
 pub struct ObjectAttacher;
 
@@ -16,21 +17,19 @@ impl ObjectAttacher {
         let mut max_distance_to_parent = max_distance_to_parent;
         if max_distance_to_parent < 0.0 {
             let time = parent.environment.get().current_time.get();
-            let mut parents_mass_center = FloatPoint::default();
+            let mut parents_mass_center = Vec3::default();
             parent
                 .physical_core
                 .get()
                 .calculate_position_at(time, &mut parents_mass_center);
 
-            let mut attached_mass_center = FloatPoint::default();
+            let mut attached_mass_center = Vec3::default();
             attached_object
                 .physical_core
                 .get()
                 .calculate_position_at(time, &mut attached_mass_center);
 
-            max_distance_to_parent = parents_mass_center
-                .squared_distance_to(&attached_mass_center)
-                .sqrt();
+            max_distance_to_parent = parents_mass_center.distance(attached_mass_center);
         }
 
         if parent.flags.get().object_movement_state.is_simulated() {
@@ -55,8 +54,7 @@ impl ObjectAttacher {
 
         let object_cache = attached_object.get_cache_object_no_lock();
         let world_from_object_rotation = object_cache.rotation_world_from_object.get();
-        let mut world_from_object_shift = FloatPoint::default();
-        world_from_object_shift.set(&object_cache.world_from_object.get().translation);
+        let world_from_object_shift = object_cache.world_from_object.get().translation;
 
         let new_core = parent.physical_core.get();
 
@@ -99,17 +97,14 @@ impl ObjectAttacher {
         let environment = attached_object.environment.get();
         let old_core = attached_object.physical_core.get();
 
-        let mut position_world = FloatPoint::default();
-
         let object_cache = attached_object.get_cache_object_no_lock();
         let world_from_object_rotation = object_cache.rotation_world_from_object.get();
-        position_world.set(&object_cache.world_from_object.get().translation);
+        let position_world = object_cache.world_from_object.get().translation;
 
-        let mut speed_world = FloatPoint::default();
+        let mut speed_world = Vec3::ZERO;
         old_core.get_surface_speed_world(&position_world, &mut speed_world);
 
-        let mut rotation_speed_core = FloatPoint::default();
-        rotation_speed_core.set(&old_core.rotation_speed.get());
+        let rotation_speed_core = old_core.rotation_speed.get();
 
         let core_shift_length = attached_object.shift_core_from_object.get().length();
 
@@ -161,12 +156,8 @@ impl ObjectAttacher {
             attached_object.ensure_in_simulation_now();
 
             let physical_core = attached_object.physical_core.get();
-            let mut speed = physical_core.speed.get();
-            speed.set(&speed_world);
-            physical_core.speed.set(speed);
-            let mut rotation_speed = physical_core.rotation_speed.get();
-            rotation_speed.set(&rotation_speed_core);
-            physical_core.rotation_speed.set(rotation_speed);
+            physical_core.speed.set(speed_world);
+            physical_core.rotation_speed.set(rotation_speed_core);
 
             let delta_time_till_next_psi =
                 environment.time_of_next_psi.get() - environment.current_time.get();
@@ -190,41 +181,35 @@ impl ObjectAttacher {
     pub fn reposition_object_in_parent_space(
         parent: Option<&Rc<RealObject>>,
         attached_object: &Rc<RealObject>,
-        parent_from_attached_rotation: &FloatQuaternion,
-        parent_from_attached_shift: &FloatPoint,
+        parent_from_attached_rotation: &Quat,
+        parent_from_attached_shift: &Vec3,
     ) -> ResultCode {
-        let mut world_from_parent = TransformMatrix::default();
-        if let Some(parent) = parent {
-            let object_cache = parent.get_cache_object_no_lock();
-            world_from_parent = object_cache.world_from_object.get();
-        } else {
-            world_from_parent.set_identity();
-        }
+        let world_from_parent = match parent {
+            Some(parent) => parent.get_cache_object_no_lock().world_from_object.get(),
+            None => Affine3::IDENTITY,
+        };
 
-        let mut parent_from_attached = TransformMatrix::default();
-        parent_from_attached_rotation.get_rotation_matrix(&mut parent_from_attached);
-        parent_from_attached
-            .translation
-            .set(parent_from_attached_shift);
+        let parent_from_attached = Affine3::from_mat3_translation(
+            Mat3::from_quat(*parent_from_attached_rotation),
+            *parent_from_attached_shift,
+        );
 
-        let mut world_from_attached = TransformMatrix::default();
-        world_from_parent.multiply_transform(&parent_from_attached, &mut world_from_attached);
+        let world_from_attached = world_from_parent * parent_from_attached;
 
-        let mut world_from_core = TransformMatrix::default();
+        let mut world_from_core = Affine3::IDENTITY;
         let current_time = attached_object.environment.get().current_time.get();
-        let mut world_from_core_rotation = FloatQuaternion::default();
+        let mut world_from_core_rotation = Quat::IDENTITY;
         attached_object
             .physical_core
             .get()
             .calculate_rotation_at(current_time, &mut world_from_core_rotation);
-        world_from_core_rotation.get_rotation_matrix(&mut world_from_core);
+        world_from_core.matrix3 = Mat3::from_quat(world_from_core_rotation);
         attached_object
             .physical_core
             .get()
             .calculate_position_at(current_time, &mut world_from_core.translation);
 
-        let mut attached_from_core = TransformMatrix::default();
-        world_from_attached.inverse_multiply_transform(&world_from_core, &mut attached_from_core);
+        let attached_from_core = world_from_attached.inverse() * world_from_core;
 
         attached_object.set_new_object_from_core(&attached_from_core);
 

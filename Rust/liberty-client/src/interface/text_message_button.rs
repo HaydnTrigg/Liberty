@@ -10,7 +10,7 @@ use crate::interface::Window3DBase;
 use crate::interface::WindowCommand;
 use crate::interface::WindowEvent;
 use crate::interface::WindowEventType;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -70,7 +70,7 @@ impl Window3D for TextMessageButton {
     fn delete(&self) {
         crate::interface::text_window_delete(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::text_window_hit_test(self, mouse)
     }
     fn setup(
@@ -83,7 +83,7 @@ impl Window3D for TextMessageButton {
     fn on_close(&self) {
         crate::interface::text_window_on_close(self)
     }
-    fn on_mouse_enter(&self, _mouse: Vector) {
+    fn on_mouse_enter(&self, _mouse: Vec3) {
         InterfaceSound::play_rollover();
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {

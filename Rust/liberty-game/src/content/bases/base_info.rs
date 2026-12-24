@@ -40,8 +40,8 @@ use crate::server::bases::Gameflow;
 use crate::server::bases::Markets;
 use crate::server::space::StarSystems;
 use crate::server::space::StarSystemsSystemObjectEnumerator;
+use glam::Vec3;
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -335,7 +335,7 @@ impl BaseInfo {
         }
         0
     }
-    pub fn find_dock_object(&self, position: &mut Vector) -> ObjectId {
+    pub fn find_dock_object(&self, position: &mut Vec3) -> ObjectId {
         let finder = DockObjectFinder::new(self.base_2, position);
         StarSystems::enumerate_objects(
             self.get_system().get_id(),

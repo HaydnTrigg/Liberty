@@ -3,8 +3,7 @@ use crate::common::PhysicsSystemObjectController;
 use crate::common::PhysicsSystemObjectControllerBase;
 use crate::common::RemotePhysicsSimulationState;
 use crate::common::physics_system_object_controller_destruct;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use liberty_physics::world::IPhysicsGolemUser;
 use liberty_physics::world::PhysicsBody;
 use liberty_physics::world::PhysicsGolemParameters;
@@ -21,9 +20,9 @@ impl RemotePhysicsController {
     pub fn new(
         body: &Rc<PhysicsBody>,
         parameters: PhysicsGolemParameters,
-        position: Vector,
-        velocity: Vector,
-        orientation: Quaternion,
+        position: Vec3,
+        velocity: Vec3,
+        orientation: Quat,
     ) -> Rc<Self> {
         let controller = Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -42,7 +41,7 @@ impl RemotePhysicsController {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    fn apply_remote_update(&self, position: Vector, orientation: Quaternion, time: f64) {
+    fn apply_remote_update(&self, position: Vec3, orientation: Quat, time: f64) {
         let this_value: Rc<dyn IRemotePhysicsSimulation> = self.rc();
         <dyn IRemotePhysicsSimulation>::remote_update_own(&this_value, position, orientation, time);
         self.base.golem().wake();
@@ -66,13 +65,13 @@ impl IRemotePhysicsSimulation for RemotePhysicsController {
     fn simulation_state(&self) -> Rc<RemotePhysicsSimulationState> {
         self.simulation_state.clone()
     }
-    fn remote_update(&self, position: Vector, orientation: Quaternion, time: f64) {
+    fn remote_update(&self, position: Vec3, orientation: Quat, time: f64) {
         self.apply_remote_update(position, orientation, time);
     }
 }
 
 impl IPhysicsGolemUser for RemotePhysicsController {
-    fn predict(&self, delta_time: f32) -> (Vector, Vector, Quaternion) {
+    fn predict(&self, delta_time: f32) -> (Vec3, Vec3, Quat) {
         self.advance(delta_time as f64);
         (
             self.simulation_state.predicted_position.get(),

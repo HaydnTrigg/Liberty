@@ -4,9 +4,9 @@ use crate::common::EngineLight;
 use crate::common::EngineLightBase;
 use crate::common::Rgb;
 use crate::common::Rgba;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::Csys;
 use liberty_game::common::OrientationMatrices;
@@ -58,7 +58,7 @@ impl SceneLight {
     pub fn create(
         frame: &Rc<Csys>,
         values: D3DLight,
-        direction: Vector,
+        direction: Vec3,
         group: u8,
     ) -> Rc<SceneLight> {
         let light = SceneLight::new();
@@ -117,9 +117,9 @@ impl SceneLight {
     }
     pub fn light_strength(
         light: D3DLight,
-        position: Vector,
-        direction: Vector,
-        point: Vector,
+        position: Vec3,
+        direction: Vec3,
+        point: Vec3,
         strength: &mut f32,
     ) -> bool {
         if light.r#type == LightType::Directional {
@@ -134,11 +134,11 @@ impl SceneLight {
         }
 
         let offset = point - position;
-        let distance_squared = offset.magnitude_squared();
+        let distance_squared = offset.length_squared();
         let mut scale = 2.0f32;
         if light.r#type != LightType::Point && distance_squared as f64 >= 0.00001 {
             let cosine =
-                (Vector::dot(direction, offset) as f64 / (distance_squared as f64).sqrt()) as f32;
+                (Vec3::dot(direction, offset) as f64 / (distance_squared as f64).sqrt()) as f32;
             if ((light.phi * 0.5) as f64).cos() >= cosine as f64 {
                 scale = cosine;
             }
@@ -148,7 +148,7 @@ impl SceneLight {
     }
     pub fn select_lights(
         lights: &[Option<Rc<SceneLight>>],
-        point: Vector,
+        point: Vec3,
         group: u8,
         max: i32,
         found: &mut [Option<Rc<dyn EngineLight>>],

@@ -53,9 +53,8 @@ use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsEquipmentInfo;
 use crate::server::space::SpaceObjectsEquipmentScanInfo;
 use crate::server::space::StarSystems;
+use glam::{Mat3, Vec3};
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::FloatConversion;
 use std::any::Any;
 use std::cell::Cell;
@@ -495,8 +494,8 @@ impl ScanTask {
                     }
                 }
                 ScanState::Approaching | ScanState::Reapproaching => {
-                    let mut position = Vector::default();
-                    let mut orientation = Matrix3::default();
+                    let mut position = Vec3::default();
+                    let mut orientation = Mat3::default();
                     SpaceObjects::get_location_orientation(
                         self.target.get(),
                         &mut position,

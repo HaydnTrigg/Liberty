@@ -69,8 +69,8 @@ use crate::server::messages::ObjectDestroyedMessage;
 use crate::server::messages::PlayerLaunchedMessage;
 use crate::server::messages::SystemEnterMessage;
 use crate::server::players::Player;
+use glam::Vec3;
 use indexmap::IndexSet;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -186,8 +186,8 @@ impl RandomMissionBase {
             true,
         );
     }
-    pub fn is_known_position(position: Vector) -> bool {
-        !position.equal(Vector::new(0.0, 0.0, 0.0), 1.0)
+    pub fn is_known_position(position: Vec3) -> bool {
+        !position.abs_diff_eq(Vec3::new(0.0, 0.0, 0.0), 1.0)
     }
     pub fn get_player_name(client: ClientId) -> String {
         let mut name = String::new();
@@ -748,7 +748,7 @@ pub fn random_mission_update_route_objectives<This: RandomMission + ?Sized>(
             if let Some(first) = first
                 && first.get_objective_type() == MissionObjectiveType::Object
                 && (record.get_position() - object_objective_marker(&first).position.get())
-                    .magnitude_squared()
+                    .length_squared()
                     < RandomMissionBase::WAYPOINT_REACHED_SQUARED
             {
                 objectives.delete_front();
@@ -758,7 +758,7 @@ pub fn random_mission_update_route_objectives<This: RandomMission + ?Sized>(
     } else {
         player.in_trade_lane.set(false);
         let jump = SystemPaths::get_next_jump(system.get_id(), target, this.get_jump_pref());
-        let mut destination = Vector::default();
+        let mut destination = Vec3::default();
         SystemPaths::get_jump_position(system.get_id(), jump, &mut destination);
         let mut route = Vec::new();
         RoutePlanning::plan_waypoints(&system, position, destination, &mut route, 0.0);

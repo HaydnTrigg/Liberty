@@ -5,7 +5,7 @@ use crate::network::PacketType;
 use crate::network::transfer_cell;
 use crate::server::DirectiveKind;
 use crate::server::GotoType;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -24,15 +24,15 @@ pub struct SetDirectivePacket {
     pub pace_far_distance: Cell<f32>,
     pub follow_target: Cell<ObjectId>,
     pub follow_distance: Cell<f32>,
-    pub follow_offset: Cell<Vector>,
+    pub follow_offset: Cell<Vec3>,
     pub follow_max_range: Cell<f32>,
     pub goto_type: Cell<GotoType>,
-    pub goto_position: Cell<Vector>,
+    pub goto_position: Cell<Vec3>,
     pub goto_target: Cell<ObjectId>,
-    pub goto_spline0: Cell<Vector>,
-    pub goto_spline1: Cell<Vector>,
-    pub goto_spline2: Cell<Vector>,
-    pub goto_spline3: Cell<Vector>,
+    pub goto_spline0: Cell<Vec3>,
+    pub goto_spline1: Cell<Vec3>,
+    pub goto_spline2: Cell<Vec3>,
+    pub goto_spline3: Cell<Vec3>,
     pub goto_range: Cell<f32>,
     pub goto_thrust: Cell<f32>,
     pub goto_keep_moving: Cell<bool>,

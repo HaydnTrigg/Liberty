@@ -8,12 +8,8 @@ use crate::common::SpaceObject;
 use crate::common::SystemId;
 use crate::common::ai::BehaviorManager;
 use crate::game_random::GameRandom;
-use liberty_engine::mathematics::FastMath;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -42,8 +38,8 @@ impl PathfindRay {
     pub fn new(manager: Weak<BehaviorManager>, ship: &Rc<dyn SpaceObject>) -> Rc<Self> {
         let hits = Arrays::new_make(8, &mut PhysicsSystemRayHit::new);
         let first_hit = Arrays::new_make(1, &mut PhysicsSystemRayHit::new);
-        let mut low_corner = Vector::default();
-        let mut high_corner = Vector::default();
+        let mut low_corner = Vec3::default();
+        let mut high_corner = Vec3::default();
         ship.get_archetype_extents(&mut low_corner, &mut high_corner);
         let nose_distance = -low_corner.z;
         let width_x = (high_corner.x - low_corner.x).abs();
@@ -96,7 +92,7 @@ impl PathfindRay {
             return;
         }
 
-        let speed = FastMath::length(ship.get_velocity());
+        let speed = ship.get_velocity().length();
         if speed < 1.0 {
             blockage.reset();
             return;
@@ -104,9 +100,9 @@ impl PathfindRay {
 
         let angle = (PathfindRay::SPIN_RATE * self.spin_time.get()) % (2.0 * MathConstants::PI);
         let transform = ship.get_transform();
-        let heading = -transform.orientation.get_k();
+        let heading = -transform.matrix3.z_axis;
         let origin = transform.translation + heading * self.nose_distance;
-        let orientation = transform.orientation;
+        let orientation = transform.matrix3;
 
         let mut range = PathfindRay::RANGE_PER_LENGTH * self.nose_distance;
         if range == 0.0 {
@@ -120,7 +116,7 @@ impl PathfindRay {
         let spread = PathfindRay::RAY_LENGTH / range * self.width;
         let ray_end = origin
             + orientation
-                * Vector::new(
+                * Vec3::new(
                     angle.cos() * spread,
                     spread * angle.sin(),
                     -PathfindRay::RAY_LENGTH,
@@ -131,7 +127,7 @@ impl PathfindRay {
         ship.query_object_type(&mut own_type);
 
         let destination = manager.pathfind_manager.goal_position.get();
-        let has_destination = destination.magnitude_squared() > 1.0;
+        let has_destination = destination.length_squared() > 1.0;
         let mut in_range = false;
         blockage.blocked.set(false);
         for hit in &hits[..hit_count as usize] {
@@ -149,9 +145,9 @@ impl PathfindRay {
                 || simple_type == ObjectType::Capital)
                 && simple_type != own_type
             {
-                let distance = FastMath::length(hit.position.get() - origin);
+                let distance = (hit.position.get() - origin).length();
 
-                if has_destination && FastMath::length(destination - origin) < distance {
+                if has_destination && (destination - origin).length() < distance {
                     blockage.reset();
                     return;
                 }
@@ -170,14 +166,14 @@ impl PathfindRay {
                 && PhysicsSystem::find_ray_collisions(system, origin, destination, &self.first_hit)
                     > 0
             {
-                let forward = -orientation.get_k();
+                let forward = -orientation.z_axis;
                 let mut to_destination = destination - origin;
-                to_destination.normalize();
-                let cosine = Vector::dot(to_destination, forward);
+                to_destination = to_destination.normalize();
+                let cosine = Vec3::dot(to_destination, forward);
                 let mut direction = to_destination;
                 if cosine.abs() <= 0.98 {
-                    direction = Matrix3::from_quaternion(PathfindRay::get_rotation(
-                        Vector::cross(forward, to_destination),
+                    direction = Mat3::from_quat(PathfindRay::get_rotation(
+                        Vec3::cross(forward, to_destination),
                         (1.0 - cosine) * PathfindRay::DESTINATION_TURN_PER_COSINE,
                     )) * forward;
                 }
@@ -195,7 +191,7 @@ impl PathfindRay {
             let probe_radius = probe_spread * GameRandom::next_single();
             let probe_angle = GameRandom::next_single() * (2.0 * MathConstants::PI);
             let point = orientation
-                * Vector::new(
+                * Vec3::new(
                     probe_angle.cos() * probe_radius,
                     probe_angle.sin() * probe_radius,
                     -range,
@@ -210,7 +206,7 @@ impl PathfindRay {
             }
         }
 
-        let mut away = Vector::default();
+        let mut away = Vec3::default();
         if !self.hit_memory.get_direction(transform, &mut away) {
             blockage.reset();
             return;
@@ -221,20 +217,20 @@ impl PathfindRay {
         if speed > 1.0 {
             blockage
                 .speed_ratio
-                .set(FastMath::length(blockage.hit_position.get() - origin) / speed);
+                .set((blockage.hit_position.get() - origin).length() / speed);
         } else {
             blockage.speed_ratio.set(0.0);
         }
 
-        let away_cosine = Vector::dot(heading, blockage.direction.get());
+        let away_cosine = Vec3::dot(heading, blockage.direction.get());
         let mut steering = heading;
         if away_cosine.abs() <= 0.999 {
             let mut turn = (1.0 - away_cosine) * PathfindRay::TURN_PER_COSINE;
             if away_cosine > 0.0 {
                 turn = 0.0;
             }
-            steering = Matrix3::from_quaternion(PathfindRay::get_rotation(
-                Vector::cross(heading, blockage.direction.get()),
+            steering = Mat3::from_quat(PathfindRay::get_rotation(
+                Vec3::cross(heading, blockage.direction.get()),
                 turn,
             )) * heading;
         }
@@ -255,7 +251,7 @@ impl PathfindRay {
         }
         1.0
     }
-    pub fn get_direction(&self, direction: &mut Vector, obstacle: &mut ObjectId) -> bool {
+    pub fn get_direction(&self, direction: &mut Vec3, obstacle: &mut ObjectId) -> bool {
         if self.blockage.avoiding.get() {
             *direction = self.blockage.direction.get();
             *obstacle = self.blockage.obstacle.get();
@@ -263,7 +259,7 @@ impl PathfindRay {
         }
         false
     }
-    pub fn get_point(&self, point: &mut Vector, obstacle: &mut ObjectId) -> bool {
+    pub fn get_point(&self, point: &mut Vec3, obstacle: &mut ObjectId) -> bool {
         if self.blockage.avoiding.get() {
             *point = self.blockage.point.get();
             *obstacle = self.blockage.obstacle.get();
@@ -271,11 +267,11 @@ impl PathfindRay {
         }
         false
     }
-    pub fn get_rotation(axis: Vector, angle: f32) -> Quaternion {
-        let mut rotation = Quaternion::default();
+    pub fn get_rotation(axis: Vec3, angle: f32) -> Quat {
+        let mut rotation = Quat::default();
         let half_angle = angle * 0.5;
         rotation.w = half_angle.cos();
-        let vector_part = axis * (half_angle.sin() / axis.magnitude());
+        let vector_part = axis * (half_angle.sin() / axis.length());
         rotation.x = vector_part.x;
         rotation.y = vector_part.y;
         rotation.z = vector_part.z;
@@ -287,8 +283,8 @@ impl PathfindRay {
 pub struct PathfindRayHit {
     pub this: Weak<Self>,
     pub seconds_left: Cell<f32>,
-    pub position: Cell<Vector>,
-    pub normal: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub normal: Cell<Vec3>,
 }
 
 impl PathfindRayHit {
@@ -327,21 +323,21 @@ impl PathfindRayMemory {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn get_direction(&self, transform: Transform, direction: &mut Vector) -> bool {
-        let mut sum = Vector::new(0.0, 0.0, 0.0);
+    pub fn get_direction(&self, transform: Affine3, direction: &mut Vec3) -> bool {
+        let mut sum = Vec3::new(0.0, 0.0, 0.0);
         let mut count = 0i32;
         for hit in self.hits.iter().take(25) {
             if hit.seconds_left.get() > 0.0 {
                 let mut away = transform.translation - hit.position.get();
-                away.normalize();
+                away = away.normalize();
                 sum += away + away + hit.normal.get();
                 count += 1;
             }
         }
         if count > 0 {
             *direction = sum / count as f32;
-            if direction.magnitude_squared() > 0.00001 {
-                *direction /= direction.magnitude();
+            if direction.length_squared() > 0.00001 {
+                *direction /= direction.length();
             }
             return true;
         }
@@ -380,10 +376,10 @@ impl PathfindRayMemory {
 pub struct PathfindRayBlocker {
     pub this: Weak<Self>,
     pub avoiding: Cell<bool>,
-    pub hit_position: Cell<Vector>,
+    pub hit_position: Cell<Vec3>,
     pub obstacle: Cell<ObjectId>,
-    pub direction: Cell<Vector>,
-    pub point: Cell<Vector>,
+    pub direction: Cell<Vec3>,
+    pub point: Cell<Vec3>,
     pub blocked: Cell<bool>,
     pub hold_time: Cell<f32>,
     pub speed_ratio: Cell<f32>,
@@ -394,10 +390,10 @@ impl PathfindRayBlocker {
         let this = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             avoiding: Cell::new(false),
-            hit_position: Cell::new(Vector::default()),
+            hit_position: Cell::new(Vec3::default()),
             obstacle: Cell::new(ObjectId::default()),
-            direction: Cell::new(Vector::default()),
-            point: Cell::new(Vector::default()),
+            direction: Cell::new(Vec3::default()),
+            point: Cell::new(Vec3::default()),
             blocked: Cell::new(false),
             hold_time: Cell::new(0.0),
             speed_ratio: Cell::new(0.0),

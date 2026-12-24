@@ -1,8 +1,7 @@
 use crate::bases::ThornComponent;
 use crate::bases::ThornComponentBase;
 use crate::bases::ThornScript;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::Csys;
 use liberty_thorn::ThornControl;
@@ -50,24 +49,24 @@ impl ThornComponent for ThornMarker {
 }
 
 impl ThornControl for ThornMarker {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.frame
             .position
             .set(self.base.scene_frame.transform_from_frame(position));
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.frame.orientation.set(
             self.base
                 .scene_frame
                 .transform_from_frame_orientation(orientation),
         );
     }
-    fn get_position(&self, _position: Vector) -> Vector {
+    fn get_position(&self, _position: Vec3) -> Vec3 {
         self.base
             .scene_frame
             .transform_to_frame(self.frame.position.get())
     }
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
         self.base
             .scene_frame
             .transform_to_frame_orientation(self.frame.orientation.get())

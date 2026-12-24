@@ -1,4 +1,5 @@
-use crate::{SoundCone, SoundEmitter, Vector3};
+use crate::{SoundCone, SoundEmitter};
+use glam::Vec3;
 
 pub struct Positional;
 
@@ -25,24 +26,24 @@ impl Positional {
         10.0f32.powf(decibels / 20.0)
     }
 
-    pub(crate) fn orthonormalize(front: &mut Vector3, top: &mut Vector3) {
-        let mut length = Vector3::dot(*front, *front).sqrt();
+    pub(crate) fn orthonormalize(front: &mut Vec3, top: &mut Vec3) {
+        let mut length = Vec3::dot(*front, *front).sqrt();
         *front = if length < 1e-6 {
-            Vector3::UNIT_Z
+            Vec3::Z
         } else {
             *front * (1.0 / length)
         };
 
-        let mut perpendicular = *top - *front * Vector3::dot(*top, *front);
-        length = Vector3::dot(perpendicular, perpendicular).sqrt();
+        let mut perpendicular = *top - *front * Vec3::dot(*top, *front);
+        length = Vec3::dot(perpendicular, perpendicular).sqrt();
         if length < 1e-6 {
             perpendicular = if front.y.abs() < 0.9 {
-                Vector3::UNIT_Y
+                Vec3::Y
             } else {
-                Vector3::UNIT_X
+                Vec3::X
             };
-            perpendicular -= *front * Vector3::dot(perpendicular, *front);
-            length = Vector3::dot(perpendicular, perpendicular).sqrt();
+            perpendicular -= *front * Vec3::dot(perpendicular, *front);
+            length = Vec3::dot(perpendicular, perpendicular).sqrt();
         }
         *top = perpendicular * (1.0 / length);
     }
@@ -60,16 +61,16 @@ impl Positional {
         emitter.min_distance / (emitter.min_distance + rolloff * (distance - emitter.min_distance))
     }
 
-    pub(crate) fn cone_gain(offset: Vector3, distance: f32, emitter: &SoundEmitter) -> f32 {
+    pub(crate) fn cone_gain(offset: Vec3, distance: f32, emitter: &SoundEmitter) -> f32 {
         let outside_angle = emitter.cone_outside_angle.min(SoundCone::FULL_ANGLE);
         let inside_angle = emitter.cone_inside_angle.min(outside_angle);
         let orientation = emitter.cone_orientation;
-        let length = Vector3::dot(orientation, orientation).sqrt();
+        let length = Vec3::dot(orientation, orientation).sqrt();
         if inside_angle == SoundCone::FULL_ANGLE || length <= 0.0 || distance <= 0.0 {
             return 1.0;
         }
 
-        let to_listener_cosine = -Vector3::dot(orientation, offset) / (length * distance);
+        let to_listener_cosine = -Vec3::dot(orientation, offset) / (length * distance);
         const RADIANS_PER_DEGREE: f32 = std::f32::consts::PI / 180.0;
         let inside_cosine = (0.5 * inside_angle as f32 * RADIANS_PER_DEGREE).cos();
         let outside_cosine = (0.5 * outside_angle as f32 * RADIANS_PER_DEGREE).cos();

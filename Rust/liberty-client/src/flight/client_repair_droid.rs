@@ -10,7 +10,7 @@ use crate::flight::connect_client_equipment;
 use crate::flight::notification_as;
 use crate::flight::same_client_object;
 use crate::screens::Messaging;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_game::common::Equip;
 use liberty_game::common::INotify;
 use liberty_game::common::NicknameId;
@@ -94,7 +94,7 @@ impl INotify for ClientRepairDroid {
                 self.required_client_archetype().active_effect.get(),
                 Some(&owner.space_object_rc()),
                 owner.get_instance().as_ref(),
-                Transform::identity(),
+                Affine3::IDENTITY,
                 Some(&self.active_effect),
             );
             if same_client_object(Space::get_player().as_ref(), Some(owner)) && !owner.is_vanished()

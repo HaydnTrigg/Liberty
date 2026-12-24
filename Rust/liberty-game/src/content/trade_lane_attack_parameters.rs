@@ -31,10 +31,8 @@ use crate::content::space::NpcArrivals;
 use crate::content::space::NpcGroups;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::SpaceObjects;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -83,7 +81,7 @@ impl TradeLaneAttackParameters {
     }
     pub fn create_ships_transform_i32_directive_list_list_list(
         &self,
-        spawn: Transform,
+        spawn: Affine3,
         count: i32,
         directives: &Rc<DirectiveList>,
         classes: Option<&[Rc<VectorSet<u32>>]>,
@@ -110,7 +108,7 @@ impl TradeLaneAttackParameters {
             info.set_nickname(nickname);
             info.base.controller.set(base.controller.get());
             info.position.set(spawn.translation);
-            info.orientation.set(spawn.orientation);
+            info.orientation.set(spawn.matrix3);
             info.despawn_time.set(NpcDespawnTime::IN_WING);
             let labels = base.labels.borrow().clone();
             for id in labels {
@@ -270,21 +268,20 @@ impl RandomEncounterParameters for TradeLaneAttackParameters {
             return;
         }
         let base = &self.base;
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         base.ship_counter.set(0);
         SpaceObjects::get_location_orientation(
             base.target_ship.get(),
             &mut position,
             &mut orientation,
         );
-        let choices = WeightedList::<Vector>::new();
+        let choices = WeightedList::<Vec3>::new();
         choices
             .base
             .borrow_mut()
             .extend(base.spawns.base.borrow().iter().copied());
-        let mut half_turn = Matrix3::default();
-        half_turn.set_y_rotation(MathConstants::PI);
+        let half_turn = Mat3::from_rotation_y(MathConstants::PI);
         let directives = DirectiveList::new();
         let required = NpcDirectiveBase::require(NpcDirectiveType::Delay);
         let directive = (required.clone() as Rc<dyn Any>)
@@ -297,7 +294,7 @@ impl RandomEncounterParameters for TradeLaneAttackParameters {
             .fire_weapons
             .set(ShipAiDirectivePriority::MayFight);
         directives.base.borrow_mut().push(required);
-        let mut spawn_at = Transform::identity();
+        let mut spawn_at = Affine3::IDENTITY;
         let mut encounter_index = 0;
         while encounter_index < base.encounters.get() {
             let choice = choices.pick();
@@ -307,7 +304,7 @@ impl RandomEncounterParameters for TradeLaneAttackParameters {
             let offset = choices.base.borrow()[choice as usize].0;
             spawn_at.translation = position + orientation * offset;
             choices.base.borrow_mut().remove(choice as usize);
-            spawn_at.orientation = half_turn * orientation;
+            spawn_at.matrix3 = half_turn * orientation;
             self.create_ships_transform_i32_directive_list_list_list(
                 spawn_at,
                 -1,

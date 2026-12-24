@@ -1,7 +1,8 @@
 use std::cell::{RefCell, RefMut};
 
 use super::{MotionStack, Target, TargetType};
-use crate::mathematics::{Matrix3, Pose, Quaternion, Vector};
+use crate::mathematics::{Pose, quat_to_wxyz};
+use glam::{Mat3, Quat, Vec3};
 
 const ORIENTATION_OFFSET: usize = Pose::ORIENTATION_OFFSET as usize;
 const FLOAT_COUNT: usize = Pose::FLOAT_COUNT as usize;
@@ -28,14 +29,17 @@ impl PoseNode {
                 data_size = Pose::FLOAT_COUNT;
                 let live = target.live_instance();
                 live.as_ref()
-                    .map_or(Vector::default(), |instance| instance.position())
-                    .copy_to(&mut data);
+                    .map_or(Vec3::default(), |instance| instance.position())
+                    .write_to_slice(&mut data);
                 let live = target.live_instance();
-                Quaternion::from_matrix(
-                    live.as_ref()
-                        .map_or(Matrix3::identity(), |instance| instance.orientation()),
-                )
-                .copy_to(&mut data[ORIENTATION_OFFSET..]);
+                quat_to_wxyz(
+                    Quat::from_mat3(
+                        &live
+                            .as_ref()
+                            .map_or(Mat3::IDENTITY, |instance| instance.orientation()),
+                    ),
+                    &mut data[ORIENTATION_OFFSET..],
+                );
             }
             TargetType::Event => {}
         }
@@ -68,7 +72,7 @@ impl PoseNode {
         }
     }
 
-    pub(crate) fn get_translation(&self, _interval: f32) -> Vector {
-        Vector::new(0.0, 0.0, 0.0)
+    pub(crate) fn get_translation(&self, _interval: f32) -> Vec3 {
+        Vec3::new(0.0, 0.0, 0.0)
     }
 }

@@ -36,12 +36,10 @@ use crate::screens::NeuroNet;
 use crate::screens::Player;
 #[cfg(feature = "testing")]
 use crate::test::TestDriver;
+use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::FastMath;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::HardpointInfo;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::ArchetypeMunitionSeekerType;
@@ -74,10 +72,10 @@ thread_local! {
     static HUD_CAMERA_FIRING: Cell<bool> = Cell::new(Default::default());
     static HUD_CAMERA_FIRING_STARTED: Cell<bool> = Cell::new(Default::default());
     static HUD_CAMERA_LOOK_RAMP: Cell<f32> = Cell::new(Default::default());
-    static HUD_CAMERA_LOOK_KEYS_POSITIVE: Cell<Vector> = Cell::new(Default::default());
-    static HUD_CAMERA_LOOK_KEYS_NEGATIVE: Cell<Vector> = Cell::new(Default::default());
-    static HUD_CAMERA_LAST_LOOK_KEYS: Cell<Vector> = Cell::new(Default::default());
-    static HUD_CAMERA_LAST_LOOK: Cell<Vector> = Cell::new(Default::default());
+    static HUD_CAMERA_LOOK_KEYS_POSITIVE: Cell<Vec3> = Cell::new(Default::default());
+    static HUD_CAMERA_LOOK_KEYS_NEGATIVE: Cell<Vec3> = Cell::new(Default::default());
+    static HUD_CAMERA_LAST_LOOK_KEYS: Cell<Vec3> = Cell::new(Default::default());
+    static HUD_CAMERA_LAST_LOOK: Cell<Vec3> = Cell::new(Default::default());
     static HUD_CAMERA_SHAKE_ANGLE: Cell<f32> = Cell::new(Default::default());
 }
 
@@ -120,28 +118,28 @@ impl HudCameraBase {
     pub fn set_look_ramp(value: f32) {
         HUD_CAMERA_LOOK_RAMP.with(|cell| cell.set(value));
     }
-    pub fn look_keys_positive() -> Vector {
+    pub fn look_keys_positive() -> Vec3 {
         HUD_CAMERA_LOOK_KEYS_POSITIVE.with(Cell::get)
     }
-    pub fn set_look_keys_positive(value: Vector) {
+    pub fn set_look_keys_positive(value: Vec3) {
         HUD_CAMERA_LOOK_KEYS_POSITIVE.with(|cell| cell.set(value));
     }
-    pub fn look_keys_negative() -> Vector {
+    pub fn look_keys_negative() -> Vec3 {
         HUD_CAMERA_LOOK_KEYS_NEGATIVE.with(Cell::get)
     }
-    pub fn set_look_keys_negative(value: Vector) {
+    pub fn set_look_keys_negative(value: Vec3) {
         HUD_CAMERA_LOOK_KEYS_NEGATIVE.with(|cell| cell.set(value));
     }
-    pub fn last_look_keys() -> Vector {
+    pub fn last_look_keys() -> Vec3 {
         HUD_CAMERA_LAST_LOOK_KEYS.with(Cell::get)
     }
-    pub fn set_last_look_keys(value: Vector) {
+    pub fn set_last_look_keys(value: Vec3) {
         HUD_CAMERA_LAST_LOOK_KEYS.with(|cell| cell.set(value));
     }
-    pub fn last_look() -> Vector {
+    pub fn last_look() -> Vec3 {
         HUD_CAMERA_LAST_LOOK.with(Cell::get)
     }
-    pub fn set_last_look(value: Vector) {
+    pub fn set_last_look(value: Vec3) {
         HUD_CAMERA_LAST_LOOK.with(|cell| cell.set(value));
     }
     pub fn shake_angle() -> f32 {
@@ -190,7 +188,7 @@ impl HudCameraBase {
                     continue;
                 }
                 let radius = solar.get_radius();
-                let distance = (solar.get_position() - position).magnitude() - radius;
+                let distance = (solar.get_position() - position).length() - radius;
                 let seven_radii = radius * 7.0;
                 let mut seen_range = if seven_radii < Self::SOLAR_MIN_SEEN_RANGE {
                     Self::SOLAR_MIN_SEEN_RANGE
@@ -258,7 +256,7 @@ impl HudCameraBase {
             if other.is_cloaked() {
                 continue;
             }
-            if (other.get_position() - position).magnitude_squared() < range * range {
+            if (other.get_position() - position).length_squared() < range * range {
                 scanned.set(true);
                 let mut affiliation = ReputationGroupId::default();
                 if ReputationVibe::get_affiliation(other.get_vibe(), &mut affiliation, false) {
@@ -275,11 +273,7 @@ impl HudCameraBase {
             }
         }
     }
-    pub fn find_cockpit(
-        ship: &Rc<dyn SpaceObject>,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-    ) {
+    pub fn find_cockpit(ship: &Rc<dyn SpaceObject>, position: &mut Vec3, orientation: &mut Mat3) {
         let mut part = None;
         let mut hardpoint = HardpointInfo::default();
         if Hierarchy::find_hardpoint_in_parent_space(
@@ -291,8 +285,8 @@ impl HudCameraBase {
             *position = hardpoint.point;
             *orientation = hardpoint.orientation;
         } else {
-            *position = Vector::new(0.0, 0.0, -4.0);
-            *orientation = Matrix3::identity();
+            *position = Vec3::new(0.0, 0.0, -4.0);
+            *orientation = Mat3::IDENTITY;
         }
     }
     pub fn check_aspect(camera: &Rc<dyn EngineCamera>) {
@@ -379,12 +373,12 @@ pub trait HudCamera: GameCamera + EventIHandler {
             }
         }
     }
-    fn shake(&self, orientation: &mut Matrix3) {
+    fn shake(&self, orientation: &mut Mat3) {
         self.update_shake();
         let angle = HudCameraBase::shake_angle();
         if angle > 0.0 {
-            orientation.y_rotate_left(SpaceRandom::range(-angle, angle));
-            orientation.z_rotate_left(SpaceRandom::range(-angle, angle));
+            *orientation = Mat3::from_rotation_y(SpaceRandom::range(-angle, angle)) * *orientation;
+            *orientation = Mat3::from_rotation_z(SpaceRandom::range(-angle, angle)) * *orientation;
         }
     }
 }
@@ -528,7 +522,7 @@ pub fn hud_camera_update<This: HudCamera + ?Sized>(this: &This, delta: f32) {
     HudWarnings::update(delta);
 
     let mut look = HudCameraBase::look_keys_positive() + HudCameraBase::look_keys_negative();
-    if FastMath::length(look - HudCameraBase::last_look_keys()) > 0.5 {
+    if (look - HudCameraBase::last_look_keys()).length() > 0.5 {
         HudCameraBase::set_look_ramp(0.0);
     }
     HudCameraBase::set_last_look_keys(look);
@@ -536,7 +530,7 @@ pub fn hud_camera_update<This: HudCamera + ?Sized>(this: &This, delta: f32) {
     look.x = clamp(look.x);
     look.y = clamp(look.y);
     look.z = clamp(look.z);
-    if (look.magnitude_squared() as f64) < 0.01 {
+    if (look.length_squared() as f64) < 0.01 {
         HudCameraBase::set_look_ramp(0.0);
     } else {
         let ramp = HudCameraBase::look_ramp() + HudCameraBase::LOOK_RAMP_PER_SECOND * delta;
@@ -549,10 +543,10 @@ pub fn hud_camera_update<This: HudCamera + ?Sized>(this: &This, delta: f32) {
         target.get_target(&mut other);
         if let Some(other) = other {
             let mut direction = other.get_position() - target.get_position();
-            direction.normalize();
-            let back = -target.get_orientation().get_k();
+            direction = direction.normalize();
+            let back = -target.get_orientation().z_axis;
             let scale = ((1.0
-                - Vector::dot(back, direction).powf(HudCameraBase::LOOK_TARGET_EXPONENT) as f64)
+                - Vec3::dot(back, direction).powf(HudCameraBase::LOOK_TARGET_EXPONENT) as f64)
                 * 1.5) as f32;
             look *= scale.clamp(0.1, 1.0);
         }
@@ -560,7 +554,7 @@ pub fn hud_camera_update<This: HudCamera + ?Sized>(this: &This, delta: f32) {
         look *= HudCameraBase::look_ramp();
     }
 
-    if !look.equal(HudCameraBase::last_look(), 0.001) {
+    if !look.abs_diff_eq(HudCameraBase::last_look(), 0.001) {
         PlayerControls::set_direction(-look.y, -look.x, -look.z);
         HudCameraBase::set_last_look(look);
     }

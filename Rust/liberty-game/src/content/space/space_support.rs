@@ -105,8 +105,7 @@ use crate::server::space::PhantomListener;
 use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsTerminalInfo;
 use crate::server::space::StarSystems;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_platform::FloatConversion;
 use liberty_platform::ListSort;
 use std::any::Any;
@@ -525,7 +524,7 @@ impl SpaceSupport {
             object.valid.set(false);
             return;
         }
-        let mut orientation = Matrix3::default();
+        let mut orientation = Mat3::default();
         let mut position = object.position.get();
         let located = SpaceObjects::get_location_orientation(
             object.object.get(),
@@ -565,7 +564,7 @@ impl SpaceSupport {
         second: &Rc<SpaceSupportReputationObject>,
     ) -> bool {
         (first.position.get() - second.position.get())
-            .magnitude_squared()
+            .length_squared()
             .sqrt()
             <= Self::ATTITUDE_RANGE
     }
@@ -807,7 +806,7 @@ impl SpaceSupport {
             system,
             &mut objects,
             1000,
-            Vector::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 0.0),
             f32::MAX,
             ObjectTypeSet::solars(),
             &mut count,
@@ -1502,7 +1501,7 @@ pub struct SpaceSupportReputationObject {
     pub this: Weak<Self>,
     pub valid: Cell<bool>,
     pub object: Cell<ObjectId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub r#type: Cell<ObjectType>,
     pub affiliation: Cell<ReputationGroupId>,
     pub reputation: Cell<i32>,
@@ -1516,7 +1515,7 @@ impl SpaceSupportReputationObject {
             this: this.clone(),
             valid: Cell::new(false),
             object: Cell::new(ObjectId::default()),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             r#type: Cell::new(ObjectType::default()),
             affiliation: Cell::new(ReputationGroupId::default()),
             reputation: Cell::new(0),

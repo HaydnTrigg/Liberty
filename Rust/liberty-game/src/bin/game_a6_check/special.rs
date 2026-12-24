@@ -1,7 +1,4 @@
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
 use liberty_game::common::CacheString;
@@ -89,11 +86,11 @@ pub fn sp_ClientId(value: &ClientId, o: &mut String) {
     o.push_str(&format!("{}", value.value));
 }
 
-pub fn sp_Vector(value: &Vector, o: &mut String) {
+pub fn sp_Vector(value: &Vec3, o: &mut String) {
     o.push_str(&format!("({},{},{})", f(value.x), f(value.y), f(value.z)));
 }
 
-pub fn sp_Quaternion(value: &Quaternion, o: &mut String) {
+pub fn sp_Quaternion(value: &Quat, o: &mut String) {
     o.push_str(&format!(
         "({},{},{},{})",
         f(value.w),
@@ -103,24 +100,24 @@ pub fn sp_Quaternion(value: &Quaternion, o: &mut String) {
     ));
 }
 
-pub fn sp_Matrix3(value: &Matrix3, o: &mut String) {
+pub fn sp_Matrix3(value: &Mat3, o: &mut String) {
     o.push_str(&format!(
         "[{},{},{},{},{},{},{},{},{}]",
-        f(value.m00),
-        f(value.m01),
-        f(value.m02),
-        f(value.m10),
-        f(value.m11),
-        f(value.m12),
-        f(value.m20),
-        f(value.m21),
-        f(value.m22)
+        f(value.x_axis.x),
+        f(value.y_axis.x),
+        f(value.z_axis.x),
+        f(value.x_axis.y),
+        f(value.y_axis.y),
+        f(value.z_axis.y),
+        f(value.x_axis.z),
+        f(value.y_axis.z),
+        f(value.z_axis.z)
     ));
 }
 
-pub fn sp_Transform(value: &Transform, o: &mut String) {
+pub fn sp_Transform(value: &Affine3, o: &mut String) {
     o.push('{');
-    sp_Matrix3(&value.orientation, o);
+    sp_Matrix3(&value.matrix3, o);
     o.push(' ');
     sp_Vector(&value.translation, o);
     o.push('}');

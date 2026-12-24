@@ -2,7 +2,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Transform;
 use liberty_files::profile::ProfileFile;
 use liberty_graphics::{RenderPipelineRef, VertexBufferDescription, VertexData, VertexItem};
 use liberty_platform::{ListSort, PrimitiveType, eq_ignore_case};
@@ -13,11 +12,12 @@ use crate::materials::{
     BatchMapType, DrawOptions, IBatchClient, IMaterialBatcherCallback, IndexMemory, MaterialBin,
     MaterialContext, MaterialLibrary, MaterialRef,
 };
+use glam::Affine3;
 
 #[derive(Clone)]
 struct Record {
     context: MaterialContext,
-    object_to_view: Transform,
+    object_to_view: Affine3,
     r#type: PrimitiveType,
     start_vertex: i32,
     vertex_count: i32,
@@ -290,11 +290,11 @@ impl MaterialBatcher {
         }
     }
 
-    fn depth_row(object_to_view: &Transform) -> (f32, f32, f32, f32) {
+    fn depth_row(object_to_view: &Affine3) -> (f32, f32, f32, f32) {
         (
-            object_to_view.orientation.m02,
-            object_to_view.orientation.m12,
-            object_to_view.orientation.m22,
+            object_to_view.matrix3.z_axis.x,
+            object_to_view.matrix3.z_axis.y,
+            object_to_view.matrix3.z_axis.z,
             object_to_view.translation.z,
         )
     }

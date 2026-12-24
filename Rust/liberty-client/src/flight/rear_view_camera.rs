@@ -9,14 +9,12 @@ use crate::flight::hud_camera_activate;
 use crate::flight::hud_camera_update;
 use crate::interface::EventIHandler;
 use crate::interface::UserCommand;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::SpaceObject;
 use liberty_platform::Log;
@@ -27,7 +25,7 @@ use std::rc::Weak;
 pub struct RearViewCamera {
     pub this: Weak<Self>,
     pub base: HudCameraBase,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
 }
 
 impl RearViewCamera {
@@ -35,7 +33,7 @@ impl RearViewCamera {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: HudCameraBase::new(),
-            offset: Cell::new(Vector::new(0.0, 5.0, 20.0)),
+            offset: Cell::new(Vec3::new(0.0, 5.0, 20.0)),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -54,7 +52,7 @@ impl RearViewCamera {
             } else if ini.is_header("RearViewCamera") {
                 while ini.read_value() {
                     if ini.is_value("view_position") {
-                        self.offset.set(Vector::new(
+                        self.offset.set(Vec3::new(
                             ini.get_float(0),
                             ini.get_float(1),
                             ini.get_float(2),
@@ -73,7 +71,7 @@ impl EngineCamera for RearViewCamera {
     fn engine_camera_rc(&self) -> Rc<dyn EngineCamera> {
         self.rc()
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         crate::flight::game_camera_get_velocity(self)
     }
     fn set_parameter(&self, name: Option<&str>, value: Option<&str>) -> bool {
@@ -106,11 +104,11 @@ impl GameCamera for RearViewCamera {
     fn update(&self, delta: f32) {
         if HudCameraBase::target_ship(self.game_camera_base().target.get().as_ref()).is_some() {
             let mut orientation = self.required_target().get_orientation();
-            orientation.y_rotate_right(MathConstants::PI);
+            orientation *= Mat3::from_rotation_y(MathConstants::PI);
             self.shake(&mut orientation);
             let mut place = orientation * self.offset.get();
             place += self.required_target().get_position();
-            self.set_transform(Transform::new(orientation, place));
+            self.set_transform(Affine3::from_mat3_translation(orientation, place));
         }
         hud_camera_update(self, delta);
     }
@@ -156,7 +154,7 @@ impl IRenderCamera for RearViewCamera {
     fn vertical_projection_constant(&self) -> f32 {
         crate::common::engine_camera_vertical_projection_constant(self)
     }
-    fn object_visibility(&self, view_position: Vector, radius: f32) -> Visibility {
+    fn object_visibility(&self, view_position: Vec3, radius: f32) -> Visibility {
         crate::common::engine_camera_object_visibility(self, view_position, radius)
     }
     fn point_to_screen(
@@ -164,23 +162,23 @@ impl IRenderCamera for RearViewCamera {
         screen_x: &mut f32,
         screen_y: &mut f32,
         depth: &mut f32,
-        world_vector: Vector,
+        world_vector: Vec3,
     ) -> bool {
         crate::common::engine_camera_point_to_screen(self, screen_x, screen_y, depth, world_vector)
     }
-    fn screen_to_point(&self, world_vector: &mut Vector, screen_x: f32, screen_y: f32) -> f32 {
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
         crate::common::engine_camera_screen_to_point(self, world_vector, screen_x, screen_y)
     }
 }
 
 impl IFxCamera for RearViewCamera {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         crate::common::engine_camera_position(self)
     }
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         crate::common::engine_camera_orientation(self)
     }
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         crate::common::engine_camera_inverse_transform(self)
     }
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {

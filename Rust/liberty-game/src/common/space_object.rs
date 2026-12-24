@@ -11,7 +11,7 @@ use crate::common::SystemId;
 use crate::common::WatchableState;
 use crate::common::Watcher;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::rc::Rc;
 
 pub struct SpaceObjectBase {
@@ -40,19 +40,19 @@ pub trait SpaceObject: ReadOnlySpaceObject + IWatchable {
     fn space_object_base(&self) -> &SpaceObjectBase;
     fn space_object_rc(&self) -> Rc<dyn SpaceObject>;
     fn set_throttle(&self, throttle: f32);
-    fn set_axis_throttle(&self, throttle: Vector);
-    fn set_nudge_vector(&self, nudge: Vector);
+    fn set_axis_throttle(&self, throttle: Vec3);
+    fn set_nudge_vector(&self, nudge: Vec3);
     fn set_strafe_direction(&self, direction: StrafeDirection);
     fn set_formation_leader(&self, leader: Option<&Rc<dyn SpaceObject>>);
-    fn set_formation_offset(&self, offset: Vector);
+    fn set_formation_offset(&self, offset: Vec3);
     fn add_formation_follower(&self, follower: Option<&Rc<dyn SpaceObject>>);
     fn remove_formation_follower(&self, follower: Option<&Rc<dyn SpaceObject>>);
     fn get_formation_follower_count(&self) -> i32;
     fn set_follow_leader(&self, leader: Option<&Rc<dyn SpaceObject>>);
-    fn set_follow_offset(&self, offset: Vector);
+    fn set_follow_offset(&self, offset: Vec3);
     fn add_follow_follower(&self, follower: &Rc<dyn SpaceObject>);
     fn remove_follow_follower(&self, follower: Option<&Rc<dyn SpaceObject>>);
-    fn fire_weapons(&self, guns: &[u16], count: u32, target: Option<Vector>, client: ClientId);
+    fn fire_weapons(&self, guns: &[u16], count: u32, target: Option<Vec3>, client: ClientId);
     fn jettison_cargo(&self, id: u16, count: u32, client: ClientId);
     fn tractor_objects(&self, tractor: u16, objects: &[Rc<dyn SpaceObject>], client: ClientId);
     fn tractor_single(

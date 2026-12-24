@@ -20,10 +20,10 @@ use crate::common::SubObjectIdsCollisionGroupIdMaker;
 use crate::common::SubObjectIdsShieldIdMaker;
 use crate::common::TerminalType;
 use crate::common::UniqueCacheString;
+use glam::Vec3;
 use indexmap::IndexMap;
 use liberty_engine::components::EngineHost;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::ArchetypeLease;
 use liberty_engine::scene::EngineArchetype;
 use liberty_engine::scene::EngineInstance;
@@ -1905,7 +1905,7 @@ pub struct ArchetypeRootBase {
     pub mass: Cell<f32>,
     pub explosion_archetype: Cell<IdString>,
     pub explosion_resistance: Cell<f32>,
-    pub rotation_inertia: Cell<Vector>,
+    pub rotation_inertia: Cell<Vec3>,
     pub has_rotation_inertia: Cell<bool>,
     pub phantom_physics: Cell<bool>,
     pub reference_count: Cell<i32>,
@@ -1928,7 +1928,7 @@ impl ArchetypeRootBase {
             mass: Cell::new(1.0),
             explosion_archetype: Cell::new(IdString::default()),
             explosion_resistance: Cell::new(1.0),
-            rotation_inertia: Cell::new(Vector::default()),
+            rotation_inertia: Cell::new(Vec3::default()),
             has_rotation_inertia: Cell::new(false),
             phantom_physics: Cell::new(false),
             reference_count: Cell::new(0),
@@ -2675,8 +2675,8 @@ pub struct ArchetypeShip {
     pub exhaust_nozzle_count: Cell<i32>,
     pub hold_size: Cell<f32>,
     pub linear_drag: Cell<f32>,
-    pub angular_drag: Cell<Vector>,
-    pub steering_torque: Cell<Vector>,
+    pub angular_drag: Cell<Vec3>,
+    pub steering_torque: Cell<Vec3>,
     pub nudge_force: Cell<f32>,
     pub strafe_force: Cell<f32>,
     pub strafe_power_usage: Cell<f32>,
@@ -2707,12 +2707,12 @@ impl ArchetypeShip {
             exhaust_nozzle_count: Cell::new(Self::MAX_EXHAUST_NOZZLES),
             hold_size: Cell::new(0.0),
             linear_drag: Cell::new(Archetype::SHIP_LINEAR_DRAG),
-            angular_drag: Cell::new(Vector::new(
+            angular_drag: Cell::new(Vec3::new(
                 Archetype::SHIP_ANGULAR_DRAG,
                 Archetype::SHIP_ANGULAR_DRAG,
                 Archetype::SHIP_ANGULAR_DRAG,
             )),
-            steering_torque: Cell::new(Vector::new(
+            steering_torque: Cell::new(Vec3::new(
                 Archetype::SHIP_STEERING_TORQUE,
                 Archetype::SHIP_STEERING_TORQUE,
                 Archetype::SHIP_STEERING_TORQUE,
@@ -6181,7 +6181,7 @@ pub struct ArchetypeCollisionGroup {
     pub child_impulse: Cell<f32>,
     pub mass: Cell<f32>,
     pub has_rotation_inertia: Cell<bool>,
-    pub rotation_inertia: Cell<Vector>,
+    pub rotation_inertia: Cell<Vec3>,
     pub separation_explosion: Cell<IdString>,
     pub debris_type: Cell<IdString>,
     pub explosion_resistance: Cell<f32>,
@@ -6208,7 +6208,7 @@ impl ArchetypeCollisionGroup {
             child_impulse: Cell::new(0.0),
             mass: Cell::new(1.0),
             has_rotation_inertia: Cell::new(false),
-            rotation_inertia: Cell::new(Vector::default()),
+            rotation_inertia: Cell::new(Vec3::default()),
             separation_explosion: Cell::new(IdString::default()),
             debris_type: Cell::new(IdString::default()),
             explosion_resistance: Cell::new(1.0),

@@ -28,9 +28,8 @@ use crate::interface::button_control_move_to;
 use crate::interface::button_control_setup;
 use crate::interface::button_control_turn_to;
 use crate::interface::window_control_set_model_offset;
+use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::StringId;
 use liberty_rendering::materials::AppearanceColorSlot;
 use std::cell::Cell;
@@ -45,7 +44,6 @@ pub struct ToggleButtonControl {
 }
 
 impl ToggleButtonControl {
-    const YAW_AXIS: u32 = 1;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -100,10 +98,10 @@ impl Window3D for ToggleButtonControl {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         button_control_move_to(self, position);
         if let Some(second) = self.second_model.instance()
             && let Some(instance) = self.window_control_base().object.instance()
@@ -112,12 +110,12 @@ impl Window3D for ToggleButtonControl {
             second.update_joints();
         }
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         button_control_turn_to(self, orientation);
         if let Some(second) = self.second_model.instance()
             && let Some(instance) = self.window_control_base().object.instance()
         {
-            second.set_orientation(instance.transform().orientation);
+            second.set_orientation(instance.transform().matrix3);
             second.update_joints();
         }
     }
@@ -160,7 +158,7 @@ impl Window3D for ToggleButtonControl {
         }
 
         if self.base.pressed.get() {
-            let mut direction = Vector::default();
+            let mut direction = Vec3::default();
             MouseRay::direction(&mut direction);
             if self.hit_test(direction) {
                 if !self.base.hover.get() {
@@ -171,10 +169,10 @@ impl Window3D for ToggleButtonControl {
             }
         }
     }
-    fn on_mouse_enter(&self, mouse: Vector) {
+    fn on_mouse_enter(&self, mouse: Vec3) {
         crate::interface::button_control_on_mouse_enter(self, mouse)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         crate::interface::button_control_on_mouse_leave(self, mouse)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
@@ -207,9 +205,7 @@ impl Window3D for ToggleButtonControl {
             && let Some(instance) = &instance
         {
             let saved = instance.orientation();
-            let mut turned = Matrix3::default();
-            turned.compose_rotation(Self::YAW_AXIS, 180.0);
-            instance.set_orientation(turned);
+            instance.set_orientation(Mat3::from_rotation_y(180.0_f32.to_radians()));
             instance.update_joints();
             Wireframe::draw(
                 Some(&(WindowManager::camera() as Rc<dyn IRenderCamera>)),
@@ -235,7 +231,7 @@ impl WindowControl for ToggleButtonControl {
     fn show_tool_tip(&self) {
         crate::interface::button_control_show_tool_tip(self)
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         self.window_control_base().offset.set(offset);
         if self.window_control_base().object.instance().is_some()
             && let Some(second) = self.second_model.instance()

@@ -1,4 +1,4 @@
-use crate::numerics::Vector4;
+use glam::Vec4;
 
 pub(crate) struct FixedFunctionConstants;
 
@@ -15,5 +15,5 @@ impl FixedFunctionConstants {
 
     pub const DRAW_SLOT: usize = 3;
 
-    pub const NO_TEXTURE: Vector4 = Vector4::new(1.0, 1.0, 1.0, 1.0);
+    pub const NO_TEXTURE: Vec4 = Vec4::new(1.0, 1.0, 1.0, 1.0);
 }

@@ -24,8 +24,8 @@ use crate::common::UniverseStarSystemConnection;
 use crate::common::UniverseStarSystemZoneEntry;
 use crate::common::UniverseZone;
 use crate::common::VisitState;
+use glam::Vec3;
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniPosition;
 use liberty_files::ini::IniReader;
 use liberty_platform::Log;
@@ -386,7 +386,7 @@ impl LoadedUniverse {
                     }
                 }
             } else if ini.is_header("Object") {
-                let mut position = Vector::new(-0.1, -0.1, -0.1);
+                let mut position = Vec3::new(-0.1, -0.1, -0.1);
                 let mut visit = VisitState::default();
                 let mut gate = false;
                 let mut archetype = IdString::new();
@@ -407,7 +407,7 @@ impl LoadedUniverse {
                         let z = ini.get_float(2);
                         let y = ini.get_float(1);
                         let x = ini.get_float(0);
-                        position = Vector::new(x, y, z);
+                        position = Vec3::new(x, y, z);
                     } else if ini.is_value("visit") {
                         visit = VisitState(ini.get_int(0) as u8);
                     } else if ini.is_value("goto") {

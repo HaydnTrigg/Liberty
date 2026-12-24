@@ -1,5 +1,5 @@
 use crate::common::Rgb;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::FloatConversion;
 
 #[derive(Clone, Copy, Default)]
@@ -24,7 +24,7 @@ impl Rgba {
         result.set_rgba(red, green, blue, alpha);
         result
     }
-    pub fn new_color(color: Vector) -> Self {
+    pub fn new_color(color: Vec3) -> Self {
         let mut result = Self::new();
         result.set_rgba(
             Rgba::clamp_byte(FloatConversion::float_to_int(color.x)),
@@ -46,8 +46,8 @@ impl Rgba {
         self.b = Rgba::clamp_byte(FloatConversion::double_to_int(f64::from(blue) * 255.0));
         self.a = Rgba::clamp_byte(FloatConversion::double_to_int(f64::from(alpha) * 255.0));
     }
-    pub fn get_vector(&self) -> Vector {
-        Vector::new(
+    pub fn get_vector(&self) -> Vec3 {
+        Vec3::new(
             f32::from(self.r) * (1.0 / 255.0),
             f32::from(self.g) * (1.0 / 255.0),
             f32::from(self.b) * (1.0 / 255.0),

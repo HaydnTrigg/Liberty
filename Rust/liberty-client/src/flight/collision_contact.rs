@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -6,9 +6,9 @@ use std::rc::Weak;
 #[derive(Default)]
 pub struct CollisionContact {
     pub this: Weak<Self>,
-    pub position: Cell<Vector>,
-    pub normal: Cell<Vector>,
-    pub impulse: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub normal: Cell<Vec3>,
+    pub impulse: Cell<Vec3>,
 }
 
 impl CollisionContact {

@@ -1,7 +1,7 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FxParticleMotion {
-    pub position: Vector,
-    pub velocity: Vector,
+    pub position: Vec3,
+    pub velocity: Vec3,
 }

@@ -8,7 +8,7 @@ use crate::common::notifications::Notification;
 use crate::common::notifications::TractorArmFailedNotification;
 use crate::common::notifications::TractorArmHoldingNotification;
 use crate::common::notifications::TractoredLootArrivedNotification;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -19,7 +19,7 @@ pub struct TractorArm {
     pub tractor: Weak<TractorEquip>,
     pub mode: Cell<TractorArmArmMode>,
     pub target: Rc<Watcher<Rc<Loot>>>,
-    pub reach: Cell<Vector>,
+    pub reach: Cell<Vec3>,
     pub hold_time_left: Cell<f32>,
     pub error_code: Cell<TractorFailureCode>,
 }
@@ -32,7 +32,7 @@ impl TractorArm {
             tractor: Rc::downgrade(&owner),
             mode: Cell::new(TractorArmArmMode::Off),
             target: Watcher::new(None),
-            reach: Cell::new(Vector::default()),
+            reach: Cell::new(Vec3::default()),
             hold_time_left: Cell::new(0.0),
             error_code: Cell::new(TractorFailureCode::default()),
         })
@@ -82,7 +82,7 @@ impl TractorArm {
                 let target_position = self.required_target().get_position();
                 let mut step_vector = target_position - (source + self.reach.get());
                 let step = delta * tractor.tractor_archetype().reach_speed.get();
-                let distance_squared = step_vector.magnitude_squared();
+                let distance_squared = step_vector.length_squared();
                 if distance_squared > step * step {
                     step_vector *= step / (distance_squared as f64).sqrt() as f32;
                     self.reach.set(self.reach.get() + step_vector);
@@ -109,18 +109,18 @@ impl TractorArm {
     pub fn turn_off(&self) {
         self.target.set_t(None);
         self.mode.set(TractorArmArmMode::Off);
-        self.reach.set(Vector::default());
+        self.reach.set(Vec3::default());
         self.hold_time_left.set(0.0);
         self.error_code.set(TractorFailureCode::Ok);
     }
     pub fn set_target(&self, loot: Option<&Rc<Loot>>) {
         self.target.set_t(loot);
-        self.reach.set(Vector::default());
+        self.reach.set(Vec3::default());
         self.hold_time_left.set(0.0);
         self.mode.set(TractorArmArmMode::Reaching);
         self.error_code.set(TractorFailureCode::Ok);
     }
-    pub fn get_tip_position(&self) -> Vector {
+    pub fn get_tip_position(&self) -> Vec3 {
         match self.mode.get() {
             TractorArmArmMode::Reaching => self.tractor().get_source_position() + self.reach.get(),
             TractorArmArmMode::Holding => {

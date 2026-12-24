@@ -1,7 +1,7 @@
 use crate::common::FrameTiming;
 use crate::interface::ButtonMoverState;
 use crate::interface::WindowControl;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -21,7 +21,7 @@ pub trait IButtonMover: Any {
         self.button_mover_state().duration.get()
     }
     fn move_done(&self) {}
-    fn add(&self, window: &Rc<dyn WindowControl>, from: Vector, target: Vector) {
+    fn add(&self, window: &Rc<dyn WindowControl>, from: Vec3, target: Vec3) {
         self.button_mover_state()
             .moves
             .borrow_mut()
@@ -78,13 +78,13 @@ pub trait IButtonMover: Any {
 
 pub struct IButtonMoverMove {
     pub this: Weak<Self>,
-    pub from: Vector,
-    pub target: Vector,
+    pub from: Vec3,
+    pub target: Vec3,
     pub window: Rc<dyn WindowControl>,
 }
 
 impl IButtonMoverMove {
-    pub fn new(window: Rc<dyn WindowControl>, from: Vector, target: Vector) -> Rc<Self> {
+    pub fn new(window: Rc<dyn WindowControl>, from: Vec3, target: Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             from,

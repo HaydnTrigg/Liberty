@@ -6,7 +6,7 @@ use crate::common::ai::BaseIdeaBase;
 use crate::common::ai::BehaviorManager;
 use crate::common::ai::IdeaStatus;
 use crate::common::ai::PilotState;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -44,8 +44,8 @@ impl BaseIdea for IdleIdea {
         let thrust = self.base.pilot.thrust();
         thrust.set_throttle(0.0, ThrottleType::Cruise);
         thrust.set_throttle(0.0, ThrottleType::Engine);
-        thrust.set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
-        thrust.set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+        thrust.set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
+        thrust.set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
         thrust.set_strafe_direction(StrafeDirection::None);
         thrust.engage_afterburner(false);
         IdeaStatus::Running

@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_engine::meshes::SphereMeshData;
 use liberty_engine::scene::{ComponentSlot, EngineInstance, EngineInstanceRef};
 use liberty_files::utf::UtfEntry;
@@ -11,6 +10,7 @@ use liberty_graphics::RenderPipelineRef;
 use crate::materials::shading::AtmosphereMaterial;
 use crate::materials::{MaterialLibrary, MaterialRef};
 use crate::meshes::{MeshPart, RenderOptions, SphereMeshInstance};
+use glam::{Affine3, Vec3};
 
 const ATMOSPHERE_SIDE: usize = 6;
 
@@ -73,8 +73,8 @@ impl SphereMeshArchetype {
 }
 
 impl MeshPart for SphereMeshArchetype {
-    fn centroid(&self) -> Vector {
-        Vector::default()
+    fn centroid(&self) -> Vec3 {
+        Vec3::default()
     }
 
     fn get_bounding_box(&self, r#box: &mut [f32]) {
@@ -123,7 +123,7 @@ impl MeshPart for SphereMeshArchetype {
         camera: &dyn IRenderCamera,
         instance: &EngineInstanceRef,
         _options: RenderOptions,
-        _modifier: Option<Transform>,
+        _modifier: Option<Affine3>,
         material: Option<&MaterialRef>,
     ) {
         if let Some(sphere) = instance.try_get(&INSTANCES) {

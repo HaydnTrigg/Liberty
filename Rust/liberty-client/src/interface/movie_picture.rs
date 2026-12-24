@@ -8,7 +8,7 @@ use crate::images::BigImageRenderCallback;
 use crate::images::BigImageSource;
 use crate::images::BigImageUv;
 use crate::images::UpdatableBigImageBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::file_systems::GeneralResult;
 use liberty_graphics::CompareFunction;
 use liberty_graphics::CullMode;
@@ -153,7 +153,7 @@ impl MoviePicture {
         MaterialStates::disable(pipeline.borrow_mut().stage(1));
 
         let destination = Self::place(self.width.get(), self.height.get());
-        let mut color = Vector::new(1.0, 1.0, 1.0);
+        let mut color = Vec3::new(1.0, 1.0, 1.0);
         image.set_alpha(1.0);
         image.set_color(&mut color);
         image.render_rects(None, destination);

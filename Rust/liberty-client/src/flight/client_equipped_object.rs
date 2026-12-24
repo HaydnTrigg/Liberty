@@ -37,10 +37,10 @@ use crate::flight::client_game_object::ClientObjectCast;
 use crate::flight::notification_as;
 use crate::interface::UserCommand;
 use crate::screens::Player;
+use glam::Vec3;
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeClassType;
 use liberty_game::common::ArchetypeFuseIgnitionList;
@@ -486,7 +486,7 @@ pub fn client_equipped_object_apply_damage<This: ClientEquippedObject + ?Sized>(
 
 pub fn client_equipped_object_explode<This: ClientEquippedObject + ?Sized>(
     this: &This,
-    position: Option<Vector>,
+    position: Option<Vec3>,
 ) {
     let common_object = this.common_equipped_object();
 
@@ -814,7 +814,7 @@ pub fn client_equipped_object_fire_weapons<This: ClientEquippedObject + ?Sized>(
     this: &This,
     guns: &[u16],
     count: u32,
-    target: Option<Vector>,
+    target: Option<Vec3>,
     client: ClientId,
 ) {
     let mut fired: Vec<Option<Rc<dyn ClientLauncher>>> = Vec::new();
@@ -916,7 +916,7 @@ pub fn client_equipped_object_fire_weapons<This: ClientEquippedObject + ?Sized>(
                     gun.get_target(&mut gun_target, &mut gun_sub_target);
                     if let Some(gun_target) = gun_target {
                         let transform = gun_target.get_transform();
-                        position = transform.rotate_translate(point);
+                        position = transform.transform_point3(point);
                     }
                     transformed = true;
                 }

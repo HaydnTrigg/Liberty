@@ -25,8 +25,7 @@ use crate::server::messages::JumpOutMessage;
 use crate::server::messages::TimerExpiredMessage;
 use crate::server::messages::TradelaneEnterMessage;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::any::TypeId;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -40,8 +39,8 @@ pub struct MissionDistanceNag {
     pub target: Cell<ObjectId>,
     pub distance: Cell<f32>,
     pub failure_text: Cell<StringId>,
-    pub target_position: Cell<Vector>,
-    pub last_player_position: Cell<Vector>,
+    pub target_position: Cell<Vec3>,
+    pub last_player_position: Cell<Vec3>,
     pub approach: Cell<f32>,
     pub has_position: Cell<bool>,
     pub in_combat: Cell<bool>,
@@ -61,8 +60,8 @@ impl MissionDistanceNag {
             target: Cell::new(ObjectId::default()),
             distance: Cell::new(2000.0),
             failure_text: Cell::new(MissionBaseBase::DEFAULT_RESULT_TEXT),
-            target_position: Cell::new(Vector::default()),
-            last_player_position: Cell::new(Vector::default()),
+            target_position: Cell::new(Vec3::default()),
+            last_player_position: Cell::new(Vec3::default()),
             approach: Cell::new(0.0),
             has_position: Cell::new(false),
             in_combat: Cell::new(false),
@@ -136,7 +135,7 @@ impl MissionNag for MissionDistanceNag {
         }
         if message_is::<HeartbeatMessage>(message) {
             if self.target.get().is_valid() {
-                let mut orientation = Matrix3::default();
+                let mut orientation = Mat3::default();
                 let mut target_position = self.target_position.get();
                 SpaceObjects::get_location_orientation(
                     self.target.get(),
@@ -146,7 +145,7 @@ impl MissionNag for MissionDistanceNag {
                 self.target_position.set(target_position);
             }
             if !self.is_timer_running.get()
-                && (self.target_position.get() - player.get_position()).magnitude_squared()
+                && (self.target_position.get() - player.get_position()).length_squared()
                     > self.distance.get() * self.distance.get()
             {
                 self.last_player_position.set(player.get_position());
@@ -171,8 +170,8 @@ impl MissionNag for MissionDistanceNag {
             if !self.is_timer_running.get() || expired.id.get() != self.timer_id.get() {
                 return;
             }
-            let moved = (self.last_player_position.get() - self.target_position.get()).magnitude();
-            let current = (player.get_position() - self.target_position.get()).magnitude();
+            let moved = (self.last_player_position.get() - self.target_position.get()).length();
+            let current = (player.get_position() - self.target_position.get()).length();
             if moved - current >= self.approach.get() || current <= self.distance.get() {
                 self.timer_id.set(0);
                 self.is_timer_running.set(false);

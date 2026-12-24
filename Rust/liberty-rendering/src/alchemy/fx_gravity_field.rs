@@ -1,20 +1,19 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Vector;
-
 use super::{FxGravityFieldProperties, FxNode, FxNodeProperties, FxParticleMotion};
+use glam::Vec3;
 
 pub(crate) struct FxGravityField {
     impulse: Cell<f32>,
-    local_gravity: Cell<Vector>,
+    local_gravity: Cell<Vec3>,
 }
 
 impl FxGravityField {
     pub fn new() -> FxGravityField {
         FxGravityField {
             impulse: Cell::new(0.0),
-            local_gravity: Cell::new(Vector::default()),
+            local_gravity: Cell::new(Vec3::default()),
         }
     }
 
@@ -33,12 +32,10 @@ impl FxGravityField {
     }
 
     pub fn prepare(&self, node: &FxNode, appearance: &FxNode) {
-        self.local_gravity
-            .set(node.get_relative_transform(appearance).rotate(Vector::new(
-                0.0,
-                -self.impulse.get(),
-                0.0,
-            )));
+        self.local_gravity.set(
+            node.get_relative_transform(appearance)
+                .transform_vector3(Vec3::new(0.0, -self.impulse.get(), 0.0)),
+        );
     }
 
     pub fn affect(&self, particle: &mut FxParticleMotion) {

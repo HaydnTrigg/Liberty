@@ -32,10 +32,9 @@ use crate::interface::window_control_hit_test;
 use crate::screens::NeuroNet;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::BaseWatcher;
 use liberty_game::common::CollisionGroupTraverser;
@@ -65,19 +64,19 @@ thread_local! {
 pub struct HudTargetBaseBase {
     pub base: WindowControlBase,
     pub model_radius: Cell<f32>,
-    pub model_center: Cell<Vector>,
+    pub model_center: Cell<Vec3>,
     pub shown_object: Rc<Watcher<Rc<dyn SpaceObject>>>,
     pub wire: Rc<CachedWire>,
     pub picked_sub_object: Cell<u16>,
     pub camera: Rc<dyn GameCamera>,
     pub view_set: Cell<bool>,
-    pub view_center: Cell<Vector>,
+    pub view_center: Cell<Vec3>,
     pub view_half_width: Cell<f32>,
     pub view_half_height: Cell<f32>,
     open_button: RefCell<Option<Rc<dyn WindowControl>>>,
     frame_window: RefCell<Option<Rc<dyn WindowControl>>>,
     pub is_open: Cell<bool>,
-    pub open_position: Cell<Vector>,
+    pub open_position: Cell<Vec3>,
     pub item_state: Rc<HudItemState>,
     pub button_mover_state: Rc<ButtonMoverState>,
 }
@@ -94,24 +93,24 @@ impl HudTargetBaseBase {
         Self {
             base: WindowControlBase::new(),
             model_radius: Cell::new(0.0),
-            model_center: Cell::new(Vector::default()),
+            model_center: Cell::new(Vec3::default()),
             shown_object: Watcher::new(None),
             wire: CachedWire::new(),
             picked_sub_object: Cell::new(0),
             camera: GameCameraBase::new_rc(),
             view_set: Cell::new(false),
-            view_center: Cell::new(Vector::default()),
+            view_center: Cell::new(Vec3::default()),
             view_half_width: Cell::new(0.0),
             view_half_height: Cell::new(0.0),
             open_button: RefCell::new(None),
             frame_window: RefCell::new(None),
             is_open: Cell::new(false),
-            open_position: Cell::new(Vector::default()),
+            open_position: Cell::new(Vec3::default()),
             item_state: HudItemState::new(),
             button_mover_state: ButtonMoverState::new(),
         }
     }
-    pub fn set_control_offset(control: &Rc<dyn WindowControl>, offset: Vector) {
+    pub fn set_control_offset(control: &Rc<dyn WindowControl>, offset: Vec3) {
         control.set_model_offset(offset);
     }
 }
@@ -330,12 +329,14 @@ pub trait HudTargetBase: WindowControl + IHudItem + IButtonMover + EventIHandler
             return;
         };
         let object = self.required_shown_object();
-        let mut view = Transform::new(
+        let mut view = Affine3::from_mat3_translation(
             OrientationMatrices::look_at(ship.get_transform(), object.get_position()),
-            Vector::default(),
+            Vec3::default(),
         );
-        let point = object.get_transform() * self.hud_target_base_base().model_center.get();
-        let mut offset = view.orientation.get_k() * distance;
+        let point = object
+            .get_transform()
+            .transform_point3(self.hud_target_base_base().model_center.get());
+        let mut offset = view.matrix3.z_axis * distance;
 
         if Loot::cast_game_object(
             self.view_object()
@@ -350,10 +351,12 @@ pub trait HudTargetBase: WindowControl + IHudItem + IButtonMover + EventIHandler
         view.translation = point + offset;
         self.hud_target_base_base().camera.set_transform(view);
     }
-    fn place_view(&self, view: &mut Transform, distance: f32) {
-        let point = self.required_shown_object().get_transform()
-            * self.hud_target_base_base().model_center.get();
-        view.translation = point + view.orientation.get_k() * distance;
+    fn place_view(&self, view: &mut Affine3, distance: f32) {
+        let point = self
+            .required_shown_object()
+            .get_transform()
+            .transform_point3(self.hud_target_base_base().model_center.get());
+        view.translation = point + view.matrix3.z_axis * distance;
         self.hud_target_base_base().camera.set_transform(*view);
     }
     fn set_view(&self, turned: bool, shift: f32) {
@@ -388,11 +391,11 @@ pub trait HudTargetBase: WindowControl + IHudItem + IButtonMover + EventIHandler
                 HudTargetBaseBase::view_distance_scale() * base.model_radius.get() * 1.1,
             );
         } else {
-            let mut view = Transform::new(
+            let mut view = Affine3::from_mat3_translation(
                 self.required_shown_object().get_orientation(),
-                Vector::default(),
+                Vec3::default(),
             );
-            view.orientation.x_rotate_right(-MathConstants::PI / 2.0);
+            view.matrix3 *= Mat3::from_rotation_x(-MathConstants::PI / 2.0);
             self.place_view(
                 &mut view,
                 HudTargetBaseBase::view_distance_scale() * base.model_radius.get() * 1.1,
@@ -451,7 +454,7 @@ pub trait HudTargetBase: WindowControl + IHudItem + IButtonMover + EventIHandler
             return StringId::None;
         };
 
-        let mut point = Vector::default();
+        let mut point = Vec3::default();
         base.camera.screen_to_point(&mut point, x as f32, y as f32);
         let end = point + base.camera.position();
 
@@ -636,7 +639,7 @@ pub fn hud_target_base_move_done<This: HudTargetBase + ?Sized>(this: &This) {
     is_open.set(!is_open.get());
 }
 
-pub fn hud_target_base_hit_test<This: HudTargetBase + ?Sized>(this: &This, mouse: Vector) -> bool {
+pub fn hud_target_base_hit_test<This: HudTargetBase + ?Sized>(this: &This, mouse: Vec3) -> bool {
     if !Mouse::is_enabled() || Space::get_player().is_none() || Letterbox::is_on() {
         return false;
     }

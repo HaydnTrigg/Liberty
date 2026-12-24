@@ -2,9 +2,8 @@ use crate::common::ModelLibraryRegister;
 use crate::common::ObjectHandle;
 use crate::common::ObjectHandleBase;
 use crate::common::object_handle_delete;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IFxCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Archetype;
 use liberty_graphics::CompareFunction;
 use liberty_graphics::ScopedState;
@@ -58,10 +57,10 @@ impl ObjectHandle for EffectMeshesMesh {
 }
 
 impl IFxMesh for EffectMeshesMesh {
-    fn transform(&self) -> Transform {
+    fn transform(&self) -> Affine3 {
         self.get_transform()
     }
-    fn set_transform(&self, value: Transform) {
+    fn set_transform(&self, value: Affine3) {
         ObjectHandle::set_transform(self, value);
     }
     fn update(&self, _seconds: f32) {
@@ -123,7 +122,7 @@ impl EffectMeshesFactory {
 }
 
 impl IFxMeshFactory for EffectMeshesFactory {
-    fn create(&self, name: Option<&str>, position: Vector) -> Option<Rc<dyn IFxMesh>> {
+    fn create(&self, name: Option<&str>, position: Vec3) -> Option<Rc<dyn IFxMesh>> {
         let file: String = format!("fx\\misc\\{}.3db", name.unwrap_or(""))
             .chars()
             .take(31)

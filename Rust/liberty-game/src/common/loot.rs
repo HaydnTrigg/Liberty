@@ -19,9 +19,7 @@ use crate::common::SimpleObjectCreateParametersBase;
 use crate::common::StringId;
 use crate::common::UpdateLevel;
 use crate::common::WatchableState;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -145,10 +143,10 @@ impl GameObject for Loot {
     fn unmake_physical(&self) {
         crate::common::simple_object_unmake_physical(self)
     }
-    fn get_physical_radius(&self, center: &mut Vector) -> f32 {
+    fn get_physical_radius(&self, center: &mut Vec3) -> f32 {
         crate::common::simple_object_get_physical_radius(self, center)
     }
-    fn beam_object(&self, position: Vector, orientation: Matrix3, wake: bool) {
+    fn beam_object(&self, position: Vec3, orientation: Mat3, wake: bool) {
         crate::common::simple_object_beam_object(self, position, orientation, wake)
     }
 }
@@ -160,7 +158,7 @@ impl SimpleObject for Loot {
     fn simple_object_rc(&self) -> Rc<dyn SimpleObject> {
         self.rc()
     }
-    fn initialize_physics(&self, velocity: Vector, angular_velocity: Vector) {
+    fn initialize_physics(&self, velocity: Vec3, angular_velocity: Vec3) {
         let parms = PhysicsSystemCreateParameters::new();
         parms.unmovable.set(false);
         parms
@@ -247,22 +245,22 @@ impl IInstanceHandler for Loot {
     fn destroy_instance(&self) {
         crate::common::game_object_destroy_instance(self)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         crate::common::engine_object_set_position(self, position)
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         crate::common::engine_object_get_position(self)
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         crate::common::engine_object_set_orientation(self, orientation)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         crate::common::engine_object_get_orientation(self)
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         crate::common::engine_object_set_transform(self, transform)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         crate::common::engine_object_get_transform(self)
     }
     fn joint_changed(&self) -> bool {

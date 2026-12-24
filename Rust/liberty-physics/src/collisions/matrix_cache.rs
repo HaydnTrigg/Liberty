@@ -2,7 +2,8 @@ use std::rc::Rc;
 
 use crate::collisions::Solver3DBase;
 use crate::simulation::{Core, MovementTypeExtensions, ObjectCache, RealObject};
-use crate::utility::{PhysicsTime, TransformMatrix};
+use crate::utility::PhysicsTime;
+use glam::Affine3;
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,11 +19,11 @@ pub struct MatrixCache {
     pub core: Rc<Core>,
     pub world_from_object_sources: [MatrixSource; (Solver3DBase::MAX_STEPS_PER_PSI + 1) as usize],
     object_cache: Rc<ObjectCache>,
-    pub calculated_matrices: [TransformMatrix; (Solver3DBase::MAX_STEPS_PER_PSI + 1) as usize],
+    pub calculated_matrices: [Affine3; (Solver3DBase::MAX_STEPS_PER_PSI + 1) as usize],
 }
 
 impl MatrixCache {
-    pub fn get_world_from_object(&self, step_index: i32) -> TransformMatrix {
+    pub fn get_world_from_object(&self, step_index: i32) -> Affine3 {
         match self.world_from_object_sources[step_index as usize] {
             MatrixSource::CalculatedMatrix => self.calculated_matrices[step_index as usize],
             MatrixSource::ObjectCacheMatrix => self.object_cache.world_from_object.get(),
@@ -30,7 +31,7 @@ impl MatrixCache {
         }
     }
 
-    pub fn calculate_matrix_at(&mut self, time: PhysicsTime, step_index: i32) -> TransformMatrix {
+    pub fn calculate_matrix_at(&mut self, time: PhysicsTime, step_index: i32) -> Affine3 {
         if self.world_from_object_sources[step_index as usize] == MatrixSource::NotCalculated {
             self.world_from_object_sources[step_index as usize] = MatrixSource::CalculatedMatrix;
             self.object
@@ -39,7 +40,7 @@ impl MatrixCache {
         self.get_world_from_object(step_index)
     }
 
-    pub fn get_matrix_at_now(&self) -> TransformMatrix {
+    pub fn get_matrix_at_now(&self) -> Affine3 {
         self.get_world_from_object(0)
     }
 
@@ -73,7 +74,7 @@ impl MatrixCache {
             world_from_object_sources: [MatrixSource::NotCalculated;
                 (Solver3DBase::MAX_STEPS_PER_PSI + 1) as usize],
             object_cache: object_cache.clone(),
-            calculated_matrices: [TransformMatrix::default();
+            calculated_matrices: [Affine3::default();
                 (Solver3DBase::MAX_STEPS_PER_PSI + 1) as usize],
         };
         matrix_cache.initialize(object_cache);

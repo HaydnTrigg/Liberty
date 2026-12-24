@@ -4,8 +4,7 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketType;
 use crate::network::transfer_cell;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -15,8 +14,8 @@ pub struct SystemSwitchInPacket {
     pub base: PacketBase,
     pub ship: Cell<ObjectId>,
     pub gate_type: Cell<ObjectType>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Quaternion>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Quat>,
 }
 
 impl SystemSwitchInPacket {

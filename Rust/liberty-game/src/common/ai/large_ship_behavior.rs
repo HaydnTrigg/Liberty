@@ -16,9 +16,8 @@ use crate::common::ai::ShipInfo;
 use crate::common::ai::behavior_activate;
 use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
-use liberty_engine::mathematics::FastMath;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -30,7 +29,7 @@ pub struct LargeShipBehavior {
     pub face: Rc<FaceIdea>,
     pub move_timer: Cell<f32>,
     pub hold_timer: Cell<f32>,
-    pub goal: Cell<Vector>,
+    pub goal: Cell<Vec3>,
 }
 
 impl LargeShipBehavior {
@@ -54,7 +53,7 @@ impl LargeShipBehavior {
             face,
             move_timer: Cell::new(0.0),
             hold_timer: Cell::new(0.0),
-            goal: Cell::new(Vector::default()),
+            goal: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -117,7 +116,7 @@ impl Behavior for LargeShipBehavior {
             self.move_timer.set(Self::MOVE_INTERVAL);
             let ship_position = pilot.required_ship().get_position();
             let own_id = pilot.required_ship().get_id();
-            let mut hostile_center = Vector::default();
+            let mut hostile_center = Vec3::default();
             let mut count = 0i32;
             let ships = pilot.surroundings.get_ships();
             for ship in &ships {
@@ -134,7 +133,7 @@ impl Behavior for LargeShipBehavior {
             if !stop {
                 hostile_center *= 1.0 / count as f32;
                 let mut cluster_count = 0i32;
-                let mut cluster = Vector::default();
+                let mut cluster = Vec3::default();
                 for ship in &ships {
                     if ship.get_id() != own_id
                         && (ship.get_object_type() == ObjectType::Cruiser
@@ -142,10 +141,8 @@ impl Behavior for LargeShipBehavior {
                             || ship.get_object_type() == ObjectType::Capital)
                     {
                         let distance_squared =
-                            (ship.get_transform().translation - ship_position).magnitude_squared();
-                        if distance_squared * FastMath::inverse_square_root(distance_squared)
-                            < 1500.0
-                        {
+                            (ship.get_transform().translation - ship_position).length_squared();
+                        if distance_squared * distance_squared.sqrt().recip() < 1500.0 {
                             cluster_count = cluster_count.wrapping_add(1);
                             cluster += ship.get_center();
                         }
@@ -153,7 +150,7 @@ impl Behavior for LargeShipBehavior {
                 }
                 let mut goal = if cluster_count > 1 {
                     let mut away = cluster * (1.0 / cluster_count as f32) - ship_position;
-                    away.normalize();
+                    away = away.normalize();
                     hostile_center - away * 500.0
                 } else {
                     hostile_center
@@ -167,10 +164,8 @@ impl Behavior for LargeShipBehavior {
                 }
                 self.goal.set(goal);
 
-                let goal_distance_squared = (goal - ship_position).magnitude_squared();
-                if goal_distance_squared * FastMath::inverse_square_root(goal_distance_squared)
-                    >= 100.0
-                {
+                let goal_distance_squared = (goal - ship_position).length_squared();
+                if goal_distance_squared * goal_distance_squared.sqrt().recip() >= 100.0 {
                     let mut nearest_hit_distance = 0.0f32;
                     let mut goal_direction = goal - ship_position;
                     for ship in &ships {
@@ -178,12 +173,11 @@ impl Behavior for LargeShipBehavior {
                             && (ship.get_object_type().is_solar()
                                 || ship.get_object_type() == ObjectType::Capital)
                         {
-                            goal_direction.normalize();
+                            goal_direction = goal_direction.normalize();
                             let radius = ship.get_radius() + 500.0;
                             let center_distance_squared =
-                                (ship_position - ship.get_center()).magnitude_squared();
-                            if center_distance_squared
-                                * FastMath::inverse_square_root(center_distance_squared)
+                                (ship_position - ship.get_center()).length_squared();
+                            if center_distance_squared * center_distance_squared.sqrt().recip()
                                 < radius
                             {
                                 stop = true;

@@ -94,9 +94,7 @@ use crate::server::space::ServerSpace;
 use crate::server::space::ShipRequest;
 use crate::server::space::equipment_list;
 use crate::server::space::same_space_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_platform::Log;
@@ -306,11 +304,9 @@ impl ServerShip {
         loot.orientation.set(orientation);
         loot.velocity.set(velocity);
 
-        let spin =
-            orientation.get_i() * ((f64::from(GameRandom::next_single()) * 0.8 - 0.4) as f32);
+        let spin = orientation.x_axis * ((f64::from(GameRandom::next_single()) * 0.8 - 0.4) as f32);
         loot.angular_velocity.set(
-            orientation.get_k() * ((f64::from(GameRandom::next_single()) * 0.8 - 0.4) as f32)
-                + spin,
+            orientation.z_axis * ((f64::from(GameRandom::next_single()) * 0.8 - 0.4) as f32) + spin,
         );
 
         self.required_system().create_loot(
@@ -328,9 +324,9 @@ impl ServerShip {
     }
     pub fn get_jettison_launch(
         &self,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-        velocity: &mut Vector,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
+        velocity: &mut Vec3,
     ) {
         let archetype = (self.common_ship().get_archetype() as Rc<dyn Any>)
             .downcast::<ArchetypeShip>()
@@ -354,19 +350,18 @@ impl ServerShip {
                 position,
                 orientation,
             );
-            let mut outside = Vector::default();
+            let mut outside = Vec3::default();
             Hierarchy::hardpoint_position(external.as_ref(), Some(&external_name), &mut outside);
             *velocity = outside - *position;
         } else {
             *position = self.common_ship().get_position();
             *orientation = self.common_ship().get_orientation();
-            *velocity = -orientation.get_j();
+            *velocity = -orientation.y_axis;
         }
 
-        velocity.resize(
-            ((f64::from(GameRandom::next_single()) * 0.5 + 0.75)
-                * f64::from(GameConstants::jettisoned_cargo_velocity())) as f32,
-        );
+        *velocity = velocity.normalize()
+            * (((f64::from(GameRandom::next_single()) * 0.5 + 0.75)
+                * f64::from(GameConstants::jettisoned_cargo_velocity())) as f32);
         *velocity += self.get_velocity();
     }
     pub fn allocate_equipment_id(&self) -> u16 {
@@ -456,29 +451,25 @@ impl ReadOnlySpaceObject for ServerShip {
     fn as_space_object(&self) -> Option<Rc<dyn crate::common::SpaceObject>> {
         Some(self.rc())
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         crate::common::linked_space_object_get_position(self)
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         crate::common::linked_space_object_get_velocity(self)
     }
-    fn get_angular_velocity(&self) -> Vector {
+    fn get_angular_velocity(&self) -> Vec3 {
         crate::common::linked_space_object_get_angular_velocity(self)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         crate::common::linked_space_object_get_orientation(self)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         crate::common::linked_space_object_get_transform(self)
     }
-    fn get_center_of_mass(&self) -> Vector {
+    fn get_center_of_mass(&self) -> Vec3 {
         crate::common::linked_space_object_get_center_of_mass(self)
     }
-    fn get_sub_object_center_of_mass(
-        &self,
-        sub_object_id: u16,
-        center: &mut Vector,
-    ) -> ObjectResult {
+    fn get_sub_object_center_of_mass(&self, sub_object_id: u16, center: &mut Vec3) -> ObjectResult {
         crate::common::linked_space_object_get_sub_object_center_of_mass(
             self,
             sub_object_id,
@@ -491,10 +482,10 @@ impl ReadOnlySpaceObject for ServerShip {
     fn get_id(&self) -> ObjectId {
         crate::common::linked_space_object_get_id(self)
     }
-    fn get_archetype_extents(&self, minimum: &mut Vector, maximum: &mut Vector) -> ObjectResult {
+    fn get_archetype_extents(&self, minimum: &mut Vec3, maximum: &mut Vec3) -> ObjectResult {
         crate::common::linked_space_object_get_archetype_extents(self, minimum, maximum)
     }
-    fn get_physical_radius(&self, radius: &mut f32, center: &mut Vector) -> ObjectResult {
+    fn get_physical_radius(&self, radius: &mut f32, center: &mut Vec3) -> ObjectResult {
         crate::common::linked_space_object_get_physical_radius(self, radius, center)
     }
     fn get_mass(&self) -> f32 {
@@ -525,10 +516,10 @@ impl ReadOnlySpaceObject for ServerShip {
     fn get_throttle(&self, throttle: &mut f32) {
         crate::common::linked_space_object_get_throttle(self, throttle)
     }
-    fn get_axis_throttle(&self, throttle: &mut Vector) -> ObjectResult {
+    fn get_axis_throttle(&self, throttle: &mut Vec3) -> ObjectResult {
         crate::common::linked_space_object_get_axis_throttle(self, throttle)
     }
-    fn get_nudge_vector(&self, nudge: &mut Vector) -> ObjectResult {
+    fn get_nudge_vector(&self, nudge: &mut Vec3) -> ObjectResult {
         crate::common::linked_space_object_get_nudge_vector(self, nudge)
     }
     fn get_strafe_direction(&self, direction: &mut StrafeDirection) -> ObjectResult {
@@ -584,13 +575,13 @@ impl ReadOnlySpaceObject for ServerShip {
     fn enumerate_cargo(&self, enumerator: &Rc<dyn ReadOnlySpaceObjectCargoEnumerator>) {
         crate::common::linked_space_object_enumerate_cargo(self, enumerator)
     }
-    fn get_formation_offset(&self, offset: &mut Vector) {
+    fn get_formation_offset(&self, offset: &mut Vec3) {
         crate::common::linked_space_object_get_formation_offset(self, offset)
     }
     fn get_formation_leader(&self, leader: &mut Option<Rc<dyn SpaceObject>>) {
         crate::common::linked_space_object_get_formation_leader(self, leader)
     }
-    fn get_follow_offset(&self, offset: &mut Vector) {
+    fn get_follow_offset(&self, offset: &mut Vec3) {
         crate::common::linked_space_object_get_follow_offset(self, offset)
     }
     fn get_follow_leader(&self, leader: &mut Option<Rc<dyn SpaceObject>>) {
@@ -602,8 +593,8 @@ impl ReadOnlySpaceObject for ServerShip {
     fn get_hardpoint_orientation(
         &self,
         name: Option<&str>,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) -> ObjectResult {
         crate::common::linked_space_object_get_hardpoint_orientation(
             self,
@@ -619,9 +610,9 @@ impl ReadOnlySpaceObject for ServerShip {
         &self,
         index: i32,
         r#type: &mut TerminalType,
-        dock: &mut Transform,
-        first_approach: &mut Transform,
-        second_approach: &mut Transform,
+        dock: &mut Affine3,
+        first_approach: &mut Affine3,
+        second_approach: &mut Affine3,
         radius: &mut f32,
     ) {
         crate::common::linked_space_object_get_dock_hardpoints(
@@ -733,13 +724,13 @@ impl ReadOnlySpaceObject for ServerShip {
     ) -> ObjectResult {
         crate::common::linked_space_object_get_scanlist(self, list, types, all)
     }
-    fn get_target_lead_fire_position(&self, gun: u16, position: &mut Vector) {
+    fn get_target_lead_fire_position(&self, gun: u16, position: &mut Vec3) {
         crate::common::linked_space_object_get_target_lead_fire_position(self, gun, position)
     }
     fn is_pointing_at(&self, pointing: &mut bool, gun: u16, tolerance: f32) {
         crate::common::linked_space_object_is_pointing_at(self, pointing, gun, tolerance)
     }
-    fn can_point_at(&self, can: &mut bool, gun: u16, position: Vector, tolerance: f32) {
+    fn can_point_at(&self, can: &mut bool, gun: u16, position: Vec3, tolerance: f32) {
         crate::common::linked_space_object_can_point_at(self, can, gun, position, tolerance)
     }
     fn find_equipment(&self, ids: &mut [u16], max_ids: u32, types: EquipType) -> ObjectResult {
@@ -764,10 +755,10 @@ impl ReadOnlySpaceObject for ServerShip {
     ) -> ObjectResult {
         crate::common::linked_space_object_scan_cargo(self, scanner, cargo)
     }
-    fn get_lane_direction(&self, transform: Transform, forward: &mut bool) -> ObjectResult {
+    fn get_lane_direction(&self, transform: Affine3, forward: &mut bool) -> ObjectResult {
         crate::common::linked_space_object_get_lane_direction(self, transform, forward)
     }
-    fn get_ring_side(&self, transform: Transform, side: &mut bool) {
+    fn get_ring_side(&self, transform: Affine3, side: &mut bool) {
         crate::common::linked_space_object_get_ring_side(self, transform, side)
     }
     fn traverse_rings(&self, ring: &mut ObjectId, forward: bool) -> ObjectResult {
@@ -780,15 +771,15 @@ impl ReadOnlySpaceObject for ServerShip {
         &self,
         lane: Option<&Rc<dyn ReadOnlySpaceObject>>,
         start: &mut Option<Rc<dyn ReadOnlySpaceObject>>,
-        position: &mut Vector,
-        direction: &mut Vector,
+        position: &mut Vec3,
+        direction: &mut Vec3,
     ) -> ObjectResult {
         crate::common::linked_space_object_get_lane_start(self, lane, start, position, direction)
     }
     fn generate_follow_offset(
         &self,
         leader: Option<&Rc<dyn ReadOnlySpaceObject>>,
-        offset: &mut Transform,
+        offset: &mut Affine3,
     ) -> bool {
         crate::common::linked_space_object_generate_follow_offset(self, leader, offset)
     }
@@ -823,10 +814,10 @@ impl SpaceObject for ServerShip {
     fn set_throttle(&self, throttle: f32) {
         self.common_ship().set_throttle(throttle);
     }
-    fn set_axis_throttle(&self, throttle: Vector) {
+    fn set_axis_throttle(&self, throttle: Vec3) {
         self.common_ship().steering.set_axis_throttle(throttle);
     }
-    fn set_nudge_vector(&self, nudge: Vector) {
+    fn set_nudge_vector(&self, nudge: Vec3) {
         self.common_ship().set_nudge_vector(nudge);
     }
     fn set_strafe_direction(&self, direction: StrafeDirection) {
@@ -848,7 +839,7 @@ impl SpaceObject for ServerShip {
 
         let client = self.common_simple_object().get_owner_player();
         if client != ClientId::none() {
-            let mut offset = Vector::default();
+            let mut offset = Vec3::default();
             self.get_formation_offset(&mut offset);
             ServerModule::current().client().send_formation_update(
                 client,
@@ -859,7 +850,7 @@ impl SpaceObject for ServerShip {
             );
         }
     }
-    fn set_formation_offset(&self, offset: Vector) {
+    fn set_formation_offset(&self, offset: Vec3) {
         self.common_ship().formation_offset.set(offset);
 
         let client = self.common_simple_object().get_owner_player();
@@ -888,7 +879,7 @@ impl SpaceObject for ServerShip {
     fn set_follow_leader(&self, leader: Option<&Rc<dyn SpaceObject>>) {
         self.common_ship().set_follow_leader(leader);
     }
-    fn set_follow_offset(&self, offset: Vector) {
+    fn set_follow_offset(&self, offset: Vec3) {
         self.common_ship().set_follow_offset(offset);
     }
     fn add_follow_follower(&self, follower: &Rc<dyn SpaceObject>) {
@@ -897,7 +888,7 @@ impl SpaceObject for ServerShip {
     fn remove_follow_follower(&self, follower: Option<&Rc<dyn SpaceObject>>) {
         self.common_ship().remove_follow_follower(follower);
     }
-    fn fire_weapons(&self, guns: &[u16], count: u32, target: Option<Vector>, client: ClientId) {
+    fn fire_weapons(&self, guns: &[u16], count: u32, target: Option<Vec3>, client: ClientId) {
         crate::server::space::server_equipped_object_fire_weapons(self, guns, count, target, client)
     }
     fn jettison_cargo(&self, id: u16, count: u32, _client: ClientId) {

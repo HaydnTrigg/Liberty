@@ -36,14 +36,11 @@ use crate::flight::PlanetaryRingsPlanetRing;
 use crate::flight::Space;
 use crate::flight::StarEffects;
 use crate::interface::UserCommand;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::FastMath;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::BaseWatcher;
 use liberty_game::common::GameObject;
 use liberty_game::common::GeometrySphere;
@@ -67,8 +64,8 @@ pub struct GameCameraBase {
     pub base: EngineCameraBase,
     pub target: Rc<Watcher<Rc<dyn SpaceObject>>>,
     pub fov: Cell<f32>,
-    pub last_position: Cell<Vector>,
-    pub velocity: Cell<Vector>,
+    pub last_position: Cell<Vec3>,
+    pub velocity: Cell<Vec3>,
     pub clear_color: Cell<bool>,
     pub clear_depth: Cell<bool>,
     pub clear_red: Cell<u8>,
@@ -84,8 +81,8 @@ impl GameCameraBase {
             base: EngineCameraBase::new(),
             target: Watcher::new(None),
             fov: Cell::new(35.0),
-            last_position: Cell::new(Vector::default()),
-            velocity: Cell::new(Vector::default()),
+            last_position: Cell::new(Vec3::default()),
+            velocity: Cell::new(Vec3::default()),
             clear_color: Cell::new(false),
             clear_depth: Cell::new(false),
             clear_red: Cell::new(0),
@@ -114,11 +111,11 @@ impl GameCameraBase {
     }
     pub fn edge_distance_squared(
         zone: &Rc<dyn UniverseZone>,
-        from: Vector,
+        from: Vec3,
         value_inside: f32,
     ) -> f32 {
         let mut direction = zone.get_position() - from;
-        let length = FastMath::length(direction);
+        let length = direction.length();
         direction /= length;
         let edge = zone.get_edge_distance(direction);
         if length <= edge {
@@ -314,13 +311,13 @@ pub trait GameCamera: EngineCamera {
             for cube_index in 0..cube_count {
                 let position = asteroid_field.get_piece_position(cube_index);
                 if self.object_visibility(
-                    inverse.rotate_translate(position),
+                    inverse.transform_point3(position),
                     asteroid_field.get_piece_radius(cube_index),
                 ) < Visibility::PartiallyVisible
                 {
                     continue;
                 }
-                let mut distance = f64::from((position - camera_position).magnitude_squared());
+                let mut distance = f64::from((position - camera_position).length_squared());
                 if f64::from(fade_distance_squared) < distance {
                     DepthSort::lists().add_far(&cube_item(distance as f32, cube_index));
                 } else {
@@ -371,12 +368,12 @@ pub trait GameCamera: EngineCamera {
                     Log::error("ring piece returned null position pointer");
                     continue;
                 };
-                if self.object_visibility(inverse.rotate_translate(position), radius)
+                if self.object_visibility(inverse.transform_point3(position), radius)
                     < Visibility::PartiallyVisible
                 {
                     continue;
                 }
-                let mut distance = f64::from((position - camera_position).magnitude_squared());
+                let mut distance = f64::from((position - camera_position).length_squared());
                 if distance > f64::from(fade_distance_squared) {
                     DepthSort::lists().add_far(&piece_item(distance as f32, piece_index));
                 } else {
@@ -652,7 +649,7 @@ pub fn game_camera_update<This: GameCamera + ?Sized>(this: &This, delta: f32) {
     base.last_position.set(position);
 }
 
-pub fn game_camera_get_velocity<This: GameCamera + ?Sized>(this: &This) -> Vector {
+pub fn game_camera_get_velocity<This: GameCamera + ?Sized>(this: &This) -> Vec3 {
     this.game_camera_base().velocity.get()
 }
 
@@ -676,7 +673,7 @@ impl EngineCamera for GameCameraBase {
     fn engine_camera_rc(&self) -> Rc<dyn EngineCamera> {
         self.rc()
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         game_camera_get_velocity(self)
     }
     fn set_parameter(&self, name: Option<&str>, value: Option<&str>) -> bool {
@@ -718,7 +715,7 @@ impl IRenderCamera for GameCameraBase {
     fn vertical_projection_constant(&self) -> f32 {
         crate::common::engine_camera_vertical_projection_constant(self)
     }
-    fn object_visibility(&self, view_position: Vector, radius: f32) -> Visibility {
+    fn object_visibility(&self, view_position: Vec3, radius: f32) -> Visibility {
         crate::common::engine_camera_object_visibility(self, view_position, radius)
     }
     fn point_to_screen(
@@ -726,23 +723,23 @@ impl IRenderCamera for GameCameraBase {
         screen_x: &mut f32,
         screen_y: &mut f32,
         depth: &mut f32,
-        world_vector: Vector,
+        world_vector: Vec3,
     ) -> bool {
         crate::common::engine_camera_point_to_screen(self, screen_x, screen_y, depth, world_vector)
     }
-    fn screen_to_point(&self, world_vector: &mut Vector, screen_x: f32, screen_y: f32) -> f32 {
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
         crate::common::engine_camera_screen_to_point(self, world_vector, screen_x, screen_y)
     }
 }
 
 impl IFxCamera for GameCameraBase {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         crate::common::engine_camera_position(self)
     }
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         crate::common::engine_camera_orientation(self)
     }
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         crate::common::engine_camera_inverse_transform(self)
     }
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {

@@ -1,12 +1,11 @@
 use std::rc::Rc;
 
-use liberty_engine::mathematics::Vector;
-
 use crate::world::IPhysicsObjectUser;
+use glam::Vec3;
 
 #[derive(Clone, Default)]
 pub struct PhysicsIntruder {
     pub user: Option<Rc<dyn IPhysicsObjectUser>>,
-    pub closest_point: Vector,
+    pub closest_point: Vec3,
     pub squared_distance: f32,
 }

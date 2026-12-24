@@ -10,8 +10,8 @@ use crate::server::ConnectionType;
 use crate::server::GameApi;
 use crate::server::space::StarSystems;
 use crate::server::space::StarSystemsConnectionEnumerator;
+use glam::Vec3;
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
@@ -255,7 +255,7 @@ impl SystemPaths {
         };
         Self::find_jump(origin, next, r#type)
     }
-    pub fn get_jump_position(system: SystemId, jump: ObjectId, position: &mut Vector) {
+    pub fn get_jump_position(system: SystemId, jump: ObjectId, position: &mut Vec3) {
         let connections = StarSystemsConnectionEnumerator::new();
         let index = Self::find_connection(system, jump, &connections);
         if index < 0 {

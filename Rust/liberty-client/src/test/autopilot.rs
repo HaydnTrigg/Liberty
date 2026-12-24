@@ -19,7 +19,7 @@ use crate::screens::Player;
 use crate::screens::PlayerWaypoint;
 use crate::test::CombatRoute;
 use crate::test::TestDriver;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::TestHooks;
 use liberty_game::common::ArchetypeMunitionSeekerType;
@@ -66,16 +66,16 @@ thread_local! {
     static AUTOPILOT_ROUTED: Cell<bool> = const { Cell::new(false) };
     static AUTOPILOT_ROUTE_ASKED: Cell<u64> = const { Cell::new(0) };
     static AUTOPILOT_WAITING: Cell<bool> = const { Cell::new(false) };
-    static AUTOPILOT_LAST_POSITION: Cell<Vector> = Cell::new(Vector::default());
+    static AUTOPILOT_LAST_POSITION: Cell<Vec3> = Cell::new(Vec3::default());
     static AUTOPILOT_MOVED_TIME: Cell<u64> = const { Cell::new(0) };
-    static AUTOPILOT_GOAL: Cell<Vector> = Cell::new(Vector::default());
+    static AUTOPILOT_GOAL: Cell<Vec3> = Cell::new(Vec3::default());
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub struct Destination {
     pub dock: ObjectId,
     pub system: SystemId,
-    pub position: Vector,
+    pub position: Vec3,
 }
 
 impl Destination {
@@ -105,20 +105,20 @@ impl Autopilot {
     pub const FIRE_RANGE: f32 = 1000.0;
     pub const TRAIL_DISTANCE: f32 = 150.0;
     pub const BOOST_RANGE: f32 = 500.0;
-    const OFFSETS: [Vector; 13] = [
-        Vector::new(0.0, 0.0, 0.0),
-        Vector::new(0.15, 0.0, 0.0),
-        Vector::new(-0.15, 0.0, 0.0),
-        Vector::new(0.0, 0.15, 0.0),
-        Vector::new(0.0, -0.15, 0.0),
-        Vector::new(0.0, 0.0, 0.15),
-        Vector::new(0.0, 0.0, -0.15),
-        Vector::new(0.4, 0.0, 0.0),
-        Vector::new(-0.4, 0.0, 0.0),
-        Vector::new(0.0, 0.4, 0.0),
-        Vector::new(0.0, -0.4, 0.0),
-        Vector::new(0.0, 0.0, 0.4),
-        Vector::new(0.0, 0.0, -0.4),
+    const OFFSETS: [Vec3; 13] = [
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(0.15, 0.0, 0.0),
+        Vec3::new(-0.15, 0.0, 0.0),
+        Vec3::new(0.0, 0.15, 0.0),
+        Vec3::new(0.0, -0.15, 0.0),
+        Vec3::new(0.0, 0.0, 0.15),
+        Vec3::new(0.0, 0.0, -0.15),
+        Vec3::new(0.4, 0.0, 0.0),
+        Vec3::new(-0.4, 0.0, 0.0),
+        Vec3::new(0.0, 0.4, 0.0),
+        Vec3::new(0.0, -0.4, 0.0),
+        Vec3::new(0.0, 0.0, 0.4),
+        Vec3::new(0.0, 0.0, -0.4),
     ];
     pub fn no_cruise() -> bool {
         AUTOPILOT_NO_CRUISE.get()
@@ -211,8 +211,8 @@ impl Autopilot {
         })
         .collect()
     }
-    pub fn forward(ship: &Rc<Ship>) -> Vector {
-        -ship.get_orientation().get_k()
+    pub fn forward(ship: &Rc<Ship>) -> Vec3 {
+        -ship.get_orientation().z_axis
     }
     pub fn system_waypoint(index: i32) -> Option<Rc<PlayerWaypoint>> {
         Player::get_waypoint(index).filter(|waypoint| waypoint.system_id.get() == Player::system())
@@ -256,7 +256,7 @@ impl Autopilot {
             Self::DOCK_RANGE
         };
         if object.is_some_and(|object| {
-            (object.get_position() - Self::player_object().get_position()).magnitude() > range
+            (object.get_position() - Self::player_object().get_position()).length() > range
         }) {
             Self::order(target, UserCommand::ManeuverGoto, BehaviorType::Goto);
             return;
@@ -287,7 +287,7 @@ impl Autopilot {
         Self::dock_at(gate.get_id(), Some(gate));
         Self::set_in_gate(Self::player_behavior() == BehaviorType::Dock);
     }
-    pub fn fly_to(object: ObjectId, destination: Vector, system: SystemId) -> bool {
+    pub fn fly_to(object: ObjectId, destination: Vec3, system: SystemId) -> bool {
         if Self::in_gate() {
             if Self::player_behavior() == BehaviorType::Dock {
                 return false;
@@ -301,7 +301,7 @@ impl Autopilot {
             && SystemPaths::get_path(current, system, ConnectionType::JumpGate).len() < 2
         {
             let hole = SystemPaths::get_next_jump(current, system, ConnectionType::Any);
-            let mut place = Vector::default();
+            let mut place = Vec3::default();
             SystemPaths::get_jump_position(current, hole, &mut place);
             if Self::fly_to(hole, place, current) {
                 Self::dock_at(
@@ -354,7 +354,7 @@ impl Autopilot {
                     TestDriver::report("waiting for the disrupted lane");
                 }
                 AUTOPILOT_WAITING.set(true);
-                if (down.get_position() - position).magnitude() > Self::DOCK_RANGE {
+                if (down.get_position() - position).length() > Self::DOCK_RANGE {
                     Self::order(down.get_id(), UserCommand::ManeuverGoto, BehaviorType::Goto);
                 } else {
                     PlayerControls::set_throttle(0.0);
@@ -366,7 +366,7 @@ impl Autopilot {
             }
             return false;
         }
-        if (next.position.get() - position).magnitude() < Self::DOCK_RANGE / 5.0 {
+        if (next.position.get() - position).length() < Self::DOCK_RANGE / 5.0 {
             Player::remove_waypoint(0);
             return false;
         }
@@ -385,10 +385,10 @@ impl Autopilot {
         }
         false
     }
-    pub fn goto_position(place: Vector, range: f32) {
+    pub fn goto_position(place: Vec3, range: f32) {
         let ship = Self::player_ship();
         if Self::behavior(&ship) == BehaviorType::Goto
-            && (place - AUTOPILOT_GOAL.get()).magnitude() < range
+            && (place - AUTOPILOT_GOAL.get()).length() < range
             || !Self::can_order()
         {
             return;
@@ -405,7 +405,7 @@ impl Autopilot {
     }
     fn ring_toward(
         gate: &Rc<dyn ClientGameObject>,
-        goal: Vector,
+        goal: Vec3,
     ) -> Option<Rc<dyn ClientGameObject>> {
         let mut forward = false;
         if gate.get_lane_direction(Self::player_object().get_transform(), &mut forward)
@@ -419,7 +419,7 @@ impl Autopilot {
             carried = Self::next_ring(gate, forward);
         }
         if carried.is_none_or(|carried| {
-            (carried.get_position() - goal).magnitude() < (gate.get_position() - goal).magnitude()
+            (carried.get_position() - goal).length() < (gate.get_position() - goal).length()
         }) {
             return Some(gate.clone());
         }
@@ -485,7 +485,7 @@ impl Autopilot {
     pub fn stuck() -> bool {
         let position = Self::player_object().get_position();
         if AUTOPILOT_MOVED_TIME.get() == 0
-            || (position - AUTOPILOT_LAST_POSITION.get()).magnitude() > 100.0
+            || (position - AUTOPILOT_LAST_POSITION.get()).length() > 100.0
         {
             AUTOPILOT_LAST_POSITION.set(position);
             AUTOPILOT_MOVED_TIME.set(Self::game_now());
@@ -522,7 +522,7 @@ impl Autopilot {
         target: &Rc<dyn ClientGameObject>,
         close_gap: f32,
         part: u16,
-    ) -> (f32, Vector, bool) {
+    ) -> (f32, Vec3, bool) {
         let ship = Self::player_ship();
         Self::cruise_off(&ship);
         let object = Self::common_object(target).expect("The target has no common object.");
@@ -537,13 +537,13 @@ impl Autopilot {
             exact = true;
         }
         let to_center = center - Self::player_object().get_position();
-        let distance = to_center.magnitude();
+        let distance = to_center.length();
         let gap = if exact {
             distance
         } else {
             distance - object.get_radius()
         };
-        let facing = Vector::dot(Self::forward(&ship), to_center) > Self::FACING * distance;
+        let facing = Vec3::dot(Self::forward(&ship), to_center) > Self::FACING * distance;
         if Self::can_order() {
             Self::set_last_order(Self::game_now());
             Self::set_target_id(target.get_id());
@@ -554,7 +554,7 @@ impl Autopilot {
         }
         if facing {
             PlayerControls::set_throttle(if gap > close_gap { 1.0 } else { 0.0 });
-        } else if Vector::dot(Self::forward(&ship), to_center) < Self::AHEAD * distance
+        } else if Vec3::dot(Self::forward(&ship), to_center) < Self::AHEAD * distance
             && PlayerControls::get_throttle() != 0.0
         {
             PlayerControls::set_throttle(0.0);
@@ -574,7 +574,7 @@ impl Autopilot {
             trail.distance.set(Self::TRAIL_DISTANCE);
             Self::set_directive(&ship, BehaviorType::Trail, Some(trail));
         }
-        let distance = (enemy.get_position() - Self::player_object().get_position()).magnitude();
+        let distance = (enemy.get_position() - Self::player_object().get_position()).length();
         let boost = distance > Self::BOOST_RANGE;
         if ship.any_thrusters_on() != boost && (!boost || ship.get_thrust_power_ratio() >= 1.0) {
             PlayerControls::set_afterburner(boost);
@@ -587,7 +587,7 @@ impl Autopilot {
             );
         }
     }
-    pub fn shoot(ship: &Rc<Ship>, point: Vector, velocity: Vector) {
+    pub fn shoot(ship: &Rc<Ship>, point: Vec3, velocity: Vec3) {
         let mut aim = point;
         for gun in Self::guns(ship) {
             let mut time = 0.0;
@@ -616,7 +616,7 @@ impl Autopilot {
         let mut nearest_distance = range;
         for object in Self::objects(kind) {
             let player = player.as_ref().expect("There is no player ship.");
-            let distance = (object.get_position() - player.get_position()).magnitude();
+            let distance = (object.get_position() - player.get_position()).length();
             if !Self::same(&object, player) && distance < nearest_distance && accepts(&object) {
                 nearest = Some(object);
                 nearest_distance = distance;
@@ -628,7 +628,7 @@ impl Autopilot {
         std::ptr::addr_eq(Rc::as_ptr(first), Rc::as_ptr(second))
     }
     pub fn tractor(loot: &Rc<dyn ClientGameObject>) {
-        if (loot.get_position() - Self::player_object().get_position()).magnitude()
+        if (loot.get_position() - Self::player_object().get_position()).length()
             > Self::TRACTOR_RANGE
         {
             Self::order(loot.get_id(), UserCommand::ManeuverGoto, BehaviorType::Goto);
@@ -644,7 +644,7 @@ impl Autopilot {
             KeyMap::send_event(UserCommand::TractorBeam, false);
         }
     }
-    pub fn hull_point(target: &Rc<dyn ClientGameObject>, center: Vector) -> Option<Vector> {
+    pub fn hull_point(target: &Rc<dyn ClientGameObject>, center: Vec3) -> Option<Vec3> {
         let object = Self::common_object(target).expect("The target has no common object.");
         let from = Self::player_object().get_position();
         let hit = [PhysicsSystemRayHit::new()];
@@ -661,23 +661,23 @@ impl Autopilot {
             struck.then(|| hit[0].position.get())
         })
     }
-    pub fn fly_straight(point: Vector) {
+    pub fn fly_straight(point: Vec3) {
         let to_point = point - Self::player_object().get_position();
         if Self::face(point) {
             if PlayerControls::get_throttle() != 1.0 {
                 PlayerControls::set_throttle(1.0);
             }
-        } else if Vector::dot(Self::forward(&Self::player_ship()), to_point)
-            < Self::AHEAD * to_point.magnitude()
+        } else if Vec3::dot(Self::forward(&Self::player_ship()), to_point)
+            < Self::AHEAD * to_point.length()
             && PlayerControls::get_throttle() != 0.0
         {
             PlayerControls::set_throttle(0.0);
         }
     }
-    pub fn face(point: Vector) -> bool {
+    pub fn face(point: Vec3) -> bool {
         let ship = Self::player_ship();
         let to_point = point - Self::player_object().get_position();
-        if Vector::dot(Self::forward(&ship), to_point) > Self::FACING * to_point.magnitude() {
+        if Vec3::dot(Self::forward(&ship), to_point) > Self::FACING * to_point.length() {
             return true;
         }
         if Self::can_order() {
@@ -687,7 +687,7 @@ impl Autopilot {
         }
         false
     }
-    pub fn fire_launchers(ship: &Rc<Ship>, point: Vector, disruptors: bool) -> (i32, i32) {
+    pub fn fire_launchers(ship: &Rc<Ship>, point: Vec3, disruptors: bool) -> (i32, i32) {
         let mut ammunition = 0;
         let mut fired = 0;
         for gun in Self::guns(ship) {
@@ -723,16 +723,16 @@ impl Autopilot {
         }
         (fired, ammunition)
     }
-    pub fn read_position(variable: &str) -> Option<Vector> {
+    pub fn read_position(variable: &str) -> Option<Vec3> {
         TestDriver::variable(variable).and_then(|text| Self::parse_position(&text))
     }
-    pub fn parse_position(text: &str) -> Option<Vector> {
+    pub fn parse_position(text: &str) -> Option<Vec3> {
         let parts = text
             .split(',')
             .map(|part| part.trim().parse::<f32>().ok())
             .collect::<Option<Vec<_>>>()?;
         if let [x, y, z] = parts[..] {
-            Some(Vector::new(x, y, z))
+            Some(Vec3::new(x, y, z))
         } else {
             None
         }

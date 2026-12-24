@@ -1,8 +1,7 @@
 use bytemuck::Pod;
 use bytemuck::Zeroable;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_graphics::PipelineTexture;
 use liberty_platform::Log;
@@ -135,7 +134,7 @@ impl CachedWire {
         self.clear();
 
         let saved = root.transform();
-        root.set_transform(Transform::identity());
+        root.set_transform(Affine3::IDENTITY);
         root.update_joints();
 
         let mut part_count = 1i32;
@@ -180,7 +179,7 @@ impl CachedWire {
         *self.drawn_vertices.borrow_mut() =
             vec![CachedWireWireVertex::default(); self.vertex_count.get() as usize];
     }
-    pub fn draw(&self, camera: &Rc<dyn IRenderCamera>, transform: Transform) {
+    pub fn draw(&self, camera: &Rc<dyn IRenderCamera>, transform: Affine3) {
         let pipeline = RenderHost::pipeline();
         MaterialStates::unlit(pipeline.borrow_mut().states(), false);
         pipeline
@@ -288,7 +287,7 @@ impl CachedWirePart {
             self.build(&mesh, transform);
         }
     }
-    pub fn build(&self, mesh: &Rc<dyn IMesh>, transform: Transform) {
+    pub fn build(&self, mesh: &Rc<dyn IMesh>, transform: Affine3) {
         self.index_count.set(self.build_edges(mesh, transform));
         self.build_edges(mesh, transform);
     }
@@ -299,7 +298,7 @@ impl CachedWirePart {
             destination[index] = (i32::from(indices[index]) + vertex_offset) as u16;
         }
     }
-    pub fn build_wire(&self, wire: &Rc<VMeshWireframe>, transform: Transform) {
+    pub fn build_wire(&self, wire: &Rc<VMeshWireframe>, transform: Affine3) {
         let wire_data = wire.data();
         wire.with_mesh_data(|mesh| {
             let Some(mesh) = mesh else {
@@ -332,10 +331,10 @@ impl CachedWirePart {
                     next_wire_vertex = next_wire_vertex.wrapping_add(1);
                     let offset = (u32::from(index.wrapping_add(wire_data.start_vertex())))
                         .wrapping_mul(vertex_size) as usize;
-                    let point: Vector = bytemuck::pod_read_unaligned(
-                        &mesh_vertex_bytes[offset..offset + std::mem::size_of::<Vector>()],
+                    let point: Vec3 = bytemuck::pod_read_unaligned(
+                        &mesh_vertex_bytes[offset..offset + std::mem::size_of::<Vec3>()],
                     );
-                    vertices[*mapped as usize].position = transform.rotate_translate(point);
+                    vertices[*mapped as usize].position = transform.transform_point3(point);
                     vertices[*mapped as usize].color = self.color.get();
                 }
 
@@ -345,12 +344,12 @@ impl CachedWirePart {
             *self.indices.borrow_mut() = Some(indices);
         });
     }
-    pub fn build_edges(&self, mesh: &Rc<dyn IMesh>, transform: Transform) -> i32 {
+    pub fn build_edges(&self, mesh: &Rc<dyn IMesh>, transform: Affine3) -> i32 {
         let mut sharp_edge_index_count = 0i32;
         let mut wire_vertex_count = 0u32;
         let mut next_index = 0usize;
         let mut wire_vertex_of_mesh_vertex: Vec<u16> = Vec::new();
-        let mut points: Rc<[Vector]> = Rc::from(Vec::new());
+        let mut points: Rc<[Vec3]> = Rc::from(Vec::new());
 
         if self.index_count.get() != 0 && self.indices.borrow().is_none() {
             *self.indices.borrow_mut() = Some(vec![0u16; self.index_count.get() as usize]);
@@ -384,7 +383,7 @@ impl CachedWirePart {
                             wire_vertex_count += 1;
                             wire_vertex_of_mesh_vertex[index] = vertex;
                             vertices[vertex as usize].position =
-                                transform.rotate_translate(points[index]);
+                                transform.transform_point3(points[index]);
                             vertices[vertex as usize].color = self.color.get();
                         }
 
@@ -408,7 +407,7 @@ impl CachedWirePart {
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct CachedWireWireVertex {
-    pub position: Vector,
+    pub position: Vec3,
     pub color: u32,
 }
 

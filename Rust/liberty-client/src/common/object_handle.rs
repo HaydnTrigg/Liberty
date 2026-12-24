@@ -1,10 +1,8 @@
 use crate::common::ModelLibraries;
 use crate::common::ModelLibraryRegister;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineArchetype;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::DataFolder;
@@ -108,29 +106,29 @@ pub trait ObjectHandle: Any {
         ModelLibraryRegister::release(&mut extra_materials);
         *base.extra_materials.borrow_mut() = extra_materials;
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         live_instance(self.object_handle_base())
-            .map_or(Vector::default(), |instance| instance.position())
+            .map_or(Vec3::default(), |instance| instance.position())
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         if let Some(instance) = live_instance(self.object_handle_base()) {
             instance.set_position(position);
         }
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         live_instance(self.object_handle_base())
-            .map_or(Matrix3::identity(), |instance| instance.orientation())
+            .map_or(Mat3::IDENTITY, |instance| instance.orientation())
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         if let Some(instance) = live_instance(self.object_handle_base()) {
             instance.set_orientation(orientation);
         }
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         live_instance(self.object_handle_base())
-            .map_or(Transform::identity(), |instance| instance.transform())
+            .map_or(Affine3::IDENTITY, |instance| instance.transform())
     }
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         if let Some(instance) = live_instance(self.object_handle_base()) {
             instance.set_transform(transform);
         }
@@ -141,17 +139,17 @@ pub trait ObjectHandle: Any {
             instance.update_joints();
         }
     }
-    fn get_bounding_sphere(&self, center: &mut Vector) -> f32 {
+    fn get_bounding_sphere(&self, center: &mut Vec3) -> f32 {
         let mut radius = -1.0f32;
-        *center = Vector::default();
+        *center = Vec3::default();
         let instance = live_instance(self.object_handle_base());
         if let Some(instance) = &instance {
             (radius, *center) = instance.get_bounding_sphere(true);
         }
         *center = instance
             .as_ref()
-            .map_or(Transform::identity(), |instance| instance.transform())
-            * *center;
+            .map_or(Affine3::IDENTITY, |instance| instance.transform())
+            .transform_point3(*center);
         radius
     }
     fn draw_instance(&self, camera: &Rc<dyn IRenderCamera>, skip_culling: bool) {

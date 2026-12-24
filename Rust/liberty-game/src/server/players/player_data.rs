@@ -107,9 +107,8 @@ use crate::server::players::exe_folder;
 use crate::server::space::GameServer;
 use crate::server::space::ServerObject;
 use crate::server::space::ServerSpace;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::EulerAngles;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
 use liberty_files::ini::Numbers;
@@ -164,8 +163,8 @@ pub struct PlayerData {
     pub failed_save_count: Cell<u32>,
     pub client: Cell<ClientId>,
     pub cheat_reported: Cell<bool>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
     pub weapon_groups: RefCell<String>,
     pub mission_log: RefCell<Vec<Rc<FormattedText>>>,
     pub interface_state: Cell<InterfaceState>,
@@ -231,8 +230,8 @@ impl PlayerData {
             failed_save_count: Cell::new(0),
             client: Cell::new(Default::default()),
             cheat_reported: Cell::new(false),
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Matrix3::identity()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Mat3::IDENTITY),
             weapon_groups: RefCell::new(String::new()),
             mission_log: RefCell::new(Vec::new()),
             interface_state: Cell::new(Default::default()),
@@ -293,8 +292,8 @@ impl PlayerData {
                 continue;
             }
             found = true;
-            data.position.set(Vector::default());
-            data.orientation.set(Matrix3::identity());
+            data.position.set(Vec3::default());
+            data.orientation.set(Mat3::IDENTITY);
             data.system.set(SystemId::none());
             data.base_2.set(BaseId::none());
             data.room.set(RoomId::none());
@@ -422,7 +421,7 @@ impl PlayerData {
                     position.z = ini.get_float(2);
                     data.position.set(position);
                 } else if ini.is_value("rotate") {
-                    let angles = Vector::new(ini.get_float(0), ini.get_float(1), ini.get_float(2));
+                    let angles = Vec3::new(ini.get_float(0), ini.get_float(1), ini.get_float(2));
                     data.orientation
                         .set(OrientationMatrices::from_euler_angles(angles));
                 } else if ini.is_value("starting_ring") {
@@ -805,8 +804,8 @@ impl PlayerData {
         if self.ship.get() == ObjectId::none() && !self.base_2.get().is_valid() {
             self.base_2.set(self.last_base.get());
         }
-        let mut ship_position = Vector::new(0.0, 0.0, 0.0);
-        let mut ship_orientation = Matrix3::identity();
+        let mut ship_position = Vec3::new(0.0, 0.0, 0.0);
+        let mut ship_orientation = Mat3::IDENTITY;
         let base_info = Universe::get_base(self.base_2.get());
         let mut live_object: Option<Rc<dyn ServerObject>> = None;
         if let Some(base_info) = base_info {
@@ -1140,7 +1139,7 @@ impl PlayerData {
                 .send_packet(self.client.get(), None);
         }
     }
-    pub fn check_position(&self, position: Vector) -> bool {
+    pub fn check_position(&self, position: Vec3) -> bool {
         if GameMode::is_single_player() {
             return true;
         }
@@ -1561,8 +1560,8 @@ impl PlayerData {
         *self.comm_costume.borrow_mut() = Costume::new();
         *self.voice.borrow_mut() = String::new();
         *self.base_costume.borrow_mut() = Costume::new();
-        self.position.set(Vector::default());
-        self.orientation.set(Matrix3::identity());
+        self.position.set(Vec3::default());
+        self.orientation.set(Mat3::IDENTITY);
         self.money.set(666);
         self.skip_autosave.set(false);
         self.failed_save_count.set(0);
@@ -2277,10 +2276,10 @@ impl PlayerData {
                 .send_set_hull_status(self.client.get(), status);
         }
     }
-    pub fn get_position(&self) -> Vector {
+    pub fn get_position(&self) -> Vec3 {
         self.position.get()
     }
-    pub fn get_orientation(&self) -> Matrix3 {
+    pub fn get_orientation(&self) -> Mat3 {
         self.orientation.get()
     }
     pub fn set_equipment(&self, list: &Rc<EquipmentItemList>) {

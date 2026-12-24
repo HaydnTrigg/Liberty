@@ -1,5 +1,5 @@
 use crate::out::{Out, b, f, v};
-use liberty_engine::mathematics::{Matrix3, Transform, Vector};
+use glam::{Affine3, Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
 use liberty_game::common::{
@@ -117,14 +117,14 @@ fn explosion(radius: f32, impulse: f32, hull: f32, energy: f32) -> Rc<ArchetypeE
 fn explosion_thirds(out: &mut Out) {
     let radii = [0.0, 1.0, 100.0, 2500.0, -50.0, CS_NAN, f32::MAX, 1.0e-3];
     let positions = [
-        Vector::new(0.0, 0.0, 0.0),
-        Vector::new(10.0, 0.0, 0.0),
-        Vector::new(33.0, 33.0, 0.0),
-        Vector::new(-60.0, 20.0, 5.0),
-        Vector::new(99.9, 0.0, 0.0),
-        Vector::new(CS_NAN, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(10.0, 0.0, 0.0),
+        Vec3::new(33.0, 33.0, 0.0),
+        Vec3::new(-60.0, 20.0, 5.0),
+        Vec3::new(99.9, 0.0, 0.0),
+        Vec3::new(CS_NAN, 0.0, 0.0),
     ];
-    let centers = [Vector::new(0.0, 0.0, 0.0), Vector::new(5.0, -5.0, 2.0)];
+    let centers = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(5.0, -5.0, 2.0)];
     let object_radii = [0.0, 10.0, 200.0, -5.0, f32::INFINITY];
     for radius in radii {
         let explosion = explosion(radius, 0.0, 0.0, 0.0);
@@ -335,16 +335,16 @@ fn loot_launch(out: &mut Out) {
     launch.units.set(u32::MAX);
     launch.flagged_client.set(ClientId::new(7));
     launch.infocard.set(StringId(461234));
-    launch.velocity.set(Vector::new(1.0, -2.0, 3.5));
-    launch.position.set(Vector::new(-1.0e6, 0.0, 1.0e-7));
-    launch.orientation.set(Matrix3::identity());
-    launch.angular_velocity.set(Vector::new(0.1, 0.2, 0.3));
+    launch.velocity.set(Vec3::new(1.0, -2.0, 3.5));
+    launch.position.set(Vec3::new(-1.0e6, 0.0, 1.0e-7));
+    launch.orientation.set(Mat3::IDENTITY);
+    launch.angular_velocity.set(Vec3::new(0.1, 0.2, 0.3));
     launch.can_ai_tractor.set(false);
     launch.temporary.set(true);
     let copy = LootLaunch::duplicate(&launch);
     out.line(&format!("copy {}", loot_text(&copy)));
     copy.units.set(5);
-    copy.velocity.set(Vector::new(9.0, 9.0, 9.0));
+    copy.velocity.set(Vec3::new(9.0, 9.0, 9.0));
     out.line(&format!("original {}", loot_text(&launch)));
     out.line(&format!("changed {}", loot_text(&copy)));
     out.line(&format!("same {}", b(Rc::ptr_eq(&launch, &copy))));
@@ -777,8 +777,8 @@ fn empty_position(out: &mut Out) {
     let module = ServerModule::load();
     GameRandom::seed(1234);
     let transforms = [
-        Transform::identity(),
-        Transform::new(Matrix3::identity(), Vector::new(100.0, -200.0, 300.0)),
+        Affine3::IDENTITY,
+        Affine3::from_mat3_translation(Mat3::IDENTITY, Vec3::new(100.0, -200.0, 300.0)),
     ];
     let types = [
         SpaceObjectsPositionSelectionType::CircleXY,
@@ -797,7 +797,7 @@ fn empty_position(out: &mut Out) {
                 (CS_NAN, 1.0),
                 (1.0e30, 0.0),
             ] {
-                let mut position = Vector::new(7.0, 7.0, 7.0);
+                let mut position = Vec3::new(7.0, 7.0, 7.0);
                 let found = SpaceObjects::get_empty_position(
                     SystemId::new(99),
                     transform,
@@ -820,7 +820,7 @@ fn empty_position(out: &mut Out) {
     let mut empty = false;
     SpaceObjects::is_position_empty(
         SystemId::new(99),
-        Vector::new(0.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.0),
         50.0,
         &mut empty,
     );
@@ -831,7 +831,7 @@ fn empty_position(out: &mut Out) {
         SystemId::new(99),
         &mut ids,
         4,
-        Vector::new(0.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.0),
         100.0,
         ObjectTypeSet::all(),
         &mut count,

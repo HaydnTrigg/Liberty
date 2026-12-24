@@ -1,6 +1,4 @@
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_platform::EaxEnvironment;
 use liberty_platform::FogMode;
 use liberty_thorn::AudioPropertyIndex;
@@ -27,11 +25,11 @@ pub struct ThornRecorder {
     entity: String,
     calls: Rc<RefCell<Vec<String>>>,
     events: Rc<Vec<Rc<dyn ThornEvent>>>,
-    position: Cell<Vector>,
-    orientation: Cell<Matrix3>,
+    position: Cell<Vec3>,
+    orientation: Cell<Mat3>,
     floor_height: Cell<f32>,
     camera: Cell<ThornCameraProperties>,
-    direction: Cell<Vector>,
+    direction: Cell<Vec3>,
     is_on: Cell<bool>,
     light: Cell<D3DLight>,
     audio: Cell<ThornAudioProperties>,
@@ -51,7 +49,7 @@ impl ThornRecorder {
             calls,
             events,
             position: Cell::default(),
-            orientation: Cell::new(Matrix3::identity()),
+            orientation: Cell::new(Mat3::IDENTITY),
             floor_height: Cell::default(),
             camera: Cell::default(),
             direction: Cell::default(),
@@ -109,16 +107,16 @@ impl ThornRecorder {
 }
 
 impl ThornControl for ThornRecorder {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.set("SetPosition", &self.position, position);
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.set("SetOrientation", &self.orientation, orientation);
     }
-    fn get_position(&self, _position: Vector) -> Vector {
+    fn get_position(&self, _position: Vec3) -> Vec3 {
         self.recorded("GetPosition", self.position.get())
     }
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
         self.recorded("GetOrientation", self.orientation.get())
     }
     fn start_motion(&self, motion: &Rc<ThornMotionEvent>) -> bool {
@@ -145,27 +143,22 @@ impl ThornControl for ThornRecorder {
         &self,
         target_type: ThornTargetType,
         target_part: Option<&str>,
-        _transform: Transform,
-    ) -> Transform {
+        _transform: Affine3,
+    ) -> Affine3 {
         self.record("GetPartTransform", (target_type, target_part));
-        Transform::identity()
+        Affine3::IDENTITY
     }
     fn get_floor_height(&self) -> f32 {
         self.recorded("GetFloorHeight", self.floor_height.get())
     }
-    fn start_ik(
-        &self,
-        ik_event: &Rc<ThornIKEvent>,
-        position: Vector,
-        orientation: Matrix3,
-    ) -> bool {
+    fn start_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vec3, orientation: Mat3) -> bool {
         self.record("StartIK", (self.event(ik_event), position, orientation));
         true
     }
     fn stop_ik(&self, ik_event: &Rc<ThornIKEvent>) {
         self.record("StopIK", self.event(ik_event));
     }
-    fn update_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vector, orientation: Matrix3) {
+    fn update_ik(&self, ik_event: &Rc<ThornIKEvent>, position: Vec3, orientation: Mat3) {
         self.record("UpdateIK", (self.event(ik_event), position, orientation));
     }
     fn set_horizontal_fov(&self, fov: f32) {
@@ -204,7 +197,7 @@ impl ThornControl for ThornRecorder {
     fn set_light(&self, light: D3DLight) {
         self.set("SetLight", &self.light, light);
     }
-    fn set_direction(&self, direction: Vector) {
+    fn set_direction(&self, direction: Vec3) {
         self.set("SetDirection", &self.direction, direction);
     }
     fn get_on(&self, _is_on: bool) -> bool {
@@ -213,7 +206,7 @@ impl ThornControl for ThornRecorder {
     fn get_light(&self, _light: D3DLight) -> D3DLight {
         self.recorded("GetLight", self.light.get())
     }
-    fn get_direction(&self, _direction: Vector) -> Vector {
+    fn get_direction(&self, _direction: Vec3) -> Vec3 {
         self.recorded("GetDirection", self.direction.get())
     }
     fn start_sound(&self, sound: &Rc<ThornSoundEvent>, time: u32) -> bool {

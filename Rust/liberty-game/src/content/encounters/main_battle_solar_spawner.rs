@@ -11,7 +11,7 @@ use crate::content::encounters::EncounterSolarGroup;
 use crate::content::encounters::EncounterSpawner;
 use crate::content::encounters::EncounterSpawnerBase;
 use crate::content::players::ContentPlayer;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -20,7 +20,7 @@ use std::rc::Weak;
 pub struct MainBattleSolarSpawner {
     pub this: Weak<Self>,
     pub base: EncounterSpawnerBase,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub groups: RefCell<Vec<Rc<EncounterSolarGroup>>>,
 }
 
@@ -29,7 +29,7 @@ impl MainBattleSolarSpawner {
         let spawner = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: EncounterSpawnerBase::new(),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             groups: RefCell::new(Vec::new()),
         });
         let handler: Rc<dyn IMessageHandler> = spawner.clone();
@@ -90,7 +90,7 @@ impl EncounterSpawner for MainBattleSolarSpawner {
                 continue;
             }
             let distance =
-                (other_player.required_ship().get_position() - position).magnitude_squared();
+                (other_player.required_ship().get_position() - position).length_squared();
             if if in_range {
                 distance <= BattleEncounter::COMM_RANGE_SQUARED
             } else {

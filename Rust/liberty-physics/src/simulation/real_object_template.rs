@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use crate::simulation::*;
-use crate::utility::*;
 use crate::world::*;
+use glam::{Affine3, Vec3};
 
 #[derive(Clone)]
 pub struct RealObjectTemplate {
@@ -11,12 +11,12 @@ pub struct RealObjectTemplate {
     pub default_material: Option<Rc<Material>>,
     pub mass: f32,
     pub rotation_inertia_is_factor: bool,
-    pub rotation_inertia: FloatPoint,
+    pub rotation_inertia: Vec3,
     pub auto_check_rotation_inertia: f32,
     pub speed_damp_factor: f32,
-    pub rotation_speed_damp_factor: FloatPoint,
+    pub rotation_speed_damp_factor: Vec3,
     pub extra_radius: f32,
-    pub mass_center_override: Option<TransformMatrix>,
+    pub mass_center_override: Option<Affine3>,
 }
 
 impl RealObjectTemplate {
@@ -27,10 +27,10 @@ impl RealObjectTemplate {
             default_material: None,
             mass: 1.0,
             rotation_inertia_is_factor: true,
-            rotation_inertia: FloatPoint::new(1.0, 1.0, 1.0),
+            rotation_inertia: Vec3::new(1.0, 1.0, 1.0),
             auto_check_rotation_inertia: 0.03,
             speed_damp_factor: 0.01,
-            rotation_speed_damp_factor: FloatPoint::new(0.01, 0.01, 0.01),
+            rotation_speed_damp_factor: Vec3::new(0.01, 0.01, 0.01),
             extra_radius: 0.0,
             mass_center_override: None,
         }
@@ -42,13 +42,11 @@ impl RealObjectTemplate {
         template.default_material = PhysicsWorld::material();
         template.mass = parameters.mass;
         template.speed_damp_factor = parameters.linear_damping;
-        template.rotation_speed_damp_factor = FloatPoint::from(parameters.angular_damping);
+        template.rotation_speed_damp_factor = parameters.angular_damping;
         template.physically_unmovable = parameters.unmovable;
         if parameters.has_inertia {
             template.rotation_inertia_is_factor = false;
-            template
-                .rotation_inertia
-                .set(&FloatPoint::from(parameters.inertia));
+            template.rotation_inertia = parameters.inertia;
             template.auto_check_rotation_inertia = 0.0;
         }
         template

@@ -21,8 +21,7 @@ use crate::common::UpdateLevel;
 use crate::common::equipment_archetype_as;
 use crate::common::notifications::CountermeasureAutoFireNotification;
 use crate::common::notifications::Notification;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -125,9 +124,9 @@ impl Equip for CounterMeasureDropperEquip {
                 if target
                     .is_some_and(|target| target.get_id() == owner.simple_object_base().id.get())
                 {
-                    let mut center = Vector::default();
+                    let mut center = Vec3::default();
                     self.get_center_of_mass(&mut center);
-                    if (object.get_position() - center).magnitude_squared()
+                    if (object.get_position() - center).length_squared()
                         < self
                             .counter_measure_dropper_archetype()
                             .ai_range_squared
@@ -158,11 +157,7 @@ impl Equip for CounterMeasureDropperEquip {
     fn set_hit_points(&self, hit_points: f32) {
         crate::common::attached_equip_set_hit_points(self, hit_points)
     }
-    fn get_connection_position_orientation(
-        &self,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-    ) {
+    fn get_connection_position_orientation(&self, position: &mut Vec3, orientation: &mut Mat3) {
         crate::common::external_equip_get_connection_position_orientation(
             self,
             position,
@@ -187,10 +182,10 @@ impl ExternalEquip for CounterMeasureDropperEquip {
     fn disconnect(&self) {
         crate::common::launcher_equip_disconnect(self)
     }
-    fn get_velocity(&self, velocity: &mut Vector) -> bool {
+    fn get_velocity(&self, velocity: &mut Vec3) -> bool {
         crate::common::attached_equip_get_velocity(self, velocity)
     }
-    fn get_center_of_mass(&self, center: &mut Vector) -> bool {
+    fn get_center_of_mass(&self, center: &mut Vec3) -> bool {
         crate::common::attached_equip_get_center_of_mass(self, center)
     }
 }

@@ -10,6 +10,7 @@ path = "src/bin/physics_replay.rs"
 required-features = ["testing"]
 
 [dependencies]
+glam.workspace = true
 liberty-platform = { path = "../liberty-platform" }
 liberty-engine = { path = "../liberty-engine" }
 indexmap.workspace = true

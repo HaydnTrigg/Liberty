@@ -10,9 +10,9 @@ use crate::flight::ClientGameObject;
 use crate::flight::ClientShip;
 use crate::flight::Space;
 use crate::screens::Player;
+use glam::Vec3;
 use liberty_audio::SoundCone;
 use liberty_audio::SoundSourceState;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Equip;
 use liberty_game::common::EquipType;
 use liberty_game::common::ReadOnlySpaceObject;
@@ -28,7 +28,7 @@ pub struct ThrusterSound {
     pub this: Weak<Self>,
     pub base: SoundSourceBase,
     pub ship: Rc<ClientShip>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub exterior: Cell<bool>,
     pub interior_sound: RefCell<Option<Rc<dyn ArchetypeClientSoundArchetype>>>,
     pub exterior_sound: Option<Rc<dyn ArchetypeClientSoundArchetype>>,
@@ -57,7 +57,7 @@ impl ThrusterSound {
             this: this.clone(),
             base,
             ship,
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             exterior: Cell::new(true),
             interior_sound: RefCell::new(interior_sound),
             exterior_sound,
@@ -98,7 +98,7 @@ impl ThrusterSound {
             return;
         }
 
-        let mut sum = Vector::new(0.0, 0.0, 0.0);
+        let mut sum = Vec3::new(0.0, 0.0, 0.0);
         let mut force = 0.0f32;
         let mut count = 0i32;
         let client_equipment = self
@@ -114,7 +114,7 @@ impl ThrusterSound {
                     .expect("Specified cast is not valid.");
                 if thruster.could_thrust() {
                     let thrust = thruster.get_thrust();
-                    let mut point = Vector::default();
+                    let mut point = Vec3::default();
                     thruster.get_connection_position(&mut point);
                     count += 1;
                     sum += point;
@@ -152,7 +152,7 @@ impl ThrusterSound {
         state.cone = SoundCone::new(
             FloatConversion::float_to_long(ThrusterConstants::inside_cone_angle()) as u32,
             FloatConversion::float_to_long(ThrusterConstants::outside_cone_angle()) as u32,
-            ClientSoundManager::to_audio(self.ship.get_orientation().get_k()),
+            ClientSoundManager::to_audio(self.ship.get_orientation().z_axis),
             ThrusterConstants::outside_cone_attenuation(),
         );
     }
@@ -168,7 +168,7 @@ impl SoundSource for ThrusterSound {
     fn is3_d(&self) -> bool {
         self.exterior.get()
     }
-    fn world_position(&self) -> Vector {
+    fn world_position(&self) -> Vec3 {
         self.position.get()
     }
     fn describe(&self, state: &mut SoundSourceState) {

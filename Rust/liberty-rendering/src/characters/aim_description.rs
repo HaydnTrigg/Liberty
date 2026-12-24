@@ -1,9 +1,9 @@
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Vector};
 use liberty_engine::scene::EngineInstanceRef;
 
 use super::AimAxis;
+use glam::{Mat3, Vec3};
 
 #[derive(Clone)]
 pub struct AimDescription {
@@ -23,18 +23,15 @@ pub struct AimDescription {
 
     pub overlay: bool,
 
-    pub target: Rc<dyn Fn() -> Vector>,
+    pub target: Rc<dyn Fn() -> Vec3>,
 
-    pub orientation: Rc<dyn Fn() -> Matrix3>,
+    pub orientation: Rc<dyn Fn() -> Mat3>,
 
     pub damping_factor: f32,
 }
 
 impl AimDescription {
-    pub fn new(
-        target: Rc<dyn Fn() -> Vector>,
-        orientation: Rc<dyn Fn() -> Matrix3>,
-    ) -> AimDescription {
+    pub fn new(target: Rc<dyn Fn() -> Vec3>, orientation: Rc<dyn Fn() -> Mat3>) -> AimDescription {
         AimDescription {
             root: None,
             end_effector: None,

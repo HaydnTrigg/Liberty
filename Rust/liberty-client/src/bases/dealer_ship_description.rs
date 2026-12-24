@@ -1,5 +1,4 @@
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::ArchetypeShip;
 use liberty_game::common::EquipmentItemList;
 use std::rc::Rc;
@@ -8,8 +7,8 @@ use std::rc::Weak;
 pub struct DealerShipDescription {
     pub this: Weak<Self>,
     pub ship: Rc<ArchetypeShip>,
-    pub position: Vector,
-    pub orientation: Matrix3,
+    pub position: Vec3,
+    pub orientation: Mat3,
     pub casts_shadow: bool,
     pub floor_height: f32,
     pub equipment: Rc<EquipmentItemList>,
@@ -19,8 +18,8 @@ impl DealerShipDescription {
     pub fn new(
         ship: Rc<ArchetypeShip>,
         equipment: Rc<EquipmentItemList>,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
         casts_shadow: bool,
         floor_height: f32,
     ) -> Rc<Self> {

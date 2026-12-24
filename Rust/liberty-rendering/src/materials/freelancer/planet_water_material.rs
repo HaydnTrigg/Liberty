@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use liberty_graphics::numerics::Matrix4x4;
 use liberty_graphics::{CompareFunction, ScopedState, TextureTransformFlags};
 use liberty_platform::{DacomCrc, PrimitiveType};
 
@@ -10,6 +9,7 @@ use crate::materials::{
     DrawOptions, MaterialAnimationInstance, MaterialBase, MaterialContext, MaterialFields,
     MaterialReader, MaterialStates, MaterialTexture, verify_states_base,
 };
+use glam::Mat4;
 
 pub struct PlanetWaterMaterial {
     parent: StandardMaterial,
@@ -80,7 +80,7 @@ impl MaterialBase for PlanetWaterMaterial {
         }
         let animation = self.animation.borrow().clone();
         if let Some(animation) = animation {
-            let mut transform = Matrix4x4::IDENTITY;
+            let mut transform = Mat4::IDENTITY;
             if animation.try_get_transform(&mut transform) {
                 let mut pipeline = base.pipeline().borrow_mut();
                 pipeline.stage(0).texture_transform_flags = TextureTransformFlags::Count2;

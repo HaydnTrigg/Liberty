@@ -2,8 +2,7 @@ use crate::bases::SceneLight;
 use crate::bases::ThornComponent;
 use crate::bases::ThornComponentBase;
 use crate::bases::ThornScript;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::Csys;
 use liberty_game::common::OrientationMatrices;
@@ -25,8 +24,8 @@ pub struct ThornLight {
     pub base: ThornComponentBase,
     light: RefCell<Option<Rc<SceneLight>>>,
     pub table_index: Cell<i32>,
-    pub orientation: Cell<Matrix3>,
-    pub direction: Cell<Vector>,
+    pub orientation: Cell<Mat3>,
+    pub direction: Cell<Vec3>,
 }
 
 impl ThornLight {
@@ -117,24 +116,24 @@ impl ThornComponent for ThornLight {
 }
 
 impl ThornControl for ThornLight {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         let light = self.light().light.borrow().clone();
         if let Some(light) = light {
             light.set_position(position);
         }
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.orientation.set(orientation);
         self.orient_light();
     }
-    fn get_position(&self, position: Vector) -> Vector {
+    fn get_position(&self, position: Vec3) -> Vec3 {
         let light = self.light().light.borrow().clone();
         match light {
             Some(light) => light.engine_light_base().transform.get().translation,
             None => position,
         }
     }
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
         self.orientation.get()
     }
     fn set_on(&self, is_on: bool) {
@@ -149,7 +148,7 @@ impl ThornControl for ThornLight {
             engine_light.set_light(light);
         }
     }
-    fn set_direction(&self, direction: Vector) {
+    fn set_direction(&self, direction: Vec3) {
         self.direction.set(direction);
         self.orient_light();
     }
@@ -167,7 +166,7 @@ impl ThornControl for ThornLight {
             None => light,
         }
     }
-    fn get_direction(&self, _direction: Vector) -> Vector {
+    fn get_direction(&self, _direction: Vec3) -> Vec3 {
         self.direction.get()
     }
 }

@@ -1,8 +1,6 @@
 use std::cell::Cell;
 
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::PipelineTexture;
-use liberty_graphics::numerics::Vector4;
 use liberty_platform::{Log, PrimitiveType};
 
 use crate::materials::freelancer::wire_vertex::WireVertex;
@@ -11,6 +9,7 @@ use crate::materials::{
     DrawOptions, MaterialBase, MaterialContext, MaterialFields, MaterialReader, MaterialStates,
     MeshEdges,
 };
+use glam::{Vec3, Vec4};
 
 pub struct ThickWireMaterial {
     parent: WireMaterialFields,
@@ -25,7 +24,7 @@ impl ThickWireMaterial {
             parent: WireMaterialFields::new(),
             far_side_color: Cell::new(0),
         };
-        material.set_color(Vector4::new(1.0, 1.0, 1.0, 1.0));
+        material.set_color(Vec4::new(1.0, 1.0, 1.0, 1.0));
         material
     }
 
@@ -126,9 +125,9 @@ impl MaterialBase for ThickWireMaterial {
             let far_side_color = self.far_side_color.get();
             let mut written = 0usize;
             {
-                let mut write = |point: &Vector, vertex_color: u32, shift: f32| {
+                let mut write = |point: &Vec3, vertex_color: u32, shift: f32| {
                     vertices[written] = WireVertex::new(
-                        Vector::new(point.x + shift, point.y + shift, point.z),
+                        Vec3::new(point.x + shift, point.y + shift, point.z),
                         vertex_color,
                     );
                     written += 1;

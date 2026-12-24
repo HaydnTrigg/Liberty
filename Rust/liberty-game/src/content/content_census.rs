@@ -1556,7 +1556,7 @@ impl ContentCensus {
                 census.flag(Some("required"), item.required);
                 census.vector(Some("pos"), item.transform.translation);
 
-                census.matrix(Some("orient"), item.transform.orientation);
+                census.matrix(Some("orient"), item.transform.matrix3);
                 census.integer(Some("kind"), item.kind as i64);
             }
         }

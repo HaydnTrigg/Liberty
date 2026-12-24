@@ -26,11 +26,7 @@ use crate::common::ai::WayResult;
 use crate::common::ai::WayRoundState;
 use crate::game_random::GameRandom;
 use crate::server::UserZoneType;
-use liberty_engine::mathematics::FastMath;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Quat, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -55,14 +51,14 @@ pub struct PathfindManager {
     pub target: Cell<ObjectId>,
     pub way_round: Rc<PathfindManagerAvoidance>,
     pub avoid_time: Cell<f32>,
-    pub avoid_direction: Cell<Vector>,
+    pub avoid_direction: Cell<Vec3>,
     pub path_valid: Cell<bool>,
-    pub destination: Cell<Vector>,
+    pub destination: Cell<Vec3>,
     pub owner: Option<Weak<BehaviorManager>>,
     pub ship_type: ObjectType,
     pub rays_timer: Cell<PathfindManagerTimer>,
     pub stop_distance_from300: Cell<f32>,
-    pub goal_position: Cell<Vector>,
+    pub goal_position: Cell<Vec3>,
     pub goal_timer: Cell<PathfindManagerTimer>,
     nearby: Rc<SpatialPartitionQueryResult<dyn SpaceObject>>,
     capsule: Rc<PathfindManagerCapsule>,
@@ -107,14 +103,14 @@ impl PathfindManager {
             target: Cell::new(ObjectId::default()),
             way_round,
             avoid_time: Cell::new(0.0),
-            avoid_direction: Cell::new(Vector::new(0.0, 1.0, 0.0)),
+            avoid_direction: Cell::new(Vec3::new(0.0, 1.0, 0.0)),
             path_valid: Cell::new(false),
-            destination: Cell::new(Vector::default()),
+            destination: Cell::new(Vec3::default()),
             owner: Some(manager),
             ship_type,
             rays_timer: Cell::new(rays_timer),
             stop_distance_from300: Cell::new(stop_distance_from300),
-            goal_position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            goal_position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             goal_timer: Cell::new(goal_timer),
             nearby,
             capsule,
@@ -184,7 +180,7 @@ impl PathfindManager {
     pub fn clear_user_zone(&self) {
         self.has_user_zone.set(false);
     }
-    pub fn in_user_zone(&self, position: Vector) -> bool {
+    pub fn in_user_zone(&self, position: Vec3) -> bool {
         if !self.has_user_zone.get() {
             return true;
         }
@@ -196,7 +192,7 @@ impl PathfindManager {
 
         let inside = match zone.r#type.get() {
             UserZoneType::Sphere => {
-                (ship_center - zone.sphere.center.get()).magnitude_squared() < radius_squared
+                (ship_center - zone.sphere.center.get()).length_squared() < radius_squared
             }
             UserZoneType::Box => zone.r#box.contains(position),
             UserZoneType::ObjectSphere => {
@@ -207,7 +203,7 @@ impl PathfindManager {
                 let Some(zone_object) = database.find_object(zone.object.get()) else {
                     return false;
                 };
-                (ship_center - zone_object.get_position()).magnitude_squared() < radius_squared
+                (ship_center - zone_object.get_position()).length_squared() < radius_squared
             }
         };
 
@@ -223,14 +219,14 @@ impl PathfindManager {
         capsule: &Rc<PathfindManagerCapsule>,
     ) {
         let transform = obstacle.get_transform();
-        let mut low_corner = Vector::default();
-        let mut high_corner = Vector::default();
+        let mut low_corner = Vec3::default();
+        let mut high_corner = Vec3::default();
         if obstacle.get_archetype_extents(&mut low_corner, &mut high_corner) != ObjectResult::Ok {
             let mut radius = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             obstacle.get_physical_radius(&mut radius, &mut center);
             capsule.axis.start.set(center);
-            capsule.axis.delta.set(Vector::new(0.0, 1.0, 0.0));
+            capsule.axis.delta.set(Vec3::new(0.0, 1.0, 0.0));
             capsule.radius.set(radius);
 
             let mut atmosphere = 0.0f32;
@@ -249,9 +245,9 @@ impl PathfindManager {
             capsule
                 .axis
                 .start
-                .set(Vector::new(low_corner.x, box_center.y, box_center.z));
+                .set(Vec3::new(low_corner.x, box_center.y, box_center.z));
             capsule.axis.delta.set(
-                Vector::new(high_corner.x, box_center.y, box_center.z) - capsule.axis.start.get(),
+                Vec3::new(high_corner.x, box_center.y, box_center.z) - capsule.axis.start.get(),
             );
             capsule
                 .radius
@@ -260,9 +256,9 @@ impl PathfindManager {
             capsule
                 .axis
                 .start
-                .set(Vector::new(box_center.x, low_corner.y, box_center.z));
+                .set(Vec3::new(box_center.x, low_corner.y, box_center.z));
             capsule.axis.delta.set(
-                Vector::new(box_center.x, high_corner.y, box_center.z) - capsule.axis.start.get(),
+                Vec3::new(box_center.x, high_corner.y, box_center.z) - capsule.axis.start.get(),
             );
             capsule
                 .radius
@@ -271,9 +267,9 @@ impl PathfindManager {
             capsule
                 .axis
                 .start
-                .set(Vector::new(box_center.x, box_center.y, low_corner.z));
+                .set(Vec3::new(box_center.x, box_center.y, low_corner.z));
             capsule.axis.delta.set(
-                Vector::new(box_center.x, box_center.y, high_corner.z) - capsule.axis.start.get(),
+                Vec3::new(box_center.x, box_center.y, high_corner.z) - capsule.axis.start.get(),
             );
             capsule
                 .radius
@@ -282,65 +278,65 @@ impl PathfindManager {
         capsule
             .axis
             .start
-            .set(transform.rotate_translate(capsule.axis.start.get()));
+            .set(transform.transform_point3(capsule.axis.start.get()));
         capsule
             .axis
             .delta
-            .set(transform.rotate(capsule.axis.delta.get()));
+            .set(transform.transform_vector3(capsule.axis.delta.get()));
     }
     pub fn get_way_round(
         &self,
         capsule: &Rc<PathfindManagerCapsule>,
-        goal: Vector,
-        ship_transform: Transform,
-        way: &mut Vector,
+        goal: Vec3,
+        ship_transform: Affine3,
+        way: &mut Vec3,
         facing: bool,
     ) -> WayResult {
         let capsule_center = capsule.get_center();
         let mut from_center = ship_transform.translation - capsule_center;
-        from_center.normalize();
-        let mut hit = Vector::default();
+        from_center = from_center.normalize();
+        let mut hit = Vec3::default();
         if !IntersectionTests::intersect_capsule(capsule_center, from_center, capsule, &mut hit) {
             return WayResult::NoWay;
         }
 
         let mut to_ship = ship_transform.translation - capsule_center;
-        let ship_distance = to_ship.magnitude();
+        let ship_distance = to_ship.length();
         if ship_distance < 1.0 {
             return WayResult::Clear;
         }
         to_ship /= ship_distance;
 
         let mut to_goal = goal - capsule_center;
-        let goal_distance = to_goal.magnitude();
+        let goal_distance = to_goal.length();
         if goal_distance < 1.0 {
             return WayResult::Clear;
         }
         to_goal /= goal_distance;
 
         let mut ahead = goal - ship_transform.translation;
-        let ahead_distance = ahead.magnitude();
+        let ahead_distance = ahead.length();
         if ahead_distance < 1.0 {
             return WayResult::Clear;
         }
         ahead /= ahead_distance;
 
-        if Vector::dot(to_ship, to_goal) > 0.9
+        if Vec3::dot(to_ship, to_goal) > 0.9
             && (!facing
-                || Vector::dot(ahead, -ship_transform.orientation.get_k())
+                || Vec3::dot(ahead, -ship_transform.matrix3.z_axis)
                     .partial_cmp(&0.85)
                     .is_none_or(Ordering::is_ge))
         {
             return WayResult::Clear;
         }
 
-        if FastMath::length(ship_transform.translation - capsule_center)
-            > FastMath::length(hit - capsule_center) * 1.2
+        if (ship_transform.translation - capsule_center).length()
+            > (hit - capsule_center).length() * 1.2
         {
             return WayResult::Outside;
         }
 
-        if FastMath::length(goal - ship_transform.translation) > 100.0 {
+        if (goal - ship_transform.translation).length() > 100.0 {
             let side = PathfindManager::rotate_toward(to_ship, to_goal, 0.3);
             if !IntersectionTests::intersect_capsule(capsule_center, side, capsule, way) {
                 return WayResult::NoWay;
@@ -367,7 +363,7 @@ impl PathfindManager {
             self.way_round.reset();
         } else {
             let mut to_destination = self.destination.get() - transform.translation;
-            to_destination.normalize();
+            to_destination = to_destination.normalize();
             let turn_fraction = (PathfindManager::AVOIDANCE_DURATION - self.avoid_time.get())
                 * (1.0 / PathfindManager::AVOIDANCE_DURATION);
             self.way_round.sharp_turn.set(false);
@@ -399,12 +395,12 @@ impl PathfindManager {
 
         let ship = owner.required_owner();
         let transform = ship.get_transform();
-        if destination.magnitude_squared() < 1.0 {
+        if destination.length_squared() < 1.0 {
             if !free_flight {
                 self.path_valid.set(false);
                 return WayResult::NothingToAvoid;
             }
-            destination = transform.rotate_translate(Vector::new(0.0, 0.0, -2000.0));
+            destination = transform.transform_point3(Vec3::new(0.0, 0.0, -2000.0));
         }
         self.path_valid.set(true);
 
@@ -499,8 +495,7 @@ impl PathfindManager {
                     .radius
                     .set(capsule.radius.get() + self.stop_distance_from300.get() * 0.5);
                 if IntersectionTests::in_capsule(transform.translation, capsule) {
-                    let distance_to_destination =
-                        FastMath::length(capsule.get_center() - destination);
+                    let distance_to_destination = (capsule.get_center() - destination).length();
                     if distance_to_destination < best_distance {
                         best_distance = distance_to_destination;
                         best_capsule.copy_from(capsule);
@@ -515,7 +510,7 @@ impl PathfindManager {
         };
 
         if behavior == BehaviorType::Goto
-            && FastMath::length(best_obstacle.get_position() - destination) <= 1.0
+            && (best_obstacle.get_position() - destination).length() <= 1.0
         {
             return WayResult::NothingToAvoid;
         }
@@ -527,8 +522,7 @@ impl PathfindManager {
         best_obstacle.query_object_type(&mut obstacle_type);
         let obstacle_is_planetary = obstacle_type.is_planetary();
         if obstacle_is_planetary {
-            let obstacle_distance =
-                FastMath::length(best_obstacle.get_position() - transform.translation);
+            let obstacle_distance = (best_obstacle.get_position() - transform.translation).length();
             let mut atmosphere = 0.0f32;
             best_obstacle.get_atmosphere_range(&mut atmosphere);
             if obstacle_distance <= atmosphere {
@@ -540,13 +534,13 @@ impl PathfindManager {
                 ship.get_target(&mut target_object);
                 if let Some(target_object) = target_object {
                     let target_position = target_object.get_position();
-                    if FastMath::length(target_position - transform.translation) > 500.0 {
+                    if (target_position - transform.translation).length() > 500.0 {
                         destination = target_position;
                     } else {
                         way_round.state.set(WayRoundState::AwayFromPlanet);
                         way_round.sharp_turn.set(true);
                         let mut away = best_capsule.get_center() - transform.translation;
-                        away.normalize();
+                        away = away.normalize();
                         way_round.direction.set(-away);
                         return WayResult::Found;
                     }
@@ -554,7 +548,7 @@ impl PathfindManager {
             }
         }
 
-        let mut way = Vector::default();
+        let mut way = Vec3::default();
         if IntersectionTests::in_capsule(destination, best_capsule) {
             let result = self.get_way_round(
                 best_capsule,
@@ -570,7 +564,7 @@ impl PathfindManager {
             if obstacle_is_planetary {
                 let mut radius = 0.0f32;
                 let mut atmosphere = 0.0f32;
-                let mut center = Vector::default();
+                let mut center = Vec3::default();
                 best_obstacle.get_physical_radius(&mut radius, &mut center);
                 best_obstacle.get_atmosphere_range(&mut atmosphere);
                 radius = (if radius < atmosphere {
@@ -579,7 +573,7 @@ impl PathfindManager {
                     radius
                 }) + 200.0;
                 let mut direction = destination - transform.translation;
-                direction.normalize();
+                direction = direction.normalize();
                 if !IntersectionTests::intersect_sphere(
                     transform.translation,
                     direction,
@@ -617,9 +611,9 @@ impl PathfindManager {
         way_round.state.set(WayRoundState::Found);
         way_round.sharp_turn.set(false);
         let mut direction = way - transform.translation;
-        direction.normalize();
+        direction = direction.normalize();
         way_round.direction.set(direction);
-        if Vector::dot(-transform.orientation.get_k(), way_round.direction.get()) < 0.5 {
+        if Vec3::dot(-transform.matrix3.z_axis, way_round.direction.get()) < 0.5 {
             way_round.sharp_turn.set(true);
         }
         WayResult::Found
@@ -633,12 +627,12 @@ impl PathfindManager {
                 self.owner()
                     .pilot
                     .thrust()
-                    .set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+                    .set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
             }
             goal.mode.set(SteeringMode::None);
             goal.object.set_t(None);
-            goal.nudge.set(Vector::new(0.0, 0.0, 0.0));
-            goal.point.set(Vector::new(0.0, 0.0, 0.0));
+            goal.nudge.set(Vec3::new(0.0, 0.0, 0.0));
+            goal.point.set(Vec3::new(0.0, 0.0, 0.0));
             goal.throttle.set(1.0);
             goal.kind.set(SteeringKind::None);
         }
@@ -647,8 +641,8 @@ impl PathfindManager {
         let goal = &self.steering_goal;
         goal.object.copy_from(None);
         goal.mode.set(SteeringMode::None);
-        goal.point.set(Vector::new(0.0, 0.0, 0.0));
-        goal.nudge.set(Vector::new(0.0, 0.0, 0.0));
+        goal.point.set(Vec3::new(0.0, 0.0, 0.0));
+        goal.nudge.set(Vec3::new(0.0, 0.0, 0.0));
         goal.throttle.set(1.0);
         goal.kind.set(SteeringKind::None);
 
@@ -667,7 +661,7 @@ impl PathfindManager {
             || self.ship_type == ObjectType::Transport
         {
             let mut give_way_object: Option<Rc<dyn SpaceObject>> = None;
-            let mut nudge = Vector::default();
+            let mut nudge = Vec3::default();
             if self.find_object_to_give_way_to(&mut nudge, &mut give_way_object, self.target.get())
             {
                 goal.object.copy_from(give_way_object.as_ref());
@@ -720,7 +714,7 @@ impl PathfindManager {
             owner
                 .pilot
                 .thrust()
-                .set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+                .set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
         }
 
         if self.enabled.get() && self.avoid_obstacles.get() {
@@ -738,7 +732,7 @@ impl PathfindManager {
     }
     pub fn get_steering(
         &self,
-        position: &mut Vector,
+        position: &mut Vec3,
         throttle: &mut f32,
         kind: &mut SteeringKind,
     ) -> bool {
@@ -747,7 +741,7 @@ impl PathfindManager {
         }
 
         let ship = self.owner().required_owner();
-        let mut zone_direction = Vector::default();
+        let mut zone_direction = Vec3::default();
         if self.get_user_zone_direction(&mut zone_direction) {
             *kind = SteeringKind::UserZone;
             *position = zone_direction * 100.0 + ship.get_transform().translation;
@@ -761,16 +755,16 @@ impl PathfindManager {
             *throttle = TurnHelper::get_approach_throttle(&ship, *position, 0.0, 0.0);
 
             if way_round.in_atmosphere.get()
-                && Vector::dot(-transform.orientation.get_k(), way_round.direction.get()) < 0.93
+                && Vec3::dot(-transform.matrix3.z_axis, way_round.direction.get()) < 0.93
             {
                 *throttle = 0.0;
             }
             *kind = SteeringKind::WayRound;
-            if position.magnitude_squared() > 1.0 {
+            if position.length_squared() > 1.0 {
                 return true;
             }
         } else {
-            let mut escape = Vector::default();
+            let mut escape = Vec3::default();
             let mut obstacle = ObjectId::none();
             if self.rays.get_point(&mut escape, &mut obstacle) && obstacle != self.target.get() {
                 *position = escape;
@@ -782,7 +776,7 @@ impl PathfindManager {
         }
         false
     }
-    pub fn get_user_zone_direction(&self, direction: &mut Vector) -> bool {
+    pub fn get_user_zone_direction(&self, direction: &mut Vec3) -> bool {
         if !self.has_user_zone.get() {
             return false;
         }
@@ -801,7 +795,7 @@ impl PathfindManager {
                     distance_squared.sqrt()
                 };
                 to_zone = zone.r#box.transform.get().translation - ship_center;
-                to_zone.normalize();
+                to_zone = to_zone.normalize();
             }
             UserZoneType::Sphere | UserZoneType::ObjectSphere => {
                 if zone.r#type.get() == UserZoneType::ObjectSphere {
@@ -816,7 +810,7 @@ impl PathfindManager {
                 }
                 distance = zone.sphere.get_distance(ship_center);
                 to_zone = zone.sphere.center.get() - ship_center;
-                to_zone.normalize();
+                to_zone = to_zone.normalize();
             }
         }
 
@@ -831,12 +825,12 @@ impl PathfindManager {
         }
         false
     }
-    pub fn get_zone_direction(&self, direction: &mut Vector) -> bool {
+    pub fn get_zone_direction(&self, direction: &mut Vec3) -> bool {
         self.get_user_zone_direction(direction)
     }
     pub fn find_object_to_give_way_to(
         &self,
-        away_direction: &mut Vector,
+        away_direction: &mut Vec3,
         give_way_object: &mut Option<Rc<dyn SpaceObject>>,
         ignored_id: ObjectId,
     ) -> bool {
@@ -846,7 +840,7 @@ impl PathfindManager {
 
         let owner = self.owner();
         let state = owner.pilot.clone();
-        *away_direction = Vector::new(0.0, 0.0, 0.0);
+        *away_direction = Vec3::new(0.0, 0.0, 0.0);
         let obstacle = state
             .surroundings
             .find_obstacle(ignored_id, self.obstacle_types.get());
@@ -869,36 +863,38 @@ impl PathfindManager {
         }
         !(self.way_round.state.get() != WayRoundState::None && self.way_round.sharp_turn.get())
     }
-    pub fn turn_toward(from: Vector, target: Vector, fraction: f32) -> Vector {
-        let cosine = Vector::dot(from, target).clamp(-1.0, 1.0);
+    pub fn turn_toward(from: Vec3, target: Vec3, fraction: f32) -> Vec3 {
+        let cosine = Vec3::dot(from, target).clamp(-1.0, 1.0);
         if cosine > 0.999 {
             return target;
         }
-        let rotation = Quaternion::from_axis_angle(
-            PathfindManager::turn_axis(from, target),
+        let rotation = Quat::from_axis_angle(
+            (PathfindManager::turn_axis(from, target)).normalize(),
             cosine.acos() * fraction,
         );
-        Matrix3::from_quaternion(rotation) * from
+        rotation * from
     }
-    pub fn rotate_toward(vector: Vector, target: Vector, angle: f32) -> Vector {
-        if Vector::dot(vector, target) > 0.999 {
+    pub fn rotate_toward(vector: Vec3, target: Vec3, angle: f32) -> Vec3 {
+        if Vec3::dot(vector, target) > 0.999 {
             return target;
         }
-        let rotation =
-            Quaternion::from_axis_angle(PathfindManager::turn_axis(vector, target), angle);
-        Matrix3::from_quaternion(rotation) * vector
+        let rotation = Quat::from_axis_angle(
+            (PathfindManager::turn_axis(vector, target)).normalize(),
+            angle,
+        );
+        rotation * vector
     }
-    fn turn_axis(from: Vector, target: Vector) -> Vector {
-        let axis = Vector::cross(from, target);
-        if axis.magnitude_squared() > 1e-12 {
+    fn turn_axis(from: Vec3, target: Vec3) -> Vec3 {
+        let axis = Vec3::cross(from, target);
+        if axis.length_squared() > 1e-12 {
             return axis;
         }
         let other = if from.x.abs() < 0.9 {
-            Vector::new(1.0, 0.0, 0.0)
+            Vec3::new(1.0, 0.0, 0.0)
         } else {
-            Vector::new(0.0, 1.0, 0.0)
+            Vec3::new(0.0, 1.0, 0.0)
         };
-        Vector::cross(from, other)
+        Vec3::cross(from, other)
     }
     pub fn without_pathfinding(behavior: BehaviorType) -> bool {
         behavior == BehaviorType::Idle
@@ -911,16 +907,16 @@ impl PathfindManager {
 #[derive(Default)]
 pub struct PathfindManagerBox {
     pub this: Weak<Self>,
-    pub transform: Cell<Transform>,
-    pub half_extents: Cell<Vector>,
+    pub transform: Cell<Affine3>,
+    pub half_extents: Cell<Vec3>,
 }
 
 impl PathfindManagerBox {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            transform: Cell::new(Transform::identity()),
-            half_extents: Cell::new(Vector::default()),
+            transform: Cell::new(Affine3::IDENTITY),
+            half_extents: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -928,7 +924,7 @@ impl PathfindManagerBox {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn get_closest_point(&self, point: Vector, closest: &mut Vector) -> bool {
+    pub fn get_closest_point(&self, point: Vec3, closest: &mut Vec3) -> bool {
         let half_extents = self.half_extents.get();
         let mut outside = false;
 
@@ -971,20 +967,19 @@ impl PathfindManagerBox {
         }
         outside
     }
-    pub fn get_distance_squared(&self, point: Vector) -> f32 {
+    pub fn get_distance_squared(&self, point: Vec3) -> f32 {
         let transform = self.transform.get();
-        let local_point =
-            Matrix3::transpose_multiply(transform.orientation, point - transform.translation);
-        let mut closest = Vector::default();
+        let local_point = transform.matrix3.transpose() * (point - transform.translation);
+        let mut closest = Vec3::default();
         let outside = self.get_closest_point(local_point, &mut closest);
         let delta = local_point - closest;
-        let mut distance = delta.magnitude_squared();
+        let mut distance = delta.length_squared();
         if !outside {
             distance = -distance;
         }
         distance
     }
-    pub fn contains(&self, point: Vector) -> bool {
+    pub fn contains(&self, point: Vec3) -> bool {
         self.get_distance_squared(point) < 0.0
     }
 }
@@ -992,7 +987,7 @@ impl PathfindManagerBox {
 #[derive(Default)]
 pub struct PathfindManagerSphere {
     pub this: Weak<Self>,
-    pub center: Cell<Vector>,
+    pub center: Cell<Vec3>,
     pub radius: Cell<f32>,
 }
 
@@ -1009,9 +1004,9 @@ impl PathfindManagerSphere {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn get_distance(&self, point: Vector) -> f32 {
+    pub fn get_distance(&self, point: Vec3) -> f32 {
         let offset = point - self.center.get();
-        offset.magnitude() - self.radius.get()
+        offset.length() - self.radius.get()
     }
 }
 
@@ -1054,8 +1049,8 @@ impl PathfindManagerUserZone {
 #[derive(Default)]
 pub struct PathfindManagerSegment {
     pub this: Weak<Self>,
-    pub start: Cell<Vector>,
-    pub delta: Cell<Vector>,
+    pub start: Cell<Vec3>,
+    pub delta: Cell<Vec3>,
 }
 
 impl PathfindManagerSegment {
@@ -1092,7 +1087,7 @@ impl PathfindManagerCapsule {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn get_center(&self) -> Vector {
+    pub fn get_center(&self) -> Vec3 {
         self.axis.start.get() + self.axis.delta.get() * 0.5
     }
     pub fn copy_from(&self, other: &Rc<PathfindManagerCapsule>) {
@@ -1106,7 +1101,7 @@ impl PathfindManagerCapsule {
 pub struct PathfindManagerAvoidance {
     pub this: Weak<Self>,
     pub state: Cell<WayRoundState>,
-    pub direction: Cell<Vector>,
+    pub direction: Cell<Vec3>,
     pub sharp_turn: Cell<bool>,
     pub in_atmosphere: Cell<bool>,
 }
@@ -1116,7 +1111,7 @@ impl PathfindManagerAvoidance {
         let this = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             state: Cell::new(WayRoundState::None),
-            direction: Cell::new(Vector::default()),
+            direction: Cell::new(Vec3::default()),
             sharp_turn: Cell::new(false),
             in_atmosphere: Cell::new(false),
         });
@@ -1130,7 +1125,7 @@ impl PathfindManagerAvoidance {
     }
     pub fn reset(&self) {
         self.state.set(WayRoundState::None);
-        self.direction.set(Vector::new(0.0, 0.0, 0.0));
+        self.direction.set(Vec3::new(0.0, 0.0, 0.0));
         self.sharp_turn.set(false);
         self.in_atmosphere.set(false);
     }
@@ -1167,8 +1162,8 @@ pub struct PathfindManagerGoal {
     pub this: Weak<Self>,
     pub mode: Cell<SteeringMode>,
     pub object: Rc<Watcher<Rc<dyn SpaceObject>>>,
-    pub nudge: Cell<Vector>,
-    pub point: Cell<Vector>,
+    pub nudge: Cell<Vec3>,
+    pub point: Cell<Vec3>,
     pub throttle: Cell<f32>,
     pub kind: Cell<SteeringKind>,
 }
@@ -1181,8 +1176,8 @@ impl PathfindManagerGoal {
             this: this.clone(),
             mode: Cell::new(SteeringMode::None),
             object,
-            nudge: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            point: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            nudge: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            point: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             throttle: Cell::new(1.0),
             kind: Cell::new(SteeringKind::None),
         })

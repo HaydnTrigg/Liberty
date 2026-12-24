@@ -1,6 +1,6 @@
 use crate::flight::ActivateMode;
 use crate::interface::UserCommand;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ObjectId;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -14,7 +14,7 @@ pub struct ShipKeyCommand {
     pub target: Cell<ObjectId>,
     pub mode: Cell<ActivateMode>,
     pub sub_target: Cell<u16>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 impl ShipKeyCommand {

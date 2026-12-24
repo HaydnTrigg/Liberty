@@ -2,13 +2,13 @@ use std::any::Any;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::{Rc, Weak};
 
-use liberty_engine::mathematics::Transform;
 use liberty_platform::Log;
 
 use super::{
     AlchemyRenderer, FxAppearance, FxEmitter, FxField, FxNodeProperties, FxNodePropertiesBase,
     FxSphere, FxTransformSelector,
 };
+use glam::Affine3;
 
 pub type FxNodeRef = Rc<FxNode>;
 
@@ -30,8 +30,8 @@ pub struct FxNode {
     pub(crate) first_child: RefCell<Option<FxNodeRef>>,
     pub(crate) previous_sibling: RefCell<Weak<FxNode>>,
     pub(crate) next_sibling: RefCell<Option<FxNodeRef>>,
-    pub(crate) local: Cell<Transform>,
-    pub(crate) world: Cell<Transform>,
+    pub(crate) local: Cell<Affine3>,
+    pub(crate) world: Cell<Affine3>,
     pub(crate) age: Cell<f32>,
     pub(crate) life_span: Cell<f32>,
     pub(crate) parameter: Cell<f32>,
@@ -54,8 +54,8 @@ impl FxNode {
             first_child: RefCell::new(None),
             previous_sibling: RefCell::new(Weak::new()),
             next_sibling: RefCell::new(None),
-            local: Cell::new(Transform::identity()),
-            world: Cell::new(Transform::identity()),
+            local: Cell::new(Affine3::IDENTITY),
+            world: Cell::new(Affine3::IDENTITY),
             age: Cell::new(0.0),
             life_span: Cell::new(100.0),
             parameter: Cell::new(0.0),
@@ -245,7 +245,7 @@ impl FxNode {
         }
     }
 
-    pub fn update_transform(&self, parent_transform: &Transform) {
+    pub fn update_transform(&self, parent_transform: &Affine3) {
         match &self.kind {
             FxNodeKind::Appearance(appearance) => {
                 appearance.update_transform(self, parent_transform)
@@ -254,7 +254,7 @@ impl FxNode {
         }
     }
 
-    pub(crate) fn update_transform_base(&self, parent_transform: &Transform) {
+    pub(crate) fn update_transform_base(&self, parent_transform: &Affine3) {
         if self.world_set.get() {
             self.world_set.set(false);
             return;
@@ -270,7 +270,7 @@ impl FxNode {
                 self.world.set(self.world.get() * animation);
             }
         } else if !animated {
-            self.local.set(Transform::identity());
+            self.local.set(Affine3::IDENTITY);
             self.world.set(*parent_transform);
         } else {
             self.local
@@ -305,7 +305,7 @@ impl FxNode {
         self.is_detached.set(true);
     }
 
-    pub fn set_transform(&self, selector: FxTransformSelector, transform: &Transform) {
+    pub fn set_transform(&self, selector: FxTransformSelector, transform: &Affine3) {
         if selector == FxTransformSelector::World {
             self.world.set(*transform);
             self.world_set.set(true);
@@ -315,8 +315,8 @@ impl FxNode {
         }
     }
 
-    pub fn get_relative_transform(&self, reference: &FxNode) -> Transform {
-        reference.world.get().general_inverse() * self.world.get()
+    pub fn get_relative_transform(&self, reference: &FxNode) -> Affine3 {
+        reference.world.get().inverse() * self.world.get()
     }
 
     pub fn set_parameter(&self, value: f32) {

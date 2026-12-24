@@ -9,7 +9,7 @@ use crate::flight::ObjectList;
 use crate::flight::client_game_object::ClientObjectCast;
 use crate::flight::same_client_object;
 use crate::screens::Player;
-use liberty_engine::mathematics::Quaternion;
+use glam::Quat;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::Beam;
 use liberty_game::common::EquippedObject;
@@ -345,7 +345,7 @@ impl ObjectDatabase {
                 remote.time.set(remote.time.get() + delta as f64);
                 remote.simulation.advance(delta as f64);
                 let position = ship.get_position();
-                let orientation = Quaternion::from_matrix(ship.get_orientation());
+                let orientation = Quat::from_mat3(&ship.get_orientation());
                 let camera = EngineCameraBase::current().expect("There is no current camera.");
                 if remote
                     .simulation

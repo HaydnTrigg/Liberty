@@ -2,11 +2,11 @@ use std::cell::{Cell, Ref, RefCell, RefMut};
 use std::rc::Rc;
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use liberty_graphics::{PipelineIndexBuffer, PipelineVertexBuffer};
 
 use super::{DeformableComponent, DeformableMeshRef, DfmVertex, SkeletonInstance};
 use crate::materials::{MaterialIndexBuffer, MaterialVertexBuffer};
+use glam::Vec3;
 
 pub struct DeformablePart {
     component: Rc<DeformableComponent>,
@@ -171,10 +171,15 @@ impl DeformablePart {
         true
     }
 
-    pub(crate) fn get_bounding_sphere(&self) -> Option<(f32, Vector)> {
+    pub(crate) fn get_bounding_sphere(&self) -> Option<(f32, Vec3)> {
         let first = self.meshes.borrow().first().cloned()?;
         let (radius, center) = first.get_bounding_sphere()?;
-        Some((radius, self.skeleton().bones()[0].transform() * center))
+        Some((
+            radius,
+            self.skeleton().bones()[0]
+                .transform()
+                .transform_point3(center),
+        ))
     }
 
     pub(crate) fn set_mesh(&self, index: i32) -> bool {

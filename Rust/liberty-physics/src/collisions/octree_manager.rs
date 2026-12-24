@@ -4,7 +4,8 @@ use std::rc::{Rc, Weak};
 use liberty_platform::{FloatConversion, Log};
 
 use crate::collisions::{OctreeElement, OctreeHash, OctreeNode, OctreeNodeData};
-use crate::utility::{FloatMath, FloatPoint, ListExtensions, OptLink};
+use crate::utility::{FloatMath, ListExtensions, OptLink};
+use glam::Vec3;
 
 pub struct OctreeManager {
     this: Weak<OctreeManager>,
@@ -128,30 +129,24 @@ impl OctreeManager {
         loop {
             node_raster_level = size_level - 1;
             let inverse_raster_distance = self.power2(-node_raster_level);
-            x_min =
-                Self::floor_to_int((center.coordinates[0] - min_radius) * inverse_raster_distance);
-            x_max =
-                Self::ceil_to_int((center.coordinates[0] + min_radius) * inverse_raster_distance);
+            x_min = Self::floor_to_int((center[0] - min_radius) * inverse_raster_distance);
+            x_max = Self::ceil_to_int((center[0] + min_radius) * inverse_raster_distance);
 
             if x_max > x_min.wrapping_add(2) {
                 size_level += 1;
                 continue;
             }
 
-            y_min =
-                Self::floor_to_int((center.coordinates[1] - min_radius) * inverse_raster_distance);
-            y_max =
-                Self::ceil_to_int((center.coordinates[1] + min_radius) * inverse_raster_distance);
+            y_min = Self::floor_to_int((center[1] - min_radius) * inverse_raster_distance);
+            y_max = Self::ceil_to_int((center[1] + min_radius) * inverse_raster_distance);
 
             if y_max > y_min.wrapping_add(2) {
                 size_level += 1;
                 continue;
             }
 
-            z_min =
-                Self::floor_to_int((center.coordinates[2] - min_radius) * inverse_raster_distance);
-            z_max =
-                Self::ceil_to_int((center.coordinates[2] + min_radius) * inverse_raster_distance);
+            z_min = Self::floor_to_int((center[2] - min_radius) * inverse_raster_distance);
+            z_max = Self::ceil_to_int((center[2] + min_radius) * inverse_raster_distance);
 
             if z_max > z_min.wrapping_add(2) {
                 size_level += 1;
@@ -177,31 +172,22 @@ impl OctreeManager {
         node_raster_level = size_level - 1;
         let inverse_upper_raster_distance = self.power2(-node_raster_level);
 
-        x_min = Self::floor_to_int(
-            (center.coordinates[0] - max_radius) * inverse_upper_raster_distance,
-        );
-        x_max =
-            Self::ceil_to_int((center.coordinates[0] + max_radius) * inverse_upper_raster_distance);
+        x_min = Self::floor_to_int((center[0] - max_radius) * inverse_upper_raster_distance);
+        x_max = Self::ceil_to_int((center[0] + max_radius) * inverse_upper_raster_distance);
 
         if x_max > x_min.wrapping_add(2) {
             return min_radius;
         }
 
-        y_min = Self::floor_to_int(
-            (center.coordinates[1] - max_radius) * inverse_upper_raster_distance,
-        );
-        y_max =
-            Self::ceil_to_int((center.coordinates[1] + max_radius) * inverse_upper_raster_distance);
+        y_min = Self::floor_to_int((center[1] - max_radius) * inverse_upper_raster_distance);
+        y_max = Self::ceil_to_int((center[1] + max_radius) * inverse_upper_raster_distance);
 
         if y_max > y_min.wrapping_add(2) {
             return min_radius;
         }
 
-        z_min = Self::floor_to_int(
-            (center.coordinates[2] - max_radius) * inverse_upper_raster_distance,
-        );
-        z_max =
-            Self::ceil_to_int((center.coordinates[2] + max_radius) * inverse_upper_raster_distance);
+        z_min = Self::floor_to_int((center[2] - max_radius) * inverse_upper_raster_distance);
+        z_max = Self::ceil_to_int((center[2] + max_radius) * inverse_upper_raster_distance);
 
         if z_max > z_min.wrapping_add(2) {
             return min_radius;
@@ -407,7 +393,7 @@ impl OctreeManager {
             let squared_distance = other_element
                 .center
                 .get()
-                .squared_distance_to(&element.center.get());
+                .distance_squared(element.center.get());
 
             let minimal_distance = element.radius.get() + other_element.radius.get();
             if squared_distance > minimal_distance * minimal_distance {
@@ -441,7 +427,7 @@ impl OctreeManager {
             let squared_distance = other_element
                 .center
                 .get()
-                .squared_distance_to(&element.center.get());
+                .distance_squared(element.center.get());
 
             let minimal_distance = element.radius.get() + other_element.radius.get();
             if squared_distance > minimal_distance * minimal_distance {
@@ -604,13 +590,12 @@ impl OctreeManager {
     pub fn get_left_upper_front_corner_world_space(
         &self,
         node: &Rc<OctreeNode>,
-        corner: &mut FloatPoint,
+        corner: &mut Vec3,
         cube_size: &mut f32,
     ) {
         let data = node.data.get();
-        corner.coordinates[0] = self.power2(data.raster_level) * data.x as f32;
-        corner.coordinates[1] = self.power2(data.raster_level) * data.y as f32;
-        corner.coordinates[2] = self.power2(data.raster_level) * data.z as f32;
+        *corner =
+            Vec3::new(data.x as f32, data.y as f32, data.z as f32) * self.power2(data.raster_level);
         *cube_size = self.power2(data.size_level);
     }
 }

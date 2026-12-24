@@ -19,7 +19,7 @@ use crate::screens::PromptSetup;
 use crate::screens::create_window;
 use crate::screens::current;
 use crate::screens::find_window_by_type;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::RenderDisplayList;
 use liberty_game::common::RunPermission;
 use liberty_game::common::StringId;
@@ -43,7 +43,7 @@ impl GeneralDialogs {
     pub const PROMPT_EDIT_HEIGHT: f32 = 0.03;
     pub const PROMPT_EDIT_X: f32 = -0.3;
     pub const PROMPT_EDIT_Y: f32 = -0.015;
-    pub const ORIGIN: Vector = Vector::new(0.0, 0.0, 0.0);
+    pub const ORIGIN: Vec3 = Vec3::new(0.0, 0.0, 0.0);
     pub fn open_network_operation(ids: StringId) {
         if WindowManager::find_by_type(Some("NN_NetworkOperation")).is_some() {
             return;
@@ -230,7 +230,7 @@ impl GeneralDialogs {
         }
         true
     }
-    pub fn show_dialog_at(dialog: &Rc<dyn WindowControl>, offset: Vector) {
+    pub fn show_dialog_at(dialog: &Rc<dyn WindowControl>, offset: Vec3) {
         dialog.set_offset(offset);
         dialog.move_to(dialog.window3_d_base().transform.get().translation);
     }

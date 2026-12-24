@@ -18,7 +18,7 @@ use crate::server::space::ServerEquippedObject;
 use crate::server::space::ServerLauncher;
 use crate::server::space::ServerLauncherBase;
 use crate::server::space::connect_server_equipment;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -42,7 +42,7 @@ impl ServerGun {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn launch_munitions(&self, target: Vector) {
+    pub fn launch_munitions(&self, target: Vec3) {
         let gun = self.gun_equipment();
         let owner = self.base.base.owner.clone();
 
@@ -69,7 +69,7 @@ impl ServerGun {
             owner.required_system().launch_munition(&munition);
         }
     }
-    pub fn launch_projectiles(&self, target: Vector) {
+    pub fn launch_projectiles(&self, target: Vec3) {
         let gun = self.gun_equipment();
         let owner = self.base.base.owner.clone();
         let projectile = ProjectileLaunch::new_munition(gun.munition_archetype());
@@ -107,7 +107,7 @@ impl ServerLauncher for ServerGun {
     fn server_launcher_rc(&self) -> Rc<dyn ServerLauncher> {
         self.rc()
     }
-    fn fire(&self, target: Vector) -> bool {
+    fn fire(&self, target: Vec3) -> bool {
         let equipment = self.base.base.equipment.borrow().clone();
         match equipment {
             Some(equipment) if !equipment.is_destroyed() && !self.base.base.owner.is_dead() => {}
@@ -127,7 +127,7 @@ impl ServerLauncher for ServerGun {
         }
         true
     }
-    fn fire_remote(&self, target: Vector) -> bool {
+    fn fire_remote(&self, target: Vec3) -> bool {
         if !self.can_fire_remote() {
             return false;
         }
@@ -152,7 +152,7 @@ impl ServerLauncher for ServerGun {
                 let mut part = SubObjectIds::NONE;
                 self.gun_equipment().get_target(&mut object, &mut part);
                 if let Some(object) = object {
-                    target = object.get_transform().inverse_rotate_translate(target);
+                    target = object.get_transform().inverse().transform_point3(target);
                 }
             }
 

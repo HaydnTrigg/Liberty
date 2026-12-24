@@ -67,7 +67,7 @@ use crate::server::messages::TradelaneMessage;
 use crate::server::messages::WriteSaveMessage;
 use crate::server::players::Player;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::Numbers;
 use std::any::Any;
 use std::cell::RefCell;
@@ -152,7 +152,7 @@ impl GameSupport {
 
         answer.failed.set(!found);
 
-        let mut last = Vector::new(0.0, 0.0, 0.0);
+        let mut last = Vec3::new(0.0, 0.0, 0.0);
         for waypoint in &path {
             let mut waypoints = answer.waypoints.borrow_mut();
             if last != waypoint.start.get()
@@ -210,7 +210,7 @@ impl GameSupport {
             };
             system.load(false);
 
-            let mut start_position = Vector::new(0.0, 0.0, 0.0);
+            let mut start_position = Vec3::new(0.0, 0.0, 0.0);
             if current_system == request.from_system.get() {
                 start_position = request.from.get();
             } else {
@@ -227,7 +227,7 @@ impl GameSupport {
                 }
             }
 
-            let mut destination = Vector::new(0.0, 0.0, 0.0);
+            let mut destination = Vec3::new(0.0, 0.0, 0.0);
             let mut ends_at_gate = false;
             let mut exit_gate = ObjectId::none();
             if current_system == request.to_system.get() {
@@ -259,7 +259,7 @@ impl GameSupport {
                 let mut points = answer.waypoints.borrow_mut();
                 let first_new_point = points.len();
 
-                let mut last = Vector::new(0.0, 0.0, 0.0);
+                let mut last = Vec3::new(0.0, 0.0, 0.0);
                 for waypoint in &path {
                     if points.len() as i32 >= GameSupport::MAX_PATH_POINTS - 1 {
                         break;

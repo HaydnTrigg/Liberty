@@ -3,8 +3,7 @@ use crate::bases::RoomCamera;
 use crate::bases::ThornComponent;
 use crate::bases::ThornComponentBase;
 use crate::bases::ThornScript;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::Csys;
 use liberty_thorn::ThornControl;
@@ -81,7 +80,7 @@ impl ThornComponent for ThornCamera {
 }
 
 impl ThornControl for ThornCamera {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         let table_index = self.table_index.get();
         if table_index == -1 {
             return;
@@ -91,7 +90,7 @@ impl ThornControl for ThornCamera {
             self.base.scene_frame.transform_from_frame(position),
         );
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         let table_index = self.table_index.get();
         if table_index == -1 {
             return;
@@ -103,7 +102,7 @@ impl ThornControl for ThornCamera {
                 .transform_from_frame_orientation(orientation),
         );
     }
-    fn get_position(&self, position: Vector) -> Vector {
+    fn get_position(&self, position: Vec3) -> Vec3 {
         let table_index = self.table_index.get();
         if table_index == -1 {
             return position;
@@ -114,7 +113,7 @@ impl ThornControl for ThornCamera {
                 .get(),
         )
     }
-    fn get_orientation(&self, orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, orientation: Mat3) -> Mat3 {
         let table_index = self.table_index.get();
         if table_index == -1 {
             return orientation;
@@ -176,8 +175,8 @@ impl ThornControl for ThornCamera {
 pub struct ThornCameraCameraTableEntry {
     pub this: Weak<Self>,
     pub camera: RefCell<Option<Rc<BaseCamera>>>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
     pub fov: Cell<f32>,
     pub near_plane: Cell<f32>,
     pub far_plane: Cell<f32>,
@@ -188,8 +187,8 @@ impl ThornCameraCameraTableEntry {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             camera: RefCell::new(None),
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Matrix3::default()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Mat3::default()),
             fov: Cell::new(0.0),
             near_plane: Cell::new(0.0),
             far_plane: Cell::new(0.0),
@@ -202,8 +201,8 @@ impl ThornCameraCameraTableEntry {
     }
     pub fn reset(&self) {
         *self.camera.borrow_mut() = None;
-        self.position.set(Vector::new(0.0, 0.0, 0.0));
-        self.orientation.set(Matrix3::identity());
+        self.position.set(Vec3::new(0.0, 0.0, 0.0));
+        self.orientation.set(Mat3::IDENTITY);
         self.fov.set(35.0);
         self.near_plane.set(0.25);
         self.far_plane.set(1000000.0);
@@ -320,14 +319,14 @@ impl ThornCameraCameraTable {
             RoomCamera::set_z_far(&entry.camera(), entry.far_plane.get());
         }
     }
-    pub fn set_position(&self, index: i32, position: Vector) {
+    pub fn set_position(&self, index: i32, position: Vec3) {
         let entry = &self.entries[index as usize];
         entry.position.set(position);
         if index == self.active_index.get() {
             RoomCamera::set_position(&entry.camera(), position);
         }
     }
-    pub fn set_orientation(&self, index: i32, orientation: Matrix3) {
+    pub fn set_orientation(&self, index: i32, orientation: Mat3) {
         let entry = &self.entries[index as usize];
         entry.orientation.set(orientation);
         if index == self.active_index.get() {

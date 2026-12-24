@@ -22,8 +22,7 @@ use crate::server::FieldTargeting;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::ShipAiPersonality;
 use crate::server::ShipAiScanResponse;
-use liberty_engine::mathematics::FastMath;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -44,7 +43,7 @@ pub struct TargetManager {
     pub threat: Cell<f32>,
     pub forced_target_count: Cell<i32>,
     pub forced_targets: RefCell<Vec<ObjectId>>,
-    pub combat_position: Cell<Vector>,
+    pub combat_position: Cell<Vec3>,
     pub drifting: Cell<bool>,
     pub drift_time: Cell<f32>,
     pub weapons: Cell<AttackWeapons>,
@@ -80,7 +79,7 @@ impl TargetManager {
                 ObjectId::default();
                 Self::MAX_FORCED_TARGETS as usize
             ]),
-            combat_position: Cell::new(Vector::default()),
+            combat_position: Cell::new(Vec3::default()),
             drifting: Cell::new(false),
             drift_time: Cell::new(0.0),
             weapons: Cell::new(AttackWeapons::default()),
@@ -103,7 +102,7 @@ impl TargetManager {
         self.mode.set(CombatState::NoTarget);
         self.forced_target_count.set(0);
         self.threat.set(0.5);
-        self.combat_position.set(Vector::default());
+        self.combat_position.set(Vec3::default());
         self.drift_time.set(0.0);
         self.drifting.set(false);
     }
@@ -161,7 +160,7 @@ impl TargetManager {
             self.drift_time.set(self.drift_time.get() + delta_time);
             if self.drift_time.get() > Self::COMBAT_DRIFT_TIME {
                 self.drift_time.set(0.0);
-                self.combat_position.set(Vector::default());
+                self.combat_position.set(Vec3::default());
                 self.drifting.set(false);
             }
         }
@@ -208,7 +207,7 @@ impl TargetManager {
 
         let position = pilot.required_ship().get_position();
         if self.mode.get() == CombatState::Attacking
-            && FastMath::length(self.combat_position.get() - position)
+            && (self.combat_position.get() - position).length()
                 >= personality.job.combat_drift_distance.get()
         {
             let callback = manager.content_callback.borrow().clone();
@@ -233,7 +232,7 @@ impl TargetManager {
             let mut their_attitude = 0.0f32;
             ship.get_attitude(&mut my_attitude, &mut their_attitude);
             if my_attitude <= Reputation::MIN_REPUTATION
-                && FastMath::length(ship.get_transform().translation - position)
+                && (ship.get_transform().translation - position).length()
                     < personality.get_range_threshold_value()
             {
                 attitude_limit = Reputation::MIN_REPUTATION;
@@ -248,7 +247,7 @@ impl TargetManager {
             return;
         }
 
-        let mut zone_direction = Vector::default();
+        let mut zone_direction = Vec3::default();
         let anywhere = pathfinder.get_user_zone_direction(&mut zone_direction);
 
         let mut count = 0usize;
@@ -292,7 +291,8 @@ impl TargetManager {
             {
                 continue;
             }
-            if FastMath::length(ship.get_ship().get_transform().translation - position)
+            if (ship.get_ship().get_transform().translation - position)
+                .length()
                 .partial_cmp(&personality.get_range_threshold_value())
                 .is_none_or(Ordering::is_ge)
             {
@@ -301,9 +301,7 @@ impl TargetManager {
             if leader_is_other {
                 let from_leader = ship.get_ship().get_transform().translation
                     - leader.as_ref().expect("The leader exists.").get_position();
-                if FastMath::length(from_leader)
-                    > personality.job.maximum_leader_target_distance.get()
-                {
+                if from_leader.length() > personality.job.maximum_leader_target_distance.get() {
                     continue;
                 }
             }
@@ -472,9 +470,8 @@ impl TargetManager {
                     ]));
                 }
                 if r#match
-                    && FastMath::length(
-                        candidate.get_center() - pilot.required_ship().get_position(),
-                    ) <= order.distance
+                    && (candidate.get_center() - pilot.required_ship().get_position()).length()
+                        <= order.distance
                 {
                     matches[match_count] = Some(candidate);
                     match_count += 1;

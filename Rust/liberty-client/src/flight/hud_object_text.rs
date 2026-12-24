@@ -11,7 +11,7 @@ use crate::flight::Space;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetNavMap;
 use crate::screens::Player;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::BaseId;
 use liberty_game::common::ClientId;
 use liberty_game::common::EquippedObjectBase;
@@ -147,8 +147,8 @@ impl HudObjectText {
             return false;
         };
 
-        let mut forward = object.get_orientation() * Vector::new(0.0, 0.0, -1.0);
-        forward.normalize();
+        let mut forward = object.get_orientation() * Vec3::new(0.0, 0.0, -1.0);
+        forward = forward.normalize();
         let center = object.get_position();
         let offset = -(forward.x * center.x + forward.y * center.y + forward.z * center.z);
         let position = player.get_position();

@@ -29,10 +29,7 @@ use crate::server::StarSystem;
 use crate::server::players::PlayerData;
 use crate::server::space::ServerObject;
 use crate::server::space::ServerSpace;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -229,7 +226,7 @@ impl Player {
         }
         player.set_equipment(&list);
     }
-    pub fn set_initial_position(client: ClientId, position: Vector) -> bool {
+    pub fn set_initial_position(client: ClientId, position: Vec3) -> bool {
         if !ServerModule::current().players.is_logged_in(client) {
             return false;
         }
@@ -240,7 +237,7 @@ impl Player {
             .set(position);
         true
     }
-    pub fn set_initial_orientation(client: ClientId, orientation: Matrix3) {
+    pub fn set_initial_orientation(client: ClientId, orientation: Mat3) {
         if !ServerModule::current().players.is_logged_in(client) {
             return;
         }
@@ -376,15 +373,13 @@ impl Player {
             .client()
             .send_request_player_stats(client, stats);
     }
-    pub fn set_camera(client: ClientId, transform: Transform) -> bool {
+    pub fn set_camera(client: ClientId, transform: Affine3) -> bool {
         if !ServerModule::current().players.is_logged_in(client) {
             return false;
         }
         let packet = SetCameraPacket::new();
         packet.position.set(transform.translation);
-        packet
-            .orientation
-            .set(Quaternion::from_matrix(transform.orientation));
+        packet.orientation.set(Quat::from_mat3(&transform.matrix3));
         ServerModule::current()
             .client()
             .send_set_camera(client, &packet);

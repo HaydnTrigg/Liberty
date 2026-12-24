@@ -8,12 +8,12 @@ use crate::fixed_function::{
 };
 use crate::graphics_device::GraphicsDevice;
 use crate::interop::{DrawCall, Viewport};
-use crate::numerics::{Matrix4x4, Vector3, Vector4};
 use crate::state_tables::StateTables;
 use crate::{
     CompareFunction, Material, MaterialColorSource, PipelineLight, PipelineTexture, RenderPipeline,
     RenderStates, ScreenArea, StageStates, TextureFilter,
 };
+use glam::{Mat4, Vec4};
 
 const STAGE_COUNT: usize = RenderPipeline::STAGE_COUNT;
 const ALL_STAGES: u32 = (1u32 << STAGE_COUNT) - 1;
@@ -44,13 +44,13 @@ pub(crate) struct FixedFunctionState {
     defaults: RenderStates,
     flushed_render: RenderStates,
     flushed_stages: [StageStates; STAGE_COUNT],
-    texture_transforms: [Matrix4x4; STAGE_COUNT],
+    texture_transforms: [Mat4; STAGE_COUNT],
     stage_textures: [PipelineTexture; STAGE_COUNT],
     light_slots: Vec<PipelineLight>,
     functions: Option<FixedFunctionDevice>,
-    view: Matrix4x4,
-    projection: Matrix4x4,
-    world: Matrix4x4,
+    view: Mat4,
+    projection: Mat4,
+    world: Mat4,
     material: Material,
     viewport: Viewport,
     screen_area: ScreenArea,
@@ -77,13 +77,13 @@ impl FixedFunctionState {
             defaults: RenderStates::default_states(),
             flushed_render: RenderStates::default(),
             flushed_stages: [StageStates::default(); STAGE_COUNT],
-            texture_transforms: [Matrix4x4::ZERO; STAGE_COUNT],
+            texture_transforms: [Mat4::ZERO; STAGE_COUNT],
             stage_textures: std::array::from_fn(|_| PipelineTexture::none()),
             light_slots: Vec::new(),
             functions: None,
-            view: Matrix4x4::IDENTITY,
-            projection: Matrix4x4::IDENTITY,
-            world: Matrix4x4::IDENTITY,
+            view: Mat4::IDENTITY,
+            projection: Mat4::IDENTITY,
+            world: Mat4::IDENTITY,
             material: Material::default(),
             viewport: Viewport::default(),
             screen_area: ScreenArea::default(),
@@ -113,19 +113,19 @@ impl FixedFunctionState {
         self.functions.is_some()
     }
 
-    pub fn view(&self) -> Matrix4x4 {
+    pub fn view(&self) -> Mat4 {
         self.view
     }
 
-    pub fn world(&self) -> Matrix4x4 {
+    pub fn world(&self) -> Mat4 {
         self.world
     }
 
-    pub fn projection(&self) -> Matrix4x4 {
+    pub fn projection(&self) -> Mat4 {
         self.projection
     }
 
-    pub fn set_projection(&mut self, value: Matrix4x4) {
+    pub fn set_projection(&mut self, value: Mat4) {
         self.projection = value;
         self.transforms_dirty = true;
         self.draw_dirty = true;
@@ -163,11 +163,11 @@ impl FixedFunctionState {
         &self.stage_textures[stage]
     }
 
-    pub fn mirrored(mut matrix: Matrix4x4) -> Matrix4x4 {
-        matrix.m13 = -matrix.m13;
-        matrix.m23 = -matrix.m23;
-        matrix.m33 = -matrix.m33;
-        matrix.m43 = -matrix.m43;
+    pub fn mirrored(mut matrix: Mat4) -> Mat4 {
+        matrix.x_axis.z = -matrix.x_axis.z;
+        matrix.y_axis.z = -matrix.y_axis.z;
+        matrix.z_axis.z = -matrix.z_axis.z;
+        matrix.w_axis.z = -matrix.w_axis.z;
         matrix
     }
 
@@ -185,7 +185,7 @@ impl FixedFunctionState {
         self.render = self.defaults;
         for stage in 0..=last_stage {
             self.set_stage_texture(stage, PipelineTexture::none());
-            self.texture_transforms[stage as usize] = Matrix4x4::IDENTITY;
+            self.texture_transforms[stage as usize] = Mat4::IDENTITY;
             self.stages[stage as usize] = StageStates::default_for(stage);
         }
         self.viewport = viewport;
@@ -197,16 +197,16 @@ impl FixedFunctionState {
             Log::error("Liberty.Graphics: the fixed function shaders could not be made");
         }
         self.view = if view_flipped {
-            Self::mirrored(Matrix4x4::IDENTITY)
+            Self::mirrored(Mat4::IDENTITY)
         } else {
-            Matrix4x4::IDENTITY
+            Mat4::IDENTITY
         };
         self.world = if view_flipped {
-            Matrix4x4::IDENTITY
+            Mat4::IDENTITY
         } else {
-            Self::mirrored(Matrix4x4::IDENTITY)
+            Self::mirrored(Mat4::IDENTITY)
         };
-        self.projection = Matrix4x4::IDENTITY;
+        self.projection = Mat4::IDENTITY;
         for light in &self.light_slots {
             light.switch_off();
         }
@@ -240,14 +240,14 @@ impl FixedFunctionState {
         self.bound_format = None;
     }
 
-    pub fn set_world_view(&mut self, world: Matrix4x4, view: Matrix4x4) {
+    pub fn set_world_view(&mut self, world: Mat4, view: Mat4) {
         self.world = world;
         self.view = view;
         self.transforms_dirty = true;
         self.lighting_dirty = true;
     }
 
-    pub fn set_texture_transform(&mut self, stage: u32, transform: Matrix4x4) {
+    pub fn set_texture_transform(&mut self, stage: u32, transform: Mat4) {
         self.texture_transforms[stage as usize] = transform;
         self.stages_dirty = true;
     }
@@ -501,12 +501,10 @@ impl FixedFunctionState {
             projection: self.projection,
             ..TransformConstants::default()
         };
-        let world_view = self.world * self.view;
-        let mut inverse = Matrix4x4::default();
-        Matrix4x4::invert(world_view, &mut inverse);
+        let world_view = self.view * self.world;
         constants.world = WorldTransform {
             world_view,
-            normal: Matrix4x4::transpose(inverse),
+            normal: world_view.inverse().transpose(),
         };
         self.functions()
             .write_constants(FixedFunctionConstants::TRANSFORM_SLOT, &constants);
@@ -577,7 +575,7 @@ impl FixedFunctionState {
         }
         constants.texture_factor = GraphicsDevice::color_of(self.render.texture_factor);
         constants.fog_color = GraphicsDevice::color_of(self.render.fog_color);
-        constants.fog_parameters = Vector4::new(
+        constants.fog_parameters = Vec4::new(
             self.render.fog_start,
             self.render.fog_end,
             self.render.fog_density,
@@ -619,22 +617,22 @@ impl FixedFunctionState {
         let projection = self.projection;
         let mut constants = DrawConstants {
             vertex_format: vertex_format.0,
-            fog_from_w: if projection.m14 != 0.0
-                || projection.m24 != 0.0
-                || projection.m34 != 0.0
-                || projection.m44 != 1.0
+            fog_from_w: if projection.x_axis.w != 0.0
+                || projection.y_axis.w != 0.0
+                || projection.z_axis.w != 0.0
+                || projection.w_axis.w != 1.0
             {
                 1
             } else {
                 0
             },
-            screen: Vector4::new(
+            screen: Vec4::new(
                 self.viewport.top_left_x,
                 self.viewport.top_left_y,
                 self.viewport.width,
                 self.viewport.height,
             ),
-            depth_range: Vector4::new(self.viewport.min_depth, self.viewport.max_depth, 0.0, 0.0),
+            depth_range: Vec4::new(self.viewport.min_depth, self.viewport.max_depth, 0.0, 0.0),
             ..DrawConstants::default()
         };
         for (set, size) in constants.texture_sizes[..STAGE_COUNT]
@@ -703,26 +701,24 @@ impl FixedFunctionState {
         let count = enabled.len().min(FixedFunctionConstants::LIGHTS);
         for (index, light) in enabled.iter().take(count).enumerate() {
             let light = light.values();
-            let position = Vector3::transform(light.position, self.view);
-            let mut direction = Vector3::transform_normal(light.direction, self.view);
-            direction = if direction.length_squared() > 0.0 {
-                Vector3::normalize(direction)
-            } else {
-                direction
-            };
+            let position = self.view.transform_point3(light.position);
+            let mut direction = self.view.transform_vector3(light.direction);
+            if direction.length_squared() > 0.0 {
+                direction = direction.normalize();
+            }
             constants.lights[index] = LightConstants {
-                position: Vector4::from_vector3(position, light.r#type.0 as f32),
-                direction: Vector4::from_vector3(direction, light.range),
+                position: position.extend(light.r#type.0 as f32),
+                direction: direction.extend(light.range),
                 diffuse: light.diffuse,
                 specular: light.specular,
                 ambient: light.ambient,
-                attenuation: Vector4::new(
+                attenuation: Vec4::new(
                     light.constant_attenuation,
                     light.linear_attenuation,
                     light.quadratic_attenuation,
                     light.falloff,
                 ),
-                spot: Vector4::new((light.theta / 2.0).cos(), (light.phi / 2.0).cos(), 0.0, 0.0),
+                spot: Vec4::new((light.theta / 2.0).cos(), (light.phi / 2.0).cos(), 0.0, 0.0),
             };
         }
         constants.light_count = count as u32;
@@ -737,10 +733,10 @@ impl FixedFunctionState {
                 .collect::<Vec<_>>()
                 .join(",")
         }
-        fn matrix(value: &Matrix4x4) -> String {
+        fn matrix(value: &Mat4) -> String {
             floats(bytemuck::cast_slice(std::slice::from_ref(value)))
         }
-        fn vector4(value: Vector4) -> String {
+        fn vector4(value: Vec4) -> String {
             floats(&[value.x, value.y, value.z, value.w])
         }
         let mut text = format!(

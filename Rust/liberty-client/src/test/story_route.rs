@@ -41,8 +41,7 @@ use crate::test::TestDriver;
 use crate::test::TestDriverFlyStep;
 use crate::test::TestRoute;
 use crate::test::Trade;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
 use liberty_game::common::EquippedObject;
@@ -325,19 +324,19 @@ struct StoryRun {
     homeward: bool,
     home_distance: f32,
     through_gate: bool,
-    travel: Vector,
+    travel: Vec3,
     nag: Option<Rc<MissionDistanceNag>>,
-    spot: Option<Vector>,
+    spot: Option<Vec3>,
     spot_target: ObjectId,
     spot_health: f32,
     spot_time: u64,
-    path: Option<Vec<Vector>>,
-    path_goal: Vector,
+    path: Option<Vec<Vec3>>,
+    path_goal: Vec3,
     path_time: u64,
     race_ring: Option<Rc<DistanceCircleCondition>>,
     shop: StoryShop,
     shopped: HashSet<&'static str>,
-    place: Vector,
+    place: Vec3,
     last_scan: u64,
     reached: ObjectId,
     note: String,
@@ -481,19 +480,19 @@ impl StoryRun {
             homeward: false,
             home_distance: f32::MAX,
             through_gate: false,
-            travel: Vector::default(),
+            travel: Vec3::default(),
             nag: None,
             spot: None,
             spot_target: ObjectId::none(),
             spot_health: 0.0,
             spot_time: 0,
             path: None,
-            path_goal: Vector::default(),
+            path_goal: Vec3::default(),
             path_time: 0,
             race_ring: None,
             shop: StoryShop::default(),
             shopped: HashSet::new(),
-            place: Vector::default(),
+            place: Vec3::default(),
             last_scan: 0,
             reached: ObjectId::none(),
             note: String::new(),
@@ -882,11 +881,11 @@ impl StoryRun {
                     .is_some_and(|behavior| behavior.rtc.get() == rtc)
         })
     }
-    fn position() -> Vector {
+    fn position() -> Vec3 {
         Autopilot::player_object().get_position()
     }
     fn distance(object: &Rc<dyn ClientGameObject>) -> f32 {
-        (object.get_position() - Self::position()).magnitude()
+        (object.get_position() - Self::position()).length()
     }
     fn player_id() -> ObjectId {
         Autopilot::player_object().get_id()
@@ -1017,7 +1016,7 @@ impl StoryRun {
             self.goto_place(place, None);
             return;
         }
-        let mut place = Vector::default();
+        let mut place = Vec3::default();
         let mut system = SystemId::none();
         let placed = objective
             .as_ref()
@@ -1073,13 +1072,13 @@ impl StoryRun {
             .and_then(|_| {
                 Self::awaited_region(|center, reach| {
                     target.as_ref().is_none_or(|target| {
-                        (center - target.get_position()).magnitude() < Self::RING_RANGE / 5.0
+                        (center - target.get_position()).length() < Self::RING_RANGE / 5.0
                             && reach > Self::PLACE_RANGE * Self::PLACE_RANGE
-                    }) && (center - Self::position()).magnitude() < Self::NEAR_RANGE
-                        && (center - Self::position()).magnitude_squared() > reach
+                    }) && (center - Self::position()).length() < Self::NEAR_RANGE
+                        && (center - Self::position()).length_squared() > reach
                         && (target.is_some()
                             || !placed
-                            || (place - center).magnitude_squared() > reach)
+                            || (place - center).length_squared() > reach)
                 })
             });
         let direct = target.as_ref().is_some_and(Self::is_direct)
@@ -1117,7 +1116,7 @@ impl StoryRun {
             Autopilot::tractor(&loot);
             return;
         }
-        let away = |place: Vector| (place - Self::position()).magnitude();
+        let away = |place: Vec3| (place - Self::position()).length();
         let journey = Self::destination(objective.as_ref()).filter(|&(goal, goal_system)| {
             goal_system != Player::system()
                 || Self::running_mission()
@@ -1130,7 +1129,7 @@ impl StoryRun {
                         }))
         });
         if let Some((goal, goal_system)) = journey {
-            if (goal - self.travel).magnitude() > Self::ARRIVE_RANGE {
+            if (goal - self.travel).length() > Self::ARRIVE_RANGE {
                 self.travel = goal;
                 Autopilot::set_routed(false);
             }
@@ -1161,7 +1160,7 @@ impl StoryRun {
             ));
             let inward = Self::position() - center;
             self.goto_place(
-                center + inward * ((reach / inward.magnitude_squared()).sqrt() / 2.0),
+                center + inward * ((reach / inward.length_squared()).sqrt() / 2.0),
                 None,
             );
             return;
@@ -1203,7 +1202,7 @@ impl StoryRun {
                     || Autopilot::solar_of(target).is_some() && !gate)
             || Self::near_awaited(target).is_some_and(|close| Self::distance(target) > close)
     }
-    fn go_to_waypoint(&mut self, place: Option<Vector>, leash: Option<&Rc<dyn ClientGameObject>>) {
+    fn go_to_waypoint(&mut self, place: Option<Vec3>, leash: Option<&Rc<dyn ClientGameObject>>) {
         if let Some(place) = place {
             let Some(portal) = Self::portal_at(place) else {
                 self.goto_place(place, None);
@@ -1365,7 +1364,7 @@ impl StoryRun {
             }
         }
     }
-    fn destination(objective: Option<&Rc<MissionObjective>>) -> Option<(Vector, SystemId)> {
+    fn destination(objective: Option<&Rc<MissionObjective>>) -> Option<(Vec3, SystemId)> {
         let system_of = |base: BaseId| Universe::get_base(base).map(|base| base.get_system());
         let wanted = match objective {
             Some(objective) => Autopilot::objective_base(objective),
@@ -1376,7 +1375,7 @@ impl StoryRun {
         if let Some(goal) = wanted
             && let Some(system) = system_of(goal)
         {
-            let mut place = Vector::default();
+            let mut place = Vec3::default();
             Gameflow::get_base_position(system, goal, &mut place);
             return Some((place, system));
         }
@@ -1401,7 +1400,7 @@ impl StoryRun {
             }
             let other =
                 ObjectDatabase::find_by_id(distance.other_object_id.get(), ObjectKind::Any)?;
-            let far = (other.get_position() - Self::position()).magnitude_squared()
+            let far = (other.get_position() - Self::position()).length_squared()
                 > reach * Self::BOUNDARY_SHARE * Self::BOUNDARY_SHARE;
             far.then_some((distance, other))
         })
@@ -1417,7 +1416,7 @@ impl StoryRun {
             .filter_map(|nag| (nag.clone() as Rc<dyn Any>).downcast().ok())
             .collect();
         let away =
-            |nag: &MissionDistanceNag| (nag.target_position.get() - Self::position()).magnitude();
+            |nag: &MissionDistanceNag| (nag.target_position.get() - Self::position()).length();
         let kept = self.nag.take().filter(|kept| {
             nags.iter().any(|nag| Rc::ptr_eq(nag, kept)) && away(kept) > kept.distance.get() / 2.0
         });
@@ -1563,7 +1562,7 @@ impl StoryRun {
     fn ring_of(planet: &Rc<dyn ClientGameObject>) -> Option<Rc<dyn ClientGameObject>> {
         Autopilot::nearest(ObjectKind::Solar, f32::MAX, |object| {
             Self::object_type(object) == Some(ObjectType::DockingRing)
-                && (object.get_position() - planet.get_position()).magnitude() < Self::RING_RANGE
+                && (object.get_position() - planet.get_position()).length() < Self::RING_RANGE
         })
     }
     fn is_loot(object: &Rc<dyn ClientGameObject>) -> bool {
@@ -1609,11 +1608,11 @@ impl StoryRun {
             .race_ring
             .as_ref()
             .is_some_and(|last| Rc::ptr_eq(last, &ring))
-            || velocity.magnitude() < CombatRoute::CRUISE_SPEED
+            || velocity.length() < CombatRoute::CRUISE_SPEED
         {
             return;
         }
-        let (mut center, mut orientation) = (Vector::default(), Matrix3::default());
+        let (mut center, mut orientation) = (Vec3::default(), Mat3::default());
         SpaceObjects::get_location_orientation(ring.circle_id.get(), &mut center, &mut orientation);
         let normal = ring.normal.get();
         ship.beam_object(
@@ -1622,7 +1621,7 @@ impl StoryRun {
             false,
         );
         let ship: Rc<dyn GameObject> = ship;
-        PhysicsSystem::add_to_velocity(&ship, normal * velocity.magnitude() - velocity);
+        PhysicsSystem::add_to_velocity(&ship, normal * velocity.length() - velocity);
         self.race_ring = Some(ring);
     }
     fn race_ring() -> Option<(Rc<DistanceCircleCondition>, bool)> {
@@ -1645,7 +1644,7 @@ impl StoryRun {
         }
         found
     }
-    fn awaited_region(wanted: impl Fn(Vector, f32) -> bool) -> Option<(Vector, f32)> {
+    fn awaited_region(wanted: impl Fn(Vec3, f32) -> bool) -> Option<(Vec3, f32)> {
         let player_id = Self::player_id();
         let near = Self::awaited::<DistanceToPositionCondition>(|distance| {
             distance.inside.get()
@@ -1696,13 +1695,13 @@ impl StoryRun {
         })
         .is_some()
     }
-    fn portal_at(place: Vector) -> Option<Rc<dyn ClientGameObject>> {
+    fn portal_at(place: Vec3) -> Option<Rc<dyn ClientGameObject>> {
         Autopilot::objects(ObjectKind::Solar)
             .into_iter()
             .find(|object| {
                 Autopilot::is_gate(object)
                     && !Self::is_lane_ring(object)
-                    && (object.get_position() - place).magnitude() < Self::PLACE_RANGE
+                    && (object.get_position() - place).length() < Self::PLACE_RANGE
             })
     }
     fn is_lane_ring(object: &Rc<dyn ClientGameObject>) -> bool {
@@ -1719,10 +1718,10 @@ impl StoryRun {
         }
         Autopilot::dock_at(dock.get_id(), Some(dock));
     }
-    fn goto_place(&mut self, place: Vector, goal: Option<&Rc<dyn ClientGameObject>>) {
+    fn goto_place(&mut self, place: Vec3, goal: Option<&Rc<dyn ClientGameObject>>) {
         let from = Self::position();
-        let distance = (place - from).magnitude();
-        let same = (place - self.place).magnitude() < Self::ARRIVE_RANGE;
+        let distance = (place - from).length();
+        let same = (place - self.place).length() < Self::ARRIVE_RANGE;
         if distance < Self::ARRIVE_RANGE
             || same
                 && distance < Self::PLACE_RANGE
@@ -1741,13 +1740,13 @@ impl StoryRun {
         }
         Autopilot::goto_position(place, Self::ARRIVE_RANGE);
     }
-    fn enclosed(point: Vector) -> bool {
+    fn enclosed(point: Vec3) -> bool {
         Autopilot::objects(ObjectKind::Solar).iter().any(|object| {
             let radius = Autopilot::common_object(object).map_or(0.0, |object| object.get_radius());
-            radius > Self::ENCLOSURE_RADIUS && (object.get_position() - point).magnitude() < radius
+            radius > Self::ENCLOSURE_RADIUS && (object.get_position() - point).length() < radius
         })
     }
-    fn struck(from: Vector, to: Vector) -> Vec<(Rc<dyn GameObject>, Vector)> {
+    fn struck(from: Vec3, to: Vec3) -> Vec<(Rc<dyn GameObject>, Vec3)> {
         let hits: [Rc<PhysicsSystemRayHit>; 16] =
             std::array::from_fn(|_| PhysicsSystemRayHit::new());
         let count = PhysicsSystem::find_ray_collisions(Player::system(), from, to, &hits);
@@ -1758,27 +1757,27 @@ impl StoryRun {
             .filter(|(object, _)| !CollisionLog::same(player.as_ref(), object))
             .collect()
     }
-    fn clear_line(from: Vector, to: Vector, goal: Option<&Rc<dyn GameObject>>) -> bool {
+    fn clear_line(from: Vec3, to: Vec3, goal: Option<&Rc<dyn GameObject>>) -> bool {
         Self::struck(from, to).iter().all(|(object, _)| {
             CollisionLog::same(goal, object) || Ship::cast_game_object_2(Some(object)).is_some()
         })
     }
-    fn clear(from: Vector, to: Vector, goal: Option<&Rc<dyn ClientGameObject>>) -> bool {
+    fn clear(from: Vec3, to: Vec3, goal: Option<&Rc<dyn ClientGameObject>>) -> bool {
         let goal = goal.and_then(Autopilot::common_object);
         let along = to - from;
-        let axis = if along.y.abs() < 0.9 * along.magnitude() {
-            Vector::new(0.0, 1.0, 0.0)
+        let axis = if along.y.abs() < 0.9 * along.length() {
+            Vec3::new(0.0, 1.0, 0.0)
         } else {
-            Vector::new(1.0, 0.0, 0.0)
+            Vec3::new(1.0, 0.0, 0.0)
         };
-        let mut side = Vector::cross(along, axis);
-        side = side * (Self::SHIP_MARGIN / side.magnitude().max(0.001));
-        let up = Vector::cross(along, side) * (1.0 / along.magnitude().max(0.001));
-        [Vector::default(), side, side * -1.0, up, up * -1.0]
+        let mut side = Vec3::cross(along, axis);
+        side = side * (Self::SHIP_MARGIN / side.length().max(0.001));
+        let up = Vec3::cross(along, side) * (1.0 / along.length().max(0.001));
+        [Vec3::default(), side, side * -1.0, up, up * -1.0]
             .iter()
             .all(|&offset| Self::clear_line(from + offset, to + offset, goal.as_ref()))
     }
-    fn via(&mut self, place: Vector, goal: Option<&Rc<dyn ClientGameObject>>) -> Option<Vector> {
+    fn via(&mut self, place: Vec3, goal: Option<&Rc<dyn ClientGameObject>>) -> Option<Vec3> {
         let from = Self::position();
         let now = Autopilot::game_now();
         let patience = if self.path.is_none() {
@@ -1786,7 +1785,7 @@ impl StoryRun {
         } else {
             Self::PATH_PATIENCE
         };
-        if (self.path_goal - place).magnitude() > Self::ARRIVE_RANGE
+        if (self.path_goal - place).length() > Self::ARRIVE_RANGE
             || now.wrapping_sub(self.path_time) > patience
         {
             self.path = Self::find_path(from, place, goal);
@@ -1799,7 +1798,7 @@ impl StoryRun {
         }
         let path = self.path.as_mut()?;
         while path.len() > 1
-            && ((path[0] - from).magnitude() < Self::ARRIVE_RANGE
+            && ((path[0] - from).length() < Self::ARRIVE_RANGE
                 || Self::clear_line(from, path[1], None))
         {
             path.remove(0);
@@ -1807,17 +1806,17 @@ impl StoryRun {
         path.first().copied()
     }
     fn find_path(
-        from: Vector,
-        place: Vector,
+        from: Vec3,
+        place: Vec3,
         goal: Option<&Rc<dyn ClientGameObject>>,
-    ) -> Option<Vec<Vector>> {
+    ) -> Option<Vec<Vec3>> {
         let point = |node: PathNode| {
-            from + Vector::new(node.0 as f32, node.1 as f32, node.2 as f32) * Self::PATH_STEP
+            from + Vec3::new(node.0 as f32, node.1 as f32, node.2 as f32) * Self::PATH_STEP
         };
         let mut open = PathQueue::default();
         let mut costs = HashMap::from([((0, 0, 0), 0.0)]);
         let mut previous: HashMap<PathNode, PathNode> = HashMap::new();
-        open.enqueue((0, 0, 0), (place - from).magnitude());
+        open.enqueue((0, 0, 0), (place - from).length());
         for _ in 0..Self::PATH_BUDGET {
             let node = open.dequeue()?;
             let at = point(node);
@@ -1833,7 +1832,7 @@ impl StoryRun {
             for (x, y, z) in Self::directions() {
                 let next = (node.0 + x, node.1 + y, node.2 + z);
                 let to = point(next);
-                let cost = costs[&node] + (to - at).magnitude();
+                let cost = costs[&node] + (to - at).length();
                 if costs.get(&next).is_some_and(|&known| known <= cost)
                     || !Self::clear(at, to, None)
                 {
@@ -1841,7 +1840,7 @@ impl StoryRun {
                 }
                 costs.insert(next, cost);
                 previous.insert(next, node);
-                open.enqueue(next, cost + (place - to).magnitude());
+                open.enqueue(next, cost + (place - to).length());
             }
         }
         None
@@ -1916,7 +1915,7 @@ impl StoryRun {
             self.attackable(object, false)
                 && Self::labelled(hunt, object)
                 && branch.as_ref().is_none_or(|branch| {
-                    (object.get_position() - branch.get_position()).magnitude() < Self::HUNT_RANGE
+                    (object.get_position() - branch.get_position()).length() < Self::HUNT_RANGE
                 })
         })
     }
@@ -1967,7 +1966,7 @@ impl StoryRun {
         let blocked = Self::blocked(installation, position, point);
         let away = self
             .spot
-            .is_some_and(|spot| (spot - position).magnitude() >= Self::PLACE_RANGE);
+            .is_some_and(|spot| (spot - position).length() >= Self::PLACE_RANGE);
         let there = self.spot.is_some() && !away && !blocked;
         if blocked && self.spot.is_none() {
             self.spot = Self::firing_spot(installation, point, None);
@@ -1982,11 +1981,11 @@ impl StoryRun {
         }
         let toward = position - point;
         if !there
-            && toward.magnitude() > Self::FIRE_GAP * 2.0
+            && toward.length() > Self::FIRE_GAP * 2.0
             && Self::enclosed(position)
             && !Self::clear(position, point, Some(installation))
             && let Some(via) = self.via(
-                point + toward * (Self::CLOSE_GAP / toward.magnitude()),
+                point + toward * (Self::CLOSE_GAP / toward.length()),
                 Some(installation),
             )
         {
@@ -2007,12 +2006,12 @@ impl StoryRun {
             Autopilot::shoot(&ship, center, -ship.get_velocity());
         }
     }
-    fn blocked(target: &Rc<dyn ClientGameObject>, from: Vector, point: Vector) -> bool {
-        let beyond = point + (point - from) * (10.0 / (point - from).magnitude().max(1.0));
+    fn blocked(target: &Rc<dyn ClientGameObject>, from: Vec3, point: Vec3) -> bool {
+        let beyond = point + (point - from) * (10.0 / (point - from).length().max(1.0));
         let mut nearest = None;
         let mut best = f32::MAX;
         for (object, position) in Self::struck(from, beyond) {
-            let distance = (position - from).magnitude();
+            let distance = (position - from).length();
             if distance < best {
                 best = distance;
                 nearest = Some(object);
@@ -2024,16 +2023,16 @@ impl StoryRun {
     }
     fn firing_spot(
         target: &Rc<dyn ClientGameObject>,
-        point: Vector,
-        avoid: Option<Vector>,
-    ) -> Option<Vector> {
+        point: Vec3,
+        avoid: Option<Vec3>,
+    ) -> Option<Vec3> {
         let from = Self::position();
-        let mut best: Option<Vector> = None;
+        let mut best: Option<Vec3> = None;
         let mut reach = Self::CLOSE_GAP;
         while best.is_none() && reach <= Self::FIRE_GAP * 2.0 {
             for (x, y, z) in Self::directions() {
-                let direction = Vector::new(x as f32, y as f32, z as f32);
-                let spot = point + direction * (1.0 / direction.magnitude()) * reach;
+                let direction = Vec3::new(x as f32, y as f32, z as f32);
+                let spot = point + direction * (1.0 / direction.length()) * reach;
                 if !Self::blocked(target, spot, point)
                     && PhysicsSystem::find_sphere_collisions(
                         Player::system(),
@@ -2041,9 +2040,9 @@ impl StoryRun {
                         Self::CLOSE_RANGE,
                         &mut [None],
                     ) == 0
-                    && avoid.is_none_or(|avoid| (spot - avoid).magnitude() > Self::CLOSE_GAP)
+                    && avoid.is_none_or(|avoid| (spot - avoid).length() > Self::CLOSE_GAP)
                     && best.is_none_or(|best| {
-                        (spot - from).magnitude_squared() < (best - from).magnitude_squared()
+                        (spot - from).length_squared() < (best - from).length_squared()
                     })
                 {
                     best = Some(spot);
@@ -2073,8 +2072,7 @@ impl StoryRun {
                 Autopilot::ship_of(object).is_some()
                     && self.attackable(object, false)
                     && leash.is_none_or(|leash| {
-                        (object.get_position() - leash.get_position()).magnitude()
-                            < Self::LEASH_RANGE
+                        (object.get_position() - leash.get_position()).length() < Self::LEASH_RANGE
                     })
             },
         )
@@ -2083,11 +2081,11 @@ impl StoryRun {
         let enemy_ship = Autopilot::ship_of(enemy).expect("The enemy is no ship.");
         let ship = Autopilot::player_ship();
         let away = enemy.get_position() - Self::position();
-        let distance = away.magnitude();
+        let distance = away.length();
         if distance > Self::ENGAGE_RANGE
             || distance > Self::SCAN_RANGE
-                && Vector::dot(enemy_ship.get_velocity(), away)
-                    > ship.get_velocity().magnitude() * distance
+                && Vec3::dot(enemy_ship.get_velocity(), away)
+                    > ship.get_velocity().length() * distance
         {
             Autopilot::order(
                 enemy.get_id(),
@@ -2113,11 +2111,11 @@ impl StoryRun {
         }
         self.last_status = now;
         let position = Self::position();
-        let mut place = Vector::default();
+        let mut place = Vec3::default();
         let place = match objective
             .filter(|objective| objective.get_location(&mut place, &mut SystemId::none()))
         {
-            Some(_) => format!("{:.0} m", (place - position).magnitude()),
+            Some(_) => format!("{:.0} m", (place - position).length()),
             None => "no place".to_string(),
         };
         let targeted = ObjectDatabase::find_by_id(Autopilot::target_id(), ObjectKind::Any);
@@ -2135,7 +2133,7 @@ impl StoryRun {
             objective.map_or(0, |objective| objective.text.string_id.get().0),
             self.objective,
             Autopilot::player_behavior(),
-            Autopilot::player_ship().get_velocity().magnitude(),
+            Autopilot::player_ship().get_velocity().length(),
             position.x,
             position.y,
             position.z,

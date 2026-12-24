@@ -4,7 +4,7 @@ use crate::flight::ClientSolar;
 use crate::flight::ObjectDatabase;
 use crate::flight::ObjectKind;
 use crate::screens::Player;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::BaseId;
 use liberty_game::common::FormattedArgumentType;
 use liberty_game::common::FormattedText;
@@ -54,7 +54,7 @@ impl MissionObjective {
         }
         None
     }
-    pub fn get_location(&self, position: &mut Vector, system: &mut SystemId) -> bool {
+    pub fn get_location(&self, position: &mut Vec3, system: &mut SystemId) -> bool {
         if let Some(object) = self.get_object() {
             *system = Player::system();
             *position = object.get_position();

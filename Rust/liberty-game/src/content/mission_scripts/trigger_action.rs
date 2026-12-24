@@ -11,11 +11,8 @@ use crate::content::missions::Mission;
 use crate::content::missions::MissionObjectiveBase;
 use crate::server::bases::Gameflow;
 use crate::server::space::SpaceObjects;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
@@ -64,19 +61,19 @@ impl TriggerActionBase {
     pub fn place_relative(
         mode: RelativePlacement,
         object_id: ObjectId,
-        offset: Transform,
+        offset: Affine3,
         angle: f32,
-        result: &mut Transform,
+        result: &mut Affine3,
     ) {
         const PLACE_DISTANCE: f32 = 2500.0;
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         SpaceObjects::get_location_orientation(object_id, &mut position, &mut orientation);
-        let mut rotation = Matrix3::identity();
+        let mut rotation = Mat3::IDENTITY;
         if angle >= 0.0 {
-            rotation.set_y_rotation(angle * MathConstants::DEGREES_TO_RADIANS);
+            rotation = Mat3::from_rotation_y(angle * MathConstants::DEGREES_TO_RADIANS);
         }
-        rotation = rotation * orientation;
+        rotation *= orientation;
         match mode {
             RelativePlacement::Point => {
                 let mut direction = position - offset.translation;
@@ -90,7 +87,7 @@ impl TriggerActionBase {
                 direction.z *= inverse_length;
                 result.translation = position
                     - direction
-                        * ((PLACE_DISTANCE * PLACE_DISTANCE / direction.magnitude_squared()) as f64)
+                        * ((PLACE_DISTANCE * PLACE_DISTANCE / direction.length_squared()) as f64)
                             .sqrt() as f32;
             }
             RelativePlacement::Directional => {
@@ -100,9 +97,9 @@ impl TriggerActionBase {
                 result.translation = orientation * offset.translation + position;
             }
         }
-        result.orientation = rotation;
+        result.matrix3 = rotation;
     }
-    pub fn read_orientation(ini: &mut IniReader, index: u32, transform: &mut Transform) -> bool {
+    pub fn read_orientation(ini: &mut IniReader, index: u32, transform: &mut Affine3) -> bool {
         if ini.is_empty(index) {
             return false;
         }
@@ -110,15 +107,15 @@ impl TriggerActionBase {
         let y = ini.get_float(index + 2);
         let x = ini.get_float(index + 1);
         let w = ini.get_float(index);
-        let mut orientation = Quaternion::new(w, x, y, z);
-        orientation.normalize();
-        transform.orientation = Matrix3::from_quaternion(orientation);
+        let mut orientation = Quat::from_xyzw(x, y, z, w);
+        orientation = orientation.normalize();
+        transform.matrix3 = Mat3::from_quat(orientation);
         true
     }
     pub fn read_placement(
         ini: &mut IniReader,
         index: u32,
-        transform: &mut Transform,
+        transform: &mut Affine3,
         has_orientation: &mut bool,
     ) -> bool {
         if ini.is_empty(index) {
@@ -127,7 +124,7 @@ impl TriggerActionBase {
         let z = ini.get_float(index + 2);
         let y = ini.get_float(index + 1);
         let x = ini.get_float(index);
-        transform.translation = Vector::new(x, y, z);
+        transform.translation = Vec3::new(x, y, z);
         if Self::read_orientation(ini, index + 3, transform) {
             *has_orientation = true;
         }

@@ -17,12 +17,8 @@ use crate::common::SpaceObjectDatabase;
 use crate::common::Watcher;
 use crate::common::ai::TurnHelper;
 use crate::common::object_action_destruct;
-use liberty_engine::mathematics::FastMath;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -40,9 +36,9 @@ pub struct LaneAction {
     pub disrupted: Cell<bool>,
     pub forward: bool,
     pub instant: bool,
-    pub ship_transform: Cell<Transform>,
-    pub lane_position: Cell<Vector>,
-    pub start_orientation: Cell<Quaternion>,
+    pub ship_transform: Cell<Affine3>,
+    pub lane_position: Cell<Vec3>,
+    pub start_orientation: Cell<Quat>,
     pub elapsed_time: Cell<f32>,
     pub speed_fraction: Cell<f32>,
     pub minimum_speed_fraction: Cell<f32>,
@@ -76,9 +72,9 @@ impl LaneAction {
             disrupted: Cell::new(false),
             forward,
             instant,
-            ship_transform: Cell::new(Transform::identity()),
-            lane_position: Cell::new(Vector::default()),
-            start_orientation: Cell::new(Quaternion::default()),
+            ship_transform: Cell::new(Affine3::IDENTITY),
+            lane_position: Cell::new(Vec3::default()),
+            start_orientation: Cell::new(Quat::default()),
             elapsed_time: Cell::new(0.0),
             speed_fraction: Cell::new(0.0),
             minimum_speed_fraction: Cell::new(0.0),
@@ -115,8 +111,8 @@ impl LaneAction {
             self.elapsed_time.set(3.0);
         } else {
             self.state.set(LaneState::Accelerating);
-            let squared = self.required_ship().get_velocity().magnitude_squared();
-            let fraction = squared * FastMath::inverse_square_root(squared) / Self::LANE_SPEED;
+            let squared = self.required_ship().get_velocity().length_squared();
+            let fraction = squared * squared.sqrt().recip() / Self::LANE_SPEED;
             self.minimum_speed_fraction.set(fraction);
             self.speed_fraction.set(fraction);
         }
@@ -132,9 +128,8 @@ impl LaneAction {
             });
         let controller: Rc<dyn PhysicsSystemIController> = self.rc();
         <dyn PhysicsSystemIController>::register(&controller, &ship_object);
-        self.start_orientation.set(Quaternion::from_matrix(
-            self.required_ship().get_orientation(),
-        ));
+        self.start_orientation
+            .set(Quat::from_mat3(&self.required_ship().get_orientation()));
         self.lane_position.set(self.required_ship().get_position());
     }
     pub fn advance(
@@ -142,30 +137,30 @@ impl LaneAction {
         from_ring: &Rc<LaneActionRing>,
         to_ring: &Rc<LaneActionRing>,
         progress: &mut f32,
-        placement: &mut Transform,
+        placement: &mut Affine3,
     ) {
         let from_hardpoint = from_ring.hardpoint.get();
         let start = from_hardpoint.translation;
         let end = to_ring.hardpoint.get().translation;
         let ship_position = self.required_ship().get_position();
-        let length = (end - start).magnitude();
+        let length = (end - start).length();
         if length as f64 > 0.00001 {
             let mut direction = end - start;
-            direction.normalize();
+            direction = direction.normalize();
             let along =
-                Vector::dot(ship_position - start, direction) / Vector::dot(direction, direction);
+                Vec3::dot(ship_position - start, direction) / Vec3::dot(direction, direction);
             *progress = along / length;
             placement.translation = direction * along + start;
         } else {
             *progress = 0.0;
             placement.translation = start;
         }
-        placement.orientation = from_hardpoint.orientation;
+        placement.matrix3 = from_hardpoint.matrix3;
     }
     pub fn get_ring(&self, ring: Rc<dyn ReadOnlySpaceObject>, lane_ring: &Rc<LaneActionRing>) {
         *lane_ring.ring_object.borrow_mut() = Some(ring.clone());
-        let mut hardpoint_position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut hardpoint_position = Vec3::default();
+        let mut orientation = Mat3::default();
         ring.get_hardpoint_orientation(
             Some("HpRightLane"),
             &mut hardpoint_position,
@@ -174,14 +169,12 @@ impl LaneAction {
         let mut hardpoint = lane_ring.hardpoint.get();
         hardpoint.translation = hardpoint_position;
         if self.forward {
-            hardpoint.orientation = orientation;
+            hardpoint.matrix3 = orientation;
         } else {
-            let mut left = Matrix3::default();
+            let mut left = Mat3::default();
             ring.get_hardpoint_orientation(Some("HpLeftLane"), &mut hardpoint_position, &mut left);
             hardpoint.translation = hardpoint_position;
-            let mut turn = Matrix3::default();
-            turn.set_y_rotation(MathConstants::PI);
-            hardpoint.orientation = turn * orientation;
+            hardpoint.matrix3 = Mat3::from_rotation_y(MathConstants::PI) * orientation;
         }
         lane_ring.hardpoint.set(hardpoint);
     }
@@ -225,8 +218,8 @@ impl LaneAction {
         this_value: Option<&Rc<dyn ReadOnlySpaceObject>>,
         ring: Option<&Rc<dyn ReadOnlySpaceObject>>,
         start: &mut Option<Rc<dyn ReadOnlySpaceObject>>,
-        position: &mut Vector,
-        direction: &mut Vector,
+        position: &mut Vec3,
+        direction: &mut Vec3,
         object_database: &Rc<dyn SpaceObjectDatabase>,
     ) -> ObjectResult {
         let (Some(this_value), Some(ring)) = (this_value, ring) else {
@@ -255,8 +248,8 @@ impl LaneAction {
                 return ObjectResult::Invalid;
             }
         }
-        let mut hardpoint_position = Vector::default();
-        let mut hardpoint_orientation = Matrix3::default();
+        let mut hardpoint_position = Vec3::default();
+        let mut hardpoint_orientation = Mat3::default();
         if ring.get_hardpoint_orientation(
             Some(if forward { "HpRightLane" } else { "HpLeftLane" }),
             &mut hardpoint_position,
@@ -325,10 +318,9 @@ impl IPhysicsControllerUser for LaneAction {
                 self.exit_speed_fraction.set(self.speed_fraction.get());
             }
             if self.disrupted.get() {
-                let mut turn = Matrix3::identity();
-                turn.y_rotate_right((delta_time as f64 * -0.56) as f32);
+                let turn = Mat3::from_rotation_y((delta_time as f64 * -0.56) as f32);
                 let mut transform = self.ship_transform.get();
-                transform.orientation = turn * transform.orientation;
+                transform.matrix3 = turn * transform.matrix3;
                 self.ship_transform.set(transform);
             }
             let rate = (self.exit_speed_fraction.get() as f64
@@ -411,21 +403,21 @@ impl IPhysicsControllerUser for LaneAction {
                 .as_ref()
                 .is_some_and(|leader| !ship.as_ref().is_some_and(|ship| Rc::ptr_eq(leader, ship)));
             if leader_is_other {
-                let mut offset = Vector::default();
+                let mut offset = Vec3::default();
                 self.required_ship().get_formation_offset(&mut offset);
                 offset.z = 0.0;
                 let mut transform = self.ship_transform.get();
-                transform.translation += transform.rotate(offset);
+                transform.translation += transform.matrix3 * offset;
                 self.ship_transform.set(transform);
             } else if !self.required_ship().is_player() {
                 let mut followed: Option<Rc<dyn SpaceObject>> = None;
                 self.required_ship().get_follow_leader(&mut followed);
                 if followed.is_some() {
-                    let mut offset = Vector::default();
+                    let mut offset = Vec3::default();
                     self.required_ship().get_follow_offset(&mut offset);
                     offset.z = 0.0;
                     let mut transform = self.ship_transform.get();
-                    transform.translation += transform.rotate(offset);
+                    transform.translation += transform.matrix3 * offset;
                     self.ship_transform.set(transform);
                 }
             }
@@ -434,10 +426,10 @@ impl IPhysicsControllerUser for LaneAction {
                 let mut in_lane = true;
                 leader.is_using_tradelane(&mut in_lane);
                 if !in_lane {
-                    let mut normal = -ship_transform.orientation.get_k();
-                    normal.normalize();
-                    let distance = Vector::dot(normal, ship_transform.translation)
-                        - Vector::dot(normal, leader.get_position());
+                    let mut normal = -ship_transform.matrix3.z_axis;
+                    normal = normal.normalize();
+                    let distance = Vec3::dot(normal, ship_transform.translation)
+                        - Vec3::dot(normal, leader.get_position());
                     if distance > -500.0 {
                         self.state.set(LaneState::Leaving);
                         return;
@@ -465,16 +457,16 @@ impl IPhysicsControllerUser for LaneAction {
         }
         let lane_speed = Self::LANE_SPEED * self.speed_fraction.get();
         let mut transform = self.ship_transform.get();
-        let step = -transform.orientation.get_k() * (lane_speed * delta_time);
+        let step = -transform.matrix3.z_axis * (lane_speed * delta_time);
         transform.translation += step;
         self.ship_transform.set(transform);
         self.lane_position.set(self.lane_position.get() + step);
         if self.state.get() == LaneState::Accelerating && (self.elapsed_time.get() as f64) < 3.0 {
             let turn_fraction = (self.elapsed_time.get() as f64 * (1.0 / 3.0)) as f32;
             let mut transform = self.ship_transform.get();
-            transform.orientation = Matrix3::from_quaternion(Quaternion::slerp(
+            transform.matrix3 = Mat3::from_quat(Quat::slerp(
                 self.start_orientation.get(),
-                Quaternion::from_matrix(transform.orientation),
+                Quat::from_mat3(&transform.matrix3),
                 turn_fraction,
             ));
             transform.translation = self.lane_position.get() * (1.0 - turn_fraction)
@@ -486,7 +478,7 @@ impl IPhysicsControllerUser for LaneAction {
             ship.tradelane_speed.set(lane_speed);
         }
         let transform = self.ship_transform.get();
-        ship_object.beam_object(transform.translation, transform.orientation, true);
+        ship_object.beam_object(transform.translation, transform.matrix3, true);
     }
 }
 
@@ -494,7 +486,7 @@ impl IPhysicsControllerUser for LaneAction {
 pub struct LaneActionRing {
     pub this: Weak<Self>,
     pub ring_object: RefCell<Option<Rc<dyn ReadOnlySpaceObject>>>,
-    pub hardpoint: Cell<Transform>,
+    pub hardpoint: Cell<Affine3>,
 }
 
 impl LaneActionRing {
@@ -502,7 +494,7 @@ impl LaneActionRing {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             ring_object: RefCell::new(None),
-            hardpoint: Cell::new(Transform::identity()),
+            hardpoint: Cell::new(Affine3::IDENTITY),
         })
     }
     pub fn rc(&self) -> Rc<Self> {

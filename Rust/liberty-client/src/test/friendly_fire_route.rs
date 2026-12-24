@@ -11,7 +11,7 @@ use crate::test::Patrol;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ObjectId;
 use liberty_game::common::ai::BehaviorType;
 use std::rc::Rc;
@@ -131,7 +131,7 @@ impl FriendlyFireRoute {
         let radius = Autopilot::common_object(&target)
             .expect("The target has no common object.")
             .get_radius();
-        let gap = (target.get_position() - player.get_position()).magnitude() - radius;
+        let gap = (target.get_position() - player.get_position()).length() - radius;
         if now.wrapping_sub(self.last_status) >= Self::STATUS_INTERVAL {
             self.last_status = now;
             TestDriver::report(&format!(
@@ -156,7 +156,7 @@ impl FriendlyFireRoute {
         match self.weapon.as_str() {
             "guns" => {
                 self.count_shot();
-                Autopilot::shoot(&ship, center, Vector::default());
+                Autopilot::shoot(&ship, center, Vec3::default());
             }
             "missile"
                 if self.shots == 0 && Autopilot::fire_launchers(&ship, center, false).0 > 0 =>
@@ -195,8 +195,7 @@ impl FriendlyFireRoute {
         let mut target =
             ObjectDatabase::find_by_id(self.target, ObjectKind::Ship).filter(|target| {
                 wanted(target)
-                    && (target.get_position() - player.get_position()).magnitude()
-                        <= Self::FIRE_REACH
+                    && (target.get_position() - player.get_position()).length() <= Self::FIRE_REACH
             });
         if target.is_none() {
             target = Autopilot::nearest(ObjectKind::Ship, Self::REACH, wanted);
@@ -222,8 +221,7 @@ impl FriendlyFireRoute {
         let to_target = center - player.get_position();
         if self.shots < Self::MOST_DISRUPTORS
             && now.wrapping_sub(self.last_shot) >= Self::DISRUPTOR_INTERVAL
-            && Vector::dot(Autopilot::forward(&ship), to_target)
-                > Self::IN_FRONT * to_target.magnitude()
+            && Vec3::dot(Autopilot::forward(&ship), to_target) > Self::IN_FRONT * to_target.length()
             && Autopilot::fire_launchers(&ship, center, true).0 > 0
         {
             self.count_shot();

@@ -21,9 +21,7 @@ use crate::server::messages::ShipJumpedMessage;
 use crate::server::space::HomelessObject;
 use crate::server::space::ServerObject;
 use crate::server::space::ServerShip;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Quat, Vec3};
 use liberty_platform::Log;
 use std::rc::Rc;
 
@@ -219,8 +217,8 @@ impl ServerSpace {
         client: ClientId,
         dock_object: &mut ObjectId,
         dock_index: &mut i32,
-        position: &mut Vector,
-        orientation: &mut Quaternion,
+        position: &mut Vec3,
+        orientation: &mut Quat,
     ) {
         *dock_object = ObjectId::none();
         *dock_index = -1;
@@ -255,11 +253,11 @@ impl ServerSpace {
                     };
                 }
 
-                let mut matrix = Matrix3::default();
+                let mut matrix = Mat3::default();
                 StarSystem::equipped_object_of(dock.common_simple_object())
                     .expect("The dock is an equipped object.")
                     .get_launch_point(position, &mut matrix, *dock_index);
-                *orientation = Quaternion::from_matrix(matrix);
+                *orientation = Quat::from_mat3(&matrix);
                 docked = true;
             } else {
                 Log::warning(&format!(
@@ -274,12 +272,12 @@ impl ServerSpace {
                     .and_then(|common| common.as_simple_object());
                 if let Some(base) = base {
                     let mut direction = -base.get_position();
-                    direction.normalize();
+                    direction = direction.normalize();
 
-                    let mut center = Vector::default();
+                    let mut center = Vec3::default();
                     *position = base.get_position()
                         + direction * base.get_physical_radius(&mut center) * 2.2;
-                    *orientation = Quaternion::from_matrix(OrientationMatrices::look(direction));
+                    *orientation = Quat::from_mat3(&OrientationMatrices::look(direction));
                     docked = true;
                 }
             }
@@ -303,16 +301,16 @@ impl ServerSpace {
                     0
                 };
 
-                let mut matrix = Matrix3::default();
+                let mut matrix = Mat3::default();
                 solar.get_launch_point(position, &mut matrix, *dock_index);
-                *orientation = Quaternion::from_matrix(matrix);
+                *orientation = Quat::from_mat3(&matrix);
                 docked = true;
             }
         }
 
         if !docked {
             *position = player.get_position();
-            *orientation = Quaternion::from_matrix(player.get_orientation());
+            *orientation = Quat::from_mat3(&player.get_orientation());
         }
     }
     pub fn find_object_system(id: ObjectId) -> Option<Rc<StarSystem>> {

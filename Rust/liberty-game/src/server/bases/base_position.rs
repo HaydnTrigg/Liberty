@@ -1,5 +1,5 @@
 use crate::common::BaseId;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -8,7 +8,7 @@ use std::rc::Weak;
 pub struct BasePosition {
     pub this: Weak<Self>,
     pub base_2: Cell<BaseId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 impl BasePosition {
@@ -16,7 +16,7 @@ impl BasePosition {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base_2: Cell::new(BaseId::none()),
-            position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
         })
     }
     pub fn rc(&self) -> Rc<Self> {

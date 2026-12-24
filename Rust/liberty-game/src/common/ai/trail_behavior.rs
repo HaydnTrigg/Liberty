@@ -23,8 +23,8 @@ use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiOperation;
 use crate::server::ShipAiTrailDirective;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -210,7 +210,7 @@ impl Behavior for TrailBehavior {
             let to_target = TurnHelper::normalized(
                 TurnHelper::get_center(Some(&target)) - pilot.own_ship.get_center(),
             );
-            let dot = TurnHelper::clamped_dot(to_target, -pilot.own_ship.get_orientation().get_k());
+            let dot = TurnHelper::clamped_dot(to_target, -pilot.own_ship.get_orientation().z_axis);
             if self.was_locked.get()
                 && !self.locked.get()
                 && self.lock_timer.get() < self.break_roll_window + self.min_no_lock_time.get()
@@ -219,7 +219,7 @@ impl Behavior for TrailBehavior {
                     self.lock_timer.set(self.lock_timer.get() + delta_time);
                     self.was_locked.set(false);
                     self.face
-                        .turn(Vector::new(0.0, 0.0, self.break_roll_throttle.get()));
+                        .turn(Vec3::new(0.0, 0.0, self.break_roll_throttle.get()));
                     self.face.update(delta_time);
                     return set_result(BehaviorStatus::Running);
                 }
@@ -234,7 +234,7 @@ impl Behavior for TrailBehavior {
             {
                 self.break_timer.set(self.break_timer.get() + delta_time);
                 self.face
-                    .turn(Vector::new(0.0, 0.0, self.break_roll_throttle.get()));
+                    .turn(Vec3::new(0.0, 0.0, self.break_roll_throttle.get()));
                 if self.break_afterburner.get() {
                     self.afterburner.update(delta_time);
                 }
@@ -273,7 +273,7 @@ impl Behavior for TrailBehavior {
         self.trail_offset
             .set(TurnHelper::get_radius(&target) + self.trail_distance.get());
         let target_orientation = TurnHelper::get_orientation(&target);
-        let trail_point = target_orientation * Vector::new(0.0, 0.0, self.trail_offset.get())
+        let trail_point = target_orientation * Vec3::new(0.0, 0.0, self.trail_offset.get())
             + TurnHelper::get_center(Some(&target));
         self.facing
             .set(TurnHelper::is_facing(&pilot.own_ship, Some(&target), 0.0));
@@ -290,7 +290,7 @@ impl Behavior for TrailBehavior {
         }
         self.face.face_object(Some(&target));
         if pilot.surroundings.roll_active() {
-            self.face.set_up_direction(Vector::new(0.0, 0.0, 1.0));
+            self.face.set_up_direction(Vec3::new(0.0, 0.0, 1.0));
         }
         self.face.update(delta_time);
         set_result(BehaviorStatus::Running)
@@ -314,7 +314,7 @@ impl Behavior for TrailBehavior {
         self.set_directed(false);
         false
     }
-    fn update_direction(&self, direction: Vector) {
+    fn update_direction(&self, direction: Vec3) {
         if direction.z > 0.0 {
             self.trail_distance.set(direction.z);
         }

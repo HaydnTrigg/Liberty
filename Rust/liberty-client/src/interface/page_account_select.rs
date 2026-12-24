@@ -30,7 +30,7 @@ use crate::interface::Window3DBase;
 use crate::interface::WindowCommand;
 use crate::interface::WindowControl;
 use crate::screens::GeneralDialogs;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::JustifyNode;
 use liberty_game::common::PlayerAccount;
 use liberty_game::common::RdlEntry;
@@ -56,7 +56,7 @@ pub struct PageAccountSelect {
     pub time: Cell<f64>,
     pub closing: Cell<bool>,
     pub choice: Cell<PageChoice>,
-    pub account_box_position: Cell<Vector>,
+    pub account_box_position: Cell<Vec3>,
     controls: RefCell<Option<Rc<PageAccountSelectControlSet>>>,
     pub explain_text: Rc<dyn RenderDisplayList>,
 }
@@ -85,7 +85,7 @@ impl PageAccountSelect {
             time: Cell::new(0.0),
             closing: Cell::new(false),
             choice: Cell::new(PageChoice::None),
-            account_box_position: Cell::new(Vector::default()),
+            account_box_position: Cell::new(Vec3::default()),
             controls: RefCell::new(None),
             explain_text: RenderDisplayListBase::new_rc(),
         });
@@ -100,9 +100,9 @@ impl PageAccountSelect {
     pub fn slide(&self) {
         let controls = self.controls();
         let time = self.time.get();
-        let right = Vector::new(time as f32, 0.0, 0.0);
-        let left = Vector::new((-time) as f32, 0.0, 0.0);
-        let upward = Vector::new(0.0, time as f32, 0.0);
+        let right = Vec3::new(time as f32, 0.0, 0.0);
+        let left = Vec3::new((-time) as f32, 0.0, 0.0);
+        let upward = Vec3::new(0.0, time as f32, 0.0);
         Intro::set_offset(&(controls.back.clone() as Rc<dyn WindowControl>), right);
         Intro::set_offset(
             &(controls.select_server.clone() as Rc<dyn WindowControl>),
@@ -329,7 +329,7 @@ impl Window3D for PageAccountSelect {
                 self.slide();
             } else {
                 let controls = self.controls();
-                let none = Vector::new(0.0, 0.0, 0.0);
+                let none = Vec3::new(0.0, 0.0, 0.0);
                 Intro::set_offset(&(controls.back.clone() as Rc<dyn WindowControl>), none);
                 Intro::set_offset(
                     &(controls.select_server.clone() as Rc<dyn WindowControl>),

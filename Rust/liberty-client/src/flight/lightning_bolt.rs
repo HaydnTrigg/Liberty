@@ -1,13 +1,13 @@
 use crate::common::Shape;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::rc::Rc;
 use std::rc::Weak;
 
 #[derive(Default)]
 pub struct LightningBolt {
     pub this: Weak<Self>,
-    pub start: Vector,
-    pub end: Vector,
+    pub start: Vec3,
+    pub end: Vec3,
     pub shape: Option<Rc<Shape>>,
 }
 

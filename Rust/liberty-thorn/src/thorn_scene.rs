@@ -1,11 +1,10 @@
 use std::cell::Cell;
 
-use liberty_engine::mathematics::Transform;
-
 use crate::Axis;
+use glam::Affine3;
 
 pub(crate) struct ThornScene {
-    pub(crate) transform: Cell<Transform>,
+    pub(crate) transform: Cell<Affine3>,
     pub(crate) up_axis: Cell<Axis>,
     pub(crate) front_axis: Cell<Axis>,
 }
@@ -13,7 +12,7 @@ pub(crate) struct ThornScene {
 impl ThornScene {
     pub(crate) fn new() -> ThornScene {
         ThornScene {
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             up_axis: Cell::new(Axis::X),
             front_axis: Cell::new(Axis::X),
         }

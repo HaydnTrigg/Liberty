@@ -24,9 +24,7 @@ use crate::common::notifications::RemoveShieldGeneratorNotification;
 use crate::common::notifications::SetShieldInternalNotification;
 use crate::common::notifications::ShieldOfflineNotification;
 use crate::common::notifications::UpdateShieldHealthNotification;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -301,11 +299,7 @@ impl Equip for ShieldEquip {
             self.activate_internal(true);
         }
     }
-    fn get_connection_position_orientation(
-        &self,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-    ) {
+    fn get_connection_position_orientation(&self, position: &mut Vec3, orientation: &mut Mat3) {
         crate::common::external_equip_get_connection_position_orientation(
             self,
             position,
@@ -334,15 +328,16 @@ impl ExternalEquip for ShieldEquip {
             self.required_attachment()
                 .enable_collisions(self.online.get());
             let root = self.required_attachment().get_root_instance();
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             let radius = self
                 .required_attachment()
                 .required_physics_owner()
                 .get_physical_radius(&mut center);
             center = root
                 .as_ref()
-                .map_or(Transform::identity(), |root| root.transform())
-                .inverse_rotate_translate(center);
+                .map_or(Affine3::IDENTITY, |root| root.transform())
+                .inverse()
+                .transform_point3(center);
             if let Some(root) = &root {
                 root.set_bounding_sphere(radius, center, false);
             }
@@ -352,10 +347,10 @@ impl ExternalEquip for ShieldEquip {
     fn disconnect(&self) {
         crate::common::attached_equip_disconnect(self)
     }
-    fn get_velocity(&self, velocity: &mut Vector) -> bool {
+    fn get_velocity(&self, velocity: &mut Vec3) -> bool {
         crate::common::attached_equip_get_velocity(self, velocity)
     }
-    fn get_center_of_mass(&self, center: &mut Vector) -> bool {
+    fn get_center_of_mass(&self, center: &mut Vec3) -> bool {
         crate::common::attached_equip_get_center_of_mass(self, center)
     }
 }

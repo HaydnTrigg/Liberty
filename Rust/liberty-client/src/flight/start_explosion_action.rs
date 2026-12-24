@@ -3,7 +3,7 @@ use crate::flight::ClientFuseActionBase;
 use crate::flight::ClientGameObject;
 use crate::flight::ExplosionAction;
 use crate::flight::ExplosionResources;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::HardpointInfo;
 use liberty_files::ini::IniReader;
 use liberty_game::common::Archetype;
@@ -27,7 +27,7 @@ pub struct StartExplosionAction {
     pub base: ClientFuseActionBase,
     pub explosion: Cell<IdString>,
     pub hardpoint: RefCell<CacheString>,
-    pub position_offset: Cell<Vector>,
+    pub position_offset: Cell<Vec3>,
     pub loaded_explosion: RefCell<Option<Rc<ArchetypeExplosion>>>,
 }
 
@@ -38,7 +38,7 @@ impl StartExplosionAction {
             base: ClientFuseActionBase::new(),
             explosion: Cell::new(IdString::new()),
             hardpoint: RefCell::new(CacheString::new()),
-            position_offset: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            position_offset: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             loaded_explosion: RefCell::new(None),
         })
     }

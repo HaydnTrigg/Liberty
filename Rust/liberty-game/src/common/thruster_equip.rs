@@ -20,8 +20,7 @@ use crate::common::equip_activate;
 use crate::common::equipment_archetype_as;
 use crate::common::notifications::NotEnoughPowerNotification;
 use crate::common::notifications::Notification;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -124,11 +123,7 @@ impl Equip for ThrusterEquip {
     fn set_hit_points(&self, hit_points: f32) {
         crate::common::attached_equip_set_hit_points(self, hit_points)
     }
-    fn get_connection_position_orientation(
-        &self,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-    ) {
+    fn get_connection_position_orientation(&self, position: &mut Vec3, orientation: &mut Mat3) {
         crate::common::external_equip_get_connection_position_orientation(
             self,
             position,
@@ -165,10 +160,10 @@ impl ExternalEquip for ThrusterEquip {
     fn disconnect(&self) {
         crate::common::attached_equip_disconnect(self)
     }
-    fn get_velocity(&self, velocity: &mut Vector) -> bool {
+    fn get_velocity(&self, velocity: &mut Vec3) -> bool {
         crate::common::attached_equip_get_velocity(self, velocity)
     }
-    fn get_center_of_mass(&self, center: &mut Vector) -> bool {
+    fn get_center_of_mass(&self, center: &mut Vec3) -> bool {
         crate::common::attached_equip_get_center_of_mass(self, center)
     }
 }
@@ -218,7 +213,7 @@ impl IPhysicsControllerUser for ThrusterEquip {
             ship.thrust_power.set(available - power);
             PhysicsSystemIController::push(
                 self,
-                -self.get_owner().get_orientation().get_k(),
+                -self.get_owner().get_orientation().z_axis,
                 self.get_thrust() * delta_time,
             );
             self.pushed_last_step.set(true);

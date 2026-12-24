@@ -1,5 +1,6 @@
 use crate::f;
 use crate::v;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_client::common::Rgba;
 use liberty_client::interface::BaseRichTextWindow;
 use liberty_client::interface::ButtonControl;
@@ -29,8 +30,7 @@ use liberty_client::interface::WireButtonControlBase;
 use liberty_client::interface::WireStaticControl;
 use liberty_client::interface::WireStaticControlBase;
 use liberty_client::screens::ChatTextInputDisplay;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
+use liberty_engine::mathematics::affine_to_floats;
 use std::fmt::Write;
 use std::rc::Rc;
 
@@ -38,9 +38,12 @@ pub fn b(value: bool) -> char {
     if value { '1' } else { '0' }
 }
 
-fn m(value: Matrix3) -> String {
+fn m(value: Mat3) -> String {
     let mut floats = [0.0; 12];
-    Transform::new(value, Default::default()).copy_to(&mut floats);
+    affine_to_floats(
+        &Affine3::from_mat3_translation(value, Vec3::ZERO),
+        &mut floats,
+    );
     floats
         .iter()
         .map(|&value| f(value))
@@ -48,8 +51,8 @@ fn m(value: Matrix3) -> String {
         .join(" ")
 }
 
-pub fn t(value: Transform) -> String {
-    format!("{} {}", m(value.orientation), v(value.translation))
+pub fn t(value: Affine3) -> String {
+    format!("{} {}", m(value.matrix3), v(value.translation))
 }
 
 fn c(value: Rgba) -> String {

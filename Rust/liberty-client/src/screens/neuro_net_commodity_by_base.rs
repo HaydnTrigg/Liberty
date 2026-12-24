@@ -45,9 +45,8 @@ use crate::screens::element;
 use crate::screens::same_object;
 use crate::screens::size_to_model;
 use crate::screens::to_upper_invariant;
+use glam::{Mat3, Vec3};
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_files::text::AsciiLowerCaseComparer;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
@@ -419,13 +418,13 @@ impl Window3D for NeuroNetCommodityByBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -447,7 +446,7 @@ impl Window3D for NeuroNetCommodityByBase {
             Some("CommodityByBaseTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.417, 0.258, 0.0),
+                position: Vec3::new(-0.417, 0.258, 0.0),
                 hardpoint: None,
                 width: 0.837,
                 height: 0.06,
@@ -474,7 +473,7 @@ impl Window3D for NeuroNetCommodityByBase {
         Self::list_bases(self.archetype_id.get());
         self.sort_by(CommoditySortOrder::Price);
         self.add(UserCommand::Cancel);
-        self.set_offset(Vector::new(0.0, 0.076, -1.288));
+        self.set_offset(Vec3::new(0.0, 0.076, -1.288));
         self.move_to(self.window3_d_base().transform.get().translation);
         window3_d_setup(self, self.window3_d_base().parent().as_ref(), None)
     }
@@ -488,7 +487,7 @@ impl Window3D for NeuroNetCommodityByBase {
         }
         self.update_own();
 
-        let mut mouse_direction = Vector::default();
+        let mut mouse_direction = Vec3::default();
         MouseRay::pixel_direction(&mut mouse_direction);
 
         let controls = self.controls();
@@ -661,9 +660,9 @@ impl NeuroNetCommodityByBaseControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.401, 0.237, 0.0),
+                offset: Vec3::new(0.401, 0.237, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.018, 0.018, 0.0),
+                size: Vec3::new(0.018, 0.018, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -676,7 +675,7 @@ impl NeuroNetCommodityByBaseControlSet {
                 Some(column.name),
                 TextSpec {
                     font: Some("SubHeader"),
-                    position: Vector::new(column.x, 0.19, 0.0),
+                    position: Vec3::new(column.x, 0.19, 0.0),
                     hardpoint: None,
                     width: column.width,
                     height: 0.03,
@@ -696,7 +695,7 @@ impl NeuroNetCommodityByBaseControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(-0.39, row_top, 0.0),
+                    position: Vec3::new(-0.39, row_top, 0.0),
                     hardpoint: None,
                     width: 0.1,
                     height: 0.03,
@@ -712,7 +711,7 @@ impl NeuroNetCommodityByBaseControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(-0.272, row_top, 0.0),
+                    position: Vec3::new(-0.272, row_top, 0.0),
                     hardpoint: None,
                     width: 0.1,
                     height: 0.03,
@@ -728,7 +727,7 @@ impl NeuroNetCommodityByBaseControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(-0.099, row_top, 0.0),
+                    position: Vec3::new(-0.099, row_top, 0.0),
                     hardpoint: None,
                     width: 0.26,
                     height: 0.03,
@@ -744,7 +743,7 @@ impl NeuroNetCommodityByBaseControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(0.176, row_top, 0.0),
+                    position: Vec3::new(0.176, row_top, 0.0),
                     hardpoint: None,
                     width: 0.2,
                     height: 0.03,
@@ -764,7 +763,7 @@ impl NeuroNetCommodityByBaseControlSet {
         }
         let scroll_bar = window.create_scroll(
             Some("CommodityByBaseScroll"),
-            Vector::new(0.391, 0.232, -1.288),
+            Vec3::new(0.391, 0.232, -1.288),
             0.019,
             0.406,
             ScrollRange {

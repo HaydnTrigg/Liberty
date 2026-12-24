@@ -33,12 +33,10 @@ use crate::interface::parent_control;
 use crate::interface::window_control_delete;
 use crate::interface::window3_d_setup;
 use crate::screens::ShipEquipmentModels;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::ini::IniReader;
 use liberty_files::text::AsciiLowerCaseComparer;
@@ -67,10 +65,10 @@ use std::rc::Weak;
 
 #[derive(Clone, Copy)]
 pub struct ShipViewSpec<'a> {
-    pub rotation_speed: Vector,
-    pub offset: Vector,
-    pub ypr: Vector,
-    pub view_size: Vector,
+    pub rotation_speed: Vec3,
+    pub offset: Vec3,
+    pub ypr: Vec3,
+    pub view_size: Vec3,
     pub hardpoint: Option<&'a str>,
     pub rectangle_color: Rgba,
     pub wire_color: Rgba,
@@ -81,27 +79,27 @@ pub struct ShipViewControlBase {
     pub base: WindowControlBase,
     pub ship_id: Cell<IdString>,
     pub model: Rc<Object3D>,
-    pub orientation: Cell<Matrix3>,
-    pub ypr: Cell<Vector>,
+    pub orientation: Cell<Mat3>,
+    pub ypr: Cell<Vec3>,
     pub camera: Rc<dyn EngineCamera>,
     pub ambient: Rgba,
     pub lights: Vec<Option<Rc<dyn EngineLight>>>,
-    pub view_size: Cell<Vector>,
-    pub hardpoint_position: Cell<Vector>,
-    pub view_offset: Cell<Vector>,
+    pub view_size: Cell<Vec3>,
+    pub hardpoint_position: Cell<Vec3>,
+    pub view_offset: Cell<Vec3>,
     pub screen_pane: Cell<ViewPane>,
     pub radius: Cell<f32>,
-    pub center: Cell<Vector>,
+    pub center: Cell<Vec3>,
     pub instance: RefCell<Option<Rc<EngineInstance>>>,
     pub wire_color: Cell<Rgba>,
     pub rectangle_color: Cell<Rgba>,
     pub equipment: Rc<EquipmentItemList>,
     pub models: RefCell<Option<Rc<ShipEquipmentModels>>>,
-    pub rotation: Cell<Vector>,
-    pub rotation_speed: Cell<Vector>,
+    pub rotation: Cell<Vec3>,
+    pub rotation_speed: Cell<Vec3>,
     pub selected: RefCell<Option<Rc<EngineInstance>>>,
-    pub drag_ypr: Cell<Vector>,
-    pub last_mouse: Cell<Vector>,
+    pub drag_ypr: Cell<Vec3>,
+    pub last_mouse: Cell<Vec3>,
     pub icons: RefCell<Vec<Rc<Object3D>>>,
     pub types: RefCell<Vec<HardpointType>>,
     pub hardpoints: RefCell<Vec<Rc<ShipViewHardpoint>>>,
@@ -113,9 +111,9 @@ impl ShipViewControlBase {
     pub const MOUNT_POINT_MODEL: &str = "Interface\\NeuroNet\\Inventory\\mountpoint.3db";
     pub fn new() -> Self {
         let directions = [
-            Vector::new(1.0, 1.0, -1.0),
-            Vector::new(-0.965, 0.259, 0.965),
-            Vector::new(-1.0, -1.0, 1.0),
+            Vec3::new(1.0, 1.0, -1.0),
+            Vec3::new(-0.965, 0.259, 0.965),
+            Vec3::new(-1.0, -1.0, 1.0),
         ];
         let colors = [
             Rgba {
@@ -141,7 +139,7 @@ impl ShipViewControlBase {
         for ((slot, mut direction), color) in lights.iter_mut().zip(directions).zip(colors) {
             let light = EngineLightBase::new_rc(LightType::Invalid);
             light.set_type(LightType::Directional, false);
-            direction.normalize();
+            direction = direction.normalize();
             light.set_direction(-direction);
             light.set_color(color);
             light.enable();
@@ -152,8 +150,8 @@ impl ShipViewControlBase {
             base: WindowControlBase::new(),
             ship_id: Cell::new(IdString::new()),
             model: Object3D::new(),
-            orientation: Cell::new(Matrix3::identity()),
-            ypr: Cell::new(Vector::default()),
+            orientation: Cell::new(Mat3::IDENTITY),
+            ypr: Cell::new(Vec3::default()),
             camera: EngineCameraBase::new_rc(),
             ambient: Rgba {
                 r: 0,
@@ -162,22 +160,22 @@ impl ShipViewControlBase {
                 a: 255,
             },
             lights,
-            view_size: Cell::new(Vector::default()),
-            hardpoint_position: Cell::new(Vector::default()),
-            view_offset: Cell::new(Vector::default()),
+            view_size: Cell::new(Vec3::default()),
+            hardpoint_position: Cell::new(Vec3::default()),
+            view_offset: Cell::new(Vec3::default()),
             screen_pane: Cell::new(ViewPane::default()),
             radius: Cell::new(0.0),
-            center: Cell::new(Vector::default()),
+            center: Cell::new(Vec3::default()),
             instance: RefCell::new(None),
             wire_color: Cell::new(InterfaceColors::light_blue_alpha()),
             rectangle_color: Cell::new(InterfaceColors::light_blue_alpha()),
             equipment: EquipmentItemList::new(),
             models: RefCell::new(None),
-            rotation: Cell::new(Vector::default()),
-            rotation_speed: Cell::new(Vector::default()),
+            rotation: Cell::new(Vec3::default()),
+            rotation_speed: Cell::new(Vec3::default()),
             selected: RefCell::new(None),
-            drag_ypr: Cell::new(Vector::default()),
-            last_mouse: Cell::new(Vector::default()),
+            drag_ypr: Cell::new(Vec3::default()),
+            last_mouse: Cell::new(Vec3::default()),
             icons: RefCell::new(Vec::new()),
             types: RefCell::new(Vec::new()),
             hardpoints: RefCell::new(Vec::new()),
@@ -206,9 +204,9 @@ impl ShipViewControlBase {
     }
     pub fn find_hardpoint(view: &Rc<dyn ShipViewControl>, name: Option<&str>) {
         let base = view.window_control_base();
-        base.hardpoint_transform.set(Transform::identity());
+        base.hardpoint_transform.set(Affine3::IDENTITY);
         if let Some(control) = parent_control(view.as_ref()) {
-            let mut transform = Transform::identity();
+            let mut transform = Affine3::IDENTITY;
             control.get_hardpoint_transform(name, &mut transform);
             base.hardpoint_transform.set(transform);
             view.ship_view_control_base()
@@ -255,8 +253,8 @@ pub trait ShipViewControl: WindowControl {
         let base = self.ship_view_control_base();
         base.selected.take();
         base.instance.take();
-        base.last_mouse.set(Vector::default());
-        base.drag_ypr.set(Vector::default());
+        base.last_mouse.set(Vec3::default());
+        base.drag_ypr.set(Vec3::default());
     }
     fn release_icons(&self) {
         for icon in self.ship_view_control_base().icons.take() {
@@ -287,7 +285,7 @@ pub trait ShipViewControl: WindowControl {
         base.rectangle_color.set(rectangle_color);
         base.wire_color.set(wire_color);
     }
-    fn get_long_axis(&self, axis: &mut Vector) -> bool {
+    fn get_long_axis(&self, axis: &mut Vec3) -> bool {
         let base = self.ship_view_control_base();
         let Some(instance) = base.model.instance() else {
             return false;
@@ -322,7 +320,7 @@ pub trait ShipViewControl: WindowControl {
     }
     fn drag(&self, start: bool) {
         let base = self.ship_view_control_base();
-        let mut screen = Vector::default();
+        let mut screen = Vec3::default();
         WindowManager::camera().point_to_screen(
             &mut screen.x,
             &mut screen.y,
@@ -342,7 +340,7 @@ pub trait ShipViewControl: WindowControl {
         let half_height = (pane.bottom - pane.top) as f32 * 0.5;
         let across = (pane.left as f32 + half_width - screen.x) / half_width.abs();
         let down = (pane.top as f32 + half_height - screen.y) / half_height.abs();
-        let angles = Vector::new(180.0 - across * 90.0, -90.0 - down * 90.0, 0.0);
+        let angles = Vec3::new(180.0 - across * 90.0, -90.0 - down * 90.0, 0.0);
         if start {
             base.last_mouse.set(angles);
             return;
@@ -371,7 +369,7 @@ pub trait ShipViewControl: WindowControl {
         base.drag_ypr.set(drag_ypr);
         self.set_ypr(drag_ypr);
     }
-    fn set_drag_ypr(&self, ypr: Vector) {
+    fn set_drag_ypr(&self, ypr: Vec3) {
         self.ship_view_control_base().drag_ypr.set(ypr);
     }
     fn set_equipment(&self, list: Option<&Rc<EquipmentItemList>>) {
@@ -429,7 +427,7 @@ pub trait ShipViewControl: WindowControl {
         let depth = instance_box.get_max().z - instance_box.get_min().z;
         let mut radius = (if width > depth { width } else { depth }) * 0.5;
         let (_, sphere_center) = instance.get_bounding_sphere(true);
-        radius += sphere_center.magnitude();
+        radius += sphere_center.length();
         if fixed {
             radius = 14.0;
         }
@@ -455,11 +453,9 @@ pub trait ShipViewControl: WindowControl {
         };
 
         let mut camera_transform = instance.transform();
-        camera_transform
-            .orientation
-            .x_rotate_right(-MathConstants::PI / 2.0);
-        let position = instance.transform().rotate_translate(base.center.get());
-        camera_transform.translation = position + camera_transform.orientation.get_k() * distance;
+        camera_transform.matrix3 *= Mat3::from_rotation_x(-MathConstants::PI / 2.0);
+        let position = instance.transform().transform_point3(base.center.get());
+        camera_transform.translation = position + camera_transform.matrix3.z_axis * distance;
         base.camera.set_transform(camera_transform);
     }
     fn load(&self, file: Option<&str>, materials: Option<&str>, fixed: bool, damaged: bool) {
@@ -477,13 +473,12 @@ pub trait ShipViewControl: WindowControl {
         self.set_instance(base.model.instance(), fixed);
         let instance = base.instance.borrow().clone();
         let (sphere_center, world) = instance
-            .map_or((Vector::default(), Transform::identity()), |instance| {
+            .map_or((Vec3::default(), Affine3::IDENTITY), |instance| {
                 (instance.get_bounding_sphere(true).1, instance.transform())
             });
-        let translation =
-            Matrix3::transpose_multiply(world.orientation, sphere_center - world.translation);
+        let translation = world.matrix3.transpose() * (sphere_center - world.translation);
         if let Some(model) = base.model.instance() {
-            model.set_transform(Transform::from_translation(translation));
+            model.set_transform(Affine3::from_translation(translation));
             model.update_joints();
         }
     }
@@ -622,12 +617,12 @@ pub trait ShipViewControl: WindowControl {
         }
         Some(found.swap_remove(best))
     }
-    fn update_pane(&self, position: Vector, camera: bool) {
+    fn update_pane(&self, position: Vec3, camera: bool) {
         let base = self.ship_view_control_base();
         let window_camera = WindowManager::camera();
         let box_center = base.hardpoint_position.get() + base.view_offset.get() + position;
         let view_size = base.view_size.get();
-        let mut screen = Vector::default();
+        let mut screen = Vec3::default();
         let mut pane = ViewPane::default();
         window_camera.point_to_screen(
             &mut screen.x,
@@ -673,20 +668,22 @@ pub trait ShipViewControl: WindowControl {
             }
         }
     }
-    fn set_view_size(&self, size: Vector) {
+    fn set_view_size(&self, size: Vec3) {
         self.ship_view_control_base().view_size.set(size);
     }
-    fn set_rotation_speed(&self, speed: Vector) {
+    fn set_rotation_speed(&self, speed: Vec3) {
         self.ship_view_control_base().rotation_speed.set(speed);
     }
-    fn set_ypr(&self, ypr: Vector) {
+    fn set_ypr(&self, ypr: Vec3) {
         let base = self.ship_view_control_base();
         base.ypr.set(ypr);
-        let mut orientation = base.orientation.get();
-        orientation.set_orientation(ypr.y, ypr.z, ypr.x);
-        base.orientation.set(orientation);
+        base.orientation.set(
+            Mat3::from_rotation_z(ypr.z.to_radians())
+                * Mat3::from_rotation_x(ypr.y.to_radians())
+                * Mat3::from_rotation_y(ypr.x.to_radians()),
+        );
     }
-    fn set_hardpoint_position(&self, position: Vector) {
+    fn set_hardpoint_position(&self, position: Vec3) {
         self.ship_view_control_base()
             .hardpoint_position
             .set(position);
@@ -762,7 +759,7 @@ pub trait ShipViewControl: WindowControl {
     }
 }
 
-pub fn ship_view_control_move_to<This: ShipViewControl + ?Sized>(this: &This, position: Vector) {
+pub fn ship_view_control_move_to<This: ShipViewControl + ?Sized>(this: &This, position: Vec3) {
     this.move_to_own(position);
 }
 
@@ -909,34 +906,32 @@ pub fn ship_view_control_update<This: ShipViewControl + ?Sized>(this: &This) {
     let base = this.ship_view_control_base();
     let model = &base.model;
     if model.is_valid() {
-        if !base.rotation_speed.get().equal(Vector::default(), 0.0) {
+        if !base.rotation_speed.get().abs_diff_eq(Vec3::default(), 0.0) {
             base.rotation.set(
                 base.rotation.get() + base.rotation_speed.get() * FrameTiming::get_delta() as f32,
             );
 
             let rotation = base.rotation.get();
             let ypr = base.ypr.get();
-            let mut turned_orientation = Matrix3::default();
-            turned_orientation.set_orientation(
-                rotation.y + ypr.y,
-                rotation.z + ypr.z,
-                ypr.x + rotation.x,
-            );
+            let turned_orientation = Mat3::from_rotation_z((rotation.z + ypr.z).to_radians())
+                * Mat3::from_rotation_x((rotation.y + ypr.y).to_radians())
+                * Mat3::from_rotation_y((ypr.x + rotation.x).to_radians());
             model.set_orientation(turned_orientation);
             model.update_instance();
 
-            let mut axis = Vector::default();
+            let mut axis = Vec3::default();
             if this.get_long_axis(&mut axis) {
                 let instance = base.instance.borrow().clone();
                 let (sphere_radius, sphere_center) = instance
-                    .map_or((-1.0, Vector::default()), |instance| {
+                    .map_or((-1.0, Vec3::default()), |instance| {
                         instance.get_bounding_sphere(true)
                     });
-                let turned = Transform::new(turned_orientation, sphere_center)
-                    .rotate_translate(axis * sphere_radius);
+                let turned = Affine3::from_mat3_translation(turned_orientation, sphere_center)
+                    .transform_point3(axis * sphere_radius);
                 let half = (turned - sphere_center) * 0.5;
                 if let Some(instance) = model.instance() {
-                    instance.set_transform(Transform::new(turned_orientation, half));
+                    instance
+                        .set_transform(Affine3::from_mat3_translation(turned_orientation, half));
                     instance.update_joints();
                 }
             }
@@ -950,9 +945,9 @@ pub fn ship_view_control_update<This: ShipViewControl + ?Sized>(this: &This) {
 
 pub fn ship_view_control_hit_test<This: ShipViewControl + ?Sized>(
     this: &This,
-    mouse: Vector,
+    mouse: Vec3,
 ) -> bool {
-    let mut screen = Vector::default();
+    let mut screen = Vec3::default();
     WindowManager::camera().point_to_screen(
         &mut screen.x,
         &mut screen.y,
@@ -988,13 +983,13 @@ impl Window3D for ShipViewControlBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         ship_view_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         ship_view_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(

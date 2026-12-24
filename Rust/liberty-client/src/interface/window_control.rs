@@ -61,10 +61,8 @@ use crate::interface::window3_d_on_close;
 use crate::interface::window3_d_turn_to;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::PartName;
 use liberty_files::ini::IniReader;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -95,17 +93,17 @@ pub struct WindowControlBase {
     pub this: Weak<Self>,
     pub base: Window3DBase,
     pub object: Rc<Object3D>,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
     pub size: Cell<WindowSize>,
-    pub mouse_area_offset: Cell<Vector>,
+    pub mouse_area_offset: Cell<Vec3>,
     pub tool_tip: Cell<StringId>,
     pub model_file: RefCell<String>,
     pub hardpoint: RefCell<String>,
     pub has_capture: Cell<bool>,
     pub z_enable: Cell<bool>,
-    pub home_position: Cell<Vector>,
+    pub home_position: Cell<Vec3>,
     pub user_object: RefCell<Option<Rc<dyn IControlOwner>>>,
-    pub hardpoint_transform: Cell<Transform>,
+    pub hardpoint_transform: Cell<Affine3>,
     pub hardpoint_found: Cell<bool>,
 }
 
@@ -126,17 +124,17 @@ impl WindowControlBase {
             this: Weak::new(),
             base: Window3DBase::new(),
             object: Object3D::new(),
-            offset: Cell::new(Vector::default()),
+            offset: Cell::new(Vec3::default()),
             size: Cell::new(WindowSize::new()),
-            mouse_area_offset: Cell::new(Vector::default()),
+            mouse_area_offset: Cell::new(Vec3::default()),
             tool_tip: Cell::new(StringId::None),
             model_file: RefCell::new(String::new()),
             hardpoint: RefCell::new(String::new()),
             has_capture: Cell::new(false),
             z_enable: Cell::new(false),
-            home_position: Cell::new(Vector::default()),
+            home_position: Cell::new(Vec3::default()),
             user_object: RefCell::new(None),
-            hardpoint_transform: Cell::new(Transform::identity()),
+            hardpoint_transform: Cell::new(Affine3::IDENTITY),
             hardpoint_found: Cell::new(false),
         }
     }
@@ -183,11 +181,11 @@ impl Default for WindowControlBase {
 pub trait WindowControl: Window3D + IDataViewOwner {
     fn window_control_base(&self) -> &WindowControlBase;
     fn window_control_rc(&self) -> Rc<dyn WindowControl>;
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         self.window3_d_base().transform.get().translation + self.window_control_base().offset.get()
     }
-    fn get_parent_hardpoint(&self, name: Option<&str>, hardpoint: &mut Transform) {
-        *hardpoint = Transform::identity();
+    fn get_parent_hardpoint(&self, name: Option<&str>, hardpoint: &mut Affine3) {
+        *hardpoint = Affine3::IDENTITY;
         if let Some(parent) = parent_control(self) {
             parent.get_hardpoint_transform(name, hardpoint);
         }
@@ -203,7 +201,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     fn read_ini(&self, file: &str) {
         window_control_read_ini(self, file)
     }
-    fn set_offset(&self, offset: Vector) {
+    fn set_offset(&self, offset: Vec3) {
         window_control_set_offset(self, offset)
     }
     fn capture_mouse(&self) {
@@ -212,19 +210,19 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     fn release_mouse(&self) {
         window_control_release_mouse(self)
     }
-    fn mouse_area_transform(&self) -> Transform {
+    fn mouse_area_transform(&self) -> Affine3 {
         let base = self.window_control_base();
         let mut mouse_area = match base.object.instance() {
             Some(instance) if base.object.is_valid() => instance.transform(),
-            _ => Transform::from_translation(
+            _ => Affine3::from_translation(
                 self.window3_d_base().transform.get().translation + base.offset.get(),
             ),
         };
         mouse_area.translation += base.mouse_area_offset.get();
-        mouse_area.orientation = Matrix3::identity();
+        mouse_area.matrix3 = Mat3::IDENTITY;
         mouse_area
     }
-    fn hit_test_own(&self, mouse: Vector) -> bool {
+    fn hit_test_own(&self, mouse: Vec3) -> bool {
         let base = self.window_control_base();
         let hit = base.size.get().hit(self.mouse_area_transform(), mouse);
         if hit {
@@ -282,7 +280,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     fn get_hardpoint_transform(
         &self,
         hardpoint: Option<&str>,
-        hardpoint_transform: &mut Transform,
+        hardpoint_transform: &mut Affine3,
     ) -> bool {
         window_control_get_hardpoint_transform(self, hardpoint, hardpoint_transform)
     }
@@ -335,8 +333,8 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     fn create_wire_static(
         &self,
         name: Option<&str>,
-        position: Vector,
-        size: Vector,
+        position: Vec3,
+        size: Vec3,
         white: bool,
         tool_tip: StringId,
         sides: Option<FrameSides>,
@@ -402,7 +400,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
         name: Option<&str>,
         width: f32,
         height: f32,
-        position: Vector,
+        position: Vec3,
         auto_scroll_bar: bool,
     ) -> Rc<dyn RichTextWindow> {
         let window: Rc<RichTextWindowBase> = new_child(self, name, "RichTextWin", None);
@@ -411,13 +409,13 @@ pub trait WindowControl: Window3D + IDataViewOwner {
         window.set_auto_scroll_bar(auto_scroll_bar);
         window
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         window_control_set_model_offset(self, offset)
     }
     fn on_edit_changed(&self, text: Option<&str>) {
         window_control_on_edit_changed(self, text)
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         window_control_show_at(self, offset)
     }
     fn close_vendor_window(&self) {
@@ -459,7 +457,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     fn set_tool_tip(&self, ids: StringId) {
         window_control_set_tool_tip(self, ids)
     }
-    fn move_hardpoint(&self, delta: Vector) {
+    fn move_hardpoint(&self, delta: Vec3) {
         window_control_move_hardpoint(self, delta)
     }
     fn handle_message(
@@ -470,16 +468,16 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     ) -> bool {
         window_control_handle_message(self, message, sender, value)
     }
-    fn get_hardpoint_orientation(&self) -> Matrix3 {
+    fn get_hardpoint_orientation(&self) -> Mat3 {
         window_control_get_hardpoint_orientation(self)
     }
-    fn get_hardpoint_position(&self) -> Vector {
+    fn get_hardpoint_position(&self) -> Vec3 {
         window_control_get_hardpoint_position(self)
     }
     fn create_scroll(
         &self,
         name: Option<&str>,
-        position: Vector,
+        position: Vec3,
         width: f32,
         height: f32,
         range: ScrollRange,
@@ -499,7 +497,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     fn create_cycle(
         &self,
         name: Option<&str>,
-        position: Vector,
+        position: Vec3,
         width: f32,
         height: f32,
         range: ScrollRange,
@@ -519,7 +517,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     fn create_text_edit(
         &self,
         name: Option<&str>,
-        position: Vector,
+        position: Vec3,
         width: f32,
         height: f32,
         text: String,
@@ -567,8 +565,8 @@ pub(crate) fn move_to_parent<This: Window3D + ?Sized>(this: &This) {
 pub(crate) fn parent_hardpoint<This: WindowControl + ?Sized>(
     this: &This,
     name: Option<&str>,
-) -> Transform {
-    let mut hardpoint = Transform::identity();
+) -> Affine3 {
+    let mut hardpoint = Affine3::IDENTITY;
     this.get_parent_hardpoint(name, &mut hardpoint);
     hardpoint
 }
@@ -581,12 +579,7 @@ pub(crate) fn move_children<This: Window3D + ?Sized>(this: &This) {
     }
 }
 
-pub(crate) fn request_text_tip(
-    ids: StringId,
-    command: UserCommand,
-    position: Vector,
-    offset: Vector,
-) {
+pub(crate) fn request_text_tip(ids: StringId, command: UserCommand, position: Vec3, offset: Vec3) {
     let tip = ToolTipInfo::new();
     tip.text_id.set(ids);
     tip.id.set(ids.0 as i32);
@@ -674,7 +667,7 @@ pub fn window_control_set_model<This: WindowControl + ?Sized>(
         base.object.load(Some(&file), materials, false);
     }
     if let Some(instance) = base.object.instance() {
-        instance.set_transform(Transform::from_translation(
+        instance.set_transform(Affine3::from_translation(
             base.offset.get() + this.window3_d_base().transform.get().translation,
         ));
         instance.update_joints();
@@ -736,7 +729,7 @@ pub fn window_control_read_ini<This: WindowControl + ?Sized>(this: &This, file: 
     }
 }
 
-pub fn window_control_set_offset<This: WindowControl + ?Sized>(this: &This, offset: Vector) {
+pub fn window_control_set_offset<This: WindowControl + ?Sized>(this: &This, offset: Vec3) {
     let base = this.window_control_base();
     let delta = offset - base.offset.get();
     base.offset.set(offset);
@@ -771,7 +764,7 @@ pub fn window_control_release_mouse<This: WindowControl + ?Sized>(this: &This) {
     }
 }
 
-pub fn window_control_hit_test<This: WindowControl + ?Sized>(this: &This, mouse: Vector) -> bool {
+pub fn window_control_hit_test<This: WindowControl + ?Sized>(this: &This, mouse: Vec3) -> bool {
     this.hit_test_own(mouse)
 }
 
@@ -818,7 +811,7 @@ pub fn window_control_handle_command<This: WindowControl + ?Sized>(
     false
 }
 
-pub fn window_control_move_to<This: WindowControl + ?Sized>(this: &This, position: Vector) {
+pub fn window_control_move_to<This: WindowControl + ?Sized>(this: &This, position: Vec3) {
     this.move_to_own(position);
     let base = this.window_control_base();
     if let Some(instance) = base.object.instance() {
@@ -828,7 +821,7 @@ pub fn window_control_move_to<This: WindowControl + ?Sized>(this: &This, positio
     move_children(this);
 }
 
-pub fn window_control_turn_to<This: WindowControl + ?Sized>(this: &This, orientation: Matrix3) {
+pub fn window_control_turn_to<This: WindowControl + ?Sized>(this: &This, orientation: Mat3) {
     window3_d_turn_to(this, orientation);
     if let Some(instance) = this.window_control_base().object.instance() {
         instance.set_orientation(orientation);
@@ -852,7 +845,7 @@ pub fn window_control_update_hardpoint<This: WindowControl + ?Sized>(this: &This
 
     if let Some(parent) = this.window3_d_base().parent() {
         let base = this.window_control_base();
-        let mut transform = Transform::identity();
+        let mut transform = Affine3::IDENTITY;
         if let Some(control) = parent.as_control() {
             let hardpoint = base.hardpoint.borrow().clone();
             base.hardpoint_found
@@ -866,7 +859,7 @@ pub fn window_control_update_hardpoint<This: WindowControl + ?Sized>(this: &This
 pub fn window_control_get_hardpoint_transform<This: WindowControl + ?Sized>(
     this: &This,
     hardpoint: Option<&str>,
-    hardpoint_transform: &mut Transform,
+    hardpoint_transform: &mut Affine3,
 ) -> bool {
     let base = this.window_control_base();
     let found = base
@@ -879,11 +872,11 @@ pub fn window_control_get_hardpoint_transform<This: WindowControl + ?Sized>(
                 .try_get_hardpoint(&PartName::from_optional_name(hardpoint))
         });
     if let Some(found) = found {
-        *hardpoint_transform = Transform::new(found.orientation, found.point);
+        *hardpoint_transform = Affine3::from_mat3_translation(found.orientation, found.point);
         hardpoint_transform.translation += base.offset.get();
         return true;
     }
-    *hardpoint_transform = Transform::identity();
+    *hardpoint_transform = Affine3::IDENTITY;
     hardpoint_transform.translation += base.offset.get();
     false
 }
@@ -902,7 +895,7 @@ pub fn window_control_find_child<This: WindowControl + ?Sized>(
     None
 }
 
-pub fn window_control_set_model_offset<This: WindowControl + ?Sized>(this: &This, offset: Vector) {
+pub fn window_control_set_model_offset<This: WindowControl + ?Sized>(this: &This, offset: Vec3) {
     let base = this.window_control_base();
     base.offset.set(offset);
     if let Some(instance) = base.object.instance() {
@@ -917,7 +910,7 @@ pub fn window_control_on_edit_changed<This: WindowControl + ?Sized>(
 ) {
 }
 
-pub fn window_control_show_at<This: WindowControl + ?Sized>(_this: &This, _offset: Vector) {}
+pub fn window_control_show_at<This: WindowControl + ?Sized>(_this: &This, _offset: Vec3) {}
 
 pub fn window_control_close_vendor_window<This: WindowControl + ?Sized>(_this: &This) {}
 
@@ -972,7 +965,7 @@ pub fn window_control_set_tool_tip<This: WindowControl + ?Sized>(this: &This, id
     this.window_control_base().tool_tip.set(ids);
 }
 
-pub fn window_control_move_hardpoint<This: WindowControl + ?Sized>(this: &This, delta: Vector) {
+pub fn window_control_move_hardpoint<This: WindowControl + ?Sized>(this: &This, delta: Vec3) {
     let transform = &this.window_control_base().hardpoint_transform;
     let mut moved = transform.get();
     moved.translation += delta;
@@ -988,20 +981,14 @@ pub fn window_control_handle_message<This: WindowControl + ?Sized>(
     false
 }
 
-pub fn window_control_get_hardpoint_orientation<This: WindowControl + ?Sized>(
-    this: &This,
-) -> Matrix3 {
+pub fn window_control_get_hardpoint_orientation<This: WindowControl + ?Sized>(this: &This) -> Mat3 {
     if this.window_control_base().hardpoint_found.get() && parent_control(this).is_some() {
-        return this
-            .window_control_base()
-            .hardpoint_transform
-            .get()
-            .orientation;
+        return this.window_control_base().hardpoint_transform.get().matrix3;
     }
-    Matrix3::identity()
+    Mat3::IDENTITY
 }
 
-pub fn window_control_get_hardpoint_position<This: WindowControl + ?Sized>(this: &This) -> Vector {
+pub fn window_control_get_hardpoint_position<This: WindowControl + ?Sized>(this: &This) -> Vec3 {
     if this.window_control_base().hardpoint_found.get() && parent_control(this).is_some() {
         return this
             .window_control_base()
@@ -1009,7 +996,7 @@ pub fn window_control_get_hardpoint_position<This: WindowControl + ?Sized>(this:
             .get()
             .translation;
     }
-    Vector::default()
+    Vec3::default()
 }
 
 impl LinkTree<dyn Window3D> for WindowControlBase {
@@ -1034,13 +1021,13 @@ impl Window3D for WindowControlBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         window_control_turn_to(self, orientation)
     }
     fn on_close(&self) {

@@ -10,10 +10,9 @@ use crate::common::Shape;
 use crate::common::ShapeMap;
 use crate::common::ShapeMapBase;
 use crate::flight::RingClouds;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -77,7 +76,7 @@ pub struct PlanetaryRingsPiece {
     pub this: Weak<Self>,
     pub first_segment: Cell<i32>,
     pub last_segment: Cell<i32>,
-    pub center: Cell<Vector>,
+    pub center: Cell<Vec3>,
     pub radius: Cell<f32>,
 }
 
@@ -106,10 +105,10 @@ pub struct PlanetaryRingsPlanetRing {
     pub segment_count: Cell<i32>,
     pub transition_distance: Cell<f32>,
     pub vertex_count: Cell<i32>,
-    pub vertices: RefCell<Vec<Vector>>,
+    pub vertices: RefCell<Vec<Vec3>>,
     pub piece_count: Cell<i32>,
     pub pieces: RefCell<Vec<Rc<PlanetaryRingsPiece>>>,
-    pub color: Cell<Vector>,
+    pub color: Cell<Vec3>,
     pub opacity: Cell<f32>,
     pub shape: RefCell<Option<Rc<Shape>>>,
     pub detail_shape: RefCell<Option<Rc<Shape>>>,
@@ -140,7 +139,7 @@ impl PlanetaryRingsPlanetRing {
             vertices: RefCell::new(Vec::new()),
             piece_count: Cell::new(0),
             pieces: RefCell::new(Vec::new()),
-            color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             opacity: Cell::new(1.0),
             shape: RefCell::new(None),
             detail_shape: RefCell::new(None),
@@ -244,12 +243,12 @@ impl PlanetaryRingsPlanetRing {
         for _ in 0..segment_count {
             let sine = angle.sin();
             let cosine = angle.cos();
-            vertices.push(zone_transform.rotate_translate(Vector::new(
+            vertices.push(zone_transform.transform_point3(Vec3::new(
                 sine * outer,
                 0.0,
                 cosine * outer,
             )));
-            vertices.push(zone_transform.rotate_translate(Vector::new(
+            vertices.push(zone_transform.transform_point3(Vec3::new(
                 sine * inner,
                 0.0,
                 cosine * inner,
@@ -271,11 +270,10 @@ impl PlanetaryRingsPlanetRing {
 
             let first_vertex = 2 * piece.first_segment.get();
             let last_vertex = 2 * piece.last_segment.get() + 1;
-            let mut low = Vector::default();
-            let mut high = Vector::default();
+            let mut low = Vec3::default();
+            let mut high = Vec3::default();
             for vertex_index in first_vertex..=last_vertex {
-                let vertex: Vector =
-                    vertices[Self::wrap_vertex(vertex_index, vertex_count) as usize];
+                let vertex: Vec3 = vertices[Self::wrap_vertex(vertex_index, vertex_count) as usize];
                 if vertex_index == first_vertex {
                     high = vertex;
                     low = vertex;
@@ -297,13 +295,13 @@ impl PlanetaryRingsPlanetRing {
                 }
             }
 
-            let center = Vector::new(
+            let center = Vec3::new(
                 (high.x + low.x) * 0.5,
                 (high.y + low.y) * 0.5,
                 (high.z + low.z) * 0.5,
             );
             piece.center.set(center);
-            piece.radius.set((high - center).magnitude());
+            piece.radius.set((high - center).length());
             pieces.push(piece);
         }
         self.vertex_count.set(vertex_count);
@@ -419,7 +417,7 @@ impl PlanetaryRingsPlanetRing {
 
         ScopedTextureClamp::new().destruct();
 
-        OpenGl::world_transform(Some(camera), Transform::identity());
+        OpenGl::world_transform(Some(camera), Affine3::IDENTITY);
 
         if !self.set_textures() {
             return;
@@ -474,7 +472,7 @@ impl PlanetaryRingsPlanetRing {
     pub fn required_zone(&self) -> Rc<dyn UniverseZone> {
         self.zone.borrow().clone().expect("The ring has no zone.")
     }
-    pub fn get_piece_position(&self, piece: i32) -> Option<Vector> {
+    pub fn get_piece_position(&self, piece: i32) -> Option<Vec3> {
         if piece < self.piece_count.get() {
             return Some(self.pieces.borrow()[piece as usize].center.get());
         }
@@ -505,7 +503,7 @@ impl UniverseZoneImmersion for PlanetaryRingsPlanetRing {
     fn universe_zone_immersion_rc(&self) -> Rc<dyn UniverseZoneImmersion> {
         self.rc()
     }
-    fn get_immersion(&self, position: Vector) -> f32 {
+    fn get_immersion(&self, position: Vec3) -> f32 {
         let Some(zone) = self.zone.borrow().clone() else {
             return 0.0;
         };
@@ -520,7 +518,7 @@ impl UniverseZoneImmersion for PlanetaryRingsPlanetRing {
         let outer_fade_squared = (outer + transition_distance) * (outer + transition_distance);
         let inner_fade_squared = (inner - transition_distance) * (inner - transition_distance);
 
-        let local = zone.get_transform().inverse_rotate_translate(position);
+        let local = zone.get_transform().inverse().transform_point3(position);
 
         let from_plane = local.y.abs();
         let vertical_fade = if from_plane < height {

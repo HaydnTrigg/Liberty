@@ -1,7 +1,7 @@
 use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -11,7 +11,7 @@ use std::rc::Weak;
 pub struct MovePlayerAction {
     pub this: Weak<Self>,
     pub base: TriggerActionBase,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub range_squared: Cell<f32>,
 }
 
@@ -20,7 +20,7 @@ impl MovePlayerAction {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: TriggerActionBase::new(mission.clone()),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             range_squared: Cell::new(0.0),
         })
     }

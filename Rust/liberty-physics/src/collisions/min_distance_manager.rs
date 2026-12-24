@@ -9,9 +9,10 @@ use crate::simulation::{
     MovementType, MovementTypeExtensions, PhantomController, PhysicsEnvironment, RealObject,
 };
 use crate::utility::{
-    DiffHash, FloatPoint, IDiffHashComparer, IndexedVectorList, ListPool, MinList, NumericLimits,
-    OptLink, WeakLink, identity_hash_option, same, same_option,
+    DiffHash, IDiffHashComparer, IndexedVectorList, ListPool, MinList, NumericLimits, OptLink,
+    WeakLink, identity_hash_option, same, same_option,
 };
+use glam::Vec3;
 
 #[derive(Clone, Default)]
 pub struct LedgePairKey {
@@ -150,22 +151,19 @@ impl MinDistanceManager {
 
         match first_single_ledge {
             None => {
-                let mut second_center_in_first_object_space = FloatPoint::default();
                 let second_core = second_object.physical_core.get();
-                let mut second_center = FloatPoint::default();
+                let mut second_center = Vec3::default();
                 second_core
                     .calculate_position_at(environment.current_time.get(), &mut second_center);
                 let first_search_radius: f32 = second_core.upper_limit_radius.get()
                     + first_object.extra_radius.get()
                     + scan_radius;
                 let first_object_cache = first_object.get_cache_object_no_lock();
-                first_object_cache
+                let second_center_in_first_object_space = first_object_cache
                     .world_from_object
                     .get()
-                    .inverse_transform_point(
-                        &second_center,
-                        &mut second_center_in_first_object_space,
-                    );
+                    .inverse()
+                    .transform_point3(second_center);
                 first_object.surface_manager.get_all_ledges_within_radius(
                     &second_center_in_first_object_space,
                     first_search_radius,
@@ -181,21 +179,18 @@ impl MinDistanceManager {
 
         match second_single_ledge {
             None => {
-                let mut first_center_in_second_object_space = FloatPoint::default();
                 let first_core = first_object.physical_core.get();
-                let mut first_center = FloatPoint::default();
+                let mut first_center = Vec3::default();
                 first_core.calculate_position_at(environment.current_time.get(), &mut first_center);
                 let second_search_radius: f32 = first_core.upper_limit_radius.get()
                     + second_object.extra_radius.get()
                     + scan_radius;
                 let second_object_cache = second_object.get_cache_object_no_lock();
-                second_object_cache
+                let first_center_in_second_object_space = second_object_cache
                     .world_from_object
                     .get()
-                    .inverse_transform_point(
-                        &first_center,
-                        &mut first_center_in_second_object_space,
-                    );
+                    .inverse()
+                    .transform_point3(first_center);
                 second_object.surface_manager.get_all_ledges_within_radius(
                     &first_center_in_second_object_space,
                     second_search_radius,
@@ -423,9 +418,7 @@ impl MinDistanceManager {
         environment.octree_manager.remove_octree_element(&element);
 
         let object_position = core.world_from_core_last_psi.get().translation;
-        let mut center = element.center.get();
-        center.set(&object_position);
-        element.center.set(center);
+        element.center.set(object_position);
 
         let hull_manager = real_object;
 

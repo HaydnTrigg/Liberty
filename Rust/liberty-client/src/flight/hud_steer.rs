@@ -12,9 +12,7 @@ use crate::flight::SpaceMath;
 use crate::interface::InterfaceColors;
 use crate::interface::Object3D;
 use crate::interface::WindowManager;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::Ship;
@@ -59,17 +57,17 @@ impl HudSteer {
     pub fn get_length(&self) -> f32 {
         let y = Hud::mouse_y();
         let x = Mouse::position().x;
-        let center = Vector::new(
+        let center = Vec3::new(
             (DisplayManager::screen_width() / 2) as f32,
             (DisplayManager::screen_height() / 2) as f32,
             0.0,
         );
         let scaled_range = self.range * DisplayManager::layout_width() as f32 / 800.0;
-        let direction = (Vector::new(x as f32, FloatConversion::float_to_int(y) as f32, 0.0)
+        let direction = (Vec3::new(x as f32, FloatConversion::float_to_int(y) as f32, 0.0)
             - center)
             / -scaled_range;
         let inner = self.radius / self.range;
-        let mut length = direction.magnitude();
+        let mut length = direction.length();
         if length > 1.0 {
             length = 1.0;
         }
@@ -130,15 +128,14 @@ impl IHudItem for HudSteer {
 
         WindowManager::begin_draw();
         self.arrow.set_color(InterfaceColors::light_blue_alpha());
-        let mut rotation = Matrix3::default();
-        rotation.set_orientation(0.0, -angle * (180.0 / std::f32::consts::PI), 0.0);
+        let rotation = Mat3::from_rotation_z(-angle);
         let camera = WindowManager::get_camera();
         let mut along = 0.15f32;
         while along < length {
-            let mut position = rotation * Vector::new(0.0, along * 0.265, 0.0);
+            let mut position = rotation * Vec3::new(0.0, along * 0.265, 0.0);
             position.z = -1.0;
-            let mut transform = Transform::new(rotation, position);
-            transform.orientation.scale(along * 0.5 + 0.1);
+            let transform =
+                Affine3::from_mat3_translation(rotation * (along * 0.5 + 0.1), position);
             self.arrow.set_transform(transform);
             self.arrow.update_instance();
             self.arrow.draw_instance(&camera, false);

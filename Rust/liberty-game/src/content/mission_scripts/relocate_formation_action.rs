@@ -5,9 +5,7 @@ use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
 use crate::content::players::ContentPlayer;
 use crate::content::space::NpcGroups;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -19,7 +17,7 @@ pub struct RelocateFormationAction {
     pub this: Weak<Self>,
     pub base: TriggerActionBase,
     pub ship: RefCell<String>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
 }
 
 impl RelocateFormationAction {
@@ -28,7 +26,7 @@ impl RelocateFormationAction {
             this: this.clone(),
             base: TriggerActionBase::new(mission.clone()),
             ship: RefCell::new(String::new()),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -58,7 +56,7 @@ impl TriggerAction for RelocateFormationAction {
         let y = ini.get_float(2);
         let x = ini.get_float(1);
         let mut transform = self.transform.get();
-        transform.translation = Vector::new(x, y, z);
+        transform.translation = Vec3::new(x, y, z);
         TriggerActionBase::read_orientation(ini, 4, &mut transform);
         self.transform.set(transform);
     }
@@ -74,8 +72,8 @@ impl TriggerAction for RelocateFormationAction {
         let followers = NpcGroups::collect_followers(leader.npc_directives_base().leader.get());
         let formation = leader.npc_directives_base().formation.borrow().clone();
         for follower in followers {
-            let mut offset = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut offset = Vec3::default();
+            let mut orientation = Mat3::default();
             formation
                 .as_ref()
                 .expect("The leader has no formation.")
@@ -86,15 +84,10 @@ impl TriggerAction for RelocateFormationAction {
                 );
             let transform = self.transform.get();
             let mut place = transform;
-            place.translation = transform.rotate_translate(offset);
-            place.orientation = transform.orientation * orientation;
+            place.translation = transform.transform_point3(offset);
+            place.matrix3 = transform.matrix3 * orientation;
             let system = mission.owner_system().get_id();
-            NpcGroups::relocate_ship(
-                follower.get_id(),
-                system,
-                place.translation,
-                place.orientation,
-            );
+            NpcGroups::relocate_ship(follower.get_id(), system, place.translation, place.matrix3);
         }
     }
 }

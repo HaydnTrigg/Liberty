@@ -1,10 +1,8 @@
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::text::TextLibrary;
 use liberty_game::common::AttributeStackNode;
 use liberty_game::common::AttributeStackNodeOperation;
@@ -241,8 +239,8 @@ impl TextRenderContext for TestContext {
 }
 
 struct TestCamera {
-    position: Vector,
-    orientation: Matrix3,
+    position: Vec3,
+    orientation: Mat3,
     pane: ViewPane,
     z_near: f32,
     horizontal: f32,
@@ -250,14 +248,14 @@ struct TestCamera {
 }
 
 impl IFxCamera for TestCamera {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         self.position
     }
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         self.orientation
     }
-    fn inverse_transform(&self) -> Transform {
-        Transform::identity()
+    fn inverse_transform(&self) -> Affine3 {
+        Affine3::IDENTITY
     }
 }
 
@@ -286,7 +284,7 @@ impl IRenderCamera for TestCamera {
     fn vertical_projection_constant(&self) -> f32 {
         self.vertical
     }
-    fn object_visibility(&self, _view_position: Vector, _radius: f32) -> Visibility {
+    fn object_visibility(&self, _view_position: Vec3, _radius: f32) -> Visibility {
         Visibility::Undetermined
     }
     fn point_to_screen(
@@ -294,11 +292,11 @@ impl IRenderCamera for TestCamera {
         _screen_x: &mut f32,
         _screen_y: &mut f32,
         _depth: &mut f32,
-        _world_vector: Vector,
+        _world_vector: Vec3,
     ) -> bool {
         false
     }
-    fn screen_to_point(&self, _world_vector: &mut Vector, _screen_x: f32, _screen_y: f32) -> f32 {
+    fn screen_to_point(&self, _world_vector: &mut Vec3, _screen_x: f32, _screen_y: f32) -> f32 {
         0.0
     }
 }
@@ -1101,7 +1099,7 @@ fn marker(system: u32, ids: u32, x: f32, y: f32, z: f32) -> Rc<FormattedTextNavi
     let marker = FormattedTextNavigationMarker::new();
     marker.system.set(SystemId::new(system));
     marker.ids_name.set(StringId(ids));
-    marker.position.set(Vector::new(x, y, z));
+    marker.position.set(Vec3::new(x, y, z));
     marker
 }
 
@@ -1278,14 +1276,14 @@ fn dump_formatted_text(out: &mut String) {
         .expect("marker")
         .required_marker()
         .position
-        .set(Vector::new(1.55, -2.0, 1e30));
+        .set(Vec3::new(1.55, -2.0, 1e30));
     let _ = writeln!(out, "F near marker equal={}", different.equal(&text) as i32);
     different
         .find_argument(0, FormattedArgumentType::NavigationMarker)
         .expect("marker")
         .required_marker()
         .position
-        .set(Vector::new(1.7, -2.0, 1e30));
+        .set(Vec3::new(1.7, -2.0, 1e30));
     let _ = writeln!(out, "F far marker equal={}", different.equal(&text) as i32);
     for (index, kind) in [
         (0u8, FormattedArgumentType::Int),
@@ -1835,8 +1833,8 @@ fn dump_conversions(out: &mut String) {
 
     let cameras: Vec<Rc<dyn IRenderCamera>> = vec![
         Rc::new(TestCamera {
-            position: Vector::new(0.0, 0.0, 0.0),
-            orientation: Matrix3::identity(),
+            position: Vec3::new(0.0, 0.0, 0.0),
+            orientation: Mat3::IDENTITY,
             pane: ViewPane {
                 left: 0,
                 top: 0,
@@ -1848,8 +1846,12 @@ fn dump_conversions(out: &mut String) {
             vertical: -886.8,
         }),
         Rc::new(TestCamera {
-            position: Vector::new(100.0, -50.0, 25.0),
-            orientation: Matrix3::new([0.8, 0.0, -0.6], [0.0, 1.0, 0.0], [0.6, 0.0, 0.8]),
+            position: Vec3::new(100.0, -50.0, 25.0),
+            orientation: Mat3::from_cols(
+                Vec3::new(0.8, 0.0, 0.6),
+                Vec3::new(0.0, 1.0, 0.0),
+                Vec3::new(-0.6, 0.0, 0.8),
+            ),
             pane: ViewPane {
                 left: 100,
                 top: 50,
@@ -1863,13 +1865,13 @@ fn dump_conversions(out: &mut String) {
     ];
     for (camera_index, camera) in cameras.iter().enumerate() {
         for (center, radius) in [
-            (Vector::new(0.0, 0.0, -100.0), 10.0f32),
-            (Vector::new(30.0, -20.0, -50.0), 5.0),
-            (Vector::new(0.0, 0.0, 100.0), 10.0),
-            (Vector::new(1.0, 1.0, -0.5), 3.0),
-            (Vector::new(500.0, 0.0, -10.0), 1.0),
-            (Vector::new(120.0, -40.0, -200.0), 400.0),
-            (Vector::new(0.0, 0.0, -1.0), 0.0),
+            (Vec3::new(0.0, 0.0, -100.0), 10.0f32),
+            (Vec3::new(30.0, -20.0, -50.0), 5.0),
+            (Vec3::new(0.0, 0.0, 100.0), 10.0),
+            (Vec3::new(1.0, 1.0, -0.5), 3.0),
+            (Vec3::new(500.0, 0.0, -10.0), 1.0),
+            (Vec3::new(120.0, -40.0, -200.0), 400.0),
+            (Vec3::new(0.0, 0.0, -1.0), 0.0),
         ] {
             let (mut x, mut y, mut screen_radius) = (0.0f32, 0.0f32, 0.0f32);
             let visible = ScreenProjection::get_bounding_circle(

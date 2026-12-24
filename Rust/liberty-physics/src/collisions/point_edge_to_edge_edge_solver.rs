@@ -1,13 +1,13 @@
 use crate::collisions::{Solver3D, Solver3DBase};
-use crate::utility::{FloatPoint, TransformMatrix};
+use glam::{Affine3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PointEdgeToEdgeEdgeSolver {
     pub base: Solver3DBase,
-    pub point_object: FloatPoint,
-    pub neighbor_edge_direction_object: FloatPoint,
-    pub edge_start_object: FloatPoint,
-    pub edge_direction_object: FloatPoint,
+    pub point_object: Vec3,
+    pub neighbor_edge_direction_object: Vec3,
+    pub edge_start_object: Vec3,
+    pub edge_direction_object: Vec3,
 }
 
 impl Solver3D for PointEdgeToEdgeEdgeSolver {
@@ -21,32 +21,25 @@ impl Solver3D for PointEdgeToEdgeEdgeSolver {
 
     fn get_value(
         &mut self,
-        first_world_from_object: &mut TransformMatrix,
-        second_world_from_object: &mut TransformMatrix,
+        first_world_from_object: &mut Affine3,
+        second_world_from_object: &mut Affine3,
     ) -> f32 {
         let solver = self;
 
-        let mut point_world = FloatPoint::default();
-        let mut neighbor_edge_direction_world = FloatPoint::default();
-        let mut edge_start_world = FloatPoint::default();
-        let mut edge_direction_world = FloatPoint::default();
-        first_world_from_object.transform_point(&solver.point_object, &mut point_world);
-        first_world_from_object.transform_vector(
-            &solver.neighbor_edge_direction_object,
-            &mut neighbor_edge_direction_world,
-        );
-        second_world_from_object.transform_point(&solver.edge_start_object, &mut edge_start_world);
-        second_world_from_object
-            .transform_vector(&solver.edge_direction_object, &mut edge_direction_world);
+        let point_world = first_world_from_object.transform_point3(solver.point_object);
+        let neighbor_edge_direction_world =
+            first_world_from_object.transform_vector3(solver.neighbor_edge_direction_object);
+        let edge_start_world = second_world_from_object.transform_point3(solver.edge_start_object);
+        let edge_direction_world =
+            second_world_from_object.transform_vector3(solver.edge_direction_object);
 
         let edge_start_to_point = point_world - edge_start_world;
 
-        let mut perpendicular = FloatPoint::default();
-        perpendicular.calculate_cross_product(&edge_direction_world, &edge_start_to_point);
-        let perpendicular_input = perpendicular;
-        perpendicular
-            .calculate_cross_product_and_normalize(&perpendicular_input, &edge_direction_world);
+        let perpendicular_input = edge_direction_world.cross(edge_start_to_point);
+        let perpendicular = perpendicular_input
+            .cross(edge_direction_world)
+            .normalize_or_zero();
 
-        perpendicular.dot_product(&neighbor_edge_direction_world)
+        perpendicular.dot(neighbor_edge_direction_world)
     }
 }

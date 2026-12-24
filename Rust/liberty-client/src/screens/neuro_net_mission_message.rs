@@ -45,8 +45,7 @@ use crate::screens::formatted_text_list;
 use crate::screens::same_object;
 use crate::screens::to_upper_invariant;
 use crate::screens::write_neuro_net_text;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::FormattedText;
 use liberty_game::common::GoodId;
@@ -179,9 +178,9 @@ impl NeuroNetMissionMessage {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.401, 0.237, 0.0),
+                offset: Vec3::new(0.401, 0.237, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.018, 0.018, 0.0),
+                size: Vec3::new(0.018, 0.018, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,
@@ -273,13 +272,13 @@ impl Window3D for NeuroNetMissionMessage {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -322,7 +321,7 @@ impl Window3D for NeuroNetMissionMessage {
             Some("MissionMessageTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.417, 0.258, 0.0),
+                position: Vec3::new(-0.417, 0.258, 0.0),
                 hardpoint: None,
                 width: 0.837,
                 height: 0.06,
@@ -347,8 +346,8 @@ impl Window3D for NeuroNetMissionMessage {
                     Some("MMYesButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(-0.23, -0.209, 0.0),
-                        size: Vector::new(0.1, 0.026, 0.0),
+                        position: Vec3::new(-0.23, -0.209, 0.0),
+                        size: Vec3::new(0.1, 0.026, 0.0),
                         white: false,
                         tool_tip: NeuroNetMissionMessage::IDS_ACCEPT_TIP,
                         command: UserCommand::None,
@@ -359,7 +358,7 @@ impl Window3D for NeuroNetMissionMessage {
                     Some("MMYesText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(-0.33, -0.187, 0.0),
+                        position: Vec3::new(-0.33, -0.187, 0.0),
                         hardpoint: None,
                         width: 0.198,
                         height: 0.03,
@@ -376,8 +375,8 @@ impl Window3D for NeuroNetMissionMessage {
                     Some("MMNoButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(0.0, -0.209, 0.0),
-                        size: Vector::new(0.1, 0.026, 0.0),
+                        position: Vec3::new(0.0, -0.209, 0.0),
+                        size: Vec3::new(0.1, 0.026, 0.0),
                         white: false,
                         tool_tip: NeuroNetMissionMessage::IDS_DECLINE_TIP,
                         command: UserCommand::None,
@@ -388,7 +387,7 @@ impl Window3D for NeuroNetMissionMessage {
                     Some("MMNoText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(-0.098, -0.187, 0.0),
+                        position: Vec3::new(-0.098, -0.187, 0.0),
                         hardpoint: None,
                         width: 0.198,
                         height: 0.03,
@@ -405,8 +404,8 @@ impl Window3D for NeuroNetMissionMessage {
                     Some("MMLaterButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(0.23, -0.209, 0.0),
-                        size: Vector::new(0.1, 0.026, 0.0),
+                        position: Vec3::new(0.23, -0.209, 0.0),
+                        size: Vec3::new(0.1, 0.026, 0.0),
                         white: false,
                         tool_tip: NeuroNetMissionMessage::IDS_POSTPONE_TIP,
                         command: UserCommand::None,
@@ -417,7 +416,7 @@ impl Window3D for NeuroNetMissionMessage {
                     Some("MMLaterText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(0.132, -0.187, 0.0),
+                        position: Vec3::new(0.132, -0.187, 0.0),
                         hardpoint: None,
                         width: 0.198,
                         height: 0.03,
@@ -435,8 +434,8 @@ impl Window3D for NeuroNetMissionMessage {
                     Some("MMOkButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(-0.012, -0.209, 0.0),
-                        size: Vector::new(0.1, 0.026, 0.0),
+                        position: Vec3::new(-0.012, -0.209, 0.0),
+                        size: Vec3::new(0.1, 0.026, 0.0),
                         white: false,
                         tool_tip: StringId::None,
                         command: UserCommand::None,
@@ -447,7 +446,7 @@ impl Window3D for NeuroNetMissionMessage {
                     Some("MMOkText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(-0.109, -0.187, 0.0),
+                        position: Vec3::new(-0.109, -0.187, 0.0),
                         hardpoint: None,
                         width: 0.195,
                         height: 0.03,
@@ -466,8 +465,8 @@ impl Window3D for NeuroNetMissionMessage {
                 Some("DropCargoButton"),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(-0.184, -0.209, 0.0),
-                    size: Vector::new(0.133, 0.026, 0.0),
+                    position: Vec3::new(-0.184, -0.209, 0.0),
+                    size: Vec3::new(0.133, 0.026, 0.0),
                     white: false,
                     tool_tip: NeuroNetMissionMessage::IDS_DROP_CARGO_TIP,
                     command: UserCommand::None,
@@ -478,7 +477,7 @@ impl Window3D for NeuroNetMissionMessage {
                 Some("DropCargoText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: Vector::new(-0.313, -0.187, 0.0),
+                    position: Vec3::new(-0.313, -0.187, 0.0),
                     hardpoint: None,
                     width: 0.26,
                     height: 0.03,
@@ -492,8 +491,8 @@ impl Window3D for NeuroNetMissionMessage {
                 Some("DCCancelButton"),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(0.18, -0.209, 0.0),
-                    size: Vector::new(0.133, 0.026, 0.0),
+                    position: Vec3::new(0.18, -0.209, 0.0),
+                    size: Vec3::new(0.133, 0.026, 0.0),
                     white: false,
                     tool_tip: NeuroNetMissionMessage::IDS_KEEP_CARGO_TIP,
                     command: UserCommand::None,
@@ -504,7 +503,7 @@ impl Window3D for NeuroNetMissionMessage {
                 Some("DCCancelText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: Vector::new(0.05, -0.187, 0.0),
+                    position: Vec3::new(0.05, -0.187, 0.0),
                     hardpoint: None,
                     width: 0.26,
                     height: 0.03,
@@ -536,7 +535,7 @@ impl Window3D for NeuroNetMissionMessage {
             Some("MissionMessageText"),
             0.77,
             0.37,
-            Vector::new(-0.39, 0.276, -1.288),
+            Vec3::new(-0.39, 0.276, -1.288),
             true,
         );
         *self.text.borrow_mut() = Some(text.clone());
@@ -545,7 +544,7 @@ impl Window3D for NeuroNetMissionMessage {
         text.clear();
         text.append(&list);
 
-        self.set_offset(Vector::new(0.0, 0.076, -1.288));
+        self.set_offset(Vec3::new(0.0, 0.076, -1.288));
         self.move_to(self.base.base.transform.get().translation);
         NeuroNet::close_window();
         NavBar::resume_pending_entry(true);

@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use crate::simulation::*;
-use crate::utility::*;
+use glam::{Quat, Vec3};
 
 pub type Ball = RealObject;
 
@@ -18,8 +18,8 @@ impl RealObject {
         parent_cluster: &Rc<Cluster>,
         radius: f32,
         real_object_template: &RealObjectTemplate,
-        rotation: &FloatQuaternion,
-        position: &FloatPoint,
+        rotation: &Quat,
+        position: &Vec3,
     ) -> Rc<RealObject> {
         let surface_manager: Rc<dyn SurfaceManager> = RealObject::ball_surface_manager();
         let ball = RealObject::new(

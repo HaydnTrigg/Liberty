@@ -15,10 +15,9 @@ use crate::interface::window3_d_draw;
 use crate::interface::window3_d_place;
 use crate::interface::window3_d_setup;
 use crate::interface::window3_d_update;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::Costume;
 use liberty_game::common::CostumeDescriptions;
 use liberty_graphics::CompareFunction;
@@ -73,15 +72,13 @@ impl UIWindowDeform {
         }
     }
     pub fn place_character(&self) {
-        let mut character_transform = Transform::identity();
-        character_transform
-            .orientation
-            .set_orientation(0.0, 0.0, 180.0);
+        let character_transform = Affine3::from_mat3_translation(
+            Mat3::from_rotation_y(180.0f32.to_radians()),
+            Vec3::new(0.0, 0.0, self.distance.get()),
+        );
         self.character.set_floor_height(self.floor_height.get());
-        character_transform.translation = Vector::new(0.0, 0.0, self.distance.get());
         self.character.set_position(character_transform.translation);
-        self.character
-            .set_orientation(character_transform.orientation);
+        self.character.set_orientation(character_transform.matrix3);
     }
     pub fn set_costume(&self, name: Option<&str>) {
         self.release_character();
@@ -131,7 +128,7 @@ impl Window3D for UIWindowDeform {
         self.character.delete();
         window3_d_delete(self);
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         let mut transform = self.window3_d_base().transform.get();
         transform.translation = position;
         self.window3_d_base().transform.set(transform);
@@ -140,20 +137,20 @@ impl Window3D for UIWindowDeform {
             self.character.advance(0.0);
         }
     }
-    fn place(&self, placement: Transform) {
+    fn place(&self, placement: Affine3) {
         let width = self.box_width.get();
         let height = self.box_height.get();
         let mut placed = placement;
-        placed.translation = placement.translation
-            + placement.orientation * Vector::new(width * 0.5, height * -0.5, 0.0);
+        placed.translation =
+            placement.translation + placement.matrix3 * Vec3::new(width * 0.5, height * -0.5, 0.0);
         window3_d_place(self, placed);
 
         let transform = self.window3_d_base().transform.get();
-        let top_left = transform * Vector::new(width * -0.5, height * 0.5, 0.0);
-        let bottom_right = transform * Vector::new(width * 0.5, height * -0.5, 0.0);
+        let top_left = transform.transform_point3(Vec3::new(width * -0.5, height * 0.5, 0.0));
+        let bottom_right = transform.transform_point3(Vec3::new(width * 0.5, height * -0.5, 0.0));
 
-        let mut screen_top_left = Vector::default();
-        let mut screen_bottom_right = Vector::default();
+        let mut screen_top_left = Vec3::default();
+        let mut screen_bottom_right = Vec3::default();
         let camera = WindowManager::camera();
         camera.point_to_screen(
             &mut screen_top_left.x,

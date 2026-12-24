@@ -23,10 +23,9 @@ use crate::common::external_equip_update;
 use crate::common::notifications::EquipDebrisNotification;
 use crate::common::notifications::EquipDetachedNotification;
 use crate::common::notifications::Notification;
+use glam::{Affine3, Vec3};
 use liberty_engine::components::EngineHost;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::JointInfo;
 use liberty_engine::scene::JointType;
@@ -45,7 +44,7 @@ pub struct AttachedEquipBase {
     pub fate: Cell<DamageEntrySubObjectFate>,
     pub sphere_cached: Cell<bool>,
     pub sphere_radius: Cell<f32>,
-    pub sphere_center: Cell<Vector>,
+    pub sphere_center: Cell<Vec3>,
 }
 
 impl AttachedEquipBase {
@@ -67,7 +66,7 @@ impl AttachedEquipBase {
             fate: Cell::new(DamageEntrySubObjectFate::Destroyed),
             sphere_cached: Cell::new(false),
             sphere_radius: Cell::new(0.0),
-            sphere_center: Cell::new(Vector::default()),
+            sphere_center: Cell::new(Vec3::default()),
         }
     }
     pub fn cast_equip(equip: Option<&Rc<dyn Equip>>) -> Option<Rc<dyn AttachedEquip>> {
@@ -228,7 +227,7 @@ pub trait AttachedEquip: ExternalEquip {
     fn retrieve_debris_object(&self) -> Option<Rc<dyn GameObject>> {
         self.attached_equip_base().debris_object.borrow_mut().take()
     }
-    fn compute_bounding_sphere(&self, radius: &mut f32, center: &mut Vector) {
+    fn compute_bounding_sphere(&self, radius: &mut f32, center: &mut Vec3) {
         attached_equip_compute_bounding_sphere(self, radius, center)
     }
 }
@@ -309,9 +308,9 @@ pub fn attached_equip_disconnect<This: AttachedEquip + ?Sized>(this: &This) {
     if this.is_connected() {
         let fate = this.attached_equip_base().fate.get();
         if fate == DamageEntrySubObjectFate::Debris {
-            let mut parent_impulse = Vector::default();
-            let mut child_impulse = Vector::default();
-            let mut point = Vector::default();
+            let mut parent_impulse = Vec3::default();
+            let mut child_impulse = Vec3::default();
+            let mut point = Vec3::default();
             ExplosiveImpulses::compute(
                 this.get_root_instance().as_ref(),
                 &mut parent_impulse,
@@ -358,9 +357,9 @@ pub fn attached_equip_disconnect<This: AttachedEquip + ?Sized>(this: &This) {
 
 pub fn attached_equip_get_velocity<This: AttachedEquip + ?Sized>(
     this: &This,
-    velocity: &mut Vector,
+    velocity: &mut Vec3,
 ) -> bool {
-    *velocity = Vector::new(0.0, 0.0, 0.0);
+    *velocity = Vec3::new(0.0, 0.0, 0.0);
     if this.is_connected()
         && let Some(object) = this.required_attachment().get_physics_owner()
     {
@@ -372,9 +371,9 @@ pub fn attached_equip_get_velocity<This: AttachedEquip + ?Sized>(
 
 pub fn attached_equip_get_center_of_mass<This: AttachedEquip + ?Sized>(
     this: &This,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) -> bool {
-    *center = Vector::new(0.0, 0.0, 0.0);
+    *center = Vec3::new(0.0, 0.0, 0.0);
     if !this.is_connected() {
         return false;
     }
@@ -382,8 +381,8 @@ pub fn attached_equip_get_center_of_mass<This: AttachedEquip + ?Sized>(
     *center = this
         .required_attachment()
         .get_root_instance()
-        .map_or(Transform::identity(), |root| root.transform())
-        * this.attached_equip_base().sphere_center.get();
+        .map_or(Affine3::IDENTITY, |root| root.transform())
+        .transform_point3(this.attached_equip_base().sphere_center.get());
     true
 }
 
@@ -419,11 +418,11 @@ pub fn attached_equip_get_root_instance<This: AttachedEquip + ?Sized>(
 pub fn attached_equip_compute_bounding_sphere<This: AttachedEquip + ?Sized>(
     this: &This,
     radius: &mut f32,
-    center: &mut Vector,
+    center: &mut Vec3,
 ) {
     let Some(root) = this.get_root_instance() else {
         *radius = -1.0;
-        *center = Vector::default();
+        *center = Vec3::default();
         return;
     };
     let (root_radius, root_center) = root.get_bounding_sphere(true);

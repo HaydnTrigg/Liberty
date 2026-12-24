@@ -1,10 +1,10 @@
 use crate::common::ObjectId;
 use crate::common::SystemId;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 
 #[derive(Clone, Copy, Default)]
 pub struct BestPathWaypoint {
-    pub position: Vector,
+    pub position: Vec3,
     pub object: ObjectId,
     pub system: SystemId,
 }
@@ -12,7 +12,7 @@ pub struct BestPathWaypoint {
 impl BestPathWaypoint {
     pub fn new() -> Self {
         Self {
-            position: Vector::new(0.0, 0.0, 0.0),
+            position: Vec3::new(0.0, 0.0, 0.0),
             object: ObjectId::none(),
             system: SystemId::none(),
         }

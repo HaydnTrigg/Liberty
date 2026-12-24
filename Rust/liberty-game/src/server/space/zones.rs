@@ -5,8 +5,7 @@ use crate::common::Universe;
 use crate::common::WeightedVector;
 use crate::common::ZoneProperties;
 use crate::common::ZoneShape;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::rc::Rc;
 
 pub struct Zones;
@@ -28,13 +27,13 @@ impl Zones {
         };
         *population = found.get_population();
     }
-    pub fn get_position(zone: u32) -> Vector {
+    pub fn get_position(zone: u32) -> Vec3 {
         match Universe::get_zone(zone) {
             Some(found) => found.get_position(),
-            None => Vector::new(0.0, 0.0, 0.0),
+            None => Vec3::new(0.0, 0.0, 0.0),
         }
     }
-    pub fn get_orientation(zone: u32, orientation: &mut Matrix3) {
+    pub fn get_orientation(zone: u32, orientation: &mut Mat3) {
         let Some(found) = Universe::get_zone(zone) else {
             return;
         };
@@ -46,7 +45,7 @@ impl Zones {
             None => 0.0,
         }
     }
-    pub fn get_size(zone: u32, size: &mut Vector) {
+    pub fn get_size(zone: u32, size: &mut Vec3) {
         let Some(found) = Universe::get_zone(zone) else {
             return;
         };
@@ -59,13 +58,13 @@ impl Zones {
         };
         *shape = found.get_shape();
     }
-    pub fn classify_point(zone: u32, position: Vector) -> f32 {
+    pub fn classify_point(zone: u32, position: Vec3) -> f32 {
         match Universe::get_zone(zone) {
             Some(found) => found.classify_point(position),
             None => 1.0,
         }
     }
-    pub fn get_distance(zone: u32, position: Vector) -> f32 {
+    pub fn get_distance(zone: u32, position: Vec3) -> f32 {
         match Universe::get_zone(zone) {
             Some(found) => found.get_distance(position),
             None => 0.0,

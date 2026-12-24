@@ -31,10 +31,9 @@ use crate::interface::WindowManager;
 use crate::screens::Player;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
+use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::PartName;
 use liberty_engine::scene::animation::ScriptInstance;
@@ -103,8 +102,8 @@ pub struct CharacterObject {
     pub motions: Cell<i32>,
     pub aims: Cell<i32>,
     pub dirty: Cell<bool>,
-    pub last_position: Cell<Vector>,
-    pub last_orientation: Cell<Matrix3>,
+    pub last_position: Cell<Vec3>,
+    pub last_orientation: Cell<Mat3>,
     pub has_last: Cell<bool>,
     pub uses_shared_model: Cell<bool>,
 }
@@ -176,8 +175,8 @@ impl CharacterObject {
             motions: Cell::new(0),
             aims: Cell::new(0),
             dirty: Cell::new(false),
-            last_position: Cell::new(Vector::default()),
-            last_orientation: Cell::new(Matrix3::default()),
+            last_position: Cell::new(Vec3::default()),
+            last_orientation: Cell::new(Mat3::default()),
             has_last: Cell::new(false),
             uses_shared_model: Cell::new(false),
         });
@@ -289,21 +288,21 @@ impl CharacterObject {
     pub fn same_bits(first: f32, second: f32) -> bool {
         first.to_bits() == second.to_bits()
     }
-    pub fn same_bits_vector_vector(first: Vector, second: Vector) -> bool {
+    pub fn same_bits_vector_vector(first: Vec3, second: Vec3) -> bool {
         Self::same_bits(first.x, second.x)
             && Self::same_bits(first.y, second.y)
             && Self::same_bits(first.z, second.z)
     }
-    pub fn same_bits_matrix3_matrix3(first: Matrix3, second: Matrix3) -> bool {
-        Self::same_bits(first.m00, second.m00)
-            && Self::same_bits(first.m01, second.m01)
-            && Self::same_bits(first.m02, second.m02)
-            && Self::same_bits(first.m10, second.m10)
-            && Self::same_bits(first.m11, second.m11)
-            && Self::same_bits(first.m12, second.m12)
-            && Self::same_bits(first.m20, second.m20)
-            && Self::same_bits(first.m21, second.m21)
-            && Self::same_bits(first.m22, second.m22)
+    pub fn same_bits_matrix3_matrix3(first: Mat3, second: Mat3) -> bool {
+        Self::same_bits(first.x_axis.x, second.x_axis.x)
+            && Self::same_bits(first.y_axis.x, second.y_axis.x)
+            && Self::same_bits(first.z_axis.x, second.z_axis.x)
+            && Self::same_bits(first.x_axis.y, second.x_axis.y)
+            && Self::same_bits(first.y_axis.y, second.y_axis.y)
+            && Self::same_bits(first.z_axis.y, second.z_axis.y)
+            && Self::same_bits(first.x_axis.z, second.x_axis.z)
+            && Self::same_bits(first.y_axis.z, second.y_axis.z)
+            && Self::same_bits(first.z_axis.z, second.z_axis.z)
     }
     pub fn on_behavior_ended(character: &Rc<CharacterObject>, _aborted: bool) {
         character.open_vendor_window();
@@ -492,7 +491,7 @@ impl CharacterObject {
     pub fn update_lods(&self, camera: &Rc<dyn IRenderCamera>) {
         let mut distance = 1.0;
         if let Some(root) = self.get_instance() {
-            distance = (root.position() - camera.position()).magnitude();
+            distance = (root.position() - camera.position()).length();
         }
 
         let fov = camera.fov_x();
@@ -775,7 +774,7 @@ impl SupportObject for CharacterObject {
             .unwrap_or_default();
         let orientation = instance
             .as_ref()
-            .map_or(Matrix3::identity(), |instance| instance.orientation());
+            .map_or(Mat3::IDENTITY, |instance| instance.orientation());
         if !self.has_last.get()
             || !Self::same_bits_vector_vector(position, self.last_position.get())
             || !Self::same_bits_matrix3_matrix3(orientation, self.last_orientation.get())
@@ -814,9 +813,9 @@ impl SupportObject for CharacterObject {
                 rect.x as f32,
                 (rect.y - 30) as f32,
             );
-            tip_position.normalize();
+            tip_position = tip_position.normalize();
             tip.position.set(tip_position);
-            tip.offset.set(Vector::new(0.0, 0.0, 0.0));
+            tip.offset.set(Vec3::new(0.0, 0.0, 0.0));
             tip.has_position.set(true);
             ToolTip::request_tip(&tip);
             tip.dispose();

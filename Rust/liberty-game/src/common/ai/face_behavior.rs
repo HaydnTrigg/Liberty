@@ -19,9 +19,8 @@ use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiFaceDirective;
 use crate::server::ShipAiOperation;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -32,12 +31,12 @@ pub struct FaceBehavior {
     pub base: BehaviorBase,
     pub face_type: Cell<FaceType>,
     pub target: Rc<Watcher<Rc<dyn SpaceObject>>>,
-    pub orientation: Cell<Matrix3>,
-    pub position: Cell<Vector>,
+    pub orientation: Cell<Mat3>,
+    pub position: Cell<Vec3>,
     pub face: Rc<FaceIdea>,
     pub afterburner: Rc<AfterburnerIdea>,
     pub turning: Cell<bool>,
-    pub turn_input: Cell<Vector>,
+    pub turn_input: Cell<Vec3>,
     pub engine_off_while_facing: Cell<bool>,
     pub engine_kill_facing: Cell<bool>,
     pub engine_kill_timer: Cell<f32>,
@@ -61,12 +60,12 @@ impl FaceBehavior {
             base,
             face_type: Cell::new(FaceType::None),
             target,
-            orientation: Cell::new(Matrix3::default()),
-            position: Cell::new(Vector::default()),
+            orientation: Cell::new(Mat3::default()),
+            position: Cell::new(Vec3::default()),
             face,
             afterburner,
             turning: Cell::new(false),
-            turn_input: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            turn_input: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             engine_off_while_facing: Cell::new(true),
             engine_kill_facing: Cell::new(false),
             engine_kill_timer: Cell::new(0.0),
@@ -118,7 +117,7 @@ impl Behavior for FaceBehavior {
             let mut r#type = ObjectType::None;
             target.query_object_type(&mut r#type);
             if r#type.is_fighter_or_freighter()
-                && pilot.own_ship.get_velocity().magnitude_squared() > 2500.0
+                && pilot.own_ship.get_velocity().length_squared() > 2500.0
             {
                 status = if !pilot.surroundings.engine_kill_face_active() {
                     EvaluateResult::Allowed
@@ -151,7 +150,7 @@ impl Behavior for FaceBehavior {
                 self.afterburner_timer
                     .set(self.afterburner_timer.get() + delta_time);
                 self.afterburner.update(delta_time);
-                self.face.turn(Vector::new(0.0, 0.0, 0.0));
+                self.face.turn(Vec3::new(0.0, 0.0, 0.0));
                 self.face.update(delta_time);
                 self.base.result.set(BehaviorStatus::Committed);
                 return BehaviorStatus::Committed;
@@ -209,15 +208,15 @@ impl Behavior for FaceBehavior {
             }
             FaceType::Ahead => {
                 self.face
-                    .face_direction(-pilot.own_ship.get_orientation().get_k());
+                    .face_direction(-pilot.own_ship.get_orientation().z_axis);
             }
             FaceType::Position => {
                 if self.turning.get() {
-                    if self.turn_input.get().magnitude_squared() > 0.0 {
+                    if self.turn_input.get().length_squared() > 0.0 {
                         self.face.turn(self.turn_input.get());
                     } else {
                         self.face
-                            .face_direction(-pilot.own_ship.get_orientation().get_k());
+                            .face_direction(-pilot.own_ship.get_orientation().z_axis);
                     }
                 } else {
                     let to_position = self.position.get() - pilot.own_ship.get_center();
@@ -295,10 +294,10 @@ impl Behavior for FaceBehavior {
         self.set_directed(false);
         false
     }
-    fn update_direction(&self, direction: Vector) {
+    fn update_direction(&self, direction: Vec3) {
         let face_type = self.face_type.get();
         if face_type == FaceType::Position
-            || (face_type == FaceType::Object && direction.magnitude_squared() > 0.0)
+            || (face_type == FaceType::Object && direction.length_squared() > 0.0)
         {
             self.turning.set(true);
             let mut turn_input = self.turn_input.get();
@@ -334,7 +333,7 @@ impl Behavior for FaceBehavior {
             .thrust()
             .set_engine(!self.engine_off_while_facing.get());
         self.turning.set(false);
-        self.turn_input.set(Vector::new(0.0, 0.0, 0.0));
+        self.turn_input.set(Vec3::new(0.0, 0.0, 0.0));
         self.afterburner_timer.set(0.0);
     }
     fn deactivate(&self) {

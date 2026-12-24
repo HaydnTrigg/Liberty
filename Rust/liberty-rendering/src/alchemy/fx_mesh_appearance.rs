@@ -1,11 +1,10 @@
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Transform, Vector};
-
 use super::{
     FxAppearance, FxMeshAppearanceProperties, FxNode, FxNodeProperties, FxParticleKind,
     FxParticleMotion, FxPooledAppearance, FxSphere, MeshParticle,
 };
+use glam::{Affine3, Vec3};
 
 pub(crate) struct FxMeshAppearance {
     pub pooled: FxPooledAppearance<MeshParticle>,
@@ -26,9 +25,9 @@ impl FxMeshAppearance {
         node.properties_as::<FxMeshAppearanceProperties>()
     }
 
-    fn particle_transform(node: &FxNode, position: Vector, age_fraction: f32) -> Transform {
+    fn particle_transform(node: &FxNode, position: Vec3, age_fraction: f32) -> Affine3 {
         node.world.get()
-            * Transform::from_translation(position)
+            * Affine3::from_translation(position)
             * Self::mesh_properties(node)
                 .particle_transform
                 .sample(node.parameter.get(), age_fraction)
@@ -52,7 +51,7 @@ impl FxMeshAppearance {
         let name = properties.mesh_name.borrow().clone();
         let Some(mesh) = factory.create(
             name.as_deref(),
-            node.world.get().rotate_translate(motion.position),
+            node.world.get().transform_point3(motion.position),
         ) else {
             return;
         };
@@ -98,7 +97,7 @@ impl FxMeshAppearance {
         self.pooled.bound_particles(node, &renderer, |_| 0.0, false)
     }
 
-    pub fn update_transform(&self, node: &FxNode, parent_transform: &Transform) {
+    pub fn update_transform(&self, node: &FxNode, parent_transform: &Affine3) {
         node.update_transform_base(parent_transform);
         let renderer = node.renderer();
         let use_particle_transform = Self::mesh_properties(node).use_particle_transform.get();
@@ -118,7 +117,7 @@ impl FxMeshAppearance {
                     mesh.set_transform(Self::particle_transform(node, position, age_fraction));
                 } else {
                     let mut transform = mesh.transform();
-                    transform.translation = node.world.get().rotate_translate(position);
+                    transform.translation = node.world.get().transform_point3(position);
                     mesh.set_transform(transform);
                 }
             }

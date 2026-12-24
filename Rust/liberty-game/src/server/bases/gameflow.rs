@@ -28,7 +28,7 @@ use crate::server::MissionVendorEmptyReason;
 use crate::server::ServerModule;
 use crate::server::bases::BaseDatabase;
 use crate::server::bases::ServerBaseInfo;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::Log;
 use std::rc::Rc;
 
@@ -41,7 +41,7 @@ impl Gameflow {
     pub fn get_spaceflight_location() -> RoomId {
         GameConstants::spaceflight_location_id()
     }
-    pub fn get_base_position(system: SystemId, base: BaseId, position: &mut Vector) {
+    pub fn get_base_position(system: SystemId, base: BaseId, position: &mut Vec3) {
         if !base.is_valid() || !system.is_valid() {
             return;
         }

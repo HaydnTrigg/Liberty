@@ -16,9 +16,8 @@ use crate::common::ai::PilotState;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
 use crate::game_random::GameRandom;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -37,16 +36,16 @@ pub struct DodgeIdea {
     pub hold_distance: Cell<f32>,
     pub distance_factor: Cell<f32>,
     pub distance_variance: f32,
-    pub dodge_direction: Cell<Vector>,
+    pub dodge_direction: Cell<Vec3>,
     pub has_direction: Cell<bool>,
-    pub dodge_orientation: Cell<Matrix3>,
+    pub dodge_orientation: Cell<Mat3>,
     pub time_to_next_dodge: Cell<f32>,
     pub turn_throttle: Cell<f32>,
     pub throttle: Cell<f32>,
     pub style: Cell<DodgeStyle>,
-    pub slide_direction: Cell<Vector>,
+    pub slide_direction: Cell<Vec3>,
     pub slide_throttle: Cell<f32>,
-    pub corkscrew_throttle: Cell<Vector>,
+    pub corkscrew_throttle: Cell<Vec3>,
     pub roll_flip: Cell<bool>,
     pub afterburner_engaged: Cell<bool>,
     pub speed_factor: f32,
@@ -74,16 +73,16 @@ impl DodgeIdea {
             hold_distance: Cell::new(150.0),
             distance_factor: Cell::new(0.0),
             distance_variance: 0.2,
-            dodge_direction: Cell::new(Vector::default()),
+            dodge_direction: Cell::new(Vec3::default()),
             has_direction: Cell::new(false),
-            dodge_orientation: Cell::new(Matrix3::default()),
+            dodge_orientation: Cell::new(Mat3::default()),
             time_to_next_dodge: Cell::new(0.0),
             turn_throttle: Cell::new(1.0),
             throttle: Cell::new(0.0),
             style: Cell::new(DodgeStyle::RandomTurn),
-            slide_direction: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            slide_direction: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             slide_throttle: Cell::new(1.0),
-            corkscrew_throttle: Cell::new(Vector::new(0.1, 0.0, 1.0)),
+            corkscrew_throttle: Cell::new(Vec3::new(0.1, 0.0, 1.0)),
             roll_flip: Cell::new(false),
             afterburner_engaged: Cell::new(false),
             speed_factor: 1.0,
@@ -103,7 +102,7 @@ impl DodgeIdea {
     pub fn delete(&self) {
         self.destruct();
     }
-    pub fn set_direction(&self, direction: Vector) {
+    pub fn set_direction(&self, direction: Vec3) {
         self.dodge_direction.set(direction);
         self.has_direction.set(true);
     }
@@ -157,7 +156,7 @@ impl BaseIdea for DodgeIdea {
             );
             self.distance_factor
                 .set(GameRandom::next_single() * self.distance_variance + 1.0);
-            let mut zone_direction = Vector::default();
+            let mut zone_direction = Vec3::default();
             if manager
                 .pathfind_manager
                 .get_zone_direction(&mut zone_direction)
@@ -177,7 +176,7 @@ impl BaseIdea for DodgeIdea {
                 match self.style.get() {
                     DodgeStyle::Slide => {
                         let random_direction = RandomPoints::vector_of_length(1.0);
-                        if Vector::dot(random_direction, self.slide_direction.get()) > 0.7 {
+                        if Vec3::dot(random_direction, self.slide_direction.get()) > 0.7 {
                             self.slide_direction.set(-random_direction);
                         } else {
                             self.slide_direction.set(random_direction);
@@ -195,7 +194,7 @@ impl BaseIdea for DodgeIdea {
                                 None,
                             )
                         } else {
-                            let mut away = -pilot.own_ship.get_orientation().get_k();
+                            let mut away = -pilot.own_ship.get_orientation().z_axis;
                             if self.threat.get().is_some() {
                                 let heading = TurnHelper::get_heading(self.threat.get().as_ref());
                                 away = if self.has_threat.get() {
@@ -211,7 +210,7 @@ impl BaseIdea for DodgeIdea {
                             )
                         };
                         if pilot.own_ship.is_player() {
-                            let mut level = Matrix3::default();
+                            let mut level = Mat3::default();
                             if pilot.thrust().get_level_status()
                                 && TurnHelper::try_build_level_orientation(
                                     self.dodge_direction.get(),
@@ -246,11 +245,11 @@ impl BaseIdea for DodgeIdea {
                         let roll_random = GameRandom::next_single();
                         let roll = roll_random * self.waggle_axis_cone_angle.get() * 2.0
                             - self.waggle_axis_cone_angle.get();
-                        let world_up = Vector::new(0.0, 1.0, 0.0);
+                        let world_up = Vec3::new(0.0, 1.0, 0.0);
                         let ahead = if self.has_direction.get() {
                             self.dodge_direction.get()
                         } else {
-                            -pilot.own_ship.get_orientation().get_k()
+                            -pilot.own_ship.get_orientation().z_axis
                         };
                         let mut dodge_orientation =
                             TurnHelper::get_orientation_orientation_direction_up_direction(
@@ -261,20 +260,20 @@ impl BaseIdea for DodgeIdea {
                         self.dodge_orientation.set(dodge_orientation);
                         match self.pick_direction() {
                             PickedDirection::Left => {
-                                dodge_orientation.y_rotate_right(cone);
-                                dodge_orientation.x_rotate_right(roll);
+                                dodge_orientation *= Mat3::from_rotation_y(cone);
+                                dodge_orientation *= Mat3::from_rotation_x(roll);
                             }
                             PickedDirection::Right => {
-                                dodge_orientation.y_rotate_right(-cone);
-                                dodge_orientation.x_rotate_right(roll);
+                                dodge_orientation *= Mat3::from_rotation_y(-cone);
+                                dodge_orientation *= Mat3::from_rotation_x(roll);
                             }
                             PickedDirection::Up => {
-                                dodge_orientation.x_rotate_right(cone);
-                                dodge_orientation.y_rotate_right(roll);
+                                dodge_orientation *= Mat3::from_rotation_x(cone);
+                                dodge_orientation *= Mat3::from_rotation_y(roll);
                             }
                             PickedDirection::Down => {
-                                dodge_orientation.x_rotate_right(-cone);
-                                dodge_orientation.y_rotate_right(roll);
+                                dodge_orientation *= Mat3::from_rotation_x(-cone);
+                                dodge_orientation *= Mat3::from_rotation_y(roll);
                             }
                             PickedDirection::None => {}
                         }
@@ -350,26 +349,23 @@ impl BaseIdea for DodgeIdea {
             DodgeStyle::Slide => {
                 if avoid.mode.get() == SteeringMode::None {
                     let slide_direction = self.slide_direction.get();
-                    if (Vector::dot(pilot.own_ship.get_orientation().get_k(), slide_direction)
-                        as f64)
+                    if (Vec3::dot(pilot.own_ship.get_orientation().z_axis, slide_direction) as f64)
                         .abs()
                         < 0.9999f32 as f64
                     {
-                        let side = Vector::cross(
-                            slide_direction,
-                            pilot.own_ship.get_orientation().get_k(),
-                        );
+                        let side =
+                            Vec3::cross(slide_direction, pilot.own_ship.get_orientation().z_axis);
                         thrust.ramp_nudge_vector(
                             self.slide_throttle.get() * TurnHelper::normalized(side),
                             delta_time,
                         );
                     } else {
-                        thrust.set_nudge_vector(pilot.own_ship.get_orientation().get_i());
+                        thrust.set_nudge_vector(pilot.own_ship.get_orientation().x_axis);
                     }
                     let mut level = TurnHelper::get_level_orientation(
                         pilot.own_ship.get_orientation(),
-                        -pilot.own_ship.get_orientation().get_k(),
-                        Vector::new(0.0, 1.0, 0.0),
+                        -pilot.own_ship.get_orientation().z_axis,
+                        Vec3::new(0.0, 1.0, 0.0),
                     );
                     let (mut turn, _angle) =
                         TurnHelper::get_angular_throttle(pilot.own_ship.get_orientation(), level);
@@ -437,8 +433,8 @@ impl BaseIdea for DodgeIdea {
     fn stop(&self) {
         self.time_to_next_dodge.set(0.0);
         let thrust = self.base.pilot.thrust();
-        thrust.set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
-        thrust.set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
+        thrust.set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
+        thrust.set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
         thrust.engage_afterburner(false);
         self.distance_factor.set(0.0);
     }

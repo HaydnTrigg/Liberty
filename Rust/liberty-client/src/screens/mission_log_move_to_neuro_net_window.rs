@@ -16,8 +16,7 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window3_d_setup;
 use crate::screens::NeuroNetStoryStar;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::StringId;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -77,10 +76,10 @@ pub fn mission_log_move_to_neuro_net_window_button_mover_state<
 pub(crate) fn move_star<This: MissionLogMoveToNeuroNetWindow + ?Sized>(
     this: &This,
     duration: f32,
-    from: Vector,
-    target: Vector,
+    from: Vec3,
+    target: Vec3,
 ) {
-    let zero = Vector::new(0.0, 0.0, 0.0);
+    let zero = Vec3::new(0.0, 0.0, 0.0);
     let star = this.create_button_control(
         Some("DummyMissionLog"),
         ButtonSpec {
@@ -157,13 +156,13 @@ impl Window3D for MissionLogMoveToNeuroNetWindowBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(

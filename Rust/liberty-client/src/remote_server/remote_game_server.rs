@@ -1,5 +1,5 @@
 use crate::remote_server::RemoteServerModule;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::Numbers;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
@@ -483,7 +483,7 @@ impl IServer for RemoteGameServer {
     fn mine_asteroid(
         &self,
         system_id: SystemId,
-        position: Vector,
+        position: Vec3,
         crate_id: ArchetypeId,
         loot_id: ArchetypeId,
         count: u32,

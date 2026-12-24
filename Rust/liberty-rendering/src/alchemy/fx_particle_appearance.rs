@@ -1,15 +1,14 @@
 use std::cmp::Ordering;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{
-    FastMath, MathConstants, Matrix3, Quaternion, Transform, Vector,
-};
+use liberty_engine::mathematics::MathConstants;
 
 use super::{
     AlchemyRenderer, EffectParticle, FxAppearance, FxEffectRef, FxMath, FxNode, FxNodeProperties,
     FxParticleAppearanceProperties, FxParticleKind, FxParticleMotion, FxPooledAppearance, FxSphere,
     FxTransformSelector,
 };
+use glam::{Affine3, Mat3, Quat, Vec3};
 
 pub(crate) struct FxParticleAppearance {
     pub pooled: FxPooledAppearance<EffectParticle>,
@@ -61,7 +60,7 @@ impl FxParticleAppearance {
         {
             let mut pool = EffectParticle::pool(&renderer).borrow_mut();
             let entry = &mut pool.particle_mut(particle).data;
-            entry.rotation = Quaternion::identity();
+            entry.rotation = Quat::IDENTITY;
             entry.set_life_effect(Some(effect.clone()));
             entry.death_effect = None;
         }
@@ -160,7 +159,7 @@ impl FxParticleAppearance {
         if count != 0 { Some(sphere) } else { None }
     }
 
-    pub fn update_transform(&self, node: &FxNode, parent_transform: &Transform) {
+    pub fn update_transform(&self, node: &FxNode, parent_transform: &Affine3) {
         let death_name = Self::particle_properties(node).death_name.borrow().clone();
         if let Some(death_name) = death_name.filter(|name| !name.is_empty()) {
             let renderer = node.renderer();
@@ -189,7 +188,7 @@ impl FxParticleAppearance {
                     if created && let Some(death_effect) = death_effect {
                         death_effect.set_transform(
                             FxTransformSelector::Local,
-                            &Transform::from_translation(position),
+                            &Affine3::from_translation(position),
                         );
                         if node.parameter.get() != 0.0 {
                             death_effect.set_parameter(node.parameter.get());
@@ -218,30 +217,31 @@ impl FxParticleAppearance {
                 entry.data.rotation,
             )
         };
-        let mut local = Transform::from_translation(position);
+        let mut local = Affine3::from_translation(position);
         if properties.use_dynamic_rotation.get() {
-            let inverse = FastMath::inverse_square_root(
-                velocity.y * velocity.y + velocity.x * velocity.x + velocity.z * velocity.z,
-            );
-            let direction = Vector::new(
+            let inverse =
+                (velocity.y * velocity.y + velocity.x * velocity.x + velocity.z * velocity.z)
+                    .sqrt()
+                    .recip();
+            let direction = Vec3::new(
                 velocity.x * inverse,
                 velocity.y * inverse,
                 velocity.z * inverse,
             );
-            let speed = FastMath::length(velocity);
+            let speed = velocity.length();
             let mut target;
             if direction.y.abs() < 0.99 {
-                target = Quaternion::from_axis_angle(
-                    Vector::new(direction.z, 0.0, -direction.x),
+                target = Quat::from_axis_angle(
+                    (Vec3::new(direction.z, 0.0, -direction.x)).normalize(),
                     f64::from(direction.y).acos() as f32,
                 );
             } else {
-                let turn = Quaternion::from_axis_angle(
-                    Vector::new(0.0, -direction.z, direction.y),
+                let turn = Quat::from_axis_angle(
+                    (Vec3::new(0.0, -direction.z, direction.y)).normalize(),
                     f64::from(direction.x).acos() as f32,
                 );
-                let quarter = Quaternion::from_axis_angle(
-                    Vector::new(0.0, 0.0, 1.0),
+                let quarter = Quat::from_axis_angle(
+                    (Vec3::new(0.0, 0.0, 1.0)).normalize(),
                     -90.0 * MathConstants::DEGREES_TO_RADIANS,
                 );
                 target = turn * quarter;
@@ -249,7 +249,7 @@ impl FxParticleAppearance {
             if properties.smooth_rotation.get() {
                 let mut step;
                 if speed < 0.5 {
-                    target = Quaternion::identity();
+                    target = Quat::IDENTITY;
                     step = seconds + 0.01;
                 } else {
                     step = speed * seconds;
@@ -257,15 +257,15 @@ impl FxParticleAppearance {
                 if step > 1.0 {
                     step = 1.0;
                 }
-                let rotation = Quaternion::slerp(rotation, target, step);
+                let rotation = Quat::slerp(rotation, target, step);
                 EffectParticle::pool(&renderer)
                     .borrow_mut()
                     .particle_mut(particle)
                     .data
                     .rotation = rotation;
-                local.orientation = Matrix3::from_quaternion(rotation);
+                local.matrix3 = Mat3::from_quat(rotation);
             } else {
-                local.orientation = Matrix3::from_quaternion(target);
+                local.matrix3 = Mat3::from_quat(target);
             }
         }
         let life_effect = EffectParticle::pool(&renderer)

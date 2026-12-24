@@ -44,8 +44,7 @@ use crate::screens::Rollover;
 use crate::screens::create_window;
 use crate::screens::current;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::BaseId;
 use liberty_game::common::GameMode;
 use liberty_game::common::StringId;
@@ -181,7 +180,7 @@ impl NeuroNetPause {
             return;
         }
         if let Some(window) = create_window::<NeuroNetPause>("NN_Pause", "NN_Pause", None, None) {
-            window.show_at(Vector::new(0.0, 0.0, 0.0));
+            window.show_at(Vec3::new(0.0, 0.0, 0.0));
             window.capture_mouse();
         }
     }
@@ -211,13 +210,13 @@ impl Window3D for NeuroNetPause {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -331,7 +330,7 @@ impl WindowControl for NeuroNetPause {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
         self.move_to(self.window3_d_base().transform.get().translation);
     }
@@ -377,12 +376,12 @@ pub struct NeuroNetPauseControlSet {
 
 impl NeuroNetPauseControlSet {
     pub fn new(window: &Rc<NeuroNetPause>, button_count: i32) -> Rc<Self> {
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         window.create_static(
             Some("Pause_BlackPlane"),
             StaticSpec {
                 model: Some(WindowManager::BLACK_PLANE),
-                position: Vector::new(0.0, 0.0, -1.0),
+                position: Vec3::new(0.0, 0.0, -1.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -398,7 +397,7 @@ impl NeuroNetPauseControlSet {
             Some("PauseFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\Options\\escapewindow2.cmp"),
-                position: Vector::new(0.0, 0.009000003, -1.0),
+                position: Vec3::new(0.0, 0.009000003, -1.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -414,7 +413,7 @@ impl NeuroNetPauseControlSet {
             Some("PauseTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-1.4901161e-8, 0.22000001, -1.0),
+                position: Vec3::new(-1.4901161e-8, 0.22000001, -1.0),
                 hardpoint: None,
                 width: 0.35,
                 height: 0.03,
@@ -441,8 +440,8 @@ impl NeuroNetPauseControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: None,
-                    position: Vector::new(0.0, y, -1.0),
-                    size: Vector::new(0.175, 0.028, 0.0),
+                    position: Vec3::new(0.0, y, -1.0),
+                    size: Vec3::new(0.175, 0.028, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -453,7 +452,7 @@ impl NeuroNetPauseControlSet {
                 button.wire_static_control_base().flush.set(true);
             }
             buttons.push(button);
-            let text_position = Vector::new(1.0244548e-8, y + 0.005, -1.0);
+            let text_position = Vec3::new(1.0244548e-8, y + 0.005, -1.0);
             button_texts.push(window.create_text(
                 Some(&text_name),
                 TextSpec {

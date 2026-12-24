@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -7,7 +7,7 @@ use std::rc::Weak;
 pub struct GcsHistoryEntry {
     pub this: Weak<Self>,
     pub time: Cell<f32>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 impl GcsHistoryEntry {

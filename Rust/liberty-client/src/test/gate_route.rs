@@ -105,7 +105,7 @@ impl GateRoute {
         }
         let position = Autopilot::player_object().get_position();
         if TradeLaneRoute::find_object(last)
-            .is_none_or(|end| (position - end).magnitude() > TradeLaneRoute::ARRIVED_DISTANCE)
+            .is_none_or(|end| (position - end).length() > TradeLaneRoute::ARRIVED_DISTANCE)
         {
             RouteSteps::end(false, "the ship left the lane before its end").await
         }
@@ -123,7 +123,7 @@ impl GateFlight {
         let in_control = TestDriver::in_control_in_space();
         let time = Timing::get_global_time();
         let arrived = Player::system() == self.exit.system
-            && (Autopilot::player_object().get_position() - self.exit.position).magnitude()
+            && (Autopilot::player_object().get_position() - self.exit.position).length()
                 < Self::EXIT_RANGE;
         if time - self.sample_time >= Self::SAMPLE_INTERVAL {
             self.sample_time = time;
@@ -167,7 +167,7 @@ impl GateFlight {
             heading.x,
             heading.y,
             heading.z,
-            ship.get_velocity().magnitude()
+            ship.get_velocity().length()
         ));
     }
 }

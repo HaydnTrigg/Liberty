@@ -41,8 +41,7 @@ use crate::screens::same_object;
 use crate::screens::show_node;
 use crate::screens::style_node;
 use crate::screens::styled_list;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::RenderDisplayList;
 use liberty_game::common::StringId;
 use liberty_game::common::TextJustify;
@@ -162,13 +161,13 @@ impl Window3D for NeuroNetPrompt {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -186,7 +185,7 @@ impl Window3D for NeuroNetPrompt {
             Some("PromptFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\errorexplanation.cmp"),
-                position: Vector::new(0.0, 0.0, -1.7),
+                position: Vec3::new(0.0, 0.0, -1.7),
                 hardpoint: None,
                 size: GeneralDialogs::ORIGIN,
                 z_enable: false,
@@ -198,7 +197,7 @@ impl Window3D for NeuroNetPrompt {
                 force_radius: 0,
             },
         );
-        let text_position = Vector::new(
+        let text_position = Vec3::new(
             GeneralDialogs::PROMPT_TEXT_X,
             GeneralDialogs::PROMPT_TEXT_Y,
             -1.0,
@@ -226,7 +225,7 @@ impl Window3D for NeuroNetPrompt {
                 GeneralDialogs::PROMPT_EDIT_WIDTH,
                 GeneralDialogs::PROMPT_EDIT_HEIGHT,
             );
-            edit_box.set_position(Vector::new(
+            edit_box.set_position(Vec3::new(
                 GeneralDialogs::PROMPT_EDIT_X,
                 GeneralDialogs::PROMPT_EDIT_Y,
                 -1.0,
@@ -254,7 +253,7 @@ impl Window3D for NeuroNetPrompt {
             StringId::None
         };
         let make_button = |name: &str, x: f32, tip: StringId, ids: StringId| {
-            let (position, size) = (Vector::new(x, -0.065, -1.0), Vector::new(0.05, 0.017, 0.0));
+            let (position, size) = (Vec3::new(x, -0.065, -1.0), Vec3::new(0.05, 0.017, 0.0));
             Some(self.create_rich_text_button(
                 Some(name),
                 WireButtonSpec {
@@ -294,9 +293,9 @@ impl Window3D for NeuroNetPrompt {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.345, 0.105, -1.0),
+                offset: Vec3::new(0.345, 0.105, -1.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: StringId::None,
@@ -361,7 +360,7 @@ impl WindowControl for NeuroNetPrompt {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         GeneralDialogs::show_dialog_at(&self.window_control_rc(), offset);
     }
     fn handle_message(

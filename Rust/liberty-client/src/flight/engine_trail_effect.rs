@@ -6,8 +6,8 @@ use crate::flight::ParticleEffect;
 use crate::flight::ParticleEffectBase;
 use crate::flight::particle_effect_set_strength;
 use crate::flight::particle_effect_update_visibility;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -40,7 +40,7 @@ impl Effect for EngineTrailEffect {
     fn effect_rc(&self) -> Rc<dyn Effect> {
         self.rc()
     }
-    fn get_sphere(&self, center: &mut Vector) -> f32 {
+    fn get_sphere(&self, center: &mut Vec3) -> f32 {
         let mut radius = self.strength.get() * self.base.radius.get();
         if radius < 10.0 {
             radius = 10.0;

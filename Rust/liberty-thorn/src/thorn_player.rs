@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use indexmap::IndexSet;
-use liberty_engine::mathematics::{Matrix3, Transform, Vector};
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::Numbers;
 use liberty_platform::{Log, LogSeverity};
@@ -14,6 +13,7 @@ use crate::{
     ThnScript, ThnTable, ThornControl, ThornEntityRef, ThornEntityType, ThornEventRef,
     ThornEventType, ThornReader, ThornSceneEntity, ThornSetCameraEvent, ThornState,
 };
+use glam::{Affine3, Mat3, Vec3};
 
 const SORT_MAX: i32 = 16;
 
@@ -25,7 +25,7 @@ pub struct ThornPlayer {
     running_events: RefCell<Vec<ThornEventRef>>,
     end_times: RefCell<Vec<f32>>,
     updated_entities: RefCell<Vec<ThornEntityRef>>,
-    scene_inverse: Cell<Transform>,
+    scene_inverse: Cell<Affine3>,
     update_time: Cell<u32>,
     loop_time: Cell<u32>,
     duration: Cell<u32>,
@@ -49,7 +49,7 @@ impl ThornPlayer {
             running_events: RefCell::new(Vec::new()),
             end_times: RefCell::new(Vec::new()),
             updated_entities: RefCell::new(Vec::new()),
-            scene_inverse: Cell::new(Transform::identity()),
+            scene_inverse: Cell::new(Affine3::IDENTITY),
             update_time: Cell::new(0),
             loop_time: Cell::new(0),
             duration: Cell::new(0),
@@ -473,7 +473,7 @@ impl Default for ThornPlayer {
 }
 
 impl ThornControl for ThornPlayer {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         let old_inverse = self.scene_inverse.get();
         let mut transform = self.scene.transform.get();
         transform.translation = position;
@@ -482,34 +482,36 @@ impl ThornControl for ThornPlayer {
 
         for entity in self.entities() {
             if let Some(control) = entity.base().control() {
-                entity.set_position(old_inverse * control.get_position(Vector::default()));
+                entity.set_position(
+                    old_inverse.transform_point3(control.get_position(Vec3::default())),
+                );
             }
         }
     }
 
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         let old_inverse = self.scene_inverse.get();
         let mut transform = self.scene.transform.get();
-        transform.orientation = orientation;
+        transform.matrix3 = orientation;
         self.scene.transform.set(transform);
         self.scene_inverse.set(self.scene.transform.get().inverse());
 
         for entity in self.entities() {
             if let Some(control) = entity.base().control() {
-                let entity_position = control.get_position(Vector::default());
-                let entity_orientation = control.get_orientation(Matrix3::identity());
-                entity.set_position(old_inverse * entity_position);
-                entity.set_orientation(old_inverse.orientation * entity_orientation);
+                let entity_position = control.get_position(Vec3::default());
+                let entity_orientation = control.get_orientation(Mat3::IDENTITY);
+                entity.set_position(old_inverse.transform_point3(entity_position));
+                entity.set_orientation(old_inverse.matrix3 * entity_orientation);
             }
         }
     }
 
-    fn get_position(&self, _position: Vector) -> Vector {
+    fn get_position(&self, _position: Vec3) -> Vec3 {
         self.scene.transform.get().translation
     }
 
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
-        self.scene.transform.get().orientation
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
+        self.scene.transform.get().matrix3
     }
 
     fn start_script(&self, start_time: u32) -> bool {

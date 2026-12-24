@@ -19,10 +19,8 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::window_control_delete;
 use crate::interface::window3_d_update_disabled;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -83,32 +81,32 @@ impl HudDamageIndicator {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn add_munition_hit(&self, position: Vector, velocity: Vector) {
+    pub fn add_munition_hit(&self, position: Vec3, velocity: Vec3) {
         self.add_hit(position + velocity * -1000.0);
     }
-    pub fn add_collision(&self, position: Vector) {
+    pub fn add_collision(&self, position: Vec3) {
         let Some(player) = Space::get_player() else {
             return;
         };
         Self::light_side(
             &self.rc(),
-            player.get_transform().inverse_rotate_translate(position),
+            player.get_transform().inverse().transform_point3(position),
         );
     }
-    pub fn add_explosion(&self, position: Vector) {
+    pub fn add_explosion(&self, position: Vec3) {
         self.add_hit(position);
     }
-    pub fn add_hit(&self, position: Vector) {
+    pub fn add_hit(&self, position: Vec3) {
         let Some(player) = Space::get_player() else {
             return;
         };
 
         let mut radius = 0.0;
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         player.get_physical_radius(&mut radius, &mut center);
-        let mut nose = Transform::new(player.get_orientation(), center);
-        nose.translation += nose.rotate(Vector::new(0.0, 0.0, -radius));
-        let local = nose.inverse_rotate_translate(position);
+        let mut nose = Affine3::from_mat3_translation(player.get_orientation(), center);
+        nose.translation += nose.transform_vector3(Vec3::new(0.0, 0.0, -radius));
+        let local = nose.inverse().transform_point3(position);
 
         let z = local.z.abs();
         if z > local.x.abs() && z > local.y.abs() {
@@ -122,10 +120,9 @@ impl HudDamageIndicator {
         }
         Self::light_side(&self.rc(), local);
     }
-    pub fn light_side(indicator: &Rc<HudDamageIndicator>, local: Vector) {
-        let mut turn = Matrix3::default();
-        turn.set_z_rotation(MathConstants::PI / 8.0);
-        let side = Matrix3::transpose_multiply(turn, local);
+    pub fn light_side(indicator: &Rc<HudDamageIndicator>, local: Vec3) {
+        let turn = Mat3::from_rotation_z(MathConstants::PI / 8.0);
+        let side = turn.transpose() * local;
         let arrow = if side.y > 0.0 {
             if side.x > 0.0 {
                 &indicator.top
@@ -169,13 +166,13 @@ impl Window3D for HudDamageIndicator {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -183,7 +180,7 @@ impl Window3D for HudDamageIndicator {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         self.move_to(self.base.base.transform.get().translation);
         self.setup_own(parent)
     }

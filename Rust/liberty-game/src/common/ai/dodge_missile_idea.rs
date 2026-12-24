@@ -9,8 +9,8 @@ use crate::common::ai::DodgeMissileStyle;
 use crate::common::ai::IdeaStatus;
 use crate::common::ai::PilotState;
 use crate::common::ai::TurnHelper;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -70,7 +70,7 @@ impl BaseIdea for DodgeMissileIdea {
         let manager = self.base.manager();
         let thrust = pilot.thrust();
 
-        let mut zone_direction = Vector::default();
+        let mut zone_direction = Vec3::default();
         if manager
             .pathfind_manager
             .get_zone_direction(&mut zone_direction)
@@ -96,7 +96,7 @@ impl BaseIdea for DodgeMissileIdea {
                 );
                 thrust.set_axis_throttle(turn);
             } else {
-                thrust.set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
+                thrust.set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
             }
             thrust.set_throttle(1.0, ThrottleType::Engine);
             return IdeaStatus::Running;
@@ -104,7 +104,7 @@ impl BaseIdea for DodgeMissileIdea {
 
         match self.style.get() {
             DodgeMissileStyle::Afterburner => {
-                thrust.set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
+                thrust.set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
                 thrust.set_throttle(1.0, ThrottleType::Engine);
                 thrust.engage_afterburner(true);
             }
@@ -112,15 +112,15 @@ impl BaseIdea for DodgeMissileIdea {
                 let to_missile =
                     TurnHelper::normalized(missile.get_position() - pilot.own_ship.get_center());
                 let mut side;
-                if (Vector::dot(to_missile, pilot.own_ship.get_orientation().get_k()) as f64).abs()
+                if (Vec3::dot(to_missile, pilot.own_ship.get_orientation().z_axis) as f64).abs()
                     < DodgeMissileIdea::EVADE_DOT_LIMIT as f64
                 {
-                    side = Vector::cross(to_missile, pilot.own_ship.get_orientation().get_k());
+                    side = Vec3::cross(to_missile, pilot.own_ship.get_orientation().z_axis);
                 } else {
-                    side = Vector::cross(to_missile, pilot.own_ship.get_orientation().get_j());
+                    side = Vec3::cross(to_missile, pilot.own_ship.get_orientation().y_axis);
                 }
                 side = TurnHelper::normalized(side);
-                let ship_up = pilot.own_ship.get_orientation().get_j();
+                let ship_up = pilot.own_ship.get_orientation().y_axis;
                 let mut target_orientation =
                     TurnHelper::get_orientation_orientation_direction_up_direction(
                         pilot.own_ship.get_orientation(),
@@ -145,13 +145,13 @@ impl BaseIdea for DodgeMissileIdea {
             DodgeMissileStyle::Nudge => {
                 let missile_direction =
                     TurnHelper::normalized(missile.get_position() - pilot.own_ship.get_center());
-                if (Vector::dot(missile_direction, pilot.own_ship.get_orientation().get_k()) as f64)
+                if (Vec3::dot(missile_direction, pilot.own_ship.get_orientation().z_axis) as f64)
                     .abs()
                     > DodgeMissileIdea::EVADE_DOT_LIMIT as f64
                 {
-                    thrust.set_nudge_vector(TurnHelper::normalized(Vector::cross(
+                    thrust.set_nudge_vector(TurnHelper::normalized(Vec3::cross(
                         missile_direction,
-                        pilot.own_ship.get_orientation().get_j(),
+                        pilot.own_ship.get_orientation().y_axis,
                     )));
                 }
             }
@@ -161,8 +161,8 @@ impl BaseIdea for DodgeMissileIdea {
     }
     fn stop(&self) {
         let thrust = self.base.pilot.thrust();
-        thrust.set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
-        thrust.set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
+        thrust.set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
+        thrust.set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
         thrust.engage_afterburner(false);
     }
 }

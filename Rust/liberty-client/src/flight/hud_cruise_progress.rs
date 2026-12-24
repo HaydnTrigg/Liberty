@@ -22,8 +22,7 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::window_control_delete;
 use crate::interface::window3_d_update_disabled;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::EngineEquip;
 use liberty_game::common::EquipType;
 use liberty_game::common::EquippedObject;
@@ -99,13 +98,13 @@ impl Window3D for HudCruiseProgress {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -117,7 +116,7 @@ impl Window3D for HudCruiseProgress {
             Some("CruiseProgressText"),
             TextSpec {
                 font: Some("SubHeader"),
-                position: Vector::new(-0.243, -0.263, 0.0),
+                position: Vec3::new(-0.243, -0.263, 0.0),
                 hardpoint: None,
                 width: 0.485,
                 height: 0.04,
@@ -129,7 +128,7 @@ impl Window3D for HudCruiseProgress {
         );
         text.block().set_wrap(true);
         let _ = self.text.set(text);
-        self.set_offset(Vector::new(0.0, 0.0, -1.0));
+        self.set_offset(Vec3::new(0.0, 0.0, -1.0));
         *self.charging_text.borrow_mut() = ResourceStrings::load(Self::IDS_CRUISE_CHARGING, 48);
         *self.disrupted_text.borrow_mut() = ResourceStrings::load(Self::IDS_CRUISE_DISRUPTED, 48);
         self.setup_own(parent)

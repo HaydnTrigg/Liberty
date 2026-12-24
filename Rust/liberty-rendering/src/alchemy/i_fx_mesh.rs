@@ -1,10 +1,10 @@
+use glam::Affine3;
 use liberty_engine::cameras::IFxCamera;
-use liberty_engine::mathematics::Transform;
 
 pub trait IFxMesh {
-    fn transform(&self) -> Transform;
+    fn transform(&self) -> Affine3;
 
-    fn set_transform(&self, value: Transform);
+    fn set_transform(&self, value: Affine3);
 
     fn update(&self, seconds: f32);
 

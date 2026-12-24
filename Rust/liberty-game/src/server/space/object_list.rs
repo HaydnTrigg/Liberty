@@ -4,8 +4,8 @@ use crate::common::ReadOnlySpaceObject;
 use crate::server::ServerModule;
 use crate::server::StarSystem;
 use crate::server::space::ServerObject;
+use glam::Vec3;
 use indexmap::IndexMap;
-use liberty_engine::mathematics::Vector;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -67,7 +67,7 @@ impl ObjectList {
         &self,
         ids: &mut [ObjectId],
         max_ids: u32,
-        position: Vector,
+        position: Vec3,
         radius: f32,
         types: ObjectTypeSet,
     ) -> u32 {
@@ -91,7 +91,7 @@ impl ObjectList {
             }
 
             if (radius as f64) < 0.0
-                || (position - simple.get_position()).magnitude_squared() <= radius_squared
+                || (position - simple.get_position()).length_squared() <= radius_squared
             {
                 ids[count as usize] = simple.get_id();
                 count += 1;

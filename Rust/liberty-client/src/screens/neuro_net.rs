@@ -41,7 +41,7 @@ use crate::screens::ReputationLevel;
 use crate::screens::Rollover;
 use crate::screens::ToolTipInfo;
 use crate::screens::WatchedObject;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::BaseData;
 use liberty_game::common::CollisionGroupType;
 use liberty_game::common::FormattedText;
@@ -293,7 +293,7 @@ impl NeuroNet {
             button.close_window();
         }
     }
-    pub fn set_window_position(id: UserCommand, position: Vector) {
+    pub fn set_window_position(id: UserCommand, position: Vec3) {
         if let Some(button) = NeuroNetMainButton::opened() {
             button.set_window_position(id, position);
         }

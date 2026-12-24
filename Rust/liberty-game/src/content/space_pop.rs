@@ -33,9 +33,7 @@ use crate::server::messages::TradelaneEnterMessage;
 use crate::server::space::SpaceObjects;
 use crate::server::space::StarSystems;
 use crate::server::space::Zones;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_platform::FloatConversion;
 use liberty_platform::Settings;
 use std::any::Any;
@@ -90,7 +88,7 @@ impl SpacePop {
         &self,
         system: &Rc<SystemInfo>,
         ship: Option<&Rc<PlayerShip>>,
-        position: Vector,
+        position: Vec3,
     ) {
         if Self::in_obstacle(system.get_id(), position) {
             return;
@@ -98,7 +96,7 @@ impl SpacePop {
         let mut zones = Vec::new();
         let mut fields = Vec::new();
         let mut zones_ahead = Vec::new();
-        let place = Transform::from_translation(position);
+        let place = Affine3::from_translation(position);
         let mut empty = false;
         Self::get_zones_at(
             system,
@@ -119,12 +117,12 @@ impl SpacePop {
         ring_index: i32,
         ship: Option<&Rc<PlayerShip>>,
     ) {
-        let mut position = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut position = Vec3::default();
+        let mut orientation = Mat3::default();
         let ring = lane.rings.base.borrow()[ring_index as usize].ring.get();
         SpaceObjects::get_location_orientation(ring, &mut position, &mut orientation);
-        let mut previous = Vector::default();
-        let mut previous_orientation = Matrix3::default();
+        let mut previous = Vec3::default();
+        let mut previous_orientation = Mat3::default();
         let previous_ring = lane.rings.base.borrow()
             [if ring_index == 0 { 1 } else { ring_index - 1 } as usize]
             .ring
@@ -135,7 +133,7 @@ impl SpacePop {
             &mut previous_orientation,
         );
         let mut direction = position - previous;
-        direction.normalize();
+        direction = direction.normalize();
         self.populate_at(system, ship, direction * 1200.0 + position);
     }
     pub fn populate(&self) {
@@ -155,8 +153,8 @@ impl SpacePop {
             }
             let system = player.required_system();
             let place = ship.get_transform();
-            let mut velocity = Vector::default();
-            let mut angular_velocity = Vector::default();
+            let mut velocity = Vec3::default();
+            let mut angular_velocity = Vec3::default();
             ship.get_motion(&mut velocity, &mut angular_velocity);
             let mut zones = Vec::new();
             let mut fields = Vec::new();
@@ -190,8 +188,8 @@ impl SpacePop {
         &self,
         system: &Rc<SystemInfo>,
         ship: &Rc<PlayerShip>,
-        place: Transform,
-        velocity: Vector,
+        place: Affine3,
+        velocity: Vec3,
         nearby: PopulationZones,
     ) {
         let PopulationZones {
@@ -257,12 +255,12 @@ impl SpacePop {
                 SpawnZoneKind::ZoneAhead,
                 controller,
                 player_ship.clone(),
-                Transform::from_translation(place.rotate_translate(Vector::new(
+                Affine3::from_translation(place.transform_point3(Vec3::new(
                     0.0,
                     0.0,
                     Self::SPAWN_RANGE * -2.0,
                 ))),
-                Vector::new(0.0, 0.0, 0.0),
+                Vec3::new(0.0, 0.0, 0.0),
                 &obstacles,
             );
             let ahead_density =
@@ -276,7 +274,7 @@ impl SpacePop {
         &self,
         system: &Rc<SystemInfo>,
         ship: Option<&Rc<PlayerShip>>,
-        place: Transform,
+        place: Affine3,
         zones: &[Rc<SystemZone>],
         fields: &[Rc<SystemZone>],
     ) {
@@ -319,7 +317,7 @@ impl SpacePop {
                 ContentModule::current().space_pop_controller.get(),
                 ship.map(|ship| ship.clone() as Rc<dyn ControlledObject>),
                 place_copy,
-                Vector::new(0.0, 0.0, 0.0),
+                Vec3::new(0.0, 0.0, 0.0),
                 &obstacles,
             );
             let share = if zone_share == 0.0 { -1.0 } else { zone_share };
@@ -376,7 +374,7 @@ impl SpacePop {
             ship.required_system().get_id(),
             &mut ids,
             MAX_OBJECTS as u32,
-            Vector::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 0.0),
             -1.0,
             ObjectTypeSet::ships(),
             &mut count,
@@ -441,7 +439,7 @@ impl SpacePop {
     pub fn get_tradelane_attacks() -> bool {
         ContentModule::current().tradelane_attacks.get()
     }
-    pub fn add_encounter_zone(system: SystemId, position: Vector, radius: f32) {
+    pub fn add_encounter_zone(system: SystemId, position: Vec3, radius: f32) {
         let module = ContentModule::current();
         for zone in module.encounter_zones.borrow().iter() {
             if Self::is_same_zone(zone, system, position, radius) {
@@ -453,7 +451,7 @@ impl SpacePop {
         *added.sphere.borrow_mut() = SpawnObstacle::new_position_radius(position, radius);
         module.encounter_zones.borrow_mut().push(added);
     }
-    pub fn remove_encounter_zone(system: SystemId, position: Vector, radius: f32) {
+    pub fn remove_encounter_zone(system: SystemId, position: Vec3, radius: f32) {
         let module = ContentModule::current();
         let index = module
             .encounter_zones
@@ -472,7 +470,7 @@ impl SpacePop {
     }
     pub fn get_zones_at(
         system: &Rc<SystemInfo>,
-        place: Transform,
+        place: Affine3,
         zones: &mut Vec<Rc<SystemZone>>,
         fields: &mut Vec<Rc<SystemZone>>,
         zones_ahead: &mut Vec<Rc<SystemZone>>,
@@ -583,12 +581,12 @@ impl SpacePop {
     fn is_same_zone(
         zone: &Rc<SpacePopEncounterZone>,
         system: SystemId,
-        position: Vector,
+        position: Vec3,
         radius: f32,
     ) -> bool {
         let sphere = zone.sphere.borrow().clone();
         zone.system.get() == system
-            && sphere.position.get().equal(position, 0.01)
+            && sphere.position.get().abs_diff_eq(position, 0.01)
             && ((sphere.radius.get() - radius).abs() as f64) < 1.0
     }
     fn get_encounter_zones(system: SystemId) -> Vec<Rc<SpawnObstacle>> {
@@ -600,11 +598,11 @@ impl SpacePop {
         }
         spheres
     }
-    fn in_obstacle(system: SystemId, position: Vector) -> bool {
+    fn in_obstacle(system: SystemId, position: Vec3) -> bool {
         for zone in ContentModule::current().encounter_zones.borrow().iter() {
             let sphere = zone.sphere.borrow();
             if (zone.system.get() == SystemId::none() || zone.system.get() == system)
-                && (sphere.position.get() - position).magnitude() < sphere.radius.get()
+                && (sphere.position.get() - position).length() < sphere.radius.get()
             {
                 return true;
             }

@@ -1,15 +1,15 @@
 use super::channel_object::ChannelBase;
-use crate::mathematics::Vector;
+use glam::Vec3;
 
 #[derive(Clone, Debug)]
 pub(crate) struct VectorStream {
-    pub(crate) last_result: [f32; Vector::FLOAT_COUNT as usize],
+    pub(crate) last_result: [f32; 3_usize],
 }
 
 impl VectorStream {
     pub(crate) fn new() -> VectorStream {
         VectorStream {
-            last_result: [0.0; Vector::FLOAT_COUNT as usize],
+            last_result: [0.0; 3_usize],
         }
     }
 
@@ -33,9 +33,8 @@ impl VectorStream {
         next_value: &[f32],
         ratio: f32,
     ) {
-        let base_vector = Vector::from(base_value);
-        let mut result = base_vector + (Vector::from(next_value) - base_vector) * ratio;
+        let mut result = Vec3::from_slice(base_value).lerp(Vec3::from_slice(next_value), ratio);
         result *= base.weight * base.translation_scale;
-        result.copy_to(destination);
+        result.write_to_slice(destination);
     }
 }

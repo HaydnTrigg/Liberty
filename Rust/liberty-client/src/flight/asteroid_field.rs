@@ -19,12 +19,10 @@ use crate::flight::FieldVertex;
 use crate::flight::NebulaView;
 use crate::flight::NebulaeNebula;
 use crate::flight::PieceGroup;
+use glam::{Affine3, Mat3, Vec3};
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::ArchetypeRoot;
@@ -69,8 +67,8 @@ pub struct AsteroidField {
     pub indices: RefCell<Option<Vec<u16>>>,
     pub index_count: Cell<u32>,
     pub primitive_type: Cell<PrimitiveType>,
-    pub diffuse_color: Cell<Vector>,
-    pub ambient_color: Cell<Vector>,
+    pub diffuse_color: Cell<Vec3>,
+    pub ambient_color: Cell<Vec3>,
     pub max_alpha: Cell<f32>,
     pub ambient_increase: Cell<Rgb>,
     pub contains_fog: Cell<bool>,
@@ -117,8 +115,8 @@ impl AsteroidField {
             indices: RefCell::new(None),
             index_count: Cell::new(0),
             primitive_type: Cell::new(PrimitiveType::default()),
-            diffuse_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
-            ambient_color: Cell::new(Vector::new(1.0, 1.0, 1.0)),
+            diffuse_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
+            ambient_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
             max_alpha: Cell::new(1.0),
             ambient_increase: Cell::new(Rgb { r: 0, g: 0, b: 0 }),
             contains_fog: Cell::new(false),
@@ -499,9 +497,9 @@ impl AsteroidField {
             manager.delete();
         }
     }
-    fn ambient_increase_color(&self) -> Vector {
+    fn ambient_increase_color(&self) -> Vec3 {
         let increase = self.ambient_increase.get();
-        Vector::new(
+        Vec3::new(
             f32::from(increase.r) / 255.0,
             f32::from(increase.g) / 255.0,
             f32::from(increase.b) / 255.0,
@@ -523,7 +521,7 @@ impl AsteroidField {
     fn cube_frequency(
         &self,
         exclusions: Option<&Rc<ExclusionAsteroidExclusionZoneManager>>,
-        center: Vector,
+        center: Vec3,
     ) -> (bool, f32) {
         let mut allowed = true;
         let mut frequency = self.empty_cube_frequency.get();
@@ -694,7 +692,7 @@ impl AsteroidField {
         }
     }
     pub fn set_lights(&self, camera: &Rc<dyn IRenderCamera>, distance: f32) {
-        let offset = camera.orientation().get_k() * distance;
+        let offset = camera.orientation().z_axis * distance;
         let mut fog_amount = 1.0f32;
         if self.contains_fog.get() {
             let current = CameraNebula::with_current(|current| current.borrow().clone())
@@ -781,9 +779,9 @@ impl AsteroidField {
         let mut orientation = camera.orientation();
         let position = camera.position();
 
-        let axis_x = orientation.get_i();
-        let axis_y = orientation.get_j();
-        let axis_z = orientation.get_k();
+        let axis_x = orientation.x_axis;
+        let axis_y = orientation.y_axis;
+        let axis_z = orientation.z_axis;
 
         let left = axis_x * -sine_x - axis_z * cosine_x;
         let right = axis_x * sine_x - axis_z * cosine_x;
@@ -873,33 +871,32 @@ impl AsteroidField {
                 while next_z <= max_z {
                     let cube_z = next_z;
                     next_z += cube_size;
-                    let center = common_field.closest_cube_position(Vector::new(
+                    let center = common_field.closest_cube_position(Vec3::new(
                         cube_x as f32,
                         cube_y as f32,
                         cube_z as f32,
                     ));
                     let offset = center - behind;
-                    let depth = f64::from(Vector::dot(offset, -axis_z).abs());
+                    let depth = f64::from(Vec3::dot(offset, -axis_z).abs());
                     if depth > f64::from(fade_end) {
                         continue;
                     }
                     let inverse_depth = 1.0 / depth;
-                    let horizontal =
-                        (f64::from(Vector::dot(offset, axis_x)) * inverse_depth) as f32;
+                    let horizontal = (f64::from(Vec3::dot(offset, axis_x)) * inverse_depth) as f32;
                     if horizontal
                         .abs()
                         .partial_cmp(&tangent_x)
                         .is_none_or(Ordering::is_gt)
-                        && Vector::dot(if horizontal > 0.0 { left } else { right }, offset) < 0.0
+                        && Vec3::dot(if horizontal > 0.0 { left } else { right }, offset) < 0.0
                     {
                         continue;
                     }
-                    let vertical = (f64::from(Vector::dot(offset, axis_y)) * inverse_depth) as f32;
+                    let vertical = (f64::from(Vec3::dot(offset, axis_y)) * inverse_depth) as f32;
                     if vertical
                         .abs()
                         .partial_cmp(&tangent_y)
                         .is_none_or(Ordering::is_gt)
-                        && Vector::dot(if vertical > 0.0 { bottom } else { top }, offset) < 0.0
+                        && Vec3::dot(if vertical > 0.0 { bottom } else { top }, offset) < 0.0
                     {
                         continue;
                     }
@@ -919,7 +916,7 @@ impl AsteroidField {
                     if cube_id == camera_cube {
                         camera_cube_drawn = true;
                     }
-                    orientation = Matrix3::identity();
+                    orientation = Mat3::IDENTITY;
                     if !CommonAsteroids::compute_cube_orientation(
                         cube_id,
                         &mut orientation,
@@ -938,7 +935,7 @@ impl AsteroidField {
 
                     pipeline.borrow_mut().set_object_transform(
                         &view,
-                        &Transform::new(orientation, center),
+                        &Affine3::from_mat3_translation(orientation, center),
                         true,
                         None,
                     );
@@ -982,7 +979,7 @@ impl AsteroidField {
             if allowed {
                 (allowed, frequency) = self.cube_frequency(exclusions.as_ref(), center);
             }
-            orientation = Matrix3::identity();
+            orientation = Mat3::IDENTITY;
             if allowed
                 && CommonAsteroids::compute_cube_orientation(
                     camera_cube,
@@ -997,7 +994,7 @@ impl AsteroidField {
 
                 pipeline.borrow_mut().set_object_transform(
                     &view,
-                    &Transform::new(orientation, center),
+                    &Affine3::from_mat3_translation(orientation, center),
                     true,
                     None,
                 );
@@ -1020,7 +1017,7 @@ impl AsteroidField {
     pub fn get_piece_count(&self) -> i32 {
         self.exclusion_band_piece_count.get() + self.band.piece_count.get()
     }
-    pub fn get_piece_position(&self, piece: i32) -> Vector {
+    pub fn get_piece_position(&self, piece: i32) -> Vec3 {
         if piece < self.band.piece_count.get() && piece >= 0 {
             return self.band.get_piece_position(piece);
         }
@@ -1028,7 +1025,7 @@ impl AsteroidField {
             return group.get_piece_position(piece);
         }
         Log::warning("bad piece number supplied to AsteroidField.GetPiecePosition");
-        Vector::new(0.0, 0.0, 0.0)
+        Vec3::new(0.0, 0.0, 0.0)
     }
     pub fn get_piece_radius(&self, piece: i32) -> f32 {
         if piece < self.band.piece_count.get() && piece >= 0 {

@@ -47,8 +47,7 @@ use crate::screens::read_rich_text;
 use crate::screens::same_object;
 use crate::screens::share_button_sides;
 use crate::screens::styled_list;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
 use liberty_game::common::IdString;
@@ -68,7 +67,7 @@ use std::rc::Weak;
 pub struct NeuroNetNews {
     pub this: Weak<Self>,
     pub base: WindowControlBase,
-    pub frame_position: Cell<Vector>,
+    pub frame_position: Cell<Vec3>,
     pub ticker_text: RefCell<String>,
     pub ticker_character_widths: RefCell<Vec<i32>>,
     pub ticker_shift: Cell<f32>,
@@ -81,7 +80,7 @@ pub struct NeuroNetNews {
     pub shown_story: Cell<i32>,
     pub news: RefCell<Vec<Rc<NewsBroadcastProperties>>>,
     pub news_count: Cell<i32>,
-    pub row_headline_positions: RefCell<Vec<Vector>>,
+    pub row_headline_positions: RefCell<Vec<Vec3>>,
     pub hovered_story: Cell<i32>,
     pub selected_row: Cell<i32>,
     pub vendor_sound: Cell<IdString>,
@@ -123,7 +122,7 @@ impl NeuroNetNews {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: WindowControlBase::new(),
-            frame_position: Cell::new(Vector::default()),
+            frame_position: Cell::new(Vec3::default()),
             ticker_text: RefCell::new(String::new()),
             ticker_character_widths: RefCell::new(Vec::new()),
             ticker_shift: Cell::new(0.0),
@@ -136,7 +135,7 @@ impl NeuroNetNews {
             shown_story: Cell::new(0),
             news: RefCell::new(Vec::new()),
             news_count: Cell::new(0),
-            row_headline_positions: RefCell::new(vec![Vector::default(); Self::ROW_COUNT as usize]),
+            row_headline_positions: RefCell::new(vec![Vec3::default(); Self::ROW_COUNT as usize]),
             hovered_story: Cell::new(-1),
             selected_row: Cell::new(0),
             vendor_sound: Cell::new(IdString::new()),
@@ -466,13 +465,13 @@ impl Window3D for NeuroNetNews {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -480,12 +479,10 @@ impl Window3D for NeuroNetNews {
         parent: Option<&Rc<dyn Window3D>>,
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        self.base.size.set(Vector::new(0.43, 0.3, 0.0).into());
-        self.base
-            .mouse_area_offset
-            .set(Vector::new(0.0, 0.033, -1.0));
-        self.frame_position.set(Vector::new(0.0, -0.1, -1.498));
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        self.base.size.set(Vec3::new(0.43, 0.3, 0.0).into());
+        self.base.mouse_area_offset.set(Vec3::new(0.0, 0.033, -1.0));
+        self.frame_position.set(Vec3::new(0.0, -0.1, -1.498));
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         self.set_controls(NeuroNetNewsControlSet::new(&self.rc()));
         self.base.base.z_order.set(NeuroNet::ORDER_CONTROLS);
         self.set_offset(zero);
@@ -692,7 +689,7 @@ pub struct NeuroNetNewsControlSet {
 
 impl NeuroNetNewsControlSet {
     pub fn new(window: &Rc<NeuroNetNews>) -> Rc<Self> {
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         let mut row_icons = Vec::new();
         let mut row_icon_frames = Vec::new();
         let mut row_boxes = Vec::new();
@@ -718,7 +715,7 @@ impl NeuroNetNewsControlSet {
             Some("NewsHeadlinesFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_headlineframe.3db"),
-                position: window.frame_position.get() + Vector::new(-0.215, 0.217, 0.0),
+                position: window.frame_position.get() + Vec3::new(-0.215, 0.217, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -734,7 +731,7 @@ impl NeuroNetNewsControlSet {
             Some("NewsStoryFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_textframe.3db"),
-                position: window.frame_position.get() + Vector::new(-0.006, -0.149, 0.0),
+                position: window.frame_position.get() + Vec3::new(-0.006, -0.149, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -750,7 +747,7 @@ impl NeuroNetNewsControlSet {
             Some("NewsVideoFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_videowindow.3db"),
-                position: window.frame_position.get() + Vector::new(0.364, 0.24, 0.0),
+                position: window.frame_position.get() + Vec3::new(0.364, 0.24, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -766,7 +763,7 @@ impl NeuroNetNewsControlSet {
             Some("NewsTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: window.frame_position.get() + Vector::new(-0.003, 0.471, 0.0),
+                position: window.frame_position.get() + Vec3::new(-0.003, 0.471, 0.0),
                 hardpoint: None,
                 width: 1.22,
                 height: 0.03,
@@ -783,7 +780,7 @@ impl NeuroNetNewsControlSet {
             Some("NewsVideoScreen"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db"),
-                position: window.frame_position.get() + Vector::new(0.364, 0.24, 0.0),
+                position: window.frame_position.get() + Vec3::new(0.364, 0.24, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -802,9 +799,9 @@ impl NeuroNetNewsControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: window.frame_position.get() + Vector::new(0.591, 0.461, 0.0),
+                offset: window.frame_position.get() + Vec3::new(0.591, 0.461, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetNews::IDS_CLOSE_TIP,
@@ -812,15 +809,15 @@ impl NeuroNetNewsControlSet {
             },
             UserCommand::None,
         );
-        let top_row_position = window.frame_position.get() + Vector::new(-0.39, 0.36, 0.0);
+        let top_row_position = window.frame_position.get() + Vec3::new(-0.39, 0.36, 0.0);
         for row_index in 0..NeuroNetNews::ROW_COUNT {
-            let row_position = top_row_position - Vector::new(0.0, row_index as f32 * 0.0615, 0.0);
+            let row_position = top_row_position - Vec3::new(0.0, row_index as f32 * 0.0615, 0.0);
             let name = format!("NewsHeadlineIcon{row_index}");
             row_icons.push(window.create_static(
                 Some(&name),
                 StaticSpec {
                     model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db"),
-                    position: row_position + Vector::new(-0.125, 0.0, 0.0),
+                    position: row_position + Vec3::new(-0.125, 0.0, 0.0),
                     hardpoint: None,
                     size: zero,
                     z_enable: false,
@@ -837,8 +834,8 @@ impl NeuroNetNewsControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: row_position + Vector::new(-0.125, 0.0, 0.0),
-                    size: Vector::new(0.03, 0.03, 0.0),
+                    position: row_position + Vec3::new(-0.125, 0.0, 0.0),
+                    size: Vec3::new(0.03, 0.03, 0.0),
                     white: false,
                     tool_tip: NeuroNetNews::IDS_HEADLINE_TIP,
                     command: UserCommand::None,
@@ -850,8 +847,8 @@ impl NeuroNetNewsControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: None,
-                    position: row_position + Vector::new(0.19, 0.0, 0.0),
-                    size: Vector::new(0.245, 0.031, 0.0),
+                    position: row_position + Vec3::new(0.19, 0.0, 0.0),
+                    size: Vec3::new(0.245, 0.031, 0.0),
                     white: false,
                     tool_tip: NeuroNetNews::IDS_HEADLINE_TIP,
                     command: UserCommand::None,
@@ -859,7 +856,7 @@ impl NeuroNetNewsControlSet {
                 },
             ));
             let name = format!("NewsHeadlineHeadline{row_index}");
-            let headline_position = row_position + Vector::new(-0.045, 0.036, 0.0);
+            let headline_position = row_position + Vec3::new(-0.045, 0.036, 0.0);
             window.row_headline_positions.borrow_mut()[row_index as usize] = headline_position;
             row_headlines.push(window.create_text(
                 Some(&name),
@@ -879,7 +876,7 @@ impl NeuroNetNewsControlSet {
         }
         let scroll = window.create_scroll(
             Some("NewsHeadlineScroll"),
-            window.frame_position.get() + Vector::new(0.09, 0.39699998, 0.0),
+            window.frame_position.get() + Vec3::new(0.09, 0.39699998, 0.0),
             0.019,
             0.317,
             ScrollRange {
@@ -893,7 +890,7 @@ impl NeuroNetNewsControlSet {
             Some("NewsTicker"),
             TextSpec {
                 font: Some(NeuroNetNews::TICKER_FONT),
-                position: window.frame_position.get() + Vector::new(0.10500002, -0.342, 0.0),
+                position: window.frame_position.get() + Vec3::new(0.10500002, -0.342, 0.0),
                 hardpoint: None,
                 width: 1.35,
                 height: 0.03,
@@ -907,9 +904,9 @@ impl NeuroNetNewsControlSet {
             Some("NewsStoryIcon"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db"),
-                position: Vector::new(-0.535, -0.111, window.frame_position.get().z),
+                position: Vec3::new(-0.535, -0.111, window.frame_position.get().z),
                 hardpoint: None,
-                size: Vector::new(0.03, 0.03, 0.0),
+                size: Vec3::new(0.03, 0.03, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,
@@ -923,7 +920,7 @@ impl NeuroNetNewsControlSet {
             Some("NewsStoryHeadline"),
             TextSpec {
                 font: Some("Normal"),
-                position: window.frame_position.get() + Vector::new(0.02, -0.006, 0.0),
+                position: window.frame_position.get() + Vec3::new(0.02, -0.006, 0.0),
                 hardpoint: None,
                 width: 1.18,
                 height: 0.03,
@@ -937,7 +934,7 @@ impl NeuroNetNewsControlSet {
             Some("NewsStoryText"),
             1.08,
             0.27,
-            window.frame_position.get() + Vector::new(-0.556, -0.051, 0.0),
+            window.frame_position.get() + Vec3::new(-0.556, -0.051, 0.0),
             true,
         );
 

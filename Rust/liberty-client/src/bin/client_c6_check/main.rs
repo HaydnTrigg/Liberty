@@ -9,6 +9,7 @@ mod trade_state;
 #[path = "../client_c2_check/window_dump.rs"]
 mod window_dump;
 
+use glam::Vec3;
 use liberty_client::ClientConfig;
 use liberty_client::ClientMain;
 use liberty_client::PerformanceOptions;
@@ -20,7 +21,6 @@ use liberty_client::interface::RichText;
 use liberty_client::interface::WindowManager;
 use liberty_client::screens::Chat;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::SceneEngine;
 use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
@@ -49,7 +49,7 @@ pub fn f(value: f32) -> String {
     }
 }
 
-pub fn v(value: Vector) -> String {
+pub fn v(value: Vec3) -> String {
     format!("{} {} {}", f(value.x), f(value.y), f(value.z))
 }
 

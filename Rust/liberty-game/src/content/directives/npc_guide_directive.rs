@@ -9,7 +9,7 @@ use crate::content::directives::NpcDirectiveType;
 use crate::server::GotoType;
 use crate::server::ShipAiGuideDirective;
 use crate::server::ShipAiOperation;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -49,8 +49,8 @@ impl NpcGuideDirective {
     pub fn setup(
         &self,
         guided_object: ObjectId,
-        offset: Vector,
-        position: Vector,
+        offset: Vec3,
+        position: Vec3,
         range: f32,
         lead: bool,
         keep_moving: bool,

@@ -1,5 +1,5 @@
 use crate::common::Hierarchy;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::JointType;
 use std::rc::Rc;
@@ -9,9 +9,9 @@ pub struct ExplosiveImpulses;
 impl ExplosiveImpulses {
     pub fn compute(
         instance: Option<&Rc<EngineInstance>>,
-        away: &mut Vector,
-        axis: &mut Vector,
-        point: &mut Vector,
+        away: &mut Vec3,
+        axis: &mut Vec3,
+        point: &mut Vec3,
     ) {
         let joint = Hierarchy::require_joint(instance);
         let Some(parent) = instance.and_then(|instance| instance.parent()) else {
@@ -22,19 +22,19 @@ impl ExplosiveImpulses {
             *point = instance.orientation() * joint.child_point;
             *point = instance.position() + *point;
             *axis = parent.orientation() * joint.parent_point;
-            let mut length = axis.magnitude();
+            let mut length = axis.length();
             if length != 0.0 {
                 *axis *= 1.0 / length;
             }
             *away = *point - instance.position();
-            length = away.magnitude();
+            length = away.length();
             if length != 0.0 {
                 *away *= 1.0 / length;
             }
         } else {
             *point = instance.position();
             *axis = parent.orientation() * joint.child_point;
-            let length = axis.magnitude();
+            let length = axis.length();
             if length != 0.0 {
                 *axis *= 1.0 / length;
             }

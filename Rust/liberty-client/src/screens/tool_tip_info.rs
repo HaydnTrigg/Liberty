@@ -1,7 +1,7 @@
 use crate::common::TextBlock;
 use crate::common::WString;
 use crate::interface::UserCommand;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::StringId;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -14,8 +14,8 @@ pub struct ToolTipInfo {
     pub text: Rc<WString>,
     pub block: Rc<TextBlock>,
     pub command: Cell<UserCommand>,
-    pub position: Cell<Vector>,
-    pub offset: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub offset: Cell<Vec3>,
     pub has_position: Cell<bool>,
 }
 
@@ -28,8 +28,8 @@ impl ToolTipInfo {
             text: WString::new(),
             block: TextBlock::new(),
             command: Cell::new(UserCommand::None),
-            position: Cell::new(Vector::default()),
-            offset: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
+            offset: Cell::new(Vec3::default()),
             has_position: Cell::new(false),
         })
     }

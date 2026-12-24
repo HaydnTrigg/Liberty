@@ -1,6 +1,5 @@
 use crate::Scenario;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::GameRandom;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::ClientId;
@@ -87,7 +86,7 @@ fn b(value: bool) -> &'static str {
     if value { "True" } else { "False" }
 }
 
-fn v(value: Vector) -> String {
+fn v(value: Vec3) -> String {
     format!("({} {} {})", f(value.x), f(value.y), f(value.z))
 }
 
@@ -414,7 +413,7 @@ fn build_world() -> Rc<World> {
         id,
         &mut objects,
         4096,
-        Vector::new(0.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 0.0),
         -1.0,
         ObjectTypeSet::all(),
         &mut count,
@@ -478,7 +477,7 @@ fn build_world() -> Rc<World> {
     );
     GameRandom::seed(1);
 
-    let mut center = Vector::new(0.0, 0.0, 0.0);
+    let mut center = Vec3::new(0.0, 0.0, 0.0);
     SpaceObjects::get_location(station, &mut center);
     let mut ships = Vec::new();
     for (index, spec) in SPECS.iter().enumerate() {
@@ -502,8 +501,8 @@ fn build_world() -> Rc<World> {
             .set(NicknameId::create(Some("li_n_li_elite_loadout01")));
         info.set_nickname(name.to_string());
         info.position
-            .set(center + Vector::new(400.0 + 150.0 * index as f32, 50.0 * index as f32, 700.0));
-        info.orientation.set(Matrix3::identity());
+            .set(center + Vec3::new(400.0 + 150.0 * index as f32, 50.0 * index as f32, 700.0));
+        info.orientation.set(Mat3::IDENTITY);
         info.voice.set(if voice >= 0 {
             voices[voice as usize]
         } else {

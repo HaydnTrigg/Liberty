@@ -11,7 +11,7 @@ use crate::test::MissionTest;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::SystemId;
 use liberty_game::common::ai::BehaviorType;
 
@@ -30,9 +30,9 @@ impl SinglePlayerMissionRoute {
         RouteSteps::when(TestDriver::launch_and_fly).await;
 
         let start = Autopilot::game_now();
-        let mut objective = Vector::default();
+        let mut objective = Vec3::default();
         RouteSteps::when(|| Self::goto_objective(start, &mut objective)).await;
-        let start_distance = (objective - Autopilot::player_object().get_position()).magnitude();
+        let start_distance = (objective - Autopilot::player_object().get_position()).length();
         TestDriver::report(&format!(
             "going to the objective, {start_distance:.0} m away"
         ));
@@ -40,7 +40,7 @@ impl SinglePlayerMissionRoute {
         RouteSteps::when(|| Self::fly(objective, start_distance)).await;
         TestDriver::finish(true, None);
     }
-    fn goto_objective(start: u64, objective: &mut Vector) -> bool {
+    fn goto_objective(start: u64, objective: &mut Vec3) -> bool {
         let Some(first) = Player::get_objective(0)
             .filter(|first| first.get_location(objective, &mut SystemId::none()))
         else {
@@ -73,13 +73,13 @@ impl SinglePlayerMissionRoute {
         }
         false
     }
-    fn fly(objective: Vector, start_distance: f32) -> bool {
+    fn fly(objective: Vec3, start_distance: f32) -> bool {
         let Some(player) = Space::get_player().filter(|_| Player::get_objective_count() != 0)
         else {
             TestDriver::finish(false, Some("the ship or the objectives are gone"));
             return false;
         };
-        let distance = (objective - player.get_position()).magnitude();
+        let distance = (objective - player.get_position()).length();
         if start_distance - distance < Self::CLOSE_IN && distance > Self::CLOSE_IN {
             return false;
         }

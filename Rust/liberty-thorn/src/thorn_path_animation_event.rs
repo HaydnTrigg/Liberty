@@ -1,20 +1,19 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Quaternion, Transform, Vector};
-
 use crate::thorn_utilities::ThornUtilities;
 use crate::{
     Axis, ThornEntity, ThornEntityRef, ThornEvent, ThornEventBase, ThornEventType,
     ThornMotionPathEntity,
 };
+use glam::{Affine3, Mat3, Quat, Vec3};
 
 pub struct ThornPathAnimationEvent {
     base: ThornEventBase,
     pub start_percent: Cell<f32>,
     pub stop_percent: Cell<f32>,
     pub length: Cell<f32>,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
     pub up_axis: Cell<Axis>,
     pub front_axis: Cell<Axis>,
     pub update_position: Cell<bool>,
@@ -29,7 +28,7 @@ impl ThornPathAnimationEvent {
             start_percent: Cell::new(0.0),
             stop_percent: Cell::new(1.0),
             length: Cell::new(1.0),
-            offset: Cell::new(Vector::default()),
+            offset: Cell::new(Vec3::default()),
             up_axis: Cell::new(Axis::Y),
             front_axis: Cell::new(Axis::NegativeZ),
             update_position: Cell::new(false),
@@ -81,22 +80,21 @@ impl ThornEvent for ThornPathAnimationEvent {
             let mut orientation = entity.base().get_orientation();
 
             if self.update_position.get() {
-                let mut path_position = Vector::default();
+                let mut path_position = Vec3::default();
                 if motion_path.get_position(percent, &mut path_position) {
-                    let mut path_transform = Transform::identity();
-                    path_transform.orientation = path.base().get_orientation();
-                    path_transform.translation = path.base().get_position();
-                    position = path_transform * (path_position + self.offset.get());
+                    let path_transform = Affine3::from_mat3_translation(
+                        path.base().get_orientation(),
+                        path.base().get_position(),
+                    );
+                    position = path_transform.transform_point3(path_position + self.offset.get());
                 }
             }
 
             if self.update_orientation.get() {
                 if self.look_at_entity.get() {
-                    let mut direction = Vector::default();
+                    let mut direction = Vec3::default();
                     if motion_path.get_tangent(percent, &mut direction) {
-                        let mut path_transform = Transform::identity();
-                        path_transform.orientation = path.base().get_orientation();
-                        direction = path_transform.rotate(direction);
+                        direction = path.base().get_orientation() * direction;
                         let scene = self.base.scene();
                         ThornUtilities::compute_orientation(
                             &mut orientation,
@@ -107,10 +105,10 @@ impl ThornEvent for ThornPathAnimationEvent {
                         );
                     }
                 } else {
-                    let mut path_orientation = Quaternion::default();
+                    let mut path_orientation = Quat::default();
                     if motion_path.get_orientation(percent, &mut path_orientation) {
-                        orientation = path.base().get_orientation()
-                            * Matrix3::from_quaternion(path_orientation);
+                        orientation =
+                            path.base().get_orientation() * Mat3::from_quat(path_orientation);
                     }
                 }
             }

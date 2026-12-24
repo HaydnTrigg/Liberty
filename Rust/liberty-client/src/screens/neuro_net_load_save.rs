@@ -48,8 +48,7 @@ use crate::screens::Player;
 use crate::screens::current;
 use crate::screens::element;
 use crate::screens::same_object;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::ResourceFormat;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
@@ -81,9 +80,9 @@ pub struct NeuroNetLoadSave {
     overwritten_save_id: RefCell<CharacterId>,
     save_description: RefCell<String>,
     description_list: Rc<dyn ListBox>,
-    description_list_offset: Cell<Vector>,
+    description_list_offset: Cell<Vec3>,
     time_list: Rc<dyn ListBox>,
-    time_list_offset: Cell<Vector>,
+    time_list_offset: Cell<Vec3>,
     visible_line_count: Cell<i32>,
     controls: RefCell<Option<Rc<NeuroNetLoadSaveControlSet>>>,
 }
@@ -148,9 +147,9 @@ impl NeuroNetLoadSave {
             overwritten_save_id: RefCell::new(CharacterId::new()),
             save_description: RefCell::new(String::new()),
             description_list: ListBoxBase::new_rc(),
-            description_list_offset: Cell::new(Vector::default()),
+            description_list_offset: Cell::new(Vec3::default()),
             time_list: ListBoxBase::new_rc(),
-            time_list_offset: Cell::new(Vector::default()),
+            time_list_offset: Cell::new(Vec3::default()),
             visible_line_count: Cell::new(0),
             controls: RefCell::new(None),
         })
@@ -517,13 +516,13 @@ impl Window3D for NeuroNetLoadSave {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -672,7 +671,7 @@ impl WindowControl for NeuroNetLoadSave {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
         self.move_to(self.window3_d_base().transform.get().translation);
         self.description_list.move_to(
@@ -783,7 +782,7 @@ pub enum NeuroNetLoadSaveLoadSaveQuestion {
 
 fn show_and_capture(window: &Rc<dyn Window3D>) {
     let control = window.as_control().expect("Specified cast is not valid.");
-    control.show_at(Vector::new(0.0, 0.0, 0.0));
+    control.show_at(Vec3::new(0.0, 0.0, 0.0));
     control.capture_mouse();
 }
 
@@ -871,12 +870,12 @@ impl NeuroNetLoadSaveControlSet {
     pub fn new(window: &Rc<NeuroNetLoadSave>) -> Rc<Self> {
         let mut information_titles = Vec::new();
         let mut information_values = Vec::new();
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         window.create_static(
             Some("LoadSave_BlackPlane"),
             StaticSpec {
                 model: Some(WindowManager::BLACK_PLANE),
-                position: Vector::new(0.0, 0.0, -1.0),
+                position: Vec3::new(0.0, 0.0, -1.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -888,7 +887,7 @@ impl NeuroNetLoadSaveControlSet {
                 force_radius: 0,
             },
         );
-        let frame_position = Vector::new(0.14, 0.0, -1.05);
+        let frame_position = Vec3::new(0.14, 0.0, -1.05);
         window.create_static(
             Some("LoadSave_Frame"),
             StaticSpec {
@@ -909,7 +908,7 @@ impl NeuroNetLoadSaveControlSet {
             Some("LoadSave_Title"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: frame_position + Vector::new(0.005, 0.25, 0.0),
+                position: frame_position + Vec3::new(0.005, 0.25, 0.0),
                 hardpoint: None,
                 width: 0.27,
                 height: 0.03,
@@ -920,8 +919,8 @@ impl NeuroNetLoadSaveControlSet {
             false,
         );
         title.replace_text_ids(NeuroNetLoadSave::IDS_LOAD_SAVE_TITLE);
-        let button_position = frame_position + Vector::new(-0.47, 0.27, 0.0);
-        let button_size = Vector::new(0.089, 0.021, 0.0);
+        let button_position = frame_position + Vec3::new(-0.47, 0.27, 0.0);
+        let button_size = Vec3::new(0.089, 0.021, 0.0);
         let save_button = window.create_button_control(
             Some("LoadSave_SaveGame"),
             ButtonSpec {
@@ -963,7 +962,7 @@ impl NeuroNetLoadSaveControlSet {
                 toggled_model: None,
                 sound: None,
                 event_name: None,
-                offset: button_position - Vector::new(0.0, 0.0916, 0.0),
+                offset: button_position - Vec3::new(0.0, 0.0916, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -980,7 +979,7 @@ impl NeuroNetLoadSaveControlSet {
                 toggled_model: None,
                 sound: None,
                 event_name: None,
-                offset: button_position - Vector::new(0.0, 0.1832, 0.0),
+                offset: button_position - Vec3::new(0.0, 0.1832, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -997,7 +996,7 @@ impl NeuroNetLoadSaveControlSet {
                 toggled_model: None,
                 sound: None,
                 event_name: None,
-                offset: button_position - Vector::new(0.0, 0.2748, 0.0),
+                offset: button_position - Vec3::new(0.0, 0.2748, 0.0),
                 hardpoint: None,
                 size: button_size,
                 no_mesh_render: false,
@@ -1013,7 +1012,7 @@ impl NeuroNetLoadSaveControlSet {
                 Some("LoadSave_SaveGameText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: button_position + Vector::new(0.0, 0.0018, 0.0),
+                    position: button_position + Vec3::new(0.0, 0.0018, 0.0),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.03,
@@ -1030,7 +1029,7 @@ impl NeuroNetLoadSaveControlSet {
                 Some("LoadSave_LoadGameText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: button_position + Vector::new(0.0, 0.0018, 0.0),
+                    position: button_position + Vec3::new(0.0, 0.0018, 0.0),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.03,
@@ -1047,7 +1046,7 @@ impl NeuroNetLoadSaveControlSet {
                 Some("LoadSave_DeleteText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: button_position - Vector::new(0.0, 0.0898, 0.0),
+                    position: button_position - Vec3::new(0.0, 0.0898, 0.0),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.03,
@@ -1064,7 +1063,7 @@ impl NeuroNetLoadSaveControlSet {
                 Some("LoadSave_MainMenuText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: button_position - Vector::new(0.0, 0.1814, 0.0),
+                    position: button_position - Vec3::new(0.0, 0.1814, 0.0),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.03,
@@ -1081,7 +1080,7 @@ impl NeuroNetLoadSaveControlSet {
                 Some("LoadSave_ResumeGameText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: button_position - Vector::new(0.0, 0.273, 0.0),
+                    position: button_position - Vec3::new(0.0, 0.273, 0.0),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.03,
@@ -1124,7 +1123,7 @@ impl NeuroNetLoadSaveControlSet {
             Some("LoadSave_InfoFrame"),
             StaticSpec {
                 model: Some("Interface\\LoadSave\\FRONT_infowindow.cmp"),
-                position: frame_position + Vector::new(-0.47, -0.2, 0.0),
+                position: frame_position + Vec3::new(-0.47, -0.2, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -1136,14 +1135,14 @@ impl NeuroNetLoadSaveControlSet {
                 force_radius: 0,
             },
         );
-        let information_position = frame_position + Vector::new(-0.46, -0.125, 0.0);
+        let information_position = frame_position + Vec3::new(-0.46, -0.125, 0.0);
         for field_index in 0..NeuroNetLoadSave::INFORMATION_FIELD_COUNT {
             let field_offset = field_index as f32 * 0.0425;
             information_titles.push(window.create_text(
                 Some(NeuroNetLoadSave::INFORMATION_TITLE_NAMES[field_index as usize]),
                 TextSpec {
                     font: Some("Normal"),
-                    position: information_position - Vector::new(0.0, field_offset, 0.0),
+                    position: information_position - Vec3::new(0.0, field_offset, 0.0),
                     hardpoint: None,
                     width: 0.25,
                     height: 0.02,
@@ -1157,7 +1156,7 @@ impl NeuroNetLoadSaveControlSet {
                 Some(NeuroNetLoadSave::INFORMATION_VALUE_NAMES[field_index as usize]),
                 TextSpec {
                     font: Some("Normal"),
-                    position: information_position - Vector::new(0.0, field_offset + 0.02, 0.0),
+                    position: information_position - Vec3::new(0.0, field_offset + 0.02, 0.0),
                     hardpoint: None,
                     width: 0.25,
                     height: 0.02,
@@ -1194,18 +1193,18 @@ impl NeuroNetLoadSaveControlSet {
         }
         window
             .description_list_offset
-            .set(frame_position + Vector::new(-0.282, list_y, 0.0));
+            .set(frame_position + Vec3::new(-0.282, list_y, 0.0));
         window
             .time_list_offset
-            .set(frame_position + Vector::new(0.118, list_y, 0.0));
+            .set(frame_position + Vec3::new(0.118, list_y, 0.0));
 
         let mut description_edit: Option<Rc<dyn RichTextEditWindow>> = None;
         let mut description_button = None;
         if saving {
-            let edit_position = frame_position + Vector::new(-0.015, 0.158, 0.0);
+            let edit_position = frame_position + Vec3::new(-0.015, 0.158, 0.0);
             let edit = window.create_text_edit(
                 Some("LoadSave_Edit2"),
-                edit_position + Vector::new(-0.26, 0.015, 0.0),
+                edit_position + Vec3::new(-0.26, 0.015, 0.0),
                 0.52,
                 0.03,
                 String::new(),
@@ -1222,7 +1221,7 @@ impl NeuroNetLoadSaveControlSet {
                     event_name: None,
                     offset: edit_position,
                     hardpoint: None,
-                    size: Vector::new(0.27, 0.029, 0.0),
+                    size: Vec3::new(0.27, 0.029, 0.0),
                     no_mesh_render: false,
                     no_color_change: true,
                     tool_tip: NeuroNetLoadSave::TIP_DESCRIPTION,
@@ -1236,7 +1235,7 @@ impl NeuroNetLoadSaveControlSet {
                 Some("LoadSave_DescripText"),
                 TextSpec {
                     font: Some("ListText"),
-                    position: Vector::new(-0.009, 0.204, -1.05),
+                    position: Vec3::new(-0.009, 0.204, -1.05),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.03,
@@ -1250,9 +1249,9 @@ impl NeuroNetLoadSaveControlSet {
         }
 
         let (scroll_position, scroll_height) = if saving {
-            (frame_position + Vector::new(0.266, 0.107, 0.0), 0.37)
+            (frame_position + Vec3::new(0.266, 0.107, 0.0), 0.37)
         } else {
-            (frame_position + Vector::new(0.266, 0.21, 0.0), 0.465)
+            (frame_position + Vec3::new(0.266, 0.21, 0.0), 0.465)
         };
         let scroll = window.create_scroll(
             Some("LoadSave_Scroll"),
@@ -1273,9 +1272,9 @@ impl NeuroNetLoadSaveControlSet {
                 toggled_model: None,
                 sound: None,
                 event_name: None,
-                offset: frame_position + Vector::new(0.275, 0.26, 0.0),
+                offset: frame_position + Vec3::new(0.275, 0.26, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CLOSE,

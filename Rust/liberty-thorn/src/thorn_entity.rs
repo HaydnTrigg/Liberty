@@ -4,10 +4,9 @@ use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Vector};
-
 use crate::thorn_scene::ThornScene;
 use crate::{ThornControl, ThornEntityType};
+use glam::{Mat3, Vec3};
 
 pub type ThornEntityRef = Rc<dyn ThornEntity>;
 
@@ -26,12 +25,12 @@ pub trait ThornEntity: Any {
     fn initialize(&self) {}
 
     #[doc(hidden)]
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.base().set_position_base(position);
     }
 
     #[doc(hidden)]
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.base().set_orientation_base(orientation);
     }
 }
@@ -57,8 +56,8 @@ pub struct ThornEntityBase {
     pub lit_ambient: Cell<bool>,
     pub lit_dynamic: Cell<bool>,
     pub is_3d_sound: Cell<bool>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Matrix3>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Mat3>,
     pub label: RefCell<Option<String>>,
     pub template_name: RefCell<Option<String>>,
     pub light_group: Cell<u8>,
@@ -81,8 +80,8 @@ impl ThornEntityBase {
             lit_ambient: Cell::new(false),
             lit_dynamic: Cell::new(false),
             is_3d_sound: Cell::new(false),
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Matrix3::identity()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Mat3::IDENTITY),
             label: RefCell::new(None),
             template_name: RefCell::new(None),
             light_group: Cell::new(0),
@@ -136,47 +135,48 @@ impl ThornEntityBase {
         drop(control);
     }
 
-    pub(crate) fn set_position_base(&self, position: Vector) {
+    pub(crate) fn set_position_base(&self, position: Vec3) {
         self.position.set(position);
         if let Some(control) = self.control() {
             let mut converted = position;
             if let Some(scene) = self.scene() {
-                converted = scene.transform.get() * position;
+                converted = scene.transform.get().transform_point3(position);
             }
             control.set_position(converted);
         }
     }
 
-    pub(crate) fn set_orientation_base(&self, orientation: Matrix3) {
+    pub(crate) fn set_orientation_base(&self, orientation: Mat3) {
         self.orientation.set(orientation);
         if let Some(control) = self.control() {
             let mut converted = orientation;
             if let Some(scene) = self.scene() {
-                converted = scene.transform.get().orientation * orientation;
+                converted = scene.transform.get().matrix3 * orientation;
             }
             control.set_orientation(converted);
         }
     }
 
-    pub(crate) fn get_position(&self) -> Vector {
+    pub(crate) fn get_position(&self) -> Vec3 {
         if let Some(control) = self.control() {
             self.position.set(control.get_position(self.position.get()));
             if let Some(scene) = self.scene() {
                 let inverse = scene.transform.get().inverse();
-                self.position.set(inverse * self.position.get());
+                self.position
+                    .set(inverse.transform_point3(self.position.get()));
             }
         }
         self.position.get()
     }
 
-    pub(crate) fn get_orientation(&self) -> Matrix3 {
+    pub(crate) fn get_orientation(&self) -> Mat3 {
         if let Some(control) = self.control() {
             self.orientation
                 .set(control.get_orientation(self.orientation.get()));
             if let Some(scene) = self.scene() {
                 let inverse = scene.transform.get().inverse();
                 self.orientation
-                    .set(inverse.orientation * self.orientation.get());
+                    .set(inverse.matrix3 * self.orientation.get());
             }
         }
         self.orientation.get()

@@ -4,7 +4,7 @@ use std::rc::{Rc, Weak};
 use crate::collisions::{CompactLedge, ObjectSpaceRaySolver, RaySolverMinHash};
 use crate::simulation::{RealObject, SurfaceManager};
 use crate::surface_managers::{CompactSurface, PolygonSurfaceManagerSolver};
-use crate::utility::FloatPoint;
+use glam::Vec3;
 
 pub trait PartPresence {
     fn part_present(&self, part: u32) -> bool;
@@ -76,21 +76,17 @@ impl SurfaceManager for PolygonSurfaceManager {
         root.compact_hull()
     }
 
-    fn get_mass_center(&self, mass_center_out: &mut FloatPoint) {
-        mass_center_out.set_slice(&self.surface.mass_center.coordinates);
+    fn get_mass_center(&self, mass_center_out: &mut Vec3) {
+        *mass_center_out = self.surface.mass_center;
     }
 
     fn get_radius_and_radius_deviation_to_given_center(
         &self,
-        center: &FloatPoint,
+        center: &Vec3,
         radius: &mut f32,
         radius_deviation: &mut f32,
     ) {
-        let mut mass_center = FloatPoint::default();
-        mass_center.set_slice(&self.surface.mass_center.coordinates);
-
-        let mut center_shift = mass_center.squared_distance_to(center);
-        center_shift = center_shift.sqrt();
+        let center_shift = self.surface.mass_center.distance(*center);
         *radius = self.surface.upper_limit_radius + center_shift;
         *radius_deviation = self.surface.max_factor_surface_deviation as f32
             * CompactSurface::DEVIATION_STEP_SIZE
@@ -98,13 +94,13 @@ impl SurfaceManager for PolygonSurfaceManager {
             + center_shift;
     }
 
-    fn get_rotation_inertia(&self, rotation_inertia_out: &mut FloatPoint) {
-        rotation_inertia_out.set_slice(&self.surface.rotation_inertia.coordinates);
+    fn get_rotation_inertia(&self, rotation_inertia_out: &mut Vec3) {
+        *rotation_inertia_out = self.surface.rotation_inertia;
     }
 
     fn get_all_ledges_within_radius(
         &self,
-        observer_position_object_space: &FloatPoint,
+        observer_position_object_space: &Vec3,
         radius: f32,
         root_ledge: Option<&Rc<CompactLedge>>,
         _other_reference_ledge: Option<&Rc<CompactLedge>>,

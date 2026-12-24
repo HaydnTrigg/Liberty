@@ -2,17 +2,17 @@ use std::any::Any;
 use std::rc::Rc;
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_engine::scene::EngineInstanceRef;
 use liberty_graphics::RenderPipelineRef;
 
 use crate::materials::{DrawOptions, MaterialRef};
 use crate::meshes::{IMesh, RenderOptions};
+use glam::{Affine3, Vec3};
 
 pub type MeshPartRef = Rc<dyn MeshPart>;
 
 pub trait MeshPart: Any {
-    fn centroid(&self) -> Vector;
+    fn centroid(&self) -> Vec3;
 
     fn get_bounding_box(&self, r#box: &mut [f32]);
 
@@ -53,7 +53,7 @@ pub trait MeshPart: Any {
         camera: &dyn IRenderCamera,
         instance: &EngineInstanceRef,
         options: RenderOptions,
-        modifier: Option<Transform>,
+        modifier: Option<Affine3>,
         material: Option<&MaterialRef>,
     );
 }

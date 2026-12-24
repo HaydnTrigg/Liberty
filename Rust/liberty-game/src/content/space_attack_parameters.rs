@@ -6,7 +6,7 @@ use crate::content::RandomEncounterParametersBase;
 use crate::content::ShipClasses;
 use crate::content::SystemZone;
 use crate::content::players::format_fixed_6;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -16,7 +16,7 @@ pub struct SpaceAttackParameters {
     pub this: Weak<Self>,
     pub base: RandomEncounterParametersBase,
     pub activation: Cell<AttackActivation>,
-    pub location: Cell<Vector>,
+    pub location: Cell<Vec3>,
     pub location_radius_squared: Cell<i32>,
     pub time_max: Cell<f32>,
     pub time_min: Cell<f32>,
@@ -31,7 +31,7 @@ impl SpaceAttackParameters {
             this: this.clone(),
             base: RandomEncounterParametersBase::new(),
             activation: Cell::new(AttackActivation::default()),
-            location: Cell::new(Vector::default()),
+            location: Cell::new(Vec3::default()),
             location_radius_squared: Cell::new(2500 * 2500),
             time_max: Cell::new(300.0),
             time_min: Cell::new(180.0),

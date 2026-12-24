@@ -6,7 +6,7 @@ use crate::content::directives::NpcDirectiveType;
 use crate::server::ShipAiSetZoneBehaviorParameters;
 use crate::server::UserZoneType;
 use crate::server::ZoneMode;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -40,7 +40,7 @@ impl NpcStayInRangeDirective {
         *self.target_name.borrow_mut() =
             NameLimits::cut(Some(&value), NameLimits::NICKNAME).unwrap_or_default();
     }
-    pub fn set_target(&self, position: Vector, range: f32) {
+    pub fn set_target(&self, position: Vec3, range: f32) {
         self.parameters.position.set(position);
         self.parameters.radius.set(range);
         self.parameters.zone_type.set(UserZoneType::Sphere);

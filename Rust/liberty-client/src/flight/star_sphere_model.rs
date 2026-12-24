@@ -1,6 +1,6 @@
 use crate::common::ObjectHandle;
 use crate::common::ObjectHandleBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::CacheString;
 use liberty_platform::Log;
 use std::cell::RefCell;
@@ -32,7 +32,7 @@ impl StarSphereModel {
             let file = self.file.borrow().value();
             if self.load_model(Some(&file), None) {
                 let instance = self.base.instance.borrow().clone();
-                let center = instance.map_or(Vector::default(), |instance| {
+                let center = instance.map_or(Vec3::default(), |instance| {
                     instance.get_bounding_sphere(true).1
                 });
                 self.set_position(center);

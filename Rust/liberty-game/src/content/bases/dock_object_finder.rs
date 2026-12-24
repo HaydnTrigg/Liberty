@@ -3,7 +3,7 @@ use crate::common::ObjectId;
 use crate::server::space::StarSystemsSystemObject;
 use crate::server::space::StarSystemsSystemObjectEnumerator;
 use crate::server::space::StarSystemsSystemObjectEnumeratorBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -14,11 +14,11 @@ pub struct DockObjectFinder {
     pub base: StarSystemsSystemObjectEnumeratorBase,
     pub base_2: BaseId,
     pub dock_object: Cell<ObjectId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 impl DockObjectFinder {
-    pub fn new(base: BaseId, position: &mut Vector) -> Rc<Self> {
+    pub fn new(base: BaseId, position: &mut Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: StarSystemsSystemObjectEnumeratorBase::new(),

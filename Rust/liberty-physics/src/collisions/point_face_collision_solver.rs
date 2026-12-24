@@ -1,12 +1,12 @@
 use crate::collisions::{Solver3D, Solver3DBase};
-use crate::utility::{FloatPoint, TransformMatrix};
+use glam::{Affine3, Vec3};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PointFaceCollisionSolver {
     pub base: Solver3DBase,
-    pub point_object: FloatPoint,
-    pub hesse_of_area_object: FloatPoint,
-    pub point_of_area_object: FloatPoint,
+    pub point_object: Vec3,
+    pub hesse_of_area_object: Vec3,
+    pub point_of_area_object: Vec3,
 }
 
 impl Solver3D for PointFaceCollisionSolver {
@@ -20,21 +20,16 @@ impl Solver3D for PointFaceCollisionSolver {
 
     fn get_value(
         &mut self,
-        first_world_from_object: &mut TransformMatrix,
-        second_world_from_object: &mut TransformMatrix,
+        first_world_from_object: &mut Affine3,
+        second_world_from_object: &mut Affine3,
     ) -> f32 {
         let solver = self;
-        let mut point_world = FloatPoint::default();
-        first_world_from_object.transform_point(&solver.point_object, &mut point_world);
+        let point_world = first_world_from_object.transform_point3(solver.point_object);
+        let point_of_area_world =
+            second_world_from_object.transform_point3(solver.point_of_area_object);
+        let hesse_of_area_world =
+            second_world_from_object.transform_vector3(solver.hesse_of_area_object);
 
-        let mut hesse_of_area_world = FloatPoint::default();
-        let mut point_of_area_world = FloatPoint::default();
-        second_world_from_object
-            .transform_point(&solver.point_of_area_object, &mut point_of_area_world);
-        second_world_from_object
-            .transform_vector(&solver.hesse_of_area_object, &mut hesse_of_area_world);
-
-        let point_minus_area_world = point_world - point_of_area_world;
-        point_minus_area_world.dot_product(&hesse_of_area_world)
+        (point_world - point_of_area_world).dot(hesse_of_area_world)
     }
 }

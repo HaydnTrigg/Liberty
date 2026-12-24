@@ -12,7 +12,7 @@ use crate::content::meta_behaviors::ApproachState;
 use crate::content::space::NpcGroups;
 use crate::content::space::RoutePlanning;
 use crate::server::ShipAiDirectivePriority;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -22,14 +22,14 @@ pub struct ApproachTask {
     pub this: Weak<Self>,
     pub base: BehaviorTaskBase,
     pub state: Cell<ApproachState>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub radius: Cell<f32>,
 }
 
 impl ApproachTask {
     pub fn new_owner_position_radius(
         owner: Option<&Rc<NpcShip>>,
-        position: Vector,
+        position: Vec3,
         radius: f32,
     ) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {

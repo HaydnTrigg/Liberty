@@ -12,6 +12,7 @@ use crate::common::PlayOptions;
 use crate::common::Required;
 use crate::common::SoundClass;
 use crate::common::SoundViewMode;
+use glam::{Affine3, Vec3};
 use liberty_audio::AudioSourceRef;
 use liberty_audio::AudioStreamRef;
 use liberty_audio::Positional;
@@ -20,9 +21,6 @@ use liberty_audio::SoundCone;
 use liberty_audio::SoundSourceState;
 use liberty_audio::StreamStatus;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::FastMath;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::DestroyedHandler;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::ini::IniReader;
@@ -50,7 +48,7 @@ thread_local! {
     static SOUND_DUCKING_COMM_UP_TIME: Cell<f32> = const { Cell::new(0.25) };
     static SOUND_SPACEFLIGHT_DIALOGUE_PAN_RANGE: Cell<f32> = const { Cell::new(90.0) };
     static SOUND_SPACEFLIGHT_DIALOGUE_PAN_FACTOR: Cell<f32> = const { Cell::new(20.0) };
-    static SOUND_EAR: Cell<Vector> = Cell::new(Default::default());
+    static SOUND_EAR: Cell<Vec3> = Cell::new(Default::default());
     static SOUND_MUSIC_FADE_TIME: Cell<f32> = const { Cell::new(3.0) };
     static SOUND_CROSS_FADE_SILENCE: Cell<f32> = const { Cell::new(-96.0) };
     static SOUND_DUCKING_RTC_DOWN_BY: Cell<f32> = const { Cell::new(-10.0) };
@@ -110,10 +108,10 @@ impl Sound {
     pub fn set_spaceflight_dialogue_pan_factor(value: f32) {
         SOUND_SPACEFLIGHT_DIALOGUE_PAN_FACTOR.with(|cell| cell.set(value));
     }
-    pub fn ear() -> Vector {
+    pub fn ear() -> Vec3 {
         SOUND_EAR.with(Cell::get)
     }
-    pub fn set_ear(value: Vector) {
+    pub fn set_ear(value: Vec3) {
         SOUND_EAR.with(|cell| cell.set(value));
     }
     pub const SILENCE: f32 = -96.0;
@@ -1026,7 +1024,7 @@ pub trait SoundSource: Any {
     fn is3_d(&self) -> bool {
         sound_source_is3_d(self)
     }
-    fn world_position(&self) -> Vector {
+    fn world_position(&self) -> Vec3 {
         sound_source_world_position(self)
     }
     fn attenuation(&self) -> f32 {
@@ -1085,13 +1083,13 @@ pub trait SoundSource: Any {
     fn set_loop(&self, r#loop: bool) {
         sound_source_set_loop(self, r#loop)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         sound_source_set_position(self, position)
     }
-    fn set_velocity(&self, velocity: Vector) {
+    fn set_velocity(&self, velocity: Vec3) {
         sound_source_set_velocity(self, velocity)
     }
-    fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Transform) {
+    fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Affine3) {
         sound_source_attach(self, instance, offset)
     }
     fn get_instance(&self) -> Option<Rc<EngineInstance>> {
@@ -1160,7 +1158,7 @@ pub trait SoundSource: Any {
     fn get_length(&self) -> i32 {
         sound_source_get_length(self)
     }
-    fn update_priority(&self, ear: Vector) {
+    fn update_priority(&self, ear: Vec3) {
         sound_source_update_priority(self, ear)
     }
     fn set_volume(&self, volume: f32) {
@@ -1172,7 +1170,7 @@ pub trait SoundSource: Any {
     fn set_pitch(&self, pitch: f32) {
         sound_source_set_pitch(self, pitch)
     }
-    fn update_frame(&self, ear: Vector, seconds: f32) -> bool {
+    fn update_frame(&self, ear: Vec3, seconds: f32) -> bool {
         sound_source_update_frame(self, ear, seconds)
     }
     fn get_view_attenuation(&self, view: SoundViewMode) -> f32 {
@@ -1205,8 +1203,8 @@ pub fn sound_source_is3_d<This: SoundSource + ?Sized>(_this: &This) -> bool {
     false
 }
 
-pub fn sound_source_world_position<This: SoundSource + ?Sized>(_this: &This) -> Vector {
-    Vector::default()
+pub fn sound_source_world_position<This: SoundSource + ?Sized>(_this: &This) -> Vec3 {
+    Vec3::default()
 }
 
 pub fn sound_source_preload<This: SoundSource + ?Sized>(
@@ -1224,14 +1222,14 @@ pub fn sound_source_set_loop<This: SoundSource + ?Sized>(this: &This, r#loop: bo
     this.sound_source_base().looping.set(r#loop);
 }
 
-pub fn sound_source_set_position<This: SoundSource + ?Sized>(_this: &This, _position: Vector) {}
+pub fn sound_source_set_position<This: SoundSource + ?Sized>(_this: &This, _position: Vec3) {}
 
-pub fn sound_source_set_velocity<This: SoundSource + ?Sized>(_this: &This, _velocity: Vector) {}
+pub fn sound_source_set_velocity<This: SoundSource + ?Sized>(_this: &This, _velocity: Vec3) {}
 
 pub fn sound_source_attach<This: SoundSource + ?Sized>(
     _this: &This,
     _instance: Option<&Rc<EngineInstance>>,
-    _offset: Transform,
+    _offset: Affine3,
 ) {
 }
 
@@ -1423,7 +1421,7 @@ pub fn sound_source_get_length<This: SoundSource + ?Sized>(this: &This) -> i32 {
     archetype.borrow().duration(pitch_shift) as i32
 }
 
-pub fn sound_source_update_priority<This: SoundSource + ?Sized>(this: &This, ear: Vector) {
+pub fn sound_source_update_priority<This: SoundSource + ?Sized>(this: &This, ear: Vec3) {
     let base = this.sound_source_base();
     if this.attenuation() <= Sound::SILENCE {
         base.priority.set(Sound::MAX_PRIORITY);
@@ -1439,7 +1437,7 @@ pub fn sound_source_update_priority<This: SoundSource + ?Sized>(this: &This, ear
         return;
     }
 
-    let distance_squared = (ear - this.world_position()).magnitude_squared();
+    let distance_squared = (ear - this.world_position()).length_squared();
     let max_distance = this.max_distance();
     if max_distance * max_distance < distance_squared {
         base.priority.set(Sound::MAX_PRIORITY);
@@ -1447,9 +1445,7 @@ pub fn sound_source_update_priority<This: SoundSource + ?Sized>(this: &This, ear
     }
 
     base.priority.set(
-        (10.0
-            * f64::from(this.min_distance() * FastMath::inverse_square_root(distance_squared))
-                .log10()) as f32,
+        (10.0 * f64::from(this.min_distance() * distance_squared.sqrt().recip()).log10()) as f32,
     );
 }
 
@@ -1478,7 +1474,7 @@ pub fn sound_source_set_pitch<This: SoundSource + ?Sized>(this: &This, pitch: f3
 
 pub fn sound_source_update_frame<This: SoundSource + ?Sized>(
     this: &This,
-    ear: Vector,
+    ear: Vec3,
     _seconds: f32,
 ) -> bool {
     this.update_priority(ear);
@@ -1498,9 +1494,9 @@ impl SoundSource for SoundSourceBase {
 pub struct SoundSource3DBase {
     pub this: Weak<Self>,
     pub base: SoundSourceBase,
-    pub position: Cell<Vector>,
-    pub cone_orientation: Vector,
-    pub velocity: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub cone_orientation: Vec3,
+    pub velocity: Cell<Vec3>,
     pub cone_inner: Cell<f32>,
     pub cone_outer: Cell<f32>,
     pub cone_outside_volume: Cell<f32>,
@@ -1513,9 +1509,9 @@ impl SoundSource3DBase {
         Self {
             this: Weak::new(),
             base: SoundSourceBase::new(true),
-            position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
-            cone_orientation: Vector::new(0.0, 0.0, 1.0),
-            velocity: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            cone_orientation: Vec3::new(0.0, 0.0, 1.0),
+            velocity: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             cone_inner: Cell::new(0.0),
             cone_outer: Cell::new(SoundCone::FULL_ANGLE as f32),
             cone_outside_volume: Cell::new(0.0),
@@ -1570,7 +1566,7 @@ pub trait SoundSource3D: SoundSource {
     fn instance_destroyed(&self, instance: &Rc<EngineInstance>) {
         let base = self.sound_source3_d_base();
         base.position
-            .set(instance.transform().rotate_translate(base.position.get()));
+            .set(instance.transform().transform_point3(base.position.get()));
         self.set_instance(None);
     }
     fn set_cone_angles(&self, inner: f32, outer: f32) {
@@ -1590,7 +1586,7 @@ pub fn sound_source3_d_describe<This: SoundSource3D + ?Sized>(
     let velocity = match &instance {
         Some(instance) => instance
             .owner()
-            .map_or(Vector::new(0.0, 0.0, 0.0), |owner| owner.get_velocity()),
+            .map_or(Vec3::new(0.0, 0.0, 0.0), |owner| owner.get_velocity()),
         None => base.velocity.get(),
     };
     state.velocity = ClientSoundManager::to_audio(velocity);
@@ -1619,10 +1615,10 @@ pub fn sound_source3_d_is3_d<This: SoundSource3D + ?Sized>(_this: &This) -> bool
     true
 }
 
-pub fn sound_source3_d_world_position<This: SoundSource3D + ?Sized>(this: &This) -> Vector {
+pub fn sound_source3_d_world_position<This: SoundSource3D + ?Sized>(this: &This) -> Vec3 {
     let position = this.sound_source3_d_base().position.get();
     match this.instance() {
-        Some(instance) => instance.transform().rotate_translate(position),
+        Some(instance) => instance.transform().transform_point3(position),
         None => position,
     }
 }
@@ -1633,24 +1629,24 @@ pub fn sound_source3_d_get_instance<This: SoundSource3D + ?Sized>(
     this.instance()
 }
 
-pub fn sound_source3_d_set_position<This: SoundSource3D + ?Sized>(this: &This, position: Vector) {
+pub fn sound_source3_d_set_position<This: SoundSource3D + ?Sized>(this: &This, position: Vec3) {
     let base = this.sound_source3_d_base();
     match this.instance() {
         Some(instance) => base
             .position
-            .set(instance.transform().inverse_rotate_translate(position)),
+            .set(instance.transform().inverse().transform_point3(position)),
         None => base.position.set(position),
     }
 }
 
-pub fn sound_source3_d_set_velocity<This: SoundSource3D + ?Sized>(this: &This, velocity: Vector) {
+pub fn sound_source3_d_set_velocity<This: SoundSource3D + ?Sized>(this: &This, velocity: Vec3) {
     this.sound_source3_d_base().velocity.set(velocity);
 }
 
 pub fn sound_source3_d_attach<This: SoundSource3D + ?Sized>(
     this: &This,
     instance: Option<&Rc<EngineInstance>>,
-    offset: Transform,
+    offset: Affine3,
 ) {
     if let Some(current) = this.instance() {
         current.remove_destroyed(&this.instance_destroyed_handler());
@@ -1664,7 +1660,7 @@ pub fn sound_source3_d_attach<This: SoundSource3D + ?Sized>(
 
 pub fn sound_source3_d_update_frame<This: SoundSource3D + ?Sized>(
     this: &This,
-    ear: Vector,
+    ear: Vec3,
     seconds: f32,
 ) -> bool {
     let base = this.sound_source3_d_base();
@@ -1687,19 +1683,19 @@ impl SoundSource for SoundSource3DBase {
     fn is3_d(&self) -> bool {
         sound_source3_d_is3_d(self)
     }
-    fn world_position(&self) -> Vector {
+    fn world_position(&self) -> Vec3 {
         sound_source3_d_world_position(self)
     }
     fn describe(&self, state: &mut SoundSourceState) {
         sound_source3_d_describe(self, state)
     }
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         sound_source3_d_set_position(self, position)
     }
-    fn set_velocity(&self, velocity: Vector) {
+    fn set_velocity(&self, velocity: Vec3) {
         sound_source3_d_set_velocity(self, velocity)
     }
-    fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Transform) {
+    fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Affine3) {
         sound_source3_d_attach(self, instance, offset)
     }
     fn get_instance(&self) -> Option<Rc<EngineInstance>> {
@@ -1708,7 +1704,7 @@ impl SoundSource for SoundSource3DBase {
     fn delete(&self) {
         sound_source3_d_delete(self)
     }
-    fn update_frame(&self, ear: Vector, seconds: f32) -> bool {
+    fn update_frame(&self, ear: Vec3, seconds: f32) -> bool {
         sound_source3_d_update_frame(self, ear, seconds)
     }
 }
@@ -1900,7 +1896,7 @@ impl SoundSource for SoundStreamedSource {
             stream.set_pan(self.base.pan.get());
         }
     }
-    fn update_frame(&self, ear: Vector, seconds: f32) -> bool {
+    fn update_frame(&self, ear: Vec3, seconds: f32) -> bool {
         self.update_priority(ear);
         if self.is_finished() {
             return false;

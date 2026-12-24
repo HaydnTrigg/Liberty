@@ -1,5 +1,5 @@
 use super::AnimationOptions;
-use crate::mathematics::Transform;
+use glam::Affine3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StartParameters {
@@ -15,7 +15,7 @@ pub struct StartParameters {
 
     pub translation_scale: f32,
 
-    pub transform: Option<Transform>,
+    pub transform: Option<Affine3>,
 }
 
 impl Default for StartParameters {

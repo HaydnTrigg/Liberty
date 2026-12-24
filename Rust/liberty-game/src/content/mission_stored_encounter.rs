@@ -3,7 +3,7 @@ use crate::content::DirectiveList;
 use crate::content::VectorSet;
 use crate::content::meta_behaviors::MetaBehavior;
 use crate::server::ShipAiDirectivePriority;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -15,7 +15,7 @@ pub struct MissionStoredEncounter {
     pub this: Weak<Self>,
     pub owner: Cell<IdString>,
     pub leader: Cell<i32>,
-    pub transform: Cell<Transform>,
+    pub transform: Cell<Affine3>,
     pub ship_count: Cell<i32>,
     pub ship_types: RefCell<Vec<WeightedShipClasses>>,
     pub names: RefCell<Vec<String>>,
@@ -30,7 +30,7 @@ impl MissionStoredEncounter {
             this: this.clone(),
             owner: Cell::new(IdString::new()),
             leader: Cell::new(-1),
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             ship_count: Cell::new(0),
             ship_types: RefCell::new(Vec::new()),
             names: RefCell::new(Vec::new()),

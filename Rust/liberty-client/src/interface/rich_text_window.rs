@@ -21,8 +21,7 @@ use crate::interface::base_rich_text_window_update;
 use crate::interface::window_cast;
 use crate::screens::ChatTextInputDisplay;
 use crate::screens::MessageWindow;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::RdlEntry;
 use liberty_game::common::RdlNode;
 use liberty_game::common::RenderDisplayList;
@@ -179,13 +178,13 @@ impl Window3D for RichTextWindowBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::base_rich_text_window_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::base_rich_text_window_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -227,7 +226,7 @@ impl WindowControl for RichTextWindowBase {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn set_model_offset(&self, offset: Vector) {
+    fn set_model_offset(&self, offset: Vec3) {
         crate::interface::base_rich_text_window_set_model_offset(self, offset)
     }
 }

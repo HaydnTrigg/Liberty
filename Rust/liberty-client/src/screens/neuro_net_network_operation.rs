@@ -25,8 +25,7 @@ use crate::interface::window3_d_setup;
 use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetPause;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::StringId;
 use liberty_platform::VirtualKey;
 use std::cell::Cell;
@@ -92,13 +91,13 @@ impl Window3D for NeuroNetNetworkOperation {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -111,7 +110,7 @@ impl Window3D for NeuroNetNetworkOperation {
             Some("ExitFrame"),
             StaticSpec {
                 model: Some(WindowManager::DIMMING_FRAME),
-                position: Vector::new(0.0, 0.0, -1.0),
+                position: Vec3::new(0.0, 0.0, -1.0),
                 hardpoint: None,
                 size: GeneralDialogs::ORIGIN,
                 z_enable: false,
@@ -127,7 +126,7 @@ impl Window3D for NeuroNetNetworkOperation {
             Some("ExitText"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.0, 0.059, -1.0),
+                position: Vec3::new(0.0, 0.059, -1.0),
                 hardpoint: None,
                 width: 0.36,
                 height: 0.03,
@@ -186,7 +185,7 @@ impl WindowControl for NeuroNetNetworkOperation {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         GeneralDialogs::show_dialog_at(&self.window_control_rc(), offset);
     }
 }

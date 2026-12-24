@@ -17,14 +17,12 @@ use crate::interface::EventIHandler;
 use crate::interface::KeyMap;
 use crate::interface::UserCommand;
 use crate::screens::NeuroNet;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_game::common::SpaceObject;
 use liberty_platform::Log;
@@ -35,7 +33,7 @@ use std::rc::Weak;
 pub struct TurretCamera {
     pub this: Weak<Self>,
     pub base: HudCameraBase,
-    pub offset: Cell<Vector>,
+    pub offset: Cell<Vec3>,
     pub view_yaw: Cell<f32>,
     pub yaw: Cell<f32>,
     pub view_pitch: Cell<f32>,
@@ -54,7 +52,7 @@ impl TurretCamera {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: HudCameraBase::new(),
-            offset: Cell::new(Vector::new(0.0, 5.0, 25.0)),
+            offset: Cell::new(Vec3::new(0.0, 5.0, 25.0)),
             view_yaw: Cell::new(0.0),
             yaw: Cell::new(0.0),
             view_pitch: Cell::new(0.0),
@@ -84,7 +82,7 @@ impl TurretCamera {
             } else if ini.is_header("TurretCamera") {
                 while ini.read_value() {
                     if ini.is_value("tether") {
-                        self.offset.set(Vector::new(
+                        self.offset.set(Vec3::new(
                             ini.get_float(0),
                             ini.get_float(1),
                             ini.get_float(2),
@@ -100,7 +98,7 @@ impl TurretCamera {
             }
         }
     }
-    pub fn compute_view(&self, view: &mut Transform, delta_time: f32) {
+    pub fn compute_view(&self, view: &mut Affine3, delta_time: f32) {
         let Some(ship) = self.game_camera_base().target.get() else {
             return;
         };
@@ -169,12 +167,12 @@ impl TurretCamera {
         }
 
         let mut orientation = frame;
-        orientation.y_rotate_right(-self.view_yaw.get());
-        orientation.x_rotate_right(-self.view_pitch.get());
+        orientation *= Mat3::from_rotation_y(-self.view_yaw.get());
+        orientation *= Mat3::from_rotation_x(-self.view_pitch.get());
         self.shake(&mut orientation);
         let mut place = orientation * self.offset.get();
         place += ship.get_position();
-        *view = Transform::new(orientation, place);
+        *view = Affine3::from_mat3_translation(orientation, place);
     }
 }
 
@@ -185,7 +183,7 @@ impl EngineCamera for TurretCamera {
     fn engine_camera_rc(&self) -> Rc<dyn EngineCamera> {
         self.rc()
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         crate::flight::game_camera_get_velocity(self)
     }
     fn set_parameter(&self, name: Option<&str>, value: Option<&str>) -> bool {
@@ -212,7 +210,7 @@ impl GameCamera for TurretCamera {
         self.yaw.set(0.0);
         self.pitch.set(0.0);
         hud_camera_set_target(self, object);
-        let mut view = Transform::identity();
+        let mut view = Affine3::IDENTITY;
         self.compute_view(&mut view, 0.0);
         self.set_transform(view);
     }
@@ -232,7 +230,7 @@ impl GameCamera for TurretCamera {
         crate::flight::hud_camera_deactivate(self)
     }
     fn update(&self, delta: f32) {
-        let mut view = Transform::identity();
+        let mut view = Affine3::IDENTITY;
         self.compute_view(&mut view, delta);
         self.set_transform(view);
         hud_camera_update(self, delta);
@@ -279,7 +277,7 @@ impl IRenderCamera for TurretCamera {
     fn vertical_projection_constant(&self) -> f32 {
         crate::common::engine_camera_vertical_projection_constant(self)
     }
-    fn object_visibility(&self, view_position: Vector, radius: f32) -> Visibility {
+    fn object_visibility(&self, view_position: Vec3, radius: f32) -> Visibility {
         crate::common::engine_camera_object_visibility(self, view_position, radius)
     }
     fn point_to_screen(
@@ -287,23 +285,23 @@ impl IRenderCamera for TurretCamera {
         screen_x: &mut f32,
         screen_y: &mut f32,
         depth: &mut f32,
-        world_vector: Vector,
+        world_vector: Vec3,
     ) -> bool {
         crate::common::engine_camera_point_to_screen(self, screen_x, screen_y, depth, world_vector)
     }
-    fn screen_to_point(&self, world_vector: &mut Vector, screen_x: f32, screen_y: f32) -> f32 {
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
         crate::common::engine_camera_screen_to_point(self, world_vector, screen_x, screen_y)
     }
 }
 
 impl IFxCamera for TurretCamera {
-    fn position(&self) -> Vector {
+    fn position(&self) -> Vec3 {
         crate::common::engine_camera_position(self)
     }
-    fn orientation(&self) -> Matrix3 {
+    fn orientation(&self) -> Mat3 {
         crate::common::engine_camera_orientation(self)
     }
-    fn inverse_transform(&self) -> Transform {
+    fn inverse_transform(&self) -> Affine3 {
         crate::common::engine_camera_inverse_transform(self)
     }
     fn as_render_camera(&self) -> Option<&dyn IRenderCamera> {

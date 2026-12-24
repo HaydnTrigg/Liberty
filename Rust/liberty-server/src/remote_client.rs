@@ -19,7 +19,7 @@ use liberty_network::{
 use liberty_platform::{Log, LogSeverity};
 
 use crate::{ServerConfig, ServerVersion};
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::AmbientScriptProperties;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
@@ -992,7 +992,7 @@ impl IClient for RemoteClient {
         network::client_stub_send_formation_members(self, client, members)
     }
 
-    fn send_formation_update(&self, client: ClientId, ship: ObjectId, offset: &mut Vector) {
+    fn send_formation_update(&self, client: ClientId, ship: ObjectId, offset: &mut Vec3) {
         network::client_stub_send_formation_update(self, client, ship, offset)
     }
 

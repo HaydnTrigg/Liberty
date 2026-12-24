@@ -26,8 +26,7 @@ use crate::common::notifications::EquipActivatedNotification;
 use crate::common::notifications::EquipDeactivatedNotification;
 use crate::common::notifications::EquipDisconnectingNotification;
 use crate::common::notifications::Notification;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -144,15 +143,11 @@ pub trait Equip: Any {
     fn get_relative_health(&self) -> f32 {
         equip_get_relative_health(self)
     }
-    fn get_connection_position_orientation(
-        &self,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
-    ) {
+    fn get_connection_position_orientation(&self, position: &mut Vec3, orientation: &mut Mat3) {
         equip_get_connection_position_orientation(self, position, orientation)
     }
-    fn get_connection_position(&self, position: &mut Vector) {
-        let mut orientation = Matrix3::default();
+    fn get_connection_position(&self, position: &mut Vec3) {
+        let mut orientation = Mat3::default();
         self.get_connection_position_orientation(position, &mut orientation);
     }
     fn enable_controller(&self) {
@@ -317,8 +312,8 @@ pub fn equip_get_relative_health<This: Equip + ?Sized>(this: &This) -> f32 {
 
 pub fn equip_get_connection_position_orientation<This: Equip + ?Sized>(
     _this: &This,
-    _position: &mut Vector,
-    _orientation: &mut Matrix3,
+    _position: &mut Vec3,
+    _orientation: &mut Mat3,
 ) {
 }
 

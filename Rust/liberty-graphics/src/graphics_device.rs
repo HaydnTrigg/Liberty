@@ -8,10 +8,10 @@ use liberty_platform::interop::{HResult, Rect, user32};
 use liberty_platform::{GameWindow, Log, Rectangle, SurfaceTarget};
 
 use crate::interop::{GpuContext, Recorder, RecorderRef, Viewport, next_resource_id};
-use crate::numerics::Vector4;
 use crate::output_mode::OutputMode;
 use crate::shaders::ShaderCode;
 use crate::{AntiAliasing, PixelRectangle};
+use glam::Vec4;
 
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
@@ -1116,8 +1116,8 @@ impl GraphicsDevice {
         Some(pixels)
     }
 
-    pub fn color_of(color: u32) -> Vector4 {
-        Vector4::new(
+    pub fn color_of(color: u32) -> Vec4 {
+        Vec4::new(
             ((color >> 16) & 0xFF) as f32 / 255.0,
             ((color >> 8) & 0xFF) as f32 / 255.0,
             (color & 0xFF) as f32 / 255.0,

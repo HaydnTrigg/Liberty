@@ -4,7 +4,8 @@ use liberty_platform::FloatConversion;
 
 use crate::collisions::MatrixCache;
 use crate::simulation::{RealObject, TimeManager};
-use crate::utility::{NumericLimits, PhysicsTime, TransformMatrix};
+use crate::utility::{NumericLimits, PhysicsTime};
+use glam::Affine3;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Solver3DBase {
@@ -25,8 +26,8 @@ pub trait Solver3D {
 
     fn get_value(
         &mut self,
-        first_world_from_object: &mut TransformMatrix,
-        second_world_from_object: &mut TransformMatrix,
+        first_world_from_object: &mut Affine3,
+        second_world_from_object: &mut Affine3,
     ) -> f32;
 
     fn set_max_deviation(&mut self, max_deviation: f32) {
@@ -48,8 +49,8 @@ pub trait Solver3D {
         let mut end_time = end_time;
         let mut start_value = start_value;
         let mut end_value = end_value;
-        let mut first_world_from_object = TransformMatrix::default();
-        let mut second_world_from_object = TransformMatrix::default();
+        let mut first_world_from_object = Affine3::default();
+        let mut second_world_from_object = Affine3::default();
 
         let mut iteration_count: i32 = 0;
         loop {

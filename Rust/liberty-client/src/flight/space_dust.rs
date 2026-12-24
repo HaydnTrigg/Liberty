@@ -6,9 +6,8 @@ use crate::common::EffectArchetype;
 use crate::flight::Effect;
 use crate::flight::EffectType;
 use crate::flight::ParticleEffectBase;
+use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_game::common::CacheString;
 use liberty_game::common::NicknameId;
 use liberty_game::common::StringId;
@@ -112,9 +111,9 @@ impl SpaceDust {
             return;
         }
 
-        let mut local = Transform::identity();
-        local.translation = Vector::new(0.0, 0.0, Self::DISTANCE as f32);
-        let world = Transform::new(camera.orientation(), camera.position()) * local;
+        let mut local = Affine3::IDENTITY;
+        local.translation = Vec3::new(0.0, 0.0, Self::DISTANCE as f32);
+        let world = Affine3::from_mat3_translation(camera.orientation(), camera.position()) * local;
 
         if Self::detail() > 0.75 {
             let mut dust = CacheString::new();
@@ -203,7 +202,7 @@ impl SpaceDust {
             effect.release();
         }
     }
-    pub fn show(effect: &Rc<dyn Effect>, world: Transform, strength: f32) {
+    pub fn show(effect: &Rc<dyn Effect>, world: Affine3, strength: f32) {
         effect.effect_base().transform.set(world);
         effect.set_strength(strength);
         effect.show();

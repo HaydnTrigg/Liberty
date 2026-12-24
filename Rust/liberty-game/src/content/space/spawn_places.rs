@@ -13,17 +13,17 @@ use crate::content::systems::SystemInfo;
 use crate::server::space::SpaceObjects;
 use crate::server::space::StarSystems;
 use crate::server::space::Zones;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 
 thread_local! {
-    static SPAWN_PLACES_WANDER_DIRECTIONS: RefCell<Vec<Vector>> = RefCell::new(SpawnPlaces::make_wander_directions());
+    static SPAWN_PLACES_WANDER_DIRECTIONS: RefCell<Vec<Vec3>> = RefCell::new(SpawnPlaces::make_wander_directions());
     static SPAWN_PLACES_SHIPS_AND_SOLARS: Cell<ObjectTypeSet> = Cell::new(ObjectTypeSet::ships().union(ObjectTypeSet::solars()));
-    static SPAWN_PLACES_SPHERE_DIRECTIONS: RefCell<Vec<Vec<Vector>>> = RefCell::new(SpawnPlaces::make_sphere_directions());
+    static SPAWN_PLACES_SPHERE_DIRECTIONS: RefCell<Vec<Vec<Vec3>>> = RefCell::new(SpawnPlaces::make_sphere_directions());
 }
 
 #[derive(Clone, Copy)]
@@ -38,7 +38,7 @@ pub struct SpawnArea<'a> {
 
 #[derive(Clone, Copy)]
 pub struct SpawnCylinder {
-    pub center: Vector,
+    pub center: Vec3,
     pub radius: f32,
     pub height: f32,
 }
@@ -46,7 +46,7 @@ pub struct SpawnCylinder {
 pub struct SpawnPlaces;
 
 impl SpawnPlaces {
-    fn with_wander_directions<R>(f: impl FnOnce(&RefCell<Vec<Vector>>) -> R) -> R {
+    fn with_wander_directions<R>(f: impl FnOnce(&RefCell<Vec<Vec3>>) -> R) -> R {
         SPAWN_PLACES_WANDER_DIRECTIONS.with(f)
     }
     pub const SPAWN_SOLAR_CLEARANCE: f32 = 400.0;
@@ -61,21 +61,16 @@ impl SpawnPlaces {
     pub fn set_ships_and_solars(value: ObjectTypeSet) {
         SPAWN_PLACES_SHIPS_AND_SOLARS.with(|cell| cell.set(value));
     }
-    fn with_sphere_directions<R>(f: impl FnOnce(&RefCell<Vec<Vec<Vector>>>) -> R) -> R {
+    fn with_sphere_directions<R>(f: impl FnOnce(&RefCell<Vec<Vec<Vec3>>>) -> R) -> R {
         SPAWN_PLACES_SPHERE_DIRECTIONS.with(f)
     }
     const DIRECTION_COUNT: i32 = 16;
     const RING_COUNT: i32 = 16;
-    pub fn get_segment_distance(
-        point: Vector,
-        start: Vector,
-        end: Vector,
-        nearest: &mut Vector,
-    ) -> f32 {
+    pub fn get_segment_distance(point: Vec3, start: Vec3, end: Vec3, nearest: &mut Vec3) -> f32 {
         let offset = point - start;
         let segment = end - start;
         let segment_fraction = (offset.x * segment.x + offset.y * segment.y + offset.z * segment.z)
-            / segment.magnitude_squared();
+            / segment.length_squared();
         if segment_fraction > 1.0 {
             *nearest = end;
         } else if segment_fraction < 0.0 {
@@ -83,14 +78,14 @@ impl SpawnPlaces {
         } else {
             *nearest = segment * segment_fraction + start;
         }
-        (point - *nearest).magnitude_squared()
+        (point - *nearest).length_squared()
     }
-    pub fn is_way_clear(origin: Vector, destination: Vector, system: &Rc<SystemInfo>) -> bool {
+    pub fn is_way_clear(origin: Vec3, destination: Vec3, system: &Rc<SystemInfo>) -> bool {
         if !SpacePop::get_rpop_solar_detection() {
             return true;
         }
         let way = destination - origin;
-        let mut length = way.magnitude();
+        let mut length = way.length();
         if length * 0.5 < Self::SPAWN_SOLAR_CLEARANCE + Self::SPAWN_SHIP_CLEARANCE {
             length = (Self::SPAWN_SOLAR_CLEARANCE + Self::SPAWN_SHIP_CLEARANCE) * 2.0;
         }
@@ -109,9 +104,9 @@ impl SpawnPlaces {
         );
         for &object in &objects[..count as usize] {
             let mut radius = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             let mut r#type = ObjectType::None;
-            let mut nearest = Vector::default();
+            let mut nearest = Vec3::default();
             SpaceObjects::get_radius(object, &mut radius, &mut center);
             SpaceObjects::get_type(object, &mut r#type);
             if r#type == ObjectType::Moon || r#type == ObjectType::Planet {
@@ -127,14 +122,14 @@ impl SpawnPlaces {
     }
     pub fn find_near_object(
         system: SystemId,
-        position: Vector,
+        position: Vec3,
         radius: f32,
-        nearest: &mut Vector,
+        nearest: &mut Vec3,
     ) -> bool {
         const MAX_OBJECTS: usize = 32;
         let mut objects = [ObjectId::default(); MAX_OBJECTS];
         let mut count: u32 = 0;
-        let mut found = [Vector::default(); 32];
+        let mut found = [Vec3::default(); 32];
         let mut found_count: i32 = 0;
         StarSystems::scan_objects(
             system,
@@ -147,7 +142,7 @@ impl SpawnPlaces {
         );
         for &object in &objects[..count as usize] {
             let mut reach = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             let mut r#type = ObjectType::None;
             SpaceObjects::get_radius(object, &mut reach, &mut center);
             SpaceObjects::get_type(object, &mut r#type);
@@ -155,12 +150,12 @@ impl SpawnPlaces {
                 reach += Self::SPAWN_SOLAR_CLEARANCE;
             }
             reach += radius * 0.5;
-            if (position - center).magnitude_squared() < reach * reach {
+            if (position - center).length_squared() < reach * reach {
                 found[found_count as usize] = center;
                 found_count += 1;
             }
         }
-        *nearest = Vector::new(0.0, 0.0, 0.0);
+        *nearest = Vec3::new(0.0, 0.0, 0.0);
         if found_count > 0 {
             let scale = 1.0 / found_count as f32;
             for &point in &found[..found_count as usize] {
@@ -169,21 +164,16 @@ impl SpawnPlaces {
         }
         found_count > 0
     }
-    fn make_wander_directions() -> Vec<Vector> {
-        let mut unit = vec![Vector::default(); Self::DIRECTION_COUNT as usize];
+    fn make_wander_directions() -> Vec<Vec3> {
+        let mut unit = vec![Vec3::default(); Self::DIRECTION_COUNT as usize];
         for direction_index in 0..Self::DIRECTION_COUNT {
             let angle =
                 direction_index as f32 * (MathConstants::PI / (Self::DIRECTION_COUNT / 2) as f32);
-            unit[direction_index as usize] = Vector::new(angle.cos(), 0.0, angle.sin());
+            unit[direction_index as usize] = Vec3::new(angle.cos(), 0.0, angle.sin());
         }
         unit
     }
-    pub fn get_wander_points(
-        center: Vector,
-        min_radius: f32,
-        max_radius: f32,
-        points: &mut [Vector],
-    ) {
+    pub fn get_wander_points(center: Vec3, min_radius: f32, max_radius: f32, points: &mut [Vec3]) {
         for (direction_index, point) in points[..Self::DIRECTION_COUNT as usize]
             .iter_mut()
             .enumerate()
@@ -194,7 +184,7 @@ impl SpawnPlaces {
         }
     }
     pub fn check_obstacles(
-        position: Vector,
+        position: Vec3,
         obstacles: Option<&[Rc<SpawnObstacle>]>,
         all: bool,
         inside: bool,
@@ -205,7 +195,7 @@ impl SpawnPlaces {
         let mut inside_count = 0;
         let mut result = 0;
         for obstacle in obstacles {
-            if (position - obstacle.position.get()).magnitude() < obstacle.radius.get() {
+            if (position - obstacle.position.get()).length() < obstacle.radius.get() {
                 inside_count += 1;
             } else {
                 result += 1;
@@ -218,11 +208,11 @@ impl SpawnPlaces {
     }
     pub fn find_path_spawn_place(
         area: SpawnArea,
-        position: Vector,
-        origin: Vector,
-        destination: Vector,
-        place: &mut Vector,
-        target: &mut Vector,
+        position: Vec3,
+        origin: Vec3,
+        destination: Vec3,
+        place: &mut Vec3,
+        target: &mut Vec3,
         direction: &mut PathDirection,
     ) -> bool {
         let SpawnArea {
@@ -233,10 +223,10 @@ impl SpawnPlaces {
             zones,
             max_distance,
         } = area;
-        let mut nearest = Vector::default();
+        let mut nearest = Vec3::default();
         let mut step = destination - origin;
         Self::get_segment_distance(position, origin, destination, &mut nearest);
-        step.normalize();
+        step = step.normalize();
         let turn;
         if GameRandom::index(2) != 0 {
             *direction = PathDirection::Backward;
@@ -257,9 +247,9 @@ impl SpawnPlaces {
             }
             for step_index in 0..Self::PATH_SPAWN_STEPS {
                 *place = nearest + step * step_index as f32;
-                let mut on_path = Vector::default();
+                let mut on_path = Vec3::default();
                 Self::get_segment_distance(*place, origin, destination, &mut on_path);
-                if on_path.equal(origin, 0.1) || on_path.equal(destination, 0.1) {
+                if on_path.abs_diff_eq(origin, 0.1) || on_path.abs_diff_eq(destination, 0.1) {
                     break;
                 }
                 if !Self::check_obstacles(*place, within, true, true)
@@ -283,11 +273,11 @@ impl SpawnPlaces {
     }
     pub fn find_open_spawn_place(
         area: SpawnArea,
-        position: Vector,
+        position: Vec3,
         radius: f32,
         cylinder: SpawnCylinder,
-        place: &mut Vector,
-        target: &mut Vector,
+        place: &mut Vec3,
+        target: &mut Vec3,
     ) -> bool {
         let SpawnArea {
             system,
@@ -302,8 +292,7 @@ impl SpawnPlaces {
             radius: cylinder_radius,
             height: cylinder_height,
         } = cylinder;
-        let mut points =
-            vec![Vector::default(); (Self::RING_COUNT * Self::DIRECTION_COUNT) as usize];
+        let mut points = vec![Vec3::default(); (Self::RING_COUNT * Self::DIRECTION_COUNT) as usize];
         Self::get_sphere_points(position, radius, &mut points);
         let mut candidates: Vec<i32> = Vec::with_capacity(256);
         let half_height = cylinder_height as f64 * 0.5;
@@ -354,7 +343,7 @@ impl SpawnPlaces {
         }
         found
     }
-    pub fn has_objects_near(system: &Rc<SystemInfo>, place: Vector) -> bool {
+    pub fn has_objects_near(system: &Rc<SystemInfo>, place: Vec3) -> bool {
         const MAX_OBJECTS: usize = 32;
         let mut objects = [ObjectId::default(); MAX_OBJECTS];
         let mut count: u32 = 0;
@@ -372,7 +361,7 @@ impl SpawnPlaces {
     pub fn is_within_zones(
         zones: Option<&[Rc<SystemZone>]>,
         max_distance: f32,
-        place: Vector,
+        place: Vec3,
     ) -> bool {
         let Some(zones) = zones else {
             return true;
@@ -387,7 +376,7 @@ impl SpawnPlaces {
         }
         true
     }
-    pub fn is_excluded(exclusions: Option<&[Rc<SystemZone>]>, place: Vector) -> bool {
+    pub fn is_excluded(exclusions: Option<&[Rc<SystemZone>]>, place: Vec3) -> bool {
         if let Some(exclusions) = exclusions {
             for exclusion in exclusions {
                 if Zones::classify_point(exclusion.zone, place) as f64 <= 1.0 {
@@ -397,7 +386,7 @@ impl SpawnPlaces {
         }
         false
     }
-    pub fn is_clear_of_objects(position: Vector, system: &Rc<SystemInfo>) -> bool {
+    pub fn is_clear_of_objects(position: Vec3, system: &Rc<SystemInfo>) -> bool {
         const RANGE: f32 = 300.0;
         const MAX_OBJECTS: usize = 64;
         let mut objects = [ObjectId::default(); MAX_OBJECTS];
@@ -413,24 +402,24 @@ impl SpawnPlaces {
         );
         for &object in &objects[..count as usize] {
             let mut radius = 0.0f32;
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             if SpaceObjects::get_radius(object, &mut radius, &mut center)
-                && (position - center).magnitude_squared() < radius * radius + RANGE * RANGE
+                && (position - center).length_squared() < radius * radius + RANGE * RANGE
             {
                 return false;
             }
         }
         true
     }
-    fn make_sphere_directions() -> Vec<Vec<Vector>> {
-        let mut unit = Arrays::jagged::<Vector>(Self::RING_COUNT, Self::DIRECTION_COUNT);
+    fn make_sphere_directions() -> Vec<Vec<Vec3>> {
+        let mut unit = Arrays::jagged::<Vec3>(Self::RING_COUNT, Self::DIRECTION_COUNT);
         for ring_index in 0..Self::RING_COUNT {
             let theta = (ring_index as f32 * (MathConstants::PI / Self::RING_COUNT as f32)) as f64;
             let sine = theta.sin();
             for direction_index in 0..Self::DIRECTION_COUNT {
                 let phi = direction_index as f64
                     * (MathConstants::PI as f64 / (Self::DIRECTION_COUNT as f64 / 2.0));
-                unit[direction_index as usize][ring_index as usize] = Vector::new(
+                unit[direction_index as usize][ring_index as usize] = Vec3::new(
                     (phi.cos() * sine) as f32,
                     (phi.sin() * sine) as f32,
                     theta.cos() as f32,
@@ -439,7 +428,7 @@ impl SpawnPlaces {
         }
         unit
     }
-    pub fn get_sphere_points(center: Vector, radius: f32, points: &mut [Vector]) {
+    pub fn get_sphere_points(center: Vec3, radius: f32, points: &mut [Vec3]) {
         Self::with_sphere_directions(|directions| {
             let directions = directions.borrow();
             for ring_index in 0..Self::RING_COUNT {

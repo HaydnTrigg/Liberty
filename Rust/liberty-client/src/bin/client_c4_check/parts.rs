@@ -2,12 +2,11 @@ use crate::Setup;
 use crate::more::every;
 use crate::scenarios::*;
 use crate::world::*;
+use glam::{Affine3, Vec3};
 use liberty_client::common::*;
 use liberty_client::flight::*;
 use liberty_client::interface::WindowManager;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_files::file_systems::FileSystem;
 use liberty_game::common::*;
 use liberty_graphics::DrawTrace;
@@ -36,7 +35,7 @@ pub fn run(setup: &Setup) {
         "li_elite",
         "li_n_li_elite_loadout01",
         "li_n_grp",
-        open_space() + Vector::new(0.0, 0.0, -150.0),
+        open_space() + Vec3::new(0.0, 0.0, -150.0),
         0.8,
     );
     create_ship(
@@ -44,7 +43,7 @@ pub fn run(setup: &Setup) {
         "li_cruiser",
         "li_n_li_cruiser",
         "li_n_grp",
-        open_space() + Vector::new(-400.0, 20.0, -900.0),
+        open_space() + Vec3::new(-400.0, 20.0, -900.0),
         0.4,
     );
     third_person();
@@ -67,7 +66,7 @@ fn boxes() {
         for shields in [false, true] {
             let instance_box = InstanceBox::new();
             instance_box.set(ship.get_instance().as_ref(), ship.get_transform(), shields);
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             instance_box.get_sphere(&mut center);
             line(&format!(
                 "box {id:x} {} {} {}",
@@ -113,12 +112,11 @@ fn boxes() {
     }
     for step in 0..40 {
         let cell = GroupCell::new();
-        cell.position
-            .set(Vector::new(step as f32 * 10.0, 20.0, 5.0));
+        cell.position.set(Vec3::new(step as f32 * 10.0, 20.0, 5.0));
         cell.half_height.set(4.0);
-        cell.normal.set(Vector::new(0.6, 0.0, 0.8));
+        cell.normal.set(Vec3::new(0.6, 0.0, 0.8));
         cell.update_fade(
-            Vector::new(100.0, 0.0, 50.0 + step as f32),
+            Vec3::new(100.0, 0.0, 50.0 + step as f32),
             20.0,
             60.0,
             200.0,
@@ -134,8 +132,8 @@ fn boxes() {
         "math {} {}",
         f(SpaceMath::heading_angle(0.3, -0.7)),
         v(ColorMath::modulate(
-            Vector::new(0.5, 0.6, 0.7),
-            Vector::new(0.2, 0.9, 1.5)
+            Vec3::new(0.5, 0.6, 0.7),
+            Vec3::new(0.2, 0.9, 1.5)
         ))
     ));
 }
@@ -150,7 +148,7 @@ fn draws() {
             flash.sub_object.get(),
             f(flash.time_left.get())
         ));
-        let mut place = Vector::new(100.3 + step as f32, 200.7, 0.0);
+        let mut place = Vec3::new(100.3 + step as f32, 200.7, 0.0);
         traced("flash", || flash.draw(Some(&camera), &mut place));
     }
 
@@ -316,7 +314,7 @@ fn speaker() {
 fn effects() {
     let camera = camera();
     let player = player_ship();
-    let velocity = Vector::new(1.0, 0.0, 0.0);
+    let velocity = Vec3::new(1.0, 0.0, 0.0);
     for name in [
         "tlr_player_exit",
         "tlr_player_splash",
@@ -326,7 +324,7 @@ fn effects() {
     ] {
         let made = CreateEffectFactory::camera().create(
             IdString::new_name(Some(name)),
-            Transform::from_translation(player.get_position()),
+            Affine3::from_translation(player.get_position()),
             velocity,
             None,
         );
@@ -340,7 +338,7 @@ fn effects() {
         if effect.visual_effect.borrow().is_some() && flashes < 12 && id.is_multiple_of(5) {
             let made = CreateEffectFactory::camera().create_archetype(
                 Some(&effect),
-                Transform::from_translation(player.get_position()),
+                Affine3::from_translation(player.get_position()),
                 velocity,
                 None,
             );
@@ -366,9 +364,9 @@ fn effects() {
             lamp.attach(
                 Some(&owner),
                 player.get_instance().as_ref(),
-                Transform::from_translation(Vector::new(1.0, 2.0, 3.0)),
+                Affine3::from_translation(Vec3::new(1.0, 2.0, 3.0)),
             );
-            let mut center = Vector::default();
+            let mut center = Vec3::default();
             let radius = lamp.get_sphere(&mut center);
             if head {
                 lamp.update(0.1, &camera);

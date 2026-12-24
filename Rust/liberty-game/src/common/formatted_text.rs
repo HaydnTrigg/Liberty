@@ -4,7 +4,7 @@ use crate::common::GoodId;
 use crate::common::ReputationGroupId;
 use crate::common::StringId;
 use crate::common::SystemId;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -390,7 +390,7 @@ pub struct FormattedTextNavigationMarker {
     pub this: Weak<Self>,
     pub system: Cell<SystemId>,
     pub ids_name: Cell<StringId>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
 }
 
 impl FormattedTextNavigationMarker {
@@ -411,7 +411,7 @@ impl FormattedTextNavigationMarker {
     pub fn equal(&self, marker: &Rc<FormattedTextNavigationMarker>) -> bool {
         self.system.get() == marker.system.get()
             && self.ids_name.get() == marker.ids_name.get()
-            && self.position.get().equal(marker.position.get(), 0.1)
+            && self.position.get().abs_diff_eq(marker.position.get(), 0.1)
     }
     pub fn duplicate(&self) -> Rc<FormattedTextNavigationMarker> {
         let copy = FormattedTextNavigationMarker::new();
@@ -613,7 +613,7 @@ impl FormattedTextArgument {
                 let marker = FormattedTextNavigationMarker::new();
                 marker.system.set(SystemId::new(read_u32(input, 3)));
                 marker.ids_name.set(StringId(read_u32(input, 7)));
-                marker.position.set(Vector {
+                marker.position.set(Vec3 {
                     x: read_f32(input, 11),
                     y: read_f32(input, 15),
                     z: read_f32(input, 19),

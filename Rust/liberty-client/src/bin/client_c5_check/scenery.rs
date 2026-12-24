@@ -1,5 +1,6 @@
 use crate::Setup;
 use bytemuck::Pod;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_client::ClientConfig;
 use liberty_client::ConfigOption;
 use liberty_client::PerformanceOptions;
@@ -23,9 +24,6 @@ use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::IEngineComponent;
 use liberty_engine::scene::SceneEngine;
 use liberty_files::DataFolder;
@@ -92,7 +90,7 @@ impl Numbers {
         self
     }
 
-    fn vector(&mut self, values: &[Vector]) -> &mut Self {
+    fn vector(&mut self, values: &[Vec3]) -> &mut Self {
         for value in values {
             self.add(&[value.x, value.y, value.z]);
         }
@@ -460,8 +458,8 @@ fn manager_numbers(numbers: &mut Numbers, manager: &DynamicAsteroidManager) {
                 .add(&[asteroid.alpha.get()]);
             numbers.vector(&[
                 transform.translation,
-                transform.orientation.get_i(),
-                transform.orientation.get_k(),
+                transform.matrix3.x_axis,
+                transform.matrix3.z_axis,
             ]);
         }
     }
@@ -722,10 +720,10 @@ fn each() -> Vec<(String, Fill)> {
     items
 }
 
-fn direction_of(index: usize) -> Vector {
+fn direction_of(index: usize) -> Vec3 {
     let angle = 0.7 + index as f32 * 1.3;
-    let mut direction = Vector::new(angle.cos(), 0.15 - (index % 3) as f32 * 0.1, angle.sin());
-    direction.normalize();
+    let mut direction = Vec3::new(angle.cos(), 0.15 - (index % 3) as f32 * 0.1, angle.sin());
+    direction = direction.normalize();
     direction
 }
 
@@ -813,7 +811,7 @@ impl Check {
             for field in &fields {
                 field.flush_changes();
                 if field.near_field(camera.position()) {
-                    field.populate_asteroids(camera.position(), -camera.orientation().get_k());
+                    field.populate_asteroids(camera.position(), -camera.orientation().z_axis);
                 }
                 field.update(delta);
             }
@@ -931,7 +929,7 @@ impl Check {
             let bolt = Rc::new_cyclic(|this| LightningBolt {
                 this: this.clone(),
                 start: center,
-                end: center + Vector::new(100.0, 300.0, -50.0),
+                end: center + Vec3::new(100.0, 300.0, -50.0),
                 shape: Some(shape),
             });
             OpenGl::begin(PrimitiveMode::Quads);
@@ -995,7 +993,7 @@ impl Check {
         while let Some(object) = item {
             let position = object.get_position();
             let mut away = position - center;
-            away.normalize();
+            away = away.normalize();
             let start = position + away * 20000.0;
             blocked.push(if StarLensGlow::is_blocked(star, start, center, camera) {
                 '1'
@@ -1007,7 +1005,7 @@ impl Check {
                     star,
                     camera,
                     camera.position(),
-                    (position - camera.position()).magnitude() * 1.5,
+                    (position - camera.position()).length() * 1.5,
                     star.screen_point.get(),
                 ) > 0.0
                 {
@@ -1021,15 +1019,15 @@ impl Check {
         self.text(&format!("  blocked {blocked}"));
     }
 
-    fn visit(&self, name: &str, position: Vector, target: Vector, direct: Option<&dyn Fn(&Check)>) {
+    fn visit(&self, name: &str, position: Vec3, target: Vec3, direct: Option<&dyn Fn(&Check)>) {
         self.text(&format!(
             " at {name} {}",
             floats(&[position.x, position.y, position.z])
         ));
         let mut ahead = target - position;
-        ahead.normalize();
-        let mut side = Vector::cross(ahead, Vector::new(0.1, 0.9, 0.2));
-        side.normalize();
+        ahead = ahead.normalize();
+        let mut side = Vec3::cross(ahead, Vec3::new(0.1, 0.9, 0.2));
+        side = side.normalize();
         let moves = [
             (0.0f32, 0.0f32, 0.0f32, 0.1f32),
             (60.0, 20.0, 0.05, 0.1),
@@ -1039,7 +1037,7 @@ impl Check {
         for (index, (sideways, forward, turn, delta)) in moves.into_iter().enumerate() {
             let place = position + side * sideways + ahead * forward;
             let look = target + side * (turn * 1000.0);
-            self.camera.set_transform(Transform::new(
+            self.camera.set_transform(Affine3::from_mat3_translation(
                 OrientationMatrices::look(place - look),
                 place,
             ));
@@ -1061,9 +1059,9 @@ impl Check {
         let nickname = system.get_nickname().unwrap_or_default();
         self.text(&format!("[{nickname}]"));
         eprintln!("{nickname}");
-        self.camera.set_transform(Transform::new(
-            Matrix3::identity(),
-            Vector::new(0.0, 0.0, 0.0),
+        self.camera.set_transform(Affine3::from_mat3_translation(
+            Mat3::IDENTITY,
+            Vec3::new(0.0, 0.0, 0.0),
         ));
         GameRandom::seed(1234);
         CurrentSystem::load(id);
@@ -1075,8 +1073,8 @@ impl Check {
         GameRandom::seed(4321);
         self.visit(
             "origin",
-            Vector::new(0.0, 2000.0, 0.0),
-            Vector::new(0.0, 0.0, -10000.0),
+            Vec3::new(0.0, 2000.0, 0.0),
+            Vec3::new(0.0, 0.0, -10000.0),
             None,
         );
 
@@ -1169,13 +1167,13 @@ impl Check {
             let direct: &dyn Fn(&Check) = &|check| check.direct_ring(&ring);
             self.visit(
                 &format!("ring {index} far"),
-                transform.rotate_translate(Vector::new(middle * 2.0, middle, 0.0)),
+                transform.transform_point3(Vec3::new(middle * 2.0, middle, 0.0)),
                 center,
                 Some(direct),
             );
             self.visit(
                 &format!("ring {index} near"),
-                transform.rotate_translate(Vector::new(
+                transform.transform_point3(Vec3::new(
                     middle,
                     size.z + ring.transition_distance.get() * 0.5,
                     0.0,
@@ -1185,7 +1183,7 @@ impl Check {
             );
             self.visit(
                 &format!("ring {index} inside"),
-                transform.rotate_translate(Vector::new(0.0, 0.0, middle)),
+                transform.transform_point3(Vec3::new(0.0, 0.0, middle)),
                 center,
                 Some(direct),
             );
@@ -1194,7 +1192,7 @@ impl Check {
         for (index, star) in StarEffects::stars().into_iter().take(limit).enumerate() {
             let center = star.get_center();
             let direction = direction_of(index + 2);
-            let side = Vector::cross(direction, Vector::new(0.0, 1.0, 0.0));
+            let side = Vec3::cross(direction, Vec3::new(0.0, 1.0, 0.0));
             let scale = star.scale.get();
             let direct: &dyn Fn(&Check) = &|check| check.direct_star(&star);
             self.visit(
@@ -1239,8 +1237,8 @@ impl Check {
                 self.state(&format!("detail {}", floats(&[detail])), true);
                 self.visit(
                     "origin",
-                    Vector::new(0.0, 2000.0, 0.0),
-                    Vector::new(0.0, 0.0, -10000.0),
+                    Vec3::new(0.0, 2000.0, 0.0),
+                    Vec3::new(0.0, 0.0, -10000.0),
                     None,
                 );
             }

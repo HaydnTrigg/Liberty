@@ -27,8 +27,7 @@ use crate::interface::request_text_tip;
 use crate::interface::window_control_delete;
 use crate::interface::window3_d_update;
 use crate::screens::ToolTip;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::IdString;
 use liberty_game::common::StringId;
 use std::cell::Cell;
@@ -38,8 +37,8 @@ use std::rc::Weak;
 #[derive(Clone, Copy)]
 pub struct WireButtonSpec<'a> {
     pub sound: Option<&'a str>,
-    pub position: Vector,
-    pub size: Vector,
+    pub position: Vec3,
+    pub size: Vec3,
     pub white: bool,
     pub tool_tip: StringId,
     pub command: UserCommand,
@@ -144,7 +143,7 @@ pub fn wire_button_control_update<This: WireButtonControl + ?Sized>(this: &This)
         return;
     }
 
-    let mut direction = Vector::default();
+    let mut direction = Vec3::default();
     MouseRay::pixel_direction(&mut direction);
     let down = &this.wire_static_control_base().down;
     if this.hit_test(direction) {
@@ -160,14 +159,14 @@ pub fn wire_button_control_update<This: WireButtonControl + ?Sized>(this: &This)
 
 pub fn wire_button_control_hit_test<This: WireButtonControl + ?Sized>(
     this: &This,
-    mouse: Vector,
+    mouse: Vec3,
 ) -> bool {
     this.hit_test_own(mouse)
 }
 
 pub fn wire_button_control_on_mouse_enter<This: WireButtonControl + ?Sized>(
     this: &This,
-    _mouse: Vector,
+    _mouse: Vec3,
 ) {
     this.notify_enter();
     this.wire_static_control_base().mouse_over.set(true);
@@ -178,7 +177,7 @@ pub fn wire_button_control_on_mouse_enter<This: WireButtonControl + ?Sized>(
 
 pub fn wire_button_control_on_mouse_leave<This: WireButtonControl + ?Sized>(
     this: &This,
-    _mouse: Vector,
+    _mouse: Vec3,
 ) {
     if this.window_control_base().tool_tip.get() != StringId::None {
         ToolTip::hide_window();
@@ -216,7 +215,7 @@ pub fn wire_button_control_on_mouse_button<This: WireButtonControl + ?Sized>(
         button.pressed.set(false);
         WindowManager::release_capture(Some(&this.window3_d_rc()));
 
-        let mut direction = Vector::default();
+        let mut direction = Vec3::default();
         MouseRay::direction(&mut direction);
         if this.hit_test(direction) {
             if wire.interface_sound_id.get() != InterfaceSoundId::None {
@@ -294,13 +293,13 @@ impl Window3D for WireButtonControlBase {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         wire_button_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::wire_static_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::wire_static_control_turn_to(self, orientation)
     }
     fn setup(
@@ -316,10 +315,10 @@ impl Window3D for WireButtonControlBase {
     fn update(&self) {
         wire_button_control_update(self)
     }
-    fn on_mouse_enter(&self, mouse: Vector) {
+    fn on_mouse_enter(&self, mouse: Vec3) {
         wire_button_control_on_mouse_enter(self, mouse)
     }
-    fn on_mouse_leave(&self, mouse: Vector) {
+    fn on_mouse_leave(&self, mouse: Vec3) {
         wire_button_control_on_mouse_leave(self, mouse)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {

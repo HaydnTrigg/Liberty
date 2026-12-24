@@ -12,7 +12,7 @@ use crate::server::space::ProjectileLaunch;
 use crate::server::space::ServerEquipment;
 use crate::server::space::ServerEquipmentBase;
 use crate::server::space::ServerEquippedObject;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -28,16 +28,16 @@ impl ServerLauncherBase {
             last_damage_time: Cell::new(0.0),
         }
     }
-    pub fn forward_target(equipment: &Rc<dyn Equip>) -> Vector {
+    pub fn forward_target(equipment: &Rc<dyn Equip>) -> Vec3 {
         let launcher = LauncherEquipBase::cast_equip_2(Some(equipment))
             .expect("Unable to cast the equipment to a launcher.");
         let mut direction = launcher.get_average_barrel_world_direction();
-        direction.resize(1.0e10);
+        direction = direction.normalize() * (1.0e10);
         launcher.get_average_barrel_world_position() + direction
     }
     pub fn launch_info(
         launcher: &Rc<dyn LauncherEquip>,
-        target: Vector,
+        target: Vec3,
     ) -> Vec<Rc<ProjectileLaunchInfo>> {
         launcher.compute_launch_info(target)
     }
@@ -75,8 +75,8 @@ impl ServerLauncherBase {
 pub trait ServerLauncher: ServerEquipment {
     fn server_launcher_base(&self) -> &ServerLauncherBase;
     fn server_launcher_rc(&self) -> Rc<dyn ServerLauncher>;
-    fn fire(&self, target: Vector) -> bool;
-    fn fire_remote(&self, target: Vector) -> bool;
+    fn fire(&self, target: Vec3) -> bool;
+    fn fire_remote(&self, target: Vec3) -> bool;
     fn fire_forward(&self, client: ClientId) {
         server_launcher_fire_forward(self, client)
     }

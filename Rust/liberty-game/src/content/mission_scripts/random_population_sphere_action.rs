@@ -3,7 +3,7 @@ use crate::content::SpacePop;
 use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -14,7 +14,7 @@ use std::rc::Weak;
 pub struct RandomPopulationSphereAction {
     pub this: Weak<Self>,
     pub base: TriggerActionBase,
-    pub center: Cell<Vector>,
+    pub center: Cell<Vec3>,
     pub radius: Cell<f32>,
     pub enabled: Cell<bool>,
 }
@@ -24,7 +24,7 @@ impl RandomPopulationSphereAction {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: TriggerActionBase::new(mission.clone()),
-            center: Cell::new(Vector::default()),
+            center: Cell::new(Vec3::default()),
             radius: Cell::new(0.0),
             enabled: Cell::new(true),
         })

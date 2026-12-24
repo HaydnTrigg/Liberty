@@ -10,7 +10,7 @@ use crate::content::players::ContentPlayer;
 use crate::server::GameApi;
 use crate::server::space::StarSystems;
 use crate::server::space::StarSystemsSystemObjectEnumerator;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -21,7 +21,7 @@ use std::rc::Weak;
 pub struct NeuroNetPathAction {
     pub this: Weak<Self>,
     pub base: TriggerActionBase,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub object: RefCell<String>,
     pub system: Cell<SystemId>,
     pub path_ids: Cell<StringId>,
@@ -33,7 +33,7 @@ impl NeuroNetPathAction {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: TriggerActionBase::new(mission.clone()),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             object: RefCell::new(String::new()),
             system: Cell::new(SystemId::default()),
             path_ids: Cell::new(StringId::default()),
@@ -87,7 +87,7 @@ impl TriggerAction for NeuroNetPathAction {
                     self.position.set(if finder.found.get() {
                         finder.position.get()
                     } else {
-                        Vector::new(0.0, 0.0, 0.0)
+                        Vec3::new(0.0, 0.0, 0.0)
                     });
                 }
             }

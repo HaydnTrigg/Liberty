@@ -1,10 +1,10 @@
 use std::cell::Cell;
 
 use super::{BoundingSphere, EngineInstanceRef, IInstanceHandler};
-use crate::mathematics::{Matrix3, Transform, Vector};
+use glam::{Affine3, Mat3, Vec3};
 
 pub struct LocalInstanceHandler {
-    transform: Cell<Transform>,
+    transform: Cell<Affine3>,
     bounds: Cell<BoundingSphere>,
 }
 
@@ -17,7 +17,7 @@ impl Default for LocalInstanceHandler {
 impl LocalInstanceHandler {
     pub fn new() -> LocalInstanceHandler {
         LocalInstanceHandler {
-            transform: Cell::new(Transform::identity()),
+            transform: Cell::new(Affine3::IDENTITY),
             bounds: Cell::new(BoundingSphere::default()),
         }
     }
@@ -33,7 +33,7 @@ impl IInstanceHandler for LocalInstanceHandler {
     }
 
     fn initialize_instance(&self, _instance: &EngineInstanceRef) {
-        self.transform.set(Transform::identity());
+        self.transform.set(Affine3::IDENTITY);
         self.bounds.set(BoundingSphere::default());
     }
 
@@ -41,31 +41,31 @@ impl IInstanceHandler for LocalInstanceHandler {
 
     fn destroy_instance(&self) {}
 
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         let mut transform = self.transform.get();
         transform.translation = position;
         self.transform.set(transform);
     }
 
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         self.transform.get().translation
     }
 
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         let mut transform = self.transform.get();
-        transform.orientation = orientation;
+        transform.matrix3 = orientation;
         self.transform.set(transform);
     }
 
-    fn get_orientation(&self) -> Matrix3 {
-        self.transform.get().orientation
+    fn get_orientation(&self) -> Mat3 {
+        self.transform.get().matrix3
     }
 
-    fn set_transform(&self, transform: Transform) {
+    fn set_transform(&self, transform: Affine3) {
         self.transform.set(transform);
     }
 
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         self.transform.get()
     }
 

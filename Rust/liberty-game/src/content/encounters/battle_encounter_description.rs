@@ -21,7 +21,7 @@ use crate::content::encounters::PreBattleSpawner;
 use crate::content::random_missions::FactionNames;
 use crate::content::random_missions::VignetteCriticalLoot;
 use crate::content::random_missions::VignetteTables;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -57,7 +57,7 @@ impl BattleEncounterDescription {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn main_position(&self) -> Vector {
+    pub fn main_position(&self) -> Vec3 {
         if self.main_solars.base.active.get() {
             self.main_solars.position.get()
         } else {

@@ -1,10 +1,10 @@
-use liberty_engine::mathematics::{Quaternion, Vector};
+use glam::{Quat, Vec3};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PhysicsBodyState {
-    pub position: Vector,
-    pub speed: Vector,
-    pub rotation_speed_core_space: Vector,
-    pub orientation: Quaternion,
+    pub position: Vec3,
+    pub speed: Vec3,
+    pub rotation_speed_core_space: Vec3,
+    pub orientation: Quat,
     pub moving: bool,
 }

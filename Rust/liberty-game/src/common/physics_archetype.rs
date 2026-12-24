@@ -1,6 +1,6 @@
+use glam::Vec3;
 use indexmap::IndexMap;
 use indexmap::IndexSet;
-use liberty_engine::mathematics::Vector;
 use liberty_files::DataFolder;
 use liberty_physics::world::PhysicsSurface;
 use liberty_platform::Log;
@@ -129,7 +129,7 @@ impl PhysicsArchetype {
         *value = f32::from_bits(bits);
         read
     }
-    fn read_vector(surface_file: &mut Cursor<Vec<u8>>, value: &mut Vector) {
+    fn read_vector(surface_file: &mut Cursor<Vec<u8>>, value: &mut Vec3) {
         Self::read_float(surface_file, &mut value.x);
         Self::read_float(surface_file, &mut value.y);
         Self::read_float(surface_file, &mut value.z);
@@ -163,8 +163,8 @@ impl PhysicsArchetype {
         if part.surface.borrow().is_none() {
             *part.surface.borrow_mut() =
                 Some(PhysicsSurface::from_bytes(&Self::default_part_surface()));
-            part.extents_min.set(Vector::new(-0.5, -0.5, -0.5));
-            part.extents_max.set(Vector::new(0.5, 0.5, 0.5));
+            part.extents_min.set(Vec3::new(-0.5, -0.5, -0.5));
+            part.extents_max.set(Vec3::new(0.5, 0.5, 0.5));
         }
         part
     }
@@ -175,8 +175,8 @@ pub struct PhysicsArchetypePart {
     pub this: Weak<Self>,
     pub fixed: Cell<bool>,
     pub surface: RefCell<Option<Rc<PhysicsSurface>>>,
-    pub extents_min: Cell<Vector>,
-    pub extents_max: Cell<Vector>,
+    pub extents_min: Cell<Vec3>,
+    pub extents_max: Cell<Vec3>,
     pub hardpoints: RefCell<IndexSet<u32>>,
 }
 
@@ -186,8 +186,8 @@ impl PhysicsArchetypePart {
             this: this.clone(),
             fixed: Cell::new(true),
             surface: RefCell::new(None),
-            extents_min: Cell::new(Vector::default()),
-            extents_max: Cell::new(Vector::default()),
+            extents_min: Cell::new(Vec3::default()),
+            extents_max: Cell::new(Vec3::default()),
             hardpoints: RefCell::new(IndexSet::new()),
         })
     }
@@ -208,8 +208,8 @@ impl PhysicsArchetypePart {
     pub fn clear(&self) {
         self.fixed.set(true);
         *self.surface.borrow_mut() = None;
-        self.extents_min.set(Vector::new(0.0, 0.0, 0.0));
-        self.extents_max.set(Vector::new(0.0, 0.0, 0.0));
+        self.extents_min.set(Vec3::new(0.0, 0.0, 0.0));
+        self.extents_max.set(Vec3::new(0.0, 0.0, 0.0));
         self.hardpoints.borrow_mut().clear();
     }
 }

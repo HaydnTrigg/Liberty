@@ -4,8 +4,7 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketType;
 use crate::network::transfer_cell;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -17,10 +16,10 @@ pub struct CreateMinePacket {
     pub archetype_id: Cell<ArchetypeId>,
     pub owner_id: Cell<ObjectId>,
     pub launcher_id: Cell<u16>,
-    pub position: Cell<Vector>,
-    pub orientation: Cell<Quaternion>,
-    pub velocity: Cell<Vector>,
-    pub angular_velocity: Cell<Vector>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Quat>,
+    pub velocity: Cell<Vec3>,
+    pub angular_velocity: Cell<Vec3>,
 }
 
 impl CreateMinePacket {
@@ -32,10 +31,10 @@ impl CreateMinePacket {
             archetype_id: Cell::new(Default::default()),
             owner_id: Cell::new(Default::default()),
             launcher_id: Cell::new(0),
-            position: Cell::new(Vector::default()),
-            orientation: Cell::new(Quaternion::identity()),
-            velocity: Cell::new(Vector::default()),
-            angular_velocity: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
+            orientation: Cell::new(Quat::IDENTITY),
+            velocity: Cell::new(Vec3::default()),
+            angular_velocity: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {

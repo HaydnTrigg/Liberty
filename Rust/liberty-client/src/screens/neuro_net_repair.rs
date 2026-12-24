@@ -47,8 +47,7 @@ use crate::screens::first_material_library;
 use crate::screens::same_object;
 use crate::screens::share_button_sides;
 use crate::screens::size_to_model;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeEquippedObject;
 use liberty_game::common::ArchetypeId;
@@ -436,13 +435,13 @@ impl Window3D for NeuroNetRepair {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -545,7 +544,7 @@ impl WindowControl for NeuroNetRepair {
     fn window_control_rc(&self) -> Rc<dyn WindowControl> {
         self.rc()
     }
-    fn show_at(&self, offset: Vector) {
+    fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
         self.move_to(self.window3_d_base().transform.get().translation);
         InterfaceSound::play_or_restart(InterfaceSoundId::WindowOpen);
@@ -694,8 +693,8 @@ impl NeuroNetRepairControlSet {
             Some("RepairOkButton"),
             WireButtonSpec {
                 sound: Some("ui_execute_transaction"),
-                position: Vector::new(0.0, -0.204, 0.0),
-                size: Vector::new(0.133, 0.026, 0.0),
+                position: Vec3::new(0.0, -0.204, 0.0),
+                size: Vec3::new(0.133, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetRepair::IDS_REPAIR_TIP,
                 command: UserCommand::None,
@@ -707,7 +706,7 @@ impl NeuroNetRepairControlSet {
             Some("RepairText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(0.0, -0.216, 0.0),
+                position: Vec3::new(0.0, -0.216, 0.0),
                 hardpoint: None,
                 width: 0.265,
                 height: 0.06,
@@ -725,9 +724,9 @@ impl NeuroNetRepairControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(0.22, 0.231, 0.0),
+                offset: Vec3::new(0.22, 0.231, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: ResourceStrings::IDS_CANCEL,
@@ -746,9 +745,9 @@ impl NeuroNetRepairControlSet {
                     toggled_model: Some(NeuroNetRepair::BLACK_BOX),
                     sound: Some("ui_select_item"),
                     event_name: None,
-                    offset: Vector::new(-0.215, check_y, 0.0),
+                    offset: Vec3::new(-0.215, check_y, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.014, 0.014, 0.0),
+                    size: Vec3::new(0.014, 0.014, 0.0),
                     no_mesh_render: false,
                     no_color_change: true,
                     tool_tip: NeuroNetRepair::IDS_CHECK_TIP,
@@ -760,8 +759,8 @@ impl NeuroNetRepairControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(-0.215, check_y, 0.0),
-                    size: Vector::new(0.014, 0.014, 0.0),
+                    position: Vec3::new(-0.215, check_y, 0.0),
+                    size: Vec3::new(0.014, 0.014, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -773,8 +772,8 @@ impl NeuroNetRepairControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(-0.176, row_y, 0.0),
-                    size: Vector::new(0.014, 0.014, 0.0),
+                    position: Vec3::new(-0.176, row_y, 0.0),
+                    size: Vec3::new(0.014, 0.014, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -786,9 +785,9 @@ impl NeuroNetRepairControlSet {
                 Some(&name),
                 StaticSpec {
                     model: Some(NeuroNetRepair::BLACK_BOX),
-                    position: Vector::new(-0.176, row_y, -1.1),
+                    position: Vec3::new(-0.176, row_y, -1.1),
                     hardpoint: None,
-                    size: Vector::new(0.014, 0.014, 0.0),
+                    size: Vec3::new(0.014, 0.014, 0.0),
                     z_enable: false,
                     z_clear: false,
                     no_mesh_render: false,
@@ -805,8 +804,8 @@ impl NeuroNetRepairControlSet {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(0.02, row_y, 0.0),
-                    size: Vector::new(0.171, 0.014, 0.0),
+                    position: Vec3::new(0.02, row_y, 0.0),
+                    size: Vec3::new(0.171, 0.014, 0.0),
                     white: false,
                     tool_tip: StringId::None,
                     command: UserCommand::None,
@@ -818,7 +817,7 @@ impl NeuroNetRepairControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(-0.01, row_y, 0.0),
+                    position: Vec3::new(-0.01, row_y, 0.0),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.03,
@@ -833,7 +832,7 @@ impl NeuroNetRepairControlSet {
                 Some(&name),
                 TextSpec {
                     font: Some("ItemName"),
-                    position: Vector::new(0.136, row_y, 0.0),
+                    position: Vec3::new(0.136, row_y, 0.0),
                     hardpoint: None,
                     width: 0.105,
                     height: 0.03,
@@ -848,9 +847,9 @@ impl NeuroNetRepairControlSet {
                 Some(&name),
                 CargoBarSpec {
                     model: "",
-                    offset: Vector::new(-0.176, 0.13 - row as f32 * 0.0282, 0.001),
+                    offset: Vec3::new(-0.176, 0.13 - row as f32 * 0.0282, 0.001),
                     hardpoint_name: None,
-                    mouse_size: Vector::new(0.014, 0.002, 0.0),
+                    mouse_size: Vec3::new(0.014, 0.002, 0.0),
                     label_ids: NeuroNetRepair::IDS_HEALTH_TIP,
                     color: InterfaceColors::green(),
                 },
@@ -860,7 +859,7 @@ impl NeuroNetRepairControlSet {
         }
         let scroll = window.create_scroll(
             Some("RepairScroll"),
-            Vector::new(0.19, 0.14, -1.0),
+            Vec3::new(0.19, 0.14, -1.0),
             0.018,
             0.23,
             ScrollRange {
@@ -874,7 +873,7 @@ impl NeuroNetRepairControlSet {
             Some("RepairList"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(0.01, 0.233, 0.0),
+                position: Vec3::new(0.01, 0.233, 0.0),
                 hardpoint: None,
                 width: 0.483,
                 height: 0.03,
@@ -891,9 +890,9 @@ impl NeuroNetRepairControlSet {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: Vector::new(-0.215, -0.13, 0.0),
+                offset: Vec3::new(-0.215, -0.13, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.02, 0.02, 0.0),
+                size: Vec3::new(0.02, 0.02, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetRepair::IDS_TOGGLE_TIP,
@@ -905,7 +904,7 @@ impl NeuroNetRepairControlSet {
             Some("RepairPlayerCash"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.005, 0.192, 0.0),
+                position: Vec3::new(0.005, 0.192, 0.0),
                 hardpoint: None,
                 width: 0.488,
                 height: 0.03,
@@ -919,7 +918,7 @@ impl NeuroNetRepairControlSet {
             Some("RepairTotalCostText"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(-0.067, -0.13, 0.0),
+                position: Vec3::new(-0.067, -0.13, 0.0),
                 hardpoint: None,
                 width: 0.15,
                 height: 0.03,
@@ -933,7 +932,7 @@ impl NeuroNetRepairControlSet {
             Some("RepairTotalCost"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.12, -0.13, 0.0),
+                position: Vec3::new(0.12, -0.13, 0.0),
                 hardpoint: None,
                 width: 0.15,
                 height: 0.03,
@@ -947,7 +946,7 @@ impl NeuroNetRepairControlSet {
             Some("RepairNotEnoughCash"),
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.005, -0.195, 0.0),
+                position: Vec3::new(0.005, -0.195, 0.0),
                 hardpoint: None,
                 width: 0.488,
                 height: 0.03,

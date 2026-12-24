@@ -1,13 +1,13 @@
 use bytemuck::{Pod, Zeroable};
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_platform::VertexFormat;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub struct DfmVertex {
-    pub position: Vector,
+    pub position: Vec3,
 
-    pub normal: Vector,
+    pub normal: Vec3,
 
     pub u: f32,
 

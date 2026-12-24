@@ -2,10 +2,8 @@ use crate::common::ObjectHandle;
 use crate::common::Rgba;
 use crate::interface::Object3D;
 use crate::interface::WindowManager;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -35,11 +33,9 @@ impl DamageArrow {
             ));
             return arrow;
         }
-        let mut transform = Transform::identity();
-        transform.translation = Vector::new(0.0, 0.0, -1.0);
-        transform
-            .orientation
-            .set_z_rotation(angle * MathConstants::DEGREES_TO_RADIANS);
+        let mut transform = Affine3::IDENTITY;
+        transform.translation = Vec3::new(0.0, 0.0, -1.0);
+        transform.matrix3 = Mat3::from_rotation_z(angle.to_radians());
         arrow.model.set_transform(transform);
         arrow.model.update_instance();
         arrow

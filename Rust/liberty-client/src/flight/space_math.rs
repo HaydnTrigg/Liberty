@@ -1,12 +1,13 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
+
 pub struct SpaceMath;
 
 impl SpaceMath {
-    pub fn unit_vector(vector: Vector) -> Vector {
+    pub fn unit_vector(vector: Vec3) -> Vec3 {
         let inverse_length = (1.0
             / f64::from(vector.x * vector.x + vector.y * vector.y + vector.z * vector.z).sqrt())
             as f32;
-        Vector::new(
+        Vec3::new(
             vector.x * inverse_length,
             vector.y * inverse_length,
             vector.z * inverse_length,

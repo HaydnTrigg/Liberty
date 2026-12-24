@@ -2,9 +2,7 @@ use crate::bases::AlchemyEffect;
 use crate::bases::ClientObjectsTrait;
 use crate::common::ArchetypeClientEngine;
 use crate::common::EffectArchetype;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::DestroyedHandler;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::Archetype;
@@ -83,8 +81,8 @@ impl EngineEffect {
         engine: ArchetypeId,
         time: f32,
         part: Option<Rc<EngineInstance>>,
-        position: Vector,
-        orientation: Matrix3,
+        position: Vec3,
+        orientation: Mat3,
     ) {
         self.effect.stop();
         self.set_instance(part);
@@ -128,7 +126,7 @@ impl EngineEffect {
             .borrow()
             .as_ref()
             .map(|instance| instance.transform())
-            .unwrap_or(Transform::identity());
+            .unwrap_or(Affine3::IDENTITY);
         let transform = instance_transform * self.frame.get_transform();
         effect.set_transform(FxTransformSelector::World, &transform);
         effect.update_transforms();

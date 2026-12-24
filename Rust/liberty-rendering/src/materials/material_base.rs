@@ -3,7 +3,6 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::{Rc, Weak};
 
 use liberty_files::utf::UtfEntry;
-use liberty_graphics::numerics::{Matrix4x4, Vector4};
 use liberty_graphics::textures::TextureReference;
 use liberty_graphics::{
     CompareFunction, CullMode, Material, PipelineTexture, RenderPipelineRef, TextureTransformFlags,
@@ -16,6 +15,7 @@ use crate::materials::{
     MaterialServices, MaterialStates, MaterialTexture,
 };
 use crate::pipeline_extensions;
+use glam::{Mat4, Vec4};
 
 pub type MaterialRef = Rc<dyn MaterialBase>;
 
@@ -217,7 +217,10 @@ impl dyn MaterialBase {
                 has_depth: true,
                 ..options
             };
-            depth = -(context.world_to_view * context.object_to_world.translation).z;
+            depth = -context
+                .world_to_view
+                .transform_point3(context.object_to_world.translation)
+                .z;
         }
         batcher.queue_primitive(
             self,
@@ -256,8 +259,8 @@ impl MaterialFields {
             pipeline: OnceCell::new(),
             services: OnceCell::new(),
             material: Cell::new(Material {
-                ambient: Vector4::new(1.0, 1.0, 1.0, 1.0),
-                diffuse: Vector4::new(1.0, 1.0, 1.0, 1.0),
+                ambient: Vec4::new(1.0, 1.0, 1.0, 1.0),
+                diffuse: Vec4::new(1.0, 1.0, 1.0, 1.0),
                 ..Material::default()
             }),
             textures: textures.into_iter().map(Rc::new).collect(),
@@ -450,11 +453,7 @@ impl MaterialFields {
         pipeline.stage(stage).texture_transform_flags = TextureTransformFlags::Count2;
         pipeline.set_texture_transform(
             stage,
-            Matrix4x4 {
-                m11: tile_rate,
-                m22: tile_rate,
-                ..Matrix4x4::ZERO
-            },
+            Mat4::from_diagonal(Vec4::new(tile_rate, tile_rate, 0.0, 0.0)),
         );
     }
 

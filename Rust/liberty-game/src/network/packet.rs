@@ -24,8 +24,7 @@ use crate::server::DirectiveKind;
 use crate::server::GotoType;
 use crate::server::LoginResponseCode;
 use crate::server::MissionMessageType;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -308,12 +307,12 @@ pub trait Packet: Any {
             }
         }
     }
-    fn transfer_vector(&self, value: &mut Vector) {
+    fn transfer_vector(&self, value: &mut Vec3) {
         self.transfer_f32(&mut value.x);
         self.transfer_f32(&mut value.y);
         self.transfer_f32(&mut value.z);
     }
-    fn transfer_quaternion(&self, value: &mut Quaternion) {
+    fn transfer_quaternion(&self, value: &mut Quat) {
         self.transfer_f32(&mut value.w);
         self.transfer_f32(&mut value.x);
         self.transfer_f32(&mut value.y);
@@ -326,7 +325,7 @@ pub trait Packet: Any {
             *id = Archetype::small_id_to_large_id(small);
         }
     }
-    fn transfer_packed(&self, value: &mut Quaternion) {
+    fn transfer_packed(&self, value: &mut Quat) {
         self.transfer_packed_value(&mut value.x);
         self.transfer_packed_value(&mut value.y);
         self.transfer_packed_value(&mut value.z);
@@ -379,7 +378,7 @@ pub trait Packet: Any {
         bytes[8..12].copy_from_slice(&value.z.to_le_bytes());
         self.write_raw(&bytes)
     }
-    fn write_vector_value(&self, value: Vector) -> bool {
+    fn write_vector_value(&self, value: Vec3) -> bool {
         self.write_vector(PacketVector::new(value.x, value.y, value.z))
     }
     fn write_quaternion(&self, value: PacketQuaternion) -> bool {
@@ -546,12 +545,12 @@ pub trait Packet: Any {
         );
         true
     }
-    fn read_vector_value(&self, value: &mut Vector) -> bool {
+    fn read_vector_value(&self, value: &mut Vec3) -> bool {
         let mut raw = PacketVector::default();
         if !self.read_vector(&mut raw) {
             return false;
         }
-        *value = Vector::new(raw.x, raw.y, raw.z);
+        *value = Vec3::new(raw.x, raw.y, raw.z);
         true
     }
     fn read_quaternion(&self, value: &mut PacketQuaternion) -> bool {

@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -35,7 +35,7 @@ impl ScrollRectangle {
         self.right.set(right);
         self.bottom.set(bottom);
     }
-    pub fn contains(&self, point: Vector) -> bool {
+    pub fn contains(&self, point: Vec3) -> bool {
         point.x >= self.left.get()
             && point.x <= self.right.get()
             && point.y <= self.top.get()

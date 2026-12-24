@@ -5,8 +5,7 @@ use crate::content::mission_scripts::TriggerCondition;
 use crate::content::mission_scripts::TriggerConditionBase;
 use crate::server::ControllerMessage;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -19,7 +18,7 @@ pub struct CompareToPlaneCondition {
     pub this: Weak<Self>,
     pub base: TriggerConditionBase,
     pub object: RefCell<String>,
-    pub plane_normal: Cell<Vector>,
+    pub plane_normal: Cell<Vec3>,
     pub plane_offset: Cell<f32>,
     pub outside: Cell<bool>,
     pub object_id: Cell<ObjectId>,
@@ -31,7 +30,7 @@ impl CompareToPlaneCondition {
             this: this.clone(),
             base: TriggerConditionBase::new(mission.clone()),
             object: RefCell::new(String::new()),
-            plane_normal: Cell::new(Vector::default()),
+            plane_normal: Cell::new(Vec3::default()),
             plane_offset: Cell::new(0.0),
             outside: Cell::new(false),
             object_id: Cell::new(ObjectId::default()),
@@ -85,8 +84,8 @@ impl TriggerCondition for CompareToPlaneCondition {
             let object = self.object();
             self.object_id.set(mission.find_ship_id(&object));
         }
-        let mut location = Vector::default();
-        let mut orientation = Matrix3::default();
+        let mut location = Vec3::default();
+        let mut orientation = Mat3::default();
         if self.object_id.get().is_valid()
             && SpaceObjects::get_location_orientation(
                 self.object_id.get(),
@@ -94,7 +93,7 @@ impl TriggerCondition for CompareToPlaneCondition {
                 &mut orientation,
             )
         {
-            let distance = Vector::dot(self.plane_normal.get(), location) + self.plane_offset.get();
+            let distance = Vec3::dot(self.plane_normal.get(), location) + self.plane_offset.get();
             return (distance < 0.0 && !self.outside.get())
                 || (distance > 0.0 && self.outside.get());
         }

@@ -4,9 +4,7 @@ use crate::bases::ThornComponentBase;
 use crate::bases::ThornScene;
 use crate::bases::ThornScript;
 use crate::bases::thorn_component_delete;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::animation::ScriptInstance;
 use liberty_engine::scene::animation::ScriptSet;
@@ -88,14 +86,14 @@ impl ThornCompound {
         }
         -1
     }
-    pub fn get_root_transform(&self, transform: &mut Transform) {
+    pub fn get_root_transform(&self, transform: &mut Affine3) {
         let Some(instance) = self.instance.borrow().clone() else {
             return;
         };
         let position = instance.position();
         let orientation = instance.orientation();
         transform.translation = position;
-        transform.orientation = orientation;
+        transform.matrix3 = orientation;
     }
     pub fn remove_motion(&self, slot: i32) {
         let slot = slot as usize;
@@ -176,7 +174,7 @@ impl ThornComponent for ThornCompound {
 }
 
 impl ThornControl for ThornCompound {
-    fn set_position(&self, position: Vector) {
+    fn set_position(&self, position: Vec3) {
         self.frame.position.set(position);
         let instance_position =
             self.frame.position.get() + self.frame.orientation.get() * self.origin.position.get();
@@ -190,7 +188,7 @@ impl ThornControl for ThornCompound {
             instance.update_joints();
         }
     }
-    fn set_orientation(&self, orientation: Matrix3) {
+    fn set_orientation(&self, orientation: Mat3) {
         self.frame.orientation.set(orientation);
         let instance_orientation = self.frame.orientation.get() * self.origin.orientation.get();
         let instance = self.instance.borrow().clone();
@@ -203,7 +201,7 @@ impl ThornControl for ThornCompound {
             instance.update_joints();
         }
     }
-    fn get_position(&self, _position: Vector) -> Vector {
+    fn get_position(&self, _position: Vec3) -> Vec3 {
         let instance = self.instance.borrow().clone();
         let instance_position = self.base.scene_frame.transform_to_frame(
             instance
@@ -215,17 +213,17 @@ impl ThornControl for ThornCompound {
             instance
                 .as_ref()
                 .map(|instance| instance.orientation())
-                .unwrap_or(Matrix3::identity()),
+                .unwrap_or(Mat3::IDENTITY),
         );
         let frame_orientation = instance_orientation * self.origin.orientation.get().transpose();
         instance_position - frame_orientation * self.origin.position.get()
     }
-    fn get_orientation(&self, _orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, _orientation: Mat3) -> Mat3 {
         let instance = self.instance.borrow().clone();
         let instance_orientation = self.base.scene_frame.transform_to_frame_orientation(
             instance
                 .map(|instance| instance.orientation())
-                .unwrap_or(Matrix3::identity()),
+                .unwrap_or(Mat3::IDENTITY),
         );
         instance_orientation * self.origin.orientation.get().transpose()
     }
@@ -305,8 +303,8 @@ impl ThornControl for ThornCompound {
         &self,
         target_type: ThornTargetType,
         target_part: Option<&str>,
-        mut transform: Transform,
-    ) -> Transform {
+        mut transform: Affine3,
+    ) -> Affine3 {
         let part = target_part.unwrap_or("");
         if target_type == ThornTargetType::Root
             || (target_type == ThornTargetType::Part
@@ -331,9 +329,9 @@ impl ThornControl for ThornCompound {
             let part_orientation = part_instance
                 .as_ref()
                 .map(|instance| instance.orientation())
-                .unwrap_or(Matrix3::identity());
+                .unwrap_or(Mat3::IDENTITY);
             transform.translation = part_position + part_orientation * placement.point;
-            transform.orientation = part_orientation * placement.orientation;
+            transform.matrix3 = part_orientation * placement.orientation;
             return transform;
         }
 

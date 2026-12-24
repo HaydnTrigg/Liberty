@@ -54,8 +54,7 @@ use crate::screens::append_style;
 use crate::screens::read_rich_text;
 use crate::screens::same_object;
 use crate::screens::styled_list;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_files::ini::Numbers;
 use liberty_game::common::BaseId;
 use liberty_game::common::CharacterId;
@@ -84,8 +83,8 @@ use std::rc::Rc;
 use std::rc::Weak;
 
 thread_local! {
-    static NEURO_NET_STORY_STAR_STAR_ON_BAR: Cell<Vector> = const { Cell::new(Vector::new(0.40800002, 0.459, -1.25)) };
-    static NEURO_NET_STORY_STAR_STAR_IN_CORNER: Cell<Vector> = const { Cell::new(Vector::new(0.0, 0.29, -1.25)) };
+    static NEURO_NET_STORY_STAR_STAR_ON_BAR: Cell<Vec3> = const { Cell::new(Vec3::new(0.40800002, 0.459, -1.25)) };
+    static NEURO_NET_STORY_STAR_STAR_IN_CORNER: Cell<Vec3> = const { Cell::new(Vec3::new(0.0, 0.29, -1.25)) };
     static NEURO_NET_STORY_STAR_MISSION_LOG: RefCell<Option<Vec<Rc<FormattedText>>>> = RefCell::new(Default::default());
     static NEURO_NET_STORY_STAR_OBJECTIVES: RefCell<Option<Vec<Rc<FormattedText>>>> = RefCell::new(Default::default());
     static NEURO_NET_STORY_STAR_LAST_OBJECTIVE: RefCell<Option<Rc<FormattedText>>> = RefCell::new(Default::default());
@@ -142,16 +141,16 @@ impl NeuroNetStoryStar {
     pub const IDS_NEW_SERVER: StringId = StringId(1487);
     pub const IDS_MISSION: StringId = StringId(1576);
     pub const IDS_LOG: StringId = StringId(1577);
-    pub fn star_on_bar() -> Vector {
+    pub fn star_on_bar() -> Vec3 {
         NEURO_NET_STORY_STAR_STAR_ON_BAR.with(Cell::get)
     }
-    pub fn set_star_on_bar(value: Vector) {
+    pub fn set_star_on_bar(value: Vec3) {
         NEURO_NET_STORY_STAR_STAR_ON_BAR.with(|cell| cell.set(value));
     }
-    pub fn star_in_corner() -> Vector {
+    pub fn star_in_corner() -> Vec3 {
         NEURO_NET_STORY_STAR_STAR_IN_CORNER.with(Cell::get)
     }
-    pub fn set_star_in_corner(value: Vector) {
+    pub fn set_star_in_corner(value: Vec3) {
         NEURO_NET_STORY_STAR_STAR_IN_CORNER.with(|cell| cell.set(value));
     }
     pub fn with_static_mission_log<R>(
@@ -1018,13 +1017,13 @@ impl Window3D for NeuroNetStoryStar {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -1049,9 +1048,9 @@ impl Window3D for NeuroNetStoryStar {
                     toggled_model: None,
                     sound: Some("ui_select_item"),
                     event_name: None,
-                    offset: Vector::new(0.405, 0.239, 0.0),
+                    offset: Vec3::new(0.405, 0.239, 0.0),
                     hardpoint: None,
-                    size: Vector::new(0.018, 0.018, 0.0),
+                    size: Vec3::new(0.018, 0.018, 0.0),
                     no_mesh_render: false,
                     no_color_change: false,
                     tool_tip: ResourceStrings::IDS_CLOSE,
@@ -1076,7 +1075,7 @@ impl Window3D for NeuroNetStoryStar {
             Some("StoryStarTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: Vector::new(-0.42, 0.251, 0.0),
+                position: Vec3::new(-0.42, 0.251, 0.0),
                 hardpoint: None,
                 width: 0.851,
                 height: 0.03,
@@ -1091,7 +1090,7 @@ impl Window3D for NeuroNetStoryStar {
             Some("StoryStarHistoryText"),
             0.77,
             height,
-            Vector::new(-0.39, 0.2, 0.0),
+            Vec3::new(-0.39, 0.2, 0.0),
             true,
         ));
         self.mission_scroll.set(0);
@@ -1100,13 +1099,13 @@ impl Window3D for NeuroNetStoryStar {
 
         if died {
             NeuroNet::set_interface_moving(true);
-            let button_size = Vector::new(0.133, 0.026, 0.0);
+            let button_size = Vec3::new(0.133, 0.026, 0.0);
             if single_player {
                 let reload_button = self.create_button(
                     Some("LoadAutosaveButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(-0.278, -0.21, 0.0),
+                        position: Vec3::new(-0.278, -0.21, 0.0),
                         size: button_size,
                         white: false,
                         tool_tip: NeuroNetStoryStar::IDS_TIP_LOAD_AUTOSAVE,
@@ -1118,7 +1117,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("LoadSavegameButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(0.274, -0.21, 0.0),
+                        position: Vec3::new(0.274, -0.21, 0.0),
                         size: button_size,
                         white: false,
                         tool_tip: NeuroNetStoryStar::IDS_TIP_LOAD_GAME,
@@ -1133,7 +1132,7 @@ impl Window3D for NeuroNetStoryStar {
                 Some("MainMenuButton"),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: Vector::new(-0.001, -0.21, 0.0),
+                    position: Vec3::new(-0.001, -0.21, 0.0),
                     size: button_size,
                     white: false,
                     tool_tip: NeuroNetStoryStar::IDS_TIP_MAIN_MENU,
@@ -1147,7 +1146,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("RespawnButtonButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(-0.278, -0.148, 0.0),
+                        position: Vec3::new(-0.278, -0.148, 0.0),
                         size: button_size,
                         white: false,
                         tool_tip: NeuroNetStoryStar::IDS_TIP_RESPAWN,
@@ -1159,7 +1158,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("NewPlayerButtonButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(-0.001, -0.148, 0.0),
+                        position: Vec3::new(-0.001, -0.148, 0.0),
                         size: button_size,
                         white: false,
                         tool_tip: NeuroNetStoryStar::IDS_TIP_NEW_PLAYER,
@@ -1171,7 +1170,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("NewServerButtonButton"),
                     WireButtonSpec {
                         sound: Some("ui_select_item"),
-                        position: Vector::new(0.274, -0.148, 0.0),
+                        position: Vec3::new(0.274, -0.148, 0.0),
                         size: button_size,
                         white: false,
                         tool_tip: NeuroNetStoryStar::IDS_TIP_NEW_SERVER,
@@ -1189,7 +1188,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("LoadAutosaveText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(-0.409, -0.19, 0.0),
+                        position: Vec3::new(-0.409, -0.19, 0.0),
                         hardpoint: None,
                         width: 0.262,
                         height: 0.03,
@@ -1203,7 +1202,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("LoadSavegameText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(0.143, -0.19, 0.0),
+                        position: Vec3::new(0.143, -0.19, 0.0),
                         hardpoint: None,
                         width: 0.262,
                         height: 0.03,
@@ -1218,7 +1217,7 @@ impl Window3D for NeuroNetStoryStar {
                 Some("MainMenuText"),
                 TextSpec {
                     font: Some("ButtonText"),
-                    position: Vector::new(-0.13, -0.19, 0.0),
+                    position: Vec3::new(-0.13, -0.19, 0.0),
                     hardpoint: None,
                     width: 0.262,
                     height: 0.03,
@@ -1233,7 +1232,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("RespawnTextText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(-0.409, -0.128, 0.0),
+                        position: Vec3::new(-0.409, -0.128, 0.0),
                         hardpoint: None,
                         width: 0.262,
                         height: 0.03,
@@ -1247,7 +1246,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("NewPlayerTextText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(-0.13, -0.128, 0.0),
+                        position: Vec3::new(-0.13, -0.128, 0.0),
                         hardpoint: None,
                         width: 0.262,
                         height: 0.03,
@@ -1261,7 +1260,7 @@ impl Window3D for NeuroNetStoryStar {
                     Some("NewServerTextText"),
                     TextSpec {
                         font: Some("ButtonText"),
-                        position: Vector::new(0.143, -0.128, 0.0),
+                        position: Vec3::new(0.143, -0.128, 0.0),
                         hardpoint: None,
                         width: 0.262,
                         height: 0.03,
@@ -1287,7 +1286,7 @@ impl Window3D for NeuroNetStoryStar {
             self.select(true);
         }
 
-        self.set_offset(Vector::new(0.0, 0.0, 0.0));
+        self.set_offset(Vec3::new(0.0, 0.0, 0.0));
         self.hide();
         window3_d_setup(self, parent, setup)
     }
@@ -1437,8 +1436,8 @@ impl NeuroNetStoryStarViewTabs {
             Some("MissionButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(-0.203, -0.21, 0.0),
-                size: Vector::new(0.133, 0.026, 0.0),
+                position: Vec3::new(-0.203, -0.21, 0.0),
+                size: Vec3::new(0.133, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetStoryStar::IDS_TIP_MISSION,
                 command: UserCommand::None,
@@ -1449,7 +1448,7 @@ impl NeuroNetStoryStarViewTabs {
             Some("MissionText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(-0.334, -0.188, 0.0),
+                position: Vec3::new(-0.334, -0.188, 0.0),
                 hardpoint: None,
                 width: 0.266,
                 height: 0.03,
@@ -1463,8 +1462,8 @@ impl NeuroNetStoryStarViewTabs {
             Some("LogButton"),
             WireButtonSpec {
                 sound: Some("ui_select_item"),
-                position: Vector::new(0.201, -0.21, 0.0),
-                size: Vector::new(0.133, 0.026, 0.0),
+                position: Vec3::new(0.201, -0.21, 0.0),
+                size: Vec3::new(0.133, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetStoryStar::IDS_TIP_LOG,
                 command: UserCommand::None,
@@ -1475,7 +1474,7 @@ impl NeuroNetStoryStarViewTabs {
             Some("LogText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: Vector::new(0.068, -0.188, 0.0),
+                position: Vec3::new(0.068, -0.188, 0.0),
                 hardpoint: None,
                 width: 0.268,
                 height: 0.03,

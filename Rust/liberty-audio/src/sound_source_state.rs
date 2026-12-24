@@ -1,4 +1,5 @@
-use crate::{AudioSourceRef, SoundArchetypeRef, SoundCone, Vector3};
+use crate::{AudioSourceRef, SoundArchetypeRef, SoundCone};
+use glam::Vec3;
 
 #[derive(Clone)]
 pub struct SoundSourceState {
@@ -11,11 +12,11 @@ pub struct SoundSourceState {
     pub attenuation: f32,
     pub pitch: f32,
     pub pan: f32,
-    pub position: Vector3,
+    pub position: Vec3,
     pub min_distance: f32,
     pub max_distance: f32,
     pub cone: SoundCone,
-    pub velocity: Vector3,
+    pub velocity: Vec3,
 }
 
 impl SoundSourceState {
@@ -30,11 +31,11 @@ impl SoundSourceState {
             attenuation: 0.0,
             pitch: 0.0,
             pan: 0.0,
-            position: Vector3::ZERO,
+            position: Vec3::ZERO,
             min_distance: 0.0,
             max_distance: 0.0,
             cone: SoundCone::default(),
-            velocity: Vector3::ZERO,
+            velocity: Vec3::ZERO,
         }
     }
 }

@@ -10,7 +10,7 @@ use crate::test::Destination;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::CollisionGroupTraverser;
 use liberty_game::common::Equip;
 use liberty_game::common::EquipType;
@@ -38,7 +38,7 @@ pub struct WreckRunRoute {
     last_status: u64,
     loot_seen: u64,
     wreck: ObjectId,
-    wreck_position: Vector,
+    wreck_position: Vec3,
     home: Destination,
     hit_points: f32,
     parts_hit_points: f32,
@@ -47,7 +47,7 @@ pub struct WreckRunRoute {
     held: i32,
     spot_shots: i32,
     spots: i32,
-    spot: Option<Vector>,
+    spot: Option<Vec3>,
     pod_hit_points: f32,
 }
 
@@ -204,7 +204,7 @@ impl WreckRunRoute {
             return;
         }
         if let Some(spot) = self.spot {
-            if (spot - Autopilot::player_object().get_position()).magnitude() > Self::SPOT_REACH {
+            if (spot - Autopilot::player_object().get_position()).length() > Self::SPOT_REACH {
                 if Autopilot::face(spot) {
                     PlayerControls::set_throttle(1.0);
                 }
@@ -230,7 +230,7 @@ impl WreckRunRoute {
             return;
         }
         let ship = Autopilot::player_ship();
-        let stopped = ship.get_velocity().magnitude() < Self::STOPPED_SPEED;
+        let stopped = ship.get_velocity().length() < Self::STOPPED_SPEED;
         if facing
             && stopped
             && gap < Self::FIRE_GAP
@@ -242,18 +242,18 @@ impl WreckRunRoute {
             Autopilot::shoot(&ship, center, -ship.get_velocity());
         }
     }
-    fn next_spot(&mut self, wreck: &Rc<Solar>, pod: Vector) -> Vector {
-        let up = Vector::new(0.0, 1.0, 0.0);
+    fn next_spot(&mut self, wreck: &Rc<Solar>, pod: Vec3) -> Vec3 {
+        let up = Vec3::new(0.0, 1.0, 0.0);
         let mut outward = pod - wreck.get_center_of_mass();
-        if outward.magnitude_squared() < 1.0 {
+        if outward.length_squared() < 1.0 {
             outward = Autopilot::player_object().get_position() - pod;
         }
-        outward.normalize();
-        let mut side = Vector::cross(outward, up);
-        if side.magnitude_squared() < 1.0e-6 {
-            side = Vector::new(1.0, 0.0, 0.0);
+        outward = outward.normalize();
+        let mut side = Vec3::cross(outward, up);
+        if side.length_squared() < 1.0e-6 {
+            side = Vec3::new(1.0, 0.0, 0.0);
         }
-        side.normalize();
+        side = side.normalize();
         let direction = [outward, side, -side, up][(self.spots % 4) as usize];
         self.spots += 1;
         pod + direction * Self::SPOT_GAP
@@ -282,7 +282,7 @@ impl WreckRunRoute {
     fn loot(&mut self) {
         let now = Autopilot::game_now();
         let loot = Autopilot::nearest(ObjectKind::Loot, f32::MAX, |object| {
-            (object.get_position() - self.wreck_position).magnitude() < Self::WRECK_LOOT_RANGE
+            (object.get_position() - self.wreck_position).length() < Self::WRECK_LOOT_RANGE
                 && Loot::cast_game_object(Autopilot::common_object(object).as_ref())
                     .is_none_or(|loot| loot.owner.get() != Player::ship_id())
         });
@@ -320,7 +320,7 @@ impl WreckRunRoute {
     }
     fn gap(object: &Rc<dyn ClientGameObject>) -> f32 {
         let common = Autopilot::common_object(object).expect("The object has no common object.");
-        (common.get_center_of_mass() - Autopilot::player_object().get_position()).magnitude()
+        (common.get_center_of_mass() - Autopilot::player_object().get_position()).length()
             - common.get_radius()
     }
     fn report_status(&mut self, wreck: Option<&Rc<dyn ClientGameObject>>) {

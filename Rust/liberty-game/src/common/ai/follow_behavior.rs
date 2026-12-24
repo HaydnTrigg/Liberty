@@ -17,8 +17,7 @@ use crate::common::ai::base_follower_behavior_activate;
 use crate::common::ai::base_follower_behavior_deactivate;
 use crate::server::ShipAiFollowDirective;
 use crate::server::ShipAiOperation;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -42,7 +41,7 @@ impl FollowBehavior {
         let base = BaseFollowerBehaviorBase::new(owner, manager, pilot);
         base.in_lane.set(false);
         base.left_lane.set(false);
-        base.offset.set(Vector::new(0.0, 0.0, 0.0));
+        base.offset.set(Vec3::new(0.0, 0.0, 0.0));
         base.leader_left_system.set(false);
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -100,7 +99,7 @@ impl Behavior for FollowBehavior {
             .set_t(pilot.surroundings.find(follow.target.get()).as_ref());
         if follower.leader.get().is_some() {
             follower.offset.set(follow.offset.get());
-            self.offset_length.set(follower.offset.get().magnitude());
+            self.offset_length.set(follower.offset.get().length());
             self.follow_distance.set(follow.distance.get());
             follower
                 .base
@@ -184,12 +183,12 @@ impl BaseFollowerBehavior for FollowBehavior {
         let follow_point;
         let mut behind = false;
         let offset = follower.offset.get();
-        if offset.equal(Vector::new(0.0, 0.0, 0.0), 0.0) {
-            let mut follow = Transform::identity();
+        if offset.abs_diff_eq(Vec3::new(0.0, 0.0, 0.0), 0.0) {
+            let mut follow = Affine3::IDENTITY;
             let owner: Rc<dyn ReadOnlySpaceObject> = follower.base.owner();
             if leader.generate_follow_offset(Some(&owner), &mut follow) {
                 follow_point = follow.translation;
-                leader_orientation = follow.orientation;
+                leader_orientation = follow.matrix3;
                 range = 50.0;
             } else {
                 follow_point = leader_orientation * offset + center;
@@ -220,10 +219,10 @@ impl BaseFollowerBehavior for FollowBehavior {
                 }
                 let along = TurnHelper::project(
                     pilot.own_ship.get_center() - follow_point,
-                    leader_orientation.get_k(),
+                    leader_orientation.z_axis,
                 )
-                .magnitude();
-                let ahead = -leader_orientation.get_k()
+                .length();
+                let ahead = -leader_orientation.z_axis
                     * (speed * self.look_ahead_time + pilot.own_ship.get_radius() + along);
                 follower.face.face_position(follow_point + ahead);
             } else {
@@ -235,7 +234,7 @@ impl BaseFollowerBehavior for FollowBehavior {
         }
         follower.face.update(delta_time);
     }
-    fn get_leader_offset(&self, leader: &Rc<dyn SpaceObject>) -> Vector {
+    fn get_leader_offset(&self, leader: &Rc<dyn SpaceObject>) -> Vec3 {
         TurnHelper::get_orientation(leader) * self.base.offset.get()
     }
 }

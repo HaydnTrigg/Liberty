@@ -25,9 +25,8 @@ use crate::server::Reputations;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::messages::ShipDestroyedMessage;
 use crate::server::space::SpaceObjects;
+use glam::{Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
 use liberty_files::ini::IniReader;
 use liberty_files::ini::Numbers;
 use liberty_platform::FloatConversion;
@@ -133,8 +132,8 @@ impl RandomEncounterParameterizer for SpaceAttackParameterizer {
             start = true;
         }
         if base.faction.get() == ReputationGroupId::none() {
-            let mut position = Vector::default();
-            let mut orientation = Matrix3::default();
+            let mut position = Vec3::default();
+            let mut orientation = Mat3::default();
             let mut usable = SpaceObjects::get_location_orientation(
                 base.target.get(),
                 &mut position,
@@ -168,11 +167,11 @@ impl RandomEncounterParameterizer for SpaceAttackParameterizer {
                 );
         }
         if base.spawns.base.borrow().is_empty() {
-            let spawn = Vector::new(0.0, GameRandom::range(0, 200) as f32, -3000.0);
+            let spawn = Vec3::new(0.0, GameRandom::range(0, 200) as f32, -3000.0);
             base.spawns.base.borrow_mut().push((spawn, 80.0));
-            let spawn = Vector::new(2000.0, GameRandom::range(0, 200) as f32, -3500.0);
+            let spawn = Vec3::new(2000.0, GameRandom::range(0, 200) as f32, -3500.0);
             base.spawns.base.borrow_mut().push((spawn, 2.5));
-            let spawn = Vector::new(-2000.0, GameRandom::range(0, 200) as f32, -3500.0);
+            let spawn = Vec3::new(-2000.0, GameRandom::range(0, 200) as f32, -3500.0);
             base.spawns.base.borrow_mut().push((spawn, 2.5));
         }
         if base.faction.get() == ReputationGroupId::none() {
@@ -290,7 +289,7 @@ impl RandomEncounterParameterizer for SpaceAttackParameterizer {
                     let weight = group.weight.get();
                     base.groups.base.borrow_mut().push((group, weight));
                 } else if ini.is_value("formation_position") {
-                    let position = Vector::new(
+                    let position = Vec3::new(
                         ini.get_number(0) as f32,
                         ini.get_number(1) as f32,
                         ini.get_number(2) as f32,

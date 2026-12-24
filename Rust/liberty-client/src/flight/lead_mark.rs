@@ -1,4 +1,4 @@
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::BaseWatcher;
 use liberty_game::common::SpaceObject;
 use liberty_game::common::Watcher;
@@ -9,12 +9,12 @@ use std::rc::Weak;
 pub struct LeadMark {
     pub this: Weak<Self>,
     pub object: Rc<Watcher<Rc<dyn SpaceObject>>>,
-    pub lead: Vector,
-    pub screen_position: Cell<Vector>,
+    pub lead: Vec3,
+    pub screen_position: Cell<Vec3>,
 }
 
 impl LeadMark {
-    pub fn new(object: Option<&Rc<dyn SpaceObject>>, lead: Vector, screen: Vector) -> Rc<Self> {
+    pub fn new(object: Option<&Rc<dyn SpaceObject>>, lead: Vec3, screen: Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             object: Watcher::new(object),

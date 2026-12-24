@@ -1,12 +1,11 @@
 use std::rc::{Rc, Weak};
 
-use liberty_engine::mathematics::{Quaternion, Vector};
-
 use crate::replay::Replay;
 use crate::world::{
     IPhysicsControllerUser, IPhysicsGolemUser, IPhysicsObjectUser, IPhysicsPhantomUser,
     IPhysicsWorldUser, PhysicsCollision, PhysicsObjectEvent,
 };
+use glam::{Quat, Vec3};
 
 pub struct ReplayUser {
     pub replay: Weak<Replay>,
@@ -64,7 +63,7 @@ impl IPhysicsControllerUser for ReplayUser {
 }
 
 impl IPhysicsGolemUser for ReplayUser {
-    fn predict(&self, delta_time: f32) -> (Vector, Vector, Quaternion) {
+    fn predict(&self, delta_time: f32) -> (Vec3, Vec3, Quat) {
         self.replay().predict(self, delta_time)
     }
 }

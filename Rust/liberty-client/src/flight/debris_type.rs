@@ -1,5 +1,5 @@
 use crate::flight::DebrisDeath;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
@@ -26,7 +26,7 @@ pub struct DebrisType {
     pub explosion: Cell<IdString>,
     pub trail: Cell<IdString>,
     pub linear_drag: Cell<f32>,
-    pub angular_drag: Cell<Vector>,
+    pub angular_drag: Cell<Vec3>,
 }
 
 impl DebrisType {
@@ -45,7 +45,7 @@ impl DebrisType {
             explosion: Cell::new(IdString::new()),
             trail: Cell::new(IdString::new()),
             linear_drag: Cell::new(0.0),
-            angular_drag: Cell::new(Vector::default()),
+            angular_drag: Cell::new(Vec3::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -125,7 +125,7 @@ impl DebrisType {
             } else if ini.is_value("linear_drag") {
                 r#type.linear_drag.set(ini.get_float(0));
             } else if ini.is_value("angular_drag") {
-                r#type.angular_drag.set(Vector::new(
+                r#type.angular_drag.set(Vec3::new(
                     ini.get_float(0),
                     ini.get_float(1),
                     ini.get_float(2),

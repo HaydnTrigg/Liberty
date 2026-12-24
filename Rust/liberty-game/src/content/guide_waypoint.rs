@@ -1,6 +1,6 @@
 use crate::common::ObjectId;
 use crate::content::GuideWaypointKind;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -9,8 +9,8 @@ use std::rc::Weak;
 pub struct GuideWaypoint {
     pub this: Weak<Self>,
     pub kind: Cell<GuideWaypointKind>,
-    pub start: Cell<Vector>,
-    pub end: Cell<Vector>,
+    pub start: Cell<Vec3>,
+    pub end: Cell<Vec3>,
     pub start_ring: Cell<ObjectId>,
     pub end_ring: Cell<ObjectId>,
 }
@@ -23,7 +23,7 @@ impl GuideWaypoint {
             ..Default::default()
         })
     }
-    pub fn new_start_end(start: Vector, end: Vector) -> Rc<Self> {
+    pub fn new_start_end(start: Vec3, end: Vec3) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             kind: Cell::new(GuideWaypointKind::StraightFlight),

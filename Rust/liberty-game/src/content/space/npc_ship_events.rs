@@ -13,7 +13,7 @@ use crate::server::ShipAiIContentCallbackTetherStatusType;
 use crate::server::messages::CommCompleteMessage;
 use crate::server::messages::ObjectDestroyedMessage;
 use crate::server::messages::TimerExpiredMessage;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -152,7 +152,7 @@ impl NpcShipEvents {
         object_id: ObjectId,
         lead: ShipAiIContentCallbackLeadProgressType,
         distance: f32,
-        position: Vector,
+        position: Vec3,
     ) {
         let id = ContentModule::next_timer_id();
         let event = self.event_of(npc.clone());
@@ -170,7 +170,7 @@ impl NpcShipEvents {
         npc: &Rc<NpcShip>,
         object_id: ObjectId,
         tether: ShipAiIContentCallbackTetherStatusType,
-        position: Vector,
+        position: Vec3,
     ) {
         let id = ContentModule::next_timer_id();
         let event = self.event_of(npc.clone());

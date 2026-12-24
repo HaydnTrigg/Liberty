@@ -48,12 +48,9 @@ use crate::interface::WindowManager;
 use crate::screens::Messaging;
 use crate::screens::NeuroNetArrivalText;
 use crate::screens::Player;
+use glam::{Affine3, Mat3, Quat, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::GameRandom;
@@ -189,7 +186,7 @@ pub struct ClientShip {
     pub atmosphere_burn_effect: Rc<EffectInstance>,
     pub pilot_archetype: RefCell<Option<Rc<dyn ArchetypeRoot>>>,
     pub pilot: Rc<dyn ObjectHandle>,
-    pub pilot_transform: Cell<Transform>,
+    pub pilot_transform: Cell<Affine3>,
     pub fire_failed_sound_archetype: RefCell<Option<Rc<dyn ArchetypeClientSoundArchetype>>>,
     pub fire_failed_source: RefCell<Option<Rc<dyn SoundSource>>>,
     pub fire_failed_timer: Cell<f32>,
@@ -288,7 +285,7 @@ impl ClientShip {
             atmosphere_burn_effect: EffectInstance::new(),
             pilot_archetype: RefCell::new(None),
             pilot: ObjectHandleBase::new_rc(),
-            pilot_transform: Cell::new(Transform::identity()),
+            pilot_transform: Cell::new(Affine3::IDENTITY),
             fire_failed_sound_archetype: RefCell::new(None),
             fire_failed_source: RefCell::new(None),
             fire_failed_timer: Cell::new(0.0),
@@ -373,7 +370,7 @@ impl ClientShip {
             ) as Rc<dyn ObjectAction>),
         ));
     }
-    pub fn arrive_through_gate(&self, position: Vector, orientation: Matrix3) {
+    pub fn arrive_through_gate(&self, position: Vec3, orientation: Mat3) {
         self.arrival_point_set.set(true);
         if self.is_player_ship() {
             let jump_effect = self.required_jump_effect();
@@ -398,7 +395,7 @@ impl ClientShip {
             .get_destination_system();
         Space::set_pending_system(system);
     }
-    pub fn arrive_from_airlock(&self, position: Vector, orientation: Matrix3) {
+    pub fn arrive_from_airlock(&self, position: Vec3, orientation: Mat3) {
         self.common_ship().airlock_in(position, orientation);
         if self.is_player_ship() {
             Space::end_docking();
@@ -497,10 +494,10 @@ impl ClientShip {
             self.client_game_object_base().actions.add(Some(
                 &(ClientShipLandAction::new(Some(self.rc()), &solar) as Rc<dyn ObjectAction>),
             ));
-            self.set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
+            self.set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
             if self.is_player_ship() {
                 if !Space::is_docking_view() {
-                    let mut camera = Transform::identity();
+                    let mut camera = Affine3::IDENTITY;
                     if Self::find_dock_camera(target, Some("HPDockCam"), 0, &mut camera) {
                         Space::release_status_keys();
                         Space::set_docking_camera(camera);
@@ -532,7 +529,7 @@ impl ClientShip {
             .launch(Some(&self.space_object_rc()), &origin_object, dock as i32);
         CurrentSystem::set_collision_delay(7.0);
         if self.is_player_ship() {
-            let mut camera = Transform::identity();
+            let mut camera = Affine3::IDENTITY;
             let found = Self::find_dock_camera(origin, Some("HPLaunchCam"), dock, &mut camera)
                 || Self::find_dock_camera(origin, Some("HPDockCam"), dock, &mut camera);
             Space::release_status_keys();
@@ -586,8 +583,10 @@ impl ClientShip {
             &mut part,
             &mut connect,
         );
-        self.pilot_transform
-            .set(Transform::new(seat.orientation, seat.point - connect.point));
+        self.pilot_transform.set(Affine3::from_mat3_translation(
+            seat.orientation,
+            seat.point - connect.point,
+        ));
     }
     pub fn fire_failed(&self) {
         if self.fire_failed_timer.get() > 0.0 {
@@ -621,11 +620,11 @@ impl ClientShip {
             .set(GameConstants::fire_failed_delay());
     }
     pub fn fire_all_forward(&self) {
-        let mut direction = -self.get_orientation().get_k();
-        direction.normalize();
-        let mut lead = Vector::default();
+        let mut direction = -self.get_orientation().z_axis;
+        direction = direction.normalize();
+        let mut lead = Vec3::default();
         if Ship::get_target_lead_fire_position(&self.common_ship(), &mut lead) {
-            direction *= (lead - self.get_position()).magnitude();
+            direction *= (lead - self.get_position()).length();
         } else {
             direction *= 1.0e10;
         }
@@ -670,7 +669,7 @@ impl ClientShip {
                     continue;
                 }
             }
-            let distance = (object.get_position() - self.get_position()).magnitude();
+            let distance = (object.get_position() - self.get_position()).length();
             if distance < nearest_distance {
                 nearest_distance = distance;
                 nearest = Some(object.clone());
@@ -802,7 +801,7 @@ impl ClientShip {
     pub fn get_dock_camera(
         object: &Rc<dyn ClientGameObject>,
         dock: u32,
-        camera: &mut Transform,
+        camera: &mut Affine3,
     ) -> bool {
         Self::find_dock_camera(object, Some("HPDockCam"), dock, camera)
     }
@@ -825,8 +824,8 @@ impl ClientShip {
                 bay,
             )
         {
-            bay.point = Vector::new(0.0, 0.0, 0.0);
-            bay.orientation = Matrix3::identity();
+            bay.point = Vec3::new(0.0, 0.0, 0.0);
+            bay.orientation = Mat3::IDENTITY;
         }
     }
     pub fn play_at_bay(
@@ -837,7 +836,7 @@ impl ClientShip {
         Self::find_bay(ship, &mut bay);
         let effect = EffectArchetype::new();
         *effect.sound_effect.borrow_mut() = sound;
-        let transform = Transform::new(bay.orientation, bay.point);
+        let transform = Affine3::from_mat3_translation(bay.orientation, bay.point);
         CreateEffectFactory::basic().create_archetype_owner_engine_instance(
             Some(&effect),
             Some(&ship.space_object_rc()),
@@ -859,16 +858,13 @@ impl ClientShip {
         object: &Rc<dyn ClientGameObject>,
         kind: Option<&str>,
         dock: u32,
-        camera: &mut Transform,
+        camera: &mut Affine3,
     ) -> bool {
         let letter = char::from_u32(u32::from('A').wrapping_add(dock) & 0xffff)
             .unwrap_or(char::REPLACEMENT_CHARACTER);
         let name = format!("{}{letter}", kind.unwrap_or(""));
-        object.get_hardpoint_orientation(
-            Some(&name),
-            &mut camera.translation,
-            &mut camera.orientation,
-        ) == ObjectResult::Ok
+        object.get_hardpoint_orientation(Some(&name), &mut camera.translation, &mut camera.matrix3)
+            == ObjectResult::Ok
     }
     pub fn lerp(start: f32, end: f32, fraction: f32) -> f32 {
         (end - start) * fraction + start
@@ -924,29 +920,25 @@ impl ReadOnlySpaceObject for ClientShip {
     fn read_only_space_object_rc(&self) -> Rc<dyn ReadOnlySpaceObject> {
         self.rc()
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         liberty_game::common::linked_space_object_get_position(self)
     }
-    fn get_velocity(&self) -> Vector {
+    fn get_velocity(&self) -> Vec3 {
         liberty_game::common::linked_space_object_get_velocity(self)
     }
-    fn get_angular_velocity(&self) -> Vector {
+    fn get_angular_velocity(&self) -> Vec3 {
         liberty_game::common::linked_space_object_get_angular_velocity(self)
     }
-    fn get_orientation(&self) -> Matrix3 {
+    fn get_orientation(&self) -> Mat3 {
         liberty_game::common::linked_space_object_get_orientation(self)
     }
-    fn get_transform(&self) -> Transform {
+    fn get_transform(&self) -> Affine3 {
         liberty_game::common::linked_space_object_get_transform(self)
     }
-    fn get_center_of_mass(&self) -> Vector {
+    fn get_center_of_mass(&self) -> Vec3 {
         liberty_game::common::linked_space_object_get_center_of_mass(self)
     }
-    fn get_sub_object_center_of_mass(
-        &self,
-        sub_object_id: u16,
-        center: &mut Vector,
-    ) -> ObjectResult {
+    fn get_sub_object_center_of_mass(&self, sub_object_id: u16, center: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_sub_object_center_of_mass(
             self,
             sub_object_id,
@@ -959,10 +951,10 @@ impl ReadOnlySpaceObject for ClientShip {
     fn get_id(&self) -> ObjectId {
         crate::flight::client_game_object_get_id(self)
     }
-    fn get_archetype_extents(&self, minimum: &mut Vector, maximum: &mut Vector) -> ObjectResult {
+    fn get_archetype_extents(&self, minimum: &mut Vec3, maximum: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_archetype_extents(self, minimum, maximum)
     }
-    fn get_physical_radius(&self, radius: &mut f32, center: &mut Vector) -> ObjectResult {
+    fn get_physical_radius(&self, radius: &mut f32, center: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_physical_radius(self, radius, center)
     }
     fn get_mass(&self) -> f32 {
@@ -995,10 +987,10 @@ impl ReadOnlySpaceObject for ClientShip {
     fn get_throttle(&self, throttle: &mut f32) {
         liberty_game::common::linked_space_object_get_throttle(self, throttle)
     }
-    fn get_axis_throttle(&self, throttle: &mut Vector) -> ObjectResult {
+    fn get_axis_throttle(&self, throttle: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_axis_throttle(self, throttle)
     }
-    fn get_nudge_vector(&self, nudge: &mut Vector) -> ObjectResult {
+    fn get_nudge_vector(&self, nudge: &mut Vec3) -> ObjectResult {
         liberty_game::common::linked_space_object_get_nudge_vector(self, nudge)
     }
     fn get_strafe_direction(&self, direction: &mut StrafeDirection) -> ObjectResult {
@@ -1054,13 +1046,13 @@ impl ReadOnlySpaceObject for ClientShip {
     fn enumerate_cargo(&self, enumerator: &Rc<dyn ReadOnlySpaceObjectCargoEnumerator>) {
         liberty_game::common::linked_space_object_enumerate_cargo(self, enumerator)
     }
-    fn get_formation_offset(&self, offset: &mut Vector) {
+    fn get_formation_offset(&self, offset: &mut Vec3) {
         liberty_game::common::linked_space_object_get_formation_offset(self, offset)
     }
     fn get_formation_leader(&self, leader: &mut Option<Rc<dyn SpaceObject>>) {
         liberty_game::common::linked_space_object_get_formation_leader(self, leader)
     }
-    fn get_follow_offset(&self, offset: &mut Vector) {
+    fn get_follow_offset(&self, offset: &mut Vec3) {
         liberty_game::common::linked_space_object_get_follow_offset(self, offset)
     }
     fn get_follow_leader(&self, leader: &mut Option<Rc<dyn SpaceObject>>) {
@@ -1072,8 +1064,8 @@ impl ReadOnlySpaceObject for ClientShip {
     fn get_hardpoint_orientation(
         &self,
         name: Option<&str>,
-        position: &mut Vector,
-        orientation: &mut Matrix3,
+        position: &mut Vec3,
+        orientation: &mut Mat3,
     ) -> ObjectResult {
         liberty_game::common::linked_space_object_get_hardpoint_orientation(
             self,
@@ -1089,9 +1081,9 @@ impl ReadOnlySpaceObject for ClientShip {
         &self,
         index: i32,
         r#type: &mut TerminalType,
-        dock: &mut Transform,
-        first_approach: &mut Transform,
-        second_approach: &mut Transform,
+        dock: &mut Affine3,
+        first_approach: &mut Affine3,
+        second_approach: &mut Affine3,
         radius: &mut f32,
     ) {
         liberty_game::common::linked_space_object_get_dock_hardpoints(
@@ -1197,13 +1189,13 @@ impl ReadOnlySpaceObject for ClientShip {
     ) -> ObjectResult {
         liberty_game::common::linked_space_object_get_scanlist(self, list, types, all)
     }
-    fn get_target_lead_fire_position(&self, gun: u16, position: &mut Vector) {
+    fn get_target_lead_fire_position(&self, gun: u16, position: &mut Vec3) {
         liberty_game::common::linked_space_object_get_target_lead_fire_position(self, gun, position)
     }
     fn is_pointing_at(&self, pointing: &mut bool, gun: u16, tolerance: f32) {
         liberty_game::common::linked_space_object_is_pointing_at(self, pointing, gun, tolerance)
     }
-    fn can_point_at(&self, can: &mut bool, gun: u16, position: Vector, tolerance: f32) {
+    fn can_point_at(&self, can: &mut bool, gun: u16, position: Vec3, tolerance: f32) {
         liberty_game::common::linked_space_object_can_point_at(self, can, gun, position, tolerance)
     }
     fn find_equipment(&self, ids: &mut [u16], max_ids: u32, types: EquipType) -> ObjectResult {
@@ -1228,10 +1220,10 @@ impl ReadOnlySpaceObject for ClientShip {
     ) -> ObjectResult {
         crate::flight::client_equipped_object_scan_cargo(self, scanner, cargo)
     }
-    fn get_lane_direction(&self, transform: Transform, forward: &mut bool) -> ObjectResult {
+    fn get_lane_direction(&self, transform: Affine3, forward: &mut bool) -> ObjectResult {
         liberty_game::common::linked_space_object_get_lane_direction(self, transform, forward)
     }
-    fn get_ring_side(&self, transform: Transform, side: &mut bool) {
+    fn get_ring_side(&self, transform: Affine3, side: &mut bool) {
         liberty_game::common::linked_space_object_get_ring_side(self, transform, side)
     }
     fn traverse_rings(&self, ring: &mut ObjectId, forward: bool) -> ObjectResult {
@@ -1244,8 +1236,8 @@ impl ReadOnlySpaceObject for ClientShip {
         &self,
         lane: Option<&Rc<dyn ReadOnlySpaceObject>>,
         start: &mut Option<Rc<dyn ReadOnlySpaceObject>>,
-        position: &mut Vector,
-        direction: &mut Vector,
+        position: &mut Vec3,
+        direction: &mut Vec3,
     ) -> ObjectResult {
         liberty_game::common::linked_space_object_get_lane_start(
             self, lane, start, position, direction,
@@ -1254,7 +1246,7 @@ impl ReadOnlySpaceObject for ClientShip {
     fn generate_follow_offset(
         &self,
         leader: Option<&Rc<dyn ReadOnlySpaceObject>>,
-        offset: &mut Transform,
+        offset: &mut Affine3,
     ) -> bool {
         liberty_game::common::linked_space_object_generate_follow_offset(self, leader, offset)
     }
@@ -1296,10 +1288,10 @@ impl SpaceObject for ClientShip {
     fn set_throttle(&self, throttle: f32) {
         self.common_ship().set_throttle(throttle);
     }
-    fn set_axis_throttle(&self, throttle: Vector) {
+    fn set_axis_throttle(&self, throttle: Vec3) {
         self.common_ship().steering.set_axis_throttle(throttle);
     }
-    fn set_nudge_vector(&self, nudge: Vector) {
+    fn set_nudge_vector(&self, nudge: Vec3) {
         self.common_ship().set_nudge_vector(nudge);
     }
     fn set_strafe_direction(&self, direction: StrafeDirection) {
@@ -1320,7 +1312,7 @@ impl SpaceObject for ClientShip {
     fn set_formation_leader(&self, leader: Option<&Rc<dyn SpaceObject>>) {
         self.common_ship().formation_leader.set_t(leader);
     }
-    fn set_formation_offset(&self, offset: Vector) {
+    fn set_formation_offset(&self, offset: Vec3) {
         self.common_ship().formation_offset.set(offset);
     }
     fn add_formation_follower(&self, follower: Option<&Rc<dyn SpaceObject>>) {
@@ -1335,7 +1327,7 @@ impl SpaceObject for ClientShip {
     fn set_follow_leader(&self, leader: Option<&Rc<dyn SpaceObject>>) {
         crate::flight::client_game_object_set_follow_leader(self, leader)
     }
-    fn set_follow_offset(&self, offset: Vector) {
+    fn set_follow_offset(&self, offset: Vec3) {
         crate::flight::client_game_object_set_follow_offset(self, offset)
     }
     fn add_follow_follower(&self, follower: &Rc<dyn SpaceObject>) {
@@ -1344,7 +1336,7 @@ impl SpaceObject for ClientShip {
     fn remove_follow_follower(&self, follower: Option<&Rc<dyn SpaceObject>>) {
         crate::flight::client_game_object_remove_follow_follower(self, follower)
     }
-    fn fire_weapons(&self, guns: &[u16], count: u32, target: Option<Vector>, client: ClientId) {
+    fn fire_weapons(&self, guns: &[u16], count: u32, target: Option<Vec3>, client: ClientId) {
         crate::flight::client_equipped_object_fire_weapons(self, guns, count, target, client)
     }
     fn jettison_cargo(&self, id: u16, count: u32, client: ClientId) {
@@ -1883,7 +1875,7 @@ impl ClientGameObject for ClientShip {
                     <= Self::JUMP_FADE_OUT_TIME
             {
                 Self::set_jump_fade_out_ready(false);
-                ScreenFade::fade_out_to(Vector::new(1.0, 1.0, 1.0), Self::JUMP_FADE_OUT_TIME);
+                ScreenFade::fade_out_to(Vec3::new(1.0, 1.0, 1.0), Self::JUMP_FADE_OUT_TIME);
             }
 
             match self.jump_state.get() {
@@ -1897,7 +1889,7 @@ impl ClientGameObject for ClientShip {
                         Self::set_jump_fade_out_ready(true);
                         self.set_jump_state(JumpState::InTunnel);
                         ScreenFade::fade_in_from(
-                            Vector::new(1.0, 1.0, 1.0),
+                            Vec3::new(1.0, 1.0, 1.0),
                             Self::JUMP_FADE_IN_TIME,
                             true,
                         );
@@ -1938,7 +1930,7 @@ impl ClientGameObject for ClientShip {
                     IdString::new_name(Some("atmosphere_burn")),
                     Some(&self.space_object_rc()),
                     self.get_instance().as_ref(),
-                    Transform::identity(),
+                    Affine3::IDENTITY,
                     Some(&self.atmosphere_burn_effect),
                 );
                 if self.is_player_ship() {
@@ -2042,7 +2034,7 @@ impl ClientGameObject for ClientShip {
     fn destroy(&self, r#type: DestroyType) {
         crate::flight::client_simple_destroy(self, r#type)
     }
-    fn explode(&self, position: Option<Vector>) {
+    fn explode(&self, position: Option<Vec3>) {
         self.atmosphere_burn_effect.stop();
         crate::flight::client_equipped_object_explode(self, position);
     }
@@ -2231,7 +2223,7 @@ pub struct ClientShipLandAction {
     pub elapsed: Cell<f32>,
     pub start_speed: f32,
     pub instant: bool,
-    pub reversed_launch_orientation: Matrix3,
+    pub reversed_launch_orientation: Mat3,
     pub controller_state: Rc<PhysicsSystemControllerState>,
 }
 
@@ -2243,15 +2235,15 @@ impl ClientShipLandAction {
         let mut dock_target = BaseId::default();
         let mut start_speed = 0.0;
         let mut instant = false;
-        let mut reversed_launch_orientation = Matrix3::default();
+        let mut reversed_launch_orientation = Mat3::default();
         if let Some(ship) = &ship {
             dock_target = target.equipped_object_base().dock_target.get();
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             target.get_launch_point(&mut position, &mut reversed_launch_orientation, 0);
-            reversed_launch_orientation.set_i(-reversed_launch_orientation.get_i());
-            reversed_launch_orientation.set_k(-reversed_launch_orientation.get_k());
+            reversed_launch_orientation.x_axis = -reversed_launch_orientation.x_axis;
+            reversed_launch_orientation.z_axis = -reversed_launch_orientation.z_axis;
 
-            start_speed = ship.get_velocity().magnitude();
+            start_speed = ship.get_velocity().length();
             instant = !target
                 .equipped_archetype()
                 .archetype_equipped_object_base()
@@ -2341,7 +2333,7 @@ impl IPhysicsControllerUser for ClientShipLandAction {
         if velocity > 100.0 {
             velocity = 100.0;
         }
-        let step = -self.reversed_launch_orientation.get_k() * velocity * delta_time;
+        let step = -self.reversed_launch_orientation.z_axis * velocity * delta_time;
         let position = ship.get_position() + step;
         common_object.beam_object(position, common_object.get_orientation(), false);
     }
@@ -2354,10 +2346,10 @@ pub struct ClientShipJumpOutAction {
     pub elapsed: Cell<f32>,
     pub duration: f32,
     pub ship: Option<Rc<dyn ClientGameObject>>,
-    pub start_orientation: Quaternion,
-    pub start_position: Vector,
-    pub end_orientation: Quaternion,
-    pub end_position: Vector,
+    pub start_orientation: Quat,
+    pub start_position: Vec3,
+    pub end_orientation: Quat,
+    pub end_position: Vec3,
     pub done: Cell<bool>,
     pub controller_state: Rc<PhysicsSystemControllerState>,
 }
@@ -2368,10 +2360,10 @@ impl ClientShipJumpOutAction {
         duration: f32,
         gate_type: ObjectType,
     ) -> Rc<Self> {
-        let mut start = Transform::default();
-        let mut end = Transform::default();
-        let mut start_orientation = Quaternion::default();
-        let mut end_orientation = Quaternion::default();
+        let mut start = Affine3::default();
+        let mut end = Affine3::default();
+        let mut start_orientation = Quat::default();
+        let mut end_orientation = Quat::default();
         let equipped_object = ship.as_ref().and_then(|ship| {
             EquippedObjectBase::cast_game_object(
                 ship.linked_space_object_base()
@@ -2385,7 +2377,7 @@ impl ClientShipJumpOutAction {
         {
             equipped_object.enable_collisions(false);
             ship.set_throttle(1.0);
-            ship.set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
+            ship.set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
 
             start = ship.get_transform();
             end = start;
@@ -2397,8 +2389,8 @@ impl ClientShipJumpOutAction {
             if let Some(effect) = effect {
                 end = effect.jump_out_transform;
             }
-            start_orientation = Quaternion::from_matrix(start.orientation);
-            end_orientation = Quaternion::from_matrix(end.orientation);
+            start_orientation = Quat::from_mat3(&start.matrix3);
+            end_orientation = Quat::from_mat3(&end.matrix3);
         }
         let action = Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -2474,10 +2466,10 @@ impl IPhysicsControllerUser for ClientShipJumpOutAction {
         let rotation = if self.gate_type == ObjectType::JumpHole {
             self.start_orientation
         } else {
-            Quaternion::slerp(self.start_orientation, self.end_orientation, progress)
+            Quat::slerp(self.start_orientation, self.end_orientation, progress)
         };
 
-        let position = Vector::new(
+        let position = Vec3::new(
             ClientShip::lerp(self.start_position.x, self.end_position.x, progress),
             ClientShip::lerp(self.start_position.y, self.end_position.y, progress),
             ClientShip::lerp(self.start_position.z, self.end_position.z, progress),
@@ -2492,7 +2484,7 @@ impl IPhysicsControllerUser for ClientShipJumpOutAction {
             )
         });
         if let Some(common_ship) = common_ship {
-            common_ship.beam_object(position, Matrix3::from_quaternion(rotation), false);
+            common_ship.beam_object(position, Mat3::from_quat(rotation), false);
         }
     }
 }

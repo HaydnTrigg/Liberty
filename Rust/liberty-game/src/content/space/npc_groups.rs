@@ -22,10 +22,8 @@ use crate::server::ShipAiSetPersonalityParameters;
 use crate::server::StateGraphs;
 use crate::server::StateGraphsGraphType;
 use crate::server::space::SpaceObjects;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_platform::ListSort;
 use std::rc::Rc;
 
@@ -191,7 +189,7 @@ impl NpcGroups {
     pub fn form_up_ships(
         ships: &[Rc<NpcShipInfo>],
         formation: Option<Rc<Formation>>,
-        spawn: Transform,
+        spawn: Affine3,
     ) {
         let required = || formation.clone().expect("The ship group has no formation.");
         let leader = GameSupport::next_serial_number() as i32;
@@ -202,16 +200,16 @@ impl NpcGroups {
                 ship.base.leader.set(leader);
             }
         }
-        let mut position = Vector::new(0.0, 0.0, 0.0);
-        let mut orientation = Matrix3::identity();
+        let mut position = Vec3::new(0.0, 0.0, 0.0);
+        let mut orientation = Mat3::IDENTITY;
         for ship in ships {
             required().get_placement(
                 ship.base.formation_position.get(),
                 &mut position,
                 &mut orientation,
             );
-            ship.position.set(spawn * position);
-            ship.orientation.set(spawn.orientation * orientation);
+            ship.position.set(spawn.transform_point3(position));
+            ship.orientation.set(spawn.matrix3 * orientation);
         }
     }
     pub fn add_group_players(npc: &Rc<dyn NpcDirectives>, ships: &mut Vec<Rc<dyn NpcDirectives>>) {
@@ -290,7 +288,7 @@ impl NpcGroups {
     pub fn update_formation(npc: &Rc<dyn NpcDirectives>) {
         let formation = npc.npc_directives_base().formation.borrow().clone();
         let leader = npc.npc_directives_base().leader.get();
-        let mut offset = Vector::new(0.0, 0.0, 0.0);
+        let mut offset = Vec3::new(0.0, 0.0, 0.0);
         if let Some(formation) = formation {
             offset = formation.get_position(npc.get_formation_position() as u32);
         }
@@ -353,19 +351,19 @@ impl NpcGroups {
         }
         None
     }
-    pub fn relocate_ship(ship: ObjectId, system: SystemId, position: Vector, orientation: Matrix3) {
+    pub fn relocate_ship(ship: ObjectId, system: SystemId, position: Vec3, orientation: Mat3) {
         SpaceObjects::relocate(ship, system, position, orientation);
         if system == SystemId::none() {
             DockRequests::cancel_dock(ship, false);
         }
         DockRequests::update_dock_reservations();
     }
-    pub fn is_in_view(position: Vector, view: Transform, range: f32, angle: f32) -> bool {
+    pub fn is_in_view(position: Vec3, view: Affine3, range: f32, angle: f32) -> bool {
         Self::is_in_view_cone(position, view, range, angle)
     }
     pub fn count_ships_in_view(
         system: &Rc<SystemInfo>,
-        view: Transform,
+        view: Affine3,
         near_range: f32,
         range: f32,
         ship_class: &[u32],
@@ -375,7 +373,7 @@ impl NpcGroups {
         let ships = system.ships.borrow().clone();
         for ship in ships {
             let position = ship.get_position();
-            if ((view.translation - position).magnitude_squared() <= near_squared
+            if ((view.translation - position).length_squared() <= near_squared
                 || (range > 0.0 && Self::is_in_view_cone(position, view, range, 70.0)))
                 && (ship_class.is_empty() || ship.is_member(ship_class[0]))
             {
@@ -409,13 +407,13 @@ impl NpcGroups {
     pub fn leave_group(npc: &Rc<dyn NpcDirectives>) {
         SpaceSupport::leave_leader(npc.required_system().find_ship(npc.get_id()).as_ref());
     }
-    pub fn is_in_view_cone(position: Vector, view: Transform, range: f32, angle: f32) -> bool {
+    pub fn is_in_view_cone(position: Vec3, view: Affine3, range: f32, angle: f32) -> bool {
         let offset = position - view.translation;
-        if offset.magnitude() > range {
+        if offset.length() > range {
             return false;
         }
-        let forward = -view.orientation.get_k();
-        let cosine = Vector::dot(forward, offset) / (forward.magnitude() * offset.magnitude());
+        let forward = -view.matrix3.z_axis;
+        let cosine = Vec3::dot(forward, offset) / (forward.length() * offset.length());
         cosine as f64 >= ((angle * 0.5 * MathConstants::DEGREES_TO_RADIANS) as f64).cos()
     }
 }

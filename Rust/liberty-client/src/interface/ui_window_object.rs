@@ -11,8 +11,7 @@ use crate::interface::WindowObjectBase;
 use crate::interface::window_object_move_to;
 use crate::interface::window3_d_place;
 use crate::interface::window3_d_setup;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -62,14 +61,14 @@ impl Window3D for UIWindowObject {
     fn delete(&self) {
         crate::interface::window_object_delete(self)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         window_object_move_to(self, position);
         self.base.object.update_instance();
     }
-    fn place(&self, placement: Transform) {
+    fn place(&self, placement: Affine3) {
         let mut position = placement.translation;
-        let center = placement.orientation
-            * Vector::new(
+        let center = placement.matrix3
+            * Vec3::new(
                 self.box_width.get() * 0.5,
                 self.box_height.get() * -0.5,
                 0.0,
@@ -80,7 +79,7 @@ impl Window3D for UIWindowObject {
         position.x = center.x * scale;
         position.y = center.y * scale;
 
-        let mut placed = Transform::identity();
+        let mut placed = Affine3::IDENTITY;
         placed.translation = position;
         window3_d_place(self, placed);
     }

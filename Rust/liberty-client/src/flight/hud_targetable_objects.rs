@@ -73,11 +73,9 @@ use crate::screens::NeuroNet;
 use crate::screens::Player;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
+use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::ArchetypeMunition;
 use liberty_game::common::ClientId;
@@ -214,7 +212,7 @@ pub struct HudTargetableObjects {
     pub player_name_font: Option<Rc<dyn IFont>>,
     pub player_labels: RefCell<BTreeMap<ObjectId, Rc<TextBlock>>>,
     pub lead_marks: RefCell<Vec<Rc<LeadMark>>>,
-    pub aim: Cell<Vector>,
+    pub aim: Cell<Vec3>,
     pub aim_at_mark: Cell<bool>,
     pub aim_standing: Cell<Standing>,
     pub last_target_id: Cell<ObjectId>,
@@ -302,7 +300,7 @@ impl HudTargetableObjects {
             mark.delete();
         }
     }
-    fn is_mouse_in(position: Vector, size: f32) -> bool {
+    fn is_mouse_in(position: Vec3, size: f32) -> bool {
         let mouse = Mouse::position();
         let (x, y) = (mouse.x as f32, mouse.y as f32);
         x >= position.x - size
@@ -318,7 +316,7 @@ impl HudTargetableObjects {
         let height = DisplayManager::screen_height() as f32;
         ((x - width * 0.5) / width, (y - height * 0.5) / height)
     }
-    fn place_view_position(x: f32, y: f32) -> Vector {
+    fn place_view_position(x: f32, y: f32) -> Vec3 {
         let mut position = WindowManager::whole_window_camera().screen_to_view(x, y);
         position *= -1.0 / position.z;
         position
@@ -494,7 +492,7 @@ impl HudTargetableObjects {
             player_name_font: Font::find_font(Some("PlayerName")),
             player_labels: RefCell::new(BTreeMap::new()),
             lead_marks: RefCell::new(Vec::new()),
-            aim: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            aim: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             aim_at_mark: Cell::new(false),
             aim_standing: Cell::new(Standing::Neutral),
             last_target_id: Cell::new(ObjectId::none()),
@@ -518,7 +516,7 @@ impl HudTargetableObjects {
             Some("ReticleRangeText"),
             TextSpec {
                 font: Some("HudSmall"),
-                position: Vector::new(0.003, 0.0, 0.0),
+                position: Vec3::new(0.003, 0.0, 0.0),
                 hardpoint: None,
                 width: Self::LABEL_WIDTH,
                 height: 0.03,
@@ -537,28 +535,28 @@ impl HudTargetableObjects {
                 &targets.missile_alarm,
                 "MissileAlert",
                 "Interface\\hud\\HUD_missilealert.3db",
-                Vector::new(0.126, 0.213, -0.6),
+                Vec3::new(0.126, 0.213, -0.6),
                 Self::IDS_MISSILE_ALERT,
             ),
             (
                 &targets.trailing_indicator,
                 "TrailAlert",
                 "Interface\\hud\\HUD_trailalert.3db",
-                Vector::new(-0.126, 0.213, -0.6),
+                Vec3::new(-0.126, 0.213, -0.6),
                 Self::IDS_TRAIL_ALERT,
             ),
             (
                 &targets.radiation_alarm,
                 "RadiationAlert",
                 "Interface\\hud\\HUD_radiationalert.3db",
-                Vector::new(0.126, 0.177, -0.6),
+                Vec3::new(0.126, 0.177, -0.6),
                 Self::IDS_RADIATION_ALERT,
             ),
             (
                 &targets.lag_indicator,
                 "LagAlert",
                 "Interface\\multiplayer\\MULTI_lag.3db",
-                Vector::new(-0.126, 0.177, -0.6),
+                Vec3::new(-0.126, 0.177, -0.6),
                 StringId::None,
             ),
         ];
@@ -569,7 +567,7 @@ impl HudTargetableObjects {
                     model: Some(model),
                     position,
                     hardpoint: None,
-                    size: Vector::new(0.018, 0.018, 0.0),
+                    size: Vec3::new(0.018, 0.018, 0.0),
                     z_enable: false,
                     z_clear: false,
                     no_mesh_render: false,
@@ -619,7 +617,7 @@ impl HudTargetableObjects {
     fn required_player_ship() -> Rc<dyn ClientGameObject> {
         Space::get_player().expect("The player has no ship.")
     }
-    pub fn clamp_to_screen(screen: &mut Vector) -> bool {
+    pub fn clamp_to_screen(screen: &mut Vec3) -> bool {
         let pane = DisplayManager::window_pane();
         let (left, top, right, bottom) = (
             pane.left as f32,
@@ -648,9 +646,9 @@ impl HudTargetableObjects {
         object: &Rc<dyn SimpleObject>,
         player: &Rc<dyn ClientGameObject>,
     ) -> f32 {
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         let radius = object.get_physical_radius(&mut center);
-        ((center - player.get_position()).magnitude() - radius).abs()
+        ((center - player.get_position()).length() - radius).abs()
     }
     pub fn parent_of(object: Option<&Rc<dyn SimpleObject>>) -> Option<Rc<dyn SimpleObject>> {
         let Some(parent) =
@@ -681,7 +679,7 @@ impl HudTargetableObjects {
     pub fn draw_label(
         control: &Rc<dyn TextControl>,
         block: Option<&Rc<TextBlock>>,
-        position: Vector,
+        position: Vec3,
     ) {
         let old = control.block();
         control.set_block_text_block(block.cloned());
@@ -711,7 +709,7 @@ impl HudTargetableObjects {
         color
     }
     pub fn draw_chevron(
-        position: Vector,
+        position: Vec3,
         x: f32,
         half: f32,
         inward: f32,
@@ -719,22 +717,22 @@ impl HudTargetableObjects {
         argb: u32,
         rgb: u32,
     ) {
-        let top = position + Vector::new(x, half, 0.0);
-        let bottom = position + Vector::new(x, -half, 0.0);
+        let top = position + Vec3::new(x, half, 0.0);
+        let bottom = position + Vec3::new(x, -half, 0.0);
         WireControls::add_screen_line(bottom, top, argb, rgb, 2.0);
         WireControls::add_screen_line(
             bottom,
-            bottom + Vector::new(inward, rise, 0.0),
+            bottom + Vec3::new(inward, rise, 0.0),
             argb,
             rgb,
             2.0,
         );
-        WireControls::add_screen_line(top, top + Vector::new(inward, -rise, 0.0), argb, rgb, 2.0);
+        WireControls::add_screen_line(top, top + Vec3::new(inward, -rise, 0.0), argb, rgb, 2.0);
     }
-    pub fn edge_point(local: Vector, depth: f32, reach_x: f32, reach_y: f32) -> Vector {
+    pub fn edge_point(local: Vec3, depth: f32, reach_x: f32, reach_y: f32) -> Vec3 {
         let camera = WindowManager::whole_window_camera();
         let camera = camera.engine_camera_base();
-        let mut edge = Vector::default();
+        let mut edge = Vec3::default();
         if local.x.abs() > local.y.abs() * camera.aspect_ratio.get() {
             let x = (camera.half_fov_y.get() * (MathConstants::PI / 180.0)).tan()
                 * camera.aspect_ratio.get()
@@ -751,21 +749,21 @@ impl HudTargetableObjects {
         edge.z = depth;
         edge
     }
-    pub fn is_mouse_on(position: Vector, depth: f32, size: f32) -> bool {
+    pub fn is_mouse_on(position: Vec3, depth: f32, size: f32) -> bool {
         let camera = WindowManager::whole_window_camera();
-        let mut screen = Vector::default();
+        let mut screen = Vec3::default();
         if !camera.point_to_screen(&mut screen.x, &mut screen.y, &mut screen.z, position) {
             return false;
         }
-        let mouse = Vector::new(
+        let mouse = Vec3::new(
             Mouse::position().x as f32,
             Mouse::position().y as f32,
             screen.z,
         );
-        (screen - mouse).magnitude()
+        (screen - mouse).length()
             <= -size / depth * camera.engine_camera_base().pixels_per_unit_x.get()
     }
-    pub fn camera_transform(camera: &Rc<dyn IRenderCamera>) -> Transform {
+    pub fn camera_transform(camera: &Rc<dyn IRenderCamera>) -> Affine3 {
         EngineCameraBase::from_render_camera(camera)
             .engine_camera_base()
             .transform
@@ -776,8 +774,8 @@ impl HudTargetableObjects {
         ship: &Rc<Ship>,
         object: Option<&Rc<dyn SpaceObject>>,
     ) {
-        let mut lead = Vector::default();
-        let mut screen = Vector::default();
+        let mut lead = Vec3::default();
+        let mut screen = Vec3::default();
         if ship.get_target_lead_fire_position_target_object(
             object
                 .map(|object| object.read_only_space_object_rc())
@@ -805,20 +803,20 @@ impl HudTargetableObjects {
     }
     pub fn get_screen_place(
         &self,
-        position: Vector,
+        position: Vec3,
         radius: f32,
-        screen: &mut Vector,
+        screen: &mut Vec3,
         size: &mut f32,
         distance: &mut f32,
     ) -> bool {
         let camera = Self::camera();
-        let view = camera.inverse_transform().rotate_translate(position);
+        let view = camera.inverse_transform().transform_point3(position);
         let mut on_screen = false;
         if -view.z >= camera.z_near() && camera.vector_to_screen(screen, position) {
             on_screen = Self::clamp_to_screen(screen);
             screen.z = 0.0;
         }
-        *distance = (Self::required_player_ship().get_position() - position).magnitude();
+        *distance = (Self::required_player_ship().get_position() - position).length();
         if on_screen {
             let radii = *distance / radius * 10.0;
             let scale = if radii < 100.0 {
@@ -879,7 +877,7 @@ impl HudTargetableObjects {
         if Player::get_objective_count() > 0
             && let Some(objective) = Player::get_objective(0)
         {
-            let mut position = Vector::default();
+            let mut position = Vec3::default();
             let mut system = SystemId::none();
             if objective.get_location(&mut position, &mut system) && system == Player::system() {
                 objective_place.in_system.set(true);
@@ -952,7 +950,7 @@ impl HudTargetableObjects {
 
             let position = object.get_center_of_mass();
             let radius = object.required_common_object().hierarchy_radius();
-            let mut screen = Vector::default();
+            let mut screen = Vec3::default();
             let mut size = 0.0;
             let mut distance = 0.0;
             place.r#type.set(r#type);
@@ -994,9 +992,9 @@ impl HudTargetableObjects {
         ) {
             return;
         }
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         let pick_radius = simple.get_physical_radius(&mut center);
-        let pick_distance = (center - player.get_position()).magnitude();
+        let pick_distance = (center - player.get_position()).length();
         if (pick_distance / pick_radius)
             .partial_cmp(&Self::PICK_RADII)
             .is_none_or(Ordering::is_ge)
@@ -1113,10 +1111,10 @@ impl HudTargetableObjects {
         }
         let position = place.position.get();
         let corners = [
-            Vector::new(-radius, -radius, 0.0) + position,
-            Vector::new(radius, -radius, 0.0) + position,
-            Vector::new(radius, radius, 0.0) + position,
-            Vector::new(-radius, radius, 0.0) + position,
+            Vec3::new(-radius, -radius, 0.0) + position,
+            Vec3::new(radius, -radius, 0.0) + position,
+            Vec3::new(radius, radius, 0.0) + position,
+            Vec3::new(-radius, radius, 0.0) + position,
         ];
         let mut argb = Rgba::to_argb(color);
         let mut rgb = argb & 0x00FFFFFF;
@@ -1126,8 +1124,7 @@ impl HudTargetableObjects {
         let along = |from: usize, toward: usize| {
             (corners[toward] - corners[from]) * arm_share + corners[from]
         };
-        let line =
-            |from: Vector, end: Vector| WireControls::add_screen_line(from, end, argb, rgb, 2.0);
+        let line = |from: Vec3, end: Vec3| WireControls::add_screen_line(from, end, argb, rgb, 2.0);
         if hostile {
             let left_start = along(0, 3);
             line(along(0, 1), left_start);
@@ -1169,10 +1166,10 @@ impl HudTargetableObjects {
         let radius = place.radius.get();
         let position = place.position.get();
         let points = [
-            position + Vector::new(0.0, radius, 0.0),
-            position + Vector::new(radius, 0.0, 0.0),
-            position + Vector::new(0.0, -radius, 0.0),
-            position + Vector::new(-radius, 0.0, 0.0),
+            position + Vec3::new(0.0, radius, 0.0),
+            position + Vec3::new(radius, 0.0, 0.0),
+            position + Vec3::new(0.0, -radius, 0.0),
+            position + Vec3::new(-radius, 0.0, 0.0),
         ];
         let argb = Rgba::to_argb(color);
         let rgb = argb & 0x00FFFFFF;
@@ -1336,7 +1333,7 @@ impl HudTargetableObjects {
                 }
                 let position = target.get_center_of_mass();
                 let radius = target.required_common_object().hierarchy_radius();
-                let mut screen = Vector::default();
+                let mut screen = Vec3::default();
                 let mut size = 0.0;
                 let mut distance = 0.0;
                 let shown =
@@ -1357,7 +1354,7 @@ impl HudTargetableObjects {
         }
         range_text.hide();
     }
-    pub fn draw_distance(&self, closing: f32, distance: i32, position: Vector) {
+    pub fn draw_distance(&self, closing: f32, distance: i32, position: Vec3) {
         let mut range = distance;
         if closing > 0.0 {
             range = FloatConversion::float_to_int(distance as f32 - closing);
@@ -1397,8 +1394,8 @@ impl HudTargetableObjects {
         let speaking = HudReceiver::is_speaker(object.get_id());
         let hats = place.listed.get() || place.objective.get();
 
-        let mut corner = Vector::new(0.08, 0.05, 0.0);
-        let mut offset = Vector::new(0.091, 0.0, 0.0);
+        let mut corner = Vec3::new(0.08, 0.05, 0.0);
+        let mut offset = Vec3::new(0.091, 0.0, 0.0);
         let mut scale = 1.0 - (1.0 - place.radius.get() / Self::MARK_MAX_SIZE) * 0.25;
         if self.zoom_time.get() < Self::ZOOM_DURATION {
             if self.zoom_time.get() == 0.0 {
@@ -1417,9 +1414,7 @@ impl HudTargetableObjects {
         }
 
         let position = Self::place_view_position(place.position.get().x, place.position.get().y);
-        let mut transform = Transform::identity();
-        transform.orientation.scale(scale);
-        transform.translation = position;
+        let mut transform = Affine3::from_mat3_translation(Mat3::IDENTITY * scale, position);
 
         let waypoint = flags == ObjectType::Waypoint;
         let mut color = if waypoint || place.objective.get() {
@@ -1433,7 +1428,7 @@ impl HudTargetableObjects {
 
         if !waypoint && self.current_target_corner.is_some() {
             let icon = self.current_target_corner.as_ref();
-            let mirrored = Vector::new(-corner.x, corner.y, corner.z);
+            let mirrored = Vec3::new(-corner.x, corner.y, corner.z);
             let size = scale * 0.04;
             ButtonIcons::draw(
                 WindowManager::whole_window_camera(),
@@ -1511,7 +1506,7 @@ impl HudTargetableObjects {
 
         let bars = HudTargetableObjectsBars::new(object);
         if waypoint {
-            transform.translation += Vector::new(0.003, -0.04, 0.0);
+            transform.translation += Vec3::new(0.003, -0.04, 0.0);
         }
         OpenGl::world_transform(
             None,
@@ -1524,7 +1519,7 @@ impl HudTargetableObjects {
         bars.draw(&self.reticle_hull_bar, &self.reticle_shield_bar, false);
 
         let range_text = self.range_text();
-        let raised = |y: f32| Vector::new(position.x, y, position.z);
+        let raised = |y: f32| Vec3::new(position.x, y, position.z);
         let height = self.reticle_box[3];
         let distance = FloatConversion::float_to_int(place.distance.get());
         if place.r#type.get() == ObjectType::Waypoint {
@@ -1663,8 +1658,9 @@ impl HudTargetableObjects {
     }
     pub fn draw_edge_arrow(&self, place: Rc<TargetablePlace>) {
         let camera = Self::camera() as Rc<dyn IRenderCamera>;
-        let local =
-            Self::camera_transform(&camera).inverse_rotate_translate(place.world_position.get());
+        let local = Self::camera_transform(&camera)
+            .inverse()
+            .transform_point3(place.world_position.get());
         let edge = Self::edge_point(
             local,
             Self::ARROW_DEPTH,
@@ -1772,11 +1768,12 @@ impl HudTargetableObjects {
         color.a = alpha;
 
         let camera = Self::camera() as Rc<dyn IRenderCamera>;
-        let local =
-            Self::camera_transform(&camera).inverse_rotate_translate(object.get_center_of_mass());
-        let rotate = OrientationMatrices::from_yaw_pitch_roll(Vector::new(0.0, 0.0, 180.0));
-        let orientation = OrientationMatrices::look(Vector::new(local.x, local.y, 0.0)) * rotate;
-        let arrow = Transform::new(
+        let local = Self::camera_transform(&camera)
+            .inverse()
+            .transform_point3(object.get_center_of_mass());
+        let rotate = OrientationMatrices::from_yaw_pitch_roll(Vec3::new(0.0, 0.0, 180.0));
+        let orientation = OrientationMatrices::look(Vec3::new(local.x, local.y, 0.0)) * rotate;
+        let arrow = Affine3::from_mat3_translation(
             orientation,
             Self::edge_point(
                 local,
@@ -1787,7 +1784,7 @@ impl HudTargetableObjects {
         );
         let mut heading = 0.0;
         if !waypoint {
-            let z_axis = orientation.get_k();
+            let z_axis = orientation.z_axis;
             heading = SpaceMath::heading_angle(z_axis.x, z_axis.y);
         }
         let angle = heading + MathConstants::PI - MathConstants::PI / 4.0;
@@ -1964,10 +1961,10 @@ impl HudTargetableObjects {
                 nearest = picked.distance.get() * picked.distance.get();
             } else if let Some(ring) = self.find_ring_under_mouse() {
                 self.click_target_id.set(ring.get_id());
-                nearest = (ring.get_position() - camera.position()).magnitude_squared();
+                nearest = (ring.get_position() - camera.position()).length_squared();
             }
             if let Some(hostile) = self.find_hostile_under_mouse()
-                && (hostile.get_position() - camera.position()).magnitude_squared() < nearest
+                && (hostile.get_position() - camera.position()).length_squared() < nearest
             {
                 self.click_target_id.set(hostile.get_id());
                 Log::warning("Used Hostile Pick Assistance!");
@@ -1995,10 +1992,10 @@ impl HudTargetableObjects {
         if let Some(scanner) = self.scanner.borrow().as_ref() {
             range = scanner.get_radar_range();
         }
-        let mut center = Vector::default();
+        let mut center = Vec3::default();
         if range < HudContactList::DEFAULT_SCANNER_RANGE {
             let radius = simple.get_physical_radius(&mut center);
-            let distance = (center - ship.get_position()).magnitude();
+            let distance = (center - ship.get_position()).length();
             if (distance - radius).abs() > range {
                 out_of_range = true;
             }
@@ -2008,9 +2005,9 @@ impl HudTargetableObjects {
             if r#type.is_planetary() {
                 *id = simple.get_id();
             } else {
-                let mut center = Vector::default();
+                let mut center = Vec3::default();
                 let radius = simple.get_physical_radius(&mut center);
-                if (center - ship.get_position()).magnitude() / radius < Self::PICK_RADII {
+                if (center - ship.get_position()).length() / radius < Self::PICK_RADII {
                     *id = simple.get_id();
                 }
             }
@@ -2043,7 +2040,7 @@ impl HudTargetableObjects {
             }
             let position = object.get_center_of_mass();
             let radius = object.required_common_object().hierarchy_radius();
-            let mut screen = Vector::default();
+            let mut screen = Vec3::default();
             let mut size = 0.0;
             let mut distance = 0.0;
             if self.get_screen_place(position, radius, &mut screen, &mut size, &mut distance) {
@@ -2103,7 +2100,7 @@ impl HudTargetableObjects {
             if !PhysicsSystem::get_collision_state(&object.required_common_object()) {
                 continue;
             }
-            let mut screen = Vector::new(0.0, 0.0, 0.0);
+            let mut screen = Vec3::new(0.0, 0.0, 0.0);
             if !camera.vector_to_screen(&mut screen, object.get_position()) {
                 continue;
             }
@@ -2143,15 +2140,15 @@ impl HudTargetableObjects {
             if size != 0.0 {
                 let screen = mark.screen_position.get();
                 WireControls::add_screen_line(
-                    Vector::new(screen.x - size, screen.y, 0.0),
-                    Vector::new(screen.x + size, screen.y, 0.0),
+                    Vec3::new(screen.x - size, screen.y, 0.0),
+                    Vec3::new(screen.x + size, screen.y, 0.0),
                     argb,
                     rgb,
                     2.0,
                 );
                 WireControls::add_screen_line(
-                    Vector::new(screen.x, screen.y - size, 0.0),
-                    Vector::new(screen.x, screen.y + size, 0.0),
+                    Vec3::new(screen.x, screen.y - size, 0.0),
+                    Vec3::new(screen.x, screen.y + size, 0.0),
                     argb,
                     rgb,
                     2.0,
@@ -2174,7 +2171,7 @@ impl HudTargetableObjects {
         let picked = pick.object.borrow().clone();
         if let Some(simple) = SimpleObjectBase::cast(picked.as_ref()) {
             let r#type = simple.simple_object_base().r#type.get();
-            if simple.get_velocity().magnitude_squared() < 25.0
+            if simple.get_velocity().length_squared() < 25.0
                 && (r#type.is_solar() || r#type.is_ship() || r#type == ObjectType::Loot)
             {
                 stop_at = true;
@@ -2207,7 +2204,7 @@ impl HudTargetableObjects {
             let offset_y = mouse_y - y;
             let mouse_distance = offset_x * offset_x + offset_y * offset_y;
             if mouse_distance < reach {
-                let distance = (mark.lead - camera.position()).magnitude_squared();
+                let distance = (mark.lead - camera.position()).length_squared();
                 if distance < range {
                     range = distance;
                     nearest = mouse_distance;
@@ -2225,13 +2222,13 @@ impl HudTargetableObjects {
 
         self.aim_at_mark.set(found.is_some());
         let mouse_ray = || {
-            let mut ray = Vector::default();
+            let mut ray = Vec3::default();
             camera.screen_to_point(
                 &mut ray,
                 Mouse::position().x as f32,
                 Mouse::position().y as f32,
             );
-            ray.normalize();
+            ray = ray.normalize();
             ray
         };
         if let Some(found) = found {
@@ -2245,7 +2242,7 @@ impl HudTargetableObjects {
             }
             let ray = mouse_ray();
             self.aim
-                .set(ray * (found.lead - camera.position()).magnitude() + camera.position());
+                .set(ray * (found.lead - camera.position()).length() + camera.position());
         } else {
             let ray = mouse_ray();
             let mut gun_range = 0.0;
@@ -2315,7 +2312,7 @@ impl HudTargetableObjects {
                 {
                     continue;
                 }
-                let distance = (player.get_position() - object.get_position()).magnitude_squared();
+                let distance = (player.get_position() - object.get_position()).length_squared();
                 if distance < nearest {
                     nearest = distance;
                     incoming = true;
@@ -2458,13 +2455,13 @@ impl Window3D for HudTargetableObjects {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(

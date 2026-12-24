@@ -49,7 +49,7 @@ use crate::interface::WindowCommand;
 use crate::interface::WindowControl;
 use crate::interface::WindowManager;
 use crate::screens::GeneralDialogs;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::text::AsciiLowerCaseComparer;
 use liberty_game::FormatArgument;
 use liberty_game::ResourceFormat;
@@ -112,8 +112,8 @@ pub struct PageServerSelect {
     pub loader: Rc<UIPagePageLoader>,
     pub next_state: Cell<IntroState>,
     controls: RefCell<Option<Rc<PageServerSelectControlSet>>>,
-    pub server_info_box_position: Cell<Vector>,
-    pub server_select_box_position: Cell<Vector>,
+    pub server_info_box_position: Cell<Vec3>,
+    pub server_select_box_position: Cell<Vec3>,
     pub time: Cell<f64>,
     pub closing: Cell<bool>,
     pub choice: Cell<PageChoice>,
@@ -216,8 +216,8 @@ impl PageServerSelect {
             loader,
             next_state: Cell::new(IntroState::None),
             controls: RefCell::new(None),
-            server_info_box_position: Cell::new(Vector::default()),
-            server_select_box_position: Cell::new(Vector::default()),
+            server_info_box_position: Cell::new(Vec3::default()),
+            server_select_box_position: Cell::new(Vec3::default()),
             time: Cell::new(0.0),
             closing: Cell::new(false),
             choice: Cell::new(PageChoice::None),
@@ -377,8 +377,8 @@ impl PageServerSelect {
     pub fn slide(&self) {
         let controls = self.controls();
         let time = self.time.get();
-        let right = Vector::new(time as f32, 0.0, 0.0);
-        let left = Vector::new((-time) as f32, 0.0, 0.0);
+        let right = Vec3::new(time as f32, 0.0, 0.0);
+        let left = Vec3::new((-time) as f32, 0.0, 0.0);
         Intro::set_offset(&controls.main_menu.window_control_rc(), right);
         Intro::set_offset(&controls.set_filter.window_control_rc(), right);
         Intro::set_offset(&controls.connect.window_control_rc(), left);
@@ -936,7 +936,7 @@ impl Window3D for PageServerSelect {
         controls.version.initialize(
             TextSpec {
                 font: Some("Normal"),
-                position: Vector::new(0.32, -0.35, -1.0),
+                position: Vec3::new(0.32, -0.35, -1.0),
                 hardpoint: None,
                 width: 0.25,
                 height,
@@ -1243,7 +1243,7 @@ impl Window3D for PageServerSelect {
                 self.slide();
             } else {
                 let controls = self.controls();
-                let none = Vector::new(0.0, 0.0, 0.0);
+                let none = Vec3::new(0.0, 0.0, 0.0);
                 Intro::set_offset(&controls.main_menu.window_control_rc(), none);
                 Intro::set_offset(&controls.set_filter.window_control_rc(), none);
                 Intro::set_offset(&controls.connect.window_control_rc(), none);

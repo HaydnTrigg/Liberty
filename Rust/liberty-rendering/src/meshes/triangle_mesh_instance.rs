@@ -2,13 +2,13 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Transform;
 use liberty_engine::scene::{EngineInstance, EngineInstanceRef};
 use liberty_graphics::{RenderPipelineRef, VertexData, VertexItem};
 
 use crate::PipelineExtensions;
 use crate::materials::{DrawOptions, MaterialContext, MaterialRef};
 use crate::meshes::TriangleMeshArchetype;
+use glam::Affine3;
 
 pub struct TriangleMeshInstance {
     instance: Weak<EngineInstance>,
@@ -124,7 +124,7 @@ impl TriangleMeshInstance {
         pipeline: &RenderPipelineRef,
         camera: &dyn IRenderCamera,
         draw_options: DrawOptions,
-        modifier: Option<Transform>,
+        modifier: Option<Affine3>,
         material: Option<&MaterialRef>,
     ) {
         let Some(instance) = self.instance.upgrade() else {

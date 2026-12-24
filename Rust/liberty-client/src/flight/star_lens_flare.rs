@@ -6,8 +6,8 @@ use crate::flight::SectionLoadResult;
 use crate::flight::StarEffects;
 use crate::flight::StarEffectsStar;
 use crate::flight::StarFlareBead;
+use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -67,7 +67,7 @@ impl StarLensFlare {
         }
         let pane = camera.pane();
         let point = star.screen_point.get();
-        let middle = Vector::new(
+        let middle = Vec3::new(
             (f64::from(pane.left + pane.right) * 0.5) as f32,
             (f64::from(pane.top + pane.bottom) * 0.5) as f32,
             0.0,
@@ -85,7 +85,7 @@ impl StarLensFlare {
         let toward_center = middle - point;
         let radius = (f64::from(width) * 0.1) as f32;
         let limit = radius * radius;
-        let distance = toward_center.magnitude_squared();
+        let distance = toward_center.length_squared();
         let mut fade = 1.0f32;
         if distance < limit {
             fade = distance / limit;

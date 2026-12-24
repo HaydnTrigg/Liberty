@@ -11,7 +11,7 @@ use crate::content::mission_scripts::MissionNags;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
 use crate::content::players::ContentPlayer;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -26,7 +26,7 @@ pub struct NagDistanceLeavingAction {
     pub nag: Cell<IdString>,
     pub speaker: RefCell<String>,
     pub target: RefCell<String>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub has_position: Cell<bool>,
     pub distance: Cell<f32>,
     pub failure: Cell<StringId>,
@@ -42,7 +42,7 @@ impl NagDistanceLeavingAction {
             nag: Cell::new(IdString::new()),
             speaker: RefCell::new(String::new()),
             target: RefCell::new(String::new()),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             has_position: Cell::new(false),
             distance: Cell::new(MissionNags::NAG_DISTANCE),
             failure: Cell::new(MissionBaseBase::DEFAULT_RESULT_TEXT),
@@ -89,7 +89,7 @@ impl TriggerAction for NagDistanceLeavingAction {
             let z = ini.get_float(5);
             let y = ini.get_float(4);
             let x = ini.get_float(3);
-            self.position.set(Vector::new(x, y, z));
+            self.position.set(Vec3::new(x, y, z));
             self.has_position.set(true);
             index = 6;
         }

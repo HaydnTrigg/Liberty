@@ -1,12 +1,11 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_graphics::numerics::Vector4;
-
 use crate::materials::freelancer::StandardMaterial;
 use crate::materials::{
     MaterialBase, MaterialContext, MaterialFields, MaterialReader, MaterialStates, MaterialTexture,
 };
+use glam::Vec4;
 
 pub struct ColorizeMaterial {
     parent: StandardMaterial,
@@ -31,10 +30,10 @@ impl ColorizeMaterial {
         self.uses_own_texture.set(value);
     }
 
-    pub fn set_color(&self, value: Vector4) {
-        self.parent.base.with_material(|material| {
-            material.ambient = Vector4::new(value.x, value.y, value.z, 1.0)
-        });
+    pub fn set_color(&self, value: Vec4) {
+        self.parent
+            .base
+            .with_material(|material| material.ambient = Vec4::new(value.x, value.y, value.z, 1.0));
         self.alpha.set(value.w);
     }
 }
@@ -99,7 +98,7 @@ impl MaterialBase for ColorizeMaterial {
     }
 
     fn load_ambient(&self, reader: &MaterialReader) {
-        let mut color = Vector4::default();
+        let mut color = Vec4::default();
         if reader.color4("Ac", &mut color) {
             self.set_color(color);
         }

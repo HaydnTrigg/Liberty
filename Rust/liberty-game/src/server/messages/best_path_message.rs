@@ -2,7 +2,7 @@ use crate::common::ClientId;
 use crate::common::SystemId;
 use crate::server::ControllerMessage;
 use crate::server::ControllerMessageBase;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -14,8 +14,8 @@ pub struct BestPathMessage {
     pub client: Cell<ClientId>,
     pub id: Cell<u32>,
     pub from_system: Cell<SystemId>,
-    pub from: Cell<Vector>,
-    pub to: Cell<Vector>,
+    pub from: Cell<Vec3>,
+    pub to: Cell<Vec3>,
     pub to_system: Cell<SystemId>,
 }
 

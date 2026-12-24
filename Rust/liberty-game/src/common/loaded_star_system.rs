@@ -22,7 +22,7 @@ use crate::common::UniverseStarSystemZoneEntry;
 use crate::common::UniverseZone;
 use crate::common::VisitState;
 use crate::common::ZoneProperties;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -46,7 +46,7 @@ pub struct LoadedStarSystem {
     pub ids_name: Cell<StringId>,
     pub ids_info: Cell<StringId>,
     pub file: RefCell<CacheString>,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub zones: RefCell<Vec<Rc<UniverseStarSystemZoneEntry>>>,
     pub zone_tree: RefCell<Option<Rc<dyn SpatialPartition<dyn UniverseZone>>>>,
     pub nav_map_scale: Cell<f32>,
@@ -81,7 +81,7 @@ impl LoadedStarSystem {
                 let z = ini.get_number(2) as f32;
                 let y = ini.get_number(1) as f32;
                 let x = ini.get_number(0) as f32;
-                object.position.set(Vector::new(x, y, z));
+                object.position.set(Vec3::new(x, y, z));
             })
             .with("archetype", |object: &Object, ini| {
                 object
@@ -141,7 +141,7 @@ impl LoadedStarSystem {
             ids_name: Cell::new(StringId::None),
             ids_info: Cell::new(StringId::None),
             file: RefCell::new(CacheString::default()),
-            position: Cell::new(Vector::new(0.0, 0.0, 0.0)),
+            position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             zones: RefCell::new(Vec::new()),
             zone_tree: RefCell::new(None),
             nav_map_scale: Cell::new(1.0),
@@ -221,7 +221,7 @@ impl LoadedStarSystem {
     }
     pub fn smallest_zone(
         &self,
-        position: Vector,
+        position: Vec3,
         reach: f32,
         accept: &mut dyn FnMut(&Rc<dyn UniverseZone>) -> bool,
     ) -> Option<Rc<dyn UniverseZone>> {
@@ -326,12 +326,12 @@ impl UniverseStarSystem for LoadedStarSystem {
         }
         zone_properties
     }
-    fn find_flight_zone(&self, position: Vector) -> Option<Rc<dyn UniverseZone>> {
+    fn find_flight_zone(&self, position: Vec3) -> Option<Rc<dyn UniverseZone>> {
         self.smallest_zone(position, 0.1, &mut |zone| zone.changes_flight())
     }
     fn find_zone_with_properties(
         &self,
-        position: Vector,
+        position: Vec3,
         properties: ZoneProperties,
     ) -> Option<Rc<dyn UniverseZone>> {
         self.smallest_zone(position, 1.0, &mut |zone| {
@@ -370,7 +370,7 @@ impl UniverseStarSystem for LoadedStarSystem {
         object.copy_from(&source);
         true
     }
-    fn get_position(&self) -> Vector {
+    fn get_position(&self) -> Vec3 {
         self.position.get()
     }
     fn get_visit(&self) -> VisitState {

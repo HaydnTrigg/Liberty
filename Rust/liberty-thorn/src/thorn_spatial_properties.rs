@@ -1,16 +1,16 @@
-use liberty_engine::mathematics::{Quaternion, Transform};
+use glam::{Affine3, Quat};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ThornSpatialProperties {
-    pub transform: Transform,
-    pub orientation: Quaternion,
+    pub transform: Affine3,
+    pub orientation: Quat,
 }
 
 impl ThornSpatialProperties {
     pub fn new() -> ThornSpatialProperties {
         ThornSpatialProperties {
-            transform: Transform::identity(),
-            orientation: Quaternion::default(),
+            transform: Affine3::IDENTITY,
+            orientation: Quat::default(),
         }
     }
 }

@@ -1,7 +1,7 @@
 use crate::common::ObjectId;
 use crate::content::NameLimits;
 use crate::server::space::SpaceObjectsLootInfo;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -14,7 +14,7 @@ pub struct MissionLootBase {
     pub id: Cell<ObjectId>,
     pub loot: Rc<SpaceObjectsLootInfo>,
     pub relative_object: RefCell<String>,
-    pub relative_offset: Cell<Vector>,
+    pub relative_offset: Cell<Vec3>,
     pub relative_position: Cell<bool>,
     pub labels: RefCell<Vec<u32>>,
     pub is_mission_loot: Cell<bool>,
@@ -28,7 +28,7 @@ impl MissionLootBase {
             id: Cell::new(ObjectId::default()),
             loot: SpaceObjectsLootInfo::new(),
             relative_object: RefCell::new(String::new()),
-            relative_offset: Cell::new(Vector::default()),
+            relative_offset: Cell::new(Vec3::default()),
             relative_position: Cell::new(false),
             labels: RefCell::new(Vec::new()),
             is_mission_loot: Cell::new(false),

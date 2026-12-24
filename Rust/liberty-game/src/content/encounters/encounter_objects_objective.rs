@@ -14,7 +14,7 @@ use crate::content::encounters::EncounterTextBase;
 use crate::content::encounters::IEncounterTextParameters;
 use crate::content::players::ContentPlayer;
 use crate::server::players::Player;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -52,7 +52,7 @@ impl EncounterObjectsObjective {
         objects: &Rc<EncounterObjectList>,
         players: &mut [Rc<ContentPlayer>],
         system: SystemId,
-        position: Vector,
+        position: Vec3,
     ) {
         let mut alive = Vec::new();
         for encounter_object in objects.base.borrow().iter() {
@@ -68,7 +68,7 @@ impl EncounterObjectsObjective {
         ids: &mut [ObjectId],
         players: Vec<Rc<ContentPlayer>>,
         system: SystemId,
-        position: Vector,
+        position: Vec3,
     ) {
         let marker = &self.base.marker;
         marker.system.set(system);

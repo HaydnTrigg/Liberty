@@ -5,7 +5,7 @@ use crate::flight::CreateEffectFactory;
 use crate::flight::InstanceAppearance;
 use crate::flight::connect_client_equipment;
 use crate::flight::notification_as;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use liberty_game::common::AttachedEquip;
 use liberty_game::common::CloakingDeviceEquip;
 use liberty_game::common::Equip;
@@ -75,7 +75,7 @@ impl INotify for ClientCloakingDevice {
                     .get(),
                 Some(&owner.space_object_rc()),
                 self.required_cloak().get_root_instance().as_ref(),
-                Transform::identity(),
+                Affine3::IDENTITY,
                 None,
             );
         }

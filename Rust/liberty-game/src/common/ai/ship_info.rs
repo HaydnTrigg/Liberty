@@ -3,9 +3,7 @@ use crate::common::ObjectResult;
 use crate::common::ObjectType;
 use crate::common::ReadOnlySpaceObject;
 use crate::common::SpaceObject;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Transform;
-use liberty_engine::mathematics::Vector;
+use glam::{Affine3, Mat3, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -16,7 +14,7 @@ pub struct ShipInfo {
     pub my_attitude: Cell<f32>,
     pub their_attitude: Cell<f32>,
     pub r#type: Cell<ObjectType>,
-    pub center: Cell<Vector>,
+    pub center: Cell<Vec3>,
     pub radius: Cell<f32>,
     pub attitude_valid: Cell<bool>,
     pub type_valid: Cell<bool>,
@@ -32,7 +30,7 @@ impl ShipInfo {
             my_attitude: Cell::new(0.0),
             their_attitude: Cell::new(0.0),
             r#type: Cell::new(ObjectType::default()),
-            center: Cell::new(Vector::default()),
+            center: Cell::new(Vec3::default()),
             radius: Cell::new(0.0),
             attitude_valid: Cell::new(false),
             type_valid: Cell::new(false),
@@ -64,20 +62,20 @@ impl ShipInfo {
     pub fn is_player(&self) -> bool {
         self.get_ship().is_player()
     }
-    pub fn get_orientation(&self) -> Matrix3 {
+    pub fn get_orientation(&self) -> Mat3 {
         self.get_ship().get_orientation()
     }
-    pub fn get_transform(&self) -> Transform {
+    pub fn get_transform(&self) -> Affine3 {
         self.get_ship().get_transform()
     }
-    pub fn get_heading(&self) -> Vector {
-        -self.get_ship().get_orientation().get_k()
+    pub fn get_heading(&self) -> Vec3 {
+        -self.get_ship().get_orientation().z_axis
     }
-    pub fn get_velocity(&self) -> Vector {
+    pub fn get_velocity(&self) -> Vec3 {
         self.get_ship().get_velocity()
     }
     pub fn get_speed(&self) -> f32 {
-        self.get_velocity().magnitude()
+        self.get_velocity().length()
     }
     pub fn get_target(&self) -> Option<Rc<dyn SpaceObject>> {
         let mut target = None;
@@ -114,7 +112,7 @@ impl ShipInfo {
             self.center.set(center);
         }
     }
-    pub fn get_center(&self) -> Vector {
+    pub fn get_center(&self) -> Vec3 {
         self.update_bounds();
         self.center.get()
     }

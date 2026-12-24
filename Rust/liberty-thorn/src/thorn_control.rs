@@ -1,6 +1,5 @@
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Matrix3, Transform, Vector};
 use liberty_platform::{EaxEnvironment, FogMode};
 
 use crate::{
@@ -8,21 +7,22 @@ use crate::{
     ThornConnectHardpointsEvent, ThornFogProperties, ThornIKEvent, ThornMotionEvent,
     ThornReverbProperties, ThornSoundEvent, ThornTargetType,
 };
+use glam::{Affine3, Mat3, Vec3};
 
 pub trait ThornControl {
     fn as_motion_path(self: Rc<Self>) -> Option<Rc<dyn IMotionPath>> {
         None
     }
 
-    fn set_position(&self, _position: Vector) {}
+    fn set_position(&self, _position: Vec3) {}
 
-    fn set_orientation(&self, _orientation: Matrix3) {}
+    fn set_orientation(&self, _orientation: Mat3) {}
 
-    fn get_position(&self, position: Vector) -> Vector {
+    fn get_position(&self, position: Vec3) -> Vec3 {
         position
     }
 
-    fn get_orientation(&self, orientation: Matrix3) -> Matrix3 {
+    fn get_orientation(&self, orientation: Mat3) -> Mat3 {
         orientation
     }
 
@@ -46,8 +46,8 @@ pub trait ThornControl {
         &self,
         _target_type: ThornTargetType,
         _target_part: Option<&str>,
-        transform: Transform,
-    ) -> Transform {
+        transform: Affine3,
+    ) -> Affine3 {
         transform
     }
 
@@ -55,18 +55,13 @@ pub trait ThornControl {
         0.0
     }
 
-    fn start_ik(
-        &self,
-        _ik_event: &Rc<ThornIKEvent>,
-        _position: Vector,
-        _orientation: Matrix3,
-    ) -> bool {
+    fn start_ik(&self, _ik_event: &Rc<ThornIKEvent>, _position: Vec3, _orientation: Mat3) -> bool {
         false
     }
 
     fn stop_ik(&self, _ik_event: &Rc<ThornIKEvent>) {}
 
-    fn update_ik(&self, _ik_event: &Rc<ThornIKEvent>, _position: Vector, _orientation: Matrix3) {}
+    fn update_ik(&self, _ik_event: &Rc<ThornIKEvent>, _position: Vec3, _orientation: Mat3) {}
 
     fn set_horizontal_fov(&self, _fov: f32) {}
 
@@ -96,7 +91,7 @@ pub trait ThornControl {
 
     fn set_light(&self, _light: D3DLight) {}
 
-    fn set_direction(&self, _direction: Vector) {}
+    fn set_direction(&self, _direction: Vec3) {}
 
     fn get_on(&self, is_on: bool) -> bool {
         is_on
@@ -106,7 +101,7 @@ pub trait ThornControl {
         light
     }
 
-    fn get_direction(&self, direction: Vector) -> Vector {
+    fn get_direction(&self, direction: Vec3) -> Vec3 {
         direction
     }
 

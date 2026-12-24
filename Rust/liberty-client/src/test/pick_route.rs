@@ -16,8 +16,7 @@ use crate::test::FlyRoute;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::ObjectId;
 use liberty_game::common::ObjectType;
 use liberty_game::common::SimpleObject;
@@ -53,7 +52,7 @@ impl PickRoute {
         let Some(camera) = EngineCameraBase::current_engine_camera() else {
             return false;
         };
-        let mut screen = Vector::default();
+        let mut screen = Vec3::default();
         if !camera.vector_to_screen(&mut screen, ring.get_center_of_mass()) {
             return false;
         }
@@ -64,21 +63,18 @@ impl PickRoute {
         PlatformMouse::inject(x, y, 0);
         x == 0 && y == 0
     }
-    fn place_ship(ring: Vector, planet: Vector, radius: f32, angle: f32) {
-        let up = Vector::new(0.0, 1.0, 0.0);
+    fn place_ship(ring: Vec3, planet: Vec3, radius: f32, angle: f32) {
+        let up = Vec3::new(0.0, 1.0, 0.0);
         let mut away = ring - planet;
-        away.normalize();
-        let mut side = Vector::cross(up, away);
-        side.normalize();
+        away = away.normalize();
+        let mut side = Vec3::cross(up, away);
+        side = side.normalize();
         let (sine, cosine) = angle.to_radians().sin_cos();
         let mut back = away * cosine + side * sine;
-        back.normalize();
-        let mut right = Vector::cross(up, back);
-        right.normalize();
-        let mut orientation = Matrix3::default();
-        orientation.set_i(right);
-        orientation.set_j(Vector::cross(back, right));
-        orientation.set_k(back);
+        back = back.normalize();
+        let mut right = Vec3::cross(up, back);
+        right = right.normalize();
+        let orientation = Mat3::from_cols(right, Vec3::cross(back, right), back);
         let ship = Autopilot::player_ship();
         Autopilot::set_directive(&ship, BehaviorType::FreeFlight, None);
         PlayerControls::set_throttle(0.0);

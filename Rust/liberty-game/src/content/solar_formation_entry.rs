@@ -1,5 +1,5 @@
 use crate::content::SolarKind;
-use liberty_engine::mathematics::Transform;
+use glam::Affine3;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -7,12 +7,12 @@ use std::rc::Weak;
 pub struct SolarFormationEntry {
     pub this: Weak<Self>,
     pub required: bool,
-    pub transform: Transform,
+    pub transform: Affine3,
     pub kind: SolarKind,
 }
 
 impl SolarFormationEntry {
-    pub fn new(required: bool, transform: Transform, kind: SolarKind) -> Rc<Self> {
+    pub fn new(required: bool, transform: Affine3, kind: SolarKind) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             required,

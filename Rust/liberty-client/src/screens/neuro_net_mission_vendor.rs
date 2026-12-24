@@ -42,8 +42,7 @@ use crate::screens::read_rich_text;
 use crate::screens::same_object;
 use crate::screens::share_button_sides;
 use crate::screens::styled_list;
-use liberty_engine::mathematics::Matrix3;
-use liberty_engine::mathematics::Vector;
+use glam::{Mat3, Vec3};
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::FormattedStringIds;
 use liberty_game::common::FormattedText;
@@ -67,7 +66,7 @@ thread_local! {
 pub struct NeuroNetMissionVendor {
     pub this: Weak<Self>,
     pub base: WindowControlBase,
-    pub position: Cell<Vector>,
+    pub position: Cell<Vec3>,
     pub mission_accepted: Cell<bool>,
     pub material_library: RefCell<MaterialSet>,
     pub video_name: RefCell<String>,
@@ -119,7 +118,7 @@ impl NeuroNetMissionVendor {
         let window = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: WindowControlBase::new(),
-            position: Cell::new(Vector::default()),
+            position: Cell::new(Vec3::default()),
             mission_accepted: Cell::new(false),
             material_library: RefCell::new(MaterialSet::none()),
             video_name: RefCell::new(String::new()),
@@ -393,13 +392,13 @@ impl Window3D for NeuroNetMissionVendor {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         crate::interface::window_control_as_control(self)
     }
-    fn hit_test(&self, mouse: Vector) -> bool {
+    fn hit_test(&self, mouse: Vec3) -> bool {
         crate::interface::window_control_hit_test(self, mouse)
     }
-    fn move_to(&self, position: Vector) {
+    fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
     }
-    fn turn_to(&self, orientation: Matrix3) {
+    fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
     }
     fn setup(
@@ -407,13 +406,11 @@ impl Window3D for NeuroNetMissionVendor {
         parent: Option<&Rc<dyn Window3D>>,
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        self.base.size.set(Vector::new(0.43, 0.3, 0.0).into());
-        self.base
-            .mouse_area_offset
-            .set(Vector::new(0.0, 0.033, -1.0));
-        self.position.set(Vector::new(0.0, -0.1, -1.498));
+        self.base.size.set(Vec3::new(0.43, 0.3, 0.0).into());
+        self.base.mouse_area_offset.set(Vec3::new(0.0, 0.033, -1.0));
+        self.position.set(Vec3::new(0.0, -0.1, -1.498));
         let position = self.position.get();
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         let background = self.create_static(
             Some("MissionVendorBackground"),
             StaticSpec {
@@ -437,9 +434,9 @@ impl Window3D for NeuroNetMissionVendor {
                 toggled_model: None,
                 sound: Some("ui_select_item"),
                 event_name: None,
-                offset: position + Vector::new(0.584, 0.455, 0.0),
+                offset: position + Vec3::new(0.584, 0.455, 0.0),
                 hardpoint: None,
-                size: Vector::new(0.025, 0.025, 0.0),
+                size: Vec3::new(0.025, 0.025, 0.0),
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: NeuroNetMissionVendor::IDS_CLOSE_TIP,
@@ -451,7 +448,7 @@ impl Window3D for NeuroNetMissionVendor {
             Some("MissionVendorTitle"),
             TextSpec {
                 font: Some("PageHeader"),
-                position: position + Vector::new(-0.6, 0.486, 0.0),
+                position: position + Vec3::new(-0.6, 0.486, 0.0),
                 hardpoint: None,
                 width: 1.2,
                 height: 0.03,
@@ -485,7 +482,7 @@ impl Window3D for NeuroNetMissionVendor {
                 Some("MissionVendorNoMissions"),
                 TextSpec {
                     font: Some("SubHeader"),
-                    position: Vector::new(-0.54, -0.01, position.z),
+                    position: Vec3::new(-0.54, -0.01, position.z),
                     hardpoint: None,
                     width: 1.055,
                     height: 0.03,
@@ -702,7 +699,7 @@ pub struct NeuroNetMissionVendorMissionBoard {
 
 impl NeuroNetMissionVendorMissionBoard {
     pub fn new(window: &Rc<NeuroNetMissionVendor>, background: Rc<StaticControl>) -> Rc<Self> {
-        let zero = Vector::new(0.0, 0.0, 0.0);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
         let mut row_icons = Vec::new();
         let mut row_icon_frames = Vec::new();
         let mut row_boxes = Vec::new();
@@ -714,7 +711,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorHeadlinesFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_headlineframe.3db"),
-                position: window.position.get() + Vector::new(-0.215, 0.217, 0.0),
+                position: window.position.get() + Vec3::new(-0.215, 0.217, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -730,7 +727,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorStoryFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_textframe.3db"),
-                position: window.position.get() + Vector::new(-0.006, -0.149, 0.0),
+                position: window.position.get() + Vec3::new(-0.006, -0.149, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -746,7 +743,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorVideoFrame"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_videowindow.3db"),
-                position: window.position.get() + Vector::new(0.364, 0.288, 0.0),
+                position: window.position.get() + Vec3::new(0.364, 0.288, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -765,7 +762,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorVideoScreen"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db"),
-                position: window.position.get() + Vector::new(0.364, 0.288, 0.0),
+                position: window.position.get() + Vec3::new(0.364, 0.288, 0.0),
                 hardpoint: None,
                 size: zero,
                 z_enable: false,
@@ -781,7 +778,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorAcceptText"),
             TextSpec {
                 font: Some("ButtonText"),
-                position: window.position.get() + Vector::new(0.237, 0.105, 0.0),
+                position: window.position.get() + Vec3::new(0.237, 0.105, 0.0),
                 hardpoint: None,
                 width: 0.277,
                 height: 0.03,
@@ -795,23 +792,23 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorAcceptButton"),
             WireButtonSpec {
                 sound: Some("ui_execute_transaction"),
-                position: window.position.get() + Vector::new(0.37, 0.078, 0.0),
-                size: Vector::new(0.133, 0.026, 0.0),
+                position: window.position.get() + Vec3::new(0.37, 0.078, 0.0),
+                size: Vec3::new(0.133, 0.026, 0.0),
                 white: false,
                 tool_tip: NeuroNetMissionVendor::IDS_ACCEPT_TIP,
                 command: UserCommand::None,
                 sides: None,
             },
         );
-        let top = window.position.get() + Vector::new(-0.39, 0.36, 0.0);
+        let top = window.position.get() + Vec3::new(-0.39, 0.36, 0.0);
         for row_index in 0..NeuroNetMissionVendor::ROW_COUNT {
-            let row = top - Vector::new(0.0, row_index as f32 * 0.0615, 0.0);
+            let row = top - Vec3::new(0.0, row_index as f32 * 0.0615, 0.0);
             let name = format!("MissionVendorSummaryIcon{row_index}");
             row_icons.push(window.create_static(
                 Some(&name),
                 StaticSpec {
                     model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db"),
-                    position: row + Vector::new(-0.125, 0.0, 0.0),
+                    position: row + Vec3::new(-0.125, 0.0, 0.0),
                     hardpoint: None,
                     size: zero,
                     z_enable: false,
@@ -828,8 +825,8 @@ impl NeuroNetMissionVendorMissionBoard {
                 Some(&name),
                 WireButtonSpec {
                     sound: Some("ui_select_item"),
-                    position: row + Vector::new(-0.125, 0.0, 0.0),
-                    size: Vector::new(0.03, 0.03, 0.0),
+                    position: row + Vec3::new(-0.125, 0.0, 0.0),
+                    size: Vec3::new(0.03, 0.03, 0.0),
                     white: false,
                     tool_tip: NeuroNetMissionVendor::IDS_ROW_TIP,
                     command: UserCommand::None,
@@ -841,8 +838,8 @@ impl NeuroNetMissionVendorMissionBoard {
                 Some(&name),
                 WireButtonSpec {
                     sound: None,
-                    position: row + Vector::new(0.185, 0.0, 0.0),
-                    size: Vector::new(0.245, 0.031, 0.0),
+                    position: row + Vec3::new(0.185, 0.0, 0.0),
+                    size: Vec3::new(0.245, 0.031, 0.0),
                     white: false,
                     tool_tip: NeuroNetMissionVendor::IDS_ROW_TIP,
                     command: UserCommand::None,
@@ -854,7 +851,7 @@ impl NeuroNetMissionVendorMissionBoard {
                 Some(&name),
                 TextSpec {
                     font: Some("NewsMission"),
-                    position: row + Vector::new(0.19500001, 0.017, 0.0),
+                    position: row + Vec3::new(0.19500001, 0.017, 0.0),
                     hardpoint: None,
                     width: 0.49,
                     height: 0.03,
@@ -869,7 +866,7 @@ impl NeuroNetMissionVendorMissionBoard {
                 Some(&name),
                 TextSpec {
                     font: Some("NewsMission"),
-                    position: row + Vector::new(0.19500001, -0.009, 0.0),
+                    position: row + Vec3::new(0.19500001, -0.009, 0.0),
                     hardpoint: None,
                     width: 0.49,
                     height: 0.03,
@@ -884,7 +881,7 @@ impl NeuroNetMissionVendorMissionBoard {
                 Some(&name),
                 TextSpec {
                     font: Some("NewsMission"),
-                    position: row + Vector::new(0.293, 0.004, 0.0),
+                    position: row + Vec3::new(0.293, 0.004, 0.0),
                     hardpoint: None,
                     width: 0.27,
                     height: 0.03,
@@ -897,7 +894,7 @@ impl NeuroNetMissionVendorMissionBoard {
         }
         let scroll = window.create_scroll(
             Some("MissionVendorSummaryScroll"),
-            window.position.get() + Vector::new(0.09, 0.39699998, 0.0),
+            window.position.get() + Vec3::new(0.09, 0.39699998, 0.0),
             0.019,
             0.317,
             ScrollRange {
@@ -911,7 +908,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorMissionReject"),
             TextSpec {
                 font: Some("Normal"),
-                position: window.position.get() + Vector::new(-0.493, 0.0085, 0.0),
+                position: window.position.get() + Vec3::new(-0.493, 0.0085, 0.0),
                 hardpoint: None,
                 width: 0.7,
                 height: 0.03,
@@ -925,7 +922,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorMissionDest"),
             TextSpec {
                 font: Some("NewsMission"),
-                position: window.position.get() + Vector::new(-0.494, 0.022, 0.0),
+                position: window.position.get() + Vec3::new(-0.494, 0.022, 0.0),
                 hardpoint: None,
                 width: 0.7,
                 height: 0.03,
@@ -939,7 +936,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorMissionTitle"),
             TextSpec {
                 font: Some("NewsMission"),
-                position: window.position.get() + Vector::new(-0.494, -0.006, 0.0),
+                position: window.position.get() + Vec3::new(-0.494, -0.006, 0.0),
                 hardpoint: None,
                 width: 0.7,
                 height: 0.03,
@@ -953,7 +950,7 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorMissionReward"),
             TextSpec {
                 font: Some("NewsMission"),
-                position: window.position.get() + Vector::new(0.348, 0.009, 0.0),
+                position: window.position.get() + Vec3::new(0.348, 0.009, 0.0),
                 hardpoint: None,
                 width: 0.2,
                 height: 0.03,
@@ -967,16 +964,16 @@ impl NeuroNetMissionVendorMissionBoard {
             Some("MissionVendorMissionFullText"),
             1.08,
             0.27,
-            window.position.get() + Vector::new(-0.556, -0.051, 0.0),
+            window.position.get() + Vec3::new(-0.556, -0.051, 0.0),
             true,
         );
         let mission_icon = window.create_static(
             Some("MissionVendorIcon"),
             StaticSpec {
                 model: Some("Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db"),
-                position: Vector::new(-0.535, -0.111, window.position.get().z),
+                position: Vec3::new(-0.535, -0.111, window.position.get().z),
                 hardpoint: None,
-                size: Vector::new(0.03, 0.03, 0.0),
+                size: Vec3::new(0.03, 0.03, 0.0),
                 z_enable: false,
                 z_clear: false,
                 no_mesh_render: false,

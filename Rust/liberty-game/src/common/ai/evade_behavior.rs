@@ -25,8 +25,8 @@ use crate::common::ai::behavior_activate;
 use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::game_random::GameRandom;
+use glam::Vec3;
 use liberty_engine::mathematics::MathConstants;
-use liberty_engine::mathematics::Vector;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -297,8 +297,8 @@ impl Behavior for EvadeBehavior {
                         self.dodge_ahead_cosine.get(),
                     )
                 {
-                    pilot.thrust().set_axis_throttle(Vector::new(0.0, 0.0, 0.0));
-                    pilot.thrust().set_nudge_vector(Vector::new(0.0, 0.0, 0.0));
+                    pilot.thrust().set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
+                    pilot.thrust().set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
                     pilot.thrust().set_throttle(1.0, ThrottleType::Engine);
                     return set_result(BehaviorStatus::Committed);
                 }
@@ -479,7 +479,7 @@ impl Behavior for EvadeBehavior {
             .set(evade_break.evade_break_afterburner_delay.get() - jitter);
         if pilot.own_ship.is_player() {
             self.dodge
-                .set_direction(-pilot.own_ship.get_orientation().get_k());
+                .set_direction(-pilot.own_ship.get_orientation().z_axis);
         }
     }
     fn deactivate(&self) {

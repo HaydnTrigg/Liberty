@@ -6,14 +6,14 @@ use crate::interface::UserCommand;
 use crate::screens::Player;
 use crate::test::Autopilot;
 use crate::test::TestDriver;
-use liberty_engine::mathematics::Vector;
+use glam::Vec3;
 use liberty_game::common::ObjectId;
 use liberty_game::common::Timing;
 use liberty_game::common::ai::BehaviorType;
 
 struct PatrolPlace {
     object: ObjectId,
-    position: Vector,
+    position: Vec3,
     name: String,
 }
 
@@ -69,7 +69,7 @@ impl Patrol {
                     .get_radius()
             };
             !Autopilot::in_gate()
-                && (place.get_position() - Autopilot::player_object().get_position()).magnitude()
+                && (place.get_position() - Autopilot::player_object().get_position()).length()
                     - radius()
                     < Self::REACHED
         });

@@ -140,7 +140,7 @@ impl ScannerEquip {
             own_interference
         };
         let range = (1.0 - interference) * self.scanner_archetype().cargo_scan_range.get();
-        if (target.get_position() - owner.get_position()).magnitude_squared() > range * range {
+        if (target.get_position() - owner.get_position()).length_squared() > range * range {
             return ScannerEquipScanResult::OutOfRange;
         }
         let usage = self.scanner_archetype().power_usage.get();
@@ -205,8 +205,7 @@ impl ScanListIFilter for ScannerEquip {
         let interference = candidate.get_scanner_interference();
         if owner.get_scanner_interference() < interference {
             let range = (1.0 - interference) * self.scanner_archetype().range.get();
-            if (candidate.get_position() - owner.get_position()).magnitude_squared() > range * range
-            {
+            if (candidate.get_position() - owner.get_position()).length_squared() > range * range {
                 return false;
             }
         }

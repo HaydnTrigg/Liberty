@@ -2,7 +2,6 @@ use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{Transform, Vector};
 use liberty_files::ini::Numbers;
 
 use crate::thorn_scene::ThornScene;
@@ -16,6 +15,7 @@ use crate::{
     ThornReverbPropertyAnimationEvent, ThornSetCameraEvent, ThornSoundEvent,
     ThornSpatialPropertyAnimationEvent, ThornSubSceneEvent, ThornSubtitleEvent, ThornTargetType,
 };
+use glam::{Affine3, Vec3};
 
 pub type ThornEventRef = Rc<dyn ThornEvent>;
 
@@ -206,7 +206,7 @@ impl ThornEventBase {
         entity: &ThornEntityRef,
         target_type: ThornTargetType,
         target_part: Option<&str>,
-        transform: &mut Transform,
+        transform: &mut Affine3,
     ) -> bool {
         let Some(target_part) = target_part else {
             return false;
@@ -251,8 +251,8 @@ pub(crate) fn interpolate_u32(start: u32, target: u32, percent: f32) -> u32 {
         as u32
 }
 
-pub(crate) fn interpolate_vector(start: Vector, target: Vector, percent: f32) -> Vector {
-    Vector::new(
+pub(crate) fn interpolate_vector(start: Vec3, target: Vec3, percent: f32) -> Vec3 {
+    Vec3::new(
         interpolate_f32(start.x, target.x, percent),
         interpolate_f32(start.y, target.y, percent),
         interpolate_f32(start.z, target.z, percent),

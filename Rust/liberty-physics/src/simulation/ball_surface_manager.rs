@@ -2,7 +2,7 @@ use std::rc::{Rc, Weak};
 
 use crate::collisions::*;
 use crate::simulation::*;
-use crate::utility::*;
+use glam::{Vec3, Vec4};
 
 pub struct BallSurfaceManager {
     this: Weak<BallSurfaceManager>,
@@ -11,7 +11,7 @@ pub struct BallSurfaceManager {
 
 impl BallSurfaceManager {
     pub fn new() -> Rc<BallSurfaceManager> {
-        let points: Rc<[FloatPoint]> = Rc::from(vec![FloatPoint::default(); 1]);
+        let points: Rc<[Vec4]> = Rc::from(vec![Vec4::ZERO; 1]);
         let compact_ledge = CompactLedge::new_allocated(0, 1, points, 0);
         let mut edge_index = 0;
         while edge_index < 3 {
@@ -35,32 +35,32 @@ impl SurfaceManager for BallSurfaceManager {
         Some(self.compact_ledge.clone())
     }
 
-    fn get_mass_center(&self, mass_center_out: &mut FloatPoint) {
-        mass_center_out.set_to_zero();
+    fn get_mass_center(&self, mass_center_out: &mut Vec3) {
+        *mass_center_out = Vec3::ZERO;
     }
 
     fn get_radius_and_radius_deviation_to_given_center(
         &self,
-        _center: &FloatPoint,
+        _center: &Vec3,
         _radius: &mut f32,
         _radius_deviation: &mut f32,
     ) {
         unreachable!()
     }
 
-    fn get_rotation_inertia(&self, _rotation_inertia_out: &mut FloatPoint) {
+    fn get_rotation_inertia(&self, _rotation_inertia_out: &mut Vec3) {
         unreachable!()
     }
 
     fn get_all_ledges_within_radius(
         &self,
-        observer_position_object_space: &FloatPoint,
+        observer_position_object_space: &Vec3,
         radius: f32,
         _root_ledge: Option<&Rc<CompactLedge>>,
         _other_reference_ledge: Option<&Rc<CompactLedge>>,
         resulting_ledges: &mut Vec<Rc<CompactLedge>>,
     ) {
-        if observer_position_object_space.squared_length() > radius * radius {
+        if observer_position_object_space.length_squared() > radius * radius {
             return;
         }
         resulting_ledges.push(self.compact_ledge.clone());

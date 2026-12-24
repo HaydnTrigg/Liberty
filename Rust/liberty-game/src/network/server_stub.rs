@@ -210,8 +210,7 @@ use crate::server::UseItemPacket;
 use crate::server::UseItemRequest;
 use crate::server::VisitEntry;
 use crate::server::space::ShipRequest;
-use liberty_engine::mathematics::Quaternion;
-use liberty_engine::mathematics::Vector;
+use glam::{Quat, Vec3};
 use std::any::Any;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -277,13 +276,13 @@ impl ServerStubBase {
         let position = source.position.get();
         target
             .position
-            .set(Vector::new(position.x, position.y, position.z));
+            .set(Vec3::new(position.x, position.y, position.z));
         let orientation = source.orientation.get();
-        target.orientation.set(Quaternion::new(
-            orientation.w,
+        target.orientation.set(Quat::from_xyzw(
             orientation.x,
             orientation.y,
             orientation.z,
+            orientation.w,
         ));
         for item in source.equipment.get_items() {
             let equipment_item = EquipmentItem::new();
@@ -379,17 +378,14 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 let data = cast::<CommonUpdateObjectPacket>(packet).data.get();
                 let info = SimpleObjectUpdateInfo::new();
                 info.object_id.set(data.object_id);
-                info.direction.set(Quaternion::new(
-                    data.orientation.w,
+                info.direction.set(Quat::from_xyzw(
                     data.orientation.x,
                     data.orientation.y,
                     data.orientation.z,
+                    data.orientation.w,
                 ));
-                info.position.set(Vector::new(
-                    data.position.x,
-                    data.position.y,
-                    data.position.z,
-                ));
+                info.position
+                    .set(Vec3::new(data.position.x, data.position.y, data.position.z));
                 info.timestamp.set(data.timestamp);
                 info.throttle.set(data.throttle);
                 info.state.set(data.state);
@@ -400,7 +396,7 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 let info = FireWeaponRequest::new();
                 info.object.set(received.object.get());
                 let target = received.target.get();
-                info.target.set(Vector::new(target.x, target.y, target.z));
+                info.target.set(Vec3::new(target.x, target.y, target.z));
                 *info.hardpoint_ids.borrow_mut() = received.hardpoint_ids.borrow().clone();
                 self.game_client().send_fire_weapon(player, &info);
             }
@@ -596,7 +592,7 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 info.rank.set(received.rank.get() as u32);
                 let velocity = received.velocity.get();
                 info.velocity
-                    .set(Vector::new(velocity.x, velocity.y, velocity.z));
+                    .set(Vec3::new(velocity.x, velocity.y, velocity.z));
                 info.base.flagged.set(received.flagged.get());
                 if !GameMode::is_single_player() {
                     let name = received.name.borrow().clone();
@@ -686,7 +682,7 @@ pub trait ServerStub: Any + IServer + IChatServer {
             PacketType::FormationUpdate => {
                 let received = cast::<ServerFormationUpdatePacket>(packet);
                 let offset = received.offset.get();
-                let mut offset = Vector::new(offset.x, offset.y, offset.z);
+                let mut offset = Vec3::new(offset.x, offset.y, offset.z);
                 self.game_client()
                     .send_formation_update(player, received.ship.get(), &mut offset);
             }
@@ -1181,21 +1177,17 @@ pub trait ServerStub: Any + IServer + IChatServer {
             target.archetype_id.set(item.archetype_id);
             target.hit_points.set(item.hit_points);
             target.name.set(item.name);
-            target.position.set(Vector::new(
-                item.position.x,
-                item.position.y,
-                item.position.z,
-            ));
-            target.velocity.set(Vector::new(
-                item.velocity.x,
-                item.velocity.y,
-                item.velocity.z,
-            ));
-            target.orientation.set(Quaternion::new(
-                item.orientation.w,
+            target
+                .position
+                .set(Vec3::new(item.position.x, item.position.y, item.position.z));
+            target
+                .velocity
+                .set(Vec3::new(item.velocity.x, item.velocity.y, item.velocity.z));
+            target.orientation.set(Quat::from_xyzw(
                 item.orientation.x,
                 item.orientation.y,
                 item.orientation.z,
+                item.orientation.w,
             ));
             target.flagged.set(item.flagged);
             target.temporary.set(item.temporary);
@@ -1595,7 +1587,7 @@ pub fn server_stub_scan_cargo<This: ServerStub + ?Sized>(
 pub fn server_stub_mine_asteroid<This: ServerStub + ?Sized>(
     this: &This,
     system_id: SystemId,
-    position: Vector,
+    position: Vec3,
     crate_id: ArchetypeId,
     loot_id: ArchetypeId,
     count: u32,
