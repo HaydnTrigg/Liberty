@@ -50,6 +50,7 @@ regex = "1.13.2"
 quick-xml = "0.41.0"
 libc = "0.2.192"
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+zstd = { version = "0.13", default-features = false }
 tar = { version = "0.4.47", default-features = false }
 
 [profile.release]

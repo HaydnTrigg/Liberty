@@ -17,7 +17,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WWW = ROOT / "Rust" / "liberty-web" / "www"
 EXE_FILES = [ROOT / "Rust" / "liberty-host" / name for name in ("Liberty.ini", "dacom.ini", "newplayer.fl")]
-ICON_FILE = ROOT / "Rust" / "liberty-host" / "liberty.ico"
+ICON_FILE = ROOT / "Resources" / "liberty.ico"
 PAGE_FILES = ["index.html", "page.css", "page.js", "audio.js", "worker.js", "audio-worklet.js", "wireframe.bin"]
 BUILDS = {"release": ("pkg", ["--profile", "web"], True), "debug": ("pkg-debug", ["--dev"], False)}
 BINARYEN_VERSION = "version_134.a"

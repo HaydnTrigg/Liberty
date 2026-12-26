@@ -9,7 +9,10 @@ const PROGRAM_FILES: [(&str, &[u8]); 4] = [
     ("Liberty.ini", include_bytes!("../Liberty.ini")),
     ("dacom.ini", include_bytes!("../dacom.ini")),
     ("newplayer.fl", include_bytes!("../newplayer.fl")),
-    ("liberty.ico", include_bytes!("../liberty.ico")),
+    (
+        "liberty.ico",
+        include_bytes!("../../../Resources/liberty.ico"),
+    ),
 ];
 
 #[cfg(not(target_arch = "wasm32"))]

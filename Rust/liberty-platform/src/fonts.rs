@@ -5,8 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
-#[cfg(not(target_arch = "wasm32"))]
-pub use faces::set_font_folder;
+pub use faces::use_embedded_fonts;
 pub use faces::{FontLine, FontList, FontReader, set_font_source};
 use glyphs::ScaledFace;
 pub use glyphs::{FULL_COVERAGE, Glyph};

@@ -603,14 +603,6 @@ impl ClientMain {
     #[cfg(target_arch = "wasm32")]
     fn start_vanilla_server() {}
     #[cfg(not(target_arch = "wasm32"))]
-    fn set_font_folder(data_path: &str) {
-        liberty_platform::fonts::set_font_folder(&FileSystem::full_path(&FileSystem::join(
-            data_path, "FONTS",
-        )));
-    }
-    #[cfg(target_arch = "wasm32")]
-    fn set_font_folder(_data_path: &str) {}
-    #[cfg(not(target_arch = "wasm32"))]
     fn exit() -> ! {
         Host::exit(1)
     }
@@ -647,7 +639,7 @@ impl ClientMain {
             return false;
         }
         ListServer::load_settings(&config.ini_file.borrow());
-        Self::set_font_folder(&config.data_path.borrow());
+        liberty_platform::fonts::use_embedded_fonts();
 
         let window = GameWindow::create(
             Some(WindowIcon {

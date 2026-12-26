@@ -1909,7 +1909,7 @@ fn dump_conversions(out: &mut String) {
 fn dump_fonts(out: &mut String) {
     let _ = writeln!(out, "RICH TEXT fonts");
     #[cfg(not(target_arch = "wasm32"))]
-    liberty_platform::fonts::set_font_folder(&liberty_files::DataFolder::path("FONTS"));
+    liberty_platform::fonts::use_embedded_fonts();
     RichTextLayout::initialize(768);
     let faces = [
         ("Arial Unicode MS", 22),

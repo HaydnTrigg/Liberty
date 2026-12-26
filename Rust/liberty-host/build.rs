@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-const ICON_FILE: &str = "liberty.ico";
+const ICON_FILE: &str = "../../Resources/liberty.ico";
 
 const ICON_TYPE: u16 = 3;
 
