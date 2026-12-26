@@ -63,13 +63,13 @@ use crate::server::space::ServerShip;
 use crate::server::space::ServerSolar;
 use crate::server::space::ServerSpace;
 use crate::server::space::ShipRequest;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Mat3, Quat, Vec2, Vec3};
 use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
-use std::f32::consts::PI;
+use std::f32::consts::TAU;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -338,7 +338,7 @@ impl SpaceObjects {
         position: &mut Vec3,
         orientation: &mut Mat3,
     ) -> bool {
-        *position = Vec3::new(0.0, 0.0, 0.0);
+        *position = Vec3::ZERO;
         if !object.is_valid() {
             return false;
         }
@@ -481,7 +481,7 @@ impl SpaceObjects {
     }
     pub fn get_radius(object: ObjectId, radius: &mut f32, center: &mut Vec3) -> bool {
         *radius = 0.0;
-        *center = Vec3::new(0.0, 0.0, 0.0);
+        *center = Vec3::ZERO;
         if !object.is_valid() {
             return false;
         }
@@ -494,7 +494,7 @@ impl SpaceObjects {
     }
     pub fn get_burn_radius(object: ObjectId, radius: &mut f32, center: &mut Vec3) {
         *radius = 0.0;
-        *center = Vec3::new(0.0, 0.0, 0.0);
+        *center = Vec3::ZERO;
         if !object.is_valid() {
             return;
         }
@@ -922,38 +922,21 @@ impl SpaceObjects {
                 tries += 1;
                 let offset = match r#type {
                     SpaceObjectsPositionSelectionType::CircleXY => {
-                        let angle = GameRandom::next_single() as f64 * (2.0 * PI as f64);
-                        Vec3::new(
-                            (angle.cos() * distance as f64) as f32,
-                            (angle.sin() * distance as f64) as f32,
-                            0.0,
-                        )
+                        (Vec2::from_angle(GameRandom::next_single() * TAU) * distance).extend(0.0)
                     }
                     SpaceObjectsPositionSelectionType::CircleYZ => {
-                        let angle = GameRandom::next_single() as f64 * (2.0 * PI as f64);
-                        Vec3::new(
-                            0.0,
-                            (angle.cos() * distance as f64) as f32,
-                            (angle.sin() * distance as f64) as f32,
-                        )
+                        let circle = Vec2::from_angle(GameRandom::next_single() * TAU) * distance;
+                        Vec3::new(0.0, circle.x, circle.y)
                     }
                     SpaceObjectsPositionSelectionType::CircleXZ => {
-                        let angle = GameRandom::next_single() as f64 * (2.0 * PI as f64);
-                        Vec3::new(
-                            (angle.cos() * distance as f64) as f32,
-                            0.0,
-                            (angle.sin() * distance as f64) as f32,
-                        )
+                        let circle = Vec2::from_angle(GameRandom::next_single() * TAU) * distance;
+                        Vec3::new(circle.x, 0.0, circle.y)
                     }
                     SpaceObjectsPositionSelectionType::Box => {
-                        let z = GameRandom::next_single() as f64;
-                        let y = GameRandom::next_single() as f64;
-                        let x = GameRandom::next_single() as f64;
-                        Vec3::new(
-                            (distance as f64 * x) as f32,
-                            (distance as f64 * y) as f32,
-                            (distance as f64 * z) as f32,
-                        )
+                        let z = GameRandom::next_single();
+                        let y = GameRandom::next_single();
+                        let x = GameRandom::next_single();
+                        Vec3::new(x, y, z) * distance
                     }
                 };
 
@@ -979,7 +962,7 @@ impl SpaceObjects {
                         );
                     }
 
-                    if (*position - center).length() - object_radius - range <= 0.0 {
+                    if position.distance(center) - object_radius - range <= 0.0 {
                         found = false;
                         break;
                     }
@@ -1024,7 +1007,7 @@ impl SpaceObjects {
             let mut object_radius = 0.0f32;
             let mut center = Vec3::default();
             Self::get_burn_radius(ids[object_index as usize], &mut object_radius, &mut center);
-            if (position - center).length() - object_radius <= 0.0 {
+            if position.distance(center) - object_radius <= 0.0 {
                 *empty = false;
                 break;
             }
@@ -1167,13 +1150,8 @@ impl SpaceObjects {
                 ServerSpace::take_homeless_object(&object, &parameters);
             }
 
-            let orientation = Mat3::IDENTITY;
-            base.required_system().add_ship(
-                &object,
-                &parameters,
-                Vec3::new(0.0, 0.0, 0.0),
-                orientation,
-            );
+            base.required_system()
+                .add_ship(&object, &parameters, Vec3::ZERO, Mat3::IDENTITY);
         }
 
         let ship_object: Rc<dyn ServerObject> = (object.clone() as Rc<dyn Any>)

@@ -191,8 +191,7 @@ impl LightBulb {
 
         self.phase.set(self.phase.get() + elapsed * self.rate);
         if self.phase.get() >= 1.0 {
-            let phase = self.phase.get() as f64;
-            self.phase.set((phase - phase.floor()) as f32);
+            self.phase.set(self.phase.get().fract());
         }
 
         let mut phase = self.phase.get();
@@ -213,9 +212,8 @@ impl LightBulb {
             return 1.0;
         }
         let transform = self.transform.get();
-        let mut direction = transform.translation - camera.position();
-        Self::normalize_by_double_root(&mut direction);
-        let cosine = Vec3::dot(direction, transform.matrix3.z_axis);
+        let direction = (transform.translation - camera.position()).normalize();
+        let cosine = direction.dot(transform.matrix3.z_axis);
         if cosine < self.cone_max {
             return 0.0;
         }
@@ -224,18 +222,9 @@ impl LightBulb {
         }
         1.0
     }
-    fn normalize_by_double_root(direction: &mut Vec3) {
-        let inverse_magnitude = (1.0
-            / ((direction.x * direction.x + direction.y * direction.y + direction.z * direction.z)
-                as f64)
-                .sqrt()) as f32;
-        direction.x *= inverse_magnitude;
-        direction.y *= inverse_magnitude;
-        direction.z *= inverse_magnitude;
-    }
     pub fn draw_shine(&self, camera: &Rc<dyn IRenderCamera>) {
         let glow_color = self.glow_color.get();
-        if glow_color.x == 0.0 && glow_color.y == 0.0 && glow_color.z == 0.0 {
+        if glow_color == Vec3::ZERO {
             return;
         }
         let glow = glow_color * self.get_flare_alpha(camera);
@@ -249,7 +238,7 @@ impl LightBulb {
     }
     pub fn draw_bulb(&self, camera: &Rc<dyn IRenderCamera>) {
         let bulb_color = self.bulb_color.get();
-        if bulb_color.x == 0.0 && bulb_color.y == 0.0 && bulb_color.z == 0.0 {
+        if bulb_color == Vec3::ZERO {
             return;
         }
         OpenGl::color3f(bulb_color.x, bulb_color.y, bulb_color.z);

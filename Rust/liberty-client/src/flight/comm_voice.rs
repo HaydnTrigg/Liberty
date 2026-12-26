@@ -13,7 +13,7 @@ use crate::flight::ObjectDatabase;
 use crate::flight::ObjectKind;
 use crate::flight::RadioMessage;
 use crate::flight::Space;
-use glam::Vec3;
+use glam::Vec2;
 use liberty_game::common::BaseWatcher;
 use liberty_game::common::IdString;
 use liberty_game::common::ObjectId;
@@ -144,30 +144,17 @@ pub trait CommVoice: Any {
         }
     }
     fn get_pan(&self, x: f32, y: f32, z: f32) -> f32 {
-        let (mut x, mut y) = (x, y);
-        let distance = (x * x + y * y).sqrt();
-        if distance < (z * (PI / 18.0)).abs() {
+        let point = Vec2::new(x, y);
+        let distance = point.length();
+        if distance < (z * (PI / 18.0)).abs() || distance <= 0.1 {
             return 0.0;
         }
-        if distance as f64 <= 0.1 {
-            return 0.0;
-        }
-        let scale = 1.0 / distance;
-        x *= scale;
-        y *= scale;
-        if y < 0.0 {
-            y = -y;
-        }
-        let range = (Sound::spaceflight_dialogue_pan_range() as f64 * (1.0 / 180.0)) as f32;
-        let angle = (-x).atan2(y) * range;
-        let sine = -angle.sin();
-        let mut cosine = angle.cos();
+        let direction = point / distance;
+        let range = Sound::spaceflight_dialogue_pan_range() / 180.0;
+        let angle = (-direction.x).atan2(direction.y.abs()) * range;
+        let (sine, cosine) = angle.sin_cos();
         let factor = Sound::spaceflight_dialogue_pan_factor();
-        let minimum = (factor as f64 * 0.01) as f32;
-        if cosine < minimum {
-            cosine = minimum;
-        }
-        factor * sine / cosine
+        factor * -sine / cosine.max(factor * 0.01)
     }
     fn update_voice(&self, delta: f32) {
         let base = self.comm_voice_base();
@@ -185,10 +172,8 @@ pub trait CommVoice: Any {
             {
                 let offset = speaker.get_position() - camera.position();
                 let orientation = camera.orientation();
-                let x = Vec3::dot(offset, orientation.x_axis);
-                let y = -Vec3::dot(offset, orientation.y_axis);
-                let z = Vec3::dot(offset, orientation.z_axis);
-                pan = self.get_pan(x, y, z);
+                let local = orientation.transpose() * offset;
+                pan = self.get_pan(local.x, -local.y, local.z);
             }
         }
         let source = line.source.borrow().clone();

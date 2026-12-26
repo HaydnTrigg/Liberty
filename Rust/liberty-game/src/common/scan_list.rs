@@ -92,8 +92,7 @@ impl ScanList {
         iterator.types.set(types.except(ObjectTypeSet::solars()));
         let mut candidate = database.traverse(iterator);
         while let Some(current) = candidate {
-            let delta = current.get_position() - position;
-            if delta.x * delta.x + delta.y * delta.y + delta.z * delta.z < range_squared {
+            if current.get_position().distance_squared(position) < range_squared {
                 if self.count.get() >= self.capacity.get() {
                     break;
                 }

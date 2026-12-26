@@ -42,8 +42,8 @@ impl FxTurbulenceField {
         let y = (FxRandom::next() - 0.5) * 2.0;
         let x = (FxRandom::next() - 0.5) * 2.0;
         let z = (FxRandom::next() - 0.5) * 2.0;
-        let mut direction = Vec3::new(x, y, z) * (y * y + (x * x + z * z)).sqrt().recip();
-        direction *= FxRandom::next() * self.magnitude.get();
-        particle.velocity = Vec3::lerp(particle.velocity, direction, self.share.get());
+        let direction =
+            Vec3::new(x, y, z).normalize_or_zero() * (FxRandom::next() * self.magnitude.get());
+        particle.velocity = particle.velocity.lerp(direction, self.share.get());
     }
 }

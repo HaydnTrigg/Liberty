@@ -87,7 +87,7 @@ impl PhysicsEnvironment {
             .set(PhysicsTime::new(environment.delta_psi_time()));
         environment
             .integrated_energy_damp
-            .set((((0.9f32 as f64).ln()) as f32 * environment.delta_psi_time()).exp());
+            .set((0.9f32.ln() * environment.delta_psi_time()).exp());
 
         let mut real_object_template = RealObjectTemplate::new();
         real_object_template.physically_unmovable = true;

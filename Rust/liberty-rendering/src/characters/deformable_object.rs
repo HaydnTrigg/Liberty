@@ -125,8 +125,7 @@ impl DeformableObject {
 
     fn get_heading_quaternion(orientation: Mat3) -> Quat {
         let heading = orientation.z_axis;
-        let angle = (heading.x as f64).atan2(heading.z as f64) as f32;
-        Quat::from_axis_angle(Vec3::Y, angle)
+        Quat::from_axis_angle(Vec3::Y, heading.x.atan2(heading.z))
     }
 
     fn read_fractions(levels: &UtfEntry, fractions: &mut [f32]) -> i32 {
@@ -383,7 +382,7 @@ impl DeformableObject {
         let mut visibility = Visibility::Undetermined;
 
         let mut radius = 0.0f32;
-        let mut center = Vec3::new(0.0, 0.0, 0.0);
+        let mut center = Vec3::ZERO;
 
         let parts = self.parts();
         for (part_index, part) in parts.iter().enumerate() {
@@ -453,26 +452,20 @@ impl DeformableObject {
 
         let scale = 1.0f32;
 
-        let mut offset = Vec3::new(0.0, 0.0, 0.0);
-        if start_time > 0.0 {
-            match instance.get_root_offset(
-                options,
-                start_time,
-                time_scale,
-                transition_duration,
-                weight,
-                scale,
-            ) {
-                Some(root_offset) => {
-                    offset = root_offset;
-                    offset.z = 0.0;
-                    offset.x = 0.0;
-                }
-                None => {
-                    offset = Vec3::default();
-                }
-            }
-        }
+        let offset = if start_time > 0.0 {
+            instance
+                .get_root_offset(
+                    options,
+                    start_time,
+                    time_scale,
+                    transition_duration,
+                    weight,
+                    scale,
+                )
+                .map_or(Vec3::ZERO, |root_offset| Vec3::Y * root_offset.y)
+        } else {
+            Vec3::ZERO
+        };
 
         let animation_height = match set.and_then(|set| set.try_get_start_height(Some(script_name)))
         {
@@ -481,7 +474,7 @@ impl DeformableObject {
         };
 
         let start_height = self.floor_height.get() + animation_height;
-        let height_position = offset + Vec3::new(position.x, start_height, position.z);
+        let height_position = offset + position.with_y(start_height);
 
         let heading_quaternion = if heading < 0.0 {
             Self::get_heading_quaternion(self.root_transform().matrix3)
@@ -602,8 +595,7 @@ impl DeformableObject {
             let desired_relative_height = animation_height + height_change;
             let desired_height = self.floor_height.get() + desired_relative_height;
 
-            let mut adjusted = position;
-            adjusted.y = desired_height;
+            let adjusted = position.with_y(desired_height);
             new_position = adjusted;
 
             if let Some(instance) = link.instance() {
@@ -675,7 +667,7 @@ impl DeformableObject {
             if difference.abs() > FLOAT_EPSILON
                 && let Some(instance) = link.instance()
             {
-                instance.adjust_start_position(Vec3::new(0.0, difference, 0.0));
+                instance.adjust_start_position(Vec3::Y * difference);
             }
         }
     }
@@ -709,7 +701,7 @@ impl DeformableObject {
         }
 
         let mut enclosing_radius = 0.0f32;
-        let mut enclosing_center = Vec3::new(0.0, 0.0, 0.0);
+        let mut enclosing_center = Vec3::ZERO;
         let mut found = false;
 
         for part in &parts {
@@ -757,8 +749,7 @@ impl DeformableObject {
             };
 
             if info.r#type == JointType::Spherical {
-                let magnitude = info.child_point.length();
-                child_offset = magnitude as f64 > 1e-5;
+                child_offset = info.child_point.length() > 1e-5;
             }
 
             instance = current.parent();
@@ -891,8 +882,6 @@ impl DeformableObject {
             return;
         };
 
-        let position = transform.translation;
-
         let animation_height = link
             .instance()
             .and_then(|script| script.try_get_start_height())
@@ -900,7 +889,7 @@ impl DeformableObject {
 
         let height = self.floor_height.get() + animation_height;
 
-        transform.translation = Vec3::new(position.x, height, position.z);
+        transform.translation = transform.translation.with_y(height);
         transform.matrix3 = Mat3::from_quat(Self::get_heading_quaternion(transform.matrix3));
     }
 }

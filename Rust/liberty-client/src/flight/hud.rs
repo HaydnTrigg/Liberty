@@ -32,6 +32,7 @@ use crate::interface::UserCommand;
 use crate::interface::WindowManager;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
+use glam::Vec2;
 use glam::Vec3;
 use indexmap::IndexMap;
 use liberty_engine::cameras::ViewPane;
@@ -66,8 +67,7 @@ thread_local! {
     static HUD_STEER_TIME: Cell<f32> = Cell::new(Default::default());
     static HUD_STEERING: Cell<bool> = Cell::new(Default::default());
     static HUD_LEFT_BUTTON_PRESSED: Cell<bool> = Cell::new(Default::default());
-    static HUD_STEER_START_X: Cell<f32> = Cell::new(Default::default());
-    static HUD_STEER_START_Y: Cell<f32> = Cell::new(Default::default());
+    static HUD_STEER_START: Cell<Vec2> = const { Cell::new(Vec2::ZERO) };
     static HUD_BUTTONS_SHOWN: Cell<bool> = Cell::new(Default::default());
 }
 
@@ -155,17 +155,11 @@ impl Hud {
     pub fn set_left_button_pressed(value: bool) {
         HUD_LEFT_BUTTON_PRESSED.with(|cell| cell.set(value));
     }
-    pub fn steer_start_x() -> f32 {
-        HUD_STEER_START_X.with(Cell::get)
+    pub fn steer_start() -> Vec2 {
+        HUD_STEER_START.with(Cell::get)
     }
-    pub fn set_steer_start_x(value: f32) {
-        HUD_STEER_START_X.with(|cell| cell.set(value));
-    }
-    pub fn steer_start_y() -> f32 {
-        HUD_STEER_START_Y.with(Cell::get)
-    }
-    pub fn set_steer_start_y(value: f32) {
-        HUD_STEER_START_Y.with(|cell| cell.set(value));
+    pub fn set_steer_start(value: Vec2) {
+        HUD_STEER_START.with(|cell| cell.set(value));
     }
     pub fn static_buttons_shown() -> bool {
         HUD_BUTTONS_SHOWN.with(Cell::get)
@@ -223,8 +217,7 @@ impl Hud {
         Self::set_steer_time(0.0);
         Self::set_steering(false);
         Self::set_left_button_pressed(false);
-        Self::set_steer_start_x(0.0);
-        Self::set_steer_start_y(0.0);
+        Self::set_steer_start(Vec2::ZERO);
     }
     pub fn unload() {
         HudReceiver::static_texture().release();
@@ -329,22 +322,25 @@ impl Hud {
                 return;
             }
             if Self::steer_time() == 0.0 {
-                Self::set_steer_start_x(Mouse::position().x as f32);
-                Self::set_steer_start_y(Self::mouse_y());
+                Self::set_steer_start(Self::mouse_position());
             }
             Self::set_steer_time(Self::steer_time() + FrameTiming::get_delta() as f32);
+            let mouse = Self::mouse_position();
             if Self::steer_time() >= Self::STEER_DELAY {
-                let x = (Mouse::position().x as f32 - DisplayManager::screen_width() as f32 * 0.5)
-                    / (DisplayManager::layout_width() as f32 * 0.5);
-                let y = (Self::mouse_y() - DisplayManager::screen_height() as f32 * 0.5)
-                    / (DisplayManager::layout_height() as f32 * 0.5);
-                PlayerControls::set_direction(x, y, 0.0);
+                let screen = Vec2::new(
+                    DisplayManager::screen_width() as f32,
+                    DisplayManager::screen_height() as f32,
+                );
+                let layout = Vec2::new(
+                    DisplayManager::layout_width() as f32,
+                    DisplayManager::layout_height() as f32,
+                );
+                let direction = (mouse - screen * 0.5) / (layout * 0.5);
+                PlayerControls::set_direction(direction.x, direction.y, 0.0);
                 Self::set_steering(true);
             } else {
-                let moved_x = Mouse::position().x as f32 - Self::steer_start_x();
-                let moved_y = Self::mouse_y() - Self::steer_start_y();
                 let distance = 800.0 / DisplayManager::layout_width() as f32 * Self::STEER_DISTANCE;
-                if moved_x * moved_x + moved_y * moved_y > distance * distance {
+                if mouse.distance_squared(Self::steer_start()) > distance * distance {
                     Self::set_steer_time(Self::STEER_DELAY);
                 }
             }
@@ -415,6 +411,9 @@ impl Hud {
         if load {
             Self::unload();
         }
+    }
+    fn mouse_position() -> Vec2 {
+        Vec2::new(Mouse::position().x as f32, Self::mouse_y())
     }
     pub fn mouse_y() -> f32 {
         if (!Self::is_shown() || Self::steer_time() >= Self::STEER_DELAY)

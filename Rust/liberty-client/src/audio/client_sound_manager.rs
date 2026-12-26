@@ -60,10 +60,7 @@ impl ClientSoundManager {
         Self::with_static_current(|cell| cell.borrow().is_some())
     }
     pub fn to_audio(value: Vec3) -> Vec3 {
-        Vec3::new(value.x, value.y, value.z)
-    }
-    fn to_vector(value: Vec3) -> Vec3 {
-        Vec3::new(value.x, value.y, value.z)
+        value
     }
     pub fn set_master_reverb(
         &self,
@@ -117,24 +114,24 @@ impl ClientSoundManager {
         let (front, top) = self.get_ear_orientation_front_top();
 
         let right_handed = self.right_handed.get();
-        let handedness = if right_handed { -1.0f32 } else { 1.0f32 };
-        let ear_front = Vec3::new(-front.x, -front.y, -front.z * handedness);
-        let ear_top = Vec3::new(top.x, top.y, top.z * handedness);
-        let mut right = if right_handed {
-            Vec3::cross(ear_front, ear_top)
+        let handedness = if right_handed { -1.0 } else { 1.0 };
+        let flip = Vec3::new(1.0, 1.0, handedness);
+        let ear_front = -front * flip;
+        let ear_top = top * flip;
+        let right = if right_handed {
+            ear_front.cross(ear_top)
         } else {
-            Vec3::cross(ear_top, ear_front)
+            ear_top.cross(ear_front)
         };
-        right.z *= handedness;
 
-        Mat3::from_cols(right, top, front)
+        Mat3::from_cols(right * flip, top, front)
     }
     fn get_ear_orientation_front_top(&self) -> (Vec3, Vec3) {
         let (front, top, _, _) = self.audio.borrow().ear();
-        (Self::to_vector(front), Self::to_vector(top))
+        (front, top)
     }
     pub fn get_ear_position(&self) -> Vec3 {
-        Self::to_vector(self.audio.borrow().ear().2)
+        self.audio.borrow().ear().2
     }
     pub fn create_archetype(
         &self,

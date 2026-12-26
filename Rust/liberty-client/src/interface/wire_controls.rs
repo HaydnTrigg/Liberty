@@ -17,6 +17,7 @@ use liberty_rendering::interop::RenderHost;
 use liberty_rendering::materials::MaterialStates;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -218,29 +219,21 @@ impl WireControlsLineBatch {
         self.index_count.set(self.index_count.get() + 12);
         self.vertex_count.set(self.vertex_count.get() + 8);
 
-        let angle = ((end.x - from.x) as f64).atan2((end.y - from.y) as f64) as f32;
-        let across = angle as f64 + std::f64::consts::PI / 2.0;
-        let sine = across.sin() as f32;
-        let cosine = across.cos() as f32;
-        let side = Vec3::new(sine * width, cosine * width, 0.0);
+        let angle = (end.x - from.x).atan2(end.y - from.y);
+        let (sine, cosine) = (angle + FRAC_PI_2).sin_cos();
+        let side = Vec3::new(sine, cosine, 0.0) * width;
 
         let mut vertices = self.vertices.borrow_mut();
         assert!(!vertices.is_empty(), "{LINE_BATCH_NOT_INITIALIZED}");
         for (position, color) in [
             (from, color),
-            (
-                Vec3::new(from.x + side.x, from.y + side.y, from.z),
-                edge_color,
-            ),
+            (from + side, edge_color),
             (end, color),
-            (Vec3::new(end.x + side.x, end.y + side.y, end.z), edge_color),
+            (end + side, edge_color),
             (from, color),
-            (
-                Vec3::new(from.x - side.x, from.y - side.y, from.z),
-                edge_color,
-            ),
+            (from - side, edge_color),
             (end, color),
-            (Vec3::new(end.x - side.x, end.y - side.y, end.z), edge_color),
+            (end - side, edge_color),
         ] {
             vertices[self.next_vertex.get() as usize] = WireControlsLineVertex { position, color };
             self.next_vertex.set(self.next_vertex.get() + 1);

@@ -53,15 +53,15 @@ fn dump_zone(out: &mut String, zone: &Rc<dyn UniverseZone>) {
         b(found.is_some_and(|found| std::ptr::addr_eq(Rc::as_ptr(&found), Rc::as_ptr(zone))))
     );
     let offsets = [
-        Vec3::new(0.0, 0.0, 0.0),
-        Vec3::new(radius * 0.5, 0.0, 0.0),
-        Vec3::new(0.0, radius * 0.5, 0.0),
-        Vec3::new(0.0, 0.0, radius * 0.5),
-        Vec3::new(radius * 0.9, 0.0, 0.0),
-        Vec3::new(0.0, 0.0, radius * 1.1),
-        Vec3::new(radius * 0.3, radius * 0.3, radius * 0.3),
+        Vec3::ZERO,
+        Vec3::X * (radius * 0.5),
+        Vec3::Y * (radius * 0.5),
+        Vec3::Z * (radius * 0.5),
+        Vec3::X * (radius * 0.9),
+        Vec3::Z * (radius * 1.1),
+        Vec3::splat(radius * 0.3),
         Vec3::new(radius * 2.0, radius, 0.0),
-        Vec3::new(size.x * 0.45, size.y * 0.45, size.z * 0.45),
+        size * 0.45,
     ];
     for offset in offsets {
         let point = center + orientation * offset;
@@ -78,12 +78,7 @@ fn dump_zone(out: &mut String, zone: &Rc<dyn UniverseZone>) {
             v(zone.get_edge_point(point))
         );
     }
-    for direction in [
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(0.0, 1.0, 0.0),
-        Vec3::new(0.0, 0.0, 1.0),
-        Vec3::new(0.6, 0.8, 0.0),
-    ] {
+    for direction in [Vec3::X, Vec3::Y, Vec3::Z, Vec3::new(0.6, 0.8, 0.0)] {
         let _ = writeln!(
             out,
             "    edge {} {}",
@@ -93,8 +88,8 @@ fn dump_zone(out: &mut String, zone: &Rc<dyn UniverseZone>) {
     }
     let segments = [
         (
-            center + orientation * Vec3::new(radius * 2.0, 0.0, 0.0),
-            center - orientation * Vec3::new(radius * 2.0, 0.0, 0.0),
+            center + orientation * (Vec3::X * (radius * 2.0)),
+            center - orientation * (Vec3::X * (radius * 2.0)),
         ),
         (
             center + orientation * Vec3::new(0.0, radius * 2.0, radius * 0.1),
@@ -106,7 +101,7 @@ fn dump_zone(out: &mut String, zone: &Rc<dyn UniverseZone>) {
         ),
     ];
     for (start, end) in segments {
-        let mut intersection = Vec3::new(0.0, 0.0, 0.0);
+        let mut intersection = Vec3::ZERO;
         let hit = zone.intersect(start, end, &mut intersection);
         let _ = writeln!(out, "    intersect {} {}", b(hit), v(intersection));
     }

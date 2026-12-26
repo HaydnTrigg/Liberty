@@ -272,17 +272,18 @@ impl SystemInfo {
                         ring.ring_id
                             .set(ObjectId::from_nickname(Some(&ini.get_string(0))));
                     } else if ini.is_value("pos") {
-                        let z = ini.get_float(2);
-                        let y = ini.get_float(1);
-                        let x = ini.get_float(0);
-                        ring.position.set(Vec3::new(x, y, z));
+                        ring.position.set(Vec3::new(
+                            ini.get_float(0),
+                            ini.get_float(1),
+                            ini.get_float(2),
+                        ));
                     } else if ini.is_value("rotate") {
-                        let z = ini.get_float(2);
-                        let y = ini.get_float(1);
-                        let x = ini.get_float(0);
                         let mut transform = ring.transform.get();
-                        transform.matrix3 =
-                            OrientationMatrices::from_euler_angles(Vec3::new(x, y, z));
+                        transform.matrix3 = OrientationMatrices::from_euler_angles(Vec3::new(
+                            ini.get_float(0),
+                            ini.get_float(1),
+                            ini.get_float(2),
+                        ));
                         ring.transform.set(transform);
                     } else if ini.is_value("archetype") {
                         let archetype = ini.get_string(0);
@@ -440,7 +441,7 @@ impl SystemInfo {
             self.system_id,
             &mut objects,
             MAX_OBJECTS as u32,
-            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::ZERO,
             -1.0,
             types,
             &mut count,
@@ -564,7 +565,7 @@ impl SystemInfo {
             self.system_id,
             &mut found,
             MAX_OBJECTS as u32,
-            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::ZERO,
             -1.0,
             ObjectTypeSet::create(&[ObjectType::TradelaneRing]),
             &mut count,
@@ -587,7 +588,7 @@ impl SystemInfo {
                 .push(TradeLaneRing::new_id_position_orientation(
                     found[object_index as usize],
                     position,
-                    Affine3::from_mat3_translation(orientation, Vec3::new(0.0, 0.0, 0.0)),
+                    Affine3::from_mat3(orientation),
                 ));
             let mut next = ObjectId::none();
             let mut previous = ObjectId::none();
@@ -610,7 +611,7 @@ impl SystemInfo {
                     .push(TradeLaneRing::new_id_position_orientation(
                         next,
                         next_position,
-                        Affine3::from_mat3_translation(next_orientation, Vec3::new(0.0, 0.0, 0.0)),
+                        Affine3::from_mat3(next_orientation),
                     ));
                 let mut found_index = object_index;
                 while found_index < count {
@@ -652,10 +653,7 @@ impl SystemInfo {
                     TradeLaneRing::new_id_position_orientation(
                         previous,
                         previous_position,
-                        Affine3::from_mat3_translation(
-                            previous_orientation,
-                            Vec3::new(0.0, 0.0, 0.0),
-                        ),
+                        Affine3::from_mat3(previous_orientation),
                     ),
                 );
                 let mut earlier_index = object_index as i32 - 1;
@@ -868,7 +866,7 @@ impl SystemInfo {
             let mut ship_position = Vec3::default();
             let mut orientation = Mat3::default();
             SpaceObjects::get_location_orientation(ship, &mut ship_position, &mut orientation);
-            let squared = (position - ship_position).length_squared();
+            let squared = position.distance_squared(ship_position);
             if nearest == -1.0 || squared < nearest {
                 nearest = squared;
                 nearest_position = ship_position;
@@ -876,10 +874,7 @@ impl SystemInfo {
         }
         nearest = nearest.sqrt();
         *distance = nearest;
-        let along = Vec3::dot(
-            position - nearest_position,
-            lane.orientation.get().matrix3.z_axis,
-        );
+        let along = (position - nearest_position).dot(lane.orientation.get().matrix3.z_axis);
         if if direction == PathDirection::Forward {
             along < 0.0
         } else {
@@ -1060,7 +1055,7 @@ impl SystemInfo {
             .faction
             .set(hostile.base.borrow()[picked as usize].0);
         *parameters.base.system.borrow_mut() = Some(self.rc());
-        let offset = Vec3::new(0.0, 0.0, 1400i32.wrapping_mul(direction.0) as f32);
+        let offset = Vec3::Z * 1400i32.wrapping_mul(direction.0) as f32;
         parameters
             .base
             .spawns
@@ -1228,7 +1223,7 @@ impl SystemInfo {
                     &mut destination,
                     &mut orientation,
                 );
-                distance = (destination - from).length_squared();
+                distance = destination.distance_squared(from);
             }
             if distance
                 .partial_cmp(&min_distance_squared)
@@ -1334,7 +1329,7 @@ impl SystemInfo {
             let Some(npc) = player.ship.borrow().clone() else {
                 continue;
             };
-            let distance = (position - npc.get_position()).length_squared();
+            let distance = position.distance_squared(npc.get_position());
             near_player = distance <= radius_squared;
             if near_player {
                 *nearest_distance_squared = -1.0;
@@ -1356,7 +1351,7 @@ impl SystemInfo {
         let radius_squared = radius * radius;
         for player in self.player_list() {
             if player.has_ship()
-                && (position - player.required_ship().get_position()).length_squared()
+                && position.distance_squared(player.required_ship().get_position())
                     <= radius_squared
             {
                 nearby.push(player);
@@ -1389,7 +1384,7 @@ impl SystemInfo {
             let mut orientation = Mat3::default();
             npc.get_lane_rings(&mut first, &mut last);
             SpaceObjects::get_location_orientation(last, &mut ring, &mut orientation);
-            if (position - ring).length_squared() <= radius_squared {
+            if position.distance_squared(ring) <= radius_squared {
                 return true;
             }
         }
@@ -1729,8 +1724,7 @@ impl SystemInfo {
     }
     pub fn get_despawn_rate(nearest_distance_squared: f32) -> f32 {
         if nearest_distance_squared > 6250000.0 {
-            let rate = (((nearest_distance_squared as f64).sqrt() - 2500.0) * 0.01 + 1.0) as f32;
-            return if rate > 15.0 { 15.0 } else { rate };
+            return ((nearest_distance_squared.sqrt() - 2500.0) * 0.01 + 1.0).min(15.0);
         }
         15.0
     }

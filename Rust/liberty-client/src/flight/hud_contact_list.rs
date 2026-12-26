@@ -478,7 +478,7 @@ impl HudContactList {
             let radius = object
                 .required_common_object()
                 .get_physical_radius(&mut center);
-            if ((center - position).length() - radius).abs() > max_range {
+            if (center.distance(position) - radius).abs() > max_range {
                 return;
             }
         }
@@ -487,7 +487,7 @@ impl HudContactList {
         let hostile = object.get_standing() == Standing::Hostile;
         let hostile_nearby = hostile
             && filter == ContactFilter::Important
-            && (simple.get_position() - position).length_squared() < Self::NEAR_RANGE_SQUARED;
+            && simple.get_position().distance_squared(position) < Self::NEAR_RANGE_SQUARED;
 
         let list_solars =
             filter == ContactFilter::Solars || filter == ContactFilter::All || hostile_nearby;
@@ -498,8 +498,9 @@ impl HudContactList {
                 return;
             }
             if r#type == ObjectType::TradelaneRing {
-                if (simple.get_position() - position)
-                    .length_squared()
+                if simple
+                    .get_position()
+                    .distance_squared(position)
                     .partial_cmp(&Self::NEAR_RANGE_SQUARED)
                     .is_none_or(Ordering::is_ge)
                 {
@@ -522,8 +523,9 @@ impl HudContactList {
                 }
             }
         } else {
-            if (simple.get_position() - position)
-                .length_squared()
+            if simple
+                .get_position()
+                .distance_squared(position)
                 .partial_cmp(&Self::NEAR_RANGE_SQUARED)
                 .is_none_or(Ordering::is_ge)
             {
@@ -682,9 +684,9 @@ impl HudContactList {
                     if other.is_cloaked() || other.get_id() == objective_id {
                         continue;
                     }
-                    let delta = other.get_position() - position;
                     if same_client_object(Some(&object), Some(&player))
-                        || !(delta.length_squared() < range_squared || other.is_player())
+                        || !(other.get_position().distance_squared(position) < range_squared
+                            || other.is_player())
                     {
                         continue;
                     }
@@ -743,10 +745,10 @@ impl HudContactList {
                         let radius = object
                             .required_common_object()
                             .get_physical_radius(&mut center);
-                        if ((center - position).length() - radius).abs() > max_range {
+                        if (center.distance(position) - radius).abs() > max_range {
                             continue;
                         }
-                    } else if (object.get_position() - position).length_squared()
+                    } else if object.get_position().distance_squared(position)
                         > Self::NEAR_RANGE_SQUARED
                     {
                         continue;
@@ -1626,7 +1628,7 @@ impl Window3D for HudContactList {
             let text_base = text.window_control_base();
             let mut offset = text_base.home_position.get();
             if player_row {
-                offset.y = (offset.y as f64 - 0.004) as f32;
+                offset.y -= 0.004;
             }
             text_base.offset.set(offset);
             text.set_model_offset(offset);

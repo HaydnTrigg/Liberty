@@ -4,7 +4,7 @@ mod tool {
     use std::io::{Read, Write};
     use std::rc::Rc;
 
-    use glam::{Affine3, Mat3, Vec2, Vec3, Vec4};
+    use glam::{Affine3, EulerRot, Mat3, Vec2, Vec3, Vec4};
     use liberty_engine::cameras::{IFxCamera, IRenderCamera, ViewPane, Visibility};
     use liberty_engine::components::EngineHost;
     use liberty_engine::scene::animation::AnimationOptions;
@@ -50,7 +50,7 @@ mod tool {
         }
 
         fn projection_constant(&self) -> f32 {
-            (1.0 / (self.fov as f64 * std::f64::consts::PI / 360.0).tan()) as f32
+            1.0 / (self.fov * 0.5).to_radians().tan()
         }
     }
 
@@ -333,9 +333,12 @@ mod tool {
                 .engine
                 .create_instance(Some(lease.archetype()), None)
                 .expect("the instance is made");
-            let orientation = Mat3::from_rotation_z(angles.1.to_radians())
-                * Mat3::from_rotation_x(angles.0.to_radians())
-                * Mat3::from_rotation_y(angles.2.to_radians());
+            let orientation = Mat3::from_euler(
+                EulerRot::ZXY,
+                angles.1.to_radians(),
+                angles.0.to_radians(),
+                angles.2.to_radians(),
+            );
             instance.set_transform(Affine3::from_mat3(orientation));
             let (radius, _) = instance.get_bounding_sphere(true);
             let camera = Camera::new(

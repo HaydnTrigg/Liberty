@@ -39,12 +39,12 @@ impl FLDustField {
             .get()
             .inverse()
             .transform_point3(particle.position);
-        let distance_squared = local.z * local.z + local.x * local.x + local.y * local.y;
+        let distance_squared = local.length_squared();
         if distance_squared > radius_squared {
             *particle_age = f32::MAX;
             return;
         }
-        let front = (1.0 - f64::from((radius - local.z) / (radius + radius))) as f32;
+        let front = 1.0 - (radius - local.z) / (radius + radius);
         let mut edge = 1.0;
         if local.z < 0.0 {
             let inner = radius_squared * 0.8;

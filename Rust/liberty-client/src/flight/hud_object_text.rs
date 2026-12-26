@@ -147,13 +147,8 @@ impl HudObjectText {
             return false;
         };
 
-        let mut forward = object.get_orientation() * Vec3::new(0.0, 0.0, -1.0);
-        forward = forward.normalize();
-        let center = object.get_position();
-        let offset = -(forward.x * center.x + forward.y * center.y + forward.z * center.z);
-        let position = player.get_position();
-        let ahead =
-            position.x * forward.x + position.y * forward.y + position.z * forward.z + offset > 0.0;
+        let forward = (object.get_orientation() * Vec3::NEG_Z).normalize();
+        let ahead = forward.dot(player.get_position() - object.get_position()) > 0.0;
 
         let mut start_name = StringId::None;
         if !Self::get_lane_end_name(&solar, false, &mut start_name) {

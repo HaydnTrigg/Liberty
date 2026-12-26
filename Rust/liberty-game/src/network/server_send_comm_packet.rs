@@ -103,9 +103,9 @@ impl Packet for ServerSendCommPacket {
                 return PacketResult::WriteFailed;
             }
         }
-        let packed_radio_silence = PacketBase::truncate(
-            self.radio_silence.get() as f64 * (1.0f32 / Self::MAXIMUM_RADIO_SILENCE) as f64 * 255.0,
-        ) as u8;
+        let packed_radio_silence = PacketBase::truncate(f64::from(
+            self.radio_silence.get() / Self::MAXIMUM_RADIO_SILENCE * 255.0,
+        )) as u8;
         if !self.write_u_int16(self.kind.get().0 as u16) || !self.write_byte(packed_radio_silence) {
             return PacketResult::WriteFailed;
         }
@@ -164,9 +164,8 @@ impl Packet for ServerSendCommPacket {
             return self.cursor().error.get();
         }
         self.kind.set(StringId(packed_kind as u32));
-        self.radio_silence.set(
-            (packed_radio_silence as f64 * (Self::MAXIMUM_RADIO_SILENCE as f64 / 255.0)) as f32,
-        );
+        self.radio_silence
+            .set(packed_radio_silence as f32 * (Self::MAXIMUM_RADIO_SILENCE / 255.0));
         self.end_read(read)
     }
 }

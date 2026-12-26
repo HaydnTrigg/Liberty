@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use liberty_files::ini::Numbers;
-use liberty_platform::{DacomCrc, FloatConversion};
+use liberty_platform::DacomCrc;
 use std::f32::consts::PI;
 
 use super::{FxRandom, FxSphere};
@@ -17,60 +17,22 @@ impl FxMath {
         }
     }
 
-    pub fn sin_cos(angle: f32) -> (f32, f32) {
-        let angle_sign = angle.to_bits() & 0x80000000;
-        let quarters = angle.abs() * 0.63661975;
-        let cos_quarters = quarters + 1.0;
-        let cos_turns = FloatConversion::double_to_int(f64::from(cos_quarters));
-        let sin_turns = FloatConversion::double_to_int(f64::from(quarters));
-
-        let cos_sign = ((cos_turns as u32) << 30) & 0x80000000;
-        let sin_sign = (((sin_turns as u32) << 30) & 0x80000000) ^ angle_sign;
-
-        let mut cos_fraction = cos_quarters - cos_turns as f32;
-        if (cos_turns & 1) != 0 {
-            cos_fraction = 1.0 - cos_fraction;
-        }
-        let mut sin_fraction = quarters - sin_turns as f32;
-        if (sin_turns & 1) != 0 {
-            sin_fraction = 1.0 - sin_fraction;
-        }
-        (
-            Self::quarter_turn_sine(cos_fraction, cos_sign),
-            Self::quarter_turn_sine(sin_fraction, sin_sign),
-        )
-    }
-
-    fn quarter_turn_sine(fraction: f32, sign: u32) -> f32 {
-        let fraction_squared = fraction * fraction;
-        let polynomial = ((fraction_squared * -0.004_681_754 + 0.079692625) * fraction_squared
-            + -0.645_964_1)
-            * fraction_squared
-            + 1.5707964;
-        polynomial * f32::from_bits(fraction.to_bits() | sign)
-    }
-
-    pub fn fast_normalize(direction: &mut Vec3) {
-        *direction *= direction.length_squared().sqrt().recip();
-    }
-
     pub fn random_direction() -> Vec3 {
         let y = (FxRandom::next() - 0.5) * 2.0;
         let x = (FxRandom::next() - 0.5) * 2.0;
         let z = (FxRandom::next() - 0.5) * 2.0;
-        let mut direction = Vec3::new(x, y, z);
-        Self::fast_normalize(&mut direction);
-        direction
+        Vec3::new(x, y, z).normalize()
     }
 
     pub fn cone_direction(min_angle: f32, angle_range: f32) -> Vec3 {
         let azimuth = FxRandom::next() * (2.0 * PI);
         let polar = FxRandom::next() * angle_range + min_angle;
-        let sin_polar = f64::from(polar).sin();
+        let (sin_polar, cos_polar) = polar.sin_cos();
+        let (sin_azimuth, cos_azimuth) = azimuth.sin_cos();
         Vec3::new(
-            (f64::from(azimuth).cos() * sin_polar) as f32,
-            f64::from(polar).cos() as f32,
-            (-(f64::from(azimuth).sin() * sin_polar)) as f32,
+            cos_azimuth * sin_polar,
+            cos_polar,
+            -(sin_azimuth * sin_polar),
         )
     }
 

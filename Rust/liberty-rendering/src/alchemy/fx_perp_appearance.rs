@@ -221,8 +221,7 @@ impl FxPerpAppearance {
                     FxAppearance::flip_frame(&mut frame, properties);
                 }
             }
-            let mut across = previous_up.cross(direction);
-            FxMath::fast_normalize(&mut across);
+            let mut across = previous_up.cross(direction).normalize();
             let mut new_up = direction.cross(across);
             particle.data.up_direction = new_up;
             across *= half_size;

@@ -500,17 +500,9 @@ impl RoomData {
                 {
                     self.has_glare_source.set(true);
                     if properties.d3d_light.r#type == LightType::Directional {
-                        let mut direction = csys.orientation.get() * properties.direction;
-                        let scale = 1.0
-                            / ((direction.x * direction.x
-                                + (direction.y * direction.y + direction.z * direction.z))
-                                as f64)
-                                .sqrt() as f32;
-                        direction.x *= scale;
-                        direction.y *= scale;
-                        direction.z *= scale;
                         self.glare_source_directional.set(true);
-                        self.glare_source_direction.set(direction);
+                        self.glare_source_direction
+                            .set((csys.orientation.get() * properties.direction).normalize());
                     } else {
                         self.glare_source_directional.set(false);
                         self.glare_source_position.set(csys.position.get());
@@ -527,11 +519,8 @@ impl RoomData {
                     .properties
                     .get()
                     .ambient;
-                let mut color = self.ambient_color.get();
-                color.x = (ambient.r as f64 * (1.0 / 255.0)) as f32;
-                color.y = (ambient.g as f64 * (1.0 / 255.0)) as f32;
-                color.z = (ambient.b as f64 * (1.0 / 255.0)) as f32;
-                self.ambient_color.set(color);
+                self.ambient_color
+                    .set(Vec3::new(ambient.r as f32, ambient.g as f32, ambient.b as f32) / 255.0);
             }
         }
 

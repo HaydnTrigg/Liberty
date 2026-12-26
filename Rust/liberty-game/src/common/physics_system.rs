@@ -554,7 +554,7 @@ impl PhysicsSystem {
         }
 
         match Self::physical_of(object) {
-            None => Vec3::new(0.0, 0.0, 0.0),
+            None => Vec3::ZERO,
             Some(physical) => physical.velocity(),
         }
     }
@@ -703,7 +703,7 @@ impl PhysicsSystem {
                 let mut child_center = Vec3::default();
                 let child_radius =
                     PhysicsSystem::bounding_radius(&object, children, attached, &mut child_center);
-                child_radius + (child_center - center).length()
+                child_radius + child_center.distance(center)
             } else {
                 Self::children_bounding_radius(center, owner, Some(&child), children, attached)
             };
@@ -930,15 +930,7 @@ impl PhysicsSystem {
                 child.get_joint_state(&mut angle);
                 let angle = angle[0];
 
-                let half_angle = angle * 0.5;
-                let sine = (half_angle as f64).sin() as f32 / joint.axis.length();
-                let turn_vector = joint.axis * sine;
-                let turn = Quat::from_xyzw(
-                    turn_vector.x,
-                    turn_vector.y,
-                    turn_vector.z,
-                    (half_angle as f64).cos() as f32,
-                );
+                let turn = Quat::from_axis_angle(joint.axis.normalize(), angle);
 
                 transform.matrix3 *= Mat3::from_quat(turn) * joint.relative_orientation;
                 transform.translation +=
@@ -1040,7 +1032,7 @@ impl PhysicsSystem {
             *object.game_object_base().controller.borrow_mut() = Some(controller.clone());
 
             let position = object.get_position();
-            let velocity = Vec3::new(0.0, 0.0, 0.0);
+            let velocity = Vec3::ZERO;
             let orientation = Quat::from_mat3(&object.get_orientation());
             controller
                 .physics_system_object_controller_base()
@@ -1424,10 +1416,10 @@ impl PhysicsSystem {
     pub fn generate_collisions(beam: &Rc<Beam>) {
         let mut direction = beam.get_position() - beam.get_last_position();
         let length = direction.length();
-        if length as f64 > 0.0001 {
+        if length > 0.0001 {
             let system_id = beam.required_object_database().required_system().get_id();
             let system_physics = Self::with_systems(|systems| systems.borrow()[&system_id].clone());
-            direction *= 1.0 / length;
+            direction /= length;
             system_physics.generate_collisions(beam.clone(), direction, length);
         }
     }
@@ -1452,7 +1444,7 @@ impl PhysicsSystem {
         let max_hits = hits.len();
         let mut direction = ray_end - ray_start;
         let length = direction.length();
-        direction *= 1.0 / length;
+        direction /= length;
 
         let mut ray_hits = vec![PhysicsRayHit::default(); max_hits];
         let start = ray_start;
@@ -1589,7 +1581,7 @@ impl PhysicsSystem {
         Self::detach_phantom(Some(phantom));
 
         let position = phantom.handle().position();
-        let distance = (object.get_position() - position).length();
+        let distance = object.get_position().distance(position);
         phantom
             .handle()
             .attach(&object.required_physical(), distance);

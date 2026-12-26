@@ -31,12 +31,6 @@ impl IKMatrix {
         }
     }
 
-    pub fn copy(&self) -> IKMatrix {
-        let mut copy = IKMatrix::new(self.rows, self.columns);
-        copy.elements = self.elements;
-        copy
-    }
-
     pub fn get_transpose(&self, result: &mut IKMatrix) {
         result.rows = self.columns;
         result.columns = self.rows;
@@ -47,48 +41,16 @@ impl IKMatrix {
         }
     }
 
-    fn square(value: f32) -> f64 {
-        if value == 0.0 {
-            0.0
-        } else {
-            (value * value) as f64
-        }
-    }
-
     fn sign(magnitude: f32, sign_source: f32) -> f32 {
         if sign_source >= 0.0 {
-            (magnitude as f64).abs() as f32
+            magnitude.abs()
         } else {
-            -(magnitude as f64).abs() as f32
+            -magnitude.abs()
         }
-    }
-
-    fn max(first: f32, second: f32) -> f32 {
-        if first > second { first } else { second }
     }
 
     fn vanishes(term: f32, reference: f32) -> bool {
-        let sum = term + reference;
-        sum == reference
-    }
-
-    fn abs(value: f32) -> f64 {
-        (value as f64).abs()
-    }
-
-    fn hypotenuse(first: f32, second: f32) -> f32 {
-        let absolute_first = Self::abs(first) as f32;
-        let absolute_second = Self::abs(second) as f32;
-        if absolute_first > absolute_second {
-            return (absolute_first as f64
-                * (1.0 + Self::square(absolute_second / absolute_first)).sqrt())
-                as f32;
-        }
-        (if absolute_second as f64 == 0.0 {
-            0.0
-        } else {
-            absolute_second as f64 * (1.0 + Self::square(absolute_first / absolute_second)).sqrt()
-        }) as f32
+        term + reference == reference
     }
 
     pub fn decompose_singular_values(
@@ -136,7 +98,7 @@ impl IKMatrix {
             if i < row_count {
                 k = i;
                 while k < row_count {
-                    scale = (scale as f64 + Self::abs(at!(left_elements, k, i))) as f32;
+                    scale += at!(left_elements, k, i).abs();
                     k += 1;
                 }
                 if scale != 0.0 {
@@ -147,7 +109,7 @@ impl IKMatrix {
                         k += 1;
                     }
                     f = at!(left_elements, i, i);
-                    g = -Self::sign((s as f64).sqrt() as f32, f);
+                    g = -Self::sign(s.sqrt(), f);
                     h = f * g - s;
                     at!(left_elements, i, i) = f - g;
                     j = l;
@@ -180,7 +142,7 @@ impl IKMatrix {
             if i < row_count && i != column_count {
                 k = l;
                 while k < column_count {
-                    scale = (scale as f64 + Self::abs(at!(left_elements, i, k))) as f32;
+                    scale += at!(left_elements, i, k).abs();
                     k += 1;
                 }
                 if scale != 0.0 {
@@ -191,7 +153,7 @@ impl IKMatrix {
                         k += 1;
                     }
                     f = at!(left_elements, i, l);
-                    g = -Self::sign((s as f64).sqrt() as f32, f);
+                    g = -Self::sign(s.sqrt(), f);
                     h = f * g - s;
                     at!(left_elements, i, l) = f - g;
                     k = l;
@@ -221,10 +183,7 @@ impl IKMatrix {
                     }
                 }
             }
-            norm = Self::max(
-                norm,
-                (Self::abs(diagonal[i as usize]) + Self::abs(superdiagonal[i as usize])) as f32,
-            );
+            norm = norm.max(diagonal[i as usize].abs() + superdiagonal[i as usize].abs());
             i += 1;
         }
 
@@ -275,7 +234,7 @@ impl IKMatrix {
                 j += 1;
             }
             if g != 0.0 {
-                g = (1.0 / g as f64) as f32;
+                g = g.recip();
                 j = l;
                 while j < column_count {
                     s = 0.0;
@@ -317,11 +276,11 @@ impl IKMatrix {
                 nm = 0;
                 while l >= 0 {
                     nm = l - 1;
-                    if Self::vanishes(Self::abs(superdiagonal[l as usize]) as f32, norm) {
+                    if Self::vanishes(superdiagonal[l as usize].abs(), norm) {
                         needs_cancellation = false;
                         break;
                     }
-                    if Self::vanishes(Self::abs(diagonal[nm as usize]) as f32, norm) {
+                    if Self::vanishes(diagonal[nm as usize].abs(), norm) {
                         break;
                     }
                     l -= 1;
@@ -333,13 +292,13 @@ impl IKMatrix {
                     while i <= k {
                         f = s * superdiagonal[i as usize];
                         superdiagonal[i as usize] *= c;
-                        if Self::vanishes(Self::abs(f) as f32, norm) {
+                        if Self::vanishes(f.abs(), norm) {
                             break;
                         }
                         g = diagonal[i as usize];
-                        h = Self::hypotenuse(f, g);
+                        h = f.hypot(g);
                         diagonal[i as usize] = h;
-                        h = (1.0 / h as f64) as f32;
+                        h = h.recip();
                         c = g * h;
                         s = -f * h;
                         j = 0;
@@ -355,7 +314,7 @@ impl IKMatrix {
                 }
                 z = diagonal[k as usize];
                 if l == k {
-                    if (z as f64) < 0.0 {
+                    if z < 0.0 {
                         diagonal[k as usize] = -z;
                         j = 0;
                         while j < column_count {
@@ -374,9 +333,8 @@ impl IKMatrix {
                 y = diagonal[nm as usize];
                 g = superdiagonal[nm as usize];
                 h = superdiagonal[k as usize];
-                f = (((y - z) * (y + z) + (g - h) * (g + h)) as f64 / (2.0 * h as f64 * y as f64))
-                    as f32;
-                g = Self::hypotenuse(f, 1.0);
+                f = ((y - z) * (y + z) + (g - h) * (g + h)) / (2.0 * h * y);
+                g = f.hypot(1.0);
                 f = ((x - z) * (x + z) + h * ((y / (f + Self::sign(g, f))) - h)) / x;
 
                 s = 1.0;
@@ -388,7 +346,7 @@ impl IKMatrix {
                     y = diagonal[i as usize];
                     h = s * g;
                     g *= c;
-                    z = Self::hypotenuse(f, h);
+                    z = f.hypot(h);
                     superdiagonal[j as usize] = z;
                     c = f / z;
                     s = h / z;
@@ -404,10 +362,10 @@ impl IKMatrix {
                         at!(right_elements, jj, i) = z * c - x * s;
                         jj += 1;
                     }
-                    z = Self::hypotenuse(f, h);
+                    z = f.hypot(h);
                     diagonal[j as usize] = z;
                     if z != 0.0 {
-                        z = (1.0 / z as f64) as f32;
+                        z = z.recip();
                         c = f * z;
                         s = h * z;
                     }
@@ -440,19 +398,19 @@ impl IKMatrix {
 
         let mut singular_values = IKVector::new(self.columns);
         let mut right = IKMatrix::new(self.columns, self.columns);
-        let mut left = self.copy();
+        let mut left = *self;
 
         if !self.decompose_singular_values(&mut left, &mut singular_values, &mut right) {
             Log::warning("svdcmp: didnt approach a finite soln.");
         }
 
         for value_index in 0..singular_values.length as usize {
-            singular_values.elements[value_index] =
-                if (singular_values.elements[value_index] as f64) < 1e-6 {
-                    0.0
-                } else {
-                    (1.0 / singular_values.elements[value_index] as f64) as f32
-                };
+            singular_values.elements[value_index] = if singular_values.elements[value_index] < 1e-6
+            {
+                0.0
+            } else {
+                singular_values.elements[value_index].recip()
+            };
         }
 
         let mut right_scaled = IKMatrix::new(right.rows, right.columns);

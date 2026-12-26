@@ -199,7 +199,7 @@ impl NpcGroups {
                 ship.base.leader.set(leader);
             }
         }
-        let mut position = Vec3::new(0.0, 0.0, 0.0);
+        let mut position = Vec3::ZERO;
         let mut orientation = Mat3::IDENTITY;
         for ship in ships {
             required().get_placement(
@@ -287,10 +287,9 @@ impl NpcGroups {
     pub fn update_formation(npc: &Rc<dyn NpcDirectives>) {
         let formation = npc.npc_directives_base().formation.borrow().clone();
         let leader = npc.npc_directives_base().leader.get();
-        let mut offset = Vec3::new(0.0, 0.0, 0.0);
-        if let Some(formation) = formation {
-            offset = formation.get_position(npc.get_formation_position() as u32);
-        }
+        let offset = formation.map_or(Vec3::ZERO, |formation| {
+            formation.get_position(npc.get_formation_position() as u32)
+        });
         let parameters = ShipAiSetPersonalityParameters::new();
         if NpcDirectivesBase::is_follower(npc) {
             if let Some(lead) = Self::find_group_leader(leader) {
@@ -408,11 +407,11 @@ impl NpcGroups {
     }
     pub fn is_in_view_cone(position: Vec3, view: Affine3, range: f32, angle: f32) -> bool {
         let offset = position - view.translation;
-        if offset.length() > range {
+        let distance = offset.length();
+        if distance > range {
             return false;
         }
         let forward = -view.matrix3.z_axis;
-        let cosine = Vec3::dot(forward, offset) / (forward.length() * offset.length());
-        cosine as f64 >= ((angle * 0.5).to_radians() as f64).cos()
+        forward.dot(offset) / (forward.length() * distance) >= (angle * 0.5).to_radians().cos()
     }
 }

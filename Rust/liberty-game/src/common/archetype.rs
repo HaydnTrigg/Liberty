@@ -2706,16 +2706,8 @@ impl ArchetypeShip {
             exhaust_nozzle_count: Cell::new(Self::MAX_EXHAUST_NOZZLES),
             hold_size: Cell::new(0.0),
             linear_drag: Cell::new(Archetype::SHIP_LINEAR_DRAG),
-            angular_drag: Cell::new(Vec3::new(
-                Archetype::SHIP_ANGULAR_DRAG,
-                Archetype::SHIP_ANGULAR_DRAG,
-                Archetype::SHIP_ANGULAR_DRAG,
-            )),
-            steering_torque: Cell::new(Vec3::new(
-                Archetype::SHIP_STEERING_TORQUE,
-                Archetype::SHIP_STEERING_TORQUE,
-                Archetype::SHIP_STEERING_TORQUE,
-            )),
+            angular_drag: Cell::new(Vec3::splat(Archetype::SHIP_ANGULAR_DRAG)),
+            steering_torque: Cell::new(Vec3::splat(Archetype::SHIP_STEERING_TORQUE)),
             nudge_force: Cell::new(0.0),
             strafe_force: Cell::new(0.0),
             strafe_power_usage: Cell::new(0.0),
@@ -5676,7 +5668,7 @@ impl ArchetypeMunition {
                 |archetype: &Rc<ArchetypeMunition>, ini| {
                     archetype
                         .seeker_fov_cosine
-                        .set(((ini.get_float(0).to_radians()) as f64).cos() as f32);
+                        .set(ini.get_float(0).to_radians().cos());
                 },
             )
             .with(

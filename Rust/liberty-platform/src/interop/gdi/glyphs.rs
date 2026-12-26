@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use glam::Vec2;
 use skrifa::font::glyph::outline::DropoutControl;
 use skrifa::raw::TableProvider;
 use skrifa::raw::tables::gasp::GaspRangeBehavior;
@@ -213,59 +214,53 @@ impl ScaledFace {
 
 #[derive(Default)]
 struct Outline {
-    lines: Vec<[[f32; 2]; 2]>,
-    start: [f32; 2],
-    last: [f32; 2],
+    lines: Vec<[Vec2; 2]>,
+    start: Vec2,
+    last: Vec2,
 }
 
 impl PathSink for Outline {
     fn move_to(&mut self, x: f32, y: f32) {
-        self.start = [x, y];
+        self.start = Vec2::new(x, y);
         self.last = self.start;
     }
 
     fn line_to(&mut self, x: f32, y: f32) {
-        self.lines.push([self.last, [x, y]]);
-        self.last = [x, y];
+        let point = Vec2::new(x, y);
+        self.lines.push([self.last, point]);
+        self.last = point;
     }
 
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
-        let [from_x, from_y] = self.last;
-        let toward = |from: f32, control: f32| from + (control - from) * 2.0 / 3.0;
-        self.curve_to(
-            toward(from_x, cx),
-            toward(from_y, cy),
-            toward(x, cx),
-            toward(y, cy),
-            x,
-            y,
-        );
+        let (control, to) = (Vec2::new(cx, cy), Vec2::new(x, y));
+        let first = self.last.lerp(control, 2.0 / 3.0);
+        let second = to.lerp(control, 2.0 / 3.0);
+        self.curve_to(first.x, first.y, second.x, second.y, x, y);
     }
 
     fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-        let [from_x, from_y] = self.last;
+        let from = self.last;
+        let (first, second, to) = (Vec2::new(cx0, cy0), Vec2::new(cx1, cy1), Vec2::new(x, y));
         for step in 1..=CURVE_STEPS {
             let t = step as f32 / CURVE_STEPS as f32;
             let u = 1.0 - t;
-            let at = |from: f32, first: f32, second: f32, to: f32| {
-                u * u * u * from
-                    + 3.0 * u * u * t * first
-                    + 3.0 * u * t * t * second
-                    + t * t * t * to
-            };
-            self.line_to(at(from_x, cx0, cx1, x), at(from_y, cy0, cy1, y));
+            let point = from * (u * u * u)
+                + first * (3.0 * u * u * t)
+                + second * (3.0 * u * t * t)
+                + to * (t * t * t);
+            self.line_to(point.x, point.y);
         }
     }
 
     fn close(&mut self) {
-        self.line_to(self.start[0], self.start[1]);
+        self.line_to(self.start.x, self.start.y);
     }
 }
 
 impl Outline {
     fn slant(&mut self) {
         for point in self.lines.iter_mut().flatten() {
-            point[0] += (point[1] * ITALIC_SLOPE * OUTLINE_UNITS).round() / OUTLINE_UNITS;
+            point.x += (point.y * ITALIC_SLOPE * OUTLINE_UNITS).round() / OUTLINE_UNITS;
         }
     }
 
@@ -301,20 +296,17 @@ impl Outline {
             return Glyph::default();
         }
         let samples = if smooth { SMOOTH_SAMPLES } else { 1 };
-        let extreme = |axis: usize, pick: fn(f32, f32) -> f32| {
-            self.lines
-                .iter()
-                .flatten()
-                .map(|point| point[axis])
-                .reduce(pick)
-                .unwrap_or_default()
-        };
-        let low = [0, 1].map(|axis| extreme(axis, f32::min).floor() as i32);
-        let size = [0, 1].map(|axis| extreme(axis, f32::max).ceil() as i32 - low[axis]);
+        let (minimum, maximum) = self.lines.iter().flatten().fold(
+            (Vec2::INFINITY, Vec2::NEG_INFINITY),
+            |(minimum, maximum), &point| (minimum.min(point), maximum.max(point)),
+        );
+        let low = minimum.floor().as_ivec2();
+        let size = maximum.ceil().as_ivec2() - low;
+        let origin = low.as_vec2();
         for point in self.lines.iter_mut().flatten() {
-            *point = [0, 1].map(|axis| (point[axis] - low[axis] as f32) * samples as f32 - 0.5);
+            *point = (*point - origin) * samples as f32 - 0.5;
         }
-        let grid = size.map(|size| size * samples);
+        let grid = size * samples;
         let strides = [1, grid[0]];
         let restore = dropout.is_enabled() && !smooth;
         let mut inside = vec![false; (grid[0] * grid[1]) as usize];
@@ -333,7 +325,7 @@ impl Outline {
                 }
             }
         }
-        let [width, height] = size;
+        let [width, height] = size.to_array();
         let mut coverage = vec![0; (width * height) as usize];
         for (index, _) in inside.iter().enumerate().filter(|(_, inside)| **inside) {
             let (column, row) = (

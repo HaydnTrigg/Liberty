@@ -43,7 +43,7 @@ use crate::common::launcher_equip_destruct;
 use crate::common::launcher_equip_disconnect;
 use crate::common::launcher_equip_fire;
 use crate::common::launcher_equip_update;
-use glam::{Mat3, Vec3};
+use glam::{Mat3, Vec3, Vec3Swizzles};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::JointType;
 use liberty_platform::Log;
@@ -149,7 +149,7 @@ impl GunEquip {
         let yaw_axis = if self.yaw_joint.joint.borrow().is_some() {
             parent * root_joint_info.axis
         } else {
-            parent * (root_joint_info.relative_orientation * Vec3::new(0.0, 1.0, 0.0))
+            parent * (root_joint_info.relative_orientation * Vec3::Y)
         };
         let pitch_axis;
         let pitch = self.pitch_joint.joint.borrow().clone();
@@ -163,14 +163,9 @@ impl GunEquip {
             pitch_axis = root
                 .as_ref()
                 .map_or(Mat3::IDENTITY, |root| root.orientation())
-                * Vec3::new(1.0, 0.0, 0.0);
+                * Vec3::X;
         }
-        let cross_axis = Vec3::cross(pitch_axis, yaw_axis);
-        let frame = Mat3::from_cols(
-            Vec3::new(pitch_axis.x, pitch_axis.y, pitch_axis.z),
-            Vec3::new(yaw_axis.x, yaw_axis.y, yaw_axis.z),
-            Vec3::new(cross_axis.x, cross_axis.y, cross_axis.z),
-        );
+        let frame = Mat3::from_cols(pitch_axis, yaw_axis, pitch_axis.cross(yaw_axis));
         self.turret_frame.set(parent.transpose() * frame);
     }
     pub fn decompose_joint_motion(&self, direction: Vec3, yaw: &mut f32, pitch: &mut f32) {
@@ -180,7 +175,7 @@ impl GunEquip {
         let frame = parent * self.turret_frame.get();
         let local = frame.transpose() * direction;
         *yaw = local.x.atan2(-local.z);
-        *pitch = (local.y / (local.x * local.x + local.z * local.z).sqrt()).atan();
+        *pitch = (local.y / local.xz().length()).atan();
     }
     pub fn locate_joints(&self) {
         let root = self
@@ -246,9 +241,8 @@ impl GunEquip {
         self.target_point_age.set(0.0);
     }
     pub fn can_see_target_point(&self, point: Vec3, angle: f32) -> bool {
-        let mut direction = point - self.get_barrel_world_position(0);
-        direction = direction.normalize();
-        Vec3::dot(self.get_barrel_world_direction(0), direction) > angle.cos()
+        let direction = (point - self.get_barrel_world_position(0)).normalize();
+        self.get_barrel_world_direction(0).dot(direction) > angle.cos()
     }
     pub fn can_see_target_object(&self, angle: f32) -> bool {
         if self.current_target().is_none() {
@@ -358,7 +352,7 @@ impl GunEquip {
         speed: f32,
         time: &mut f32,
     ) -> bool {
-        let linear_term = Vec3::dot(position, velocity);
+        let linear_term = position.dot(velocity);
         let quadratic_term = velocity.length_squared() - speed * speed;
         let discriminant = linear_term * linear_term - position.length_squared() * quadratic_term;
         if discriminant < 0.0 {
@@ -555,15 +549,15 @@ impl LauncherEquip for GunEquip {
             launcher_equip_compute_launch_info_one_barrel(self, launch, barrel, aim);
         }
         if self.gun_archetype().dispersion_angle.get() > 0.0 {
-            let mut axis = Vec3::cross(RandomPoints::vector_of_length(1.0), launch.velocity.get());
+            let velocity = launch.velocity.get();
             let dispersion = self.gun_archetype().dispersion_angle.get();
-            let speed = launch.velocity.get().length();
+            let speed = velocity.length();
             let length = (GameRandom::next_single() * dispersion).tan() * speed;
-            axis = axis.normalize() * length;
-            let mut velocity = launch.velocity.get();
-            velocity += axis;
-            velocity = velocity.normalize() * speed;
-            launch.velocity.set(velocity);
+            let axis = RandomPoints::vector_of_length(1.0)
+                .cross(velocity)
+                .normalize()
+                * length;
+            launch.velocity.set((velocity + axis).normalize() * speed);
             launch
                 .orientation
                 .set(OrientationMatrices::look(launch.velocity.get()));
@@ -642,7 +636,7 @@ impl GunEquipJointChannel {
         if self.joint.borrow().is_some() {
             let mut difference = (self.current.get() - self.target.get()).abs();
             if !self.limited.get() && difference > PI {
-                difference = 2.0 * PI - difference;
+                difference = TAU - difference;
             }
             return difference < tolerance;
         }
@@ -738,7 +732,7 @@ impl AnimationDatabaseManualChannel for GunEquipJointChannel {
             angle = state[0];
         }
         self.settled
-            .set((((self.current.get() - angle).abs()) as f64) < 0.0001);
+            .set((self.current.get() - angle).abs() < 0.0001);
         self.current.set(angle);
     }
     fn get_instance(&self) -> Option<Rc<EngineInstance>> {

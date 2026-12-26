@@ -196,7 +196,7 @@ impl PlayerData {
     pub fn with_body_parts<R>(f: impl FnOnce(&RefCell<Vec<Rc<BodyPartKey>>>) -> R) -> R {
         PLAYER_DATA_BODY_PARTS.with(f)
     }
-    pub const MAX_DISTANCE_FROM_SYSTEM_CENTER: f64 = 750000.0;
+    pub const MAX_DISTANCE_FROM_SYSTEM_CENTER: f32 = 750000.0;
     pub fn with_cheat_reasons<R>(f: impl FnOnce(&RefCell<Vec<Option<String>>>) -> R) -> R {
         PLAYER_DATA_CHEAT_REASONS.with(f)
     }
@@ -228,7 +228,7 @@ impl PlayerData {
             failed_save_count: Cell::new(0),
             client: Cell::new(Default::default()),
             cheat_reported: Cell::new(false),
-            position: Cell::new(Vec3::default()),
+            position: Cell::new(Vec3::ZERO),
             orientation: Cell::new(Mat3::IDENTITY),
             weapon_groups: RefCell::new(String::new()),
             mission_log: RefCell::new(Vec::new()),
@@ -290,7 +290,7 @@ impl PlayerData {
                 continue;
             }
             found = true;
-            data.position.set(Vec3::default());
+            data.position.set(Vec3::ZERO);
             data.orientation.set(Mat3::IDENTITY);
             data.system.set(SystemId::none());
             data.base_2.set(BaseId::none());
@@ -413,11 +413,11 @@ impl PlayerData {
                     data.money
                         .set(FloatConversion::float_to_int(ini.get_float(0)));
                 } else if ini.is_value("pos") {
-                    let mut position = data.position.get();
-                    position.x = ini.get_float(0);
-                    position.y = ini.get_float(1);
-                    position.z = ini.get_float(2);
-                    data.position.set(position);
+                    data.position.set(Vec3::new(
+                        ini.get_float(0),
+                        ini.get_float(1),
+                        ini.get_float(2),
+                    ));
                 } else if ini.is_value("rotate") {
                     let angles = Vec3::new(ini.get_float(0), ini.get_float(1), ini.get_float(2));
                     data.orientation
@@ -802,7 +802,7 @@ impl PlayerData {
         if self.ship.get() == ObjectId::none() && !self.base_2.get().is_valid() {
             self.base_2.set(self.last_base.get());
         }
-        let mut ship_position = Vec3::new(0.0, 0.0, 0.0);
+        let mut ship_position = Vec3::ZERO;
         let mut ship_orientation = Mat3::IDENTITY;
         let base_info = Universe::get_base(self.base_2.get());
         let mut live_object: Option<Rc<dyn ServerObject>> = None;
@@ -1147,12 +1147,7 @@ impl PlayerData {
         let Some(object) = object else {
             return true;
         };
-        let x = position.x as f64;
-        let y = position.y as f64;
-        let z = position.z as f64;
-        if x * x + y * y + z * z
-            > Self::MAX_DISTANCE_FROM_SYSTEM_CENTER * Self::MAX_DISTANCE_FROM_SYSTEM_CENTER
-        {
+        if position.length() > Self::MAX_DISTANCE_FROM_SYSTEM_CENTER {
             object.object_destroyed(DestroyType::Fuse, self.ship.get());
             return false;
         }
@@ -1558,7 +1553,7 @@ impl PlayerData {
         *self.comm_costume.borrow_mut() = Costume::new();
         *self.voice.borrow_mut() = String::new();
         *self.base_costume.borrow_mut() = Costume::new();
-        self.position.set(Vec3::default());
+        self.position.set(Vec3::ZERO);
         self.orientation.set(Mat3::IDENTITY);
         self.money.set(666);
         self.skip_autosave.set(false);

@@ -239,7 +239,7 @@ impl ThornEventBase {
 }
 
 pub(crate) fn interpolate_f32(start: f32, target: f32, percent: f32) -> f32 {
-    ((target as f64 - start as f64) * percent as f64 + start as f64) as f32
+    (target - start) * percent + start
 }
 
 pub(crate) fn interpolate_i32(start: i32, target: i32, percent: f32) -> i32 {
@@ -252,11 +252,7 @@ pub(crate) fn interpolate_u32(start: u32, target: u32, percent: f32) -> u32 {
 }
 
 pub(crate) fn interpolate_vector(start: Vec3, target: Vec3, percent: f32) -> Vec3 {
-    Vec3::new(
-        interpolate_f32(start.x, target.x, percent),
-        interpolate_f32(start.y, target.y, percent),
-        interpolate_f32(start.z, target.z, percent),
-    )
+    start.lerp(target, percent)
 }
 
 pub(crate) fn get_step(percent: f32, last_percent: &Cell<f32>) -> f32 {

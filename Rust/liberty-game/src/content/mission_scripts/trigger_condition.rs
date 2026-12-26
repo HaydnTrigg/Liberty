@@ -153,10 +153,7 @@ impl TriggerConditionBase {
             && mission.required_owner_player().get_system().is_some()
     }
     pub fn squared_distance(first: Vec3, second: Vec3) -> f32 {
-        let delta_x = first.x - second.x;
-        let delta_y = first.y - second.y;
-        let delta_z = first.z - second.z;
-        delta_x * delta_x + delta_y * delta_y + delta_z * delta_z
+        first.distance_squared(second)
     }
     pub fn read_base(ini: &mut IniReader, base: &mut BaseId) {
         let name =

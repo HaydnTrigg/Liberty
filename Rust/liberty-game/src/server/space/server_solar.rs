@@ -87,18 +87,12 @@ impl ServerSolar {
         let r#type = self.get_object_type();
         if r#type == ObjectType::JumpGate || r#type == ObjectType::JumpHole {
             let transform = self.get_transform();
-            let angle = (f64::from(GameRandom::next_single()) * (2.0 * f64::from(PI))) as f32;
-            let offset = Vec3::new(
-                (f64::from(angle).cos() * 500.0) as f32,
-                (f64::from(angle).sin() * 500.0) as f32,
-                -350.0,
-            );
-            *position = transform.transform_point3(offset);
+            let (sin, cos) = (GameRandom::next_single() * (2.0 * PI)).sin_cos();
+            *position = transform.transform_point3(Vec3::new(cos * 500.0, sin * 500.0, -350.0));
             *orientation = transform.matrix3;
         } else if r#type == ObjectType::AirlockGate {
             *position = self.get_position();
-            *orientation = self.get_orientation();
-            *orientation = Mat3::from_rotation_y(PI) * *orientation;
+            *orientation = Mat3::from_rotation_y(PI) * self.get_orientation();
         } else {
             Log::error("Invalid type in ServerSolar.GetArrivalPoint");
             *position = Vec3::new(35000.0, 0.0, 35000.0);

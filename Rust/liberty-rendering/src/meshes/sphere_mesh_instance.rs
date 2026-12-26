@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::scene::{EngineInstance, EngineInstanceRef};
 use liberty_graphics::RenderPipelineRef;
-use liberty_platform::{FloatConversion, PrimitiveType};
+use liberty_platform::PrimitiveType;
 
 use crate::PipelineExtensions;
 use crate::materials::{DrawOptions, MaterialContext, MaterialRef};
@@ -21,8 +21,6 @@ const MIN_LEVEL: i32 = 3;
 const DEFAULT_MAX_LEVEL: i32 = 9;
 
 const CUBE_CORNER: f32 = 0.57735026;
-
-const CUBE_CORNER_LIMIT: f64 = 0.577350269;
 
 const FACE_NORMALS: [Vec3; 6] = [
     Vec3::new(0.0, 0.0, 1.0),
@@ -129,26 +127,16 @@ impl SphereMeshInstance {
             self.archetype.data().atmosphere_scale() * self.archetype.data().radius();
 
         let position = camera.position();
-        let mut to_camera = Vec3::new(
-            position.x - object_to_world.translation.x,
-            position.y - object_to_world.translation.y,
-            position.z - object_to_world.translation.z,
-        );
-        let distance =
-            (to_camera.x * to_camera.x + to_camera.z * to_camera.z + to_camera.y * to_camera.y)
-                .sqrt();
+        let offset = position - object_to_world.translation;
+        let distance = offset.length();
         let inverse_distance = 1.0 / distance;
-        to_camera = Vec3::new(
-            to_camera.x * inverse_distance,
-            to_camera.y * inverse_distance,
-            to_camera.z * inverse_distance,
-        );
+        let to_camera = offset * inverse_distance;
 
         let mut nearest_face: i32 = -1;
         let mut nearest_dot = -1.0f32;
         for (face, face_normal) in FACE_NORMALS.iter().enumerate() {
             let normal = object_to_world.matrix3 * *face_normal;
-            let dot = to_camera.x * normal.x + to_camera.z * normal.z + to_camera.y * normal.y;
+            let dot = to_camera.dot(normal);
             if dot > nearest_dot {
                 nearest_dot = dot;
                 nearest_face = face as i32;
@@ -252,13 +240,9 @@ impl SphereMeshInstance {
     }
 
     fn update_tessellation(&self, error: f32) {
-        let angle = ((1.0f32 - error / self.radius) as f64).acos();
-        let exact = 2.0 * ((std::f64::consts::PI * 0.5 / angle).log10() / 2.0f64.log10()) + 0.5;
-        let mut level = if exact.is_finite() {
-            FloatConversion::double_to_int(exact)
-        } else {
-            0
-        };
+        let angle = (1.0 - error / self.radius).acos();
+        let exact = 2.0 * (std::f32::consts::FRAC_PI_2 / angle).log2() + 0.5;
+        let mut level = if exact.is_finite() { exact as i32 } else { 0 };
         level = level.max(MIN_LEVEL).min(self.max_level.get());
         if level == self.current_level.get() && !self.dirty.get() {
             return;
@@ -269,12 +253,7 @@ impl SphereMeshInstance {
     }
 
     fn horizon(inverse_distance: f32, sphere_radius: f32) -> f32 {
-        let horizon = inverse_distance * sphere_radius;
-        if horizon as f64 > CUBE_CORNER_LIMIT {
-            CUBE_CORNER
-        } else {
-            horizon
-        }
+        (inverse_distance * sphere_radius).min(CUBE_CORNER)
     }
 
     fn mark_visible(
@@ -285,10 +264,7 @@ impl SphereMeshInstance {
         visible: &mut [bool; 8],
     ) {
         for &corner in FACE_CORNERS[face].iter() {
-            let direction = corners[corner];
-            visible[corner] =
-                to_camera.z * direction.z + to_camera.y * direction.y + to_camera.x * direction.x
-                    > horizon;
+            visible[corner] = to_camera.dot(corners[corner]) > horizon;
         }
     }
 
@@ -302,8 +278,8 @@ impl SphereMeshInstance {
     }
 
     fn make_face_rotations() -> [Affine3; 6] {
-        let half_turn = std::f64::consts::PI as f32;
-        let quarter_turn = (std::f64::consts::PI * 0.5) as f32;
+        let half_turn = std::f32::consts::PI;
+        let quarter_turn = std::f32::consts::FRAC_PI_2;
         [
             Affine3::IDENTITY,
             Self::about_y(quarter_turn),

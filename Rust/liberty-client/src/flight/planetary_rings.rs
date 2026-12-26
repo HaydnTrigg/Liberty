@@ -10,7 +10,7 @@ use crate::common::Shape;
 use crate::common::ShapeMap;
 use crate::common::ShapeMapBase;
 use crate::flight::RingClouds;
-use glam::{Affine3, Vec3};
+use glam::{Affine3, Vec3, Vec3Swizzles};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
@@ -30,7 +30,7 @@ use liberty_rendering::materials::MaterialStates;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
-use std::f32::consts::PI;
+use std::f32::consts::TAU;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -234,25 +234,17 @@ impl PlanetaryRingsPlanetRing {
         let outer = zone.get_size().x;
         let inner = zone.get_size().y;
         let segment_count = self.segment_count.get();
-        let step = (2.0 * f64::from(PI) / f64::from(segment_count)) as f32;
+        let step = TAU / segment_count as f32;
         let mut angle = 0.0f32;
 
         let vertex_count = segment_count * 2;
         let mut vertices = Vec::with_capacity(vertex_count as usize);
         let zone_transform = zone.get_transform();
         for _ in 0..segment_count {
-            let sine = angle.sin();
-            let cosine = angle.cos();
-            vertices.push(zone_transform.transform_point3(Vec3::new(
-                sine * outer,
-                0.0,
-                cosine * outer,
-            )));
-            vertices.push(zone_transform.transform_point3(Vec3::new(
-                sine * inner,
-                0.0,
-                cosine * inner,
-            )));
+            let (sine, cosine) = angle.sin_cos();
+            let direction = Vec3::new(sine, 0.0, cosine);
+            vertices.push(zone_transform.transform_point3(direction * outer));
+            vertices.push(zone_transform.transform_point3(direction * inner));
             angle += step;
         }
 
@@ -270,36 +262,15 @@ impl PlanetaryRingsPlanetRing {
 
             let first_vertex = 2 * piece.first_segment.get();
             let last_vertex = 2 * piece.last_segment.get() + 1;
-            let mut low = Vec3::default();
-            let mut high = Vec3::default();
+            let mut low = vertices[Self::wrap_vertex(first_vertex, vertex_count) as usize];
+            let mut high = low;
             for vertex_index in first_vertex..=last_vertex {
-                let vertex: Vec3 = vertices[Self::wrap_vertex(vertex_index, vertex_count) as usize];
-                if vertex_index == first_vertex {
-                    high = vertex;
-                    low = vertex;
-                }
-                if vertex.x < low.x {
-                    low.x = vertex.x;
-                } else if vertex.x > high.x {
-                    high.x = vertex.x;
-                }
-                if vertex.y < low.y {
-                    low.y = vertex.y;
-                } else if vertex.y > high.y {
-                    high.y = vertex.y;
-                }
-                if vertex.z < low.z {
-                    low.z = vertex.z;
-                } else if vertex.z > high.z {
-                    high.z = vertex.z;
-                }
+                let vertex = vertices[Self::wrap_vertex(vertex_index, vertex_count) as usize];
+                low = low.min(vertex);
+                high = high.max(vertex);
             }
 
-            let center = Vec3::new(
-                (high.x + low.x) * 0.5,
-                (high.y + low.y) * 0.5,
-                (high.z + low.z) * 0.5,
-            );
+            let center = low.midpoint(high);
             piece.center.set(center);
             piece.radius.set((high - center).length());
             pieces.push(piece);
@@ -529,7 +500,7 @@ impl UniverseZoneImmersion for PlanetaryRingsPlanetRing {
 
         let mut fade = 0.0f32;
         if vertical_fade > 0.0 {
-            let distance_squared = local.z * local.z + local.x * local.x;
+            let distance_squared = local.xz().length_squared();
             if distance_squared > outer_fade_squared {
                 fade = 0.0;
             } else if distance_squared > outer_squared {

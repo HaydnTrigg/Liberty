@@ -46,13 +46,11 @@ pub trait IRemotePhysicsSimulation: Any {
         self.position().get_sample(0)
     }
     fn reset(&self) {
-        let zero = Vec3::new(0.0, 0.0, 0.0);
-
         let state = self.simulation_state();
-        state.predicted_velocity.set(zero);
-        state.blend_start_velocity.set(zero);
-        state.blend_end_velocity.set(zero);
-        state.predicted_position.set(zero);
+        state.predicted_velocity.set(Vec3::ZERO);
+        state.blend_start_velocity.set(Vec3::ZERO);
+        state.blend_end_velocity.set(Vec3::ZERO);
+        state.predicted_position.set(Vec3::ZERO);
         state.sample_count.set(0);
         state.converge_time.set(0.0);
         state.simulation_time.set(0.0);
@@ -78,28 +76,24 @@ pub trait IRemotePhysicsSimulation: Any {
         orientation_y.normalize_tracked_position();
 
         let x_axis = orientation_x.get_projected_position();
-        let mut y_axis = orientation_y.get_projected_position();
-        y_axis = y_axis - x_axis * Vec3::dot(x_axis, y_axis);
-        y_axis *= 1.0 / y_axis.length();
-        let z_axis = Vec3::cross(x_axis, y_axis);
+        let y_projected = orientation_y.get_projected_position();
+        let y_axis = (y_projected - x_axis * x_axis.dot(y_projected)).normalize();
+        let z_axis = x_axis.cross(y_axis);
         state
             .predicted_orientation
-            .set(Quat::from_mat3(&Mat3::from_cols(
-                Vec3::new(x_axis.x, x_axis.y, x_axis.z),
-                Vec3::new(y_axis.x, y_axis.y, y_axis.z),
-                Vec3::new(z_axis.x, z_axis.y, z_axis.z),
-            )));
+            .set(Quat::from_mat3(&Mat3::from_cols(x_axis, y_axis, z_axis)));
         state
             .predicted_position
             .set(position_vector.get_projected_position());
         let simulation_time = state.simulation_time.get();
         let converge_time = state.converge_time.get();
         if simulation_time < converge_time {
-            state.predicted_velocity.set(Vec3::lerp(
-                state.blend_start_velocity.get(),
-                state.blend_end_velocity.get(),
-                (simulation_time / converge_time) as f32,
-            ));
+            state
+                .predicted_velocity
+                .set(state.blend_start_velocity.get().lerp(
+                    state.blend_end_velocity.get(),
+                    (simulation_time / converge_time) as f32,
+                ));
         } else {
             state
                 .predicted_velocity
@@ -115,14 +109,12 @@ pub trait IRemotePhysicsSimulation: Any {
             return true;
         }
 
-        let mut scale = 1.0;
-        let distance = (observer - position).length();
-        if distance as f64 > 500.0 {
-            scale = distance as f64 * 0.002;
-            if scale > 10.0 {
-                scale = 10.0;
-            }
-        }
+        let distance = observer.distance(position);
+        let scale = if distance > 500.0 {
+            (f64::from(distance) * 0.002).min(10.0)
+        } else {
+            1.0
+        };
 
         let mut sync = false;
         if self.position().position_error(position)

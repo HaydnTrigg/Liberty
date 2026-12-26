@@ -162,10 +162,10 @@ impl PacketBase {
         value as i64
     }
     pub fn pack_unit(value: f32) -> i8 {
-        Self::truncate(value as f64 * 127.0) as i8
+        Self::truncate(f64::from(value * 127.0)) as i8
     }
     pub fn unpack_unit(value: i8) -> f32 {
-        (value as f64 * (1.0 / 127.0)) as f32
+        f32::from(value) / 127.0
     }
     pub fn current_cursor(&self) -> Rc<PacketBufferCursor> {
         self.cursor.borrow().clone()
@@ -370,19 +370,14 @@ pub trait Packet: Any {
         self.write_u_int32(value.to_bits())
     }
     fn write_vector(&self, value: Vec3) -> bool {
-        let mut bytes = [0u8; 12];
-        bytes[0..4].copy_from_slice(&value.x.to_le_bytes());
-        bytes[4..8].copy_from_slice(&value.y.to_le_bytes());
-        bytes[8..12].copy_from_slice(&value.z.to_le_bytes());
-        self.write_raw(&bytes)
+        self.write_raw(&value.to_array().map(f32::to_le_bytes).concat())
     }
     fn write_quaternion(&self, value: Quat) -> bool {
-        let mut bytes = [0u8; 16];
-        bytes[0..4].copy_from_slice(&value.w.to_le_bytes());
-        bytes[4..8].copy_from_slice(&value.x.to_le_bytes());
-        bytes[8..12].copy_from_slice(&value.y.to_le_bytes());
-        bytes[12..16].copy_from_slice(&value.z.to_le_bytes());
-        self.write_raw(&bytes)
+        self.write_raw(
+            &[value.w, value.x, value.y, value.z]
+                .map(f32::to_le_bytes)
+                .concat(),
+        )
     }
     fn write_u_int32s(&self, values: &[u32], count: u32) -> bool {
         let Some(at) = self.take(count as u64 * 4, PacketResult::WriteFailed) else {
@@ -532,25 +527,19 @@ pub trait Packet: Any {
         let Some(at) = self.take(12, PacketResult::ReadFailed) else {
             return false;
         };
-        let bytes = self.packet_base().get::<12>(at);
-        *value = Vec3::new(
-            f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
-            f32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
-            f32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]),
-        );
+        *value = Vec3::from_array(std::array::from_fn(|index| {
+            f32::from_le_bytes(self.packet_base().get::<4>(at + index * 4))
+        }));
         true
     }
     fn read_quaternion(&self, value: &mut Quat) -> bool {
         let Some(at) = self.take(16, PacketResult::ReadFailed) else {
             return false;
         };
-        let bytes = self.packet_base().get::<16>(at);
-        *value = Quat::from_xyzw(
-            f32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
-            f32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]),
-            f32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]),
-            f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
-        );
+        let [w, x, y, z]: [f32; 4] = std::array::from_fn(|index| {
+            f32::from_le_bytes(self.packet_base().get::<4>(at + index * 4))
+        });
+        *value = Quat::from_xyzw(x, y, z, w);
         true
     }
     fn read_u_int32s(&self, values: &mut [u32], count: u32) -> bool {

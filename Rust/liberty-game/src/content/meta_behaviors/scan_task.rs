@@ -502,10 +502,7 @@ impl ScanTask {
                         &mut orientation,
                     );
 
-                    let delta = self.required_owner().get_position() - position;
-                    let distance = ((delta.y * delta.y + delta.z * delta.z + delta.x * delta.x)
-                        as f64)
-                        .sqrt() as f32;
+                    let distance = self.required_owner().get_position().distance(position);
                     if distance < self.scan_range.get() as f32 {
                         self.state
                             .set(if self.state.get() == ScanState::Approaching {

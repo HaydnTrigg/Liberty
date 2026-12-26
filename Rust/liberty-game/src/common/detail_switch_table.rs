@@ -2,7 +2,6 @@ use crate::common::IniReaderExtensionsTrait;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
-use std::f64::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -50,10 +49,7 @@ impl DetailSwitchTable {
         1.0
     }
     pub fn adjust_distance(&self, distance: f32, new_fov: f32) -> f32 {
-        const DEGREES_TO_RADIANS: f32 = (PI / 180.0) as f32;
-        let new_tangent = ((new_fov * DEGREES_TO_RADIANS) as f64).tan() as f32;
-        let tangent = ((self.fov.get() * DEGREES_TO_RADIANS) as f64).tan() as f32;
-        distance * (new_tangent / tangent)
+        distance * (new_fov.to_radians().tan() / self.fov.get().to_radians().tan())
     }
     fn add_table_entry(&self, distance: f32, value: f32) {
         self.table.borrow_mut().push((distance, value));

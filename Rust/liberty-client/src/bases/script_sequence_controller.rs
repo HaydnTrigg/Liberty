@@ -77,7 +77,7 @@ impl ScriptSequenceController {
             }
         }
 
-        if !self.update_volume((milliseconds as f64 * 0.001) as f32) {
+        if !self.update_volume(milliseconds as f32 * 0.001) {
             return;
         }
 
@@ -168,7 +168,7 @@ impl ScriptSequenceController {
         self.target_volume.set(target);
         if seconds > 0.0 {
             self.fade_rate
-                .set((((target - self.volume.get()) as f64).abs() / seconds as f64) as f32);
+                .set((target - self.volume.get()).abs() / seconds);
         } else {
             self.fade_rate.set(1000000.0);
         }

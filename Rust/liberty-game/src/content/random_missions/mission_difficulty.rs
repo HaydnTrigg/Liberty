@@ -51,31 +51,30 @@ impl MissionDifficulty {
         if !GameApi::single_player() {
             let mut difficulty = high;
             if GameRandom::next(3) != 0 {
-                difficulty = ((Self::DIFFICULTY_STEP as f64)
-                    .powf(2.0 * GameRandom::next(3) as f64 + 2.0)
-                    * high as f64) as f32;
+                difficulty =
+                    Self::DIFFICULTY_STEP.powf(2.0 * GameRandom::next(3) as f32 + 2.0) * high;
             }
             difficulty = Difficulty::clamp(difficulty);
-            return (difficulty as f64 - Self::random_curve() * (difficulty - low) as f64) as f32;
+            return difficulty - Self::random_curve() * (difficulty - low);
         }
-        let spread = (Self::DIFFICULTY_STEP as f64).powf(Self::DIFFICULTY_RANGE as f64);
+        let spread = Self::DIFFICULTY_STEP.powf(Self::DIFFICULTY_RANGE);
         let rank_difficulty = Self::find_rank_difficulty(player.story_state.get());
-        let mut lowest = Difficulty::clamp((rank_difficulty as f64 / spread) as f32);
-        let highest = Difficulty::clamp((rank_difficulty as f64 * spread) as f32);
+        let mut lowest = Difficulty::clamp(rank_difficulty / spread);
+        let highest = Difficulty::clamp(rank_difficulty * spread);
         if highest <= low {
             return Self::NONE;
         }
         if highest >= high {
-            let mut bottom = (high as f64 / spread) as f32;
+            let mut bottom = high / spread;
             if low > bottom {
                 bottom = low;
             }
-            return (high as f64 - Self::random_curve() * (high - bottom) as f64) as f32;
+            return high - Self::random_curve() * (high - bottom);
         }
         if lowest < low {
             lowest = low;
         }
-        (highest as f64 - Self::random_curve() * (highest - lowest) as f64) as f32
+        highest - Self::random_curve() * (highest - lowest)
     }
     pub fn compare_to_player(player: &Rc<ContentPlayer>, difficulty: f32) -> i32 {
         let own = Self::find_rank_difficulty(player.story_state.get());
@@ -91,8 +90,8 @@ impl MissionDifficulty {
     pub fn census_rank_difficulties() -> Vec<RankDifficulty> {
         ContentModule::current().rank_difficulties.borrow().clone()
     }
-    pub fn random_curve() -> f64 {
-        (GameRandom::next_single() as f64 * (PI as f64 / 2.0)).cos()
+    pub fn random_curve() -> f32 {
+        (GameRandom::next_single() * (PI / 2.0)).cos()
     }
     pub fn find_rank_difficulty(state: StoryState) -> f32 {
         let module = ContentModule::current();

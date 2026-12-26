@@ -174,8 +174,7 @@ impl FLDustAppearance {
                 let alpha = properties.alpha.sample(parameter, age_fraction) * fade;
                 let half_size = Self::particle_radius(node, particle) * 0.5;
                 let motion = position - particle.data.view_position;
-                let mut screen_direction = position.cross(motion).cross(position);
-                FxMath::fast_normalize(&mut screen_direction);
+                let mut screen_direction = position.cross(motion).cross(position).normalize();
                 let velocity = motion * STRETCH_SCALE / frame_seconds;
                 let mut reach = velocity.dot(screen_direction) * 0.5;
                 if reach < 0.025 {

@@ -8,7 +8,7 @@ use crate::common::SpaceObject;
 use crate::common::SystemId;
 use crate::common::ai::BehaviorManager;
 use crate::game_random::GameRandom;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Quat, Vec3};
 use std::cell::Cell;
 use std::f32::consts::PI;
 use std::rc::Rc;
@@ -145,9 +145,9 @@ impl PathfindRay {
                 || simple_type == ObjectType::Capital)
                 && simple_type != own_type
             {
-                let distance = (hit.position.get() - origin).length();
+                let distance = hit.position.get().distance(origin);
 
-                if has_destination && (destination - origin).length() < distance {
+                if has_destination && destination.distance(origin) < distance {
                     blockage.reset();
                     return;
                 }
@@ -167,15 +167,14 @@ impl PathfindRay {
                     > 0
             {
                 let forward = -orientation.z_axis;
-                let mut to_destination = destination - origin;
-                to_destination = to_destination.normalize();
-                let cosine = Vec3::dot(to_destination, forward);
+                let to_destination = (destination - origin).normalize();
+                let cosine = to_destination.dot(forward);
                 let mut direction = to_destination;
                 if cosine.abs() <= 0.98 {
-                    direction = Mat3::from_quat(PathfindRay::get_rotation(
-                        Vec3::cross(forward, to_destination),
+                    direction = PathfindRay::get_rotation(
+                        forward.cross(to_destination),
                         (1.0 - cosine) * PathfindRay::DESTINATION_TURN_PER_COSINE,
-                    )) * forward;
+                    ) * forward;
                 }
                 blockage.direction.set(direction);
                 blockage.point.set(direction * 1000.0 + origin);
@@ -217,22 +216,20 @@ impl PathfindRay {
         if speed > 1.0 {
             blockage
                 .speed_ratio
-                .set((blockage.hit_position.get() - origin).length() / speed);
+                .set(blockage.hit_position.get().distance(origin) / speed);
         } else {
             blockage.speed_ratio.set(0.0);
         }
 
-        let away_cosine = Vec3::dot(heading, blockage.direction.get());
+        let away_cosine = heading.dot(blockage.direction.get());
         let mut steering = heading;
         if away_cosine.abs() <= 0.999 {
             let mut turn = (1.0 - away_cosine) * PathfindRay::TURN_PER_COSINE;
             if away_cosine > 0.0 {
                 turn = 0.0;
             }
-            steering = Mat3::from_quat(PathfindRay::get_rotation(
-                Vec3::cross(heading, blockage.direction.get()),
-                turn,
-            )) * heading;
+            steering =
+                PathfindRay::get_rotation(heading.cross(blockage.direction.get()), turn) * heading;
         }
         blockage.direction.set(steering);
         blockage.point.set(steering * range * 10.0 + origin);
@@ -268,14 +265,7 @@ impl PathfindRay {
         false
     }
     pub fn get_rotation(axis: Vec3, angle: f32) -> Quat {
-        let mut rotation = Quat::default();
-        let half_angle = angle * 0.5;
-        rotation.w = half_angle.cos();
-        let vector_part = axis * (half_angle.sin() / axis.length());
-        rotation.x = vector_part.x;
-        rotation.y = vector_part.y;
-        rotation.z = vector_part.z;
-        rotation
+        Quat::from_axis_angle(axis.normalize(), angle)
     }
 }
 
@@ -324,7 +314,7 @@ impl PathfindRayMemory {
             .expect("The object is no longer shared.")
     }
     pub fn get_direction(&self, transform: Affine3, direction: &mut Vec3) -> bool {
-        let mut sum = Vec3::new(0.0, 0.0, 0.0);
+        let mut sum = Vec3::ZERO;
         let mut count = 0i32;
         for hit in self.hits.iter().take(25) {
             if hit.seconds_left.get() > 0.0 {
@@ -337,7 +327,7 @@ impl PathfindRayMemory {
         if count > 0 {
             *direction = sum / count as f32;
             if direction.length_squared() > 0.00001 {
-                *direction /= direction.length();
+                *direction = direction.normalize();
             }
             return true;
         }

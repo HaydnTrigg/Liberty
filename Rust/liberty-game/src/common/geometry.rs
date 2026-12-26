@@ -1,7 +1,7 @@
 use crate::common::PlaneSide;
 use crate::common::UniverseZone;
 use crate::common::ZoneShape;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Mat3, Quat, Vec3, Vec3Swizzles};
 use std::any::Any;
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -22,15 +22,15 @@ impl Geometry {
         let direction = segment.end - segment.start;
         let relative = segment.start - sphere.center;
         let quadratic_term = direction.length_squared();
-        let linear_term = Vec3::dot(relative, direction);
+        let linear_term = relative.dot(direction);
         let discriminant = linear_term * linear_term
             - (relative.length_squared() - sphere.radius * sphere.radius) * quadratic_term;
-        if discriminant as f64 > 0.0 {
+        if discriminant > 0.0 {
             let root = discriminant.sqrt();
-            let inverse = (1.0 / quadratic_term as f64) as f32;
+            let inverse = 1.0 / quadratic_term;
             let entry_fraction = (-linear_term - root) * inverse;
             let exit_fraction = (root - linear_term) * inverse;
-            if entry_fraction as f64 > 1.0 || (exit_fraction as f64) < 0.0 {
+            if entry_fraction > 1.0 || exit_fraction < 0.0 {
                 return false;
             }
             *point = segment.start
@@ -42,9 +42,9 @@ impl Geometry {
                     };
             return true;
         }
-        if discriminant as f64 == 0.0 {
+        if discriminant == 0.0 {
             let touch_fraction = -(linear_term / quadratic_term);
-            if touch_fraction as f64 >= 0.0 && touch_fraction as f64 <= 1.0 {
+            if (0.0..=1.0).contains(&touch_fraction) {
                 *point = segment.start + direction * touch_fraction;
                 return true;
             }
@@ -61,29 +61,16 @@ impl Geometry {
         let end = ellipsoid.transform.matrix3.transpose()
             * (segment.end - ellipsoid.transform.translation);
         let radii = ellipsoid.radii.get();
-        let unit_segment = GeometrySegment::new(
-            Vec3::new(
-                start.x * (1.0 / radii.x),
-                start.y * (1.0 / radii.y),
-                start.z * (1.0 / radii.z),
-            ),
-            Vec3::new(
-                end.x * (1.0 / radii.x),
-                end.y * (1.0 / radii.y),
-                end.z * (1.0 / radii.z),
-            ),
-        );
+        let unit_segment = GeometrySegment::new(start / radii, end / radii);
 
         if !Geometry::intersect(
-            GeometrySphere::new_sphere_center_sphere_radius(Vec3::new(0.0, 0.0, 0.0), 1.0),
+            GeometrySphere::new_sphere_center_sphere_radius(Vec3::ZERO, 1.0),
             &unit_segment,
             point,
         ) {
             return false;
         }
-        *point = Vec3::new(point.x * radii.x, point.y * radii.y, point.z * radii.z);
-        *point = ellipsoid.transform.matrix3 * *point;
-        *point = ellipsoid.transform.translation + *point;
+        *point = ellipsoid.transform.transform_point3(*point * radii);
         true
     }
     pub fn intersect_cylinder(
@@ -95,7 +82,7 @@ impl Geometry {
             * (segment.start - cylinder.transform.translation);
         let end =
             cylinder.transform.matrix3.transpose() * (segment.end - cylinder.transform.translation);
-        let half = (cylinder.height as f64 * 0.5) as f32;
+        let half = cylinder.height * 0.5;
         let mut nearest = 2.0;
 
         Self::intersect_cylinder_side(start, end, cylinder.radius, half, &mut nearest);
@@ -121,8 +108,8 @@ impl Geometry {
             &mut nearest,
         );
 
-        if nearest >= 0.0 && nearest as f64 <= 1.0 {
-            *point = segment.start + nearest * (segment.end - segment.start);
+        if (0.0..=1.0).contains(&nearest) {
+            *point = segment.start.lerp(segment.end, nearest);
             return true;
         }
         false
@@ -135,7 +122,7 @@ impl Geometry {
         let start =
             ring.transform.matrix3.transpose() * (segment.start - ring.transform.translation);
         let end = ring.transform.matrix3.transpose() * (segment.end - ring.transform.translation);
-        let half = (ring.height as f64 * 0.5) as f32;
+        let half = ring.height * 0.5;
         let mut nearest = 2.0;
 
         Self::intersect_cylinder_side(start, end, ring.outer, half, &mut nearest);
@@ -163,8 +150,8 @@ impl Geometry {
             &mut nearest,
         );
 
-        if nearest >= 0.0 && nearest as f64 <= 1.0 {
-            *point = segment.start + (segment.end - segment.start) * nearest;
+        if (0.0..=1.0).contains(&nearest) {
+            *point = segment.start.lerp(segment.end, nearest);
             return true;
         }
         false
@@ -178,15 +165,8 @@ impl Geometry {
             (r#box.transform.matrix3).transpose() * (segment.start - r#box.transform.translation);
         let end =
             (r#box.transform.matrix3).transpose() * (segment.end - r#box.transform.translation);
-        let half = [
-            (r#box.size.x as f64 * 0.5) as f32,
-            (r#box.size.y as f64 * 0.5) as f32,
-            (r#box.size.z as f64 * 0.5) as f32,
-        ];
-        if (start.x as f64).abs() < half[0] as f64
-            && (start.y as f64).abs() < half[1] as f64
-            && (start.z as f64).abs() < half[2] as f64
-        {
+        let half = r#box.size * 0.5;
+        if start.abs().cmplt(half).all() {
             *point = segment.start;
             return true;
         }
@@ -194,11 +174,11 @@ impl Geometry {
         let direction = (r#box.transform.matrix3).transpose() * (segment.end - segment.start);
         let mut nearest = 2.0;
         for axis in 0..3 {
-            Self::intersect_box_face(start, end, direction, &half, axis, &mut nearest);
+            Self::intersect_box_face(start, end, direction, half, axis, &mut nearest);
         }
 
-        if nearest as f64 <= 1.0 {
-            *point = segment.start + (segment.end - segment.start) * nearest;
+        if nearest <= 1.0 {
+            *point = segment.start.lerp(segment.end, nearest);
             return true;
         }
         false
@@ -210,40 +190,39 @@ impl Geometry {
         half: f32,
         nearest: &mut f32,
     ) {
-        let delta_x = end.x - start.x;
-        let delta_z = end.z - start.z;
-        let quadratic_term = delta_z * delta_z + delta_x * delta_x;
-        let linear_term = (start.z * delta_z + start.x * delta_x) * 2.0;
+        let delta = end.xz() - start.xz();
+        let quadratic_term = delta.length_squared();
+        let linear_term = start.xz().dot(delta) * 2.0;
         let discriminant = linear_term * linear_term
-            - (start.z * start.z + start.x * start.x - radius * radius) * quadratic_term * 4.0;
+            - (start.xz().length_squared() - radius * radius) * quadratic_term * 4.0;
         let delta_y = end.y - start.y;
         if discriminant > 0.0 {
             let root = discriminant.sqrt();
             let entry_fraction = (-linear_term - root) / (quadratic_term + quadratic_term);
             let exit_fraction = (root - linear_term) / (quadratic_term + quadratic_term);
-            if entry_fraction as f64 >= 0.0
+            if entry_fraction >= 0.0
                 && entry_fraction <= *nearest
-                && ((delta_y * entry_fraction + start.y) as f64).abs() <= half as f64
+                && (delta_y * entry_fraction + start.y).abs() <= half
             {
-                *nearest = if exit_fraction as f64 >= 0.0
+                *nearest = if exit_fraction >= 0.0
                     && exit_fraction <= entry_fraction
-                    && ((exit_fraction * delta_y + start.y) as f64).abs() <= half as f64
+                    && (exit_fraction * delta_y + start.y).abs() <= half
                 {
                     exit_fraction
                 } else {
                     entry_fraction
                 };
-            } else if exit_fraction as f64 >= 0.0
+            } else if exit_fraction >= 0.0
                 && exit_fraction <= *nearest
-                && ((delta_y * exit_fraction + start.y) as f64).abs() <= half as f64
+                && (delta_y * exit_fraction + start.y).abs() <= half
             {
                 *nearest = exit_fraction;
             }
         } else if discriminant == 0.0 {
             let touch_fraction = -linear_term / (quadratic_term + quadratic_term);
-            if touch_fraction as f64 >= 0.0
+            if touch_fraction >= 0.0
                 && touch_fraction <= *nearest
-                && ((delta_y * touch_fraction + start.y) as f64).abs() <= half as f64
+                && (delta_y * touch_fraction + start.y).abs() <= half
             {
                 *nearest = touch_fraction;
             }
@@ -266,8 +245,7 @@ impl Geometry {
         }
         let cap_fraction = height_to_cap / direction.y;
         if cap_fraction > 0.0 && cap_fraction < *nearest {
-            let cap_point = start + cap_fraction * (end - start);
-            let axis_distance_squared = cap_point.x * cap_point.x + cap_point.z * cap_point.z;
+            let axis_distance_squared = start.lerp(end, cap_fraction).xz().length_squared();
             if axis_distance_squared < outer_squared && axis_distance_squared > inner_squared {
                 *nearest = cap_fraction;
             }
@@ -277,23 +255,19 @@ impl Geometry {
         start: Vec3,
         end: Vec3,
         direction: Vec3,
-        half: &[f32],
+        half: Vec3,
         axis: i32,
         nearest: &mut f32,
     ) {
-        let mut start_coordinates = [0.0f32; 3];
-        start.write_to_slice(&mut start_coordinates);
-        let mut direction_coordinates = [0.0f32; 3];
-        direction.write_to_slice(&mut direction_coordinates);
         let axis = axis as usize;
         let to_face;
-        if direction_coordinates[axis] > 0.0 {
-            to_face = -half[axis] - start_coordinates[axis];
+        if direction[axis] > 0.0 {
+            to_face = -half[axis] - start[axis];
             if to_face.partial_cmp(&0.0).is_none_or(Ordering::is_le) {
                 return;
             }
-        } else if direction_coordinates[axis] < 0.0 {
-            to_face = half[axis] - start_coordinates[axis];
+        } else if direction[axis] < 0.0 {
+            to_face = half[axis] - start[axis];
             if to_face.partial_cmp(&0.0).is_none_or(Ordering::is_ge) {
                 return;
             }
@@ -301,23 +275,20 @@ impl Geometry {
             return;
         }
 
-        let face_fraction = to_face / direction_coordinates[axis];
+        let face_fraction = to_face / direction[axis];
         if face_fraction < *nearest {
-            let hit = start + (end - start) * face_fraction;
-            let mut hit_coordinates = [0.0f32; 3];
-            hit.write_to_slice(&mut hit_coordinates);
+            let hit = start.lerp(end, face_fraction);
             let first_other_axis = (axis + 1) % 3;
             let second_other_axis = (axis + 2) % 3;
-            if (hit_coordinates[first_other_axis] as f64).abs() < half[first_other_axis] as f64
-                && (hit_coordinates[second_other_axis] as f64).abs()
-                    < half[second_other_axis] as f64
+            if hit[first_other_axis].abs() < half[first_other_axis]
+                && hit[second_other_axis].abs() < half[second_other_axis]
             {
                 *nearest = face_fraction;
             }
         }
     }
     pub fn diagonal(x: f32, y: f32, z: f32) -> f32 {
-        (x * x + y * y + z * z).sqrt()
+        Vec3::new(x, y, z).length()
     }
     pub fn cylinder_bounding_radius(radius: f64, height: f64) -> f32 {
         (radius * radius + height * height * 0.25).sqrt() as f32
@@ -327,15 +298,11 @@ impl Geometry {
         if length < Self::EPSILON {
             return false;
         }
-        *vector *= (1.0 / length as f64) as f32;
+        *vector /= length;
         true
     }
     pub fn rotate(vector: Vec3, axis: Vec3, angle: f32) -> Vec3 {
-        let turn = Quat::from_axis_angle(axis.normalize(), angle);
-        let turn_vector = Vec3::new(turn.x, turn.y, turn.z);
-        (turn.w * turn.w * 2.0 - 1.0) * vector
-            + (Vec3::dot(turn_vector, vector) * 2.0) * turn_vector
-            - (turn.w * 2.0) * Vec3::cross(vector, turn_vector)
+        Quat::from_axis_angle(axis.normalize(), angle) * vector
     }
     pub fn frustum_cull_sphere(frustum: &Rc<GeometryFrustum>, sphere: GeometrySphere) -> bool {
         for side in 0..6 {
@@ -373,20 +340,19 @@ impl Geometry {
         let plane: Rc<dyn GeometryPlane> = GeometryPlaneBase::new_rc();
 
         if cuts_left != cuts_right {
-            let half =
-                ((frustum.horizontal_fov as f64 * 0.5).tan() * frustum.far_distance as f64) as f32;
+            let half = (frustum.horizontal_fov * 0.5).tan() * frustum.far_distance;
             let mut edge = frustum.transform.translation + back * depth;
 
             let angle = if cuts_left {
                 edge += frustum.transform.matrix3.x_axis * -half;
-                ((frustum.horizontal_fov + PI) as f64 * -0.5) as f32
+                (frustum.horizontal_fov + PI) * -0.5
             } else {
                 edge += frustum.transform.matrix3.x_axis * half;
-                ((frustum.horizontal_fov + PI) as f64 * 0.5) as f32
+                (frustum.horizontal_fov + PI) * 0.5
             };
             for step in 1..Self::EDGE_STEPS {
                 let turn = step as f32 * angle / Self::EDGE_STEPS as f32;
-                plane.set(edge, Vec3::new(turn.sin(), 0.0, -turn.cos()));
+                plane.set(edge, Mat3::from_rotation_y(-turn) * Vec3::NEG_Z);
                 if ellipsoid.classify(&plane) == PlaneSide::Front {
                     return true;
                 }
@@ -394,20 +360,19 @@ impl Geometry {
         }
 
         if cuts_top != cuts_bottom {
-            let half =
-                ((frustum.vertical_fov as f64 * 0.5).tan() * frustum.far_distance as f64) as f32;
+            let half = (frustum.vertical_fov * 0.5).tan() * frustum.far_distance;
             let mut edge = frustum.transform.translation + back * depth;
 
             let angle = if cuts_top {
                 edge += frustum.transform.matrix3.y_axis * half;
-                ((frustum.vertical_fov + PI) as f64 * 0.5) as f32
+                (frustum.vertical_fov + PI) * 0.5
             } else {
                 edge += frustum.transform.matrix3.y_axis * -half;
-                ((frustum.vertical_fov + PI) as f64 * -0.5) as f32
+                (frustum.vertical_fov + PI) * -0.5
             };
             for step in 1..Self::EDGE_STEPS {
                 let turn = step as f32 * angle / Self::EDGE_STEPS as f32;
-                plane.set(edge, Vec3::new(0.0, turn.sin(), -turn.cos()));
+                plane.set(edge, Mat3::from_rotation_x(turn) * Vec3::NEG_Z);
                 if ellipsoid.classify(&plane) == PlaneSide::Front {
                     return true;
                 }
@@ -451,19 +416,16 @@ impl Geometry {
                 .is_none_or(Ordering::is_ge),
             ZoneShape::Cylinder => {
                 let size = zone.get_size();
-                let extent = Vec3::new(size.x, (size.y as f64 * 0.5) as f32, size.x);
+                let extent = Vec3::new(size.x, size.y * 0.5, size.x);
                 GeometryOrientedBox::new(zone.get_transform(), extent)
                     .get_distance_squared(sphere.center)
                     .partial_cmp(&(sphere.radius * sphere.radius))
                     .is_none_or(Ordering::is_ge)
             }
             _ => {
-                let center = zone.get_position();
-                let offset_x = sphere.center.x - center.x;
-                let offset_y = sphere.center.y - center.y;
-                let offset_z = sphere.center.z - center.z;
                 let reach = zone.get_radius() + sphere.radius;
-                (offset_x * offset_x + offset_z * offset_z + offset_y * offset_y)
+                (sphere.center - zone.get_position())
+                    .length_squared()
                     .partial_cmp(&(reach * reach))
                     .is_none_or(Ordering::is_ge)
             }
@@ -536,14 +498,13 @@ pub trait GeometryPlane: Any {
     }
     fn set(&self, point: Vec3, normal: Vec3) {
         let base = self.geometry_plane_base();
-        let mut normal = normal;
-        normal = normal.normalize();
+        let normal = normal.normalize();
         base.normal.set(normal);
-        base.offset.set(Vec3::dot(point, normal));
+        base.offset.set(point.dot(normal));
     }
     fn distance(&self, point: Vec3) -> f32 {
         let base = self.geometry_plane_base();
-        Vec3::dot(point, base.normal.get()) - base.offset.get()
+        point.dot(base.normal.get()) - base.offset.get()
     }
 }
 
@@ -631,7 +592,7 @@ impl GeometryFrustum {
                 );
             }
             _ => {
-                point = Vec3::new(0.0, 0.0, 0.0);
+                point = Vec3::ZERO;
                 normal = point;
             }
         }
@@ -780,44 +741,21 @@ impl GeometryOrientedBox {
     }
     pub fn closest_point(&self, point: Vec3, closest: &mut Vec3) -> bool {
         let extent = self.extent;
-        let mut outside = false;
-
-        let beyond_x = point.x.abs() - extent.x;
-        if beyond_x >= 0.0 {
-            closest.x = (extent.x as f64).copysign(point.x as f64) as f32;
-            outside = true;
-        } else {
-            closest.x = point.x;
-        }
-
-        let beyond_y = point.y.abs() - extent.y;
-        if beyond_y >= 0.0 {
-            closest.y = (extent.y as f64).copysign(point.y as f64) as f32;
-            outside = true;
-        } else {
-            closest.y = point.y;
-        }
-
-        let beyond_z = point.z.abs() - extent.z;
-        if beyond_z >= 0.0 {
-            closest.z = (extent.z as f64).copysign(point.z as f64) as f32;
-            outside = true;
-        } else {
-            closest.z = point.z;
-        }
+        let beyond = point.abs() - extent;
+        let beyond_mask = beyond.cmpge(Vec3::ZERO);
+        let outside = beyond_mask.any();
+        let clamped = extent.copysign(point);
+        *closest = Vec3::select(beyond_mask, clamped, point);
 
         if !outside {
-            if beyond_x >= beyond_y {
-                if beyond_x >= beyond_z {
-                    closest.x = (extent.x as f64).copysign(point.x as f64) as f32;
-                } else {
-                    closest.z = (extent.z as f64).copysign(point.z as f64) as f32;
-                }
-            } else if beyond_y >= beyond_z {
-                closest.y = (extent.y as f64).copysign(point.y as f64) as f32;
+            let axis = if beyond.x >= beyond.y {
+                if beyond.x >= beyond.z { 0 } else { 2 }
+            } else if beyond.y >= beyond.z {
+                1
             } else {
-                closest.z = (extent.z as f64).copysign(point.z as f64) as f32;
-            }
+                2
+            };
+            closest[axis] = clamped[axis];
         }
         outside
     }
@@ -862,20 +800,11 @@ impl GeometryScaledEllipsoid {
     }
     pub fn set_radii(&self, ellipsoid_radii: Vec3) {
         self.radii.set(ellipsoid_radii);
-        let scales = ellipsoid_radii * ellipsoid_radii;
-        let matrix = self.transform.matrix3;
-        self.scaled.set(Mat3::from_cols(
-            matrix.x_axis * scales.x,
-            matrix.y_axis * scales.y,
-            matrix.z_axis * scales.z,
-        ));
+        self.scaled
+            .set(self.transform.matrix3 * Mat3::from_diagonal(ellipsoid_radii * ellipsoid_radii));
     }
     pub fn get_min_radius(&self) -> f32 {
-        let radii = self.radii.get();
-        if radii.x < radii.y {
-            return if radii.x < radii.z { radii.x } else { radii.z };
-        }
-        if radii.y < radii.z { radii.y } else { radii.z }
+        self.radii.get().min_element()
     }
     pub fn get_radius(&self, direction: Vec3) -> f32 {
         let radii = self.radii.get();
@@ -893,21 +822,19 @@ impl GeometryScaledEllipsoid {
         0.0
     }
     pub fn get_distance(&self, point: Vec3) -> f32 {
-        let mut offset = point - self.transform.translation;
+        let offset = point - self.transform.translation;
         let distance = offset.length();
-        if (distance as f64) < 0.0001 {
+        if distance < 0.0001 {
             return -self.get_min_radius();
         }
-        offset *= (1.0 / distance as f64) as f32;
-        offset = self.transform.matrix3.transpose() * offset;
-        distance - self.get_radius(offset)
+        distance - self.get_radius(self.transform.matrix3.transpose() * (offset / distance))
     }
     pub fn classify(&self, plane: &Rc<dyn GeometryPlane>) -> PlaneSide {
         let normal = plane.geometry_plane_base().normal.get();
         let reach = self.scaled.get().transpose() * normal;
-        let distance = Vec3::dot(self.transform.translation, normal)
-            - plane.geometry_plane_base().offset.get();
-        if distance * distance >= Vec3::dot(reach, normal) {
+        let distance =
+            self.transform.translation.dot(normal) - plane.geometry_plane_base().offset.get();
+        if distance * distance >= reach.dot(normal) {
             return if distance < 0.0 {
                 PlaneSide::Behind
             } else {

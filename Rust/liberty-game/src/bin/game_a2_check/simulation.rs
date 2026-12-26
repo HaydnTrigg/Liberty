@@ -39,16 +39,13 @@ impl Lcg {
         let x = self.f(-1.0, 1.0);
         let y = self.f(-1.0, 1.0);
         let z = self.f(-1.0, 1.0);
-        let mut quaternion = Quat::from_xyzw(x, y, z, w);
-        quaternion = quaternion.normalize();
-        quaternion
+        Quat::from_xyzw(x, y, z, w).normalize()
     }
     fn m(&mut self) -> Mat3 {
         Mat3::from_quat(self.q())
     }
     fn t(&mut self, range: f32) -> Affine3 {
-        let orientation = self.m();
-        Affine3::from_mat3_translation(orientation, self.v(-range, range))
+        Affine3::from_mat3_translation(self.m(), self.v(-range, range))
     }
 }
 
@@ -96,11 +93,11 @@ pub fn run(out: &mut Out) {
 fn orientation(out: &mut Out) {
     let mut random = Lcg::new(11);
     let special = [
-        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::ZERO,
         Vec3::new(0.0, 0.0, 5.0),
         Vec3::new(0.0, 5.0, 0.0),
         Vec3::new(0.00001, 0.0, -3.0),
-        Vec3::new(1.0, 0.0, 0.0),
+        Vec3::X,
         Vec3::new(0.0, -2.0, 0.0),
     ];
     for direction in special {
@@ -164,12 +161,11 @@ fn random_points(out: &mut Out) {
             v(RandomPoints::inside_cylinder(radius, height)),
             v(RandomPoints::inside_ring(radius * 2.0, radius, height))
         ));
-        let mut direction = random.v(-1.0, 1.0);
-        direction = direction.normalize();
+        let direction = random.v(-1.0, 1.0).normalize();
         out.line(&format!(
             "{} {}",
             v(RandomPoints::in_cone(direction, 0.1, 0.8)),
-            v(RandomPoints::in_cone(Vec3::new(0.0, 0.0, 1.0), 0.0, 0.5))
+            v(RandomPoints::in_cone(Vec3::Z, 0.0, 0.5))
         ));
         out.line(&format!(
             "{} {}",
@@ -236,13 +232,7 @@ fn dead_reckoning(out: &mut Out) {
                     curve += random.v(-2.0, 2.0);
                     position += (velocity + curve) * interval as f32;
                 }
-                _ => {
-                    position = if step % 2 == 0 {
-                        position + velocity
-                    } else {
-                        position - velocity
-                    }
-                }
+                _ => position += if step % 2 == 0 { velocity } else { -velocity },
             }
             vector.add_sample(position, time);
             print_reckoned(out, &vector);
@@ -275,7 +265,7 @@ fn remote_simulation(out: &mut Out) {
     for step in 0..80 {
         if step % 3 == 0 {
             time += random.f(0.05, 0.3) as f64;
-            position = position + velocity * 0.2 + random.v(-1.0, 1.0);
+            position += velocity * 0.2 + random.v(-1.0, 1.0);
             let orientation = random.q();
             state.remote_update(position, orientation, time);
         }
@@ -392,8 +382,7 @@ fn geometry_shapes(out: &mut Out) {
         ));
 
         let ellipsoid = GeometryScaledEllipsoid::new(random.t(50.0), random.v(1.0, 60.0));
-        let mut direction = random.v(-1.0, 1.0);
-        direction = direction.normalize();
+        let direction = random.v(-1.0, 1.0).normalize();
         let plane: Rc<dyn GeometryPlane> = GeometryPlaneBase::new_rc();
         plane.set(random.v(-50.0, 50.0), random.v(-1.0, 1.0));
         out.line(&format!(
@@ -533,8 +522,7 @@ fn spatial_run(out: &mut Out, kind: &str, random: &mut Lcg, objects: &[Rc<Csys>]
             print_query(out, "frustum", objects, &result);
         }
     }
-    let everything =
-        GeometrySphere::new_sphere_center_sphere_radius(Vec3::new(0.0, 0.0, 0.0), 100000.0);
+    let everything = GeometrySphere::new_sphere_center_sphere_radius(Vec3::ZERO, 100000.0);
     partition.query(everything, &result);
     print_query(out, "all", objects, &result);
     out.line(&format!(
@@ -683,17 +671,15 @@ fn asteroid_cubes(out: &mut Out) {
         "field {} {} {} {}",
         b(field.near_field(Vec3::new(1.0, 2.0, 3.0))),
         f(field.near_field_fraction(Vec3::new(1.0, 2.0, 3.0), 0.0)),
-        f(field.get_immersion(Vec3::new(0.0, 0.0, 0.0))),
+        f(field.get_immersion(Vec3::ZERO)),
         b(field.get_changes().is_none())
     ));
     let mut position = random.v(-3000.0, 3000.0);
-    let mut direction = random.v(-1.0, 1.0);
-    direction = direction.normalize();
+    let mut direction = random.v(-1.0, 1.0).normalize();
     for frame in 0..60 {
         field.flush_changes();
         if frame % 9 == 0 {
-            direction = random.v(-1.0, 1.0);
-            direction = direction.normalize();
+            direction = random.v(-1.0, 1.0).normalize();
         }
         position += direction * random.f(50.0, 400.0);
         out.line(&format!(
@@ -878,7 +864,7 @@ fn star_system(out: &mut Out) {
         damp_factor: 1.0,
         torque_factor: 1.0,
         angular_damp_factor: 1.0,
-        max_force: Vec3::new(1.0e12, 1.0e12, 1.0e12),
+        max_force: Vec3::splat(1.0e12),
         max_torque: 1.0e12,
         max_delta_position: PhysicsSystem::remote_control_max_delta_position(),
         max_delta_orientation: PhysicsSystem::remote_control_max_delta_orientation(),
@@ -891,7 +877,7 @@ fn star_system(out: &mut Out) {
         PhysicsBodyParameters {
             mass: 10.0,
             linear_damping: 1.0,
-            angular_damping: Vec3::new(2.0, 2.0, 2.0),
+            angular_damping: Vec3::splat(2.0),
             ..Default::default()
         },
         None,
@@ -932,7 +918,7 @@ fn star_system(out: &mut Out) {
     for step in 0..60 {
         if step % 4 == 0 {
             remote_time += 0.12;
-            remote_position = remote_position + remote_velocity * 0.12 + random.v(-0.5, 0.5);
+            remote_position += remote_velocity * 0.12 + random.v(-0.5, 0.5);
             controller.remote_update(remote_position, random.q(), remote_time);
         }
         world.simulate(1.0 / 30.0);
@@ -976,7 +962,7 @@ fn star_system(out: &mut Out) {
         "ray {}",
         PhysicsSystem::find_ray_collisions(
             SystemId { value: 78 },
-            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::ZERO,
             Vec3::new(10.0, 0.0, 0.0),
             &hits
         )
@@ -1181,7 +1167,7 @@ impl UniverseZoneImmersion for TestZone {
         self.this.upgrade().unwrap()
     }
     fn get_immersion(&self, position: Vec3) -> f32 {
-        let distance = (position - self.transform.translation).length();
+        let distance = position.distance(self.transform.translation);
         let radius = self.size.x;
         let inner = radius * 0.8;
         if distance < inner {
@@ -1226,7 +1212,7 @@ impl UniverseZone for TestZone {
         false
     }
     fn get_fog_color(&self) -> Vec3 {
-        Vec3::default()
+        Vec3::ZERO
     }
     fn get_size(&self) -> Vec3 {
         self.size
@@ -1244,10 +1230,7 @@ impl UniverseZone for TestZone {
         unreachable!()
     }
     fn get_edge_distance(&self, direction: Vec3) -> f32 {
-        let x = direction.x / self.size.x;
-        let y = direction.y / self.size.y;
-        let z = direction.z / self.size.z;
-        1.0 / (x * x + y * y + z * z).sqrt()
+        (direction / self.size).length_recip()
     }
     fn get_edge_point(&self, _position: Vec3) -> Vec3 {
         unreachable!()
@@ -1419,7 +1402,7 @@ fn exclusion_nebula(out: &mut Out, random: &mut Lcg) {
         1,
         ZoneShape::Sphere,
         Affine3::IDENTITY,
-        Vec3::new(100000.0, 100000.0, 100000.0),
+        Vec3::splat(100000.0),
         0.2,
     );
     let nebulae = ExclusionNebulaExclusionZoneManager::new();
@@ -1536,8 +1519,7 @@ fn exclusion_cull_and_field(
     let mut position = field_zone.get_position() + random.v(-2000.0, 2000.0);
     for frame in 0..40 {
         field.flush_changes();
-        let mut direction = random.v(-1.0, 1.0);
-        direction = direction.normalize();
+        let direction = random.v(-1.0, 1.0).normalize();
         position += direction * random.f(100.0, 600.0);
         out.line(&format!(
             "near {} {} {} {}",

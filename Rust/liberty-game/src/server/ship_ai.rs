@@ -43,7 +43,6 @@ use std::cell::RefCell;
 use std::f32::consts::FRAC_PI_4;
 use std::f32::consts::FRAC_PI_6;
 use std::f32::consts::FRAC_PI_8;
-use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -133,13 +132,8 @@ impl ShipAi {
                         zone.r#type.set(UserZoneType::Box);
                         let corner = parameters.corner.get();
                         let center = (corner + parameters.opposite_corner.get()) * 0.5;
-                        let half = Vec3::new(
-                            (corner.x - center.x).abs(),
-                            (corner.y - center.y).abs(),
-                            (corner.z - center.z).abs(),
-                        );
                         zone.r#box.transform.set(Affine3::from_translation(center));
-                        zone.r#box.half_extents.set(half);
+                        zone.r#box.half_extents.set((corner - center).abs());
                     }
                     UserZoneType::ObjectSphere => {
                         zone.r#type.set(UserZoneType::ObjectSphere);
@@ -910,7 +904,7 @@ pub struct ShipAiGotoDirective {
 
 impl ShipAiGotoDirective {
     pub fn new() -> Rc<Self> {
-        let value = Rc::new_cyclic(|this| Self {
+        Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: ShipAiOperationBase::new(ShipAiOperationType::DirectiveGoto),
             goto_type: Cell::new(GotoType::None),
@@ -927,15 +921,7 @@ impl ShipAiGotoDirective {
             pace_far_distance: Cell::new(500.0),
             pace_speed_ratio: Cell::new(0.0),
             no_avoidance: Cell::new(false),
-        });
-        {
-            let mut points = value.spline.points.borrow_mut();
-            points[0] = Vec3::new(0.0, 0.0, 0.0);
-            points[1] = Vec3::new(0.0, 0.0, 0.0);
-            points[2] = Vec3::new(0.0, 0.0, 0.0);
-            points[3] = Vec3::new(0.0, 0.0, 0.0);
-        }
-        value
+        })
     }
     pub fn rc(&self) -> Rc<Self> {
         self.this
@@ -953,11 +939,7 @@ impl ShipAiOperation for ShipAiGotoDirective {
     }
     fn validate(&self) -> bool {
         let position = self.position.get();
-        if self.target.get() != ObjectId::none()
-            && !(position.x * position.x <= 0.0
-                && position.y * position.y <= 0.0
-                && position.z * position.z <= 0.0)
-        {
+        if self.target.get() != ObjectId::none() && position.length_squared() > 0.0 {
             return false;
         }
         if self.range.get() < 0.0 {
@@ -1508,7 +1490,7 @@ impl ShipAiGuideDirective {
             follow: ShipAiFollowDirective::new(),
             lead: Cell::new(true),
             period: Cell::new(10.0),
-            max_angle: Cell::new(PI / 8.0),
+            max_angle: Cell::new(FRAC_PI_8),
             max_closing: Cell::new(10.0),
             min_closing: Cell::new(-10.0),
             range: 400.0,
@@ -1583,10 +1565,10 @@ impl ShipAiPersonality {
     }
     pub fn get_range_threshold_value(&self) -> f32 {
         if self.job.range_threshold.get() == 1 {
-            return (ShipAi::RANGE_THRESHOLD as f64 * (2.0 / 3.0)) as f32;
+            return ShipAi::RANGE_THRESHOLD * (2.0 / 3.0);
         }
         if self.job.range_threshold.get() == 2 {
-            return (ShipAi::RANGE_THRESHOLD as f64 * (1.0 / 3.0)) as f32;
+            return ShipAi::RANGE_THRESHOLD * (1.0 / 3.0);
         }
         ShipAi::RANGE_THRESHOLD
     }

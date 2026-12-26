@@ -32,7 +32,7 @@ use crate::flight::ClientShip;
 use crate::flight::Hud;
 use crate::flight::HudContactList;
 use crate::flight::Space;
-use crate::flight::SpaceMath;
+use crate::flight::heading_angle;
 use crate::interface::ButtonMoverState;
 use crate::interface::ButtonSpec;
 use crate::interface::ControlNotification;
@@ -97,7 +97,7 @@ use crate::screens::styled_list;
 use crate::screens::to_upper_invariant;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use glam::{Affine3, Mat3, Vec2, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec2Swizzles, Vec3, Vec3Swizzles};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::scene::EngineInstance;
@@ -1032,7 +1032,7 @@ impl NeuroNetNavMap {
             )
             .expect("Unable to cast the client object.");
             let position = system_object.position.get();
-            let angle = Self::center_angle(kind, position.x, position.z);
+            let angle = Self::center_angle(kind, position.xz());
             let shape_name = client_solar.shape_name.borrow().clone();
             let map_object = self.add_object(NavMapObjectSpec {
                 kind: NavMapObjectKind::Solar,
@@ -1132,11 +1132,8 @@ impl NeuroNetNavMap {
             }
         } else {
             let orientation = Player::get_orientation();
-            let forward_x = orientation.z_axis.x;
-            let forward_z = orientation.z_axis.z;
-            let length = (forward_x * forward_x + forward_z * forward_z).sqrt();
-            *heading =
-                -SpaceMath::heading_angle(forward_x / length, forward_z / length) * (180.0 / PI);
+            let forward = orientation.z_axis.xz().normalize();
+            *heading = -heading_angle(forward.x, forward.y) * (180.0 / PI);
             while *heading < 0.0 {
                 *heading += 360.0;
             }
@@ -1297,9 +1294,7 @@ impl NeuroNetNavMap {
                         .model
                         .instance()
                         .map_or(Vec3::default(), |instance| instance.position());
-                    let delta_x = model_position.x - self.pan.get().x;
-                    let delta_y = model_position.y - self.pan.get().y;
-                    if delta_y * delta_y + delta_x * delta_x > 0.3 {
+                    if model_position.xy().distance_squared(self.pan.get().xy()) > 0.3 {
                         continue;
                     }
                 }
@@ -1345,14 +1340,8 @@ impl NeuroNetNavMap {
             if number < 10 {
                 self.draw_digit(number, position);
             } else {
-                self.draw_digit(
-                    number / 10,
-                    Vec3::new(position.x - Self::DIGIT_OFFSET, position.y, position.z),
-                );
-                self.draw_digit(
-                    number % 10,
-                    Vec3::new(position.x + Self::DIGIT_OFFSET, position.y, position.z),
-                );
+                self.draw_digit(number / 10, position - Vec3::X * Self::DIGIT_OFFSET);
+                self.draw_digit(number % 10, position + Vec3::X * Self::DIGIT_OFFSET);
             }
         }
     }
@@ -2332,9 +2321,7 @@ impl NeuroNetNavMap {
             if !object.shown.get() {
                 continue;
             }
-            let delta_x = point.x - object.position.get().x;
-            let delta_z = point.z - object.position.get().z;
-            let distance = delta_x * delta_x + delta_z * delta_z;
+            let distance = point.xz().distance_squared(object.position.get().xz());
             let mut reach = object.radius.get();
             if object.r#type.get() == ObjectType::Sun {
                 reach *= 1.5;
@@ -2477,7 +2464,7 @@ impl NeuroNetNavMap {
         map_transform.matrix3.x_axis.x = size;
         map_transform.matrix3.y_axis.y = size;
         let pan = self.pan.get();
-        position += Vec3::new(pan.x * zoom, pan.y * zoom, 0.0);
+        position += (pan.xy() * zoom).extend(0.0);
         map_transform.translation = position;
         Self::set_model_transform(map, map_transform);
         map.set_color(Rgba::new_u8_u8_u8_u8(
@@ -3586,7 +3573,7 @@ impl NeuroNetNavMap {
             }
             let from = self.to_map(&frame, lane.start);
             let destination = self.to_map(&frame, lane.end);
-            let (mut side_x, mut side_y) = Self::band_side(from, destination, width);
+            let mut side = Self::band_side(from, destination, width).extend(0.0);
 
             let first_vertex = vertices.len() as u16;
             indices.extend(
@@ -3596,12 +3583,8 @@ impl NeuroNetNavMap {
             );
 
             for _ in 0..2 {
-                let from_edge = Vec3::new(from.x + side_x, from.y + side_y, from.z);
-                let destination_edge = Vec3::new(
-                    destination.x + side_x,
-                    destination.y + side_y,
-                    destination.z,
-                );
+                let from_edge = from + side;
+                let destination_edge = destination + side;
                 vertices.push(NeuroNetNavMapNavMapVertex {
                     position: from,
                     color: 0xFFFFFFFF,
@@ -3626,15 +3609,14 @@ impl NeuroNetNavMap {
                     texture_u: 1.0,
                     texture_v: 1.0,
                 });
-                side_x = -side_x;
-                side_y = -side_y;
+                side = -side;
             }
         }
         true
     }
-    fn band_side(from: Vec3, destination: Vec3, width: f32) -> (f32, f32) {
-        let angle = ((destination.x - from.x).atan2(destination.y - from.y) + PI / 2.0) as f64;
-        (angle.sin() as f32 * width, angle.cos() as f32 * width)
+    fn band_side(from: Vec3, destination: Vec3, width: f32) -> Vec2 {
+        let delta = destination - from;
+        Vec2::from_angle(delta.x.atan2(delta.y) + PI / 2.0).yx() * width
     }
     fn draw_fields(&self) {
         let rebuilt = self.build_fields();
@@ -3728,22 +3710,13 @@ impl NeuroNetNavMap {
                 .find(|field| properties.intersects(field.property))
                 .map_or(-1, |field| field.texture);
             let mut plain = false;
-            let mut color = Vec3::new(0.0, 0.0, 0.0);
+            let mut color = Vec3::ZERO;
             if texture == Self::NEBULA_FIELD_TEXTURE {
-                color = zone.get_fog_color() * 1.5;
-                if color.x > 1.0 {
-                    color.x = 1.0;
-                }
-                if color.y > 1.0 {
-                    color.y = 1.0;
-                }
-                if color.z > 1.0 {
-                    color.z = 1.0;
-                }
+                color = (zone.get_fog_color() * 1.5).min(Vec3::ONE);
             }
             if properties.intersects(ZoneProperties::Exclusion) {
                 texture = Self::NEBULA_FIELD_TEXTURE;
-                color = Vec3::new(0.0, 0.0, 0.0);
+                color = Vec3::ZERO;
                 plain = true;
             } else if texture == -1 {
                 continue;
@@ -4514,23 +4487,19 @@ impl NeuroNetNavMap {
             .load(Some(&file), Some(Self::SPACE_OBJECTS_MATERIAL), true);
         true
     }
-    pub fn center_angle(r#type: ObjectType, point_x: f32, point_z: f32) -> f32 {
+    pub fn center_angle(r#type: ObjectType, point: Vec2) -> f32 {
         if r#type != ObjectType::Moon && r#type != ObjectType::Planet {
             return 0.0;
         }
-        let mut delta_x = -point_x;
-        let mut delta_z = -point_z;
-        let length = (delta_x * delta_x + delta_z * delta_z).sqrt();
-        if length <= 0.0 {
+        let Some(direction) = (-point).try_normalize() else {
             return 0.0;
+        };
+        let angle = direction.x.acos() * (180.0 / PI);
+        if direction.y > 0.0 {
+            360.0 - angle
+        } else {
+            angle
         }
-        delta_x /= length;
-        delta_z /= length;
-        let mut angle = delta_x.acos() * (180.0 / PI);
-        if delta_z > 0.0 {
-            angle = 360.0 - angle;
-        }
-        angle
     }
     pub fn zoomed_reach(reach: f32, zoom: f32) -> f32 {
         let mut divisor = zoom * 0.5;
@@ -4547,7 +4516,7 @@ impl NeuroNetNavMap {
         width: f32,
         textured: bool,
     ) {
-        let (mut side_x, mut side_y) = Self::band_side(from, destination, width);
+        let mut side = Self::band_side(from, destination, width).extend(0.0);
         let vertex = |color: Option<Rgba>, u: f32, v: f32, position: Vec3| {
             if let Some(color) = color {
                 OpenGl::color4ub(color.r, color.g, color.b, color.a);
@@ -4558,12 +4527,8 @@ impl NeuroNetNavMap {
             OpenGl::vertex3fv(position);
         };
         for _ in 0..2 {
-            let mut from_edge = from;
-            let mut destination_edge = destination;
-            from_edge.x += side_x;
-            from_edge.y += side_y;
-            destination_edge.x += side_x;
-            destination_edge.y += side_y;
+            let from_edge = from + side;
+            let destination_edge = destination + side;
 
             vertex(Some(center), 0.5, 0.0, from);
             vertex(Some(edge), 1.0, 0.0, from_edge);
@@ -4572,8 +4537,7 @@ impl NeuroNetNavMap {
             vertex(Some(edge), 1.0, 1.0, destination_edge);
             vertex(None, 1.0, 0.0, from_edge);
 
-            side_x = -side_x;
-            side_y = -side_y;
+            side = -side;
         }
     }
     pub fn prepare_mesh<T: Pod>(
@@ -4827,8 +4791,7 @@ impl Window3D for NeuroNetNavMap {
     }
     fn move_to(&self, position: Vec3) {
         window_control_move_to(self, position);
-        self.label_place
-            .set(Vec3::new(position.x + 0.2, position.y - 0.25, position.z));
+        self.label_place.set(position + Vec3::new(0.2, -0.25, 0.0));
     }
     fn turn_to(&self, orientation: Mat3) {
         crate::interface::window_control_turn_to(self, orientation)
@@ -4887,7 +4850,7 @@ impl Window3D for NeuroNetNavMap {
             let mut place = Vec3::default();
             if self.get_window_point(&mut place) {
                 place -= self.popup_window_point.get();
-                if place.x * place.x + place.y * place.y > 0.005 {
+                if place.xy().length_squared() > 0.005 {
                     self.popup_open.set(false);
                     self.close_popup();
                 }

@@ -247,7 +247,7 @@ impl IntroFocus {
         self.bar_made.set(false);
         Sound::set_view_mode(SoundViewMode::CutScene);
         ScreenFade::set_alpha(1.0);
-        ScreenFade::fade(0.0, (1.0 / ScreenFade::duration() as f64) as f32);
+        ScreenFade::fade(0.0, 1.0 / ScreenFade::duration());
         ScriptSequenceController::instance().init();
         self.scene_time.set(0.0);
         LocationController::instance().reset();
@@ -263,7 +263,7 @@ impl IntroFocus {
         Player::set_base(base_id);
         Player::set_location(RoomId::none());
         ScreenFade::set_alpha(1.0);
-        ScreenFade::fade(0.0, (1.0 / ScreenFade::duration() as f64) as f32);
+        ScreenFade::fade(0.0, 1.0 / ScreenFade::duration());
         LocationController::instance().offline.set(false);
     }
     pub fn close_window(&self) {

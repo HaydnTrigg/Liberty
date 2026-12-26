@@ -76,7 +76,7 @@ impl LootBehavior {
                 0.0,
             ) == ObjectResult::Ok
             {
-                tractor_range = (range.as_float as f64 * 0.75) as f32;
+                tractor_range = range.as_float * 0.75;
             }
         }
         Rc::new_cyclic(|this| Self {
@@ -151,10 +151,10 @@ impl LootBehavior {
         let ship = ship_object.require_common_object::<Ship>();
         let archetype = ship.ship_archetype();
         let mut room = 0.0f32;
-        if archetype.hold_size.get() as f64 > 0.0 {
+        if archetype.hold_size.get() > 0.0 {
             room = ship.get_cargo_hold_remaining() / archetype.hold_size.get();
         }
-        room as f64 > 0.2
+        room > 0.2
     }
     pub fn find_loot(&self, found: &Rc<LootBehaviorLootTarget>) {
         let pilot = &self.base.pilot;
@@ -168,7 +168,7 @@ impl LootBehavior {
 
         let ship_position = pilot.own_ship.get_transform().translation;
         let mut nearest: Option<Rc<dyn SpaceObject>> = None;
-        let mut nearest_distance = 3.402_823_5e38_f32;
+        let mut nearest_distance = f32::MAX;
         let mut list: Option<Rc<ScanList>> = None;
         pilot
             .surroundings
@@ -214,9 +214,10 @@ impl LootBehavior {
                 continue;
             }
 
-            let offset = candidate.get_transform().translation - ship_position;
-            let distance_squared = offset.length_squared();
-            let distance = distance_squared * distance_squared.sqrt().recip();
+            let distance = candidate
+                .get_transform()
+                .translation
+                .distance(ship_position);
             if distance < nearest_distance {
                 nearest_distance = distance;
                 nearest = Some(candidate);
@@ -265,9 +266,12 @@ impl Behavior for LootBehavior {
         }
 
         if !pilot.own_ship.get_object_type().is_fighter_or_freighter() {
-            let offset = pilot.required_ship().get_position() - loot_item.get_position();
-            let distance_squared = offset.length_squared();
-            if distance_squared * distance_squared.sqrt().recip() < self.tractor_range {
+            if pilot
+                .required_ship()
+                .get_position()
+                .distance(loot_item.get_position())
+                < self.tractor_range
+            {
                 self.r#move.stop();
                 if !pilot.tractor.tractor_in(Some(&loot_item)) && !pilot.tractor.is_pulling() {
                     self.target.clear();

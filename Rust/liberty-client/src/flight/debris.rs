@@ -171,16 +171,7 @@ impl Debris {
         if physical {
             let linear = r#type.linear_drag.get() / common_object.get_mass();
             let inertia = common_object.get_moment_of_inertia();
-            let angular_drag = r#type.angular_drag.get();
-            PhysicsSystem::set_damping(
-                &common_object,
-                linear,
-                Vec3::new(
-                    angular_drag.x / inertia.x,
-                    angular_drag.y / inertia.y,
-                    angular_drag.z / inertia.z,
-                ),
-            );
+            PhysicsSystem::set_damping(&common_object, linear, r#type.angular_drag.get() / inertia);
         }
 
         let base = self.client_game_object_base();

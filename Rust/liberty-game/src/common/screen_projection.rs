@@ -1,4 +1,4 @@
-use glam::{Affine3, Vec3};
+use glam::{Affine3, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_platform::FloatConversion;
@@ -15,7 +15,6 @@ impl ScreenProjection {
         y: &mut f32,
         screen_radius: &mut f32,
     ) -> bool {
-        let mut radius = radius;
         let view = Affine3::from_mat3_translation(camera.orientation(), camera.position())
             .inverse()
             .transform_point3(center);
@@ -24,30 +23,32 @@ impl ScreenProjection {
         }
 
         let pane = camera.pane();
-        let center_x = (pane.right - pane.left) as f32 * 0.5 + pane.left as f32;
-        let center_y = (pane.bottom - pane.top) as f32 * 0.5 + pane.top as f32;
-        let inverse_depth = (-1.0f64 / view.z as f64) as f32;
-        let mut projected_x = view.x * inverse_depth;
+        let pane_center = Vec2::new(
+            (pane.right - pane.left) as f32 * 0.5 + pane.left as f32,
+            (pane.bottom - pane.top) as f32 * 0.5 + pane.top as f32,
+        );
+        let projected = view.truncate() * (-1.0 / view.z);
+        let scale = Vec2::new(
+            camera.horizontal_projection_constant(),
+            camera.vertical_projection_constant(),
+        ) * camera.z_near();
 
-        *x = camera.horizontal_projection_constant() * camera.z_near() * projected_x + center_x;
-        *y = camera.vertical_projection_constant() * camera.z_near() * (view.y * inverse_depth)
-            + center_y;
+        let screen = scale * projected + pane_center;
+        *x = screen.x;
+        *y = screen.y;
 
-        let distance = (view.y * view.y + (view.x * view.x + view.z * view.z)).sqrt();
-        if radius > distance {
-            radius = distance;
-        }
+        let distance = view.length();
+        let radius = radius.min(distance);
 
-        let offset_x = (*x - center_x).abs();
-        let offset_y = (*y - center_y).abs();
-        projected_x = projected_x.abs();
+        let offset = (screen - pane_center).abs();
+        let projected_x = projected.x.abs();
         let angle = projected_x.atan();
         let spread = (radius / distance).asin();
         let edge = projected_x - (angle - spread).tan();
 
         *screen_radius = camera.horizontal_projection_constant() * edge * camera.z_near();
-        ((pane.right - pane.left + 1) >> 1) as f32 + *screen_radius > offset_x
-            && offset_y < ((pane.bottom - pane.top + 1) >> 1) as f32 + *screen_radius
+        ((pane.right - pane.left + 1) >> 1) as f32 + *screen_radius > offset.x
+            && offset.y < ((pane.bottom - pane.top + 1) >> 1) as f32 + *screen_radius
     }
     pub fn get_bounding_rectangle(
         camera: &Rc<dyn IRenderCamera>,

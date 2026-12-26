@@ -5,7 +5,7 @@ use liberty_graphics::{VertexBufferDescription, VertexItem};
 use liberty_platform::VertexFormat;
 
 use crate::materials::IndexMemory;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 static CORNERS: LazyLock<[Vec3; 4]> = LazyLock::new(SphereMeshPatch::make_corners);
 
@@ -45,7 +45,7 @@ impl SphereMeshPatch {
             };
         let mut positions = vec![Vec3::default(); count as usize];
         let mut normals = vec![Vec3::default(); count as usize];
-        let mut coordinates = vec![0.0f32; count as usize * 2];
+        let mut coordinates = vec![Vec2::ZERO; count as usize];
         self.vertex_count = 0;
         let mut indices = vec![0u16; (6i32 << level) as usize];
         let mut index = 0usize;
@@ -56,9 +56,8 @@ impl SphereMeshPatch {
             let half_step = step * 0.5;
             let rows = 2 * points - 1;
             for row in 0..rows {
-                let (mut left, mut right) = Self::row_ends(v);
-                left *= Self::inverse_length(left.x, left.z, left.y);
-                right *= Self::inverse_length(right.z, right.y, right.x);
+                let (left, right) = Self::row_ends(v);
+                let (left, right) = (left.normalize(), right.normalize());
                 let middle_row = (row % 2) != 0;
                 let mut u = if middle_row { half_step } else { 0.0 };
                 let mut column = if middle_row { segments } else { points };
@@ -95,9 +94,8 @@ impl SphereMeshPatch {
             }
         } else {
             for _row in 0..points {
-                let (mut left, mut right) = Self::row_ends(v);
-                left *= Self::inverse_length(left.z, left.y, left.x);
-                right *= Self::inverse_length(right.z, right.y, right.x);
+                let (left, right) = Self::row_ends(v);
+                let (left, right) = (left.normalize(), right.normalize());
                 let mut u = 0.0f32;
                 for _column in 0..points {
                     self.add_vertex(
@@ -193,20 +191,13 @@ impl SphereMeshPatch {
         radius: f32,
         positions: &mut [Vec3],
         normals: &mut [Vec3],
-        coordinates: &mut [f32],
+        coordinates: &mut [Vec2],
     ) {
-        let left_weight = 1.0 - u;
-        let mut normal = Vec3::new(
-            left.x * left_weight + right.x * u,
-            left.y * left_weight + right.y * u,
-            left.z * left_weight + right.z * u,
-        );
-        normal *= Self::inverse_length(normal.z, normal.y, normal.x);
+        let normal = left.lerp(right, u).normalize();
         let at = self.vertex_count as usize;
-        positions[at] = Vec3::new(normal.x * radius, normal.y * radius, normal.z * radius);
+        positions[at] = normal * radius;
         normals[at] = normal;
-        coordinates[at * 2] = u;
-        coordinates[at * 2 + 1] = v;
+        coordinates[at] = Vec2::new(u, v);
         self.vertex_count += 1;
     }
 
@@ -227,22 +218,10 @@ impl SphereMeshPatch {
 
     fn row_ends(v: f32) -> (Vec3, Vec3) {
         let corners = &*CORNERS;
-        let top_weight = 1.0 - v;
-        let left = Vec3::new(
-            corners[0].x * top_weight + corners[2].x * v,
-            corners[0].y * top_weight + corners[2].y * v,
-            corners[0].z * top_weight + corners[2].z * v,
-        );
-        let right = Vec3::new(
-            corners[1].x * top_weight + corners[3].x * v,
-            corners[1].y * top_weight + corners[3].y * v,
-            corners[1].z * top_weight + corners[3].z * v,
-        );
-        (left, right)
-    }
-
-    fn inverse_length(first: f32, second: f32, third: f32) -> f32 {
-        1.0 / (first * first + second * second + third * third).sqrt()
+        (
+            corners[0].lerp(corners[2], v),
+            corners[1].lerp(corners[3], v),
+        )
     }
 
     fn step(coordinate: f32, step: f32) -> f32 {
@@ -251,7 +230,7 @@ impl SphereMeshPatch {
     }
 
     fn make_corners() -> [Vec3; 4] {
-        let corner = (1.0 / 3.0f64.sqrt()) as f32;
+        let corner = 1.0 / 3.0f32.sqrt();
         [
             Vec3::new(-corner, -corner, corner),
             Vec3::new(corner, -corner, corner),

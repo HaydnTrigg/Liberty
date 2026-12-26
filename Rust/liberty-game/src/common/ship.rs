@@ -93,7 +93,7 @@ use liberty_platform::FloatConversion;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
-use std::f32::consts::PI;
+use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -936,7 +936,7 @@ impl Ship {
             return 0.0;
         }
         let mass = self.get_mass();
-        if mass as f64 > 0.01 {
+        if mass > 0.01 {
             let mut thrust = 0.0f32;
             let mut drag = 0.0f32;
             self.collect_force_components(throttle_value, r#type, &mut thrust, &mut drag);
@@ -967,7 +967,7 @@ impl Ship {
         }
         throttle_value = throttle_value.clamp(-1.0, 1.0);
         let mass = self.get_mass();
-        if mass as f64 > 0.01 {
+        if mass > 0.01 {
             let mut thrust = 0.0f32;
             let mut drag = 0.0f32;
             self.collect_force_components(throttle_value, r#type, &mut thrust, &mut drag);
@@ -986,7 +986,7 @@ impl Ship {
             return 0.0;
         }
         let mass = self.get_mass();
-        if mass as f64 > 0.01 {
+        if mass > 0.01 {
             let mut thrust = 0.0f32;
             let mut drag = 0.0f32;
             self.collect_force_components(
@@ -1017,7 +1017,7 @@ impl Ship {
     pub fn get_speed(&self, throttle_value: f32, r#type: MotionEstimateThrustEquipType) -> f32 {
         let mut throttle_value = throttle_value;
         throttle_value = throttle_value.clamp(-1.0, 1.0);
-        if self.get_mass() as f64 > 0.01 {
+        if self.get_mass() > 0.01 {
             let mut thrust = 0.0f32;
             let mut drag = 0.0f32;
             self.collect_force_components(throttle_value, r#type, &mut thrust, &mut drag);
@@ -1120,7 +1120,7 @@ impl Ship {
             if end_speed > limit {
                 end_speed = limit;
             }
-        } else if (end_speed as f64) < 0.01 {
+        } else if end_speed < 0.01 {
             end_speed = 0.01;
         }
         start_speed -= acceleration;
@@ -1153,10 +1153,8 @@ impl Ship {
             time = Ship::MAX_MOTION_TIME;
         }
         let terminal = mass * acceleration / drag;
-        ((1.0 - (-1.0f32 / mass * drag * time).exp() as f64)
-            * ((start_speed - terminal) * mass) as f64
-            / drag as f64
-            + (terminal * time) as f64) as f32
+        (1.0 - (-1.0 / mass * drag * time).exp()) * ((start_speed - terminal) * mass) / drag
+            + terminal * time
     }
     fn get_initial_speed_to_coast_distance_mass_drag(
         &self,
@@ -1384,12 +1382,12 @@ impl Ship {
             {
                 let rank = ((index - 1) / Ship::FOLLOWERS_PER_RANK + 1) as f32;
                 let place = Vec3::new(
-                    Ship::FOLLOWER_SIDE_SPACING * rank,
-                    0.0 * rank,
-                    rank * Ship::FOLLOWER_BACK_SPACING,
-                );
+                    Ship::FOLLOWER_SIDE_SPACING,
+                    0.0,
+                    Ship::FOLLOWER_BACK_SPACING,
+                ) * rank;
                 let turn = Mat3::from_rotation_z(
-                    ((((index - 1) % Ship::FOLLOWERS_PER_RANK) as f32 * PI) as f64 * 0.5) as f32,
+                    ((index - 1) % Ship::FOLLOWERS_PER_RANK) as f32 * FRAC_PI_2,
                 );
                 offset.translation = turn * place;
                 let mut center = Vec3::default();
@@ -1538,12 +1536,7 @@ impl GameObject for Ship {
             let linear = self.get_linear_drag() / self.get_mass();
             let angular = self.get_angular_drag();
             let inertia = PhysicsSystem::get_moment_of_inertia(&this);
-            let damping = Vec3::new(
-                angular.x / inertia.x,
-                angular.y / inertia.y,
-                angular.z / inertia.z,
-            );
-            PhysicsSystem::set_damping(&this, linear, damping);
+            PhysicsSystem::set_damping(&this, linear, angular / inertia);
         }
         let handle = self.bay_animation.borrow().handle.clone();
         if self.bay_state.get() == BayState::Opening {

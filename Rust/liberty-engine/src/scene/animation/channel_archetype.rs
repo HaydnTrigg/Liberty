@@ -1,10 +1,12 @@
 use std::cmp::Ordering;
 use std::ops::Deref;
 
+use glam::Vec3;
 use liberty_files::utf::UtfEntry;
 use liberty_platform::Log;
 
 use super::ChannelDataType;
+use crate::mathematics::{quat_from_wxyz, quat_to_wxyz};
 use std::f32::consts::PI;
 
 const VECTOR_STORED: u32 = ChannelDataType::Vector.0;
@@ -133,7 +135,7 @@ impl ChannelArchetype {
 
         self.frame_size = Self::get_file_frame_size(file_type);
 
-        if (self.capture_rate as f64) < 0.0 {
+        if self.capture_rate < 0.0 {
             self.frame_size += 4;
         }
 
@@ -181,7 +183,7 @@ impl ChannelArchetype {
             return false;
         }
 
-        let timed = (self.capture_rate as f64) < 0.0;
+        let timed = self.capture_rate < 0.0;
 
         let vector_stored = (file_type & VECTOR_STORED) != 0;
         let vector_none = (file_type & VECTOR_NONE) != 0;
@@ -267,51 +269,39 @@ impl ChannelArchetype {
             } else if quaternion_none {
                 Some([1.0, 0.0, 0.0, 0.0])
             } else if quaternion_3s {
-                let x = next_fraction(packed, &mut source);
-                let y = next_fraction(packed, &mut source);
-                let z = next_fraction(packed, &mut source);
+                let vector = next_vector(packed, &mut source);
+                let length_squared = vector.length_squared();
+                let w = if length_squared < 1.0 {
+                    (1.0 - length_squared).sqrt()
+                } else {
+                    0.0
+                };
 
-                let mut w = 0.0f32;
-                let length_squared = z * z + y * y + x * x;
-
-                if length_squared < 1.0 {
-                    w = ((1.0 - length_squared) as f64).sqrt() as f32;
-                }
-
-                Some([w, x, y, z])
+                Some([w, vector.x, vector.y, vector.z])
             } else if quaternion_3s_angle {
-                let mut x = next_fraction(packed, &mut source);
-                let mut y = next_fraction(packed, &mut source);
-                let mut z = next_fraction(packed, &mut source);
-
-                let w;
-                let mut length = z * z + y * y + x * x;
+                let vector = next_vector(packed, &mut source);
+                let length = vector.length();
 
                 if length > 0.0 {
-                    length = (length as f64).sqrt() as f32;
+                    let sine = (PI * length * 0.5).sin();
+                    let scaled = vector * (sine / length);
 
-                    let sine = ((PI * length) as f64 * 0.5).sin() as f32;
-                    let scale = sine / length;
-
-                    w = (1.0 - (sine * sine) as f64).sqrt() as f32;
-
-                    x *= scale;
-                    y *= scale;
-                    z *= scale;
+                    Some([(1.0 - sine * sine).sqrt(), scaled.x, scaled.y, scaled.z])
                 } else {
-                    w = 1.0;
+                    Some([1.0, 0.0, 0.0, 0.0])
                 }
-
-                Some([w, x, y, z])
             } else if quaternion_4s {
                 let w = next_fraction(packed, &mut source);
                 let x = next_fraction(packed, &mut source);
                 let y = next_fraction(packed, &mut source);
                 let z = next_fraction(packed, &mut source);
 
-                let scale = (3.0 - (z * z + y * y + x * x + w * w)) * 0.5;
+                let quaternion = quat_from_wxyz(&[w, x, y, z]);
+                let scale = (3.0 - quaternion.length_squared()) * 0.5;
 
-                Some([scale * w, scale * x, scale * y, scale * z])
+                let mut floats = [0.0f32; 4];
+                quat_to_wxyz(quaternion * scale, &mut floats);
+                Some(floats)
             } else {
                 None
             };
@@ -338,13 +328,8 @@ impl ChannelArchetype {
     }
 
     fn get_frame_data(&self, frame: u32) -> FrameData {
-        let offset = ((self.frame_size as i64 * frame as i64) as i32).wrapping_add(
-            if (self.capture_rate as f64) < 0.0 {
-                4
-            } else {
-                0
-            },
-        );
+        let offset = ((self.frame_size as i64 * frame as i64) as i32)
+            .wrapping_add(if self.capture_rate < 0.0 { 4 } else { 0 });
         let length = Self::get_frame_size(self.r#type) as usize;
         let start = offset as usize;
         FrameData::new(&self.data[start..start + length])
@@ -379,7 +364,7 @@ impl ChannelArchetype {
     }
 
     pub fn get_timed_data_pair(&self, time: f32) -> Option<TimedDataPair> {
-        if !((time as f64) >= 0.0 && time <= self.duration) {
+        if !(0.0..=self.duration).contains(&time) {
             return None;
         }
 
@@ -424,6 +409,13 @@ fn next_float(packed: &[u8], source: &mut usize) -> f32 {
     let value = f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     *source += 4;
     value
+}
+
+fn next_vector(packed: &[u8], source: &mut usize) -> Vec3 {
+    let x = next_fraction(packed, source);
+    let y = next_fraction(packed, source);
+    let z = next_fraction(packed, source);
+    Vec3::new(x, y, z)
 }
 
 fn next_fraction(packed: &[u8], source: &mut usize) -> f32 {
