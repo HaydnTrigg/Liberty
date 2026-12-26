@@ -1,55 +1,26 @@
 use crate::common::DisplayManager;
 use crate::common::OpenGl;
-use crate::common::QuadCache;
-use crate::images::BigImage;
-use crate::images::BigImageDescription;
-use crate::images::BigImageRectangle;
-use crate::images::BigImageRenderCallback;
-use crate::images::BigImageSource;
-use crate::images::BigImageUv;
-use crate::images::UpdatableBigImageBase;
-use glam::Vec3;
-use liberty_files::file_systems::GeneralResult;
-use liberty_graphics::CompareFunction;
-use liberty_graphics::CullMode;
-use liberty_graphics::PipelineTexture;
+use crate::interface::Picture;
+use crate::interface::PictureSource;
 use liberty_graphics::PixelFormat;
-use liberty_graphics::ScopedState;
 use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use liberty_platform::interop::Rect;
-use liberty_rendering::interop::RenderHost;
-use liberty_rendering::materials::MaterialStates;
 use liberty_video::MovieFrame;
-use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::rc::Weak;
 
 #[derive(Default)]
 pub struct MoviePicture {
-    pub this: Weak<Self>,
-    pub image: RefCell<Option<Rc<dyn UpdatableBigImageBase>>>,
-    pub width: Cell<i32>,
-    pub height: Cell<i32>,
+    picture: RefCell<Option<Picture>>,
 }
 
 impl MoviePicture {
     pub fn new() -> Rc<Self> {
-        Rc::new_cyclic(|this| Self {
-            this: this.clone(),
-            image: RefCell::new(Default::default()),
-            width: Cell::new(Default::default()),
-            height: Cell::new(Default::default()),
-        })
-    }
-    pub fn rc(&self) -> Rc<Self> {
-        self.this
-            .upgrade()
-            .expect("The object is no longer shared.")
+        Rc::new(Self::default())
     }
     pub fn delete(&self) {
-        *self.image.borrow_mut() = None;
+        *self.picture.borrow_mut() = None;
     }
     pub fn place(width: i32, height: i32) -> Rect {
         let mut scale = 1.0f32;
@@ -71,64 +42,36 @@ impl MoviePicture {
         destination
     }
     pub fn show(&self, frame: &MovieFrame) {
-        let format = PixelFormat::X8R8G8B8;
-        let mut pixels = frame.pixels().to_vec();
-        let frame_width = frame.width() as i32;
-        let frame_height = frame.height() as i32;
-        let frame_stride = frame.stride() as i32;
-        if self.image.borrow().is_some()
-            && (frame_width != self.width.get() || frame_height != self.height.get())
+        let source = PictureSource {
+            bits: frame.pixels(),
+            format: PixelFormat::X8R8G8B8,
+            width: frame.width() as i32,
+            height: frame.height() as i32,
+            stride: frame.stride() as i32,
+        };
+        let mut picture = self.picture.borrow_mut();
+        if picture
+            .as_ref()
+            .is_some_and(|picture| picture.size() != (source.width, source.height))
         {
-            *self.image.borrow_mut() = None;
+            *picture = None;
         }
-        let current = self.image.borrow().clone();
-        let image = match current {
-            None => {
-                let source_format = format;
-                let callback: BigImageRenderCallback = Rc::new(
-                    |texture: &PipelineTexture,
-                     color: u32,
-                     rect: &Rc<BigImageRectangle>,
-                     tile_uvs: &mut [BigImageUv]| {
-                        QuadCache::draw_image(texture.clone(), color, rect, tile_uvs)
-                    },
-                );
-                let image_description = BigImageDescription::new(
-                    Some(RenderHost::pipeline()),
-                    Some(RenderHost::textures()),
-                    format,
-                    BigImageSource {
-                        bits: &pixels,
-                        format: source_format,
-                        width: frame_width,
-                        height: frame_height,
-                        stride: frame_stride,
-                    },
-                    Some(callback),
-                );
-                let Some(instance) = BigImage::create(&image_description) else {
-                    Log::error("Failed to create a BigImage for a movie!");
-                    return;
-                };
-                let instance: Rc<dyn UpdatableBigImageBase> = instance;
-                *self.image.borrow_mut() = Some(instance.clone());
-                self.width.set(frame_width);
-                self.height.set(frame_height);
-                instance
-            }
-            Some(image) => {
-                if image.update_textures(
-                    &mut pixels,
-                    format,
-                    self.width.get() as u32,
-                    self.height.get() as u32,
-                    frame_stride,
-                ) != GeneralResult::Ok
-                {
+        match picture.as_ref() {
+            Some(current) => {
+                if !current.update(&source) {
                     return;
                 }
-                image
             }
+            None => {
+                let Some(created) = Picture::create(PixelFormat::X8R8G8B8, &source) else {
+                    Log::error("Failed to create a picture for a movie!");
+                    return;
+                };
+                *picture = Some(created);
+            }
+        }
+        let Some(picture) = picture.as_ref() else {
+            return;
         };
 
         if !DisplayManager::begin_scene() {
@@ -137,27 +80,8 @@ impl MoviePicture {
         OpenGl::set_viewport_to_camera(None);
         OpenGl::clear_color(0.0, 0.0, 0.0, 1.0);
         OpenGl::clear(true, true);
-        OpenGl::ortho_screen();
-
-        let pipeline = RenderHost::pipeline();
-        let _cull = ScopedState::new(&pipeline, |states| &mut states.cull_mode, CullMode::None);
-        let _z_function = ScopedState::new(
-            &pipeline,
-            |states| &mut states.z_function,
-            CompareFunction::Always,
-        );
-        let _z_write = ScopedState::new(&pipeline, |states| &mut states.z_write_enable, false);
-        let _z_enable = ScopedState::new(&pipeline, |states| &mut states.z_enable, false);
-        let _blend = ScopedState::new(&pipeline, |states| &mut states.alpha_blend_enable, false);
-        MaterialStates::modulate(pipeline.borrow_mut().stage(0));
-        MaterialStates::disable(pipeline.borrow_mut().stage(1));
-
-        let destination = Self::place(self.width.get(), self.height.get());
-        let mut color = Vec3::new(1.0, 1.0, 1.0);
-        image.set_alpha(1.0);
-        image.set_color(&mut color);
-        image.render_rects(None, destination);
-
+        let (width, height) = picture.size();
+        picture.draw(Self::place(width, height));
         DisplayManager::end_scene();
         DisplayManager::swap_buffers();
     }

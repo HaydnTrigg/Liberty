@@ -16,7 +16,7 @@ fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments.len() < 3 {
         eprintln!(
-            "usage: client-c3-check <exe folder> <output folder> config|images|audio|bases|market|options|modal"
+            "usage: client-c3-check <exe folder> <output folder> config|audio|bases|market|options|modal"
         );
         eprintln!(
             "       client-c3-check <exe folder> <output folder> session <port> <server name> [<list server>]"
@@ -32,7 +32,6 @@ fn main() {
     let mut out = String::new();
     let passed = match section {
         "config" => data::config(output, &mut out),
-        "images" => data::images(&mut out),
         "audio" => data::audio(&mut out),
         "bases" => data::bases(&mut out),
         "market" => data::market(&mut out),

@@ -2,7 +2,6 @@ pub mod audio;
 pub mod bases;
 pub mod common;
 pub mod flight;
-pub mod images;
 pub mod interface;
 pub mod network;
 pub mod remote_server;
