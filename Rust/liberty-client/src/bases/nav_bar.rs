@@ -454,6 +454,15 @@ impl NavBar {
             nav_bar.choose(entry);
         }
     }
+    pub fn click_entry(found: impl Fn(&NavBarEntry) -> bool) -> bool {
+        let Some(nav_bar) = Self::find_open() else {
+            return false;
+        };
+        let Some(entry) = nav_bar.entry_list().into_iter().find(|entry| found(entry)) else {
+            return false;
+        };
+        nav_bar.handle_message(ControlNotification::Clicked, Some(&entry.button), 0)
+    }
     pub fn resume_pending_entry(notify_vendors: bool) {
         let Some(nav_bar) = Self::find_open() else {
             return;

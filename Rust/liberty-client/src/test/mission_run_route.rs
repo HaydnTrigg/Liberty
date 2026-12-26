@@ -77,9 +77,7 @@ impl MissionRunRoute {
             return;
         };
         if let Some(kind) = MissionRun::wanted_kind() {
-            let seed = TestDriver::variable("LIBERTY_TEST_SEED")
-                .and_then(|seed| seed.parse().ok())
-                .unwrap_or(0);
+            let seed = TestDriver::seed();
             VendorMissions::force_mission(kind, seed);
             TestDriver::report(&format!(
                 "the job board offers a mission of type {kind}, seed {seed}"
