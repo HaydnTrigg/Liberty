@@ -1,6 +1,6 @@
-use crate::common::GlCapability;
-use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Blend;
+use crate::common::Paint;
+use crate::common::ProjectedMesh;
 use crate::common::ResourceStrings;
 use crate::common::Rgba;
 use crate::interface::ControlNotification;
@@ -14,6 +14,7 @@ use crate::interface::WindowCommand;
 use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
+use crate::interface::WindowManager;
 use crate::interface::parent_control;
 use crate::interface::parent_hardpoint;
 use crate::interface::window_control_draw;
@@ -102,15 +103,6 @@ impl CargoBarControl {
     pub fn set_amount(&self, capacity: i32, used: i32) {
         self.capacity.set(capacity as i64 as u64 as f32);
         self.used.set(used as i64 as u64 as f32);
-    }
-    pub fn draw_quad(left: f32, bottom: f32, right: f32, top: f32, color: Rgba, alpha: u8) {
-        OpenGl::color4ub(color.r, color.g, color.b, alpha);
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::vertex3f(left, bottom, 0.0);
-        OpenGl::vertex3f(right, bottom, 0.0);
-        OpenGl::vertex3f(right, top, 0.0);
-        OpenGl::vertex3f(left, top, 0.0);
-        OpenGl::end();
     }
     pub fn request_tip(text: Option<&str>, control: &Rc<CargoBarControl>) {
         let tip = ToolTipInfo::new();
@@ -203,40 +195,32 @@ impl Window3D for CargoBarControl {
     fn draw(&self) {
         window_control_draw(self);
 
-        OpenGl::world_transform(None, self.world());
-        OpenGl::disable(GlCapability::Texture2D);
-        OpenGl::disable(GlCapability::DepthTest);
-
+        let mut flat = ProjectedMesh::new(WindowManager::camera(), self.world());
         let size = self.base.size.get();
-        if self.capacity.get() != 0.0 {
-            let width = size.x * 2.0;
-            let height = size.y * 2.0;
-            let left = -size.x;
-            let bottom = -size.y;
-            if width != 0.0 {
-                let scale = 1.0 / self.capacity.get();
-                let filled = scale * self.used.get() * width;
-                Self::draw_quad(
-                    left,
-                    bottom,
-                    left + filled,
-                    bottom + height,
-                    self.color.get(),
-                    self.color.get().a,
-                );
-            }
+        if self.capacity.get() != 0.0 && size.x != 0.0 {
+            let right = 1.0 / self.capacity.get() * self.used.get() * (size.x * 2.0) - size.x;
+            flat.polygon(
+                &[
+                    [-size.x, -size.y, 0.0, 0.0],
+                    [right, -size.y, 0.0, 0.0],
+                    [right, size.y, 0.0, 0.0],
+                    [-size.x, size.y, 0.0, 0.0],
+                ],
+                self.color.get().color32(),
+            );
         }
-
         if self.frame.get() {
-            let color = InterfaceColors::light_blue_alpha();
-            OpenGl::color4ub(color.r, color.g, color.b, color.a);
-            OpenGl::begin(PrimitiveMode::LineLoop);
-            OpenGl::vertex3f(-size.x, -size.y, 0.0);
-            OpenGl::vertex3f(size.x, -size.y, 0.0);
-            OpenGl::vertex3f(size.x, size.y, 0.0);
-            OpenGl::vertex3f(-size.x, size.y, 0.0);
-            OpenGl::end();
+            flat.line_loop(
+                &[
+                    [-size.x, -size.y],
+                    [size.x, -size.y],
+                    [size.x, size.y],
+                    [-size.x, size.y],
+                ],
+                InterfaceColors::light_blue_alpha().color32(),
+            );
         }
+        flat.draw(&Paint::flat(Blend::ALPHA));
     }
 }
 

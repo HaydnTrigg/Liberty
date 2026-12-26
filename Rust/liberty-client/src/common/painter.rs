@@ -1,9 +1,12 @@
+use crate::common::EngineCamera;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
 use epaint::Color32;
 use epaint::Mesh;
+use epaint::Pos2;
 use epaint::Rect;
-use glam::{Vec2, Vec3};
+use epaint::Vertex;
+use glam::{Affine3, Vec2, Vec3};
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CompareFunction;
 use liberty_graphics::CullMode;
@@ -15,6 +18,7 @@ use liberty_platform::PrimitiveType;
 use liberty_platform::VertexFormat;
 use liberty_rendering::interop::RenderHost;
 use liberty_rendering::materials::MaterialStates;
+use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Blend(pub BlendFactor, pub BlendFactor);
@@ -30,6 +34,7 @@ pub struct Paint {
     pub texture: PipelineTexture,
     pub blend: Blend,
     pub filter: TextureFilter,
+    pub address: TextureAddress,
     pub depth: CompareFunction,
 }
 
@@ -39,6 +44,7 @@ impl Paint {
             texture,
             blend,
             filter,
+            address: TextureAddress::Clamp,
             depth: CompareFunction::Always,
         }
     }
@@ -75,6 +81,10 @@ pub fn argb_color(argb: u32) -> Color32 {
     Color32::from_rgba_premultiplied(red, green, blue, alpha)
 }
 
+pub fn rgba_color(rgba: &[u8]) -> Color32 {
+    Color32::from_rgba_premultiplied(rgba[0], rgba[1], rgba[2], rgba[3])
+}
+
 fn color_argb(color: Color32) -> u32 {
     let [red, green, blue, alpha] = color.to_array();
     u32::from_le_bytes([blue, green, red, alpha])
@@ -94,6 +104,70 @@ pub fn clip_rect(rect: Rect, uv: Rect, clip: Rect) -> Option<(Rect, Rect)> {
         clipped,
         Rect::from_min_max(uv_at(clipped.min), uv_at(clipped.max)),
     ))
+}
+
+pub struct ProjectedMesh {
+    camera: Rc<dyn EngineCamera>,
+    view: Affine3,
+    pub mesh: Mesh,
+}
+
+impl ProjectedMesh {
+    pub fn new(camera: Rc<dyn EngineCamera>, view: Affine3) -> Self {
+        Self {
+            camera,
+            view,
+            mesh: Mesh::default(),
+        }
+    }
+    pub fn point(&self, x: f32, y: f32) -> Pos2 {
+        let base = self.camera.engine_camera_base();
+        let view_point = self.view.transform_point3(Vec3::new(x, y, 0.0));
+        let screen = view_point.truncate() * base.pixels_per_unit.get() * (-1.0 / view_point.z)
+            + base.center.get();
+        Pos2::new(screen.x, screen.y)
+    }
+    pub fn polygon(&mut self, corners: &[[f32; 4]], color: Color32) {
+        let placed: Vec<(Pos2, Pos2)> = corners
+            .iter()
+            .map(|&[x, y, u, v]| (self.point(x, y), Pos2::new(u, v)))
+            .collect();
+        add_polygon(&mut self.mesh, &placed, color);
+    }
+    pub fn line(&mut self, [x0, y0]: [f32; 2], [x1, y1]: [f32; 2], color: Color32) {
+        let (from, to) = (self.point(x0, y0), self.point(x1, y1));
+        add_line(&mut self.mesh, from, to, color);
+    }
+    pub fn line_loop(&mut self, points: &[[f32; 2]], color: Color32) {
+        let placed: Vec<Pos2> = points.iter().map(|&[x, y]| self.point(x, y)).collect();
+        add_line_loop(&mut self.mesh, &placed, color);
+    }
+    pub fn draw(&mut self, paint: &Paint) {
+        draw_mesh(&self.mesh, paint);
+        self.mesh.clear();
+    }
+}
+
+pub fn add_polygon(mesh: &mut Mesh, corners: &[(Pos2, Pos2)], color: Color32) {
+    let first = mesh.vertices.len() as u32;
+    for &(pos, uv) in corners {
+        mesh.vertices.push(Vertex { pos, uv, color });
+    }
+    for corner in 2..corners.len() as u32 {
+        mesh.add_triangle(first, first + corner - 1, first + corner);
+    }
+}
+
+pub fn add_line(mesh: &mut Mesh, from: Pos2, to: Pos2, color: Color32) {
+    let side = (to - from).normalized().rot90() * 0.5;
+    let corners = [from - side, to - side, to + side, from + side];
+    add_polygon(mesh, &corners.map(|corner| (corner, Pos2::ZERO)), color);
+}
+
+pub fn add_line_loop(mesh: &mut Mesh, points: &[Pos2], color: Color32) {
+    for (index, &point) in points.iter().enumerate() {
+        add_line(mesh, point, points[(index + 1) % points.len()], color);
+    }
 }
 
 pub fn quad_indices(count: usize) -> Vec<u16> {
@@ -146,8 +220,8 @@ pub fn draw_vertices(vertices: &[ScreenVertex], indices: &[u16], paint: &Paint) 
         MaterialStates::modulate(stage);
         stage.texture_coordinate_index = 0;
         stage.texture_transform_flags = TextureTransformFlags::Disable;
-        stage.address_u = TextureAddress::Clamp;
-        stage.address_v = TextureAddress::Clamp;
+        stage.address_u = paint.address;
+        stage.address_v = paint.address;
         stage.magnification_filter = paint.filter;
         stage.minification_filter = paint.filter;
     }

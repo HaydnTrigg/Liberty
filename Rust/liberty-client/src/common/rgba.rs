@@ -1,4 +1,5 @@
 use crate::common::Rgb;
+use epaint::Color32;
 use glam::Vec3;
 use liberty_platform::FloatConversion;
 
@@ -52,6 +53,9 @@ impl Rgba {
             f32::from(self.g) * (1.0 / 255.0),
             f32::from(self.b) * (1.0 / 255.0),
         )
+    }
+    pub fn color32(self) -> Color32 {
+        Color32::from_rgba_premultiplied(self.r, self.g, self.b, self.a)
     }
     pub fn clamp_byte(value: i32) -> u8 {
         let value = value.clamp(0, 255);

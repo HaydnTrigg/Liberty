@@ -1,10 +1,13 @@
+use crate::common::Blend;
 use crate::common::Font;
 use crate::common::GlCapability;
 use crate::common::IFont;
 use crate::common::Mouse;
 use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
 use crate::common::Rgba;
+use crate::common::add_line;
+use crate::common::draw_mesh;
 use crate::interface::IWindowSetup;
 use crate::interface::InterfaceColors;
 use crate::interface::KeyMap;
@@ -20,6 +23,9 @@ use crate::interface::window3_d_delete;
 use crate::interface::window3_d_draw;
 use crate::interface::window3_d_setup;
 use crate::interface::window3_d_update;
+use epaint::Color32;
+use epaint::Mesh;
+use epaint::pos2;
 use glam::Vec3;
 use liberty_game::server::CharacterSetCharacterInfo;
 use liberty_platform::FloatConversion;
@@ -279,41 +285,26 @@ pub fn list_box_draw<This: ListBox + ?Sized>(this: &This) {
         line_position.y += this.required_list_font().get_height() as u32 as f32;
     }
 
-    OpenGl::push_projection();
-    OpenGl::ortho_screen();
-
-    let frame_left = screen_origin.x;
-    let frame_top = screen_origin.y;
-    let frame_right = screen_origin.x + extent.x;
-    let frame_bottom = screen_origin.y + extent.y;
-    let dark = ListBoxBase::list_dark();
-    let light = ListBoxBase::list_light();
+    let (left, top) = (screen_origin.x, screen_origin.y);
+    let (right, bottom) = (left + extent.x, top + extent.y);
+    let opaque = |color: Rgba| Color32::from_rgb(color.r, color.g, color.b);
+    let dark = opaque(ListBoxBase::list_dark());
+    let light = opaque(ListBoxBase::list_light());
+    let mut mesh = Mesh::default();
     if base.frame.get() {
-        OpenGl::begin(PrimitiveMode::Lines);
-        OpenGl::color3ubv(&[dark.r, dark.g, dark.b]);
-        OpenGl::vertex3f(frame_left, frame_top, 0.0);
-        OpenGl::vertex3f(frame_right, frame_top, 0.0);
-        OpenGl::vertex3f(frame_left, frame_top, 0.0);
-        OpenGl::vertex3f(frame_left, frame_bottom, 0.0);
-        OpenGl::color3ubv(&[light.r, light.g, light.b]);
-        OpenGl::vertex3f(frame_right, frame_top, 0.0);
-        OpenGl::vertex3f(frame_right, frame_bottom, 0.0);
-        OpenGl::vertex3f(frame_left, frame_bottom, 0.0);
-        OpenGl::vertex3f(frame_right, frame_bottom, 0.0);
-        OpenGl::end();
+        add_line(&mut mesh, pos2(left, top), pos2(right, top), dark);
+        add_line(&mut mesh, pos2(left, top), pos2(left, bottom), dark);
+        add_line(&mut mesh, pos2(right, top), pos2(right, bottom), light);
+        add_line(&mut mesh, pos2(left, bottom), pos2(right, bottom), light);
     }
     if base.grid.get() {
         let step = this.required_list_font().get_height();
-        OpenGl::color3ubv(&[light.r, light.g, light.b]);
-        OpenGl::begin(PrimitiveMode::Lines);
         for grid_line in 0..=base.lines.get() {
-            let grid_y = frame_top + (grid_line * step) as f32;
-            OpenGl::vertex3f(frame_left, grid_y, 0.0);
-            OpenGl::vertex3f(frame_right, grid_y, 0.0);
+            let y = top + (grid_line * step) as f32;
+            add_line(&mut mesh, pos2(left, y), pos2(right, y), light);
         }
-        OpenGl::end();
     }
-    OpenGl::pop_projection();
+    draw_mesh(&mesh, &Paint::flat(Blend::ALPHA));
 
     window3_d_draw(this);
 }

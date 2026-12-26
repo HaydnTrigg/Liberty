@@ -1,9 +1,8 @@
 use crate::ClientMain;
+use crate::common::Blend;
 use crate::common::ModelLoader;
-use crate::common::PipelineVertex;
-use crate::common::PrimitiveBuilder;
-use crate::common::PrimitiveBuilderBase;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
+use crate::common::ProjectedMesh;
 use crate::common::Rgba;
 use crate::common::utf16_length;
 use crate::interface::BaseRichTextWindow;
@@ -59,14 +58,14 @@ use liberty_game::common::Universe;
 use liberty_game::server::ChatId;
 use liberty_game::server::GroupMessage;
 use liberty_game::server::GroupMessageType;
+use liberty_graphics::PipelineTexture;
 use liberty_graphics::TextureAddress;
+use liberty_graphics::TextureFilter;
 use liberty_graphics::textures::TextureLease;
 use liberty_graphics::textures::TextureSet;
 use liberty_platform::DacomCrc;
 use liberty_platform::Log;
-use liberty_rendering::PipelineExtensions;
 use liberty_rendering::interop::RenderHost;
-use liberty_rendering::materials::MaterialStates;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -1098,34 +1097,26 @@ impl ChatChatImage {
             return;
         }
         let texture = self.texture.borrow().texture();
-        {
-            let pipeline = RenderHost::pipeline();
-            let mut pipeline = pipeline.borrow_mut();
-            MaterialStates::flat_blend(pipeline.states());
-            MaterialStates::modulate(pipeline.stage(0));
-            MaterialStates::disable(pipeline.stage(1));
-            pipeline.stage(0).address_u = TextureAddress::Wrap;
-            pipeline.stage(0).address_v = TextureAddress::Wrap;
-            if texture.frame_count() > 0 {
-                pipeline.set_texture(0, &texture.frame(0).texture());
-            }
-            pipeline.set_model_view_transform(&transform);
-        }
-        let color = Chat::COLOR_INPUT_BACKGROUND;
-        let builder =
-            PrimitiveBuilderBase::<PipelineVertex>::new_rc(Some(RenderHost::pipeline()), 128);
-        builder.color4ub(color.r, color.g, color.b, color.a);
-        builder.begin(PrimitiveMode::Quads);
-        builder.tex_coord2f(0.0, height / repeat_height);
-        builder.vertex2f(0.0, 0.0);
-        builder.tex_coord2f(width / repeat_width, height / repeat_height);
-        builder.vertex2f(width, 0.0);
-        builder.tex_coord2f(width / repeat_width, 0.0);
-        builder.vertex2f(width, -height);
-        builder.tex_coord2f(0.0, 0.0);
-        builder.vertex2f(0.0, -height);
-        builder.end();
-        builder.delete();
+        let texture = if texture.frame_count() > 0 {
+            texture.frame(0).texture()
+        } else {
+            PipelineTexture::none()
+        };
+        let (u, v) = (width / repeat_width, height / repeat_height);
+        let mut flat = ProjectedMesh::new(WindowManager::camera(), transform);
+        flat.polygon(
+            &[
+                [0.0, 0.0, 0.0, v],
+                [width, 0.0, u, v],
+                [width, -height, u, 0.0],
+                [0.0, -height, 0.0, 0.0],
+            ],
+            Chat::COLOR_INPUT_BACKGROUND.color32(),
+        );
+        flat.draw(&Paint {
+            address: TextureAddress::Wrap,
+            ..Paint::new(texture, Blend::ALPHA, TextureFilter::Linear)
+        });
     }
 }
 

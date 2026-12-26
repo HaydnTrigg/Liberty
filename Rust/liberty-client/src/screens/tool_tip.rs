@@ -1,16 +1,18 @@
 use crate::ClientConfig;
 use crate::ConfigOption;
 use crate::PerformanceOptions;
+use crate::common::Blend;
 use crate::common::Font;
-use crate::common::GlCapability;
 use crate::common::Letterbox;
 use crate::common::Mouse;
-use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
 use crate::common::ResourceStrings;
 use crate::common::Rgba;
 use crate::common::TextAlignment;
 use crate::common::TextBox;
+use crate::common::add_line_loop;
+use crate::common::add_polygon;
+use crate::common::draw_mesh;
 use crate::interface::IWindowSetup;
 use crate::interface::InterfaceColors;
 use crate::interface::KeyBinding;
@@ -31,6 +33,9 @@ use crate::screens::Rollover;
 use crate::screens::ToolTipInfo;
 use crate::screens::current;
 use crate::screens::same_object;
+use epaint::Mesh;
+use epaint::Pos2;
+use epaint::pos2;
 use glam::Vec3;
 use liberty_platform::VirtualKey;
 use liberty_platform::interop::Point;
@@ -46,9 +51,6 @@ thread_local! {
 }
 
 pub(crate) fn draw_popup(window: &TextWindowBase, text_width: f32, align: TextAlignment) {
-    OpenGl::depth_mask(false);
-    OpenGl::disable(GlCapability::DepthTest);
-    OpenGl::disable(GlCapability::CullFace);
     let translation = window.base.transform.get().translation;
     window.text.set_size(text_width, translation.z);
     let text_size = window.text.get_size();
@@ -71,8 +73,6 @@ pub(crate) fn draw_popup(window: &TextWindowBase, text_width: f32, align: TextAl
     text_box.horizontal_align.set(align);
     text_box.vertical_align.set(TextAlignment::Near);
     text_box.draw_text(Some(&window.text), 0.0, 0.0);
-    OpenGl::enable(GlCapability::DepthTest);
-    OpenGl::depth_mask(true);
 }
 
 pub struct ToolTip {
@@ -291,23 +291,24 @@ impl ToolTip {
         }
     }
     pub fn draw_box(left: f32, top: f32, width: f32, height: f32, color: Rgba) {
-        let outline = |mode: PrimitiveMode| {
-            OpenGl::begin(mode);
-            OpenGl::vertex3f(left, top, 0.0);
-            OpenGl::vertex3f(left + width, top, 0.0);
-            OpenGl::vertex3f(left + width, top + height, 0.0);
-            OpenGl::vertex3f(left, top + height, 0.0);
-            OpenGl::end();
-        };
-        OpenGl::push_projection();
-        OpenGl::ortho_screen();
-        OpenGl::color4ubv(&[color.r, color.g, color.b, color.a]);
-        OpenGl::disable(GlCapability::Texture2D);
-        outline(PrimitiveMode::Quads);
-        let edge = InterfaceColors::light_blue_alpha();
-        OpenGl::color4ubv(&[edge.r, edge.g, edge.b, edge.a]);
-        outline(PrimitiveMode::LineLoop);
-        OpenGl::pop_projection();
+        let corners = [
+            pos2(left, top),
+            pos2(left + width, top),
+            pos2(left + width, top + height),
+            pos2(left, top + height),
+        ];
+        let mut mesh = Mesh::default();
+        add_polygon(
+            &mut mesh,
+            &corners.map(|corner| (corner, Pos2::ZERO)),
+            color.color32(),
+        );
+        add_line_loop(
+            &mut mesh,
+            &corners,
+            InterfaceColors::light_blue_alpha().color32(),
+        );
+        draw_mesh(&mesh, &Paint::flat(Blend::ALPHA));
     }
     pub fn update_f64(delta_time: f64) {
         if let Some(window) = Self::with_window(current) {
