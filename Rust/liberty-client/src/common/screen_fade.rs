@@ -1,10 +1,14 @@
+use crate::common::Blend;
 use crate::common::DisplayManager;
-use crate::common::GlCapability;
 use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
+use crate::common::draw_mesh;
+use epaint::Color32;
+use epaint::Mesh;
+use epaint::Rect;
+use epaint::pos2;
 use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_graphics::BlendFactor;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -170,19 +174,7 @@ impl ScreenFade {
             return;
         }
 
-        OpenGl::ortho_screen();
         OpenGl::set_viewport_to_camera(None);
-        if alpha >= ScreenFade::COVERED_ALPHA {
-            OpenGl::disable(GlCapability::Blend);
-        } else {
-            OpenGl::enable(GlCapability::Blend);
-            OpenGl::blend_function(BlendFactor::SourceAlpha, BlendFactor::InverseSourceAlpha);
-        }
-
-        OpenGl::disable(GlCapability::CullFace);
-        OpenGl::disable(GlCapability::DepthTest);
-        OpenGl::depth_mask(false);
-
         let (pane_left, pane_top, pane_right, pane_bottom);
         if let Some(camera) = camera {
             let pane = camera.pane();
@@ -204,15 +196,18 @@ impl ScreenFade {
         let bottom = pane_bottom as f32 + 0.5;
 
         let color = ScreenFade::color();
-        OpenGl::color4f(color.x, color.y, color.z, alpha);
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::vertex3f(left, top, 0.0);
-        OpenGl::vertex3f(right, top, 0.0);
-        OpenGl::vertex3f(right, bottom, 0.0);
-        OpenGl::vertex3f(left, bottom, 0.0);
-        OpenGl::end();
-
-        OpenGl::enable(GlCapability::DepthTest);
-        OpenGl::depth_mask(true);
+        let [red, green, blue, alpha] =
+            [color.x, color.y, color.z, alpha].map(OpenGl::color_component);
+        let mut mesh = Mesh::default();
+        mesh.add_colored_rect(
+            Rect::from_min_max(pos2(left, top), pos2(right, bottom)),
+            Color32::from_rgba_premultiplied(red, green, blue, alpha),
+        );
+        let blend = if ScreenFade::alpha() >= ScreenFade::COVERED_ALPHA {
+            Blend::OPAQUE
+        } else {
+            Blend::ALPHA
+        };
+        draw_mesh(&mesh, &Paint::flat(blend));
     }
 }

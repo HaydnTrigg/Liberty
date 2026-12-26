@@ -1,6 +1,7 @@
 use crate::ClientConfig;
 use crate::ClientMain;
 use crate::ConfigOption;
+use crate::common::Blend;
 use crate::common::DisplayManager;
 use crate::common::EngineCamera;
 use crate::common::EngineCameraBase;
@@ -13,7 +14,8 @@ use crate::common::Letterbox;
 use crate::common::Mouse;
 use crate::common::ObjectHandle;
 use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
+use crate::common::ProjectedMesh;
 use crate::common::ResourceStrings;
 use crate::common::Rgba;
 use crate::common::TextAlignment;
@@ -73,6 +75,7 @@ use crate::screens::NeuroNet;
 use crate::screens::Player;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
+use epaint::Color32;
 use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::scene::IInstanceHandler;
@@ -1508,15 +1511,12 @@ impl HudTargetableObjects {
         if waypoint {
             transform.translation += Vec3::new(0.003, -0.04, 0.0);
         }
-        OpenGl::world_transform(
-            None,
-            transform
-                * WindowManager::whole_window_camera()
-                    .engine_camera_base()
-                    .transform
-                    .get(),
+        bars.draw(
+            transform,
+            &self.reticle_hull_bar,
+            &self.reticle_shield_bar,
+            false,
         );
-        bars.draw(&self.reticle_hull_bar, &self.reticle_shield_bar, false);
 
         let range_text = self.range_text();
         let raised = |y: f32| Vec3::new(position.x, y, position.z);
@@ -1853,15 +1853,7 @@ impl HudTargetableObjects {
                 }
             }
             let bars = HudTargetableObjectsBars::new(object);
-            OpenGl::world_transform(
-                None,
-                arrow
-                    * WindowManager::whole_window_camera()
-                        .engine_camera_base()
-                        .transform
-                        .get(),
-            );
-            bars.draw(&self.arrow_hull_bar, &self.arrow_shield_bar, true);
+            bars.draw(arrow, &self.arrow_hull_bar, &self.arrow_shield_bar, true);
             return;
         }
 
@@ -2752,52 +2744,53 @@ impl HudTargetableObjectsBars {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn draw(&self, hull_bar: &[f32], shield_bar: &[f32], flat: bool) {
-        let vertex = |x: f32, y: f32| {
-            if flat {
-                OpenGl::vertex3f(x, 0.0, y);
-            } else {
-                OpenGl::vertex3f(x, y, 0.0);
-            }
+    pub fn draw(&self, transform: Affine3, hull_bar: &[f32], shield_bar: &[f32], flat: bool) {
+        let camera = WindowManager::whole_window_camera();
+        let mut view = transform * camera.engine_camera_base().transform.get();
+        if flat {
+            view *= Affine3::from_cols(Vec3::X, Vec3::Z, Vec3::Y, Vec3::ZERO);
+        }
+        let corners = |rect: &[f32], share: f32| {
+            let right = rect[0] + share * rect[2];
+            [
+                [rect[0], rect[1]],
+                [right, rect[1]],
+                [right, rect[3]],
+                [rect[0], rect[3]],
+            ]
         };
-        let quad = |rect: &[f32], share: f32| {
-            vertex(rect[0], rect[1]);
-            vertex(rect[0] + share * rect[2], rect[1]);
-            vertex(rect[0] + share * rect[2], rect[3]);
-            vertex(rect[0], rect[3]);
+        let fill = |rect: &[f32], share: f32| corners(rect, share).map(|[x, y]| [x, y, 0.0, 0.0]);
+        let dimmed = |color: Rgba| {
+            let dim = |component: u8| (component as i32 * 3 / 4) as u8;
+            Color32::from_rgb(dim(color.r), dim(color.g), dim(color.b))
         };
-        let dimmed = |component: u8| (component as i32 * 3 / 4) as u8;
-        let red = InterfaceColors::red();
-        let blue = InterfaceColors::blue();
+        let (red, blue) = (InterfaceColors::red(), InterfaceColors::blue());
 
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::color4ub(0, 0, 0, 0xFF);
+        let mut mesh = ProjectedMesh::new(camera, view);
         if self.has_hull_bar {
-            quad(hull_bar, 1.0);
+            mesh.polygon(&fill(hull_bar, 1.0), Color32::BLACK);
         }
         if self.has_shield_bar {
-            quad(shield_bar, 1.0);
+            mesh.polygon(&fill(shield_bar, 1.0), Color32::BLACK);
         }
         if self.has_hull_bar && self.health > 0.0 {
-            OpenGl::color4ub(red.r, red.g, red.b, 0xFF);
-            quad(hull_bar, self.health);
+            mesh.polygon(
+                &fill(hull_bar, self.health),
+                Color32::from_rgb(red.r, red.g, red.b),
+            );
         }
         if self.has_shield_bar && self.shield_ratio > 0.0 {
-            OpenGl::color4ub(blue.r, blue.g, blue.b, 0xFF);
-            quad(shield_bar, self.shield_ratio);
+            mesh.polygon(
+                &fill(shield_bar, self.shield_ratio),
+                Color32::from_rgb(blue.r, blue.g, blue.b),
+            );
         }
-        OpenGl::end();
         if self.has_hull_bar {
-            OpenGl::begin(PrimitiveMode::LineLoop);
-            OpenGl::color4ub(dimmed(red.r), dimmed(red.g), dimmed(red.b), 0xFF);
-            quad(hull_bar, 1.0);
-            OpenGl::end();
+            mesh.line_loop(&corners(hull_bar, 1.0), dimmed(red));
         }
         if self.has_shield_bar {
-            OpenGl::begin(PrimitiveMode::LineLoop);
-            OpenGl::color4ub(dimmed(blue.r), dimmed(blue.g), dimmed(blue.b), 0xFF);
-            quad(shield_bar, 1.0);
-            OpenGl::end();
+            mesh.line_loop(&corners(shield_bar, 1.0), dimmed(blue));
         }
+        mesh.draw(&Paint::flat(Blend::ALPHA));
     }
 }

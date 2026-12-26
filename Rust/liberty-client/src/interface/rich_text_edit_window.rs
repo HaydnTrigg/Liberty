@@ -1,8 +1,9 @@
+use crate::common::Blend;
 use crate::common::FrameTiming;
-use crate::common::GlCapability;
-use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
 use crate::common::Rgba;
+use crate::common::add_line;
+use crate::common::draw_mesh;
 use crate::interface::BaseRichTextWindow;
 use crate::interface::BaseRichTextWindowBase;
 use crate::interface::EditCase;
@@ -27,6 +28,8 @@ use crate::interface::base_rich_text_window_draw;
 use crate::interface::rich_text_window_delete;
 use crate::interface::rich_text_window_update;
 use crate::interface::window_control_on_mouse_button;
+use epaint::Mesh;
+use epaint::pos2;
 use glam::{Mat3, Vec3};
 use indexmap::IndexSet;
 use liberty_game::common::RdlEntry;
@@ -454,12 +457,6 @@ pub fn rich_text_edit_window_draw<This: RichTextEditWindow + ?Sized>(this: &This
 
     let base = this.rich_text_edit_window_base();
     let window = this.base_rich_text_window_base();
-    OpenGl::depth_mask(false);
-    OpenGl::disable(GlCapability::DepthTest);
-    OpenGl::disable(GlCapability::CullFace);
-    OpenGl::disable(GlCapability::Blend);
-    OpenGl::push_projection();
-    OpenGl::ortho_screen();
     window.context().reset_to_default();
     window.context().set_position_y(0);
     window.context().set_position_x(0);
@@ -505,19 +502,17 @@ pub fn rich_text_edit_window_draw<This: RichTextEditWindow + ?Sized>(this: &This
                 );
             }
             if base.cursor_on.get() {
-                let color = base.cursor_color;
-                OpenGl::color4ubv(&[color.r, color.g, color.b, color.a]);
-                OpenGl::disable(GlCapability::Texture2D);
-                OpenGl::begin(PrimitiveMode::Lines);
-                OpenGl::vertex3f(cursor_x, cursor_y, 0.0);
-                OpenGl::vertex3f(cursor_x, cursor_y + cursor_height, 0.0);
-                OpenGl::end();
+                let mut mesh = Mesh::default();
+                add_line(
+                    &mut mesh,
+                    pos2(cursor_x, cursor_y),
+                    pos2(cursor_x, cursor_y + cursor_height),
+                    base.cursor_color.color32(),
+                );
+                draw_mesh(&mesh, &Paint::flat(Blend::OPAQUE));
             }
         }
     }
-    OpenGl::pop_projection();
-    OpenGl::enable(GlCapability::DepthTest);
-    OpenGl::depth_mask(true);
 }
 
 pub fn rich_text_edit_window_handle<This: RichTextEditWindow + ?Sized>(

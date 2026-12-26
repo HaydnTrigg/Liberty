@@ -1,14 +1,16 @@
 use crate::ClientCensus;
 use crate::ClientConfig;
 use crate::ConfigOption;
+use crate::common::Blend;
 use crate::common::FrameTiming;
 use crate::common::LibraryTexture;
-use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
+use crate::common::ProjectedMesh;
 use crate::common::Rgba;
 use crate::common::Shape;
 use crate::common::ShapeMap;
 use crate::common::ShapeMapBase;
+use crate::common::rgba_color;
 use crate::interface::ControlNotification;
 use crate::interface::IDataViewOwner;
 use crate::interface::IWindowSetup;
@@ -33,8 +35,12 @@ use crate::interface::window_control_move_to;
 use crate::interface::window_control_on_mouse_button;
 use crate::interface::window3_d_setup;
 use crate::interface::window3_d_update;
+use epaint::Color32;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::CensusWriter;
+use liberty_graphics::PipelineTexture;
+use liberty_graphics::TextureAddress;
+use liberty_graphics::TextureFilter;
 use liberty_platform::FloatConversion;
 use std::any::Any;
 use std::cell::Cell;
@@ -174,33 +180,28 @@ impl UIScrollBase {
         mouse_event.r#type.get() == WindowEventType::Pressed
             || mouse_event.r#type.get() == WindowEventType::DoubleClicked
     }
-    pub fn set_fill_color(fill: &[u8], hot_fill: &[u8], hot: bool) {
-        if hot {
-            let blink = InterfaceColors::blink_color(Rgba {
-                r: hot_fill[0],
-                g: hot_fill[1],
-                b: hot_fill[2],
-                a: hot_fill[3],
-            });
-            let blink_bytes = [blink.r, blink.g, blink.b, blink.a];
-            OpenGl::color4ubv(&blink_bytes);
-        } else {
-            OpenGl::color4ubv(fill);
+    fn fill(&self, hot: bool) -> Color32 {
+        if !hot {
+            return rgba_color(&self.fill_color.borrow());
         }
+        let hot_fill = self.hot_fill_color.borrow();
+        InterfaceColors::blink_color(Rgba {
+            r: hot_fill[0],
+            g: hot_fill[1],
+            b: hot_fill[2],
+            a: hot_fill[3],
+        })
+        .color32()
     }
-    fn draw_fill_color(&self, hot: bool) {
-        Self::set_fill_color(
-            &self.fill_color.borrow(),
-            &self.hot_fill_color.borrow(),
-            hot,
-        );
-    }
-    fn draw_frame_color(&self, hot: bool) {
-        if hot {
-            OpenGl::color4ubv(&self.hot_frame_color.borrow());
-        } else {
-            OpenGl::color4ubv(&self.frame_color.borrow());
+    fn paint(view: Affine3, texture: PipelineTexture, quads: &[&[[f32; 4]]], color: Color32) {
+        let mut flat = ProjectedMesh::new(WindowManager::camera(), view);
+        for corners in quads {
+            flat.polygon(corners, color);
         }
+        flat.draw(&Paint {
+            address: TextureAddress::Wrap,
+            ..Paint::new(texture, Blend::ALPHA, TextureFilter::Linear)
+        });
     }
 }
 
@@ -379,75 +380,49 @@ pub trait UIScroll: WindowControl {
         *base.hot_frame_color.borrow_mut() = vec![frame.r, frame.g, frame.b, frame.a];
         *base.hot_fill_color.borrow_mut() = vec![fill.r, fill.g, fill.b, fill.a];
     }
-    fn draw_arrow(&self, part: &Rc<ScrollRectangle>, fill: bool, first: bool) {
-        let base = self.ui_scroll_base();
-        OpenGl::bind_texture(UIScrollBase::shapes().arrow().get_pipeline_handle(0));
-        if fill {
-            base.draw_fill_color(part.hot.get());
-
-            OpenGl::begin(PrimitiveMode::Triangles);
-            if first {
-                OpenGl::tex_coord2f(1.0, 1.0);
-                OpenGl::vertex3f(part.right.get(), part.bottom.get(), 0.0);
-                OpenGl::tex_coord2f(0.0, 1.0);
-                OpenGl::vertex3f(part.left.get(), part.bottom.get(), 0.0);
-                OpenGl::tex_coord2f(1.0, 0.0);
-                OpenGl::vertex3f(
-                    (part.right.get() + part.left.get()) * 0.5,
-                    part.top.get(),
-                    0.0,
-                );
-            } else {
-                OpenGl::tex_coord2f(0.0, 1.0);
-                OpenGl::vertex3f(part.left.get(), part.top.get(), 0.0);
-                OpenGl::tex_coord2f(1.0, 0.0);
-                OpenGl::vertex3f(part.right.get(), part.top.get(), 0.0);
-                OpenGl::tex_coord2f(1.0, 1.0);
-                OpenGl::vertex3f(
-                    (part.right.get() + part.left.get()) * 0.5,
-                    part.bottom.get(),
-                    0.0,
-                );
-            }
-            OpenGl::end();
-        }
-
-        base.draw_frame_color(part.hot.get());
+    fn draw_arrow(&self, part: &Rc<ScrollRectangle>, first: bool) {
+        let (left, top, right, bottom) = part.edges();
+        let middle = (right + left) * 0.5;
+        let corners = if first {
+            [
+                [right, bottom, 1.0, 1.0],
+                [left, bottom, 0.0, 1.0],
+                [middle, top, 1.0, 0.0],
+            ]
+        } else {
+            [
+                [left, top, 0.0, 1.0],
+                [right, top, 1.0, 0.0],
+                [middle, bottom, 1.0, 1.0],
+            ]
+        };
+        self.paint_arrow(part, &corners);
     }
-    fn draw_side_arrow(&self, part: &Rc<ScrollRectangle>, fill: bool, first: bool) {
-        let base = self.ui_scroll_base();
-        OpenGl::bind_texture(UIScrollBase::shapes().arrow().get_pipeline_handle(0));
-        if fill {
-            base.draw_fill_color(part.hot.get());
-
-            OpenGl::begin(PrimitiveMode::Triangles);
-            if first {
-                OpenGl::tex_coord2f(1.0, 1.0);
-                OpenGl::vertex3f(part.right.get(), part.top.get(), 0.0);
-                OpenGl::tex_coord2f(0.0, 1.0);
-                OpenGl::vertex3f(part.right.get(), part.bottom.get(), 0.0);
-                OpenGl::tex_coord2f(1.0, 0.0);
-                OpenGl::vertex3f(
-                    part.left.get(),
-                    (part.top.get() + part.bottom.get()) * 0.5,
-                    0.0,
-                );
-            } else {
-                OpenGl::tex_coord2f(1.0, 0.0);
-                OpenGl::vertex3f(part.left.get(), part.top.get(), 0.0);
-                OpenGl::tex_coord2f(1.0, 1.0);
-                OpenGl::vertex3f(part.left.get(), part.bottom.get(), 0.0);
-                OpenGl::tex_coord2f(0.0, 1.0);
-                OpenGl::vertex3f(
-                    part.right.get(),
-                    (part.top.get() + part.bottom.get()) * 0.5,
-                    0.0,
-                );
-            }
-            OpenGl::end();
-        }
-
-        base.draw_frame_color(part.hot.get());
+    fn draw_side_arrow(&self, part: &Rc<ScrollRectangle>, first: bool) {
+        let (left, top, right, bottom) = part.edges();
+        let middle = (top + bottom) * 0.5;
+        let corners = if first {
+            [
+                [right, top, 1.0, 1.0],
+                [right, bottom, 0.0, 1.0],
+                [left, middle, 1.0, 0.0],
+            ]
+        } else {
+            [
+                [left, top, 1.0, 0.0],
+                [left, bottom, 1.0, 1.0],
+                [right, middle, 0.0, 1.0],
+            ]
+        };
+        self.paint_arrow(part, &corners);
+    }
+    fn paint_arrow(&self, part: &Rc<ScrollRectangle>, corners: &[[f32; 4]]) {
+        UIScrollBase::paint(
+            self.window3_d_base().transform.get(),
+            UIScrollBase::shapes().arrow().get_pipeline_handle(0),
+            &[corners],
+            self.ui_scroll_base().fill(part.hot.get()),
+        );
     }
     fn set_origin(&self, position: Vec3) {
         let base = self.ui_scroll_base();
@@ -532,120 +507,108 @@ pub fn ui_scroll_draw<This: UIScroll + ?Sized>(this: &This) {
         this.set_hot_colors(InterfaceColors::light_blue(), InterfaceColors::light_blue());
     }
 
-    OpenGl::begin_flat_draw(this.window3_d_base().transform.get());
-
+    let view = this.window3_d_base().transform.get();
     let shapes = UIScrollBase::shapes();
-    let thumb = &base.thumb;
-    let (left, top, right, bottom) = (
-        thumb.left.get(),
-        thumb.top.get(),
-        thumb.right.get(),
-        thumb.bottom.get(),
-    );
+    let (left, top, right, bottom) = base.thumb.edges();
+    let fill = base.fill(base.thumb.hot.get() && base.enabled.get());
+    let frame = rgba_color(&base.frame_color.borrow());
+    let mut outline = ProjectedMesh::new(WindowManager::camera(), view);
     if base.horizontal.get() {
-        this.draw_side_arrow(&base.down, true, false);
-        this.draw_side_arrow(&base.up_arrow, true, true);
-
-        base.draw_fill_color(base.thumb.hot.get() && base.enabled.get());
+        this.draw_side_arrow(&base.down, false);
+        this.draw_side_arrow(&base.up_arrow, true);
 
         let middle_left = left + UIScrollBase::THUMB_END;
         let middle_right = right - UIScrollBase::THUMB_END;
+        UIScrollBase::paint(
+            view,
+            shapes.middle().get_pipeline_handle(0),
+            &[&[
+                [middle_left, top, 1.0, 0.0],
+                [middle_right, top, 1.0, 1.0],
+                [middle_right, bottom, 0.0, 1.0],
+                [middle_left, bottom, 0.0, 0.0],
+            ]],
+            fill,
+        );
+        UIScrollBase::paint(
+            view,
+            shapes.ends().get_pipeline_handle(0),
+            &[
+                &[
+                    [middle_left, top, 1.0, 1.0],
+                    [left, top, 1.0, 1.0],
+                    [left, bottom, 1.0, 0.75],
+                    [middle_left, bottom, 1.0, 0.75],
+                ],
+                &[
+                    [middle_right, top, 0.0, 0.25],
+                    [right, top, 1.0, 0.25],
+                    [right, bottom, 1.0, 0.0],
+                    [middle_right, bottom, 0.0, 0.0],
+                ],
+            ],
+            fill,
+        );
 
-        OpenGl::bind_texture(shapes.middle().get_pipeline_handle(0));
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::tex_coord2f(1.0, 0.0);
-        OpenGl::vertex3f(middle_left, top, 0.0);
-        OpenGl::tex_coord2f(1.0, 1.0);
-        OpenGl::vertex3f(middle_right, top, 0.0);
-        OpenGl::tex_coord2f(0.0, 1.0);
-        OpenGl::vertex3f(middle_right, bottom, 0.0);
-        OpenGl::tex_coord2f(0.0, 0.0);
-        OpenGl::vertex3f(middle_left, bottom, 0.0);
-        OpenGl::end();
-
-        OpenGl::bind_texture(shapes.ends().get_pipeline_handle(0));
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::tex_coord2f(1.0, 1.0);
-        OpenGl::vertex3f(middle_left, top, 0.0);
-        OpenGl::tex_coord2f(1.0, 1.0);
-        OpenGl::vertex3f(left, top, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.75);
-        OpenGl::vertex3f(left, bottom, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.75);
-        OpenGl::vertex3f(middle_left, bottom, 0.0);
-        OpenGl::end();
-
-        OpenGl::bind_texture(shapes.ends().get_pipeline_handle(0));
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::tex_coord2f(0.0, 0.25);
-        OpenGl::vertex3f(middle_right, top, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.25);
-        OpenGl::vertex3f(right, top, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.0);
-        OpenGl::vertex3f(right, bottom, 0.0);
-        OpenGl::tex_coord2f(0.0, 0.0);
-        OpenGl::vertex3f(middle_right, bottom, 0.0);
-        OpenGl::end();
-
-        base.draw_frame_color(false);
-        OpenGl::begin(PrimitiveMode::LineLoop);
-        OpenGl::vertex3f(base.before.left.get(), base.after.top.get(), 0.0);
-        OpenGl::vertex3f(base.after.right.get(), base.after.top.get(), 0.0);
-        OpenGl::vertex3f(base.after.right.get(), base.after.bottom.get(), 0.0);
-        OpenGl::vertex3f(base.before.left.get(), base.after.bottom.get(), 0.0);
-        OpenGl::end();
+        let (before, after) = (&base.before, &base.after);
+        outline.line_loop(
+            &[
+                [before.left.get(), after.top.get()],
+                [after.right.get(), after.top.get()],
+                [after.right.get(), after.bottom.get()],
+                [before.left.get(), after.bottom.get()],
+            ],
+            frame,
+        );
+        outline.draw(&Paint::flat(Blend::ALPHA));
     } else {
-        this.draw_arrow(&base.down, true, false);
-        this.draw_arrow(&base.up_arrow, true, true);
+        this.draw_arrow(&base.down, false);
+        this.draw_arrow(&base.up_arrow, true);
 
-        base.draw_frame_color(false);
-        OpenGl::begin(PrimitiveMode::LineLoop);
-        OpenGl::vertex3f(base.after.left.get(), base.before.top.get(), 0.0);
-        OpenGl::vertex3f(base.after.right.get(), base.before.top.get(), 0.0);
-        OpenGl::vertex3f(base.after.right.get(), base.after.bottom.get(), 0.0);
-        OpenGl::vertex3f(base.after.left.get(), base.after.bottom.get(), 0.0);
-        OpenGl::end();
-
-        base.draw_fill_color(base.thumb.hot.get() && base.enabled.get());
+        let (before, after) = (&base.before, &base.after);
+        outline.line_loop(
+            &[
+                [after.left.get(), before.top.get()],
+                [after.right.get(), before.top.get()],
+                [after.right.get(), after.bottom.get()],
+                [after.left.get(), after.bottom.get()],
+            ],
+            frame,
+        );
+        outline.draw(&Paint::flat(Blend::ALPHA));
 
         let middle_top = top - UIScrollBase::THUMB_END;
         let middle_bottom = bottom + UIScrollBase::THUMB_END;
-
-        OpenGl::bind_texture(shapes.middle().get_pipeline_handle(0));
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::tex_coord2f(0.0, 0.0);
-        OpenGl::vertex3f(left, middle_top, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.0);
-        OpenGl::vertex3f(right, middle_top, 0.0);
-        OpenGl::tex_coord2f(1.0, 1.0);
-        OpenGl::vertex3f(right, middle_bottom, 0.0);
-        OpenGl::tex_coord2f(0.0, 1.0);
-        OpenGl::vertex3f(left, middle_bottom, 0.0);
-        OpenGl::end();
-
-        OpenGl::bind_texture(shapes.ends().get_pipeline_handle(0));
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::tex_coord2f(1.0, 1.0);
-        OpenGl::vertex3f(left, middle_top, 0.0);
-        OpenGl::tex_coord2f(1.0, 1.0);
-        OpenGl::vertex3f(right, middle_top, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.75);
-        OpenGl::vertex3f(right, top, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.75);
-        OpenGl::vertex3f(left, top, 0.0);
-        OpenGl::end();
-
-        OpenGl::bind_texture(shapes.ends().get_pipeline_handle(0));
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::tex_coord2f(0.0, 0.25);
-        OpenGl::vertex3f(left, bottom, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.25);
-        OpenGl::vertex3f(right, bottom, 0.0);
-        OpenGl::tex_coord2f(1.0, 0.0);
-        OpenGl::vertex3f(right, middle_bottom, 0.0);
-        OpenGl::tex_coord2f(0.0, 0.0);
-        OpenGl::vertex3f(left, middle_bottom, 0.0);
-        OpenGl::end();
+        UIScrollBase::paint(
+            view,
+            shapes.middle().get_pipeline_handle(0),
+            &[&[
+                [left, middle_top, 0.0, 0.0],
+                [right, middle_top, 1.0, 0.0],
+                [right, middle_bottom, 1.0, 1.0],
+                [left, middle_bottom, 0.0, 1.0],
+            ]],
+            fill,
+        );
+        UIScrollBase::paint(
+            view,
+            shapes.ends().get_pipeline_handle(0),
+            &[
+                &[
+                    [left, middle_top, 1.0, 1.0],
+                    [right, middle_top, 1.0, 1.0],
+                    [right, top, 1.0, 0.75],
+                    [left, top, 1.0, 0.75],
+                ],
+                &[
+                    [left, bottom, 0.0, 0.25],
+                    [right, bottom, 1.0, 0.25],
+                    [right, middle_bottom, 1.0, 0.0],
+                    [left, middle_bottom, 0.0, 0.0],
+                ],
+            ],
+            fill,
+        );
     }
 
     let repeat = base.repeat.get();

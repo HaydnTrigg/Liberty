@@ -1,8 +1,10 @@
+use crate::common::Blend;
 use crate::common::Mouse;
-use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
+use crate::common::ProjectedMesh;
 use crate::common::Rgba;
 use crate::common::registry_store::RegistryValue;
+use crate::common::rgba_color;
 use crate::interface::BaseRichTextWindow;
 use crate::interface::BaseRichTextWindowBase;
 use crate::interface::IDataViewOwner;
@@ -191,19 +193,22 @@ impl UIFastTableBase {
         buffer[..bytes.len()].copy_from_slice(&bytes);
         bytes.len() as i32
     }
-    pub fn rows_vertices(table: &Rc<dyn UIFastTable>, first: u32, last: u32) {
-        let base = table.ui_fast_table_base();
-        let rows = base.rows.borrow().clone();
-        let column = base.columns.borrow()[0];
-        OpenGl::vertex3f(column, rows[first as usize], 0.0);
-        OpenGl::vertex3f(base.table_width.get(), rows[first as usize], 0.0);
+    pub fn row_corners(&self, first: u32, last: u32) -> [[f32; 2]; 4] {
+        let rows = self.rows.borrow();
+        let column = self.columns.borrow()[0];
+        let width = self.table_width.get();
+        let top = rows[first as usize];
         let bottom = if last.wrapping_add(1) < rows.len() as u32 {
             rows[(last + 1) as usize]
         } else {
-            -base.table_height.get()
+            -self.table_height.get()
         };
-        OpenGl::vertex3f(base.table_width.get(), bottom, 0.0);
-        OpenGl::vertex3f(column, bottom, 0.0);
+        [
+            [column, top],
+            [width, top],
+            [width, bottom],
+            [column, bottom],
+        ]
     }
 }
 
@@ -766,65 +771,50 @@ pub fn ui_fast_table_update<This: UIFastTable + ?Sized>(this: &This) {
 
 pub fn ui_fast_table_draw<This: UIFastTable + ?Sized>(this: &This) {
     let base = this.ui_fast_table_base();
-    OpenGl::begin_flat_draw(this.window3_d_base().transform.get());
-
+    let mut flat = ProjectedMesh::new(
+        WindowManager::camera(),
+        this.window3_d_base().transform.get(),
+    );
+    let fill = |corners: [[f32; 2]; 4]| corners.map(|[x, y]| [x, y, 0.0, 0.0]);
     if base.selection_bar.get() {
         if base.selected.get() {
-            OpenGl::color4ubv(&base.select_color);
-            OpenGl::begin(PrimitiveMode::Quads);
-            UIFastTableBase::rows_vertices(
-                &this.ui_fast_table_rc(),
-                base.selected_row.get(),
-                base.selected_row.get(),
+            let row = base.selected_row.get();
+            flat.polygon(
+                &fill(base.row_corners(row, row)),
+                rgba_color(&base.select_color),
             );
-            OpenGl::end();
         }
         if base.highlighted.get() {
-            OpenGl::color4ubv(&base.highlight_color);
-            OpenGl::begin(PrimitiveMode::Quads);
-            UIFastTableBase::rows_vertices(
-                &this.ui_fast_table_rc(),
-                base.highlight_row.get(),
-                base.highlight_row.get(),
+            let row = base.highlight_row.get();
+            flat.polygon(
+                &fill(base.row_corners(row, row)),
+                rgba_color(&base.highlight_color),
             );
-            OpenGl::end();
         }
+        flat.draw(&Paint::flat(Blend::ALPHA));
     }
 
     base_rich_text_window_draw(this);
 
-    OpenGl::begin_flat_draw(this.window3_d_base().transform.get());
-
-    let table_width = base.table_width.get();
-    let table_height = base.table_height.get();
-    OpenGl::color4ubv(&base.line_color.borrow());
-    OpenGl::begin(PrimitiveMode::Lines);
-    if base.border_top.get() {
-        OpenGl::vertex3f(0.0, 0.0, 0.0);
-        OpenGl::vertex3f(table_width, 0.0, 0.0);
+    let width = base.table_width.get();
+    let height = base.table_height.get();
+    let color = rgba_color(&base.line_color.borrow());
+    for (shown, from, to) in [
+        (base.border_top.get(), [0.0, 0.0], [width, 0.0]),
+        (base.border_bottom.get(), [0.0, -height], [width, -height]),
+        (base.border_left.get(), [0.0, 0.0], [0.0, -height]),
+        (base.border_right.get(), [width, 0.0], [width, -height]),
+    ] {
+        if shown {
+            flat.line(from, to, color);
+        }
     }
-    if base.border_bottom.get() {
-        OpenGl::vertex3f(0.0, -table_height, 0.0);
-        OpenGl::vertex3f(table_width, -table_height, 0.0);
-    }
-    if base.border_left.get() {
-        OpenGl::vertex3f(0.0, 0.0, 0.0);
-        OpenGl::vertex3f(0.0, -table_height, 0.0);
-    }
-    if base.border_right.get() {
-        OpenGl::vertex3f(table_width, 0.0, 0.0);
-        OpenGl::vertex3f(table_width, -table_height, 0.0);
-    }
-    OpenGl::end();
 
     let rows = base.rows.borrow().clone();
-    let columns = base.columns.borrow().clone();
     let row_info = base.row_info.borrow().clone();
-    OpenGl::begin(PrimitiveMode::Lines);
     for row_index in 1..rows.len() {
         if row_info[row_index].line.get() {
-            OpenGl::vertex3f(0.0, rows[row_index], 0.0);
-            OpenGl::vertex3f(table_width, rows[row_index], 0.0);
+            flat.line([0.0, rows[row_index]], [width, rows[row_index]], color);
         }
     }
     if base.column_lines.get() {
@@ -833,12 +823,10 @@ pub fn ui_fast_table_draw<This: UIFastTable + ?Sized>(this: &This) {
         } else {
             0.0
         };
-        for column in columns.iter().skip(1) {
-            OpenGl::vertex3f(*column, top, 0.0);
-            OpenGl::vertex3f(*column, -table_height, 0.0);
+        for &column in base.columns.borrow().iter().skip(1) {
+            flat.line([column, top], [column, -height], color);
         }
     }
-    OpenGl::end();
 
     if !base.selection_bar.get() && base.highlighted.get() {
         let mut first = base.highlight_row.get();
@@ -853,14 +841,12 @@ pub fn ui_fast_table_draw<This: UIFastTable + ?Sized>(this: &This) {
                 last += 1;
             }
         }
-
-        let color = InterfaceColors::blink_color(InterfaceColors::yellow());
-        let color_bytes = [color.r, color.g, color.b, color.a];
-        OpenGl::color4ubv(&color_bytes);
-        OpenGl::begin(PrimitiveMode::LineLoop);
-        UIFastTableBase::rows_vertices(&this.ui_fast_table_rc(), first, last);
-        OpenGl::end();
+        flat.line_loop(
+            &base.row_corners(first, last),
+            InterfaceColors::blink_color(InterfaceColors::yellow()).color32(),
+        );
     }
+    flat.draw(&Paint::flat(Blend::ALPHA));
 }
 
 pub fn ui_fast_table_on_mouse_leave<This: UIFastTable + ?Sized>(_this: &This, _mouse: Vec3) {

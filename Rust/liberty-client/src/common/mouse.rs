@@ -3,21 +3,27 @@ use crate::ClientConfig;
 use crate::ConfigOption;
 use crate::PerformanceOptionsCallbackClass;
 use crate::PerformanceOptionsCallbackClassBase;
+use crate::common::Blend;
 use crate::common::CursorBlend;
 use crate::common::DisplayManager;
 use crate::common::FrameTiming;
 use crate::common::LibraryTexture;
 use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
-use crate::common::ScopedTextureClamp;
+use crate::common::Paint;
 use crate::common::Shape;
 use crate::common::ShapeMap;
 use crate::common::ShapeMapBase;
+use crate::common::add_polygon;
+use crate::common::draw_mesh;
 use crate::interface::KeyMap;
 use crate::interface::KeyMapState;
 use crate::interface::KeyMapStateBase;
 use crate::interface::UserCommand;
 use crate::screens::NeuroNet;
+use epaint::Color32;
+use epaint::Mesh;
+use epaint::Pos2;
+use epaint::pos2;
 use glam::Vec2;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
@@ -27,8 +33,7 @@ use liberty_game::common::CensusWriter;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::StringId;
 use liberty_graphics::BlendFactor;
-use liberty_graphics::CullMode;
-use liberty_graphics::ScopedState;
+use liberty_graphics::TextureFilter;
 use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use liberty_platform::VirtualKey;
@@ -36,7 +41,6 @@ use liberty_platform::WindowMessage;
 use liberty_platform::eq_ignore_case;
 use liberty_platform::input;
 use liberty_platform::interop::Point;
-use liberty_rendering::interop::RenderHost;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -235,88 +239,51 @@ impl Mouse {
             return;
         };
 
-        let mut viewport = [0; 4];
-        OpenGl::get_viewport(&mut viewport);
-        OpenGl::set_viewport_to_camera(None);
-        OpenGl::ortho_screen();
-        let pipeline = RenderHost::pipeline();
-        let depth_enable_state = ScopedState::new(&pipeline, |states| &mut states.z_enable, false);
-        let cull_mode_state =
-            ScopedState::new(&pipeline, |states| &mut states.cull_mode, CullMode::None);
-        let alpha_test_state =
-            ScopedState::new(&pipeline, |states| &mut states.alpha_test_enable, false);
-        OpenGl::bind_texture(shape.get_pipeline_handle(0));
-
-        let clamp = ScopedTextureClamp::new();
-
-        OpenGl::color4ubv(&[
+        let blend = match cursor.blend.get() {
+            CursorBlend::Additive => Blend::ADDITIVE,
+            CursorBlend::InverseColor => Blend(BlendFactor::One, BlendFactor::InverseSourceColor),
+            CursorBlend::AlphaAdditive => Blend(BlendFactor::SourceAlpha, BlendFactor::One),
+            CursorBlend::Alpha => Blend::ALPHA,
+            CursorBlend::AlphaInverseColor => {
+                Blend(BlendFactor::SourceAlpha, BlendFactor::InverseSourceColor)
+            }
+            _ => Blend::OPAQUE,
+        };
+        let mut corners = [0.0f32; 8];
+        let position = Mouse::position();
+        if !cursor.get_corners(&mut corners, position.x, position.y) {
+            return;
+        }
+        let (u0, v0, u1, v1) = (
+            shape.u0.get(),
+            shape.v0.get(),
+            shape.u1.get(),
+            shape.v1.get(),
+        );
+        let uvs = [pos2(u0, v0), pos2(u1, v0), pos2(u1, v1), pos2(u0, v1)];
+        let corners: Vec<(Pos2, Pos2)> = corners
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .zip(uvs)
+            .map(|(&[x, y], uv)| (pos2(x, y), uv))
+            .collect();
+        let color = Color32::from_rgba_premultiplied(
             cursor.red.get(),
             cursor.green.get(),
             cursor.blue.get(),
             cursor.alpha.get(),
-        ]);
-
-        let mut source_blend = BlendFactor::One;
-        let mut destination_blend = BlendFactor::Zero;
-        match cursor.blend.get() {
-            CursorBlend::Additive => {
-                source_blend = BlendFactor::One;
-                destination_blend = BlendFactor::One;
-            }
-            CursorBlend::InverseColor => {
-                source_blend = BlendFactor::One;
-                destination_blend = BlendFactor::InverseSourceColor;
-            }
-            CursorBlend::AlphaAdditive => {
-                source_blend = BlendFactor::SourceAlpha;
-                destination_blend = BlendFactor::One;
-            }
-            CursorBlend::Alpha => {
-                source_blend = BlendFactor::SourceAlpha;
-                destination_blend = BlendFactor::InverseSourceAlpha;
-            }
-            CursorBlend::AlphaInverseColor => {
-                source_blend = BlendFactor::SourceAlpha;
-                destination_blend = BlendFactor::InverseSourceColor;
-            }
-            _ => {}
-        }
-
-        let source_blend_state =
-            ScopedState::new(&pipeline, |states| &mut states.source_blend, source_blend);
-        let destination_blend_state = ScopedState::new(
-            &pipeline,
-            |states| &mut states.destination_blend,
-            destination_blend,
         );
-        let alpha_blend_state = ScopedState::new(
-            &pipeline,
-            |states| &mut states.alpha_blend_enable,
-            cursor.blend.get() != CursorBlend::None,
+        let mut mesh = Mesh::default();
+        add_polygon(&mut mesh, &corners, color);
+
+        let mut viewport = [0; 4];
+        OpenGl::get_viewport(&mut viewport);
+        OpenGl::set_viewport_to_camera(None);
+        draw_mesh(
+            &mesh,
+            &Paint::new(shape.get_pipeline_handle(0), blend, TextureFilter::Linear),
         );
-
-        let mut corners = [0.0f32; 8];
-        let position = Mouse::position();
-        if cursor.get_corners(&mut corners, position.x, position.y) {
-            OpenGl::begin(PrimitiveMode::Quads);
-            OpenGl::tex_coord2f(shape.u0.get(), shape.v0.get());
-            OpenGl::vertex3f(corners[0], corners[1], 0.0);
-            OpenGl::tex_coord2f(shape.u1.get(), shape.v0.get());
-            OpenGl::vertex3f(corners[2], corners[3], 0.0);
-            OpenGl::tex_coord2f(shape.u1.get(), shape.v1.get());
-            OpenGl::vertex3f(corners[4], corners[5], 0.0);
-            OpenGl::tex_coord2f(shape.u0.get(), shape.v1.get());
-            OpenGl::vertex3f(corners[6], corners[7], 0.0);
-            OpenGl::end();
-        }
-
-        drop(alpha_blend_state);
-        drop(destination_blend_state);
-        drop(source_blend_state);
-        clamp.dispose();
-        drop(alpha_test_state);
-        drop(cull_mode_state);
-        drop(depth_enable_state);
         OpenGl::set_viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
     }
     pub fn set_window_active(active: bool, width: i32, height: i32, fullscreen: bool) {

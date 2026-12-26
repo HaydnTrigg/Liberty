@@ -35,6 +35,14 @@ impl ScrollRectangle {
         self.right.set(right);
         self.bottom.set(bottom);
     }
+    pub fn edges(&self) -> (f32, f32, f32, f32) {
+        (
+            self.left.get(),
+            self.top.get(),
+            self.right.get(),
+            self.bottom.get(),
+        )
+    }
     pub fn contains(&self, point: Vec3) -> bool {
         point.x >= self.left.get()
             && point.x <= self.right.get()

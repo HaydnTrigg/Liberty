@@ -1,11 +1,12 @@
+use crate::common::Blend;
 use crate::common::DisplayManager;
-use crate::common::GlCapability;
-use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
+use crate::common::ProjectedMesh;
 use crate::common::Required;
 use crate::common::Rgba;
 use crate::common::RichImage;
 use crate::common::TextMesh;
+use crate::common::rgba_color;
 use crate::common::text_color;
 use crate::interface::IWindowSetup;
 use crate::interface::RichTextAlignment;
@@ -32,7 +33,6 @@ use liberty_game::common::RichTextContext;
 use liberty_game::common::RichTextItem;
 use liberty_game::common::StringId;
 use liberty_game::common::TextRenderContext;
-use liberty_graphics::CullMode;
 use liberty_graphics::TextBlend;
 use liberty_platform::FloatConversion;
 use liberty_platform::interop::Rect;
@@ -568,23 +568,16 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
     if base.surface.get().0 > 0 {
         draw_items(base);
         if base.outline.get() {
-            OpenGl::disable(GlCapability::DepthTest);
-            OpenGl::disable(GlCapability::CullFace);
-            let pipeline = RenderHost::pipeline();
-            pipeline.borrow_mut().states().z_enable = false;
-            pipeline.borrow_mut().states().z_write_enable = false;
-            pipeline.borrow_mut().states().cull_mode = CullMode::None;
-            OpenGl::world_transform(None, this.window3_d_base().transform.get());
-            OpenGl::color4ubv(&base.outline_color.borrow());
-            OpenGl::disable(GlCapability::Texture2D);
-            OpenGl::begin(PrimitiveMode::LineLoop);
-            OpenGl::vertex3f(0.0, 0.0, 0.0);
-            OpenGl::vertex3f(base.width.get(), 0.0, 0.0);
-            OpenGl::vertex3f(base.width.get(), -base.height.get(), 0.0);
-            OpenGl::vertex3f(0.0, -base.height.get(), 0.0);
-            OpenGl::end();
-            OpenGl::enable(GlCapability::DepthTest);
-            OpenGl::depth_mask(true);
+            let mut flat = ProjectedMesh::new(
+                WindowManager::camera(),
+                this.window3_d_base().transform.get(),
+            );
+            let (width, height) = (base.width.get(), base.height.get());
+            flat.line_loop(
+                &[[0.0, 0.0], [width, 0.0], [width, -height], [0.0, -height]],
+                rgba_color(&base.outline_color.borrow()),
+            );
+            flat.draw(&Paint::flat(Blend::ALPHA));
         }
     }
     this.draw_own();

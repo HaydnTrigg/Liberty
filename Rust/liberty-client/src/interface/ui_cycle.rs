@@ -1,5 +1,4 @@
 use crate::common::FrameTiming;
-use crate::common::OpenGl;
 use crate::interface::IDataViewOwner;
 use crate::interface::IWindowSetup;
 use crate::interface::KeyMap;
@@ -142,14 +141,12 @@ impl Window3D for UICycle {
     }
     fn draw(&self) {
         let base = &self.base;
-        OpenGl::begin_flat_draw(self.window3_d_base().transform.get());
-
         if base.horizontal.get() {
-            self.draw_side_arrow(&base.down, true, false);
-            self.draw_side_arrow(&base.up_arrow, true, true);
+            self.draw_side_arrow(&base.down, false);
+            self.draw_side_arrow(&base.up_arrow, true);
         } else {
-            self.draw_arrow(&base.down, true, false);
-            self.draw_arrow(&base.up_arrow, true, true);
+            self.draw_arrow(&base.down, false);
+            self.draw_arrow(&base.up_arrow, true);
         }
 
         let repeat = base.repeat.get();
