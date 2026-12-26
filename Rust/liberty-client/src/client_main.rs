@@ -875,14 +875,12 @@ impl ClientMain {
         Timing::initialize();
 
         let mode = DisplayMode::new();
-        let loaded = PerformanceOptions::load("PerfOptions.ini", Some(&mode));
+        NeuroNetPreferences::apply_defaults();
+        PerformanceOptions::load("PerfOptions.ini", &mode);
+        PerformanceOptions::apply_all();
         mode.parse(command_line);
         if !DisplayManager::initialize(Self::main_window(), &mode) {
             Self::fatal_error(Self::NO3_D_CARD_TEXT_ID, None);
-        }
-        if !loaded {
-            NeuroNetPreferences::apply_defaults();
-            PerformanceOptions::apply_all();
         }
         PerformanceOptions::save("PerfOptions.ini");
         let movies = config.movie_files.borrow().clone();

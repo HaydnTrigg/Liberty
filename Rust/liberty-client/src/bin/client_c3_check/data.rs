@@ -495,19 +495,8 @@ pub fn options(output: &str, out: &mut String) -> bool {
             String::from_utf8_lossy(&saved).replace('\r', "\\r")
         )
         .unwrap();
-        let text = String::from_utf8_lossy(&saved).replace("count=38", "count=37");
-        FileSystem::write_all_bytes(
-            &PerformanceOptions::get_path("C3Options.ini"),
-            text.as_bytes(),
-        )
-        .unwrap();
         let mode = DisplayMode::new();
-        writeln!(
-            out,
-            "loaded {}",
-            PerformanceOptions::load("C3Options.ini", Some(&mode))
-        )
-        .unwrap();
+        PerformanceOptions::load("C3Options.ini", &mode);
         writeln!(
             out,
             "mode {} {} {} {}",
@@ -519,11 +508,6 @@ pub fn options(output: &str, out: &mut String) -> bool {
         .unwrap();
         dump(out);
     }
-    writeln!(
-        out,
-        "missing {}",
-        PerformanceOptions::load("C3Missing.ini", None)
-    )
-    .unwrap();
+    PerformanceOptions::load("C3Missing.ini", &DisplayMode::new());
     true
 }
