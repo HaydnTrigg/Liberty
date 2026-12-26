@@ -1,14 +1,18 @@
 use crate::client_census::ClientCensus;
+use crate::common::Blend;
 use crate::common::LibraryTexture;
-use crate::common::QuadBlend;
-use crate::common::QuadCache;
-use crate::common::QuadGroup;
-use crate::common::QuadImage;
-use crate::common::QuadRect;
+use crate::common::Paint;
 use crate::common::Rgba;
 use crate::common::ShapeMap;
 use crate::common::ShapeMapBase;
+use crate::common::argb_color;
+use crate::common::clip_rect;
+use crate::common::draw_mesh;
 use crate::interface::ButtonIcon;
+use epaint::Color32;
+use epaint::Mesh;
+use epaint::Vertex;
+use epaint::pos2;
 use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_files::DataFolder;
@@ -16,18 +20,18 @@ use liberty_files::ini::IniReader;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
 use liberty_game::common::IniReaderExtensionsTrait;
-use liberty_graphics::CompareFunction;
-use liberty_graphics::ScopedState;
+use liberty_graphics::PipelineTexture;
+use liberty_graphics::TextureFilter;
 use liberty_platform::eq_ignore_case;
-use liberty_rendering::interop::RenderHost;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::cmp::Ordering;
 use std::rc::Rc;
 
 thread_local! {
     static BUTTON_ICONS_ICONS: RefCell<Vec<Rc<ButtonIcon>>> = RefCell::new(Default::default());
     static BUTTON_ICONS_SHAPES: Rc<dyn ShapeMap> = ButtonIcons::initial_shapes();
-    static BUTTON_ICONS_QUAD_GROUP: Cell<QuadGroup> = Cell::new(QuadGroup::new_name("buttons"));
+    static BUTTON_ICONS_BATCHES: RefCell<Vec<(PipelineTexture, Mesh)>> = const { RefCell::new(Vec::new()) };
     static BUTTON_ICONS_LOADED: Cell<bool> = Cell::new(Default::default());
 }
 
@@ -42,12 +46,6 @@ impl ButtonIcons {
     }
     pub fn shapes() -> Rc<dyn ShapeMap> {
         BUTTON_ICONS_SHAPES.with(Clone::clone)
-    }
-    pub fn quad_group() -> QuadGroup {
-        BUTTON_ICONS_QUAD_GROUP.with(Cell::get)
-    }
-    pub fn set_quad_group(value: QuadGroup) {
-        BUTTON_ICONS_QUAD_GROUP.with(|cell| cell.set(value));
     }
     pub fn loaded() -> bool {
         BUTTON_ICONS_LOADED.with(Cell::get)
@@ -69,44 +67,139 @@ impl ButtonIcons {
             return false;
         };
 
-        let image = QuadImage::from_frame(&shape.texture().frame(0));
-
+        let frame = shape.texture().frame(0);
         let left = icon.texture_u + Self::EDGE;
         let top = icon.texture_v + Self::EDGE;
         let right = icon.size + icon.texture_u - Self::EDGE;
         let bottom = icon.size + icon.texture_v - Self::EDGE;
-        match orientation {
-            0 => image.uv.set(QuadRect {
-                x0: left,
-                y0: top,
-                x1: right,
-                y1: bottom,
-            }),
-            1 => image.uv.set(QuadRect {
-                x0: right,
-                y0: top,
-                x1: left,
-                y1: bottom,
-            }),
-            2 => image.uv.set(QuadRect {
-                x0: left,
-                y0: bottom,
-                x1: right,
-                y1: top,
-            }),
-            3 => image.uv.set(QuadRect {
-                x0: right,
-                y0: bottom,
-                x1: left,
-                y1: top,
-            }),
-            _ => {}
+        let (u0, v0, u1, v1) = match orientation {
+            0 => (left, top, right, bottom),
+            1 => (right, top, left, bottom),
+            2 => (left, bottom, right, top),
+            3 => (right, bottom, left, top),
+            _ => (frame.u0, frame.v0, frame.u1, frame.v1),
+        };
+        let uv = epaint::Rect::from_min_max(pos2(u0, v0), pos2(u1, v1));
+        let texture = frame.texture();
+        BUTTON_ICONS_BATCHES.with(|batches| {
+            let mut batches = batches.borrow_mut();
+            let index = match batches.iter().position(|(used, _)| *used == texture) {
+                Some(index) => index,
+                None => {
+                    batches.push((texture, Mesh::default()));
+                    batches.len() - 1
+                }
+            };
+            Self::billboard(
+                &mut batches[index].1,
+                &camera,
+                position,
+                argb_color(Rgba::to_argb(color)),
+                size,
+                angle,
+                uv,
+            );
+        });
+        true
+    }
+    fn billboard(
+        mesh: &mut Mesh,
+        camera: &Rc<dyn IRenderCamera>,
+        position: Vec3,
+        color: Color32,
+        size: f32,
+        angle: f32,
+        uv: epaint::Rect,
+    ) {
+        let view_point = camera.inverse_transform().transform_point3(position);
+        if view_point.z - camera.z_near() >= 0.0 {
+            return;
+        }
+        let inverse_depth = -1.0 / view_point.z;
+        let pixels_per_unit_x = camera.horizontal_projection_constant() * camera.z_near();
+        let pixels_per_unit_y = camera.vertical_projection_constant() * camera.z_near();
+        let half_width = pixels_per_unit_x * inverse_depth * size * 0.5;
+        let half_height = (pixels_per_unit_y * inverse_depth * size * 0.5).abs();
+        if half_width < 1.0 {
+            return;
+        }
+        let pane = camera.pane();
+        let screen_x = (pane.right - pane.left) as f32 * 0.5
+            + view_point.x * pixels_per_unit_x * inverse_depth
+            + pane.left as f32;
+        let screen_y = view_point.y * pixels_per_unit_y * inverse_depth
+            + pane.top as f32
+            + (pane.bottom - pane.top) as f32 * 0.5;
+        let clip = epaint::Rect::from_min_max(
+            pos2(pane.left as f32, pane.top as f32),
+            pos2(pane.right as f32, pane.bottom as f32),
+        );
+
+        if angle
+            .abs()
+            .partial_cmp(&0.00001)
+            .is_none_or(Ordering::is_le)
+        {
+            let round = |value: f32| (f64::from(value) + 0.5) as f32;
+            let rect = epaint::Rect::from_min_max(
+                pos2(round(screen_x - half_width), round(screen_y - half_height)),
+                pos2(round(screen_x + half_width), round(screen_y + half_height)),
+            );
+            if let Some((rect, uv)) = clip_rect(rect, uv, clip) {
+                mesh.add_rect_with_uv(rect, uv, color);
+            }
+            return;
         }
 
-        QuadCache::set_group(Self::quad_group());
-        QuadCache::get_batch(&image, QuadBlend::Alpha, true);
-        QuadCache::add_billboard(&camera, position, Rgba::to_argb(color), size, angle);
-        true
+        let (sine, cosine) = angle.sin_cos();
+        let width_cos = cosine * half_width;
+        let width_sin = half_width * sine;
+        let height_cos = cosine * half_height;
+        let height_sin = sine * half_height;
+        let corners = [
+            (
+                pos2(
+                    screen_x - width_cos - height_sin,
+                    width_sin + screen_y - height_cos,
+                ),
+                uv.left_top(),
+            ),
+            (
+                pos2(
+                    screen_x - width_cos + height_sin,
+                    height_cos + width_sin + screen_y,
+                ),
+                uv.left_bottom(),
+            ),
+            (
+                pos2(
+                    height_sin + width_cos + screen_x,
+                    screen_y - width_sin + height_cos,
+                ),
+                uv.right_bottom(),
+            ),
+            (
+                pos2(
+                    width_cos + screen_x - height_sin,
+                    screen_y - width_sin - height_cos,
+                ),
+                uv.right_top(),
+            ),
+        ];
+        if corners.iter().any(|(corner, _)| {
+            corner.x < clip.min.x
+                || corner.x >= clip.max.x
+                || corner.y < clip.min.y
+                || corner.y >= clip.max.y
+        }) {
+            return;
+        }
+        let first = mesh.vertices.len() as u32;
+        for (pos, uv) in corners {
+            mesh.vertices.push(Vertex { pos, uv, color });
+        }
+        mesh.add_triangle(first, first + 1, first + 2);
+        mesh.add_triangle(first, first + 2, first + 3);
     }
     pub fn load() {
         if !Self::loaded() {
@@ -114,14 +207,14 @@ impl ButtonIcons {
         }
     }
     pub fn flush() {
-        let pipeline = RenderHost::pipeline();
-        let _z_function = ScopedState::new(
-            &pipeline,
-            |states| &mut states.z_function,
-            CompareFunction::Always,
-        );
-        let _z_write = ScopedState::new(&pipeline, |states| &mut states.z_write_enable, false);
-        QuadCache::flush(&pipeline, Self::quad_group());
+        let batches =
+            BUTTON_ICONS_BATCHES.with(|batches| std::mem::take(&mut *batches.borrow_mut()));
+        for (texture, mesh) in batches {
+            draw_mesh(
+                &mesh,
+                &Paint::new(texture, Blend::ALPHA, TextureFilter::Linear),
+            );
+        }
     }
     pub fn unload() {
         Self::with_icons(|icons| icons.borrow_mut().clear());

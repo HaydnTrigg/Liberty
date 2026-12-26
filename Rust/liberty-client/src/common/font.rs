@@ -2,9 +2,6 @@ use crate::ClientConfig;
 use crate::ConfigOption;
 use crate::common::DisplayManager;
 use crate::common::IFont;
-use crate::common::OpenGl;
-use crate::common::QuadCache;
-use crate::common::QuadGroup;
 use crate::common::Rgba;
 use crate::common::TextMesh;
 use crate::common::TextSize;
@@ -19,10 +16,7 @@ use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
-use liberty_graphics::CompareFunction;
-use liberty_graphics::ScopedState;
 use liberty_graphics::TextBlend;
-use liberty_graphics::TextureFilter;
 use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use liberty_platform::eq_ignore_case;
@@ -30,7 +24,6 @@ use liberty_platform::fonts;
 use liberty_platform::fonts::FontMetrics;
 use liberty_platform::fonts::FontStyle;
 use liberty_platform::interop::Rect;
-use liberty_rendering::interop::RenderHost;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -41,7 +34,6 @@ thread_local! {
     static FONT_SHADOW_COLOR: Cell<Rgba> = Cell::new(Rgba::new_u8_u8_u8_u8(8, 8, 8, 255));
     static FONT_GENERATION: Cell<i32> = const { Cell::new(1) };
     static FONT_TEXT_COLOR: Cell<Rgba> = Cell::new(Rgba::new());
-    static FONT_QUAD_GROUP: Cell<QuadGroup> = Cell::new(QuadGroup::new_name("font"));
     static FONT_NUMBER_TEXT: Rc<WString> = Font::initial_number_text();
     static FONT_FONTS: RefCell<Vec<Rc<TrueTypeFont>>> = RefCell::new(Default::default());
     static FONT_TEXT: RefCell<TextMesh> = RefCell::new(TextMesh::default());
@@ -71,9 +63,6 @@ impl Font {
     }
     pub fn set_text_color(value: Rgba) {
         FONT_TEXT_COLOR.with(|cell| cell.set(value));
-    }
-    pub fn quad_group() -> QuadGroup {
-        FONT_QUAD_GROUP.with(Cell::get)
     }
     fn initial_number_text() -> Rc<WString> {
         WString::new_text(Some("-.0123456789MK%/"))
@@ -176,36 +165,12 @@ impl Font {
         Font::with_fonts(|fonts| fonts.borrow_mut().clear());
         Font::with_text(TextMesh::clear);
         clear_text_atlas();
-        QuadCache::clear();
     }
     pub fn flush() {
-        OpenGl::push_projection();
-        OpenGl::ortho_screen();
-
-        let pipeline = RenderHost::pipeline();
-        let magnification_filter = pipeline.borrow_mut().stage(0).magnification_filter;
-        let minification_filter = pipeline.borrow_mut().stage(0).minification_filter;
-        pipeline.borrow_mut().stage(0).magnification_filter = TextureFilter::Point;
-        pipeline.borrow_mut().stage(0).minification_filter = TextureFilter::Point;
-
-        let depth_function_state = ScopedState::new(
-            &pipeline,
-            |states| &mut states.z_function,
-            CompareFunction::Always,
-        );
-        let depth_write_state =
-            ScopedState::new(&pipeline, |states| &mut states.z_write_enable, false);
-        QuadCache::flush(&pipeline, Font::quad_group());
         Font::with_text(|text| {
             text.draw(TextBlend::Tile);
             text.clear();
         });
-        pipeline.borrow_mut().stage(0).magnification_filter = magnification_filter;
-        pipeline.borrow_mut().stage(0).minification_filter = minification_filter;
-        OpenGl::pop_projection();
-
-        drop(depth_write_state);
-        drop(depth_function_state);
     }
     pub fn reset() {
         let generation = Font::generation().wrapping_add(1);
@@ -447,7 +412,6 @@ impl FontString for FontRenderedString {
             }
         }
 
-        QuadCache::set_group(Font::quad_group());
         let Some(font) = self
             .font
             .borrow()
@@ -594,7 +558,6 @@ impl FontString for FontGlyphNumberString {
             return;
         };
 
-        QuadCache::set_group(Font::quad_group());
         let pane = DisplayManager::window_pane();
         let offset = Font::shadow_offset();
         let start_x = (f64::from(position[0]).floor() - 0.5) as f32;

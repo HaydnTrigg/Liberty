@@ -1,12 +1,15 @@
 use crate::ClientConfig;
 use crate::ConfigOption;
 use crate::common::ArchetypeClientLight;
+use crate::common::Blend;
 use crate::common::EngineLight;
 use crate::common::LibraryTexture;
-use crate::common::QuadBlend;
-use crate::common::QuadCache;
-use crate::common::QuadImage;
+use crate::common::Paint;
+use crate::common::ScreenVertex;
 use crate::common::ShapeMapBase;
+use crate::common::clip_rect;
+use crate::common::draw_vertices;
+use crate::common::quad_indices;
 use crate::flight::Effect;
 use crate::flight::EffectBase;
 use crate::flight::EffectType;
@@ -14,13 +17,22 @@ use crate::flight::HeadLight;
 use crate::flight::SpaceRandom;
 use crate::flight::effect_delete;
 use crate::flight::game_light::GameLight;
-use glam::Vec3;
+use epaint::pos2;
+use glam::{Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
+use liberty_graphics::CompareFunction;
+use liberty_graphics::PipelineTexture;
+use liberty_graphics::TextureFilter;
+use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::rc::Weak;
+
+thread_local! {
+    static FLASH_LIGHT_FLARES: RefCell<Vec<(PipelineTexture, Vec<ScreenVertex>)>> = const { RefCell::new(Vec::new()) };
+}
 
 pub struct FlashLight {
     pub this: Weak<Self>,
@@ -31,7 +43,7 @@ pub struct FlashLight {
     pub phase: Cell<f32>,
     pub intensity: Cell<f32>,
     pub headlight: bool,
-    pub image: Rc<QuadImage>,
+    pub image: RefCell<(PipelineTexture, epaint::Rect)>,
     pub light: RefCell<Option<Rc<HeadLight>>>,
 }
 
@@ -46,7 +58,7 @@ impl FlashLight {
             phase: Cell::new(0.0),
             intensity: Cell::new(0.0),
             headlight,
-            image: QuadImage::new(),
+            image: RefCell::new((PipelineTexture::none(), epaint::Rect::ZERO)),
             light: RefCell::new(None),
         })
     }
@@ -86,11 +98,15 @@ impl FlashLight {
         self.phase.set(SpaceRandom::next_fraction() as f32);
         self.intensity.set(1.0);
 
-        self.image.copy_from(&QuadImage::new());
-        if let Some(shape) = ShapeMapBase::effects().find_shape(Some("shine")) {
-            self.image
-                .copy_from(&QuadImage::from_frame(&shape.texture().frame(0)));
-        }
+        *self.image.borrow_mut() = match ShapeMapBase::effects().find_shape(Some("shine")) {
+            Some(shape) => {
+                let frame = shape.texture().frame(0);
+                let uv =
+                    epaint::Rect::from_min_max(pos2(frame.u0, frame.v0), pos2(frame.u1, frame.v1));
+                (frame.texture(), uv)
+            }
+            None => (PipelineTexture::none(), epaint::Rect::ZERO),
+        };
 
         if light.intensity.get() > 0.0 {
             if self.rate.get() != 0.0 {
@@ -110,7 +126,6 @@ impl FlashLight {
     }
     pub fn draw_flare(&self, camera: &Rc<dyn IRenderCamera>) {
         let world = self.get_world_transform();
-        QuadCache::get_batch(&self.image, QuadBlend::Additive, true);
 
         let mut alpha = 1.0f32;
         let equipment = self.equipment();
@@ -140,14 +155,102 @@ impl FlashLight {
         let color = equipment.min_color.get()
             + (equipment.color.get() - equipment.min_color.get()) * self.intensity.get();
         glow *= alpha;
-        QuadCache::add_flare(
-            Some(camera),
+        self.add_flare(
+            camera,
             world.translation,
-            &[color.x, color.y, color.z],
-            &[glow.x, glow.y, glow.z],
+            [color.x, color.y, color.z],
+            [glow.x, glow.y, glow.z],
             equipment.bulb_size.get(),
             equipment.glow_size.get(),
         );
+    }
+    fn add_flare(
+        &self,
+        camera: &Rc<dyn IRenderCamera>,
+        position: Vec3,
+        first_color: [f32; 3],
+        second_color: [f32; 3],
+        first_size: f32,
+        second_size: f32,
+    ) {
+        let mut view_point = camera.inverse_transform().transform_point3(position);
+        view_point.z = (f64::from(view_point.z) - f64::from(view_point.z) * 0.001) as f32;
+        if view_point.z - camera.z_near() >= 0.0 {
+            return;
+        }
+
+        let rhw = -1.0 / view_point.z;
+        let pixels_per_unit_x = camera.horizontal_projection_constant() * camera.z_near();
+        let pixels_per_unit_y = camera.vertical_projection_constant() * camera.z_near();
+        let half_size = |size: f32| {
+            Vec2::new(
+                pixels_per_unit_x * rhw * size,
+                (pixels_per_unit_y * rhw * size).abs(),
+            )
+        };
+        let (first_half, second_half) = (half_size(first_size), half_size(second_size));
+        if first_half.x < 1.0 && second_half.x < 1.0 {
+            return;
+        }
+
+        let pane = camera.pane();
+        let width = (pane.right - pane.left) as f32;
+        let height = (pane.bottom - pane.top) as f32;
+        let center = Vec2::new(
+            width * 0.5 + view_point.x * pixels_per_unit_x * rhw + pane.left as f32,
+            height * 0.5 + view_point.y * pixels_per_unit_y * rhw + pane.top as f32,
+        );
+        let depth = 1.0 - camera.z_near() * rhw;
+        let clip = epaint::Rect::from_min_max(
+            pos2(pane.left as f32, pane.top as f32),
+            pos2(pane.right as f32, pane.bottom as f32),
+        );
+        let (texture, uv) = self.image.borrow().clone();
+        for (color, half) in [(first_color, first_half), (second_color, second_half)] {
+            if half.x <= 1.0 {
+                continue;
+            }
+            let [red, green, blue] =
+                color.map(|channel| FloatConversion::float_to_int(channel * 255.0) as u32);
+            if red.wrapping_add(green).wrapping_add(blue) <= 1 {
+                continue;
+            }
+            let rect = epaint::Rect::from_min_max(
+                pos2(center.x - half.x, center.y - half.y),
+                pos2(center.x + half.x, center.y + half.y),
+            );
+            let Some((rect, uv)) = clip_rect(rect, uv, clip) else {
+                continue;
+            };
+            let diffuse =
+                (0xffu32 << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff);
+            let corner = |x: f32, y: f32, u: f32, v: f32| {
+                ScreenVertex::new(Vec3::new(x, y, depth), rhw, diffuse, Vec2::new(u, v))
+            };
+            let quad = [
+                corner(rect.min.x, rect.min.y, uv.min.x, uv.min.y),
+                corner(rect.min.x, rect.max.y, uv.min.x, uv.max.y),
+                corner(rect.max.x, rect.max.y, uv.max.x, uv.max.y),
+                corner(rect.max.x, rect.min.y, uv.max.x, uv.min.y),
+            ];
+            FLASH_LIGHT_FLARES.with(|flares| {
+                let mut flares = flares.borrow_mut();
+                match flares.iter_mut().find(|(used, _)| *used == texture) {
+                    Some((_, vertices)) => vertices.extend(quad),
+                    None => flares.push((texture.clone(), quad.to_vec())),
+                }
+            });
+        }
+    }
+    pub fn flush_flares() {
+        let flares = FLASH_LIGHT_FLARES.with(|flares| std::mem::take(&mut *flares.borrow_mut()));
+        for (texture, vertices) in flares {
+            let paint = Paint {
+                depth: CompareFunction::LessEqual,
+                ..Paint::new(texture, Blend::ADDITIVE, TextureFilter::Linear)
+            };
+            draw_vertices(&vertices, &quad_indices(vertices.len() / 4), &paint);
+        }
     }
 }
 

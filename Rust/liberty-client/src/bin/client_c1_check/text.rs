@@ -272,7 +272,6 @@ pub fn dump(setup: &Setup, out: &mut String) {
     dump_strings(setup, out);
     dump_formats(setup, out);
     dump_builders(out, None);
-    dump_quads(out);
     dump_fades(out);
     dump_layout(out);
     dump_pipeline(setup, out);
@@ -315,14 +314,6 @@ fn dump_rgba(out: &mut String) {
             rgb.b
         );
     }
-    let _ = writeln!(
-        out,
-        "quadgroup {} {} {} {:08x}",
-        b(QuadGroup::new_name("font") == QuadGroup::new_name("FONT")),
-        b(QuadGroup::new_name("font") == QuadGroup::new_name("fonts")),
-        b(QuadGroup::new(5) == QuadGroup::new(5)),
-        liberty_platform::DacomCrc::compute_str("font")
-    );
 }
 
 fn dump_wstring(out: &mut String) {
@@ -663,165 +654,6 @@ fn dump_builders(out: &mut String, pipeline: Option<RenderPipelineRef>) {
             );
         }
     }
-}
-
-fn rect(value: QuadRect) -> String {
-    format!(
-        "{} {} {} {}",
-        f(value.x0),
-        f(value.y0),
-        f(value.x1),
-        f(value.y1)
-    )
-}
-
-fn dump_lists(out: &mut String, groups: &[&str]) {
-    for group in groups {
-        let list =
-            QuadCache::with_lists(|lists| lists.borrow().get(&QuadGroup::new_name(group)).cloned());
-        let Some(list) = list else {
-            let _ = writeln!(out, "list {group} none");
-            continue;
-        };
-        let active = list.active.borrow().clone();
-        let current = list.current.borrow().as_ref().map_or(-1, |current| {
-            active
-                .iter()
-                .position(|batch| Rc::ptr_eq(batch, current))
-                .map_or(-1, |index| index as i32)
-        });
-        let _ = writeln!(
-            out,
-            "list {group} active {} spare {} current {current}",
-            active.len(),
-            list.spare.borrow().len()
-        );
-        for batch in &active {
-            let _ = writeln!(
-                out,
-                "  batch {} texture {} count {}",
-                batch.blend.get() as i32,
-                batch.texture.borrow().id(),
-                batch.vertex_count()
-            );
-            for quad in batch.quads.borrow().iter() {
-                let _ = writeln!(
-                    out,
-                    "    quad {} {} {} {} {:08x}",
-                    rect(quad.rect.get()),
-                    f(quad.z.get()),
-                    f(quad.rhw.get()),
-                    rect(quad.uv.get()),
-                    quad.color.get()
-                );
-            }
-            for vertex in batch.vertices.borrow().iter() {
-                let _ = writeln!(
-                    out,
-                    "    vertex {} {} {} {} {:08x} {:08x} {} {}",
-                    f(vertex.position.x),
-                    f(vertex.position.y),
-                    f(vertex.position.z),
-                    f(vertex.rhw),
-                    vertex.diffuse,
-                    vertex.specular,
-                    f(vertex.uv.x),
-                    f(vertex.uv.y)
-                );
-            }
-        }
-    }
-}
-
-fn dump_quads(out: &mut String) {
-    for low in [-20.0f32, 0.0, 3.5, 99.0, 130.0] {
-        for span in [0.0f32, 10.0, 64.0, 300.0] {
-            let (mut a, mut c, mut u, mut v) = (low, low + span, 0.25f32, 0.75f32);
-            let clipped = QuadCache::clip(&mut a, &mut c, &mut u, &mut v, 0.0, 100.0, span + 1.0);
-            let _ = writeln!(
-                out,
-                "clip {} {} {} {} {}",
-                b(clipped),
-                f(a),
-                f(c),
-                f(u),
-                f(v)
-            );
-        }
-    }
-
-    let camera = TextCamera::shared(Vec3::new(0.0, 0.0, 0.0), 800, 600);
-    let image = QuadImage::new();
-    image.uv.set(QuadRect {
-        x0: 0.1,
-        y0: 0.2,
-        x1: 0.9,
-        y1: 0.8,
-    });
-    let other = QuadImage::new();
-    other.copy_from(&image);
-    other.uv.set(QuadRect {
-        x0: 0.3,
-        ..other.uv.get()
-    });
-    let groups = ["a", "b", "never"];
-    for (index, group) in groups.iter().take(2).enumerate() {
-        QuadCache::set_group(QuadGroup::new_name(group));
-        QuadCache::get_batch(&image, QuadBlend::Alpha, false);
-        for step in 0..6 {
-            let number = step as f32;
-            QuadCache::add_billboard(
-                &camera,
-                Vec3::new(number * 3.0 - 8.0, number * 2.0 - 5.0, -10.0 - number),
-                0x80402010 + step as u32,
-                2.0 + number,
-                number * 0.4,
-            );
-            QuadCache::add_billboard(
-                &camera,
-                Vec3::new(number * 3.0 - 8.0, 1.0, -20.0),
-                0xFF00FF00,
-                30.0,
-                0.0,
-            );
-        }
-        QuadCache::get_batch(&other, QuadBlend::Additive, true);
-        let red = [1.0f32, 0.5, 0.25, 1.0];
-        let dark = [0.001f32, 0.0, 0.002, 1.0];
-        for step in 0..5 {
-            let number = step as f32;
-            QuadCache::add_flare(
-                Some(&camera),
-                Vec3::new(number * 2.0 - 5.0, number - 2.0, -6.0 - number * 4.0),
-                &red,
-                &dark,
-                1.0 + number,
-                0.2 * number,
-            );
-        }
-        QuadCache::add_flare(
-            Some(&camera),
-            Vec3::new(0.0, 0.0, 5.0),
-            &red,
-            &red,
-            1.0,
-            1.0,
-        );
-        QuadCache::get_batch(&image, QuadBlend::Alpha, index == 0);
-        QuadCache::get_batch(&image, QuadBlend::Alpha, false).add_quad_rect_uv_color(
-            QuadRect {
-                x0: 1.0,
-                y0: 2.0,
-                x1: 3.0,
-                y1: 4.0,
-            },
-            image.uv.get(),
-            0x12345678,
-        );
-    }
-    dump_lists(out, &groups);
-    QuadCache::clear();
-    dump_lists(out, &groups);
 }
 
 fn dump_fades(out: &mut String) {
@@ -1228,14 +1060,6 @@ fn dump_draws(setup: &Setup) {
     let map: Rc<dyn ShapeMap> = ShapeMapBase::new_rc();
     map.load("mouse.ini");
     let shape = map.get_enumerator().next().expect("a shape").1;
-    let image = QuadImage::new();
-    *image.texture.borrow_mut() = shape.get_pipeline_handle(0);
-    image.uv.set(QuadRect {
-        x0: 0.0,
-        y0: 0.25,
-        x1: 1.0,
-        y1: 0.75,
-    });
 
     frame(&mut out, "gl", 800, 600, |out| {
         OpenGl::init();
@@ -1332,48 +1156,6 @@ fn dump_draws(setup: &Setup) {
 
     frame(&mut out, "builders", 800, 600, |out| {
         dump_builders(out, Some(RenderHost::pipeline()))
-    });
-
-    frame(&mut out, "quads", 1024, 768, |out| {
-        QuadCache::set_group(QuadGroup::new_name("test"));
-        QuadCache::get_batch(&image, QuadBlend::Alpha, false);
-        for step in 0..4 {
-            let number = step as f32;
-            QuadCache::add_billboard(
-                &camera,
-                Vec3::new(number * 3.0 - 8.0, number * 2.0 - 5.0, number),
-                0x80402010 + step as u32,
-                2.0 + number,
-                number * 0.4,
-            );
-        }
-        QuadCache::get_batch(&image, QuadBlend::Additive, false).add_quad_rect_uv_color(
-            QuadRect {
-                x0: 1.0,
-                y0: 2.0,
-                x1: 300.0,
-                y1: 40.0,
-            },
-            image.uv.get(),
-            0x12345678,
-        );
-        QuadCache::set_group(QuadGroup::new_name("other"));
-        QuadCache::get_batch(&image, QuadBlend::None, true).add_quad_rect_uv_color(
-            QuadRect {
-                x0: 5.0,
-                y0: 6.0,
-                x1: 7.0,
-                y1: 8.0,
-            },
-            image.uv.get(),
-            0xFFFFFFFF,
-        );
-        let pipeline = RenderHost::pipeline();
-        QuadCache::flush(&pipeline, QuadGroup::new_name("test"));
-        dump_lists(out, &["test", "other"]);
-        QuadCache::set_group(QuadGroup::new_name("other"));
-        QuadCache::flush(&pipeline, QuadCache::current_group_key());
-        dump_lists(out, &["test", "other"]);
     });
 
     frame(&mut out, "mouse", 1024, 768, |out| {
@@ -1623,7 +1405,6 @@ fn dump_fonts(setup: &Setup) {
         let _ = writeln!(draws, "number {} {}", size.width, size.height);
         number.draw(&[1000.0, 10.0], 0.0, 0.0);
         Font::flush();
-        dump_lists(draws, &["font"]);
     });
     FileSystem::write_all_bytes(&setup.path("font_draws.txt"), draws.as_bytes())
         .expect("the draws are written");

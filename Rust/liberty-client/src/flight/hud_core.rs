@@ -1,13 +1,13 @@
 use crate::ClientConfig;
 use crate::ConfigOption;
+use crate::common::Blend;
 use crate::common::DisplayManager;
 use crate::common::Letterbox;
 use crate::common::Mouse;
-use crate::common::QuadBlend;
-use crate::common::QuadCache;
-use crate::common::QuadGroup;
-use crate::common::QuadRect;
+use crate::common::Paint;
 use crate::common::TextAlignment;
+use crate::common::argb_color;
+use crate::common::draw_mesh;
 use crate::flight::HudItemState;
 use crate::flight::HudObjectInfo;
 use crate::flight::HudStatus;
@@ -35,6 +35,8 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window_control_delete;
 use crate::screens::NeuroNet;
+use epaint::Mesh;
+use epaint::pos2;
 use glam::{Mat3, Vec3};
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::EquippedObject;
@@ -42,10 +44,7 @@ use liberty_game::common::EquippedObjectBase;
 use liberty_game::common::GameObject;
 use liberty_game::common::Ship;
 use liberty_game::common::StringId;
-use liberty_graphics::CompareFunction;
-use liberty_graphics::ScopedState;
 use liberty_platform::FloatConversion;
-use liberty_rendering::interop::RenderHost;
 use std::cell::Cell;
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -109,38 +108,26 @@ impl HudCore {
         let bar_length = segment_spacing * 16.0;
         let half_bar_length = bar_length * 0.5;
 
-        QuadCache::set_group(QuadGroup::new_name("core_bars"));
-        let image = QuadCache::default_image();
-        let batch = QuadCache::get_batch(&image, QuadBlend::None, false);
-        let mut rectangle = QuadRect::default();
-        rectangle.x0 = origin.x + (DisplayManager::layout_width() / 2) as f32 - half_bar_length
+        let color = argb_color(color);
+        let mut mesh = Mesh::default();
+        let mut left = origin.x + (DisplayManager::layout_width() / 2) as f32 - half_bar_length
             + segment_spacing * 0.5;
-        rectangle.y0 = origin.y + layout_height * (y / 768.0);
-        rectangle.x1 = rectangle.x0 + segment_width;
-        rectangle.y1 = rectangle.y0 + height * 2.0;
-        let end = rectangle.x0 + bar_length * ratio;
-        if rectangle.x1 > end {
-            rectangle.x1 = end;
-        }
+        let top = origin.y + layout_height * (y / 768.0);
+        let bottom = top + height * 2.0;
+        let end = left + bar_length * ratio;
+        let mut right = (left + segment_width).min(end);
         for _ in 0..16 {
-            batch.add_quad_rect_uv_color(rectangle, image.uv.get(), color);
-            rectangle.x0 += segment_spacing;
-            if rectangle.x0 > end {
+            mesh.add_colored_rect(
+                epaint::Rect::from_min_max(pos2(left, top), pos2(right, bottom)),
+                color,
+            );
+            left += segment_spacing;
+            if left > end {
                 break;
             }
-            rectangle.x1 += segment_spacing;
-            if rectangle.x1 > end {
-                rectangle.x1 = end;
-            }
+            right = (right + segment_spacing).min(end);
         }
-
-        let pipeline = RenderHost::pipeline();
-        let _depth_function = ScopedState::new(
-            &pipeline,
-            |states| &mut states.z_function,
-            CompareFunction::Always,
-        );
-        QuadCache::flush(&pipeline, QuadCache::current_group_key());
+        draw_mesh(&mesh, &Paint::flat(Blend::OPAQUE));
     }
 }
 

@@ -4,8 +4,6 @@ use crate::ConfigOption;
 use crate::PerformanceOptionsCallbackClass;
 use crate::PerformanceOptionsCallbackClassBase;
 use crate::common::OpenGl;
-use crate::common::QuadCache;
-use crate::common::QuadGroup;
 use crate::common::Required;
 use crate::common::ShapeMapBase;
 use crate::flight::BeamEffect;
@@ -14,6 +12,7 @@ use crate::flight::EffectKindList;
 use crate::flight::EffectMeshes;
 use crate::flight::EffectType;
 use crate::flight::EffectTypes;
+use crate::flight::FlashLight;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
@@ -109,7 +108,6 @@ impl EffectSystem {
             CompareFunction::LessEqual,
         );
         let _dither = ScopedState::new(&pipeline, |states| &mut states.dither_enable, false);
-        QuadCache::set_group(QuadGroup::new_name("effects"));
 
         if RenderHost::started() {
             RenderHost::alchemy()
@@ -158,16 +156,7 @@ impl EffectSystem {
             }
         }
 
-        {
-            let _flush_depth_function = ScopedState::new(
-                &pipeline,
-                |states| &mut states.z_function,
-                CompareFunction::LessEqual,
-            );
-            let _depth_write =
-                ScopedState::new(&pipeline, |states| &mut states.z_write_enable, false);
-            QuadCache::flush(&pipeline, QuadCache::current_group_key());
-        }
+        FlashLight::flush_flares();
     }
     pub fn update_kind(camera: &Rc<dyn IRenderCamera>, seconds: f32, kind: EffectType) {
         let mut next = Self::list(kind).tail.borrow().clone();
