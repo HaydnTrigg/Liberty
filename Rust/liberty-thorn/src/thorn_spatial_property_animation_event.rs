@@ -1,8 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use liberty_engine::mathematics::MathConstants;
-
 use crate::thorn_event::{get_step, interpolate_vector};
 use crate::{
     Axis, PropertySet, SpatialPropertyIndex, ThornEntityRef, ThornEvent, ThornEventBase,
@@ -143,21 +141,15 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
                 match axis {
                     Axis::X | Axis::NegativeX => {
                         around_own_axis = axis == Axis::NegativeX;
-                        rotation =
-                            Mat3::from_rotation_x(step_angle * MathConstants::DEGREES_TO_RADIANS)
-                                * rotation;
+                        rotation = Mat3::from_rotation_x(step_angle.to_radians()) * rotation;
                     }
                     Axis::Y | Axis::NegativeY => {
                         around_own_axis = axis == Axis::NegativeY;
-                        rotation =
-                            Mat3::from_rotation_y(step_angle * MathConstants::DEGREES_TO_RADIANS)
-                                * rotation;
+                        rotation = Mat3::from_rotation_y(step_angle.to_radians()) * rotation;
                     }
                     Axis::Z | Axis::NegativeZ => {
                         around_own_axis = axis == Axis::NegativeZ;
-                        rotation =
-                            Mat3::from_rotation_z(step_angle * MathConstants::DEGREES_TO_RADIANS)
-                                * rotation;
+                        rotation = Mat3::from_rotation_z(step_angle.to_radians()) * rotation;
                     }
                     _ => {}
                 }

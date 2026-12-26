@@ -54,11 +54,11 @@ use crate::server::ShipAiGotoDirective;
 use crate::server::ShipAiOperation;
 use crate::server::space::ShipRequest;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -308,7 +308,7 @@ impl DockBehavior {
             }
             DockStep::EntryHardpoint => {
                 if self.targets_gate_or_lane() {
-                    self.face.tolerance.set(MathConstants::PI / 8.0);
+                    self.face.tolerance.set(PI / 8.0);
                     self.face.face_position(self.approach_point.position.get());
                     self.r#move
                         .set_target_position(self.approach_point.position.get());
@@ -365,7 +365,7 @@ impl DockBehavior {
                 } else if self.dock_target_type.get() == ObjectType::JumpHole {
                     self.r#move.set_engine_mode(MoveEngine::Main);
                     self.r#move.engine_kill_on_turn.set(false);
-                    self.r#move.set_thrust_angle(MathConstants::PI / 9.0);
+                    self.r#move.set_thrust_angle(PI / 9.0);
                     self.r#move.arrival_style.set(ArrivalStyle::KeepMoving);
                     self.face.face_position(self.dock_position.get());
                 } else {
@@ -572,8 +572,7 @@ impl DockBehavior {
                         if self.spline.update(delta_time) == IdeaStatus::Done {
                             self.spline.stop();
                             self.set_dock_state(DockStep::Docking);
-                        } else if self.spline.get_remaining_turn_angle() >= MathConstants::PI / 16.0
-                        {
+                        } else if self.spline.get_remaining_turn_angle() >= PI / 16.0 {
                             self.start_spline();
                         }
                     }
@@ -711,7 +710,7 @@ impl DockBehavior {
             let inbound_direction = TurnHelper::normalized(inbound);
             if (f64::acos(TurnHelper::clamped_dot(inbound_direction, outbound_direction) as f64)
                 as f32)
-                < MathConstants::PI / 32.0
+                < PI / 32.0
             {
                 let back = -(self.dock_orientation.get().z_axis
                     + self.approach_point.orientation.get().z_axis
@@ -1014,7 +1013,7 @@ impl Behavior for DockBehavior {
             self.set_dock_state(DockStep::Goto);
         }
         self.r#move.set_approach(Vec3::new(0.0, 0.0, 0.0));
-        self.r#move.set_thrust_angle(MathConstants::PI);
+        self.r#move.set_thrust_angle(PI);
         self.max_speed.set(Self::DEFAULT_SPEED_LIMIT);
     }
     fn deactivate(&self) {

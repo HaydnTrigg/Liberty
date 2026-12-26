@@ -26,7 +26,6 @@ use crate::server::messages::HeartbeatMessage;
 use crate::server::messages::ShipDestroyedMessage;
 use crate::server::space::SpaceObjects;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_files::ini::Numbers;
 use liberty_platform::FloatConversion;
@@ -297,7 +296,7 @@ impl RandomEncounterParameterizer for SpaceAttackParameterizer {
                     base.spawns.base.borrow_mut().push((position, 1.0));
                 } else if ini.is_value("orientation") {
                     base.spawn_angle
-                        .set(ini.get_number(0) as f32 * MathConstants::DEGREES_TO_RADIANS);
+                        .set((ini.get_number(0) as f32).to_radians());
                     if !ini.is_empty(1) {
                         base.spawn_distance.set(ini.get_number(1) as f32);
                     }

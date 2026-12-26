@@ -14,10 +14,10 @@ use crate::server::space::SpaceObjects;
 use crate::server::space::StarSystems;
 use crate::server::space::Zones;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 thread_local! {
@@ -167,8 +167,7 @@ impl SpawnPlaces {
     fn make_wander_directions() -> Vec<Vec3> {
         let mut unit = vec![Vec3::default(); Self::DIRECTION_COUNT as usize];
         for direction_index in 0..Self::DIRECTION_COUNT {
-            let angle =
-                direction_index as f32 * (MathConstants::PI / (Self::DIRECTION_COUNT / 2) as f32);
+            let angle = direction_index as f32 * (PI / (Self::DIRECTION_COUNT / 2) as f32);
             unit[direction_index as usize] = Vec3::new(angle.cos(), 0.0, angle.sin());
         }
         unit
@@ -414,11 +413,11 @@ impl SpawnPlaces {
     fn make_sphere_directions() -> Vec<Vec<Vec3>> {
         let mut unit = Arrays::jagged::<Vec3>(Self::RING_COUNT, Self::DIRECTION_COUNT);
         for ring_index in 0..Self::RING_COUNT {
-            let theta = (ring_index as f32 * (MathConstants::PI / Self::RING_COUNT as f32)) as f64;
+            let theta = (ring_index as f32 * (PI / Self::RING_COUNT as f32)) as f64;
             let sine = theta.sin();
             for direction_index in 0..Self::DIRECTION_COUNT {
-                let phi = direction_index as f64
-                    * (MathConstants::PI as f64 / (Self::DIRECTION_COUNT as f64 / 2.0));
+                let phi =
+                    direction_index as f64 * (PI as f64 / (Self::DIRECTION_COUNT as f64 / 2.0));
                 unit[direction_index as usize][ring_index as usize] = Vec3::new(
                     (phi.cos() * sine) as f32,
                     (phi.sin() * sine) as f32,

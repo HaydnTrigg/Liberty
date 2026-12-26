@@ -17,7 +17,6 @@ use crate::flight::SpaceRandom;
 use crate::flight::SplineValues;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
@@ -33,6 +32,7 @@ use liberty_platform::Log;
 use liberty_rendering::interop::RenderHost;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -114,8 +114,8 @@ impl GateTunnel {
             time_to_max_speed: Cell::new(8.0),
             length_steps: Cell::new(200.0),
             ring_steps: Cell::new(12.0),
-            min_rotation: Cell::new(-MathConstants::PI),
-            max_rotation: Cell::new(MathConstants::PI),
+            min_rotation: Cell::new(-PI),
+            max_rotation: Cell::new(PI),
             min_rgb: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             max_rgb: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             center_x: GateTunnelSpline::new(),

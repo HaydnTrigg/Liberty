@@ -41,6 +41,7 @@ use liberty_engine::scene::animation::{AnimationOptions, ScriptStart};
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -370,17 +371,14 @@ pub trait EquippedObject: SimpleObject {
                 position,
                 orientation,
             );
-            let rotation = Mat3::from_quat(Quat::from_axis_angle(
-                orientation.y_axis.normalize(),
-                liberty_engine::mathematics::MathConstants::PI,
-            ));
+            let rotation =
+                Mat3::from_quat(Quat::from_axis_angle(orientation.y_axis.normalize(), PI));
             *orientation = rotation * *orientation;
             return;
         }
         *position = self.get_position();
         *orientation = self.get_orientation();
-        *orientation =
-            Mat3::from_rotation_y(liberty_engine::mathematics::MathConstants::PI) * *orientation;
+        *orientation = Mat3::from_rotation_y(PI) * *orientation;
     }
     fn update_docking_animations(&self) {
         let animations = self.equipped_object_base().dock_animations.borrow().clone();

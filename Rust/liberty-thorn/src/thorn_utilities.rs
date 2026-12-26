@@ -1,7 +1,7 @@
 use std::sync::LazyLock;
 
-use liberty_engine::mathematics::MathConstants;
 use liberty_platform::LightType;
+use std::f32::consts::PI;
 
 use crate::thorn_scene::ThornScene;
 use crate::{Axis, D3DColorValue, D3DLight, LightRgb, ThornLightProperties};
@@ -111,11 +111,11 @@ impl ThornUtilities {
             light.r#type = LightType::Directional;
         } else if properties.cutoff < 0.0 {
             light.r#type = LightType::Point;
-            light.theta = MathConstants::PI;
-            light.phi = MathConstants::PI;
+            light.theta = PI;
+            light.phi = PI;
         } else {
             light.r#type = LightType::Spot;
-            light.theta = min_pi(properties.cutoff * MathConstants::DEGREES_TO_RADIANS);
+            light.theta = min_pi(properties.cutoff.to_radians());
             light.phi = min_pi(light.theta * 1.1);
         }
 
@@ -164,8 +164,8 @@ impl ThornUtilities {
                 },
                 range: RANGE,
                 falloff: 1.0,
-                phi: MathConstants::PI,
-                theta: MathConstants::PI * 0.8,
+                phi: PI,
+                theta: PI * 0.8,
                 quadratic_attenuation: (100.0 / (RANGE * RANGE) as f64) as f32,
                 ..D3DLight::default()
             },
@@ -175,9 +175,5 @@ impl ThornUtilities {
 }
 
 fn min_pi(angle: f32) -> f32 {
-    if MathConstants::PI < angle {
-        MathConstants::PI
-    } else {
-        angle
-    }
+    if PI < angle { PI } else { angle }
 }

@@ -12,7 +12,6 @@ use crate::content::missions::MissionObjectiveBase;
 use crate::server::bases::Gameflow;
 use crate::server::space::SpaceObjects;
 use glam::{Affine3, Mat3, Quat, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
@@ -71,7 +70,7 @@ impl TriggerActionBase {
         SpaceObjects::get_location_orientation(object_id, &mut position, &mut orientation);
         let mut rotation = Mat3::IDENTITY;
         if angle >= 0.0 {
-            rotation = Mat3::from_rotation_y(angle * MathConstants::DEGREES_TO_RADIANS);
+            rotation = Mat3::from_rotation_y(angle.to_radians());
         }
         rotation *= orientation;
         match mode {

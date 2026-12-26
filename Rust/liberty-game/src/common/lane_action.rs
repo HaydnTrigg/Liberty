@@ -18,10 +18,10 @@ use crate::common::Watcher;
 use crate::common::ai::TurnHelper;
 use crate::common::object_action_destruct;
 use glam::{Affine3, Mat3, Quat, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -174,7 +174,7 @@ impl LaneAction {
             let mut left = Mat3::default();
             ring.get_hardpoint_orientation(Some("HpLeftLane"), &mut hardpoint_position, &mut left);
             hardpoint.translation = hardpoint_position;
-            hardpoint.matrix3 = Mat3::from_rotation_y(MathConstants::PI) * orientation;
+            hardpoint.matrix3 = Mat3::from_rotation_y(PI) * orientation;
         }
         lane_ring.hardpoint.set(hardpoint);
     }

@@ -1,4 +1,5 @@
 use glam::Vec3;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 pub struct SpaceMath;
 
@@ -22,16 +23,16 @@ impl SpaceMath {
         if absolute_x > absolute_y {
             let angle = (y / absolute_x).atan();
             if x > 0.0 {
-                return angle - liberty_engine::mathematics::MathConstants::HALF_PI;
+                return angle - FRAC_PI_2;
             }
-            return liberty_engine::mathematics::MathConstants::HALF_PI - angle;
+            return FRAC_PI_2 - angle;
         }
         let heading = (-(x / absolute_y)).atan();
         if y < 0.0 {
             if heading > 0.0 {
-                return liberty_engine::mathematics::MathConstants::PI - heading;
+                return PI - heading;
             }
-            return -liberty_engine::mathematics::MathConstants::PI - heading;
+            return -PI - heading;
         }
         heading
     }

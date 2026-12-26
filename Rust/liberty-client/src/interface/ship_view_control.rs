@@ -36,7 +36,6 @@ use crate::screens::ShipEquipmentModels;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::ini::IniReader;
 use liberty_files::text::AsciiLowerCaseComparer;
@@ -60,6 +59,7 @@ use liberty_rendering::meshes::RenderOptions;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -442,8 +442,7 @@ pub trait ShipViewControl: WindowControl {
         };
 
         let radius = base.radius.get();
-        let scale =
-            (1.0 / ((ShipViewControlBase::FOV_Y * MathConstants::PI) as f64 / 180.0).tan()) as f32;
+        let scale = (1.0 / ((ShipViewControlBase::FOV_Y * PI) as f64 / 180.0).tan()) as f32;
         let distance = if radius < 1.0 {
             radius * 2.0
         } else if scale * radius < 2.0 {
@@ -453,7 +452,7 @@ pub trait ShipViewControl: WindowControl {
         };
 
         let mut camera_transform = instance.transform();
-        camera_transform.matrix3 *= Mat3::from_rotation_x(-MathConstants::PI / 2.0);
+        camera_transform.matrix3 *= Mat3::from_rotation_x(-PI / 2.0);
         let position = instance.transform().transform_point3(base.center.get());
         camera_transform.translation = position + camera_transform.matrix3.z_axis * distance;
         base.camera.set_transform(camera_transform);

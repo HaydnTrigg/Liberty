@@ -6,9 +6,9 @@ use super::{
     AnimationOptions, AnimationTime, ChannelArchetype, ChannelDataType, FloatStream, FullStream,
     IVirtualChannel, QuaternionStream, StartParameters, Target, TargetType, VectorStream,
 };
-use crate::mathematics::MathConstants;
 use crate::scene::EngineInstanceRef;
 use glam::{Affine3, Mat3, Vec3};
+use std::f32::consts::PI;
 
 pub type ChannelObjectRef = Rc<ChannelObject>;
 
@@ -607,10 +607,10 @@ impl ChannelObject {
 
     pub(crate) fn interpolate_arc(base_value: f32, next_value: f32, ratio: f32) -> f32 {
         let mut next_value = next_value;
-        if next_value - base_value < -MathConstants::PI {
-            next_value += 2.0 * MathConstants::PI;
-        } else if next_value - base_value > MathConstants::PI {
-            next_value -= 2.0 * MathConstants::PI;
+        if next_value - base_value < -PI {
+            next_value += 2.0 * PI;
+        } else if next_value - base_value > PI {
+            next_value -= 2.0 * PI;
         }
         base_value + (next_value - base_value) * ratio
     }

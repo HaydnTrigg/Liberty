@@ -1,7 +1,6 @@
 use std::cmp::Ordering;
+use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;
-
-use liberty_engine::mathematics::MathConstants;
 
 use super::{
     AlchemyRenderer, EffectParticle, FxAppearance, FxEffectRef, FxMath, FxNode, FxNodeProperties,
@@ -240,10 +239,8 @@ impl FxParticleAppearance {
                     (Vec3::new(0.0, -direction.z, direction.y)).normalize(),
                     f64::from(direction.x).acos() as f32,
                 );
-                let quarter = Quat::from_axis_angle(
-                    (Vec3::new(0.0, 0.0, 1.0)).normalize(),
-                    -90.0 * MathConstants::DEGREES_TO_RADIANS,
-                );
+                let quarter =
+                    Quat::from_axis_angle((Vec3::new(0.0, 0.0, 1.0)).normalize(), -FRAC_PI_2);
                 target = turn * quarter;
             }
             if properties.smooth_rotation.get() {

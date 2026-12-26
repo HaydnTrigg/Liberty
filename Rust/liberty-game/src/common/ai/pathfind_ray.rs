@@ -9,8 +9,8 @@ use crate::common::SystemId;
 use crate::common::ai::BehaviorManager;
 use crate::game_random::GameRandom;
 use glam::{Affine3, Mat3, Quat, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -98,7 +98,7 @@ impl PathfindRay {
             return;
         }
 
-        let angle = (PathfindRay::SPIN_RATE * self.spin_time.get()) % (2.0 * MathConstants::PI);
+        let angle = (PathfindRay::SPIN_RATE * self.spin_time.get()) % (2.0 * PI);
         let transform = ship.get_transform();
         let heading = -transform.matrix3.z_axis;
         let origin = transform.translation + heading * self.nose_distance;
@@ -189,7 +189,7 @@ impl PathfindRay {
         let probe_spread = range * 0.5;
         for _probe in 0..3 {
             let probe_radius = probe_spread * GameRandom::next_single();
-            let probe_angle = GameRandom::next_single() * (2.0 * MathConstants::PI);
+            let probe_angle = GameRandom::next_single() * (2.0 * PI);
             let point = orientation
                 * Vec3::new(
                     probe_angle.cos() * probe_radius,

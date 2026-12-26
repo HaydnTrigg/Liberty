@@ -3,8 +3,8 @@ use crate::common::OpenGl;
 use crate::common::PrimitiveMode;
 use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 thread_local! {
@@ -37,8 +37,8 @@ impl WireSphere {
         let mut cosines = [0.0f32; WireSphere::MAX_SEGMENTS as usize];
         let mut sines = [0.0f32; WireSphere::MAX_SEGMENTS as usize];
 
-        let ring_step = MathConstants::PI / (rings - 1) as f32;
-        let segment_step = ((2.0 * f64::from(MathConstants::PI)) / f64::from(segments)) as f32;
+        let ring_step = PI / (rings - 1) as f32;
+        let segment_step = ((2.0 * f64::from(PI)) / f64::from(segments)) as f32;
 
         let mut angle = 0.0f32;
         for segment in 0..segments as usize {

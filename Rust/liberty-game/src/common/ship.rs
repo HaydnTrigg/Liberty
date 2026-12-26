@@ -82,7 +82,6 @@ use crate::common::equipment_archetype_as;
 use crate::common::notifications::BayDoorsNotification;
 use crate::common::notifications::Notification;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -94,6 +93,7 @@ use liberty_platform::FloatConversion;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -1417,8 +1417,7 @@ impl Ship {
                     rank * Ship::FOLLOWER_BACK_SPACING,
                 );
                 let turn = Mat3::from_rotation_z(
-                    ((((index - 1) % Ship::FOLLOWERS_PER_RANK) as f32 * MathConstants::PI) as f64
-                        * 0.5) as f32,
+                    ((((index - 1) % Ship::FOLLOWERS_PER_RANK) as f32 * PI) as f64 * 0.5) as f32,
                 );
                 offset.translation = turn * place;
                 let mut center = Vec3::default();

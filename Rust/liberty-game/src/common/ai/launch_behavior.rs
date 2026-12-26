@@ -27,9 +27,9 @@ use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiLaunchDirective;
 use crate::server::ShipAiOperation;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -167,7 +167,7 @@ impl LaunchBehavior {
                 }
                 for frame in [&self.inner, &self.middle, &self.outer] {
                     let mut orientation = frame.orientation.get();
-                    orientation *= Mat3::from_rotation_y(MathConstants::PI);
+                    orientation *= Mat3::from_rotation_y(PI);
                     frame.orientation.set(orientation);
                 }
             }
@@ -308,7 +308,7 @@ impl Behavior for LaunchBehavior {
                     }
                     if self.turn_around.get() {
                         let mut orientation = self.outer.orientation.get();
-                        orientation *= Mat3::from_rotation_y(MathConstants::PI);
+                        orientation *= Mat3::from_rotation_y(PI);
                         self.outer.orientation.set(orientation);
                         self.launch_state.set(LaunchStep::TurnAround);
                     } else {
@@ -319,7 +319,7 @@ impl Behavior for LaunchBehavior {
                 }
             }
             LaunchStep::TurnAround => {
-                self.face.tolerance.set(MathConstants::PI / 8.0);
+                self.face.tolerance.set(PI / 8.0);
                 self.face.face_orientation(self.outer.orientation.get());
                 if self.face.update(delta_time) == IdeaStatus::Done {
                     self.set_finished(true);

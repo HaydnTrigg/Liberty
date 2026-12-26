@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
-use liberty_engine::mathematics::MathConstants;
+use std::f32::consts::PI;
 
 use crate::collisions::*;
 use crate::simulation::*;
@@ -19,7 +19,7 @@ impl AnomalyManager {
         Rc::new_cyclic(|this| AnomalyManager {
             this: this.clone(),
             max_velocity: Cell::new(2000.0),
-            max_angular_velocity_per_psi: Cell::new(MathConstants::PI * 0.5),
+            max_angular_velocity_per_psi: Cell::new(PI * 0.5),
         })
     }
 

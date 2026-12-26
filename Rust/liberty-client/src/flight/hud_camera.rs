@@ -39,7 +39,6 @@ use crate::test::TestDriver;
 use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::HardpointInfo;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::ArchetypeMunitionSeekerType;
@@ -290,8 +289,7 @@ impl HudCameraBase {
         }
     }
     pub fn check_aspect(camera: &Rc<dyn EngineCamera>) {
-        let aspect = (camera.fov_x() * MathConstants::DEGREES_TO_RADIANS).tan()
-            / (camera.fov_y() * MathConstants::DEGREES_TO_RADIANS).tan();
+        let aspect = (camera.fov_x().to_radians()).tan() / (camera.fov_y().to_radians()).tan();
         if (aspect as f64 - Self::COCKPIT_ASPECT).abs() >= 0.05 {
             Log::warning(&format!(
                 "cockpit aspect ({aspect:.6}) is not PC-compatible?"

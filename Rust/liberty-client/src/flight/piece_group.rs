@@ -12,7 +12,6 @@ use crate::flight::FieldPiece;
 use crate::flight::GameLightBase;
 use crate::flight::GroupCell;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::UniverseZone;
@@ -20,6 +19,7 @@ use liberty_platform::FloatConversion;
 use liberty_platform::LightType;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -154,7 +154,7 @@ impl PieceGroup {
         }
         let height = self.height.get();
         let cell_count = FloatConversion::float_to_int(
-            (size.x + size.z) * MathConstants::PI / (self.texture_aspect.get() * height) + 0.5,
+            (size.x + size.z) * PI / (self.texture_aspect.get() * height) + 0.5,
         ) * self.vertex_increase.get();
         self.cell_count.set(cell_count);
         let cells: Vec<Rc<GroupCell>> = (0..cell_count).map(|_| GroupCell::new()).collect();
@@ -179,7 +179,7 @@ impl PieceGroup {
         }
 
         for (cell_index, cell) in cells.iter().enumerate() {
-            let angle = cell_index as f32 / cell_count as f32 * (2.0 * MathConstants::PI);
+            let angle = cell_index as f32 / cell_count as f32 * (2.0 * PI);
             let local = Vec3::new(angle.cos() * radius.x, 0.0, angle.sin() * radius.z);
             cell.position.set(orientation * local + position);
             cell.half_height.set(height);

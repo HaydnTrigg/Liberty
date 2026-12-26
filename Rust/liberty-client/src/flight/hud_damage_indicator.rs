@@ -20,8 +20,8 @@ use crate::interface::WindowEvent;
 use crate::interface::window_control_delete;
 use crate::interface::window3_d_update_disabled;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -121,7 +121,7 @@ impl HudDamageIndicator {
         Self::light_side(&self.rc(), local);
     }
     pub fn light_side(indicator: &Rc<HudDamageIndicator>, local: Vec3) {
-        let turn = Mat3::from_rotation_z(MathConstants::PI / 8.0);
+        let turn = Mat3::from_rotation_z(PI / 8.0);
         let side = turn.transpose() * local;
         let arrow = if side.y > 0.0 {
             if side.x > 0.0 {

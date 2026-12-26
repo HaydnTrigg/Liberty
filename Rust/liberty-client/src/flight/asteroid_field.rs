@@ -22,7 +22,6 @@ use crate::flight::PieceGroup;
 use glam::{Affine3, Mat3, Vec3};
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::ArchetypeRoot;
@@ -47,6 +46,7 @@ use liberty_rendering::materials::MaterialBase;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -766,7 +766,7 @@ impl AsteroidField {
             return;
         };
 
-        let pi = MathConstants::PI;
+        let pi = PI;
         let cube_size = self.cube_size.get();
         let max_alpha = self.max_alpha.get();
         let view = camera.inverse_transform();

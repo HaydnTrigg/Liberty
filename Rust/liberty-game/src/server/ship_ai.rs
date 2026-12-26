@@ -37,13 +37,13 @@ use crate::server::UserZoneType;
 use crate::server::ZoneMode;
 use crate::server::space::ServerSpace;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::f32::consts::FRAC_PI_4;
 use std::f32::consts::FRAC_PI_6;
 use std::f32::consts::FRAC_PI_8;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -1508,7 +1508,7 @@ impl ShipAiGuideDirective {
             follow: ShipAiFollowDirective::new(),
             lead: Cell::new(true),
             period: Cell::new(10.0),
-            max_angle: Cell::new(MathConstants::PI / 8.0),
+            max_angle: Cell::new(PI / 8.0),
             max_closing: Cell::new(10.0),
             min_closing: Cell::new(-10.0),
             range: 400.0,

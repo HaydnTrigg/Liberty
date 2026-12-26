@@ -28,8 +28,8 @@ use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::game_random::GameRandom;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -69,7 +69,7 @@ impl BuzzBehavior {
         let base = BehaviorBase::new(owner.clone(), manager.clone(), pilot.clone());
         let r#move = MoveIdea::new(owner, pilot, manager);
         r#move.arrival_style.set(ArrivalStyle::KeepMoving);
-        r#move.set_thrust_angle(MathConstants::PI);
+        r#move.set_thrust_angle(PI);
         r#move.set_engine_mode(MoveEngine::Main);
         r#move.arrive_distance.set(0.0);
         let face = FaceIdea::new(owner, pilot, manager);
@@ -175,7 +175,7 @@ impl Behavior for BuzzBehavior {
         {
             let target_orientation = target_info.get_orientation();
             self.face.face_orientation(target_orientation);
-            self.face.tolerance.set(MathConstants::PI / 8.0);
+            self.face.tolerance.set(PI / 8.0);
             self.face.set_throttle(1.0);
             if self.face.update(delta_time) == IdeaStatus::Done {
                 if self.aligned_timer.get() > self.afterburner_delay {
@@ -324,8 +324,7 @@ impl Behavior for BuzzBehavior {
                     );
                     match self.head_toward_style.get() {
                         HeadTowardStyle::Straight => {
-                            if angle < MathConstants::PI / 8.0
-                                && head.buzz_head_toward_roll_throttle.get() != 0.0
+                            if angle < PI / 8.0 && head.buzz_head_toward_roll_throttle.get() != 0.0
                             {
                                 self.dodge.set_style(DodgeStyle::Corkscrew);
                                 self.dodge
@@ -339,7 +338,7 @@ impl Behavior for BuzzBehavior {
                             }
                         }
                         HeadTowardStyle::Slide => {
-                            if angle < MathConstants::PI / 16.0 {
+                            if angle < PI / 16.0 {
                                 self.dodge.set_style(DodgeStyle::Slide);
                                 self.dodge
                                     .set_interval_time(head.buzz_slide_interval_time.get());
@@ -352,7 +351,7 @@ impl Behavior for BuzzBehavior {
                             }
                         }
                         HeadTowardStyle::Waggle => {
-                            if angle < MathConstants::PI / 2.0 {
+                            if angle < PI / 2.0 {
                                 self.dodge.set_style(DodgeStyle::Waggle);
                                 self.dodge
                                     .set_interval_time(head.buzz_dodge_interval_time.get());

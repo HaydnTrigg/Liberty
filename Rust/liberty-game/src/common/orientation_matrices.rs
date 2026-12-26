@@ -1,5 +1,5 @@
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
+use std::f32::consts::PI;
 
 pub struct OrientationMatrices;
 
@@ -95,7 +95,7 @@ impl OrientationMatrices {
         orientation
     }
     pub fn from_euler_angles(angles: Vec3) -> Mat3 {
-        let radians = angles * (MathConstants::PI / 180.0);
+        let radians = angles * (PI / 180.0);
         let sin_x = (radians.x as f64).sin();
         let cos_x = (radians.x as f64).cos();
         let sin_y = (radians.y as f64).sin();

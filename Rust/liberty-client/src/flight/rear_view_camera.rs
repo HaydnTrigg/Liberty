@@ -14,11 +14,11 @@ use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_game::common::SpaceObject;
 use liberty_platform::Log;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -104,7 +104,7 @@ impl GameCamera for RearViewCamera {
     fn update(&self, delta: f32) {
         if HudCameraBase::target_ship(self.game_camera_base().target.get().as_ref()).is_some() {
             let mut orientation = self.required_target().get_orientation();
-            orientation *= Mat3::from_rotation_y(MathConstants::PI);
+            orientation *= Mat3::from_rotation_y(PI);
             self.shake(&mut orientation);
             let mut place = orientation * self.offset.get();
             place += self.required_target().get_position();

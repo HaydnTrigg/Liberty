@@ -100,7 +100,6 @@ use bytemuck::Zeroable;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::DataFolder;
 use liberty_files::text::AsciiLowerCaseComparer;
@@ -157,6 +156,7 @@ use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -1135,8 +1135,8 @@ impl NeuroNetNavMap {
             let forward_x = orientation.z_axis.x;
             let forward_z = orientation.z_axis.z;
             let length = (forward_x * forward_x + forward_z * forward_z).sqrt();
-            *heading = -SpaceMath::heading_angle(forward_x / length, forward_z / length)
-                * (180.0 / MathConstants::PI);
+            *heading =
+                -SpaceMath::heading_angle(forward_x / length, forward_z / length) * (180.0 / PI);
             while *heading < 0.0 {
                 *heading += 360.0;
             }
@@ -2436,7 +2436,7 @@ impl NeuroNetNavMap {
             size *= 60.0;
             let mut model_transform = Self::model_transform(&object.model);
             model_transform.matrix3 =
-                Mat3::from_rotation_z(object.angle.get() * (MathConstants::PI / 180.0)) * size;
+                Mat3::from_rotation_z(object.angle.get() * (PI / 180.0)) * size;
             Self::set_model_transform(&object.model, model_transform);
             Self::set_model_position(&object.model, place);
             Self::update_model_joints(&object.model);
@@ -3633,8 +3633,7 @@ impl NeuroNetNavMap {
         true
     }
     fn band_side(from: Vec3, destination: Vec3, width: f32) -> (f32, f32) {
-        let angle = ((destination.x - from.x).atan2(destination.y - from.y)
-            + MathConstants::PI / 2.0) as f64;
+        let angle = ((destination.x - from.x).atan2(destination.y - from.y) + PI / 2.0) as f64;
         (angle.sin() as f32 * width, angle.cos() as f32 * width)
     }
     fn draw_fields(&self) {
@@ -3795,7 +3794,7 @@ impl NeuroNetNavMap {
                 } else {
                     Self::circle_point(zone_transform, size.x, angle)
                 };
-                angle += MathConstants::PI / 16.0;
+                angle += PI / 16.0;
             }
             points[32] = zone_transform.translation;
             if !plain {
@@ -4001,7 +4000,7 @@ impl NeuroNetNavMap {
                         } else {
                             Self::edge_point(zone, zone_transform, scale, angle)
                         };
-                        angle += MathConstants::PI / 8.0;
+                        angle += PI / 8.0;
                     }
                     points[16] = zone_transform.translation;
                     count = 17;
@@ -4022,7 +4021,7 @@ impl NeuroNetNavMap {
                     for segment_index in 0..16 {
                         points[4 + segment_index] = Self::circle_point(first, size.x, angle);
                         points[21 + segment_index] = Self::circle_point(second, size.x, angle);
-                        angle += MathConstants::PI / 8.0;
+                        angle += PI / 8.0;
                     }
                     points[20] = first.translation;
                     points[37] = second.translation;
@@ -4527,7 +4526,7 @@ impl NeuroNetNavMap {
         }
         delta_x /= length;
         delta_z /= length;
-        let mut angle = delta_x.acos() * (180.0 / MathConstants::PI);
+        let mut angle = delta_x.acos() * (180.0 / PI);
         if delta_z > 0.0 {
             angle = 360.0 - angle;
         }
@@ -5033,10 +5032,8 @@ impl Window3D for NeuroNetNavMap {
                     .set_color(Rgba::new_u8_u8_u8_u8(255, 255, 255, 255));
             }
 
-            let eased_progress = 1.0
-                - ((self.move_time.get() / self.move_duration.get() * MathConstants::PI).cos()
-                    + 1.0)
-                    * 0.5;
+            let eased_progress =
+                1.0 - ((self.move_time.get() / self.move_duration.get() * PI).cos() + 1.0) * 0.5;
             self.move_progress.set(eased_progress);
             if self.fading.get() {
                 if self.next_view.get() == self.view.get() {

@@ -2,7 +2,6 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use indexmap::IndexMap;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::Numbers;
 use liberty_platform::{EaxEnvironment, FloatConversion, FogMode, LightType, Log};
 
@@ -435,11 +434,11 @@ fn read_light_properties(
         given.add(LightPropertyIndex::Range);
     }
     if read(table, "cutoff", &mut properties.cutoff, to_f32) {
-        properties.d3d_light.phi = properties.cutoff * MathConstants::DEGREES_TO_RADIANS;
+        properties.d3d_light.phi = properties.cutoff.to_radians();
         given.add(LightPropertyIndex::Cutoff);
     }
     if read(table, "theta", &mut properties.d3d_light.theta, to_f32) {
-        properties.d3d_light.theta *= MathConstants::DEGREES_TO_RADIANS;
+        properties.d3d_light.theta = properties.d3d_light.theta.to_radians();
         given.add(LightPropertyIndex::Theta);
     }
     given

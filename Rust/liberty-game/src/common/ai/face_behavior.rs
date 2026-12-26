@@ -20,9 +20,9 @@ use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiFaceDirective;
 use crate::server::ShipAiOperation;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -145,7 +145,7 @@ impl Behavior for FaceBehavior {
                 && engine_kill.engine_kill_use_afterburner.get()
                 && self.afterburner_timer.get() < engine_kill.engine_kill_afterburner_time.get()
                 && TurnHelper::get_angle(Some(&owner), self.target.get().as_ref()) as f64
-                    > MathConstants::PI as f64 / 2.0
+                    > PI as f64 / 2.0
             {
                 self.afterburner_timer
                     .set(self.afterburner_timer.get() + delta_time);
@@ -168,9 +168,7 @@ impl Behavior for FaceBehavior {
                 }
             } else if let Some(target) = self.target.get() {
                 self.face_type.set(FaceType::Object);
-                if TurnHelper::get_angle(Some(&target), Some(&owner)) as f64
-                    > MathConstants::PI as f64 / 16.0
-                {
+                if TurnHelper::get_angle(Some(&target), Some(&owner)) as f64 > PI as f64 / 16.0 {
                     if self.engine_kill_timer.get() < engine_kill.engine_kill_search_time.get() {
                         result = BehaviorStatus::Committed;
                         self.engine_kill_timer

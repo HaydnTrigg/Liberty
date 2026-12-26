@@ -6,7 +6,6 @@ use crate::common::Rgb;
 use crate::common::Rgba;
 use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::Csys;
 use liberty_game::common::OrientationMatrices;
@@ -14,6 +13,7 @@ use liberty_platform::LightType;
 use liberty_thorn::D3DLight;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -67,8 +67,8 @@ impl SceneLight {
 
         let mut d3d = values;
         if d3d.r#type == LightType::Point {
-            d3d.theta = MathConstants::PI;
-            d3d.phi = MathConstants::PI;
+            d3d.theta = PI;
+            d3d.phi = PI;
         }
         engine_light.set_light(d3d);
         engine_light.set_position(frame.position.get());

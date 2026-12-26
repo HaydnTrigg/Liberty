@@ -3,10 +3,10 @@ use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 #[derive(Default)]
@@ -116,7 +116,7 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
     fn update_x(&self) {
         let b = self.base_camera_impl_base();
         b.fovx
-            .set(((b.tan_x.get() as f64).atan() * (180.0 / MathConstants::PI as f64)) as f32);
+            .set(((b.tan_x.get() as f64).atan() * (180.0 / PI as f64)) as f32);
         let tan_x = self.widened_tan_x();
         let mut right = Vec3::new(1.0, 0.0, tan_x);
         right = right.normalize();
@@ -127,7 +127,7 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
         let b = self.base_camera_impl_base();
         let tan_y = b.tan_y.get();
         b.fovy
-            .set(((tan_y as f64).atan() * (180.0 / MathConstants::PI as f64)) as f32);
+            .set(((tan_y as f64).atan() * (180.0 / PI as f64)) as f32);
         let mut top = Vec3::new(0.0, 1.0, tan_y);
         top = top.normalize();
         b.top.set(top);
@@ -149,20 +149,20 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
         b.aspect_ratio.set(self.widened_tan_x() / b.tan_y.get());
     }
     fn set_fovx(&self, fov: f32) {
-        self.set_tan_x((((fov + fov) * (MathConstants::PI / 360.0)) as f64).tan() as f32);
+        self.set_tan_x((((fov + fov) * (PI / 360.0)) as f64).tan() as f32);
     }
     fn set_fovy(&self, fov: f32) {
-        self.set_tan_y((((fov + fov) * (MathConstants::PI / 360.0)) as f64).tan() as f32);
+        self.set_tan_y((((fov + fov) * (PI / 360.0)) as f64).tan() as f32);
     }
     fn set_fovx_angle(&self, angle: f32) {
         let b = self.base_camera_impl_base();
         b.fovx.set(angle * 0.5);
-        self.set_tan_x(((b.fovx.get() * MathConstants::DEGREES_TO_RADIANS) as f64).tan() as f32);
+        self.set_tan_x(((b.fovx.get().to_radians()) as f64).tan() as f32);
     }
     fn set_fovy_angle(&self, angle: f32) {
         let b = self.base_camera_impl_base();
         b.fovy.set(angle * 0.5);
-        self.set_tan_y(((b.fovy.get() * MathConstants::DEGREES_TO_RADIANS) as f64).tan() as f32);
+        self.set_tan_y(((b.fovy.get().to_radians()) as f64).tan() as f32);
     }
     fn set_aspect(&self, width: i32, height: i32) {
         let b = self.base_camera_impl_base();
@@ -279,7 +279,7 @@ pub fn base_camera_impl_object_visibility<This: BaseCameraImpl + ?Sized>(
             * b.horizontal_projection.get()
             * projected_scale
             * projected_scale
-            * -MathConstants::PI
+            * -PI
             < 1.0
         {
             return Visibility::SubPixel;

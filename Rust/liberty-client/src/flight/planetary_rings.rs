@@ -12,7 +12,6 @@ use crate::common::ShapeMapBase;
 use crate::flight::RingClouds;
 use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -31,6 +30,7 @@ use liberty_rendering::materials::MaterialStates;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -234,7 +234,7 @@ impl PlanetaryRingsPlanetRing {
         let outer = zone.get_size().x;
         let inner = zone.get_size().y;
         let segment_count = self.segment_count.get();
-        let step = (2.0 * f64::from(MathConstants::PI) / f64::from(segment_count)) as f32;
+        let step = (2.0 * f64::from(PI) / f64::from(segment_count)) as f32;
         let mut angle = 0.0f32;
 
         let vertex_count = segment_count * 2;

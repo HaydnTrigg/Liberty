@@ -32,7 +32,6 @@ use crate::server::ShipAiPersonalityRepairUse;
 use crate::server::ShipAiPersonalityStrafeUse;
 use crate::server::ShipAiPersonalityToughnessType;
 use crate::server::ShipAiPersonalityTrailUse;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use liberty_platform::find_ignore_case;
@@ -1149,7 +1148,7 @@ impl PersonalityBlocks {
         Self::string_to_bool(Some(&ini.value()))
     }
     pub fn read_angle(ini: &mut IniReader) -> f32 {
-        ini.get_float(0) * MathConstants::DEGREES_TO_RADIANS
+        ini.get_float(0).to_radians()
     }
     fn read_weight<T: Clone + Default + 'static>(
         ini: &mut IniReader,

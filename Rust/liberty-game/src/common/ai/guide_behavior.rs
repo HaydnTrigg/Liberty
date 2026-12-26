@@ -22,9 +22,9 @@ use crate::server::ShipAiGuideDirective;
 use crate::server::ShipAiIContentCallbackLeadProgressType;
 use crate::server::ShipAiOperation;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -84,7 +84,7 @@ impl GuideBehavior {
             last_goal_distance: Cell::new(0.0),
             min_closing: Cell::new(-10.0),
             max_closing: Cell::new(10.0),
-            max_angle: Cell::new(MathConstants::PI / 8.0),
+            max_angle: Cell::new(PI / 8.0),
             following_guided_ship: Cell::new(false),
         })
     }

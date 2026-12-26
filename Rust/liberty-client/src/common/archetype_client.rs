@@ -14,7 +14,6 @@ use glam::Vec3;
 use liberty_audio::ArchetypeOptions;
 use liberty_audio::SoundArchetypeRef;
 use liberty_audio::SoundCone;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineArchetype;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
@@ -800,7 +799,7 @@ impl ArchetypeClientShip {
     pub fn read_turn_angle(ini: &mut IniReader) -> f32 {
         let mut angle = ini.get_float(0);
         angle = angle.clamp(0.0, 90.0);
-        angle * MathConstants::DEGREES_TO_RADIANS
+        angle.to_radians()
     }
 }
 
@@ -1888,8 +1887,8 @@ client_object!(ArchetypeClientLight {
         } else if ini.is_value("flare_cone") {
             let inner = ini.get_float(0);
             let outer = ini.get_float(1);
-            self.flare_cone_min.set(f64::from(outer * MathConstants::DEGREES_TO_RADIANS).cos() as f32);
-            self.flare_cone_max.set(f64::from(inner * MathConstants::DEGREES_TO_RADIANS).cos() as f32);
+            self.flare_cone_min.set(f64::from(outer.to_radians()).cos() as f32);
+            self.flare_cone_max.set(f64::from(inner.to_radians()).cos() as f32);
         } else if ini.is_value("lightsource_cone") {
             self.lightsource_cone.set(ini.get_float(0));
         } else {

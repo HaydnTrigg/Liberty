@@ -10,8 +10,8 @@ use crate::common::ai::IdeaStatus;
 use crate::common::ai::PilotState;
 use crate::common::ai::TurnHelper;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -81,12 +81,12 @@ impl BaseIdea for DodgeMissileIdea {
                 None,
             );
             let mut zone_orientation =
-                TurnHelper::get_random_orientation(toward_zone, MathConstants::PI / 16.0, 0.0);
+                TurnHelper::get_random_orientation(toward_zone, PI / 16.0, 0.0);
             let (mut turn, angle) = TurnHelper::get_angular_throttle(
                 pilot.own_ship.get_orientation(),
                 zone_orientation,
             );
-            if angle > MathConstants::PI / 16.0 {
+            if angle > PI / 16.0 {
                 TurnHelper::add_roll(
                     &pilot.own_ship,
                     manager.get_ship_up_direction(),

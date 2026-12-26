@@ -21,7 +21,6 @@ use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_game::common::GameObject;
 use liberty_game::common::SpaceObject;
@@ -29,6 +28,7 @@ use liberty_game::common::ai::BehaviorManager;
 use liberty_game::common::ai::BehaviorManagerCameraView;
 use liberty_platform::Log;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -77,7 +77,7 @@ impl ThirdPersonCamera {
             view_direction: Cell::new(Vec3::new(0.0, 0.0, -1.0)),
             angular_speed: Cell::new(0.0),
             target_orientation: Cell::new(Mat3::default()),
-            angular_acceleration: Cell::new(MathConstants::PI / 64.0),
+            angular_acceleration: Cell::new(PI / 64.0),
             angular_slerp_multiplier: Cell::new(2.0),
             horizontal_turn_angle: Cell::new(0.2),
             vertical_turn_up_angle: Cell::new(0.1),

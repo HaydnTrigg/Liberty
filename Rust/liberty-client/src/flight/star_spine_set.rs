@@ -7,10 +7,10 @@ use crate::flight::StarEffects;
 use crate::flight::StarEffectsStar;
 use crate::flight::StarSpine;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use liberty_graphics::BlendFactor;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -66,7 +66,7 @@ impl StarSpineSet {
         let spines = self.spines.borrow();
         if result == SectionLoadResult::Found {
             let mut angle = 0.0f32;
-            let step = 2.0 * MathConstants::PI / spines.len() as f32;
+            let step = 2.0 * PI / spines.len() as f32;
             for spine in spines.iter() {
                 spine.x.set(angle.cos());
                 spine.y.set(angle.sin());

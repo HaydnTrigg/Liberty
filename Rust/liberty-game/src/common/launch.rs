@@ -23,9 +23,9 @@ use crate::server::ShipAiIDirectiveCallback;
 use crate::server::ShipAiLaunchDirective;
 use crate::server::ShipAiOperation;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -193,12 +193,12 @@ impl ObjectAction for Launch {
                 if !GameMode::is_single_player() && self.required_ship().is_player() {
                     let mut turned = self.required_ship().get_orientation();
                     turned *= Mat3::from_rotation_y(GameRandom::next_single_minimum_limit(
-                        -MathConstants::PI / 8.0,
-                        MathConstants::PI / 8.0,
+                        -PI / 8.0,
+                        PI / 8.0,
                     ));
                     turned *= Mat3::from_rotation_x(GameRandom::next_single_minimum_limit(
-                        -MathConstants::PI / 8.0,
-                        MathConstants::PI / 8.0,
+                        -PI / 8.0,
+                        PI / 8.0,
                     ));
                     object.beam_object(self.required_ship().get_center_of_mass(), turned, false);
                 }

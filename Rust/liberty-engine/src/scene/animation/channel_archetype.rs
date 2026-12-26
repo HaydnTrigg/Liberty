@@ -5,7 +5,7 @@ use liberty_files::utf::UtfEntry;
 use liberty_platform::Log;
 
 use super::ChannelDataType;
-use crate::mathematics::MathConstants;
+use std::f32::consts::PI;
 
 const VECTOR_STORED: u32 = ChannelDataType::Vector.0;
 
@@ -290,7 +290,7 @@ impl ChannelArchetype {
                 if length > 0.0 {
                     length = (length as f64).sqrt() as f32;
 
-                    let sine = ((MathConstants::PI * length) as f64 * 0.5).sin() as f32;
+                    let sine = ((PI * length) as f64 * 0.5).sin() as f32;
                     let scale = sine / length;
 
                     w = (1.0 - (sine * sine) as f64).sqrt() as f32;

@@ -34,10 +34,10 @@ use crate::common::ai::WeaponKind;
 use crate::game_random::GameRandom;
 use crate::server::FireStyle;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -111,15 +111,15 @@ impl WeaponControl {
             auto_turret_burst_interval_variance_percent: Cell::new(0.3),
             missile_launch_interval_time: Cell::new(3.0),
             missile_launch_interval_variance_percent: Cell::new(0.5),
-            missile_launch_cone_angle: Cell::new(MathConstants::PI),
+            missile_launch_cone_angle: Cell::new(PI),
             missile_launch_range: Cell::new(800.0),
-            mine_launch_cone_angle: Cell::new(MathConstants::PI / 8.0),
+            mine_launch_cone_angle: Cell::new(PI / 8.0),
             time_since_mine_check: Cell::new(time_since_mine_check),
             enemy_behind: Cell::new(false),
             gun_fire_accuracy_cone_angle: Cell::new(0.05),
             gun_range: Cell::new(1100.0),
             fire_multiple: Cell::new(false),
-            unguided_cone_angle: MathConstants::PI / 32.0,
+            unguided_cone_angle: PI / 32.0,
             enabled: Cell::new(true),
             slots: RefCell::new(Arrays::new_make(Self::MAX_SLOTS, &mut FireSlot::new)),
             block_hits: Arrays::new_make(8, &mut PhysicsSystemRayHit::new),

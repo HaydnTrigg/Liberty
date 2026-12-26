@@ -33,9 +33,9 @@ use crate::server::GotoType;
 use crate::server::ShipAiGotoDirective;
 use crate::server::ShipAiOperation;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -188,7 +188,7 @@ pub fn goto_behavior_activate<This: GotoBehavior + ?Sized>(this: &This) {
         });
     goto.first_update.set(true);
     goto.wait_for_facing.set(true);
-    goto.r#move.set_thrust_angle(MathConstants::PI);
+    goto.r#move.set_thrust_angle(PI);
     goto.player_throttle.set(goto.directive_throttle.get());
     goto.turning.set(false);
     goto.brake_reverse.set(false);
@@ -399,7 +399,7 @@ pub fn goto_behavior_update<This: GotoBehavior + ?Sized>(this: &This) -> Behavio
 
         let limit = SpeedLimit::new();
         if pilot.formation.get_speed_limit(&limit) {
-            goto.r#move.set_thrust_angle(MathConstants::PI);
+            goto.r#move.set_thrust_angle(PI);
             if limit.throttle.get() < throttle {
                 throttle = limit.throttle.get();
             }

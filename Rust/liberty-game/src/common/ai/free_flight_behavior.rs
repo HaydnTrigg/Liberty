@@ -12,7 +12,7 @@ use crate::common::ai::PilotState;
 use crate::server::GotoType;
 use crate::server::ShipAiOperation;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -90,7 +90,7 @@ impl Behavior for FreeFlightBehavior {
         self.reset_update_state();
         self.set_directed(true);
         goto.first_update.set(true);
-        goto.r#move.set_thrust_angle(MathConstants::PI);
+        goto.r#move.set_thrust_angle(PI);
         goto.arrive_distance.set(0.0);
         goto.r#move.arrive_distance.set(0.0);
         goto.r#move.arrival_style.set(ArrivalStyle::KeepMoving);

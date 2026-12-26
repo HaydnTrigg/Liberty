@@ -11,8 +11,8 @@ use crate::common::ai::PilotState;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -72,7 +72,7 @@ impl MatchThrottleIdea {
             follow_distance: Cell::new(0.0),
             correction_scale: Cell::new(0.0),
             throttle_correction: Cell::new(0.0),
-            thrust_angle: Cell::new(MathConstants::PI / 4.0),
+            thrust_angle: Cell::new(PI / 4.0),
             match_cruise: Cell::new(true),
             keep_throttle: Cell::new(false),
             match_nudge: Cell::new(false),

@@ -17,8 +17,8 @@ use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
 use crate::game_random::GameRandom;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -66,7 +66,7 @@ impl DodgeIdea {
             has_threat: Cell::new(false),
             interval_time: Cell::new(5.0),
             interval_variance: Cell::new(0.0),
-            cone_angle: Cell::new(MathConstants::PI / 3.0),
+            cone_angle: Cell::new(PI / 3.0),
             cone_angle_variance: Cell::new(0.0),
             waggle_axis_cone_angle: Cell::new(0.0),
             roll_angle: Cell::new(0.0),
@@ -169,7 +169,7 @@ impl BaseIdea for DodgeIdea {
                 self.dodge_orientation
                     .set(TurnHelper::get_random_orientation(
                         toward_zone,
-                        MathConstants::PI / 16.0,
+                        PI / 16.0,
                         0.0,
                     ));
             } else {
@@ -381,7 +381,7 @@ impl BaseIdea for DodgeIdea {
                         turn,
                         level,
                         0.0,
-                        MathConstants::PI / 8.0,
+                        PI / 8.0,
                         true,
                     );
                     if pilot.surroundings.roll_active() {
@@ -410,7 +410,7 @@ impl BaseIdea for DodgeIdea {
                     turn,
                     self.dodge_orientation.get(),
                     0.0,
-                    MathConstants::PI / 8.0,
+                    PI / 8.0,
                     true,
                 );
                 if pilot.surroundings.roll_active() {

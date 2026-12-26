@@ -140,7 +140,6 @@ use crate::server::space::SpaceObjectsPositionSelectionType;
 use crate::server::space::SpaceObjectsSolarInfo;
 use glam::{Affine3, Mat3, Quat, Vec3};
 use indexmap::IndexMap;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use liberty_platform::ListSort;
@@ -1128,7 +1127,7 @@ pub trait Mission: ContentObject {
             } else if ini.is_value("rel_pos") {
                 ship.relative_position.set(true);
                 ship.relative_angle
-                    .set(ini.get_number(0) as f32 * MathConstants::DEGREES_TO_RADIANS);
+                    .set((ini.get_number(0) as f32).to_radians());
                 ship.set_relative_object(ini.get_string(1));
                 if !ini.is_empty(2) {
                     ship.relative_distance.set(ini.get_number(2) as f32);

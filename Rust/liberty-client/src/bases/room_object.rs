@@ -48,7 +48,6 @@ use crate::screens::NeuroNet;
 use crate::screens::Player;
 use glam::{Quat, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::animation::AnimationOptions;
 use liberty_engine::scene::animation::ScriptInstance;
@@ -80,6 +79,7 @@ use liberty_rendering::meshes::LodMode;
 use liberty_rendering::meshes::RenderOptions;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -402,9 +402,8 @@ impl RoomObject {
 
         let target = self.camera_target.borrow().clone();
         let start = self.camera_start.borrow().clone();
-        let progress = 1.0
-            - ((self.move_time.get() / self.move_duration.get() * MathConstants::PI).cos() + 1.0)
-                * 0.5;
+        let progress =
+            1.0 - ((self.move_time.get() / self.move_duration.get() * PI).cos() + 1.0) * 0.5;
         let state = RoomCameraState::new();
         state
             .position
