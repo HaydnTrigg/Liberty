@@ -1,13 +1,10 @@
-use std::cell::RefCell;
 use std::fmt::Write;
-use std::rc::Rc;
 
 use glam::{Mat3, Vec3};
 use liberty_audio::AudioEngine;
 use liberty_client::audio::ClientSoundManager;
 use liberty_client::bases::{CharacterScripts, LocationController, LocationMarket};
 use liberty_client::common::DisplayMode;
-use liberty_client::images::{BigImage, BigImageBase, BigImageUv};
 use liberty_client::remote_server::RemoteGameServer;
 use liberty_client::{
     ClientConfig, ClientMain, CommandLine, DALibrary, ListServer, LoginManager, PerformanceOptions,
@@ -19,10 +16,8 @@ use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_game::GameRandom;
 use liberty_game::common::{BaseDataList, CensusWriter, DataConfig, GoodList};
-use liberty_graphics::PipelineTexture;
 use liberty_network::Guid;
 use liberty_platform::EaxEnvironment;
-use liberty_platform::interop::Rect;
 
 fn real(value: f32) -> String {
     format!("{:08x}", value.to_bits())
@@ -215,116 +210,6 @@ pub fn config(output: &str, out: &mut String) -> bool {
     }
     LoginManager::destroy();
     true
-}
-
-pub fn images(out: &mut String) -> bool {
-    for size in [0, 1, 2, 3, 4, 5, 255, 256, 257, 1023, 1024, 1 << 30] {
-        writeln!(out, "power {size} {}", BigImage::next_power_of_two(size)).unwrap();
-    }
-    let rectangles = [
-        (0, 0, 10, 10),
-        (10, 0, 0, 10),
-        (0, 10, 10, 0),
-        (10, 10, 0, 0),
-        (5, 0, 5, 10),
-        (0, 5, 10, 5),
-        (3, 7, 250, 180),
-        (200, 10, 700, 500),
-    ];
-    for (left, top, right, bottom) in rectangles {
-        let mut rectangle = Rect {
-            left,
-            top,
-            right,
-            bottom,
-        };
-        let valid = BigImage::normalize_rectangle(&mut rectangle);
-        writeln!(
-            out,
-            "rectangle {valid} {} {} {} {}",
-            rectangle.left, rectangle.top, rectangle.right, rectangle.bottom
-        )
-        .unwrap();
-    }
-    for (width, height, max_width, max_height) in [
-        (640, 480, 256, 256),
-        (1024, 768, 256, 256),
-        (300, 200, 1024, 1024),
-        (512, 512, 256, 128),
-    ] {
-        let columns = (width as u32).div_ceil(max_width);
-        let rows = (height as u32).div_ceil(max_height);
-        let image = BigImage::new();
-        image.width.set(width);
-        image.height.set(height);
-        image.max_width.set(max_width);
-        image.max_height.set(max_height);
-        image.column_count.set(columns);
-        image.row_count.set(rows);
-        *image.uvs.borrow_mut() = vec![BigImageUv::default(); (columns * rows * 4) as usize];
-        *image.textures.borrow_mut() = vec![PipelineTexture::none(); (columns * rows) as usize];
-        for row in 0..rows {
-            for column in 0..columns {
-                let tile = image.get_tile(column, row, 2, width * 2);
-                writeln!(
-                    out,
-                    "tile {column} {row} {} {} {} {} {}",
-                    tile.width, tile.height, tile.offset, tile.full_width, tile.full_height
-                )
-                .unwrap();
-            }
-        }
-        let drawn = Rc::new(RefCell::new(String::new()));
-        let sink = drawn.clone();
-        *image.render_callback.borrow_mut() =
-            Some(Rc::new(move |_, color, rectangle, coordinates| {
-                let uvs: Vec<String> = coordinates
-                    .iter()
-                    .map(|uv| format!("{} {}", real(uv.u), real(uv.v)))
-                    .collect();
-                writeln!(
-                    sink.borrow_mut(),
-                    "  {color:08x} {} {} {} {} | {}",
-                    real(rectangle.left.get()),
-                    real(rectangle.bottom.get()),
-                    real(rectangle.right.get()),
-                    real(rectangle.top.get()),
-                    uvs.join(" ")
-                )
-                .unwrap();
-            }));
-        let destination = Rect {
-            left: 13,
-            top: 17,
-            right: 813,
-            bottom: 617,
-        };
-        image.render_rects(None, destination);
-        image.set_alpha(0.37);
-        image.set_color(&mut Vec3::new(0.25, 0.5, 1.0));
-        for (left, top, right, bottom) in rectangles {
-            if right.max(left) > width || top.max(bottom) > height {
-                continue;
-            }
-            writeln!(sink_line(&drawn), " source {left} {top} {right} {bottom}").unwrap();
-            image.render_rects(
-                Some(Rect {
-                    left,
-                    top,
-                    right,
-                    bottom,
-                }),
-                destination,
-            );
-        }
-        writeln!(out, "image {width} {height} {max_width} {max_height}").unwrap();
-        out.push_str(&drawn.borrow());
-    }
-    true
-}
-
-fn sink_line(sink: &Rc<RefCell<String>>) -> std::cell::RefMut<'_, String> {
-    sink.borrow_mut()
 }
 
 pub fn audio(out: &mut String) -> bool {

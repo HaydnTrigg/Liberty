@@ -5,7 +5,6 @@ use liberty_client::ClientCensus;
 use liberty_client::ClientConfig;
 use liberty_client::ConfigOption;
 use liberty_client::common::*;
-use liberty_client::images::{BigImageRectangle, BigImageUv};
 use liberty_client::interface::KeyMapState;
 use liberty_engine::cameras::{IFxCamera, IRenderCamera, ViewPane, Visibility};
 use liberty_engine::components::EngineHost;
@@ -1375,25 +1374,6 @@ fn dump_draws(setup: &Setup) {
         QuadCache::set_group(QuadGroup::new_name("other"));
         QuadCache::flush(&pipeline, QuadCache::current_group_key());
         dump_lists(out, &["test", "other"]);
-        let mut uvs = [
-            BigImageUv { u: 0.0, v: 1.0 },
-            BigImageUv { u: 1.0, v: 1.0 },
-            BigImageUv { u: 1.0, v: 0.0 },
-            BigImageUv { u: 1.0, v: 0.0 },
-        ];
-        for (left, right) in [(-20.0f32, 600.0f32), (2000.0, 2100.0)] {
-            let rectangle = BigImageRectangle::new();
-            rectangle.left.set(left);
-            rectangle.right.set(right);
-            rectangle.top.set(500.0);
-            rectangle.bottom.set(30.0);
-            QuadCache::draw_image(
-                shape.get_pipeline_handle(0),
-                0xFF808080,
-                &rectangle,
-                &mut uvs,
-            );
-        }
     });
 
     frame(&mut out, "mouse", 1024, 768, |out| {

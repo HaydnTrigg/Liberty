@@ -1,13 +1,9 @@
-use crate::common::DisplayManager;
-use crate::common::OpenGl;
 use crate::common::Quad;
 use crate::common::QuadBlend;
 use crate::common::QuadGroup;
 use crate::common::QuadImage;
 use crate::common::QuadRect;
 use crate::common::Required;
-use crate::images::BigImageRectangle;
-use crate::images::BigImageUv;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
 use glam::{Vec2, Vec3};
@@ -15,13 +11,11 @@ use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_graphics::BlendFactor;
-use liberty_graphics::CompareFunction;
 use liberty_graphics::CullMode;
 use liberty_graphics::PipelineTexture;
 use liberty_graphics::RenderPipelineRef;
 use liberty_graphics::ScopedState;
 use liberty_graphics::TextureAddress;
-use liberty_graphics::TextureFilter;
 use liberty_graphics::TextureTransformFlags;
 use liberty_platform::FloatConversion;
 use liberty_platform::PrimitiveType;
@@ -326,90 +320,6 @@ impl QuadCache {
             *texture_high += range * (overshoot / size);
         }
         true
-    }
-    pub fn draw_image(
-        texture: PipelineTexture,
-        color: u32,
-        rect: &Rc<BigImageRectangle>,
-        tile_uvs: &mut [BigImageUv],
-    ) {
-        let pipeline = RenderHost::pipeline();
-
-        OpenGl::push_projection();
-        OpenGl::ortho_screen();
-
-        let _clipping = ScopedState::new(&pipeline, |states| &mut states.clipping, false);
-        let _ambient = ScopedState::new(&pipeline, |states| &mut states.ambient, 0xFFFFFFFF);
-        let _cull_mode_state =
-            ScopedState::new(&pipeline, |states| &mut states.cull_mode, CullMode::None);
-        QuadCache::set2_d_states(&pipeline);
-
-        let magnification_filter = pipeline.borrow_mut().stage(0).magnification_filter;
-        let minification_filter = pipeline.borrow_mut().stage(0).minification_filter;
-        pipeline.borrow_mut().stage(0).magnification_filter = TextureFilter::Point;
-        pipeline.borrow_mut().stage(0).minification_filter = TextureFilter::Point;
-
-        let depth_function_state = ScopedState::new(
-            &pipeline,
-            |states| &mut states.z_function,
-            CompareFunction::Always,
-        );
-        let depth_write_state =
-            ScopedState::new(&pipeline, |states| &mut states.z_write_enable, false);
-
-        QuadCache::set_group(QuadGroup::new_name("image"));
-
-        let image = QuadImage::new();
-        *image.texture.borrow_mut() = texture;
-        let mut image_uv = image.uv.get();
-        image_uv.x0 = tile_uvs[0].u;
-        image_uv.y0 = tile_uvs[3].v;
-        image_uv.y1 = tile_uvs[0].v;
-        image_uv.x1 = tile_uvs[3].u;
-        image.uv.set(image_uv);
-        let batch = QuadCache::get_batch(&image, QuadBlend::Alpha, false);
-
-        let mut screen_rect = QuadRect {
-            x0: rect.left.get(),
-            y0: rect.bottom.get(),
-            x1: rect.right.get(),
-            y1: rect.top.get(),
-        };
-        let width = screen_rect.x1 - screen_rect.x0;
-        let pane = DisplayManager::window_pane();
-        if QuadCache::clip(
-            &mut screen_rect.x0,
-            &mut screen_rect.x1,
-            &mut image_uv.x0,
-            &mut image_uv.x1,
-            pane.left as f32,
-            pane.right as f32,
-            width,
-        ) && {
-            let height = screen_rect.y1 - screen_rect.y0;
-            QuadCache::clip(
-                &mut screen_rect.y0,
-                &mut screen_rect.y1,
-                &mut image_uv.y0,
-                &mut image_uv.y1,
-                pane.top as f32,
-                pane.bottom as f32,
-                height,
-            )
-        } {
-            image.uv.set(image_uv);
-            batch.add_quad_rect_uv_color(screen_rect, image_uv, color);
-            QuadCache::flush(&pipeline, QuadCache::current_group_key());
-        } else {
-            image.uv.set(image_uv);
-        }
-
-        QuadCache::reset2_d_states(&pipeline);
-        pipeline.borrow_mut().stage(0).magnification_filter = magnification_filter;
-        pipeline.borrow_mut().stage(0).minification_filter = minification_filter;
-        OpenGl::pop_projection();
-        drop(depth_write_state);
-        drop(depth_function_state);
     }
     pub fn get_list() -> Rc<QuadCacheBatchList> {
         if let Some(list) = QuadCache::with_current_list(|list| list.borrow().clone()) {
