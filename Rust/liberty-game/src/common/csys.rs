@@ -1,4 +1,5 @@
 use glam::{Affine3, Mat3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_engine::scene::EngineInstance;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -96,7 +97,7 @@ impl Csys {
         result
             .position
             .set((end.position.get() - start.position.get()) * fraction + start.position.get());
-        result.orientation.set(Mat3::from_quat(Quat::slerp(
+        result.orientation.set(mat3_from_quat(Quat::slerp(
             Quat::from_mat3(&start.orientation.get()),
             Quat::from_mat3(&end.orientation.get()),
             fraction,

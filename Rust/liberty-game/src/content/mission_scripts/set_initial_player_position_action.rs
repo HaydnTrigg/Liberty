@@ -2,7 +2,8 @@ use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
 use crate::server::players::Player;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -47,7 +48,7 @@ impl TriggerAction for SetInitialPlayerPositionAction {
         let orientation_y = ini.get_float(5);
         let orientation_x = ini.get_float(4);
         let orientation_w = ini.get_float(3);
-        transform.matrix3 = Mat3::from_quat(Quat::from_xyzw(
+        transform.matrix3 = mat3_from_quat(Quat::from_xyzw(
             orientation_x,
             orientation_y,
             orientation_z,

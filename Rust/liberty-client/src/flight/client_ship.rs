@@ -51,6 +51,7 @@ use crate::screens::Player;
 use glam::{Affine3, Mat3, Quat, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::GameRandom;
@@ -2481,7 +2482,7 @@ impl IPhysicsControllerUser for ClientShipJumpOutAction {
             )
         });
         if let Some(common_ship) = common_ship {
-            common_ship.beam_object(position, Mat3::from_quat(rotation), false);
+            common_ship.beam_object(position, mat3_from_quat(rotation), false);
         }
     }
 }

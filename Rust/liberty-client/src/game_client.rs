@@ -47,7 +47,8 @@ use crate::screens::NeuroNetPlayerInfo;
 use crate::screens::NeuroNetStoryStar;
 use crate::screens::NeuroNetTrade;
 use crate::screens::Player;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_game::common::AmbientScriptProperties;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
@@ -606,7 +607,7 @@ impl IClient for GameClient {
             simple.position.set(info.position.get());
             simple
                 .orientation
-                .set(Mat3::from_quat(info.orientation.get()));
+                .set(mat3_from_quat(info.orientation.get()));
             equipped.base_2.set(info.base_2.get());
             equipped.vibe.set(info.vibe.get());
             equipped.voice_id.set(info.voice_id.get());
@@ -722,7 +723,7 @@ impl IClient for GameClient {
             simple.position.set(info.position.get());
             simple
                 .orientation
-                .set(Mat3::from_quat(info.orientation.get()));
+                .set(mat3_from_quat(info.orientation.get()));
             equipped.base_2.set(info.base_2.get());
             equipped.vibe.set(info.vibe.get());
             equipped.voice_id.set(info.voice_id.get());
@@ -814,7 +815,7 @@ impl IClient for GameClient {
                 simple.position.set(item.position.get());
                 simple
                     .orientation
-                    .set(Mat3::from_quat(item.orientation.get()));
+                    .set(mat3_from_quat(item.orientation.get()));
                 simple.velocity.set(item.velocity.get());
                 parameters.owner.set(packet.owner_id.get());
                 parameters.ids_name.set(item.name.get());
@@ -881,7 +882,7 @@ impl IClient for GameClient {
             simple.position.set(packet.position.get());
             simple
                 .orientation
-                .set(Mat3::from_quat(packet.orientation.get()));
+                .set(mat3_from_quat(packet.orientation.get()));
             simple.velocity.set(packet.velocity.get());
             simple.angular_velocity.set(packet.angular_velocity.get());
             parameters.owner.set(packet.owner_id.get());
@@ -948,7 +949,7 @@ impl IClient for GameClient {
             simple.position.set(packet.position.get());
             simple
                 .orientation
-                .set(Mat3::from_quat(packet.orientation.get()));
+                .set(mat3_from_quat(packet.orientation.get()));
             simple.velocity.set(Vec3::new(0.0, 0.0, 0.0));
             simple.angular_velocity.set(Vec3::new(0.0, 0.0, 0.0));
             parameters.base.owner.set(packet.owner_id.get());
@@ -992,7 +993,7 @@ impl IClient for GameClient {
             packet.owner_id.get(),
             packet.launcher_id.get(),
             packet.position.get(),
-            -Mat3::from_quat(packet.orientation.get()).z_axis,
+            -mat3_from_quat(packet.orientation.get()).z_axis,
         );
     }
     fn send_create_counter_measure(&self, _client: ClientId, packet: &Rc<CreateMinePacket>) {
@@ -1018,7 +1019,7 @@ impl IClient for GameClient {
             simple.position.set(packet.position.get());
             simple
                 .orientation
-                .set(Mat3::from_quat(packet.orientation.get()));
+                .set(mat3_from_quat(packet.orientation.get()));
             simple.velocity.set(packet.velocity.get());
             simple.angular_velocity.set(packet.angular_velocity.get());
             parameters.owner.set(packet.owner_id.get());
@@ -1178,12 +1179,12 @@ impl IClient for GameClient {
         if gate_type == ObjectType::JumpGate || gate_type == ObjectType::JumpHole {
             ship.arrive_through_gate(
                 packet.position.get(),
-                Mat3::from_quat(packet.orientation.get()),
+                mat3_from_quat(packet.orientation.get()),
             );
         } else {
             ship.arrive_from_airlock(
                 packet.position.get(),
-                Mat3::from_quat(packet.orientation.get()),
+                mat3_from_quat(packet.orientation.get()),
             );
         }
     }
@@ -1221,7 +1222,7 @@ impl IClient for GameClient {
         if packet.dock_object.get() == ObjectId::none() || !GameMode::is_single_player() {
             require(ship.common_object()).beam_object(
                 packet.position.get(),
-                Mat3::from_quat(packet.orientation.get()),
+                mat3_from_quat(packet.orientation.get()),
                 false,
             );
         }
@@ -1594,7 +1595,7 @@ impl IClient for GameClient {
     }
     fn send_set_camera(&self, _client: ClientId, packet: &Rc<SetCameraPacket>) {
         Space::set_static_camera(Affine3::from_mat3_translation(
-            Mat3::from_quat(packet.orientation.get()),
+            mat3_from_quat(packet.orientation.get()),
             packet.position.get(),
         ));
     }

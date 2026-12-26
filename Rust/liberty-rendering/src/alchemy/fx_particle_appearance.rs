@@ -1,3 +1,4 @@
+use liberty_engine::mathematics::mat3_from_quat;
 use std::cmp::Ordering;
 use std::f32::consts::FRAC_PI_2;
 use std::rc::Rc;
@@ -7,7 +8,7 @@ use super::{
     FxParticleAppearanceProperties, FxParticleKind, FxParticleMotion, FxPooledAppearance, FxSphere,
     FxTransformSelector,
 };
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Quat, Vec3};
 
 pub(crate) struct FxParticleAppearance {
     pub pooled: FxPooledAppearance<EffectParticle>,
@@ -250,9 +251,9 @@ impl FxParticleAppearance {
                     .particle_mut(particle)
                     .data
                     .rotation = rotation;
-                local.matrix3 = Mat3::from_quat(rotation);
+                local.matrix3 = mat3_from_quat(rotation);
             } else {
-                local.matrix3 = Mat3::from_quat(target);
+                local.matrix3 = mat3_from_quat(target);
             }
         }
         let life_effect = EffectParticle::pool(&renderer)

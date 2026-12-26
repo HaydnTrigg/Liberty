@@ -3,12 +3,13 @@ use crate::extras;
 use crate::parts;
 use crate::scenarios::*;
 use crate::world::*;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Quat, Vec3};
 use liberty_client::common::*;
 use liberty_client::flight::*;
 use liberty_client::interface::UserCommand;
 use liberty_client::screens::Messaging;
 use liberty_client::screens::Player;
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_game::common::notifications::*;
 use liberty_game::common::*;
 use liberty_game::server::DockHostResponse;
@@ -547,7 +548,7 @@ fn land(setup: &Setup) {
         if tick == 250 {
             player_ship().arrive_from_airlock(
                 open_space(),
-                Mat3::from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
+                mat3_from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
             );
             let gate: Rc<dyn ClientGameObject> = find_solar(ObjectType::JumpGate, |_| true);
             player_ship().leave_through(&gate);
@@ -585,7 +586,7 @@ fn views(setup: &Setup) {
     space.active.set(true);
     Space::set_view("player");
     let view = Affine3::from_mat3_translation(
-        Mat3::from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
+        mat3_from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
         player_ship().get_position() + Vec3::new(20.0, 30.0, 100.0),
     );
     play(420, false, 20, |tick| {

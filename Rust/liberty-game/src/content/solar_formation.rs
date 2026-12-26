@@ -6,7 +6,8 @@ use crate::content::SolarFormationEntry;
 use crate::content::SolarFormationType;
 use crate::content::SolarKind;
 use crate::content::VectorSet;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -134,7 +135,7 @@ impl SolarFormation {
                         let mut rotation =
                             Quat::from_xyzw(rotation_x, rotation_y, rotation_z, rotation_w);
                         rotation = rotation.normalize();
-                        transform.matrix3 = Mat3::from_quat(rotation);
+                        transform.matrix3 = mat3_from_quat(rotation);
                     }
 
                     formation

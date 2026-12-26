@@ -18,6 +18,7 @@ use crate::common::Watcher;
 use crate::common::ai::TurnHelper;
 use crate::common::object_action_destruct;
 use glam::{Affine3, Mat3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_physics::world::IPhysicsControllerUser;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -458,7 +459,7 @@ impl IPhysicsControllerUser for LaneAction {
         if self.state.get() == LaneState::Accelerating && self.elapsed_time.get() < 3.0 {
             let turn_fraction = self.elapsed_time.get() / 3.0;
             let mut transform = self.ship_transform.get();
-            transform.matrix3 = Mat3::from_quat(Quat::slerp(
+            transform.matrix3 = mat3_from_quat(Quat::slerp(
                 self.start_orientation.get(),
                 Quat::from_mat3(&transform.matrix3),
                 turn_fraction,

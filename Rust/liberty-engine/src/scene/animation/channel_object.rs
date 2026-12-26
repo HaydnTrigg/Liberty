@@ -1,3 +1,4 @@
+use crate::mathematics::mat3_from_quat;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -455,7 +456,7 @@ impl ChannelObject {
                         panic!("Unable to cast object to type 'FullStream'.");
                     };
                     loop_transform.translation = full.position();
-                    loop_transform.matrix3 = Mat3::from_quat(full.orientation());
+                    loop_transform.matrix3 = mat3_from_quat(full.orientation());
 
                     let handler = state.base.target.event_handler.clone();
                     drop(state);

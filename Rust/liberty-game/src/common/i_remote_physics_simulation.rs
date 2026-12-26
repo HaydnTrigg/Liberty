@@ -1,6 +1,7 @@
 use crate::common::DeadReckonedVector;
 use crate::common::RemotePhysicsSimulationState;
 use glam::{Mat3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use std::any::Any;
 use std::rc::Rc;
 
@@ -122,7 +123,7 @@ pub trait IRemotePhysicsSimulation: Any {
         {
             sync = true;
         } else {
-            let matrix = Mat3::from_quat(orientation);
+            let matrix = mat3_from_quat(orientation);
             if self.orientation_x().angle_error(matrix.x_axis)
                 > RemotePhysicsSimulationState::SYNC_ORIENTATION_TOLERANCE
                 || self.orientation_y().angle_error(matrix.y_axis)
@@ -146,7 +147,7 @@ fn remote_update_own<This: IRemotePhysicsSimulation + ?Sized>(
     orientation: Quat,
     time: f64,
 ) {
-    let matrix = Mat3::from_quat(orientation);
+    let matrix = mat3_from_quat(orientation);
 
     let state = this.simulation_state();
     let position_vector = this.position();

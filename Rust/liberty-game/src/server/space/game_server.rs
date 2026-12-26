@@ -137,6 +137,7 @@ use crate::server::space::ServerSolar;
 use crate::server::space::ServerSpace;
 use crate::server::space::ShipRequest;
 use glam::{Mat3, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
@@ -1117,7 +1118,7 @@ impl IServer for GameServer {
         );
         create.info.base.position.set(position);
         create.info.base.orientation.set(orientation);
-        mount = Mat3::from_quat(create.info.base.orientation.get()) * mount;
+        mount = mat3_from_quat(create.info.base.orientation.get()) * mount;
         create
             .info
             .base
@@ -1196,7 +1197,7 @@ impl IServer for GameServer {
             crate::common::GameObject::beam_object(
                 &*new_ship.common_ship(),
                 create.info.base.position.get(),
-                Mat3::from_quat(create.info.base.orientation.get()),
+                mat3_from_quat(create.info.base.orientation.get()),
                 false,
             );
         }

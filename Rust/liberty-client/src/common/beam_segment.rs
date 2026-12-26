@@ -1,7 +1,8 @@
 use crate::common::GlCapability;
 use crate::common::OpenGl;
 use crate::common::PrimitiveMode;
-use glam::{Mat3, Quat, Vec3};
+use glam::{Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_game::common::RandomPoints;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::PipelineTexture;
@@ -125,7 +126,7 @@ impl BeamSegment {
 
         let point = |piece: i32| {
             center
-                + Mat3::from_quat(Quat::from_axis_angle(axis.normalize(), piece as f32 * step))
+                + mat3_from_quat(Quat::from_axis_angle(axis.normalize(), piece as f32 * step))
                     * start_offset
                 + RandomPoints::vector_of_length(width)
         };
