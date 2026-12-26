@@ -72,7 +72,9 @@ impl RouteSteps {
     }
     pub async fn end<T>(passed: bool, why: &str) -> T {
         TestDriver::finish(passed, Some(why));
-        std::future::pending().await
+        loop {
+            Self::next().await;
+        }
     }
     pub async fn join_server() {
         loop {
