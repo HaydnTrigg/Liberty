@@ -1,3 +1,4 @@
+use crate::common::PerformanceMetrics;
 use crate::common::Sound;
 use liberty_game::common::GameMode;
 use liberty_platform::FloatConversion;
@@ -135,6 +136,7 @@ impl FrameTiming {
         }
 
         Self::set_clamped_delta(seconds);
+        PerformanceMetrics::record_frame(seconds);
 
         Self::set_total_time(Self::total_time() + seconds);
         Self::set_frame_count(Self::frame_count().wrapping_add(1));

@@ -3,6 +3,7 @@ use liberty_graphics::TextBlend;
 use liberty_platform::fonts::{self, GRAY_LEVELS, Glyph};
 use liberty_platform::interop::Rect;
 use liberty_rendering::interop::RenderHost;
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -27,10 +28,12 @@ struct GlyphAtlas {
 
 thread_local! {
     static GLYPH_ATLAS: RefCell<GlyphAtlas> = RefCell::new(GlyphAtlas::new());
+    static GLYPH_ATLAS_GENERATION: Cell<u32> = const { Cell::new(0) };
 }
 
 impl GlyphAtlas {
     fn new() -> Self {
+        GLYPH_ATLAS_GENERATION.with(|generation| generation.set(generation.get().wrapping_add(1)));
         Self {
             atlas: TextureAtlas::new(ATLAS_SIZE, TextOptions::default()),
             entries: HashMap::new(),
@@ -82,6 +85,10 @@ pub fn end_text_frame() {
             *atlas = GlyphAtlas::new();
         }
     });
+}
+
+pub fn text_atlas_generation() -> u32 {
+    GLYPH_ATLAS_GENERATION.with(Cell::get)
 }
 
 pub fn clear_text_atlas() {
@@ -167,6 +174,10 @@ impl TextMesh {
             epaint::Rect::from_min_max(uv(left, top), uv(right, bottom)),
             color,
         );
+    }
+
+    pub fn rect(&mut self, area: Rect, color: Color32) {
+        self.quad(area, pos2(0.0, 0.0), Vec2::ZERO, color, area);
     }
 
     pub fn text(

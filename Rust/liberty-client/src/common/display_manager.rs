@@ -11,6 +11,7 @@ use crate::common::InterfaceLayout;
 use crate::common::Letterbox;
 use crate::common::Mouse;
 use crate::common::OpenGl;
+use crate::common::PerformanceMetrics;
 use crate::common::end_text_frame;
 use crate::interface::WindowManager;
 use crate::screens::NeuroNetPreferences;
@@ -401,6 +402,7 @@ impl DisplayManager {
     }
     pub fn end_scene() {
         RenderHost::batcher().flush(true);
+        PerformanceMetrics::draw();
         RenderHost::pipeline().borrow_mut().end_scene();
         end_text_frame();
 
