@@ -44,12 +44,12 @@ use crate::common::launcher_equip_disconnect;
 use crate::common::launcher_equip_fire;
 use crate::common::launcher_equip_update;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::JointType;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::{PI, TAU};
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -385,10 +385,10 @@ impl GunEquip {
     }
     pub fn wrap_limits(low: &mut f32, high: &mut f32) {
         while *low > 0.0 {
-            *low -= MathConstants::TWO_PI;
+            *low -= TAU;
         }
         while *high < 0.0 {
-            *high += MathConstants::TWO_PI;
+            *high += TAU;
         }
     }
 }
@@ -583,10 +583,7 @@ impl LauncherEquip for GunEquip {
         if result != FireResult::Success {
             return result;
         }
-        if !self.can_see_target_point(
-            target,
-            GameConstants::muzzle_cone_angle() * MathConstants::DEGREES_TO_RADIANS,
-        ) {
+        if !self.can_see_target_point(target, GameConstants::muzzle_cone_angle().to_radians()) {
             return FireResult::GunAngle;
         }
         let owner: Rc<dyn GameObject> = self.get_owner();
@@ -644,8 +641,8 @@ impl GunEquipJointChannel {
     pub fn is_aligned(&self, tolerance: f32) -> bool {
         if self.joint.borrow().is_some() {
             let mut difference = (self.current.get() - self.target.get()).abs();
-            if !self.limited.get() && difference > MathConstants::PI {
-                difference = 2.0 * MathConstants::PI - difference;
+            if !self.limited.get() && difference > PI {
+                difference = 2.0 * PI - difference;
             }
             return difference < tolerance;
         }
@@ -672,7 +669,7 @@ impl GunEquipJointChannel {
         *self.joint.borrow_mut() = Some(instance.clone());
         let joint_info = instance.joint_info();
         if let Some(joint_info) = joint_info
-            && (joint_info.min0 - joint_info.max0).abs() >= MathConstants::TWO_PI
+            && (joint_info.min0 - joint_info.max0).abs() >= TAU
         {
             self.limited.set(false);
         }
@@ -710,10 +707,10 @@ impl AnimationDatabaseManualChannel for GunEquipJointChannel {
     fn update(&self, delta: f32) {
         let mut difference = self.target.get() - self.current.get();
         if !self.limited.get() {
-            if difference > MathConstants::PI {
-                difference -= MathConstants::TWO_PI;
-            } else if difference < -MathConstants::PI {
-                difference += MathConstants::TWO_PI;
+            if difference > PI {
+                difference -= TAU;
+            } else if difference < -PI {
+                difference += TAU;
             }
         }
         let mut angle = self.current.get();
@@ -726,10 +723,10 @@ impl AnimationDatabaseManualChannel for GunEquipJointChannel {
         } else {
             angle -= step;
         }
-        if angle > MathConstants::PI {
-            angle -= MathConstants::TWO_PI;
-        } else if angle < -MathConstants::PI {
-            angle += MathConstants::TWO_PI;
+        if angle > PI {
+            angle -= TAU;
+        } else if angle < -PI {
+            angle += TAU;
         }
         let joint = self.joint.borrow().clone();
         if let Some(joint) = &joint {

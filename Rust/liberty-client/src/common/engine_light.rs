@@ -10,7 +10,6 @@ use crate::common::Rgb;
 use crate::common::Rgba;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_game::common::IniText;
 use liberty_graphics::PipelineLight;
 use liberty_platform::LightType;
@@ -24,6 +23,7 @@ use liberty_thorn::D3DLight;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -467,9 +467,9 @@ pub trait EngineLight: Any {
         color.z = light.diffuse.b;
         base.color.set(color);
         if light.r#type != LightType::Directional {
-            if light.phi > MathConstants::PI {
+            if light.phi > PI {
                 Log::warning("invalid light detected: phi > pi");
-                base.modify_light(|light| light.phi = MathConstants::PI);
+                base.modify_light(|light| light.phi = PI);
             }
             let light = base.light.get();
             if light.constant_attenuation <= 0.0
@@ -552,7 +552,7 @@ pub trait EngineLight: Any {
     fn set_cone(&self, angle: f32) {
         self.engine_light_base().modify_light(|light| {
             light.falloff = 1.0;
-            light.phi = angle * MathConstants::DEGREES_TO_RADIANS;
+            light.phi = angle.to_radians();
             light.theta = light.phi * 0.5;
         });
     }

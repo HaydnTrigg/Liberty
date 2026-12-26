@@ -2,8 +2,8 @@ use crate::common::FrameTiming;
 use crate::interface::ButtonScalerState;
 use crate::interface::WindowControl;
 use glam::Affine3;
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -49,8 +49,7 @@ pub trait IButtonScaler: Any {
             state.scaling.set(false);
         }
 
-        let progress = 1.0
-            - ((state.elapsed.get() / state.duration.get() * MathConstants::PI).cos() + 1.0) * 0.5;
+        let progress = 1.0 - ((state.elapsed.get() / state.duration.get() * PI).cos() + 1.0) * 0.5;
         for scale in self.scales() {
             let value = scale.from + (scale.target - scale.from) * progress;
             if let Some(instance) = scale

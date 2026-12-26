@@ -24,9 +24,9 @@ use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiOperation;
 use crate::server::ShipAiTrailDirective;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -71,7 +71,7 @@ impl TrailBehavior {
         target.set_t(None);
         let face = FaceIdea::new(owner, pilot, manager);
         let r#match = MatchThrottleIdea::new(owner, pilot, manager);
-        r#match.set_thrust_angle(MathConstants::PI);
+        r#match.set_thrust_angle(PI);
         r#match.catch_up_distance.set(catch_up_distance);
         if !owner.is_player() {
             r#match.use_afterburner.set(true);
@@ -92,7 +92,7 @@ impl TrailBehavior {
             trail_offset: Cell::new(0.0),
             trail_distance: Cell::new(50.0),
             locked: Cell::new(false),
-            lock_cone_cosine: Cell::new(f64::cos(MathConstants::PI as f64 / 6.0) as f32),
+            lock_cone_cosine: Cell::new(f64::cos(PI as f64 / 6.0) as f32),
             break_timer: Cell::new(0.0),
             lock_timer: Cell::new(0.0),
             break_time: Cell::new(2.5),
@@ -157,9 +157,7 @@ impl Behavior for TrailBehavior {
                 if pilot.own_ship.get_object_type().is_ship() {
                     status = EvaluateResult::Allowed;
                 }
-                if TurnHelper::get_angle(Some(&target), Some(&self.base.owner()))
-                    < MathConstants::PI / 2.0
-                {
+                if TurnHelper::get_angle(Some(&target), Some(&self.base.owner())) < PI / 2.0 {
                     return EvaluateResult::Refused;
                 }
             }
@@ -243,7 +241,7 @@ impl Behavior for TrailBehavior {
                 self.r#move.set_throttle(1.0);
                 self.r#move
                     .set_direction_orientation(pilot.own_ship.get_orientation());
-                self.r#move.set_thrust_angle(MathConstants::PI);
+                self.r#move.set_thrust_angle(PI);
                 self.r#move.update(delta_time);
                 return set_result(BehaviorStatus::Committed);
             }
@@ -284,7 +282,7 @@ impl Behavior for TrailBehavior {
             self.r#move.set_engine_mode(MoveEngine::Main);
             self.r#move.set_throttle(1.0);
             self.r#move.set_target(Some(&target));
-            self.r#move.set_thrust_angle(MathConstants::PI);
+            self.r#move.set_thrust_angle(PI);
             self.r#move.arrive_distance.set(self.trail_distance.get());
             self.r#move.update(delta_time);
         }

@@ -30,8 +30,8 @@ use crate::server::GameApi;
 use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsTerminalInfo;
 use glam::{Mat3, Quat, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 pub struct ShipQueue;
@@ -295,7 +295,7 @@ impl ShipQueue {
         {
             let turn = Mat3::from_quat(Quat::from_axis_angle(
                 info.orientation.get().y_axis.normalize(),
-                MathConstants::PI,
+                PI,
             ));
             info.orientation.set(turn * info.orientation.get());
         }

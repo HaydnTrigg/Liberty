@@ -27,7 +27,6 @@ use glam::{Affine3, Vec3, Vec4};
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
@@ -52,6 +51,7 @@ use liberty_rendering::meshes::RenderOptions;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -565,7 +565,7 @@ impl NebulaeNebula {
                 SpaceRandom::range(self.min_radius_scale.get(), self.max_radius_scale.get())
                     * radius,
             );
-            let roll = (SpaceRandom::next_fraction() * (2.0 * f64::from(MathConstants::PI))) as f32;
+            let roll = (SpaceRandom::next_fraction() * (2.0 * f64::from(PI))) as f32;
             puff.up_direction.set(Vec3::new(
                 f64::from(roll).sin() as f32,
                 f64::from(roll).cos() as f32,
@@ -597,7 +597,7 @@ impl NebulaeNebula {
             } else {
                 ring_puff_count = ring_size(slice);
                 if slice as f32 > middle {
-                    offset = MathConstants::PI / ring_puff_count as f32;
+                    offset = PI / ring_puff_count as f32;
                 }
             }
             let latitude = f64::from(
@@ -606,7 +606,7 @@ impl NebulaeNebula {
             )
             .acos();
             for ring_puff_index in 0..ring_puff_count {
-                let angle = ((2.0 * f64::from(MathConstants::PI) * f64::from(ring_puff_index))
+                let angle = ((2.0 * f64::from(PI) * f64::from(ring_puff_index))
                     / f64::from(ring_puff_count))
                     + f64::from(offset);
                 let direction = Vec3::new(

@@ -1,11 +1,12 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use std::fmt::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
 use glam::{Affine3, Mat3, Quat, Vec3};
-use liberty_engine::mathematics::{EulerAngles, MathConstants};
+use liberty_engine::mathematics::EulerAngles;
 use liberty_engine::mathematics::{affine_to_floats, spline_squad, squad};
 use liberty_engine::meshes::{
     MeshBoundsComponent, MeshElement, SphereMeshData, TriangleMeshData, TriangleMeshItem,
@@ -368,10 +369,10 @@ fn dump_math(out: &Output) {
     writeln!(
         o,
         "MATH {} {} {} {}",
-        h(MathConstants::PI),
-        h(MathConstants::HALF_PI),
-        h(MathConstants::TWO_PI),
-        h(MathConstants::DEGREES_TO_RADIANS)
+        h(PI),
+        h(FRAC_PI_2),
+        h(TAU),
+        h(1.0_f32.to_radians())
     )
     .unwrap();
     let mut random = Random { state: 12345 };

@@ -14,7 +14,6 @@ use crate::flight::ObjectKind;
 use crate::flight::RadioMessage;
 use crate::flight::Space;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use liberty_game::common::BaseWatcher;
 use liberty_game::common::IdString;
 use liberty_game::common::ObjectId;
@@ -26,6 +25,7 @@ use liberty_platform::Log;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 pub struct CommVoiceBase {
@@ -146,7 +146,7 @@ pub trait CommVoice: Any {
     fn get_pan(&self, x: f32, y: f32, z: f32) -> f32 {
         let (mut x, mut y) = (x, y);
         let distance = (x * x + y * y).sqrt();
-        if distance < (z * (MathConstants::PI / 18.0)).abs() {
+        if distance < (z * (PI / 18.0)).abs() {
             return 0.0;
         }
         if distance as f64 <= 0.1 {

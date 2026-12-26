@@ -9,7 +9,7 @@ use crate::common::ai::IntersectionTests;
 use crate::common::ai::ShipInfo;
 use crate::game_random::GameRandom;
 use glam::{Mat3, Quat, Vec3};
-use liberty_engine::mathematics::MathConstants;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 pub struct TurnHelper;
@@ -204,12 +204,12 @@ impl TurnHelper {
         }
 
         let mut result = orientation * throttle;
-        if angle > MathConstants::PI {
+        if angle > PI {
             result = -result;
-            angle = 2.0 * MathConstants::PI - angle;
-        } else if angle < -MathConstants::PI {
+            angle = 2.0 * PI - angle;
+        } else if angle < -PI {
             result = -result;
-            angle += 2.0 * MathConstants::PI;
+            angle += 2.0 * PI;
         }
 
         (result, angle)
@@ -288,15 +288,11 @@ impl TurnHelper {
             if roll_axis.length_squared() > 0.01 {
                 roll_axis = TurnHelper::normalized(roll_axis);
             }
-            if angle_j < MathConstants::PI / 8.0 {
-                let fraction = angle_j * (8.0 / MathConstants::PI);
+            if angle_j < PI / 8.0 {
+                let fraction = angle_j * (8.0 / PI);
                 roll_scale = fraction * fraction * 0.5;
             } else {
-                roll_scale = if angle_j < MathConstants::PI * 0.5 {
-                    0.5
-                } else {
-                    1.0
-                };
+                roll_scale = if angle_j < PI * 0.5 { 0.5 } else { 1.0 };
             }
         }
         (pitch_axis + yaw_axis) * scale + roll_axis * roll_scale
@@ -905,7 +901,7 @@ impl TurnHelper {
         orientation.y_axis = column_j * cosine - column_i * sine;
     }
     pub fn get_roll_ratio(error: f32, range: f32) -> f32 {
-        let range = range + MathConstants::PI * 0.1;
+        let range = range + PI * 0.1;
         let mut ratio = 1.0f32;
         if error < range {
             ratio = error / range;

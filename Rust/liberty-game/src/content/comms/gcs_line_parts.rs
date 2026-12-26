@@ -25,9 +25,9 @@ use crate::game_random::GameRandom;
 use crate::server::GameApi;
 use crate::server::ShipAiIContentCallbackFleeReason;
 use crate::server::space::SpaceObjects;
-use liberty_engine::mathematics::MathConstants;
 use liberty_platform::FloatConversion;
 use std::any::Any;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 pub struct GcsLineParts;
@@ -38,7 +38,7 @@ impl GcsLineParts {
     pub const FORMATION_DESIGNATION_BASE: StringId = StringId(197807);
     pub fn pick_variant(count: i32) -> i32 {
         let max = count as f32;
-        let angle = GameRandom::next_single() as f64 * (MathConstants::PI as f64 / 2.0);
+        let angle = GameRandom::next_single() as f64 * (PI as f64 / 2.0);
         FloatConversion::double_to_int(
             (max as f64 - angle.cos() * (max - 1.0) as f64 + 0.5).floor(),
         )

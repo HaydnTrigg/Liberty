@@ -32,10 +32,10 @@ use crate::content::space::NpcGroups;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::SpaceObjects;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -281,7 +281,7 @@ impl RandomEncounterParameters for TradeLaneAttackParameters {
             .base
             .borrow_mut()
             .extend(base.spawns.base.borrow().iter().copied());
-        let half_turn = Mat3::from_rotation_y(MathConstants::PI);
+        let half_turn = Mat3::from_rotation_y(PI);
         let directives = DirectiveList::new();
         let required = NpcDirectiveBase::require(NpcDirectiveType::Delay);
         let directive = (required.clone() as Rc<dyn Any>)

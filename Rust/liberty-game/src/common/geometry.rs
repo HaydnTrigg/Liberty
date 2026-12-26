@@ -2,10 +2,10 @@ use crate::common::PlaneSide;
 use crate::common::UniverseZone;
 use crate::common::ZoneShape;
 use glam::{Affine3, Mat3, Quat, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -379,10 +379,10 @@ impl Geometry {
 
             let angle = if cuts_left {
                 edge += frustum.transform.matrix3.x_axis * -half;
-                ((frustum.horizontal_fov + MathConstants::PI) as f64 * -0.5) as f32
+                ((frustum.horizontal_fov + PI) as f64 * -0.5) as f32
             } else {
                 edge += frustum.transform.matrix3.x_axis * half;
-                ((frustum.horizontal_fov + MathConstants::PI) as f64 * 0.5) as f32
+                ((frustum.horizontal_fov + PI) as f64 * 0.5) as f32
             };
             for step in 1..Self::EDGE_STEPS {
                 let turn = step as f32 * angle / Self::EDGE_STEPS as f32;
@@ -400,10 +400,10 @@ impl Geometry {
 
             let angle = if cuts_top {
                 edge += frustum.transform.matrix3.y_axis * half;
-                ((frustum.vertical_fov + MathConstants::PI) as f64 * 0.5) as f32
+                ((frustum.vertical_fov + PI) as f64 * 0.5) as f32
             } else {
                 edge += frustum.transform.matrix3.y_axis * -half;
-                ((frustum.vertical_fov + MathConstants::PI) as f64 * -0.5) as f32
+                ((frustum.vertical_fov + PI) as f64 * -0.5) as f32
             };
             for step in 1..Self::EDGE_STEPS {
                 let turn = step as f32 * angle / Self::EDGE_STEPS as f32;
@@ -603,7 +603,7 @@ impl GeometryFrustum {
                 normal = Geometry::rotate(
                     -transform.matrix3.z_axis,
                     transform.matrix3.y_axis,
-                    self.horizontal_fov * 0.5 - MathConstants::PI / 2.0,
+                    self.horizontal_fov * 0.5 - PI / 2.0,
                 );
             }
             3 => {
@@ -611,7 +611,7 @@ impl GeometryFrustum {
                 normal = Geometry::rotate(
                     -transform.matrix3.z_axis,
                     transform.matrix3.y_axis,
-                    MathConstants::PI / 2.0 - self.horizontal_fov * 0.5,
+                    PI / 2.0 - self.horizontal_fov * 0.5,
                 );
             }
             4 => {
@@ -619,7 +619,7 @@ impl GeometryFrustum {
                 normal = Geometry::rotate(
                     -transform.matrix3.z_axis,
                     transform.matrix3.x_axis,
-                    self.vertical_fov * 0.5 - MathConstants::PI / 2.0,
+                    self.vertical_fov * 0.5 - PI / 2.0,
                 );
             }
             5 => {
@@ -627,7 +627,7 @@ impl GeometryFrustum {
                 normal = Geometry::rotate(
                     -transform.matrix3.z_axis,
                     transform.matrix3.x_axis,
-                    MathConstants::PI / 2.0 - self.vertical_fov * 0.5,
+                    PI / 2.0 - self.vertical_fov * 0.5,
                 );
             }
             _ => {

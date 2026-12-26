@@ -1,8 +1,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::MathConstants;
-
 use super::{
     FxConeEmitterProperties, FxEmitter, FxMath, FxNode, FxNodeProperties, FxParticleMotion,
     FxRandom,
@@ -39,10 +37,9 @@ impl FxConeEmitter {
         self.radius_range
             .set(properties.max_radius.sample(parameter, time) - self.min_radius.get());
         self.min_spread
-            .set(properties.min_spread.sample(parameter, time) * MathConstants::DEGREES_TO_RADIANS);
+            .set(properties.min_spread.sample(parameter, time).to_radians());
         self.spread_range.set(
-            properties.max_spread.sample(parameter, time) * MathConstants::DEGREES_TO_RADIANS
-                - self.min_spread.get(),
+            properties.max_spread.sample(parameter, time).to_radians() - self.min_spread.get(),
         );
         emitter.update_base(node, seconds);
     }

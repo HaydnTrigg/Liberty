@@ -17,8 +17,8 @@ use crate::common::ai::behavior_activate;
 use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -229,7 +229,7 @@ impl Behavior for LargeShipBehavior {
     }
     fn activate(&self) {
         behavior_activate(self);
-        self.r#move.set_thrust_angle(MathConstants::PI);
+        self.r#move.set_thrust_angle(PI);
         self.set_avoidance(false);
     }
     fn deactivate(&self) {

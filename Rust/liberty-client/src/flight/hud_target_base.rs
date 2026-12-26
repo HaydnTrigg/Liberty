@@ -34,7 +34,6 @@ use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::BaseWatcher;
 use liberty_game::common::CollisionGroupTraverser;
@@ -55,10 +54,11 @@ use liberty_game::common::Watcher;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 thread_local! {
-    static HUD_TARGET_BASE_VIEW_DISTANCE_SCALE: Cell<f32> = Cell::new((1.0 / (HudTargetBaseBase::VIEW_FOV * MathConstants::DEGREES_TO_RADIANS).tan() as f64) as f32);
+    static HUD_TARGET_BASE_VIEW_DISTANCE_SCALE: Cell<f32> = Cell::new((1.0 / (HudTargetBaseBase::VIEW_FOV.to_radians()).tan() as f64) as f32);
 }
 
 pub struct HudTargetBaseBase {
@@ -395,7 +395,7 @@ pub trait HudTargetBase: WindowControl + IHudItem + IButtonMover + EventIHandler
                 self.required_shown_object().get_orientation(),
                 Vec3::default(),
             );
-            view.matrix3 *= Mat3::from_rotation_x(-MathConstants::PI / 2.0);
+            view.matrix3 *= Mat3::from_rotation_x(-PI / 2.0);
             self.place_view(
                 &mut view,
                 HudTargetBaseBase::view_distance_scale() * base.model_radius.get() * 1.1,

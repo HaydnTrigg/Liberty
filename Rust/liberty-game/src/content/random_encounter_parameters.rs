@@ -28,10 +28,10 @@ use crate::server::ShipAiDirectivePriority;
 use crate::server::space::SpaceObjects;
 use crate::server::space::SpaceObjectsPositionSelectionType;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -83,7 +83,7 @@ impl RandomEncounterParametersBase {
             target: Cell::new(ObjectId::default()),
             target_ship: Cell::new(ObjectId::default()),
             launch_object: Cell::new(ObjectId::default()),
-            spawn_angle: Cell::new(MathConstants::PI / 2.0),
+            spawn_angle: Cell::new(PI / 2.0),
             spawn_distance: Cell::new(2500.0),
             empty_radius: Cell::new(7),
             ship_counter: Cell::new(0),
@@ -274,7 +274,7 @@ pub fn random_encounter_parameters_spawn<This: RandomEncounterParameters + ?Size
         .base
         .borrow_mut()
         .extend(base.spawns.base.borrow().iter().copied());
-    let turn = Mat3::from_rotation_y(MathConstants::PI);
+    let turn = Mat3::from_rotation_y(PI);
     let directives = DirectiveList::new();
     let required = NpcDirectiveBase::require(NpcDirectiveType::GotoShip);
     let directive =

@@ -13,8 +13,8 @@ use crate::common::ai::PickedDirection;
 use crate::common::ai::PilotState;
 use crate::common::ai::TurnHelper;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -176,12 +176,12 @@ impl BaseIdea for BreakAwayIdea {
                 None,
             );
             let mut zone_orientation =
-                TurnHelper::get_random_orientation(toward_zone, MathConstants::PI / 16.0, 0.0);
+                TurnHelper::get_random_orientation(toward_zone, PI / 16.0, 0.0);
             let (mut turn, angle) = TurnHelper::get_angular_throttle(
                 pilot.own_ship.get_orientation(),
                 zone_orientation,
             );
-            if angle > MathConstants::PI / 16.0 {
+            if angle > PI / 16.0 {
                 TurnHelper::add_roll(
                     &pilot.own_ship,
                     manager.get_ship_up_direction(),
@@ -209,17 +209,13 @@ impl BaseIdea for BreakAwayIdea {
                 );
             self.break_orientation.set(break_orientation);
             match self.pick_direction() {
-                PickedDirection::Left => {
-                    break_orientation *= Mat3::from_rotation_y(2.0 * MathConstants::PI / 3.0)
-                }
+                PickedDirection::Left => break_orientation *= Mat3::from_rotation_y(2.0 * PI / 3.0),
                 PickedDirection::Right => {
-                    break_orientation *= Mat3::from_rotation_y(-(2.0 * MathConstants::PI / 3.0))
+                    break_orientation *= Mat3::from_rotation_y(-(2.0 * PI / 3.0))
                 }
-                PickedDirection::Up => {
-                    break_orientation *= Mat3::from_rotation_x(2.0 * MathConstants::PI / 3.0)
-                }
+                PickedDirection::Up => break_orientation *= Mat3::from_rotation_x(2.0 * PI / 3.0),
                 PickedDirection::Down => {
-                    break_orientation *= Mat3::from_rotation_x(-2.0 * MathConstants::PI / 3.0)
+                    break_orientation *= Mat3::from_rotation_x(-2.0 * PI / 3.0)
                 }
                 PickedDirection::None => {}
             }

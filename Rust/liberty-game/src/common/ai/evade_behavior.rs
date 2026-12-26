@@ -26,8 +26,8 @@ use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::game_random::GameRandom;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -61,7 +61,7 @@ impl EvadeBehavior {
         let base = BehaviorBase::new(owner.clone(), manager.clone(), pilot.clone());
         threat.set_t(None);
         let dodge = DodgeIdea::new(owner, pilot, manager);
-        dodge.cone_angle.set(MathConstants::PI / 2.0);
+        dodge.cone_angle.set(PI / 2.0);
         dodge.hold_distance.set(50.0);
         dodge.set_interval_time(6.0);
         let break_away = BreakAwayIdea::new(owner, pilot, manager);
@@ -305,17 +305,15 @@ impl Behavior for EvadeBehavior {
                 if self.dodge_more.get() {
                     let evade = pilot.personality.evade_dodge.clone();
                     self.dodge.cone_angle.set(
-                        if MathConstants::PI / 2.0 < evade.evade_dodge_cone_angle.get() * 3.0 {
-                            MathConstants::PI / 2.0
+                        if PI / 2.0 < evade.evade_dodge_cone_angle.get() * 3.0 {
+                            PI / 2.0
                         } else {
                             evade.evade_dodge_cone_angle.get() * 3.0
                         },
                     );
                     self.dodge.waggle_axis_cone_angle.set(
-                        if MathConstants::PI / 2.0
-                            < evade.evade_dodge_waggle_axis_cone_angle.get() * 3.0
-                        {
-                            MathConstants::PI / 2.0
+                        if PI / 2.0 < evade.evade_dodge_waggle_axis_cone_angle.get() * 3.0 {
+                            PI / 2.0
                         } else {
                             evade.evade_dodge_waggle_axis_cone_angle.get() * 3.0
                         },
@@ -435,7 +433,7 @@ impl Behavior for EvadeBehavior {
         self.dodge.set_style(dodge_style);
         if dodge_style == DodgeStyle::Slide {
             self.dodge_ahead_cosine
-                .set((-f64::cos((MathConstants::PI / 3.0) as f64)) as f32);
+                .set((-f64::cos((PI / 3.0) as f64)) as f32);
         }
 
         let weights = evade_break.evade_break_style_weight.borrow().clone();

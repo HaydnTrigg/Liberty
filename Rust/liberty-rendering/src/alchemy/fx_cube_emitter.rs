@@ -1,8 +1,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::MathConstants;
-
 use super::{
     FxCubeEmitterProperties, FxEmitter, FxMath, FxNode, FxNodeProperties, FxParticleMotion,
     FxRandom,
@@ -40,11 +38,9 @@ impl FxCubeEmitter {
         self.height.set(properties.height.sample(parameter, time));
         self.depth.set(properties.depth.sample(parameter, time));
         self.min_angle
-            .set(properties.min_spread.sample(parameter, time) * MathConstants::DEGREES_TO_RADIANS);
-        self.angle_range.set(
-            properties.max_spread.sample(parameter, time) * MathConstants::DEGREES_TO_RADIANS
-                - self.min_angle.get(),
-        );
+            .set(properties.min_spread.sample(parameter, time).to_radians());
+        self.angle_range
+            .set(properties.max_spread.sample(parameter, time).to_radians() - self.min_angle.get());
         emitter.update_base(node, seconds);
     }
 

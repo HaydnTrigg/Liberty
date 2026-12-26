@@ -14,13 +14,13 @@ use crate::flight::EffectType;
 use crate::flight::SpaceRandom;
 use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::Equip;
 use liberty_game::common::GameObject;
 use liberty_game::common::OrientationMatrices;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -178,13 +178,12 @@ impl Effect for TractorEffect {
             BeamSegment::draw(&beam);
 
             if length > 0.0 {
-                let angle =
-                    (f64::from(length / radius) * (f64::from(MathConstants::PI) * 0.8)) as f32;
+                let angle = (f64::from(length / radius) * (f64::from(PI) * 0.8)) as f32;
                 let orientation = OrientationMatrices::look_y_up(offset);
                 position -= direction * 0.3;
 
                 for _ in 0..5 {
-                    let around_angle = SpaceRandom::next_below(2.0 * MathConstants::PI);
+                    let around_angle = SpaceRandom::next_below(2.0 * PI);
                     let mut arc_end = Vec3::new(
                         around_angle.cos() * angle.sin(),
                         around_angle.sin() * angle.sin(),

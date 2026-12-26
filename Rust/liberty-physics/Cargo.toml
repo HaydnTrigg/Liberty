@@ -12,12 +12,11 @@ required-features = ["testing"]
 [dependencies]
 glam.workspace = true
 liberty-platform = { path = "../liberty-platform" }
-liberty-engine = { path = "../liberty-engine" }
 indexmap.workspace = true
 liberty-files = { path = "../liberty-files", optional = true }
 
 [features]
-testing = ["liberty-engine/testing", "dep:liberty-files"]
+testing = ["dep:liberty-files"]
 
 [lints]
 workspace = true

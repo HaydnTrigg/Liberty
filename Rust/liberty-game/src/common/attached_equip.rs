@@ -25,7 +25,6 @@ use crate::common::notifications::EquipDetachedNotification;
 use crate::common::notifications::Notification;
 use glam::{Affine3, Vec3};
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::JointInfo;
 use liberty_engine::scene::JointType;
@@ -34,6 +33,7 @@ use liberty_platform::DacomCrc;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 
 pub struct AttachedEquipBase {
@@ -113,23 +113,21 @@ impl AttachedEquipBase {
                         parent_info.orientation * child_info.orientation;
                     revolute_joint.axis = revolute_joint.relative_orientation * child_info.axis;
                     let mut parent_range = parent_info.max - parent_info.min;
-                    if parent_range >= 2.0 * MathConstants::PI {
-                        parent_info.min = -MathConstants::PI;
-                        parent_info.max = MathConstants::PI;
+                    if parent_range >= 2.0 * PI {
+                        parent_info.min = -PI;
+                        parent_info.max = PI;
                     } else {
                         while parent_range < 0.0 {
-                            parent_range =
-                                (parent_range as f64 + 2.0 * MathConstants::PI as f64) as f32;
+                            parent_range = (parent_range as f64 + 2.0 * PI as f64) as f32;
                         }
                     }
                     let mut child_range = child_info.max - child_info.min;
-                    if child_range >= 2.0 * MathConstants::PI {
-                        child_info.min = -MathConstants::PI;
-                        child_info.max = MathConstants::PI;
+                    if child_range >= 2.0 * PI {
+                        child_info.min = -PI;
+                        child_info.max = PI;
                     } else {
                         while child_range < 0.0 {
-                            child_range =
-                                (child_range as f64 + 2.0 * MathConstants::PI as f64) as f32;
+                            child_range = (child_range as f64 + 2.0 * PI as f64) as f32;
                         }
                     }
                     if parent_range < child_range {

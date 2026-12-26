@@ -16,9 +16,9 @@ use crate::common::ai::PilotState;
 use crate::common::ai::SpeedLimit;
 use crate::common::ai::TurnHelper;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -195,7 +195,7 @@ impl BaseIdea for SplineMoveIdea {
             throttle = self.throttle.get();
         }
         self.r#move.set_throttle(throttle);
-        self.r#move.set_thrust_angle(MathConstants::PI);
+        self.r#move.set_thrust_angle(PI);
         let point2 = spline.points.borrow()[2];
         self.r#move.set_target_position(point2);
         self.r#move

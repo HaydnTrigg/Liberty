@@ -1164,7 +1164,6 @@ version = "0.0.0"
 dependencies = [
  "glam",
  "indexmap",
- "liberty-engine",
  "liberty-files",
  "liberty-platform",
 ]

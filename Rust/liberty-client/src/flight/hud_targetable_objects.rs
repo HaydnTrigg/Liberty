@@ -75,7 +75,6 @@ use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::ArchetypeMunition;
 use liberty_game::common::ClientId;
@@ -116,6 +115,7 @@ use std::cell::OnceCell;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -734,15 +734,14 @@ impl HudTargetableObjects {
         let camera = camera.engine_camera_base();
         let mut edge = Vec3::default();
         if local.x.abs() > local.y.abs() * camera.aspect_ratio.get() {
-            let x = (camera.half_fov_y.get() * (MathConstants::PI / 180.0)).tan()
+            let x = (camera.half_fov_y.get() * (PI / 180.0)).tan()
                 * camera.aspect_ratio.get()
                 * -depth
                 * reach_x;
             edge.x = if local.x > 0.0 { x } else { -x };
             edge.y = local.y / local.x * edge.x;
         } else {
-            let y =
-                (camera.half_fov_y.get() * (MathConstants::PI / 180.0)).tan() * -depth * reach_y;
+            let y = (camera.half_fov_y.get() * (PI / 180.0)).tan() * -depth * reach_y;
             edge.y = if local.y > 0.0 { y } else { -y };
             edge.x = edge.y / (local.y / local.x);
         }
@@ -1787,7 +1786,7 @@ impl HudTargetableObjects {
             let z_axis = orientation.z_axis;
             heading = SpaceMath::heading_angle(z_axis.x, z_axis.y);
         }
-        let angle = heading + MathConstants::PI - MathConstants::PI / 4.0;
+        let angle = heading + PI - PI / 4.0;
         let draw = |icon: &Option<Rc<ButtonIcon>>, color: Rgba, size: f32, angle: f32| {
             ButtonIcons::draw(
                 WindowManager::whole_window_camera(),

@@ -10,8 +10,8 @@ use crate::common::ai::PilotState;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -57,11 +57,11 @@ impl FaceIdea {
             direction: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             orientation: Cell::new(Mat3::default()),
             turn_throttle: Cell::new(Vec3::default()),
-            tolerance: Cell::new(MathConstants::PI / 32.0),
+            tolerance: Cell::new(PI / 32.0),
             max_throttle: Cell::new(1.0),
             ease_angle,
             face_mode: Cell::new(FaceMode::None),
-            remaining_angle: Cell::new(MathConstants::PI),
+            remaining_angle: Cell::new(PI),
             has_up_direction: Cell::new(false),
             up_direction: Cell::new(Vec3::default()),
         })

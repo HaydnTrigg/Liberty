@@ -13,7 +13,6 @@ use crate::flight::SpaceRandom;
 use crate::flight::VertexBatch;
 use glam::{Affine3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_game::common::ExclusionNebulaExclusionZoneManager;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -30,6 +29,7 @@ use liberty_rendering::interop::RenderHost;
 use liberty_rendering::materials::MaterialStates;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -397,8 +397,7 @@ impl RingClouds {
                     puff.flash_position.set(puff.position.get());
                     let look =
                         OrientationMatrices::look(puff.flash_position.get() - camera.position());
-                    let angle =
-                        (SpaceRandom::next_fraction() * f64::from(2.0 * MathConstants::PI)) as f32;
+                    let angle = (SpaceRandom::next_fraction() * f64::from(2.0 * PI)) as f32;
                     let mut flash_up = look * Vec3::new(angle.cos(), angle.sin(), 0.0);
                     flash_up = flash_up.normalize() * 5.0;
                     puff.flash_up.set(flash_up);

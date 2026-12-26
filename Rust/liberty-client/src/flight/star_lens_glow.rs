@@ -11,7 +11,6 @@ use crate::flight::StarEffectsStar;
 use crate::flight::StarLensGlowEntry;
 use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
-use liberty_engine::mathematics::MathConstants;
 use liberty_game::common::GameObject;
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::PhysicsSystem;
@@ -22,6 +21,7 @@ use liberty_graphics::BlendFactor;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -244,7 +244,7 @@ impl StarLensGlow {
         middle.x.set(0.0);
         middle.y.set(0.0);
         for (point_index, entry) in self.ring.iter().skip(1).enumerate() {
-            let angle = point_index as f64 * (f64::from(MathConstants::PI) / 6.0);
+            let angle = point_index as f64 * (f64::from(PI) / 6.0);
             let cosine = angle.cos() as f32;
             let sine = angle.sin() as f32;
             entry.x.set(cosine);

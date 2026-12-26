@@ -23,7 +23,6 @@ use crate::server::StateGraphs;
 use crate::server::StateGraphsGraphType;
 use crate::server::space::SpaceObjects;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_platform::ListSort;
 use std::rc::Rc;
 
@@ -414,6 +413,6 @@ impl NpcGroups {
         }
         let forward = -view.matrix3.z_axis;
         let cosine = Vec3::dot(forward, offset) / (forward.length() * offset.length());
-        cosine as f64 >= ((angle * 0.5 * MathConstants::DEGREES_TO_RADIANS) as f64).cos()
+        cosine as f64 >= ((angle * 0.5).to_radians() as f64).cos()
     }
 }

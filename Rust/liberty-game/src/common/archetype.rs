@@ -23,7 +23,6 @@ use crate::common::UniqueCacheString;
 use glam::Vec3;
 use indexmap::IndexMap;
 use liberty_engine::components::EngineHost;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::ArchetypeLease;
 use liberty_engine::scene::EngineArchetype;
 use liberty_engine::scene::EngineInstance;
@@ -5088,15 +5087,13 @@ impl ArchetypeGun {
             .with("dispersion_angle", |archetype: &Rc<ArchetypeGun>, ini| {
                 archetype
                     .dispersion_angle
-                    .set(ini.get_float(0) * MathConstants::DEGREES_TO_RADIANS)
+                    .set(ini.get_float(0).to_radians())
             })
             .with("auto_turret", |archetype: &Rc<ArchetypeGun>, ini| {
                 archetype.auto_turret.set(ini.get_bool(0))
             })
             .with("turn_rate", |archetype: &Rc<ArchetypeGun>, ini| {
-                archetype
-                    .turn_rate
-                    .set(ini.get_float(0) * MathConstants::DEGREES_TO_RADIANS)
+                archetype.turn_rate.set(ini.get_float(0).to_radians())
             })
             .with("gun_azimuth", |archetype: &Rc<ArchetypeGun>, ini| {
                 archetype.turret_limits.borrow_mut()[0] = ini.get_float(0);
@@ -5127,7 +5124,7 @@ impl ArchetypeGun {
             this: this.clone(),
             base,
             dispersion_angle: Cell::new(0.0),
-            turn_rate: Cell::new(15.0 * MathConstants::DEGREES_TO_RADIANS),
+            turn_rate: Cell::new(15.0_f32.to_radians()),
             turret_limits: RefCell::new(vec![0.0, 0.0, 0.0, 0.0]),
             auto_turret: Cell::new(false),
             gun_hardpoint_types: RefCell::new(Vec::new()),
@@ -5677,10 +5674,9 @@ impl ArchetypeMunition {
             .with(
                 "seeker_fov_deg",
                 |archetype: &Rc<ArchetypeMunition>, ini| {
-                    archetype.seeker_fov_cosine.set(
-                        ((ini.get_float(0) * MathConstants::DEGREES_TO_RADIANS) as f64).cos()
-                            as f32,
-                    );
+                    archetype
+                        .seeker_fov_cosine
+                        .set(((ini.get_float(0).to_radians()) as f64).cos() as f32);
                 },
             )
             .with(

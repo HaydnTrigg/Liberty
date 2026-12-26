@@ -9,7 +9,6 @@ use crate::flight::CreateEffectFactory;
 use crate::flight::TradeLane;
 use crate::flight::connect_client_equipment;
 use glam::Affine3;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::common::AnimationDatabase;
@@ -210,7 +209,7 @@ impl AnimationDatabaseManualChannel for ClientTradeLaneEquipRingAnimation {
         if let Some(ring) = ring
             && let Some(instance) = instance
         {
-            instance.set_joint_state(&[ring.angle.get() * MathConstants::DEGREES_TO_RADIANS]);
+            instance.set_joint_state(&[ring.angle.get().to_radians()]);
         }
     }
     fn get_instance(&self) -> Option<Rc<EngineInstance>> {

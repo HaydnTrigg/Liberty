@@ -64,12 +64,12 @@ use crate::server::space::ServerSolar;
 use crate::server::space::ServerSpace;
 use crate::server::space::ShipRequest;
 use glam::{Affine3, Mat3, Quat, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -922,8 +922,7 @@ impl SpaceObjects {
                 tries += 1;
                 let offset = match r#type {
                     SpaceObjectsPositionSelectionType::CircleXY => {
-                        let angle =
-                            GameRandom::next_single() as f64 * (2.0 * MathConstants::PI as f64);
+                        let angle = GameRandom::next_single() as f64 * (2.0 * PI as f64);
                         Vec3::new(
                             (angle.cos() * distance as f64) as f32,
                             (angle.sin() * distance as f64) as f32,
@@ -931,8 +930,7 @@ impl SpaceObjects {
                         )
                     }
                     SpaceObjectsPositionSelectionType::CircleYZ => {
-                        let angle =
-                            GameRandom::next_single() as f64 * (2.0 * MathConstants::PI as f64);
+                        let angle = GameRandom::next_single() as f64 * (2.0 * PI as f64);
                         Vec3::new(
                             0.0,
                             (angle.cos() * distance as f64) as f32,
@@ -940,8 +938,7 @@ impl SpaceObjects {
                         )
                     }
                     SpaceObjectsPositionSelectionType::CircleXZ => {
-                        let angle =
-                            GameRandom::next_single() as f64 * (2.0 * MathConstants::PI as f64);
+                        let angle = GameRandom::next_single() as f64 * (2.0 * PI as f64);
                         Vec3::new(
                             (angle.cos() * distance as f64) as f32,
                             0.0,

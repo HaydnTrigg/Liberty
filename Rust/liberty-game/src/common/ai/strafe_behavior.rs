@@ -27,10 +27,10 @@ use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiOperation;
 use crate::server::ShipAiStrafeDirective;
 use glam::Vec3;
-use liberty_engine::mathematics::MathConstants;
 use std::any::Any;
 use std::cell::Cell;
 use std::cmp::Ordering;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -134,13 +134,11 @@ impl StrafeBehavior {
                 to_target = to_target.normalize();
                 let mut run_away_direction;
                 if distance < radius {
-                    run_away_direction =
-                        RandomPoints::in_cone(to_target, 0.0, MathConstants::PI / 20.0);
+                    run_away_direction = RandomPoints::in_cone(to_target, 0.0, PI / 20.0);
                 } else {
                     run_away_direction = Vec3::cross(to_target, Vec3::new(0.0, 1.0, 0.0));
                     run_away_direction = run_away_direction.normalize();
-                    run_away_direction =
-                        RandomPoints::in_cone(run_away_direction, 0.0, MathConstants::PI / 9.0);
+                    run_away_direction = RandomPoints::in_cone(run_away_direction, 0.0, PI / 9.0);
                 }
                 run_away_direction.y = 0.0;
                 run_away_direction = run_away_direction.normalize();
@@ -210,7 +208,7 @@ impl Behavior for StrafeBehavior {
                     let owner = self.base.owner();
                     self.r#move.set_throttle(
                         if (TurnHelper::get_angle(Some(&owner), Some(&target)) as f64)
-                            < MathConstants::PI as f64 / 8.0
+                            < PI as f64 / 8.0
                         {
                             self.attack_throttle.get()
                         } else {
@@ -289,7 +287,7 @@ impl Behavior for StrafeBehavior {
                 break;
             }
             if (angle as f64)
-                .partial_cmp(&(MathConstants::PI as f64 / 2.0))
+                .partial_cmp(&(PI as f64 / 2.0))
                 .is_none_or(Ordering::is_gt)
             {
                 break;

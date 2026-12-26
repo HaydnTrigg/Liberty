@@ -52,11 +52,11 @@ use crate::server::space::ServerObject;
 use crate::server::space::ServerObjectBase;
 use crate::server::space::ShipRequest;
 use glam::{Affine3, Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_platform::Log;
 use std::any::Any;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -87,8 +87,7 @@ impl ServerSolar {
         let r#type = self.get_object_type();
         if r#type == ObjectType::JumpGate || r#type == ObjectType::JumpHole {
             let transform = self.get_transform();
-            let angle = (f64::from(GameRandom::next_single())
-                * (2.0 * f64::from(MathConstants::PI))) as f32;
+            let angle = (f64::from(GameRandom::next_single()) * (2.0 * f64::from(PI))) as f32;
             let offset = Vec3::new(
                 (f64::from(angle).cos() * 500.0) as f32,
                 (f64::from(angle).sin() * 500.0) as f32,
@@ -99,7 +98,7 @@ impl ServerSolar {
         } else if r#type == ObjectType::AirlockGate {
             *position = self.get_position();
             *orientation = self.get_orientation();
-            *orientation = Mat3::from_rotation_y(MathConstants::PI) * *orientation;
+            *orientation = Mat3::from_rotation_y(PI) * *orientation;
         } else {
             Log::error("Invalid type in ServerSolar.GetArrivalPoint");
             *position = Vec3::new(35000.0, 0.0, 35000.0);

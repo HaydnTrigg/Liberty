@@ -22,11 +22,11 @@ use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_game::common::SpaceObject;
 use liberty_platform::Log;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -137,7 +137,7 @@ impl TurretCamera {
         }
 
         if yaw_step != 0.0 || pitch_step != 0.0 {
-            let full_turn = 2.0 * MathConstants::PI;
+            let full_turn = 2.0 * PI;
             self.yaw.set(self.yaw.get() + yaw_step);
             if self.yaw.get() > full_turn {
                 self.yaw.set(self.yaw.get() - full_turn);
@@ -148,10 +148,10 @@ impl TurretCamera {
             }
 
             self.pitch.set(self.pitch.get() + pitch_step);
-            if self.pitch.get() > MathConstants::PI / 3.0 {
-                self.pitch.set(MathConstants::PI / 3.0);
-            } else if self.pitch.get() < -MathConstants::PI / 3.0 {
-                self.pitch.set(-MathConstants::PI / 3.0);
+            if self.pitch.get() > PI / 3.0 {
+                self.pitch.set(PI / 3.0);
+            } else if self.pitch.get() < -PI / 3.0 {
+                self.pitch.set(-PI / 3.0);
             }
         }
 

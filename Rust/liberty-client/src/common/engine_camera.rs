@@ -6,12 +6,12 @@ use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::Numbers;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -158,12 +158,11 @@ pub trait EngineCamera: Any + IRenderCamera {
         let base = self.engine_camera_base();
         base.half_fov_x.set(half_fov_x);
 
-        let tan_x = f64::from(base.half_fov_x.get() * MathConstants::DEGREES_TO_RADIANS).tan()
-            as f32
+        let tan_x = f64::from(base.half_fov_x.get().to_radians()).tan() as f32
             * DisplayManager::widening(std::ptr::from_ref(self), base.screen_pane.get());
         let tan_y = tan_x / base.aspect_ratio.get();
         base.half_fov_y
-            .set((f64::from(tan_y).atan() * (180.0 / f64::from(MathConstants::PI))) as f32);
+            .set((f64::from(tan_y).atan() * (180.0 / f64::from(PI))) as f32);
 
         self.update_frustum(tan_x, tan_y);
     }
@@ -171,15 +170,14 @@ pub trait EngineCamera: Any + IRenderCamera {
         let base = self.engine_camera_base();
         base.half_fov_y.set(half_fov_y);
 
-        let tan_y =
-            f64::from(base.half_fov_y.get() * MathConstants::DEGREES_TO_RADIANS).tan() as f32;
+        let tan_y = f64::from(base.half_fov_y.get().to_radians()).tan() as f32;
         let tan_x = tan_y * base.aspect_ratio.get();
         base.half_fov_x.set(
             (f64::from(
                 tan_x / DisplayManager::widening(std::ptr::from_ref(self), base.screen_pane.get()),
             )
             .atan()
-                * (180.0 / f64::from(MathConstants::PI))) as f32,
+                * (180.0 / f64::from(PI))) as f32,
         );
 
         self.update_frustum(tan_x, tan_y);

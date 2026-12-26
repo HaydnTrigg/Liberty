@@ -1,8 +1,8 @@
 use std::cmp::Ordering;
 
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::Numbers;
 use liberty_platform::{DacomCrc, FloatConversion};
+use std::f32::consts::PI;
 
 use super::{FxRandom, FxSphere};
 use glam::Vec3;
@@ -64,7 +64,7 @@ impl FxMath {
     }
 
     pub fn cone_direction(min_angle: f32, angle_range: f32) -> Vec3 {
-        let azimuth = FxRandom::next() * (2.0 * MathConstants::PI);
+        let azimuth = FxRandom::next() * (2.0 * PI);
         let polar = FxRandom::next() * angle_range + min_angle;
         let sin_polar = f64::from(polar).sin();
         Vec3::new(

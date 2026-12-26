@@ -16,8 +16,8 @@ use crate::common::ai::SteeringKind;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use std::cell::Cell;
+use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -57,7 +57,7 @@ impl MoveIdea {
             position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             direction: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
             engine_mode: Cell::new(MoveEngine::Main),
-            thrust_angle: Cell::new(MathConstants::PI),
+            thrust_angle: Cell::new(PI),
             arrive_distance: Cell::new(200.0),
             throttle: Cell::new(1.0),
             arrival_style: Cell::new(ArrivalStyle::Brake),

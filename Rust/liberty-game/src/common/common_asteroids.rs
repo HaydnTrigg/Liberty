@@ -24,7 +24,6 @@ use crate::common::UniverseZone;
 use crate::common::ZoneShape;
 use glam::{Mat3, Vec3};
 use indexmap::IndexMap;
-use liberty_engine::mathematics::MathConstants;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
@@ -690,21 +689,18 @@ impl CommonAsteroidsAsteroidField {
                 while ini.read_value() {
                     if ini.is_value("xaxis_rotation") {
                         for angle_index in 0..4 {
-                            self.rotations.x.borrow_mut()[angle_index] = ini
-                                .get_float(angle_index as u32)
-                                * MathConstants::DEGREES_TO_RADIANS;
+                            self.rotations.x.borrow_mut()[angle_index] =
+                                ini.get_float(angle_index as u32).to_radians();
                         }
                     } else if ini.is_value("yaxis_rotation") {
                         for angle_index in 0..4 {
-                            self.rotations.y.borrow_mut()[angle_index] = ini
-                                .get_float(angle_index as u32)
-                                * MathConstants::DEGREES_TO_RADIANS;
+                            self.rotations.y.borrow_mut()[angle_index] =
+                                ini.get_float(angle_index as u32).to_radians();
                         }
                     } else if ini.is_value("zaxis_rotation") {
                         for angle_index in 0..4 {
-                            self.rotations.z.borrow_mut()[angle_index] = ini
-                                .get_float(angle_index as u32)
-                                * MathConstants::DEGREES_TO_RADIANS;
+                            self.rotations.z.borrow_mut()[angle_index] =
+                                ini.get_float(angle_index as u32).to_radians();
                         }
                     } else if ini.is_value("asteroid") {
                         let name = ini.get_string(0);
@@ -748,15 +744,9 @@ impl CommonAsteroidsAsteroidField {
                             Vec3::new(rotation_x, rotation_y, rotation_z)
                         };
                         let mut orientation = Mat3::IDENTITY;
-                        orientation =
-                            Mat3::from_rotation_x(rotation.x * MathConstants::DEGREES_TO_RADIANS)
-                                * orientation;
-                        orientation =
-                            Mat3::from_rotation_y(rotation.y * MathConstants::DEGREES_TO_RADIANS)
-                                * orientation;
-                        orientation =
-                            Mat3::from_rotation_z(rotation.z * MathConstants::DEGREES_TO_RADIANS)
-                                * orientation;
+                        orientation = Mat3::from_rotation_x(rotation.x.to_radians()) * orientation;
+                        orientation = Mat3::from_rotation_y(rotation.y.to_radians()) * orientation;
+                        orientation = Mat3::from_rotation_z(rotation.z.to_radians()) * orientation;
                         asteroid.orientation.set(orientation);
 
                         asteroid.mine.set(false);

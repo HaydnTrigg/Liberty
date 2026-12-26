@@ -1,6 +1,6 @@
 use crate::GameRandom;
 use glam::{Mat3, Quat, Vec3};
-use liberty_engine::mathematics::MathConstants;
+use std::f32::consts::TAU;
 
 pub struct RandomPoints;
 
@@ -12,7 +12,7 @@ impl RandomPoints {
         cos_phi = cos_phi.clamp(-1.0, 1.0);
 
         let phi = (cos_phi as f64).acos() as f32;
-        let theta = turn_fraction * MathConstants::TWO_PI;
+        let theta = turn_fraction * TAU;
 
         Vec3::new(
             ((theta as f64).sin() * (phi as f64).sin()) as f32,
@@ -25,7 +25,7 @@ impl RandomPoints {
             ((GameRandom::next_single() as f64).powf(1.0 / 3.0) * radius as f64) as f32;
         let cos_phi = (Self::random_up_to(2.0) - 1.0) as f32;
         let axis_distance = ((cos_phi as f64).acos().sin() * center_distance as f64) as f32;
-        let theta = Self::random_up_to(MathConstants::TWO_PI as f64) as f32;
+        let theta = Self::random_up_to(TAU as f64) as f32;
 
         Vec3::new(
             ((theta as f64).sin() * axis_distance as f64) as f32,
@@ -37,7 +37,7 @@ impl RandomPoints {
         let axis_distance = ((GameRandom::next_single() as f64).sqrt() * radius as f64) as f32;
         let bottom = -height;
         let height_fraction = GameRandom::next_single() as f64;
-        let theta = Self::random_up_to(MathConstants::TWO_PI as f64) as f32;
+        let theta = Self::random_up_to(TAU as f64) as f32;
 
         Vec3::new(
             ((theta as f64).sin() * axis_distance as f64) as f32,
@@ -51,7 +51,7 @@ impl RandomPoints {
             as f32;
         let bottom = -height;
         let height_fraction = GameRandom::next_single() as f64;
-        let theta = Self::random_up_to(MathConstants::TWO_PI as f64) as f32;
+        let theta = Self::random_up_to(TAU as f64) as f32;
 
         Vec3::new(
             ((theta as f64).sin() * axis_distance as f64) as f32,
@@ -69,7 +69,7 @@ impl RandomPoints {
         );
 
         let spin_fraction = GameRandom::next_single() as f64;
-        let spin = Mat3::from_rotation_z((spin_fraction * MathConstants::TWO_PI as f64) as f32);
+        let spin = Mat3::from_rotation_z((spin_fraction * TAU as f64) as f32);
         point = spin * point;
 
         let z_axis = Vec3::new(0.0, 0.0, 1.0);

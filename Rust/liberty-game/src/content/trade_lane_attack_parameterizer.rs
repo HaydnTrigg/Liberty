@@ -26,7 +26,6 @@ use crate::server::messages::SystemEnterMessage;
 use crate::server::messages::TradelaneEnterMessage;
 use crate::server::space::SpaceObjects;
 use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::MathConstants;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use std::any::Any;
@@ -349,8 +348,7 @@ impl RandomEncounterParameterizer for TradeLaneAttackParameterizer {
                     let weight = group.weight.get();
                     base.groups.base.borrow_mut().push((group, weight));
                 } else if ini.is_value("orientation") {
-                    base.spawn_angle
-                        .set(ini.get_float(0) * MathConstants::DEGREES_TO_RADIANS);
+                    base.spawn_angle.set(ini.get_float(0).to_radians());
                     if !ini.is_empty(1) {
                         base.spawn_distance.set(ini.get_float(1));
                     }
