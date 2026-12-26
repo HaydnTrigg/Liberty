@@ -4,12 +4,15 @@ use crate::ConfigOption;
 use crate::PerformanceOptions;
 use crate::PerformanceOptionsEnumOptionType;
 use crate::common::ArchetypeClientVoiceArchetype;
+use crate::common::Blend;
 use crate::common::EngineCamera;
 use crate::common::EngineLight;
 use crate::common::EngineLightBase;
 use crate::common::GlCapability;
 use crate::common::OpenGl;
+use crate::common::Paint;
 use crate::common::PrimitiveMode;
+use crate::common::ProjectedMesh;
 use crate::common::ResourceStrings;
 use crate::common::Rgb;
 use crate::common::TextAlignment;
@@ -46,7 +49,6 @@ use liberty_game::common::Ship;
 use liberty_game::common::SimpleObject;
 use liberty_game::common::StringId;
 use liberty_game::server::CommResult;
-use liberty_graphics::BlendFactor;
 use liberty_graphics::CompareFunction;
 use liberty_graphics::CullMode;
 use liberty_graphics::PipelineTexture;
@@ -342,9 +344,6 @@ impl CommSpeaker {
         self.stop();
     }
     pub fn draw_frame(&self) {
-        OpenGl::disable(GlCapability::Texture2D);
-        OpenGl::disable(GlCapability::CullFace);
-        OpenGl::disable(GlCapability::DepthTest);
         OpenGl::disable(GlCapability::Fog);
         let window_camera: Rc<dyn IRenderCamera> = WindowManager::camera();
         OpenGl::set_viewport_to_camera(Some(&window_camera));
@@ -352,33 +351,18 @@ impl CommSpeaker {
         EngineLightBase::disable_all();
         RenderHost::pipeline().borrow_mut().states().ambient = 0xFFFFFFFF;
         RenderHost::pipeline().borrow_mut().states().cull_mode = CullMode::None;
-        let world = Affine3::from_translation(Vec3::new(0.0, 0.0, 0.0));
-        OpenGl::world_transform(None, world);
-        OpenGl::disable(GlCapability::DepthTest);
-        OpenGl::disable(GlCapability::CullFace);
-        OpenGl::disable(GlCapability::Texture2D);
-        OpenGl::enable(GlCapability::Blend);
-        OpenGl::blend_function(BlendFactor::One, BlendFactor::Zero);
-        OpenGl::begin(PrimitiveMode::Lines);
-        let color = InterfaceColors::light_blue_alpha();
-        OpenGl::color4ubv(&[color.r, color.g, color.b, color.a]);
         let top_left = self.view.window_position.get() + Vec3::new(-0.105, 0.105, 0.0);
-        let mut top_right = top_left;
-        top_right.x += Self::FRAME_SIZE;
-        let mut bottom_left = top_left;
-        bottom_left.y -= Self::FRAME_SIZE;
-        let mut bottom_right = top_left;
-        bottom_right.x += Self::FRAME_SIZE;
-        bottom_right.y -= Self::FRAME_SIZE;
-        OpenGl::vertex3fv(top_left);
-        OpenGl::vertex3fv(top_right);
-        OpenGl::vertex3fv(top_right);
-        OpenGl::vertex3fv(bottom_right);
-        OpenGl::vertex3fv(bottom_right);
-        OpenGl::vertex3fv(bottom_left);
-        OpenGl::vertex3fv(bottom_left);
-        OpenGl::vertex3fv(top_left);
-        OpenGl::end();
+        let (left, top) = (top_left.x, top_left.y);
+        let (right, bottom) = (left + Self::FRAME_SIZE, top - Self::FRAME_SIZE);
+        let mut mesh = ProjectedMesh::new(
+            WindowManager::camera(),
+            Affine3::from_translation(Vec3::new(0.0, 0.0, top_left.z)),
+        );
+        mesh.line_loop(
+            &[[left, top], [right, top], [right, bottom], [left, bottom]],
+            InterfaceColors::light_blue_alpha().color32(),
+        );
+        mesh.draw(&Paint::flat(Blend::OPAQUE));
     }
     pub fn draw_head(
         &self,

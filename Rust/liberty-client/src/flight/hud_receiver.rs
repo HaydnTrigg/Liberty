@@ -2,6 +2,7 @@ use crate::ClientMain;
 use crate::PerformanceOptions;
 use crate::PerformanceOptionsEnumOptionType;
 use crate::common::ArchetypeClientVoiceArchetype;
+use crate::common::Blend;
 use crate::common::EngineLight;
 use crate::common::EngineLightBase;
 use crate::common::FrameTiming;
@@ -10,9 +11,10 @@ use crate::common::Letterbox;
 use crate::common::LibraryTexture;
 use crate::common::LibraryTextureBase;
 use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
 use crate::common::Rgb;
 use crate::common::VoiceProfile;
+use crate::common::draw_mesh;
 use crate::flight::CommChannel;
 use crate::flight::CommDucking;
 use crate::flight::CommHeadCache;
@@ -41,6 +43,9 @@ use crate::interface::WindowCast;
 use crate::interface::WindowManager;
 use crate::interface::window3_d_delete;
 use crate::screens::NeuroNetNavMap;
+use epaint::Color32;
+use epaint::Mesh;
+use epaint::pos2;
 use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_files::ini::IniReader;
@@ -54,6 +59,8 @@ use liberty_game::common::OrientationMatrices;
 use liberty_game::common::StringId;
 use liberty_game::server::CommResult;
 use liberty_graphics::BlendFactor;
+use liberty_graphics::TextureAddress;
+use liberty_graphics::TextureFilter;
 use liberty_graphics::textures::TextureObject;
 use liberty_platform::LightType;
 use liberty_platform::Log;
@@ -268,59 +275,54 @@ impl HudReceiver {
         if static_texture.texture() == TextureObject::none() {
             static_texture.load("static");
         }
-        OpenGl::ortho_screen();
-        OpenGl::bind_texture(static_texture.get_pipeline_handle(0));
-        OpenGl::disable(GlCapability::DepthTest);
-        OpenGl::disable(GlCapability::CullFace);
-        OpenGl::enable(GlCapability::Blend);
-        OpenGl::color3ub(
-            Self::STATIC_INTENSITY,
-            Self::STATIC_INTENSITY,
-            Self::STATIC_INTENSITY,
-        );
-        match Self::static_blend() {
-            StaticBlendMode::Alpha => {
-                OpenGl::blend_function(BlendFactor::SourceAlpha, BlendFactor::InverseSourceAlpha)
-            }
-            StaticBlendMode::AlphaAdditive => {
-                OpenGl::blend_function(BlendFactor::SourceAlpha, BlendFactor::One)
-            }
-            StaticBlendMode::ColorSquared => {
-                OpenGl::blend_function(BlendFactor::SourceColor, BlendFactor::InverseSourceAlpha)
-            }
-            StaticBlendMode::ColorSquaredAdditive => {
-                OpenGl::blend_function(BlendFactor::SourceColor, BlendFactor::One)
-            }
-            StaticBlendMode::Premultiplied => {
-                OpenGl::blend_function(BlendFactor::One, BlendFactor::InverseSourceAlpha)
-            }
-            StaticBlendMode::HalfAdditive => {
-                OpenGl::color3ub(0x80, 0x80, 0x80);
-                OpenGl::blend_function(BlendFactor::One, BlendFactor::One);
-            }
-            StaticBlendMode::Opaque => {
-                OpenGl::disable(GlCapability::Blend);
-                OpenGl::blend_function(BlendFactor::SourceColor, BlendFactor::InverseSourceColor);
-            }
+        let (blend, intensity) = match Self::static_blend() {
+            StaticBlendMode::Alpha => (Blend::ALPHA, Self::STATIC_INTENSITY),
+            StaticBlendMode::AlphaAdditive => (
+                Blend(BlendFactor::SourceAlpha, BlendFactor::One),
+                Self::STATIC_INTENSITY,
+            ),
+            StaticBlendMode::ColorSquared => (
+                Blend(BlendFactor::SourceColor, BlendFactor::InverseSourceAlpha),
+                Self::STATIC_INTENSITY,
+            ),
+            StaticBlendMode::ColorSquaredAdditive => (
+                Blend(BlendFactor::SourceColor, BlendFactor::One),
+                Self::STATIC_INTENSITY,
+            ),
+            StaticBlendMode::Premultiplied => (
+                Blend(BlendFactor::One, BlendFactor::InverseSourceAlpha),
+                Self::STATIC_INTENSITY,
+            ),
+            StaticBlendMode::HalfAdditive => (Blend::ADDITIVE, 0x80),
+            StaticBlendMode::Opaque => (Blend::OPAQUE, Self::STATIC_INTENSITY),
             _ => return,
-        }
+        };
         let random = GameRandom::next(1 << 12);
         let offset_u = (random & 0xFF) as f32 * (1.0 / 256.0);
         let offset_v = ((random >> 4) & 0xFC) as f32 * (1.0 / 256.0);
-        let left = rect.left as f32;
-        let top = rect.top as f32;
-        let right = rect.right as f32;
-        let bottom = rect.bottom as f32;
-        OpenGl::begin(PrimitiveMode::Quads);
-        OpenGl::tex_coord2f(offset_u, offset_v);
-        OpenGl::vertex3f(left, top, 0.0);
-        OpenGl::tex_coord2f(offset_u + 1.0, offset_v);
-        OpenGl::vertex3f(right, top, 0.0);
-        OpenGl::tex_coord2f(offset_u + 1.0, offset_v + 1.0);
-        OpenGl::vertex3f(right, bottom, 0.0);
-        OpenGl::tex_coord2f(offset_u, offset_v + 1.0);
-        OpenGl::vertex3f(left, bottom, 0.0);
-        OpenGl::end();
+        let mut mesh = Mesh::default();
+        mesh.add_rect_with_uv(
+            epaint::Rect::from_min_max(
+                pos2(rect.left as f32, rect.top as f32),
+                pos2(rect.right as f32, rect.bottom as f32),
+            ),
+            epaint::Rect::from_min_max(
+                pos2(offset_u, offset_v),
+                pos2(offset_u + 1.0, offset_v + 1.0),
+            ),
+            Color32::from_gray(intensity),
+        );
+        draw_mesh(
+            &mesh,
+            &Paint {
+                address: TextureAddress::Wrap,
+                ..Paint::new(
+                    static_texture.get_pipeline_handle(0),
+                    blend,
+                    TextureFilter::Linear,
+                )
+            },
+        );
     }
     pub fn get_priority(&self, message: &Rc<RadioMessage>) -> i32 {
         let mut highest = -100;
@@ -595,7 +597,6 @@ impl Window3D for HudReceiver {
                 }
                 OpenGl::set_viewport_to_camera(Some(&window_camera));
                 view.draw();
-                OpenGl::ortho_screen();
                 OpenGl::disable(GlCapability::CullFace);
                 if view.show_static.get() {
                     Self::draw_static(view.static_rect.get());

@@ -8,7 +8,7 @@ use crate::common::Required;
 use crate::common::Rgba;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use glam::{Affine3, Mat4, Vec2, Vec3};
+use glam::{Affine3, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CompareFunction;
@@ -30,7 +30,6 @@ use std::rc::Weak;
 thread_local! {
     static OPEN_GL_LAST_OVERFLOW_WARNING_TIME: Cell<f32> = Cell::new(Default::default());
     static OPEN_GL_STATE: Rc<OpenGlLayerState> = OpenGl::initial_state();
-    static OPEN_GL_SAVED_PROJECTION: Cell<Mat4> = Cell::new(Default::default());
     static OPEN_GL_CACHE_PROJECTION: Cell<bool> = const { Cell::new(true) };
     static OPEN_GL_VIEWPORT_X: Cell<i32> = Cell::new(Default::default());
     static OPEN_GL_VIEWPORT_Y: Cell<i32> = Cell::new(Default::default());
@@ -56,12 +55,6 @@ impl OpenGl {
     }
     pub fn state() -> Rc<OpenGlLayerState> {
         OPEN_GL_STATE.with(Clone::clone)
-    }
-    pub fn saved_projection() -> Mat4 {
-        OPEN_GL_SAVED_PROJECTION.with(Cell::get)
-    }
-    pub fn set_saved_projection(value: Mat4) {
-        OPEN_GL_SAVED_PROJECTION.with(|cell| cell.set(value));
     }
     pub fn static_cache_projection() -> bool {
         OPEN_GL_CACHE_PROJECTION.with(Cell::get)
@@ -292,14 +285,6 @@ impl OpenGl {
                 | (u32::from(b) & 0xff),
         );
     }
-    pub fn color3ubv(rgb: &[u8]) {
-        OpenGl::state().color.set(
-            (0xffu32 << 24)
-                | ((u32::from(rgb[0]) & 0xff) << 16)
-                | ((u32::from(rgb[1]) & 0xff) << 8)
-                | (u32::from(rgb[2]) & 0xff),
-        );
-    }
     pub fn color3f(r: f32, g: f32, b: f32) {
         let blue_byte = OpenGl::color_component(b);
         let green_byte = OpenGl::color_component(g);
@@ -497,22 +482,6 @@ impl OpenGl {
         states.fog_end = end;
         states.fog_enable = true;
     }
-    pub fn ortho_screen() {
-        let (left, width, height) = (
-            OpenGl::viewport_x(),
-            OpenGl::viewport_width(),
-            OpenGl::viewport_height(),
-        );
-        let top = DisplayManager::screen_height() - OpenGl::viewport_y() - height;
-        OpenGl::ortho(
-            left as f32,
-            (left + width) as f32,
-            (top + height) as f32,
-            top as f32,
-            -1.0,
-            1.0,
-        );
-    }
     pub fn set_viewport_to_camera(camera: Option<&Rc<dyn IRenderCamera>>) {
         let (left, top, width, height);
         if let Some(camera) = camera {
@@ -558,10 +527,6 @@ impl OpenGl {
             pipeline.set_world_transform(&world);
         }
     }
-    pub fn begin_flat_draw(transform: Affine3) {
-        OpenGl::world_transform(None, transform);
-        MaterialStates::flat_blend(RenderHost::pipeline().borrow_mut().states());
-    }
     pub fn ortho_camera(camera: Option<&Rc<dyn IRenderCamera>>) {
         let pane = Required::require(camera).pane();
         OpenGl::ortho(
@@ -593,40 +558,8 @@ impl OpenGl {
         OpenGl::perspective_camera(camera);
         OpenGl::world_transform(None, Required::require(camera).inverse_transform());
     }
-    pub fn push_projection() {
-        if OpenGl::static_cache_projection() {
-            let state = OpenGl::state();
-            state.saved_projection.set(state.cached_projection.get());
-            let cached = state.cached_projection_parameters.borrow();
-            let mut saved = state.saved_projection_parameters.borrow_mut();
-            let length = saved.len();
-            saved.copy_from_slice(&cached[..length]);
-        } else {
-            OpenGl::set_saved_projection(RenderHost::pipeline().borrow().projection());
-        }
-    }
-    pub fn pop_projection() {
-        if OpenGl::static_cache_projection() {
-            let state = OpenGl::state();
-            let saved = state.saved_projection_parameters.borrow().clone();
-            if state.saved_projection.get() == OpenGlProjectionType::Perspective {
-                OpenGl::perspective(saved[0], saved[1], saved[2], saved[3]);
-            } else if state.saved_projection.get() == OpenGlProjectionType::Ortho {
-                OpenGl::ortho(saved[0], saved[1], saved[2], saved[3], saved[4], saved[5]);
-            }
-
-            state.saved_projection.set(OpenGlProjectionType::None);
-        } else {
-            RenderHost::pipeline()
-                .borrow_mut()
-                .set_projection(OpenGl::saved_projection());
-        }
-    }
     pub fn color_component(component: f32) -> u8 {
         Rgba::clamp_byte(FloatConversion::float_to_int(component * 255.0))
-    }
-    pub fn float_bits(number: f32) -> u32 {
-        number.to_bits()
     }
     pub fn apply_texture() {
         let state = OpenGl::state();
@@ -718,8 +651,6 @@ pub struct OpenGlLayerState {
     pub model_view: Cell<Affine3>,
     pub cached_projection: Cell<OpenGlProjectionType>,
     pub cached_projection_parameters: RefCell<Vec<f32>>,
-    pub saved_projection: Cell<OpenGlProjectionType>,
-    pub saved_projection_parameters: RefCell<Vec<f32>>,
 }
 
 impl OpenGlLayerState {
@@ -749,8 +680,6 @@ impl OpenGlLayerState {
             model_view: Cell::new(Affine3::IDENTITY),
             cached_projection: Cell::new(OpenGlProjectionType::None),
             cached_projection_parameters: RefCell::new(vec![0.0; 6]),
-            saved_projection: Cell::new(OpenGlProjectionType::None),
-            saved_projection_parameters: RefCell::new(vec![0.0; 6]),
         });
         state.reset();
         state
@@ -778,6 +707,5 @@ impl OpenGlLayerState {
         *self.texture.borrow_mut() = PipelineTexture::none();
         self.lighting.set(false);
         self.cached_projection.set(OpenGlProjectionType::None);
-        self.saved_projection.set(OpenGlProjectionType::None);
     }
 }
