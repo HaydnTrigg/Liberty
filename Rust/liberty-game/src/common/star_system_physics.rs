@@ -6,6 +6,7 @@ use crate::common::PhysicsSystemCollisionEvent;
 use crate::common::PhysicsSystemRayHit;
 use crate::common::SystemId;
 use glam::{Mat3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_physics::world::IPhysicsObjectUser;
 use liberty_physics::world::IPhysicsWorldUser;
@@ -98,7 +99,7 @@ impl StarSystemPhysics {
     pub fn update_object(object: &Rc<dyn GameObject>) {
         let (position, rotation) = object.required_physical().get_transform();
         object.set_position(position);
-        object.set_orientation(Mat3::from_quat(rotation));
+        object.set_orientation(mat3_from_quat(rotation));
         let instance = object.engine_object_base().instance.borrow().clone();
         if let Some(instance) = instance {
             let (radius, center) = instance.get_bounding_sphere(false);

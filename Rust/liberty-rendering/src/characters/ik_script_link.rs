@@ -1,3 +1,4 @@
+use liberty_engine::mathematics::mat3_from_quat;
 use std::cell::{Cell, RefCell};
 use std::f32::consts::PI;
 use std::rc::Rc;
@@ -489,7 +490,7 @@ impl IKScriptLink {
                     theta_index += 3;
 
                     trial_orientations[element_index + 1] =
-                        Mat3::from_quat(Self::exponential(0.5 * turn))
+                        mat3_from_quat(Self::exponential(0.5 * turn))
                             * orientations[element_index + 1];
                     trial_positions[element_index + 1] = trial_positions[element_index]
                         + trial_orientations[element_index] * joint.parent_point;

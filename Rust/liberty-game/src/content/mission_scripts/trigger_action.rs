@@ -12,6 +12,7 @@ use crate::content::missions::MissionObjectiveBase;
 use crate::server::bases::Gameflow;
 use crate::server::space::SpaceObjects;
 use glam::{Affine3, Mat3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::ini::IniReader;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
@@ -108,7 +109,7 @@ impl TriggerActionBase {
         let w = ini.get_float(index);
         let mut orientation = Quat::from_xyzw(x, y, z, w);
         orientation = orientation.normalize();
-        transform.matrix3 = Mat3::from_quat(orientation);
+        transform.matrix3 = mat3_from_quat(orientation);
         true
     }
     pub fn read_placement(

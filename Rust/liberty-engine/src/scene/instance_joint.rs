@@ -1,6 +1,7 @@
 use super::{JointInfo, JointType};
 use crate::mathematics::Pose;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use crate::mathematics::mat3_from_quat;
+use glam::{Affine3, Quat, Vec3};
 
 const FIRST_VARIABLE: usize = 0;
 const SECOND_VARIABLE: usize = 1;
@@ -60,7 +61,7 @@ impl InstanceJoint {
                     - transform.matrix3 * info.child_point;
             }
             JointType::Revolute => {
-                transform.matrix3 = Mat3::from_quat(Quat::from_axis_angle(
+                transform.matrix3 = mat3_from_quat(Quat::from_axis_angle(
                     info.axis.normalize(),
                     self.state[FIRST_VARIABLE],
                 )) * info.relative_orientation;
@@ -68,7 +69,7 @@ impl InstanceJoint {
             }
             JointType::Cylindrical => {
                 transform.matrix3 = info.relative_orientation
-                    * Mat3::from_quat(Quat::from_axis_angle(
+                    * mat3_from_quat(Quat::from_axis_angle(
                         info.axis.normalize(),
                         self.state[SECOND_VARIABLE],
                     ));
@@ -77,8 +78,7 @@ impl InstanceJoint {
                     - transform.matrix3 * info.child_point;
             }
             JointType::Spherical => {
-                transform.matrix3 =
-                    Mat3::from_quat(self.rotation().normalize()) * info.relative_orientation;
+                transform.matrix3 = mat3_from_quat(self.rotation()) * info.relative_orientation;
                 transform.translation = info.parent_point - transform.matrix3 * info.child_point;
             }
             JointType::Translational => {
@@ -86,8 +86,7 @@ impl InstanceJoint {
                 transform.translation = info.child_point + self.position();
             }
             JointType::Loose => {
-                transform.matrix3 =
-                    Mat3::from_quat(self.rotation().normalize()) * info.relative_orientation;
+                transform.matrix3 = mat3_from_quat(self.rotation()) * info.relative_orientation;
                 transform.translation = info.child_point + self.position();
             }
             JointType::None => return false,

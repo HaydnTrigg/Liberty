@@ -1,3 +1,4 @@
+use crate::mathematics::mat3_from_quat;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -11,7 +12,7 @@ use super::{
 };
 use crate::mathematics::{Pose, quat_from_wxyz};
 use crate::scene::{ComponentSlot, EngineInstanceRef, InstanceKey};
-use glam::{Mat3, Vec3};
+use glam::Vec3;
 
 const MAXIMUM_MOTIONS_PER_TARGET: usize = 64;
 
@@ -175,9 +176,9 @@ impl AnimationComponent {
                 TargetType::Object => {
                     if let Some(instance) = target.live_instance() {
                         instance.set_position(Vec3::from_slice(&state));
-                        instance.set_orientation(Mat3::from_quat(
-                            quat_from_wxyz(&state[Pose::ORIENTATION_OFFSET as usize..]).normalize(),
-                        ));
+                        instance.set_orientation(mat3_from_quat(quat_from_wxyz(
+                            &state[Pose::ORIENTATION_OFFSET as usize..],
+                        )));
                     }
                 }
                 TargetType::Event => {}

@@ -21,6 +21,7 @@ use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::ini::IniReader;
 use liberty_game::common::GameObject;
 use liberty_game::common::SpaceObject;
@@ -203,7 +204,7 @@ impl ThirdPersonCamera {
                     self.last_view_orientation.get().y_axis,
                 ));
                 let turned =
-                    Mat3::from_quat(Quat::slerp(from, toward, delta_time * self.level_rate));
+                    mat3_from_quat(Quat::slerp(from, toward, delta_time * self.level_rate));
                 view_orientation = turned;
                 self.up_direction.set(turned.y_axis);
             } else {
@@ -228,7 +229,7 @@ impl ThirdPersonCamera {
                         if tilt < 0.0 {
                             tilt = 0.0;
                         }
-                        level = Mat3::from_quat(Quat::slerp(
+                        level = mat3_from_quat(Quat::slerp(
                             from,
                             toward,
                             (tilt + 1.0) * self.level_rate * delta_time * 0.5,
@@ -289,13 +290,13 @@ impl ThirdPersonCamera {
                 spin = (1.0 / delta_time) * slerp_amount * angle;
             }
             self.angular_speed.set(spin);
-            view_orientation = Mat3::from_quat(Quat::slerp(aimed, turned, slerp_amount));
+            view_orientation = mat3_from_quat(Quat::slerp(aimed, turned, slerp_amount));
             position += view_orientation * eye_offset;
             self.view_direction
                 .set(-(orientation.transpose() * view_orientation.z_axis));
             self.last_view_orientation.set(view_orientation);
             let now = Quat::from_mat3(&view_orientation);
-            view_orientation = Mat3::from_quat(Quat::slerp(
+            view_orientation = mat3_from_quat(Quat::slerp(
                 now,
                 previous,
                 self.turn_look_ahead_slerp_amount.get(),

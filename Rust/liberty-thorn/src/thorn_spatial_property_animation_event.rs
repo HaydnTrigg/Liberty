@@ -1,3 +1,4 @@
+use liberty_engine::mathematics::mat3_from_quat;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -124,14 +125,11 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
             }
 
             if animated.contains(SpatialPropertyIndex::Orientation) {
-                entity.set_orientation(Mat3::from_quat(
-                    Quat::slerp(
-                        self.start_properties.get().orientation,
-                        self.target_properties.get().orientation,
-                        step,
-                    )
-                    .normalize(),
-                ));
+                entity.set_orientation(mat3_from_quat(Quat::slerp(
+                    self.start_properties.get().orientation,
+                    self.target_properties.get().orientation,
+                    step,
+                )));
             }
 
             if animated.contains(SpatialPropertyIndex::AxisRotation) {
@@ -157,8 +155,7 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
                     _ => {}
                 }
 
-                let start_orientation =
-                    Mat3::from_quat(self.start_properties.get().orientation.normalize());
+                let start_orientation = mat3_from_quat(self.start_properties.get().orientation);
                 entity.set_orientation(if around_own_axis {
                     start_orientation * rotation
                 } else {

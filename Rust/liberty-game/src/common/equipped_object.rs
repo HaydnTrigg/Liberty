@@ -34,6 +34,7 @@ use crate::common::ai::BehaviorManager;
 use crate::common::ai::BehaviorType;
 use crate::common::notifications::Notification;
 use glam::{Mat3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::animation::AnimationTime;
 use liberty_engine::scene::animation::ScriptInstance;
@@ -372,7 +373,7 @@ pub trait EquippedObject: SimpleObject {
                 orientation,
             );
             let rotation =
-                Mat3::from_quat(Quat::from_axis_angle(orientation.y_axis.normalize(), PI));
+                mat3_from_quat(Quat::from_axis_angle(orientation.y_axis.normalize(), PI));
             *orientation = rotation * *orientation;
             return;
         }

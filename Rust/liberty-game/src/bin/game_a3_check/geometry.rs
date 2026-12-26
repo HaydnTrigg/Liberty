@@ -5,6 +5,7 @@ use crate::out::m;
 use crate::out::q;
 use crate::out::v;
 use glam::{Affine3, Mat3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_game::GameRandom;
 use liberty_game::common::ai::BoxExtents;
 use liberty_game::common::ai::DirectionPickerState;
@@ -58,7 +59,7 @@ impl Lcg {
         quaternion
     }
     fn m(&mut self) -> Mat3 {
-        Mat3::from_quat(self.q())
+        mat3_from_quat(self.q())
     }
     fn t(&mut self, range: f32) -> Affine3 {
         let orientation = self.m();

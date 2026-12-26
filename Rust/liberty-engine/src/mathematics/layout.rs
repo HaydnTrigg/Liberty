@@ -8,6 +8,10 @@ pub fn quat_to_wxyz(rotation: Quat, floats: &mut [f32]) {
     floats[..4].copy_from_slice(&[rotation.w, rotation.x, rotation.y, rotation.z]);
 }
 
+pub fn mat3_from_quat(rotation: Quat) -> Mat3 {
+    Mat3::from_quat(rotation.normalize())
+}
+
 pub fn mat3_from_rows(floats: &[f32]) -> Mat3 {
     Mat3::from_cols_slice(floats).transpose()
 }

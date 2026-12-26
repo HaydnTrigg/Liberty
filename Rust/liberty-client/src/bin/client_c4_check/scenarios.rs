@@ -1,10 +1,11 @@
 use crate::Setup;
 use crate::more;
 use crate::world::*;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Quat, Vec3};
 use liberty_client::common::*;
 use liberty_client::flight::*;
 use liberty_client::screens::Player;
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::DataFolder;
 use liberty_game::common::notifications::Notification;
 use liberty_game::common::notifications::SystemGateNotification;
@@ -48,7 +49,7 @@ fn yaw_quaternion(yaw: f32) -> Quat {
 pub fn beam(client: &Rc<dyn ClientGameObject>, position: Vec3, yaw: f32) {
     client.required_common_object().beam_object(
         position,
-        Mat3::from_quat(yaw_quaternion(yaw)),
+        mat3_from_quat(yaw_quaternion(yaw)),
         false,
     );
 }
@@ -572,7 +573,7 @@ fn cameras(setup: &Setup) {
     for (start, view_camera) in all.into_iter().enumerate() {
         heading(&view_camera);
         let view = Affine3::from_mat3_translation(
-            Mat3::from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
+            mat3_from_quat(Quat::from_xyzw(0.0, 0.6, 0.0, 0.8)),
             player_ship().get_position() + Vec3::new(20.0, 30.0, 100.0),
         );
         match start {

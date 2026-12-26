@@ -1,3 +1,4 @@
+use liberty_engine::mathematics::mat3_from_quat;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -6,7 +7,7 @@ use crate::{
     Axis, ThornEntity, ThornEntityRef, ThornEvent, ThornEventBase, ThornEventType,
     ThornMotionPathEntity,
 };
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Quat, Vec3};
 
 pub struct ThornPathAnimationEvent {
     base: ThornEventBase,
@@ -108,7 +109,7 @@ impl ThornEvent for ThornPathAnimationEvent {
                     let mut path_orientation = Quat::default();
                     if motion_path.get_orientation(percent, &mut path_orientation) {
                         orientation =
-                            path.base().get_orientation() * Mat3::from_quat(path_orientation);
+                            path.base().get_orientation() * mat3_from_quat(path_orientation);
                     }
                 }
             }

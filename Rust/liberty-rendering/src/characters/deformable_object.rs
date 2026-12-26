@@ -1,3 +1,4 @@
+use liberty_engine::mathematics::mat3_from_quat;
 use std::cell::{Cell, RefCell};
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
@@ -483,7 +484,7 @@ impl DeformableObject {
         };
 
         let start =
-            Affine3::from_mat3_translation(Mat3::from_quat(heading_quaternion), height_position);
+            Affine3::from_mat3_translation(mat3_from_quat(heading_quaternion), height_position);
 
         if 0 <= instance.start(ScriptStart {
             options,
@@ -834,7 +835,7 @@ impl DeformableObject {
 
             quat_to_wxyz(Quat::IDENTITY, &mut state);
             joint.get_joint_state(&mut state);
-            aim.set_preferred_orientation(joint_index, Mat3::from_quat(quat_from_wxyz(&state)));
+            aim.set_preferred_orientation(joint_index, mat3_from_quat(quat_from_wxyz(&state)));
         }
 
         Some(link)
@@ -890,6 +891,6 @@ impl DeformableObject {
         let height = self.floor_height.get() + animation_height;
 
         transform.translation = transform.translation.with_y(height);
-        transform.matrix3 = Mat3::from_quat(Self::get_heading_quaternion(transform.matrix3));
+        transform.matrix3 = mat3_from_quat(Self::get_heading_quaternion(transform.matrix3));
     }
 }

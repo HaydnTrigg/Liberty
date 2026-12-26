@@ -9,6 +9,7 @@ use crate::common::ai::IntersectionTests;
 use crate::common::ai::ShipInfo;
 use crate::game_random::GameRandom;
 use glam::{Mat3, Quat, Vec2, Vec3, Vec3Swizzles};
+use liberty_engine::mathematics::mat3_from_quat;
 use std::f32::consts::PI;
 use std::rc::Rc;
 
@@ -145,7 +146,7 @@ impl TurnHelper {
             (RandomPoints::vector_of_length(1.0)).normalize(),
             cone_angle,
         );
-        let mut result = Mat3::from_quat(start_rotation * cone_rotation);
+        let mut result = mat3_from_quat(start_rotation * cone_rotation);
         if roll_angle > 0.0 {
             let up_direction = orientation.y_axis;
             result = TurnHelper::get_orientation_orientation_direction_up_direction(

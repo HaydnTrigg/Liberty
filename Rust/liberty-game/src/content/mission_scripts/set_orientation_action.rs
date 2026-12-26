@@ -6,6 +6,7 @@ use crate::content::players::ContentPlayer;
 use crate::content::space::NpcGroups;
 use crate::server::space::SpaceObjects;
 use glam::{Mat3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -75,7 +76,7 @@ impl TriggerAction for SetOrientationAction {
                 id,
                 system.get_id(),
                 position,
-                Mat3::from_quat(self.orientation.get()),
+                mat3_from_quat(self.orientation.get()),
             );
         }
     }

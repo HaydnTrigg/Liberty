@@ -1,3 +1,4 @@
+use crate::mathematics::mat3_from_quat;
 use std::rc::Rc;
 
 use super::channel_object::{ChannelBase, required_archetype};
@@ -257,7 +258,7 @@ impl FullStream {
                     self.start_orientation = live
                         .as_ref()
                         .map_or(Mat3::IDENTITY, |instance| instance.orientation())
-                        * Mat3::from_quat(orientation_offset).transpose();
+                        * mat3_from_quat(orientation_offset).transpose();
                     let live = base.target.live_instance();
                     self.start_position = live
                         .as_ref()
@@ -331,7 +332,7 @@ impl FullStream {
 
         self.set_position(self.start_position + self.start_orientation * position_offset);
         self.set_orientation(Quat::from_mat3(
-            &(new_start_orientation * Mat3::from_quat(orientation_offset)),
+            &(new_start_orientation * mat3_from_quat(orientation_offset)),
         ));
     }
 }

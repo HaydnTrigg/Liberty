@@ -1,7 +1,8 @@
 use crate::bases::BaseCamera;
 use crate::bases::BaseCameraImpl;
 use crate::bases::RoomCamera;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Quat, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_game::common::RoomCameraInfo;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -59,7 +60,7 @@ impl RoomCameraState {
         RoomCamera::set_transform(
             camera,
             Affine3::from_mat3_translation(
-                Mat3::from_quat(state.orientation.get()),
+                mat3_from_quat(state.orientation.get()),
                 state.position.get(),
             ),
         );

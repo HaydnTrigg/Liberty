@@ -26,6 +26,7 @@ use crate::common::StarSystemPhysics;
 use crate::common::SystemId;
 use glam::{Affine3, Mat3, Quat, Vec3};
 use indexmap::IndexMap;
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_engine::scene::JointType;
@@ -932,7 +933,7 @@ impl PhysicsSystem {
 
                 let turn = Quat::from_axis_angle(joint.axis.normalize(), angle);
 
-                transform.matrix3 *= Mat3::from_quat(turn) * joint.relative_orientation;
+                transform.matrix3 *= mat3_from_quat(turn) * joint.relative_orientation;
                 transform.translation +=
                     orientation * joint.parent_point - transform.matrix3 * joint.child_point;
             }

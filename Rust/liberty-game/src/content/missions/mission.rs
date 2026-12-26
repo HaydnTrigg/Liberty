@@ -140,6 +140,7 @@ use crate::server::space::SpaceObjectsPositionSelectionType;
 use crate::server::space::SpaceObjectsSolarInfo;
 use glam::{Affine3, Mat3, Quat, Vec3};
 use indexmap::IndexMap;
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use liberty_platform::ListSort;
@@ -281,7 +282,7 @@ impl MissionBase {
             "orientation",
             |solar: &Rc<dyn MissionSolar>, ini: &mut IniReader| {
                 let mut transform = solar.mission_solar_base().transform.get();
-                transform.matrix3 = Mat3::from_quat(MissionBase::read_quaternion(ini));
+                transform.matrix3 = mat3_from_quat(MissionBase::read_quaternion(ini));
                 solar.mission_solar_base().transform.set(transform);
             },
         );
@@ -1135,7 +1136,7 @@ pub trait Mission: ContentObject {
             } else if ini.is_value("orientation") {
                 ship.has_orientation.set(true);
                 let mut transform = ship.transform.get();
-                transform.matrix3 = Mat3::from_quat(MissionBase::read_quaternion(ini));
+                transform.matrix3 = mat3_from_quat(MissionBase::read_quaternion(ini));
                 ship.transform.set(transform);
             } else if ini.is_value("arrival_obj") {
                 let arriving_ships = ship.ships.borrow().clone();
@@ -3416,7 +3417,7 @@ pub fn mission_ead_ini<This: Mission + ?Sized>(this: &This, ini: &mut IniReader)
                 } else if ini.is_value("orientation") {
                     base.loot
                         .orientation
-                        .set(Mat3::from_quat(MissionBase::read_quaternion(ini)));
+                        .set(mat3_from_quat(MissionBase::read_quaternion(ini)));
                 } else if ini.is_value("velocity") {
                     base.loot.velocity.set(MissionBase::read_vector(ini));
                 } else if ini.is_value("angular_velocity") {

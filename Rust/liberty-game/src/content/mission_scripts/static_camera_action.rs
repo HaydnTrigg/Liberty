@@ -2,7 +2,8 @@ use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
 use crate::server::players::Player;
-use glam::{Affine3, Mat3, Quat};
+use glam::{Affine3, Quat};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -48,7 +49,7 @@ impl TriggerAction for StaticCameraAction {
         let w = ini.get_float(3);
         let mut orientation = Quat::from_xyzw(x, y, z, w);
         orientation = orientation.normalize();
-        transform.matrix3 = Mat3::from_quat(orientation);
+        transform.matrix3 = mat3_from_quat(orientation);
         self.transform.set(transform);
     }
     fn execute(&self) {

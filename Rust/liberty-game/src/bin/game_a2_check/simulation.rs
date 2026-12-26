@@ -1,5 +1,6 @@
 use crate::out::{Out, b, d, f, m, q, t, v};
 use glam::{Affine3, Mat3, Quat, Vec2, Vec3};
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_engine::scene::{
     EngineInstance, HardpointInfo, IInstanceHandler, JointInfo, JointType, LocalInstanceHandler,
     PartName, SceneEngine,
@@ -42,7 +43,7 @@ impl Lcg {
         Quat::from_xyzw(x, y, z, w).normalize()
     }
     fn m(&mut self) -> Mat3 {
-        Mat3::from_quat(self.q())
+        mat3_from_quat(self.q())
     }
     fn t(&mut self, range: f32) -> Affine3 {
         Affine3::from_mat3_translation(self.m(), self.v(-range, range))

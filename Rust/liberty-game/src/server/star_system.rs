@@ -147,6 +147,7 @@ use crate::server::space::ServerSolar;
 use crate::server::space::ServerSpace;
 use glam::{Mat3, Quat, Vec3};
 use indexmap::IndexSet;
+use liberty_engine::mathematics::mat3_from_quat;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
@@ -954,7 +955,7 @@ impl StarSystem {
             .base
             .base
             .orientation
-            .set(Mat3::from_quat(info.base.orientation.get()));
+            .set(mat3_from_quat(info.base.orientation.get()));
         parameters.visit.set(solar_info.visit.get());
         parameters.base.base_2.set(info.base.base_2.get());
         parameters.dock_base.set(info.base.base_2.get());
@@ -1048,7 +1049,7 @@ impl StarSystem {
                 .base
                 .base
                 .orientation
-                .set(Mat3::from_quat(creation.base.orientation.get()));
+                .set(mat3_from_quat(creation.base.orientation.get()));
             parameters.base.base.velocity.set(creation.velocity.get());
             parameters
                 .base
