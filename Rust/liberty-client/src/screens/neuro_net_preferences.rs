@@ -223,6 +223,8 @@ impl NeuroNetPreferences {
     pub const IDS_OPTION_ANTI_ALIASING_TIP: StringId = StringId(2465);
     pub const IDS_OPTION_INTERFACE_WIDTH: StringId = StringId(2472);
     pub const IDS_OPTION_INTERFACE_WIDTH_TIP: StringId = StringId(2473);
+    pub const IDS_OPTION_CONFINE_TARGET_MARKERS: StringId = StringId(2479);
+    pub const IDS_OPTION_CONFINE_TARGET_MARKERS_TIP: StringId = StringId(2480);
     pub const IDS_OPTION_PERFORMANCE_METRICS: StringId = StringId(2474);
     pub const IDS_OPTION_PERFORMANCE_METRICS_TIP: StringId = StringId(2475);
     pub const IDS_PERFORMANCE_METRICS: [StringId; 3] =
@@ -1380,7 +1382,7 @@ impl NeuroNetPreferences {
         self.take_mouse_sensitivity();
         self.add_window_mode();
         self.add_anti_aliasing();
-        self.add_interface_width();
+        self.add_interface_bounds();
         self.move_difficulty();
         for (_, options) in pages {
             let mut options = options.borrow_mut();
@@ -1483,7 +1485,7 @@ impl NeuroNetPreferences {
             options.remove(row + gap);
         }
     }
-    fn add_interface_width(&self) {
+    fn add_interface_bounds(&self) {
         let width = PreferenceOption::new();
         width.ids.set(Self::IDS_OPTION_INTERFACE_WIDTH);
         width.tool_tip_ids.set(Self::IDS_OPTION_INTERFACE_WIDTH_TIP);
@@ -1491,6 +1493,12 @@ impl NeuroNetPreferences {
         width
             .default_percent
             .set(InterfaceWidth::default().percent());
+        let confine = PreferenceOption::new();
+        confine.ids.set(Self::IDS_OPTION_CONFINE_TARGET_MARKERS);
+        confine
+            .tool_tip_ids
+            .set(Self::IDS_OPTION_CONFINE_TARGET_MARKERS_TIP);
+        confine.default_percent.set(0);
         let mut options = self.interface_options.borrow_mut();
         let display = [
             Self::IDS_OPTION_RESOLUTION,
@@ -1501,7 +1509,7 @@ impl NeuroNetPreferences {
             .iter()
             .rposition(|option| display.contains(&option.ids.get()))
             .map_or(options.len(), |row| row + 1);
-        options.insert(row, width);
+        options.splice(row..row, [width, confine]);
     }
     fn move_difficulty(&self) {
         let mut options = self.video_options.borrow_mut();

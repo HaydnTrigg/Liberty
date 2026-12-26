@@ -46,6 +46,7 @@ thread_local! {
     static DISPLAY_MANAGER_BUFFER_SIZE: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
     static DISPLAY_MANAGER_RELAYOUT: Cell<bool> = const { Cell::new(false) };
     static DISPLAY_MANAGER_INTERFACE_WIDTH: Cell<InterfaceWidth> = const { Cell::new(InterfaceWidth::FULL) };
+    static DISPLAY_MANAGER_MARKERS_CONFINED: Cell<bool> = const { Cell::new(false) };
     static DISPLAY_MANAGER_WINDOW_PANE: Cell<ViewPane> = const { Cell::new(ViewPane::new(0, 0, 639, 479)) };
     static DISPLAY_MANAGER_GAMMA: Cell<f32> = const { Cell::new(DisplayManager::DEFAULT_GAMMA) };
     static DISPLAY_MANAGER_DITHER: Cell<bool> = const { Cell::new(true) };
@@ -65,7 +66,7 @@ impl DisplayManager {
     const DEVICE_LOST_TEXT: &str = "The graphics device stopped working.";
 
     pub fn widening<T: ?Sized>(camera: *const T, pane: ViewPane) -> f32 {
-        let widening = ((pane.right - pane.left + 1) as f32 / Self::layout_width() as f32).max(1.0);
+        let widening = (pane.width() as f32 / Self::layout_width() as f32).max(1.0);
         if Letterbox::frames(camera) {
             widening + (1.0 - widening) * Letterbox::amount()
         } else {
@@ -75,12 +76,27 @@ impl DisplayManager {
     pub fn window_pane() -> ViewPane {
         DISPLAY_MANAGER_WINDOW_PANE.with(Cell::get)
     }
+    pub fn marker_pane() -> ViewPane {
+        let pane = Self::window_pane();
+        if DISPLAY_MANAGER_MARKERS_CONFINED.with(Cell::get) {
+            ViewPane {
+                left: 0,
+                right: Self::screen_width() - 1,
+                ..pane
+            }
+        } else {
+            pane
+        }
+    }
+    pub fn set_markers_confined(confined: bool) {
+        DISPLAY_MANAGER_MARKERS_CONFINED.set(confined);
+    }
     pub fn window_rectangle() -> ScreenRectangle {
         let pane = Self::window_pane();
         ScreenRectangle::new_i32_i32_i32_i32(
             pane.left,
             pane.top,
-            pane.right - pane.left + 1,
+            pane.width(),
             pane.bottom - pane.top + 1,
         )
     }

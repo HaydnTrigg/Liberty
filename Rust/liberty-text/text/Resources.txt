@@ -1343,6 +1343,8 @@ S 2475 Shows the frame rate, and the network latency and traffic in a multiplaye
 S 2476 OFF
 S 2477 SIMPLE
 S 2478 DETAILED
+S 2479 CONFINE TARGET MARKERS
+S 2480 Keep target brackets and off-screen arrows inside the interface width instead of the whole window.
 S 2500 >>> Objective strings
 S 2501 (Optional)
 S 2502  

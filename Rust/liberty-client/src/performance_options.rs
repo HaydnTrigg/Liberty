@@ -57,6 +57,7 @@ impl PerformanceOptions {
     pub const PERF_VERSION: f32 = 5.0;
     pub const PERFORMANCE_METRICS: &str = "performance_metrics";
     pub const INTERFACE_WIDTH: &str = "interface_width";
+    pub const CONFINE_TARGET_MARKERS: &str = "confine_target_markers";
     pub fn with_enum_values<R>(f: impl FnOnce(&RefCell<Vec<f32>>) -> R) -> R {
         PERFORMANCE_OPTIONS_ENUM_VALUES.with(f)
     }
@@ -274,6 +275,16 @@ impl PerformanceOptions {
                 ),
                 NeuroNetPreferences::IDS_OPTION_INTERFACE_WIDTH,
                 InterfaceWidth::default().share(),
+            ),
+            Self::option(
+                PerformanceOptionsCallbackClassBase::new_rc(
+                    Some(Self::CONFINE_TARGET_MARKERS.to_string()),
+                    Some(Rc::new(|value| {
+                        DisplayManager::set_markers_confined(value > 0.5)
+                    })),
+                ),
+                NeuroNetPreferences::IDS_OPTION_CONFINE_TARGET_MARKERS,
+                0.0,
             ),
             Self::option(
                 PerformanceOptionsCallbackClassBase::new_rc(

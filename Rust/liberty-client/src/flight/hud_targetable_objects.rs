@@ -625,7 +625,7 @@ impl HudTargetableObjects {
         Space::get_player().expect("The player has no ship.")
     }
     pub fn clamp_to_screen(screen: &mut Vec3) -> bool {
-        let pane = DisplayManager::window_pane();
+        let pane = DisplayManager::marker_pane();
         let (left, top, right, bottom) = (
             pane.left as f32,
             pane.top as f32,
@@ -740,9 +740,11 @@ impl HudTargetableObjects {
         let camera = WindowManager::whole_window_camera();
         let camera = camera.engine_camera_base();
         let tangent = camera.half_fov.get().y.to_radians().tan();
+        let aspect = camera.aspect_ratio.get() * DisplayManager::marker_pane().width() as f32
+            / DisplayManager::window_pane().width() as f32;
         let mut edge = Vec3::default();
-        if local.x.abs() > local.y.abs() * camera.aspect_ratio.get() {
-            let x = tangent * camera.aspect_ratio.get() * -depth * reach_x;
+        if local.x.abs() > local.y.abs() * aspect {
+            let x = tangent * aspect * -depth * reach_x;
             edge.x = if local.x > 0.0 { x } else { -x };
             edge.y = local.y / local.x * edge.x;
         } else {
