@@ -77,6 +77,8 @@ mod patrol;
 #[cfg(feature = "testing")]
 mod pick_route;
 #[cfg(feature = "testing")]
+mod room_check;
+#[cfg(feature = "testing")]
 mod route_steps;
 #[cfg(feature = "testing")]
 mod session_leaks;
@@ -191,6 +193,8 @@ pub use new_game_route::*;
 pub use patrol::*;
 #[cfg(feature = "testing")]
 pub use pick_route::*;
+#[cfg(feature = "testing")]
+pub use room_check::*;
 #[cfg(feature = "testing")]
 pub use route_steps::*;
 #[cfg(feature = "testing")]

@@ -175,6 +175,7 @@ impl TestDriver {
         NeuroNetWindowsRoute::MULTIPLAYER,
         VendorsRoute::ROUTE,
         VendorsRoute::DEALERS,
+        VendorsRoute::BASE_ROOMS,
         BarRoute::ROUTE,
         DockRoute::ROUTE,
         JumpRoute::ROUTE,
@@ -207,6 +208,11 @@ impl TestDriver {
     ];
     pub fn variable(name: &str) -> Option<String> {
         std::env::var(name).ok().filter(|value| !value.is_empty())
+    }
+    pub fn seed() -> i32 {
+        Self::variable("LIBERTY_TEST_SEED")
+            .and_then(|seed| seed.parse().ok())
+            .unwrap_or(0)
     }
     pub fn milliseconds() -> u64 {
         (clock::timestamp() * 1000.0) as u64

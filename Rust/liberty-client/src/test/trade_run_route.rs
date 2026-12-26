@@ -49,9 +49,7 @@ impl TradeRunRoute {
             TestDriver::finish(false, Some("the destination is not set"));
             return;
         };
-        let seed = TestDriver::variable("LIBERTY_TEST_SEED")
-            .and_then(|seed| seed.parse().ok())
-            .unwrap_or(0);
+        let seed = TestDriver::seed();
 
         Self::settle().await;
         let Some((bought, paid)) = Self::buy(seed) else {

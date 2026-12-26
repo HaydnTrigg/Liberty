@@ -52,7 +52,7 @@ impl DeformablePart {
             .unwrap_or_else(|| panic!("The part has no skeleton."))
     }
 
-    pub(crate) fn has_skeleton(&self) -> bool {
+    pub fn has_skeleton(&self) -> bool {
         self.skeleton.borrow().is_some()
     }
 

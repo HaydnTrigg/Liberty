@@ -20,6 +20,8 @@ every case runs. The names:
     wrecks:li01                       ... New York's wrecks
     deaths                            every way to die (tests/deaths.py)
     docking                           every base, docked with from space (tests/docking.py)
+    bases                             every base's bar and dealers, every character talked to (tests/bases.py)
+    bases:li01:li01_01_base           ... Planet Manhattan's
     jumpgates                         every jump gate, gone through (tests/gates.py)
     jumpgates:li01                    ... New York's
     jumpgates:li01:li01_to_li02       ... one of them, from each way
@@ -45,6 +47,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import bases
 import client
 import contraband
 import deaths
@@ -90,7 +93,7 @@ def main():
     parser.add_argument("--draw-every", type=int, default=1, help="draw only every Nth frame (1: every frame)")
     parser.add_argument("--repeat", type=int, default=2, help="missions:generic: runs of each type (2)")
     parser.add_argument("--story-runs", type=int, default=1, help="story: runs of each case, as story:<case>:<run> (1)")
-    parser.add_argument("--seed", type=int, help="the seed of every mission and trading case")
+    parser.add_argument("--seed", type=int, help="the seed of every mission, trading and base case")
     parser.add_argument("--timeout", type=float, help="real seconds a case may take (by the suite)")
     parser.add_argument("--show", action="store_true", help="show the clients' windows, still without taking the "
                         "focus (minimized without)")
@@ -104,7 +107,7 @@ def main():
         sys.exit(f"no DATA folder in {client.REPOSITORY}")
     cases = selected(tradelanes.cases(options) + missions.cases(options) + trading.cases(options)
                      + wrecks.cases(options)
-                     + deaths.cases(options) + docking.cases(options) + gates.cases(options) + friendlyfire.cases(options) + contraband.cases(options) + story.cases(options), options.selectors)
+                     + deaths.cases(options) + docking.cases(options) + bases.cases(options) + gates.cases(options) + friendlyfire.cases(options) + contraband.cases(options) + story.cases(options), options.selectors)
     if options.list:
         for case in cases:
             print(case.name)
