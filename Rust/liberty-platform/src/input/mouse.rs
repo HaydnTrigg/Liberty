@@ -6,7 +6,7 @@ use crate::interop::user32::{
     self, RAW_MOUSE_MOVE_ABSOLUTE, RAW_MOUSE_VIRTUAL_DESKTOP, RAW_MOUSE_WHEEL, RawMouse,
 };
 use crate::interop::{Point, Rect};
-use crate::{Cursor, GameWindow, Settings};
+use crate::{Cursor, GameWindow, Rectangle, Settings};
 
 use super::{MouseEvent, MouseState};
 
@@ -123,8 +123,21 @@ impl Mouse {
 
     pub fn set_area(area_active: bool, width: i32, height: i32, is_fullscreen: bool) {
         with(|data| {
+            let shown = data.window.map(|window| {
+                let (client_width, client_height) = window.client_size();
+                let area = Rectangle::fitted(
+                    data.screen_width,
+                    data.screen_height,
+                    client_width as i32,
+                    client_height as i32,
+                );
+                game_to_window(data, area, data.x, data.y)
+            });
             data.screen_width = width;
             data.screen_height = height;
+            if let Some(point) = shown {
+                (data.x, data.y) = window_to_game(data, point);
+            }
             let Some(window) = data.window else {
                 return;
             };
@@ -396,7 +409,7 @@ fn set_has_mouse(data: &mut MouseData, active: bool) {
         && let Some(window) = data.window
     {
         user32::release_cursor_clip();
-        let mut point = game_to_window(data, data.x, data.y);
+        let mut point = game_to_window(data, window.render_rectangle(), data.x, data.y);
         if user32::client_to_screen(window.handle(), &mut point) {
             user32::set_cursor_pos(point.x, point.y);
         }
@@ -470,8 +483,7 @@ fn window_to_game(data: &MouseData, point: Point) -> (i32, i32) {
     )
 }
 
-fn game_to_window(data: &MouseData, game_x: i32, game_y: i32) -> Point {
-    let area = require_window(data).render_rectangle();
+fn game_to_window(data: &MouseData, area: Rectangle, game_x: i32, game_y: i32) -> Point {
     if data.screen_width <= 0 || data.screen_height <= 0 {
         return Point {
             x: game_x,
