@@ -3,7 +3,7 @@ use crate::ClientMain;
 use crate::common::DisplayManager;
 use crate::common::DisplayMode;
 use crate::common::EngineCameraBase;
-use crate::common::InterfaceLayout;
+use crate::common::InterfaceWidth;
 use crate::common::Mouse;
 use crate::flight::ClientGameObject;
 use crate::flight::HudTargetableObjects;
@@ -38,6 +38,11 @@ impl PickRoute {
     const ANTI_ALIASING: [AntiAliasing; 3] =
         [AntiAliasing::Off, AntiAliasing::Msaa4, AntiAliasing::Ssaa2];
     const ANGLES: [f32; 2] = [0.0, 8.0];
+    const INTERFACE_WIDTHS: [InterfaceWidth; 3] = [
+        InterfaceWidth::BOXED,
+        InterfaceWidth::new(0.5),
+        InterfaceWidth::FULL,
+    ];
     const RING_RADII_AWAY: f32 = 3.0;
     const SETTLE_TIME: u64 = 500;
     fn object_type(id: ObjectId) -> ObjectType {
@@ -104,7 +109,7 @@ impl PickRoute {
             let display = ClientConfig::current().display.clone();
             let what = format!(
                 "{:?} {:?} window {:?} interface {}x{} angle {angle}: hover {:?}, click {:?}",
-                display.interface_layout.get(),
+                DisplayManager::interface_width(),
                 display.anti_aliasing.get(),
                 GameWindow::main().map(|window| window.client_size()),
                 DisplayManager::screen_width(),
@@ -133,8 +138,8 @@ impl PickRoute {
         };
         let mut failure = None;
         for anti_aliasing in Self::ANTI_ALIASING {
-            for layout in InterfaceLayout::ALL {
-                DisplayManager::set_interface_layout(layout);
+            for width in Self::INTERFACE_WIDTHS {
+                DisplayManager::set_interface_width(width);
                 let mode = DisplayMode::duplicate(&ClientConfig::current().display);
                 mode.width.set(800);
                 mode.height.set(600);

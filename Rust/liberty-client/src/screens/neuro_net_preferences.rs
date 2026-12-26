@@ -6,7 +6,7 @@ use crate::PerformanceOptionsEnumOptionType;
 use crate::bases::BaseSupport;
 use crate::common::DisplayManager;
 use crate::common::FrameTiming;
-use crate::common::InterfaceLayout;
+use crate::common::InterfaceWidth;
 use crate::common::PerformanceMetrics;
 use crate::common::ResourceStrings;
 use crate::common::Rgba;
@@ -221,8 +221,8 @@ impl NeuroNetPreferences {
     pub const IDS_WINDOW_MODES: [StringId; 3] = [StringId(2461), StringId(2462), StringId(2463)];
     pub const IDS_OPTION_ANTI_ALIASING: StringId = StringId(2464);
     pub const IDS_OPTION_ANTI_ALIASING_TIP: StringId = StringId(2465);
-    pub const IDS_OPTION_INTERFACE_LAYOUT: StringId = StringId(2472);
-    pub const IDS_OPTION_INTERFACE_LAYOUT_TIP: StringId = StringId(2473);
+    pub const IDS_OPTION_INTERFACE_WIDTH: StringId = StringId(2472);
+    pub const IDS_OPTION_INTERFACE_WIDTH_TIP: StringId = StringId(2473);
     pub const IDS_OPTION_PERFORMANCE_METRICS: StringId = StringId(2474);
     pub const IDS_OPTION_PERFORMANCE_METRICS_TIP: StringId = StringId(2475);
     pub const IDS_PERFORMANCE_METRICS: [StringId; 3] =
@@ -509,8 +509,6 @@ impl NeuroNetPreferences {
                 Self::anti_aliasing_position(AntiAliasing::default()),
                 row,
             );
-            let row = Self::find_interface_row(&self.rc(), Self::IDS_OPTION_INTERFACE_LAYOUT);
-            self.set_check_option(Self::IDS_OPTION_INTERFACE_LAYOUT, 0, row);
         }
         self.update_changed(StringId::Invalid, -1.0);
     }
@@ -1382,7 +1380,7 @@ impl NeuroNetPreferences {
         self.take_mouse_sensitivity();
         self.add_window_mode();
         self.add_anti_aliasing();
-        self.add_interface_layout();
+        self.add_interface_width();
         self.move_difficulty();
         for (_, options) in pages {
             let mut options = options.borrow_mut();
@@ -1485,12 +1483,14 @@ impl NeuroNetPreferences {
             options.remove(row + gap);
         }
     }
-    fn add_interface_layout(&self) {
-        let layout = PreferenceOption::new();
-        layout.ids.set(Self::IDS_OPTION_INTERFACE_LAYOUT);
-        layout
-            .tool_tip_ids
-            .set(Self::IDS_OPTION_INTERFACE_LAYOUT_TIP);
+    fn add_interface_width(&self) {
+        let width = PreferenceOption::new();
+        width.ids.set(Self::IDS_OPTION_INTERFACE_WIDTH);
+        width.tool_tip_ids.set(Self::IDS_OPTION_INTERFACE_WIDTH_TIP);
+        width.is_slider.set(true);
+        width
+            .default_percent
+            .set(InterfaceWidth::default().percent());
         let mut options = self.interface_options.borrow_mut();
         let display = [
             Self::IDS_OPTION_RESOLUTION,
@@ -1501,7 +1501,7 @@ impl NeuroNetPreferences {
             .iter()
             .rposition(|option| display.contains(&option.ids.get()))
             .map_or(options.len(), |row| row + 1);
-        options.insert(row, layout);
+        options.insert(row, width);
     }
     fn move_difficulty(&self) {
         let mut options = self.video_options.borrow_mut();
@@ -1771,11 +1771,6 @@ impl NeuroNetPreferences {
                 }
             }
             match option_ids {
-                Self::IDS_OPTION_INTERFACE_LAYOUT => controls.show_toggle(
-                    row,
-                    ClientConfig::current().display.interface_layout.get()
-                        == InterfaceLayout::Boxed,
-                ),
                 Self::IDS_OPTION_GAMMA => {
                     if let Some(callback) = &callback {
                         small_text.replace_text(Some(&format!("{:.2}", applied_value(callback))));
@@ -2015,23 +2010,6 @@ impl NeuroNetPreferences {
         let value = i32::from(value > 0);
         if let Some(option) = PerformanceOptions::find_callback_ids_name(ids) {
             set_option_value(&option, value as f32);
-            if !self.apply_options_when_read.get() && row >= 0 {
-                Self::set_text_resource(
-                    &self.controls().option_toggle_texts[row as usize],
-                    if value != 0 {
-                        Self::IDS_ENABLED
-                    } else {
-                        Self::IDS_DISABLED
-                    },
-                );
-            }
-        }
-        if ids == Self::IDS_OPTION_INTERFACE_LAYOUT {
-            DisplayManager::set_interface_layout(if value != 0 {
-                InterfaceLayout::Boxed
-            } else {
-                InterfaceLayout::Anchored
-            });
             if !self.apply_options_when_read.get() && row >= 0 {
                 Self::set_text_resource(
                     &self.controls().option_toggle_texts[row as usize],

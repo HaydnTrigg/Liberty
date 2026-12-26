@@ -2,11 +2,12 @@ use crate::ClientConfig;
 use crate::bases::ClientObjectsTrait;
 use crate::bases::ScriptSequence;
 use crate::common::ArchetypeClientRoot;
+use crate::common::DisplayManager;
 use crate::common::DisplayManagerDitherControlCallback;
 use crate::common::DisplayManagerGammaCallback;
 use crate::common::DisplayManagerMipFilterControlCallback;
 use crate::common::DisplayMode;
-use crate::common::InterfaceLayout;
+use crate::common::InterfaceWidth;
 use crate::common::LodRanges;
 use crate::common::MouseMouseSpeedOption;
 use crate::common::PerformanceMetrics;
@@ -55,6 +56,7 @@ impl PerformanceOptions {
     pub const RUN_IN_BACKGROUND_TIP_TEXT_ID: StringId = StringId(1696);
     pub const PERF_VERSION: f32 = 5.0;
     pub const PERFORMANCE_METRICS: &str = "performance_metrics";
+    pub const INTERFACE_WIDTH: &str = "interface_width";
     pub fn with_enum_values<R>(f: impl FnOnce(&RefCell<Vec<f32>>) -> R) -> R {
         PERFORMANCE_OPTIONS_ENUM_VALUES.with(f)
     }
@@ -265,6 +267,16 @@ impl PerformanceOptions {
             ),
             Self::option(
                 PerformanceOptionsCallbackClassBase::new_rc(
+                    Some(Self::INTERFACE_WIDTH.to_string()),
+                    Some(Rc::new(|share| {
+                        DisplayManager::set_interface_width(InterfaceWidth::new(share))
+                    })),
+                ),
+                NeuroNetPreferences::IDS_OPTION_INTERFACE_WIDTH,
+                InterfaceWidth::default().share(),
+            ),
+            Self::option(
+                PerformanceOptionsCallbackClassBase::new_rc(
                     Some("dock_assist".to_string()),
                     Some(Rc::new(Self::set_dock_assist)),
                 ),
@@ -442,10 +454,16 @@ impl PerformanceOptions {
                         && let Some(anti_aliasing) = AntiAliasing::from_name(&ini.value())
                     {
                         display.anti_aliasing.set(anti_aliasing);
-                    } else if ini.is_value("interface_layout")
-                        && let Some(layout) = InterfaceLayout::from_name(&ini.value())
-                    {
-                        display.interface_layout.set(layout);
+                    } else if ini.is_value("interface_layout") {
+                        let width = if ini.value().trim().eq_ignore_ascii_case("boxed") {
+                            InterfaceWidth::BOXED
+                        } else {
+                            InterfaceWidth::FULL
+                        };
+                        Self::require_callback(Self::INTERFACE_WIDTH)
+                            .performance_options_callback_class_base()
+                            .value
+                            .set(width.share());
                     }
                 }
             }
@@ -478,10 +496,6 @@ impl PerformanceOptions {
         text += &format!("depth_bpp= {}\r\n", display.depth_bpp.get());
         text += &format!("window_mode= {}\r\n", display.window_mode.get().name());
         text += &format!("anti_aliasing= {}\r\n", display.anti_aliasing.get().name());
-        text += &format!(
-            "interface_layout= {}\r\n",
-            display.interface_layout.get().name()
-        );
         let _ = FileSystem::write_all_bytes(&Self::get_path(file), &latin1_bytes(&text));
     }
     pub fn shutdown() {
