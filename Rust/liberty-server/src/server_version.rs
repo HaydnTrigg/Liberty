@@ -18,7 +18,7 @@ impl ServerVersion {
     }
 
     pub fn build() -> i32 {
-        product_part(3) & 0xFFFF
+        (liberty_network::RELEASE & 0xFFFF) as i32
     }
 
     pub fn packed() -> i32 {

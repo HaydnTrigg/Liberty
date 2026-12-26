@@ -203,6 +203,9 @@ impl ClientMain {
     pub fn client_version() -> u32 {
         CLIENT_MAIN_CLIENT_VERSION.with(Cell::get)
     }
+    pub fn is_compatible(version: u32) -> bool {
+        liberty_network::RELEASE == 0 || version == Self::client_version()
+    }
     pub fn set_client_version(value: u32) {
         CLIENT_MAIN_CLIENT_VERSION.with(|cell| cell.set(value));
     }
@@ -623,7 +626,7 @@ impl ClientMain {
         Self::set_client_version(Self::make_version(
             part(env!("CARGO_PKG_VERSION_MAJOR")),
             part(env!("CARGO_PKG_VERSION_MINOR")),
-            0,
+            liberty_network::RELEASE,
         ));
 
         let command_line = CommandLine::new();

@@ -204,10 +204,7 @@ impl TypeSelect {
             let client_version = ClientMain::client_version();
             let version = ResourceFormat::format_wide(
                 &format,
-                &[
-                    FormatArgument::I32(i32::from((client_version >> 24) as u8)),
-                    FormatArgument::I32(((client_version >> 16) & 0xFF) as i32),
-                ],
+                &[FormatArgument::I32((client_version & 0xFFFF) as i32)],
             );
             version_text.replace_text(Some(&version));
         }

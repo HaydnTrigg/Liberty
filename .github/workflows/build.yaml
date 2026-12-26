@@ -14,6 +14,7 @@ permissions:
 
 env:
   CARGO_INCREMENTAL: 0
+  LIBERTY_RELEASE: ${{ github.run_number }}
 
 jobs:
   check:

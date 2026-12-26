@@ -241,7 +241,7 @@ impl ServerFilterBase for ServerFilter {
         if self.filter_login.get() && !LoginManager::instance().has_login(Some(server)) {
             return false;
         }
-        if self.filter_version.get() && server.version.get() != ClientMain::client_version() {
+        if self.filter_version.get() && !ClientMain::is_compatible(server.version.get()) {
             return false;
         }
         if self.filter_password.get() && server.requires_password.get() {
