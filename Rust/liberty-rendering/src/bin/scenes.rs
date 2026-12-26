@@ -4,7 +4,7 @@ mod tool {
     use std::io::{Read, Write};
     use std::rc::Rc;
 
-    use glam::{Affine3, Mat3, Vec3, Vec4};
+    use glam::{Affine3, Mat3, Vec2, Vec3, Vec4};
     use liberty_engine::cameras::{IFxCamera, IRenderCamera, ViewPane, Visibility};
     use liberty_engine::components::EngineHost;
     use liberty_engine::scene::animation::AnimationOptions;
@@ -119,7 +119,7 @@ mod tool {
             false
         }
 
-        fn screen_to_point(&self, _world_vector: &mut Vec3, _screen_x: f32, _screen_y: f32) -> f32 {
+        fn screen_to_point(&self, _world_vector: &mut Vec3, _screen: Vec2) -> f32 {
             0.0
         }
     }

@@ -1,14 +1,13 @@
 use crate::common::ObjectId;
 use crate::common::ai::BehaviorType;
-use crate::network::PacketQuaternion;
-use crate::network::PacketVector;
+use glam::{Quat, Vec3};
 
 #[derive(Clone, Copy, Default)]
 pub struct UpdateObjectData {
     pub state: BehaviorType,
     pub object_id: ObjectId,
-    pub position: PacketVector,
-    pub orientation: PacketQuaternion,
+    pub position: Vec3,
+    pub orientation: Quat,
     pub timestamp: f32,
     pub throttle: f32,
 }
@@ -18,8 +17,8 @@ impl UpdateObjectData {
         Self {
             state: BehaviorType::Null,
             object_id: ObjectId::none(),
-            position: PacketVector::default(),
-            orientation: PacketQuaternion::new(),
+            position: Vec3::ZERO,
+            orientation: Quat::IDENTITY,
             timestamp: 0.0,
             throttle: 0.0,
         }

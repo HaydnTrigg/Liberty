@@ -1,7 +1,7 @@
 use crate::common::EngineCamera;
 use crate::common::Mouse;
 use crate::interface::WindowManager;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use liberty_platform::FloatConversion;
 use liberty_platform::interop::Point;
 use std::rc::Rc;
@@ -10,7 +10,7 @@ pub struct MouseRay;
 
 impl MouseRay {
     pub fn screen_to_world(camera: &Rc<dyn EngineCamera>, pixel_x: f32, pixel_y: f32) -> Vec3 {
-        let view_point = camera.screen_to_view(pixel_x, pixel_y);
+        let view_point = camera.screen_to_view(Vec2::new(pixel_x, pixel_y));
         camera.engine_camera_base().transform.get().matrix3 * view_point
     }
     pub fn world_to_pixel(point: Vec3, pixel: &mut Point) -> bool {
@@ -30,13 +30,9 @@ impl MouseRay {
     }
     pub fn pixel_to_view(camera: &Rc<dyn EngineCamera>, pixel_x: i32, pixel_y: i32) -> Vec3 {
         let camera = camera.engine_camera_base();
-        Vec3::new(
-            (pixel_x as f32 - camera.center_x.get()) / camera.pixels_per_unit_x.get()
-                * camera.near_clip.get(),
-            (pixel_y as f32 - camera.center_y.get()) / camera.pixels_per_unit_y.get()
-                * camera.near_clip.get(),
-            -camera.near_clip.get(),
-        )
+        let pixel = Vec2::new(pixel_x as f32, pixel_y as f32);
+        ((pixel - camera.center.get()) / camera.pixels_per_unit.get() * camera.near_clip.get())
+            .extend(-camera.near_clip.get())
     }
     pub fn pixel_to_world(camera: &Rc<dyn EngineCamera>, pixel_x: i32, pixel_y: i32) -> Vec3 {
         camera.engine_camera_base().transform.get().matrix3

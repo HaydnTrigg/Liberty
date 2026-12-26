@@ -2,7 +2,7 @@ use crate::ClientConfig;
 use crate::flight::EffectMeshes;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
@@ -183,7 +183,7 @@ impl IRenderCamera for FixedCamera {
     ) -> bool {
         false
     }
-    fn screen_to_point(&self, _world_vector: &mut Vec3, _screen_x: f32, _screen_y: f32) -> f32 {
+    fn screen_to_point(&self, _world_vector: &mut Vec3, _screen: Vec2) -> f32 {
         0.0
     }
 }

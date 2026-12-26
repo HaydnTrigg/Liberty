@@ -3,8 +3,8 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketResult;
 use crate::network::PacketType;
-use crate::network::PacketVector;
 use crate::network::read_cell;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -13,7 +13,7 @@ pub struct ServerFormationUpdatePacket {
     pub this: Weak<Self>,
     pub base: PacketBase,
     pub ship: Cell<ObjectId>,
-    pub offset: Cell<PacketVector>,
+    pub offset: Cell<Vec3>,
 }
 
 impl ServerFormationUpdatePacket {
@@ -22,7 +22,7 @@ impl ServerFormationUpdatePacket {
             this: this.clone(),
             base: PacketBase::new(),
             ship: Cell::new(ObjectId::none()),
-            offset: Cell::new(PacketVector::default()),
+            offset: Cell::new(Vec3::ZERO),
         });
         packet.set_type(PacketType::FormationUpdate);
         packet

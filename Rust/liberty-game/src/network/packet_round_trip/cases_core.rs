@@ -26,8 +26,8 @@ pub fn fill_create_object(generator: &mut Gen, packet: &dyn CreateObjectPacket) 
     object.costume.accessory_count.set(accessories as u32);
     *object.costume.accessories.borrow_mut() = (0..accessories).map(|_| generator.u32()).collect();
     object.voice_id.set(generator.u32());
-    object.position.set(generator.packet_vector());
-    object.orientation.set(generator.packet_quaternion());
+    object.position.set(generator.vector());
+    object.orientation.set(generator.quaternion());
     object.hit_points.set(generator.i32());
     object.loadout.set(generator.u32());
     let items = generator.count(4);
@@ -97,7 +97,7 @@ pub fn cases() -> Vec<PacketCase> {
                 let packet = ServerCreateShipPacket::new();
                 fill_create_object(generator, packet.as_ref());
                 packet.using_tradelane.set(generator.bool());
-                packet.velocity.set(generator.packet_vector());
+                packet.velocity.set(generator.vector());
                 packet.owner_player.set(if generator.bool() {
                     ClientId::new(generator.count(255) as u32)
                 } else {

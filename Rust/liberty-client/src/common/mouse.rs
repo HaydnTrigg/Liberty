@@ -18,6 +18,7 @@ use crate::interface::KeyMapState;
 use crate::interface::KeyMapStateBase;
 use crate::interface::UserCommand;
 use crate::screens::NeuroNet;
+use glam::Vec2;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::ResourceFormat;
@@ -331,8 +332,8 @@ impl Mouse {
             let scope = CensusScope::new(census.clone(), &format!("cursor[{cursor_index}]"));
             census.text(Some("nickname"), Some(&cursor.name.borrow()));
             census.text(Some("shape"), Some(&cursor.shape_name.borrow()));
-            census.real(Some("hotspot.x"), cursor.hotspot_x.get());
-            census.real(Some("hotspot.y"), cursor.hotspot_y.get());
+            census.real(Some("hotspot.x"), cursor.hotspot.get().x);
+            census.real(Some("hotspot.y"), cursor.hotspot.get().y);
             census.integer(Some("color.r"), i64::from(cursor.red.get()));
             census.integer(Some("color.g"), i64::from(cursor.green.get()));
             census.integer(Some("color.b"), i64::from(cursor.blue.get()));
@@ -409,8 +410,10 @@ impl Mouse {
                 if ini.is_value("shape") {
                     *cursor.shape_name.borrow_mut() = ini.get_string(0);
                 } else if ini.is_value("hotspot") {
-                    cursor.hotspot_x.set(ini.get_number(0) as f32);
-                    cursor.hotspot_y.set(ini.get_number(1) as f32);
+                    cursor.hotspot.set(Vec2::new(
+                        ini.get_number(0) as f32,
+                        ini.get_number(1) as f32,
+                    ));
                 } else if ini.is_value("blend") {
                     cursor.blend.set(CursorBlend(FloatConversion::double_to_int(
                         ini.get_number(0),
@@ -496,8 +499,7 @@ pub struct MouseCursor {
     pub name: RefCell<String>,
     pub shape: RefCell<Option<Rc<Shape>>>,
     pub shape_name: RefCell<String>,
-    pub hotspot_x: Cell<f32>,
-    pub hotspot_y: Cell<f32>,
+    pub hotspot: Cell<Vec2>,
     pub red: Cell<u8>,
     pub green: Cell<u8>,
     pub blue: Cell<u8>,
@@ -519,8 +521,7 @@ impl MouseCursor {
             name: RefCell::new("".to_string()),
             shape: RefCell::new(Default::default()),
             shape_name: RefCell::new("".to_string()),
-            hotspot_x: Cell::new(Default::default()),
-            hotspot_y: Cell::new(Default::default()),
+            hotspot: Cell::new(Vec2::ZERO),
             red: Cell::new(255),
             green: Cell::new(255),
             blue: Cell::new(255),
@@ -560,21 +561,18 @@ impl MouseCursor {
 
         let width = shape.width.get() as f32;
         let height = shape.height.get() as f32;
-        let sine = f64::from(self.angle.get()).sin() as f32 * self.scale.get() * screen_scale;
-        let cosine = f64::from(self.angle.get()).cos() as f32 * self.scale.get() * screen_scale;
-        let origin_x =
-            screen_x as f32 - cosine * self.hotspot_x.get() + sine * self.hotspot_y.get();
-        let origin_y =
-            screen_y as f32 - sine * self.hotspot_x.get() - cosine * self.hotspot_y.get();
+        let across = Vec2::from_angle(self.angle.get()) * self.scale.get() * screen_scale;
+        let down = across.perp();
+        let origin =
+            Vec2::new(screen_x as f32, screen_y as f32) - across.rotate(self.hotspot.get());
 
-        corners[0] = origin_x;
-        corners[1] = origin_y;
-        corners[2] = origin_x + cosine * width;
-        corners[3] = origin_y + sine * width;
-        corners[4] = origin_x + cosine * width - sine * height;
-        corners[5] = origin_y + sine * width + cosine * height;
-        corners[6] = origin_x - sine * height;
-        corners[7] = origin_y + cosine * height;
+        let top_right = origin + across * width;
+        let bottom_right = top_right + down * height;
+        let bottom_left = origin + down * height;
+        corners[0..2].copy_from_slice(&origin.to_array());
+        corners[2..4].copy_from_slice(&top_right.to_array());
+        corners[4..6].copy_from_slice(&bottom_right.to_array());
+        corners[6..8].copy_from_slice(&bottom_left.to_array());
         true
     }
     pub fn update(&self, shapes: &Rc<dyn ShapeMap>, time: f32) {

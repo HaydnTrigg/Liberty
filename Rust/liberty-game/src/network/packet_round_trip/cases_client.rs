@@ -238,7 +238,7 @@ pub fn cases() -> Vec<PacketCase> {
             |generator| {
                 let packet = ClientMineAsteroidPacket::new();
                 packet.system_id.set(SystemId::new(generator.u32()));
-                packet.position.set(generator.packet_vector());
+                packet.position.set(generator.vector());
                 packet.crate_id.set(ArchetypeId::new(generator.u32()));
                 packet.loot_id.set(ArchetypeId::new(generator.u32()));
                 packet.count.set(generator.u32());

@@ -19,7 +19,6 @@ use crate::interface::WindowCommand;
 use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
-use crate::interface::WindowSize;
 use crate::interface::rich_text_edit_window_delete;
 use crate::interface::rich_text_edit_window_draw;
 use crate::interface::rich_text_edit_window_handle;
@@ -298,13 +297,9 @@ impl Window3D for ChatTextInputDisplay {
         self.set_use_style(true);
         self.set_target(ChatId::system());
         self.rebuild();
-        let (half_width, half_height) = (base.width.get() * 0.5, base.height.get() * 0.5);
-        self.window_control_base()
-            .size
-            .set(WindowSize::new_x_y_z(half_width, half_height, 0.0));
-        self.window_control_base()
-            .mouse_area_offset
-            .set(Vec3::new(half_width, half_height, 0.0));
+        let half_size = Vec3::new(base.width.get() * 0.5, base.height.get() * 0.5, 0.0);
+        self.window_control_base().size.set(half_size);
+        self.window_control_base().mouse_area_offset.set(half_size);
         self.window3_d_base().z_order.set(7);
         self.window3_d_base().layer.set(NeuroNet::TOP_LAYER);
         result

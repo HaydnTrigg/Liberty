@@ -25,12 +25,12 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowEventType;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
 use crate::interface::move_to_parent;
 use crate::interface::parent_control;
 use crate::interface::parent_hardpoint;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_move_to;
+use crate::interface::window_size_hit;
 use crate::interface::window3_d_turn_to;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
@@ -79,19 +79,19 @@ pub struct ScrollControl {
     pub back_mesh: Rc<Object3D>,
     pub back_offset: Cell<Vec3>,
     pub back_transform: Cell<Affine3>,
-    pub back_mouse: Cell<WindowSize>,
+    pub back_mouse: Cell<Vec3>,
     pub back_no_mesh_render: Cell<bool>,
     pub back_hardpoint: Cell<Affine3>,
     pub next_button_mesh: Rc<Object3D>,
     pub next_button_offset: Cell<Vec3>,
     pub next_button_transform: Cell<Affine3>,
-    pub next_button_mouse: Cell<WindowSize>,
+    pub next_button_mouse: Cell<Vec3>,
     pub next_button_no_mesh_render: Cell<bool>,
     pub next_button_hardpoint: Cell<Affine3>,
     pub previous_button_mesh: Rc<Object3D>,
     pub previous_button_offset: Cell<Vec3>,
     pub previous_button_transform: Cell<Affine3>,
-    pub previous_button_mouse: Cell<WindowSize>,
+    pub previous_button_mouse: Cell<Vec3>,
     pub previous_button_no_mesh_render: Cell<bool>,
     pub previous_button_hardpoint: Cell<Affine3>,
     pub thumb_mesh: Rc<Object3D>,
@@ -100,7 +100,7 @@ pub struct ScrollControl {
     pub thumb_first_offset: Cell<Vec3>,
     pub thumb_last_offset: Cell<Vec3>,
     pub thumb_transform: Cell<Affine3>,
-    pub thumb_mouse: Cell<WindowSize>,
+    pub thumb_mouse: Cell<Vec3>,
     pub thumb_no_mesh_render: Cell<bool>,
     pub thumb_first_hardpoint: Cell<Affine3>,
     pub thumb_last_hardpoint: Cell<Affine3>,
@@ -131,19 +131,19 @@ impl ScrollControl {
             back_mesh: Object3D::new(),
             back_offset: Cell::new(Vec3::default()),
             back_transform: Cell::new(Affine3::IDENTITY),
-            back_mouse: Cell::new(WindowSize::new()),
+            back_mouse: Cell::new(Vec3::ZERO),
             back_no_mesh_render: Cell::new(false),
             back_hardpoint: Cell::new(Affine3::IDENTITY),
             next_button_mesh: Object3D::new(),
             next_button_offset: Cell::new(Vec3::default()),
             next_button_transform: Cell::new(Affine3::IDENTITY),
-            next_button_mouse: Cell::new(WindowSize::new()),
+            next_button_mouse: Cell::new(Vec3::ZERO),
             next_button_no_mesh_render: Cell::new(false),
             next_button_hardpoint: Cell::new(Affine3::IDENTITY),
             previous_button_mesh: Object3D::new(),
             previous_button_offset: Cell::new(Vec3::default()),
             previous_button_transform: Cell::new(Affine3::IDENTITY),
-            previous_button_mouse: Cell::new(WindowSize::new()),
+            previous_button_mouse: Cell::new(Vec3::ZERO),
             previous_button_no_mesh_render: Cell::new(false),
             previous_button_hardpoint: Cell::new(Affine3::IDENTITY),
             thumb_mesh: Object3D::new(),
@@ -152,7 +152,7 @@ impl ScrollControl {
             thumb_first_offset: Cell::new(Vec3::default()),
             thumb_last_offset: Cell::new(Vec3::default()),
             thumb_transform: Cell::new(Affine3::IDENTITY),
-            thumb_mouse: Cell::new(WindowSize::new()),
+            thumb_mouse: Cell::new(Vec3::ZERO),
             thumb_no_mesh_render: Cell::new(false),
             thumb_first_hardpoint: Cell::new(Affine3::IDENTITY),
             thumb_last_hardpoint: Cell::new(Affine3::IDENTITY),
@@ -401,7 +401,7 @@ impl ScrollControl {
             self.back_hardpoint
                 .set(parent_hardpoint(self, back_hardpoint));
         }
-        self.back_mouse.set(back_mouse.into());
+        self.back_mouse.set(back_mouse);
         self.back_no_mesh_render.set(back_no_mesh_render);
 
         if let Some(next_button_mesh) = next_button_mesh {
@@ -421,7 +421,7 @@ impl ScrollControl {
             self.next_button_hardpoint
                 .set(parent_hardpoint(self, next_button_hardpoint));
         }
-        self.next_button_mouse.set(next_button_mouse.into());
+        self.next_button_mouse.set(next_button_mouse);
         self.next_button_no_mesh_render
             .set(next_button_no_mesh_render);
 
@@ -441,7 +441,7 @@ impl ScrollControl {
                 self.previous_button_hardpoint
                     .set(parent_hardpoint(self, previous_button_hardpoint));
             }
-            self.previous_button_mouse.set(previous_button_mouse.into());
+            self.previous_button_mouse.set(previous_button_mouse);
             self.previous_button_no_mesh_render
                 .set(previous_button_no_mesh_render);
         }
@@ -463,7 +463,7 @@ impl ScrollControl {
             self.thumb_last_hardpoint
                 .set(parent_hardpoint(self, thumb_last_hardpoint));
         }
-        self.thumb_mouse.set(thumb_mouse.into());
+        self.thumb_mouse.set(thumb_mouse);
         self.thumb_no_mesh_render.set(thumb_no_mesh_render);
         self.min_range.set(min_range);
         self.max_range.set(max_range);
@@ -559,20 +559,19 @@ impl Window3D for ScrollControl {
         crate::interface::window_control_as_control(self)
     }
     fn hit_test(&self, mouse: Vec3) -> bool {
-        self.back_mouse.get().hit(self.back_transform.get(), mouse)
-            || self
-                .next_button_mouse
-                .get()
-                .hit(self.next_button_transform.get(), mouse)
-            || self
-                .previous_button_mouse
-                .get()
-                .hit(self.previous_button_transform.get(), mouse)
+        window_size_hit(self.back_mouse.get(), self.back_transform.get(), mouse)
+            || window_size_hit(
+                self.next_button_mouse.get(),
+                self.next_button_transform.get(),
+                mouse,
+            )
+            || window_size_hit(
+                self.previous_button_mouse.get(),
+                self.previous_button_transform.get(),
+                mouse,
+            )
             || (self.thumb_visible.get()
-                && self
-                    .thumb_mouse
-                    .get()
-                    .hit(self.thumb_transform.get(), mouse))
+                && window_size_hit(self.thumb_mouse.get(), self.thumb_transform.get(), mouse))
     }
     fn move_to(&self, position: Vec3) {
         window_control_move_to(self, position);
@@ -602,7 +601,7 @@ impl Window3D for ScrollControl {
                     self.back_hardpoint
                         .set(parent_hardpoint(self, Some(&ini.value())));
                 } else if ini.is_value("back_mouse") {
-                    self.back_mouse.set(ini.get_vector().into());
+                    self.back_mouse.set(ini.get_vector());
                 } else if ini.is_value("back_no_mesh_render") {
                     self.back_no_mesh_render.set(ini.get_number(0) != 0.0);
                 } else if ini.is_value("nextb_mesh") {
@@ -622,7 +621,7 @@ impl Window3D for ScrollControl {
                     self.next_button_hardpoint
                         .set(parent_hardpoint(self, Some(&ini.value())));
                 } else if ini.is_value("nextb_mouse") {
-                    self.next_button_mouse.set(ini.get_vector().into());
+                    self.next_button_mouse.set(ini.get_vector());
                 } else if ini.is_value("nextb_no_mesh_render") {
                     self.next_button_no_mesh_render
                         .set(ini.get_number(0) != 0.0);
@@ -643,7 +642,7 @@ impl Window3D for ScrollControl {
                     self.previous_button_hardpoint
                         .set(parent_hardpoint(self, Some(&ini.value())));
                 } else if ini.is_value("prevb_mouse") {
-                    self.previous_button_mouse.set(ini.get_vector().into());
+                    self.previous_button_mouse.set(ini.get_vector());
                 } else if ini.is_value("prevb_no_mesh_render") {
                     self.previous_button_no_mesh_render
                         .set(ini.get_number(0) != 0.0);
@@ -664,7 +663,7 @@ impl Window3D for ScrollControl {
                     self.thumb_last_hardpoint
                         .set(parent_hardpoint(self, Some(&ini.value())));
                 } else if ini.is_value("thumb_mouse") {
-                    self.thumb_mouse.set(ini.get_vector().into());
+                    self.thumb_mouse.set(ini.get_vector());
                 } else if ini.is_value("thumb_no_mesh_render") {
                     self.thumb_no_mesh_render.set(ini.get_number(0) != 0.0);
                 } else if ini.is_value("min_range") {
@@ -729,23 +728,23 @@ impl Window3D for ScrollControl {
         self.on_mouse_enter(mouse);
     }
     fn on_mouse_enter(&self, mouse: Vec3) {
-        self.next_button_hover.set(
-            self.next_button_mouse
-                .get()
-                .hit(self.next_button_transform.get(), mouse),
-        );
-        self.previous_button_hover.set(
-            self.previous_button_mouse
-                .get()
-                .hit(self.previous_button_transform.get(), mouse),
-        );
+        self.next_button_hover.set(window_size_hit(
+            self.next_button_mouse.get(),
+            self.next_button_transform.get(),
+            mouse,
+        ));
+        self.previous_button_hover.set(window_size_hit(
+            self.previous_button_mouse.get(),
+            self.previous_button_transform.get(),
+            mouse,
+        ));
         self.thumb_hover.set(false);
         if self.thumb_visible.get() {
-            self.thumb_hover.set(
-                self.thumb_mouse
-                    .get()
-                    .hit(self.thumb_transform.get(), mouse),
-            );
+            self.thumb_hover.set(window_size_hit(
+                self.thumb_mouse.get(),
+                self.thumb_transform.get(),
+                mouse,
+            ));
             if self.thumb_hover.get() {
                 self.next_button_hover.set(false);
                 self.previous_button_hover.set(false);
@@ -790,41 +789,37 @@ impl Window3D for ScrollControl {
         MouseRay::pixel_direction(&mut direction);
         let mouse = Mouse::position();
 
-        if self
-            .thumb_mouse
-            .get()
-            .hit(self.thumb_transform.get(), direction)
-        {
+        if window_size_hit(
+            self.thumb_mouse.get(),
+            self.thumb_transform.get(),
+            direction,
+        ) {
             WindowManager::set_capture_window3_d(self.window3_d_rc());
             self.dragging.set(true);
             self.drag(mouse.x as u32, mouse.y as u32);
-        } else if self
-            .next_button_mouse
-            .get()
-            .hit(self.next_button_transform.get(), direction)
-        {
+        } else if window_size_hit(
+            self.next_button_mouse.get(),
+            self.next_button_transform.get(),
+            direction,
+        ) {
             WindowManager::set_capture_window3_d(self.window3_d_rc());
             if self.scroll_position.get() < self.max_range.get() {
                 self.step_forward(self.line_size);
             }
             self.next_button_pressed.set(true);
             self.repeat_time.set(FrameTiming::total_time() as f32);
-        } else if self
-            .previous_button_mouse
-            .get()
-            .hit(self.previous_button_transform.get(), direction)
-        {
+        } else if window_size_hit(
+            self.previous_button_mouse.get(),
+            self.previous_button_transform.get(),
+            direction,
+        ) {
             WindowManager::set_capture_window3_d(self.window3_d_rc());
             if self.scroll_position.get() > self.min_range.get() {
                 self.step_back(self.line_size);
             }
             self.previous_button_pressed.set(true);
             self.repeat_time.set(FrameTiming::total_time() as f32);
-        } else if self
-            .back_mouse
-            .get()
-            .hit(self.back_transform.get(), direction)
-        {
+        } else if window_size_hit(self.back_mouse.get(), self.back_transform.get(), direction) {
             WindowManager::set_capture_window3_d(self.window3_d_rc());
             if self.slider_behavior.get() {
                 self.dragging.set(true);

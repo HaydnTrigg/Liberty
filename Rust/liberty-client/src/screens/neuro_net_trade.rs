@@ -24,7 +24,6 @@ use crate::interface::IDataViewOwner;
 use crate::interface::IWindowSetup;
 use crate::interface::LinkTree;
 use crate::interface::LinkTreeBase;
-use crate::interface::Object3D;
 use crate::interface::RichText;
 use crate::interface::RichTextWindow;
 use crate::interface::ScrollControl;
@@ -46,7 +45,7 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowKey;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
+use crate::interface::set_window_size;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
 use crate::interface::window3_d_setup;
@@ -1007,12 +1006,6 @@ fn show_acceptance(text: &Rc<dyn TextControl>, accept: bool) {
     });
 }
 
-fn size_mouse_area(area: &Cell<WindowSize>, mesh: &Rc<Object3D>) {
-    let mut size = area.get();
-    size.set(mesh);
-    area.set(size);
-}
-
 pub struct NeuroNetTradeControlSet {
     pub this: Weak<Self>,
     pub title_frame: Rc<StaticControl>,
@@ -1395,16 +1388,16 @@ impl NeuroNetTradeControlSet {
                 slider_behavior: false,
             },
         );
-        size_mouse_area(&quantity_slider.back_mouse, &quantity_slider.back_mesh);
-        size_mouse_area(
+        set_window_size(&quantity_slider.back_mouse, &quantity_slider.back_mesh);
+        set_window_size(
             &quantity_slider.next_button_mouse,
             &quantity_slider.next_button_mesh,
         );
-        size_mouse_area(
+        set_window_size(
             &quantity_slider.previous_button_mouse,
             &quantity_slider.previous_button_mesh,
         );
-        size_mouse_area(&quantity_slider.thumb_mouse, &quantity_slider.thumb_mesh);
+        set_window_size(&quantity_slider.thumb_mouse, &quantity_slider.thumb_mesh);
         let accept_trade_button = window.create_button_control(
             Some(&NeuroNetTradeControlName::new(Some("AcceptTradeFrame")).text),
             ButtonSpec {

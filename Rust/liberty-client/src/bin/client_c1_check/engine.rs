@@ -1,5 +1,5 @@
 use crate::Setup;
-use glam::{Affine3, Mat3, Vec3, Vec4};
+use glam::{Affine3, Mat3, Vec2, Vec3, Vec4};
 use liberty_client::CommandLine;
 use liberty_client::common::ArchetypeClientIniSound;
 use liberty_client::common::ArchetypeClientSoundArchetype;
@@ -400,20 +400,20 @@ fn dump_camera(out: &mut String, camera: &Rc<EngineCameraBase>) {
     let _ = writeln!(
         out,
         "  center {} {} half {} {} ppu {} {}",
-        f(camera.center_x.get()),
-        f(camera.center_y.get()),
+        f(camera.center.get().x),
+        f(camera.center.get().y),
         f(camera.half_width.get()),
         f(camera.half_height.get()),
-        f(camera.pixels_per_unit_x.get()),
-        f(camera.pixels_per_unit_y.get())
+        f(camera.pixels_per_unit.get().x),
+        f(camera.pixels_per_unit.get().y)
     );
     let _ = writeln!(
         out,
         "  right {} top {} fov {} {} {} {}",
         v(camera.right.get()),
         v(camera.top.get()),
-        f(camera.half_fov_x.get()),
-        f(camera.half_fov_y.get()),
+        f(camera.half_fov.get().x),
+        f(camera.half_fov.get().y),
         f(camera.fov_x()),
         f(camera.fov_y())
     );
@@ -527,13 +527,13 @@ fn dump_cameras(out: &mut String) {
         dump_camera(out, &camera);
         for (x, y) in screens {
             let mut world = Vec3::default();
-            let near = camera.screen_to_point(&mut world, x, y);
+            let near = camera.screen_to_point(&mut world, Vec2::new(x, y));
             let _ = writeln!(
                 out,
                 "  screen {} {}: view {} point {} {}",
                 f(x),
                 f(y),
-                v(camera.screen_to_view(x, y)),
+                v(camera.screen_to_view(Vec2::new(x, y))),
                 v(world),
                 f(near)
             );

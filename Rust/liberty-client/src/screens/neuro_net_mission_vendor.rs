@@ -406,7 +406,7 @@ impl Window3D for NeuroNetMissionVendor {
         parent: Option<&Rc<dyn Window3D>>,
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        self.base.size.set(Vec3::new(0.43, 0.3, 0.0).into());
+        self.base.size.set(Vec3::new(0.43, 0.3, 0.0));
         self.base.mouse_area_offset.set(Vec3::new(0.0, 0.033, -1.0));
         self.position.set(Vec3::new(0.0, -0.1, -1.498));
         let position = self.position.get();

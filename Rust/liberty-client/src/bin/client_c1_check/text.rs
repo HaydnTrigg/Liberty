@@ -1,6 +1,6 @@
 use crate::Setup;
 use bytemuck::Pod;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_client::ClientCensus;
 use liberty_client::ClientConfig;
 use liberty_client::ConfigOption;
@@ -217,7 +217,7 @@ impl IRenderCamera for TextCamera {
         false
     }
 
-    fn screen_to_point(&self, _world_vector: &mut Vec3, _screen_x: f32, _screen_y: f32) -> f32 {
+    fn screen_to_point(&self, _world_vector: &mut Vec3, _screen: Vec2) -> f32 {
         0.0
     }
 }
@@ -733,14 +733,14 @@ fn dump_lists(out: &mut String, groups: &[&str]) {
                 let _ = writeln!(
                     out,
                     "    vertex {} {} {} {} {:08x} {:08x} {} {}",
-                    f(vertex.x),
-                    f(vertex.y),
-                    f(vertex.z),
+                    f(vertex.position.x),
+                    f(vertex.position.y),
+                    f(vertex.position.z),
                     f(vertex.rhw),
                     vertex.diffuse,
                     vertex.specular,
-                    f(vertex.u),
-                    f(vertex.v)
+                    f(vertex.uv.x),
+                    f(vertex.uv.y)
                 );
             }
         }

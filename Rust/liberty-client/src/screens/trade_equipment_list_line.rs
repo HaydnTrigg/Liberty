@@ -163,10 +163,7 @@ impl TradeEquipmentListLine {
             Some(&parent.window3_d_rc()),
             None,
         );
-        cargo_bar
-            .base
-            .size
-            .set(Vec3::new(0.0264, 0.0032, 0.0).into());
+        cargo_bar.base.size.set(Vec3::new(0.0264, 0.0032, 0.0));
         cargo_bar
             .base
             .offset

@@ -9,7 +9,7 @@ use super::{
     FxNodeProperties, FxParticle, FxParticleKind, FxParticleMotion, FxPooledAppearance, FxSphere,
     FxTextureInfo,
 };
-use glam::{Affine3, Vec3};
+use glam::{Affine3, Vec2, Vec3};
 
 const STRETCH_SCALE: f32 = 0.035;
 
@@ -134,8 +134,8 @@ impl FLDustAppearance {
         let speed = travel / self.frame_seconds.get();
         let mut fade;
         if speed < FULL_SPEED {
-            let rest = (1.0 - f64::from(speed / FULL_SPEED)) as f32;
-            fade = (1.0 - f64::from(rest * rest)) as f32;
+            let rest = 1.0 - speed / FULL_SPEED;
+            fade = 1.0 - rest * rest;
         } else if speed < VANISH_SPEED {
             let over = (speed - FULL_SPEED) / (VANISH_SPEED - FULL_SPEED);
             fade = 1.0 - over * over;
@@ -145,8 +145,7 @@ impl FLDustAppearance {
         let jolt = (self.previous_travel.get() - travel).abs();
         if jolt > JOLT_START {
             fade = if jolt < JOLT_END {
-                ((1.0 - f64::from((jolt - JOLT_START) / (JOLT_END - JOLT_START))) * f64::from(fade))
-                    as f32
+                (1.0 - (jolt - JOLT_START) / (JOLT_END - JOLT_START)) * fade
             } else {
                 0.0
             };
@@ -175,12 +174,12 @@ impl FLDustAppearance {
                 let alpha = properties.alpha.sample(parameter, age_fraction) * fade;
                 let half_size = Self::particle_radius(node, particle) * 0.5;
                 let motion = position - particle.data.view_position;
-                let mut screen_direction = Vec3::cross(Vec3::cross(position, motion), position);
+                let mut screen_direction = position.cross(motion).cross(position);
                 FxMath::fast_normalize(&mut screen_direction);
                 let velocity = motion * STRETCH_SCALE / frame_seconds;
-                let mut reach = Vec3::dot(velocity, screen_direction) * 0.5;
-                if f64::from(reach) < 0.025 {
-                    screen_direction = Vec3::new(0.0, 1.0, 0.0);
+                let mut reach = velocity.dot(screen_direction) * 0.5;
+                if reach < 0.025 {
+                    screen_direction = Vec3::Y;
                 }
                 if reach > STRETCH_LIMIT {
                     reach = STRETCH_LIMIT;
@@ -192,38 +191,14 @@ impl FLDustAppearance {
                 if alpha > 0.01 {
                     let color = properties.color.sample_packed(parameter, age_fraction)
                         | FxMath::alpha_bits(alpha);
-                    let corner3 = batch.add_vertex(
-                        position.x - tail.x,
-                        position.y - tail.y,
-                        position.z - tail.z,
-                        color,
-                        frame.u1,
-                        frame.v0,
-                    );
-                    let corner2 = batch.add_vertex(
-                        position.x + side.x,
-                        position.y + side.y,
-                        position.z,
-                        color,
-                        frame.u1,
-                        frame.v1,
-                    );
-                    let corner1 = batch.add_vertex(
-                        position.x - side.x,
-                        position.y - side.y,
-                        position.z,
-                        color,
-                        frame.u0,
-                        frame.v0,
-                    );
-                    let corner0 = batch.add_vertex(
-                        position.x + head.x,
-                        position.y + head.y,
-                        position.z + head.z,
-                        color,
-                        frame.u0,
-                        frame.v1,
-                    );
+                    let corner3 =
+                        batch.add_vertex(position - tail, color, Vec2::new(frame.u1, frame.v0));
+                    let corner2 =
+                        batch.add_vertex(position + side, color, Vec2::new(frame.u1, frame.v1));
+                    let corner1 =
+                        batch.add_vertex(position - side, color, Vec2::new(frame.u0, frame.v0));
+                    let corner0 =
+                        batch.add_vertex(position + head, color, Vec2::new(frame.u0, frame.v1));
                     batch.add_quad(corner0, corner1, corner2, corner3);
                 }
             }

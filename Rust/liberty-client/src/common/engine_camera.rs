@@ -1,7 +1,7 @@
 use crate::common::CameraDistances;
 use crate::common::DisplayManager;
 use crate::common::Required;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
@@ -11,7 +11,6 @@ use liberty_platform::eq_ignore_case;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
-use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -25,16 +24,13 @@ pub struct EngineCameraBase {
     pub transform: Cell<Affine3>,
     pub inverse_out_of_date: Cell<bool>,
     pub inverse: Cell<Affine3>,
-    pub center_x: Cell<f32>,
-    pub center_y: Cell<f32>,
+    pub center: Cell<Vec2>,
     pub half_width: Cell<f32>,
     pub half_height: Cell<f32>,
-    pub pixels_per_unit_x: Cell<f32>,
-    pub pixels_per_unit_y: Cell<f32>,
+    pub pixels_per_unit: Cell<Vec2>,
     pub right: Cell<Vec3>,
     pub top: Cell<Vec3>,
-    pub half_fov_x: Cell<f32>,
-    pub half_fov_y: Cell<f32>,
+    pub half_fov: Cell<Vec2>,
     pub aspect_ratio: Cell<f32>,
     pub near_clip: Cell<f32>,
     pub far_clip: Cell<f32>,
@@ -50,16 +46,13 @@ impl EngineCameraBase {
             transform: Cell::new(Affine3::IDENTITY),
             inverse_out_of_date: Cell::new(false),
             inverse: Cell::new(Affine3::IDENTITY),
-            center_x: Cell::new(0.0),
-            center_y: Cell::new(0.0),
+            center: Cell::new(Vec2::ZERO),
             half_width: Cell::new(0.0),
             half_height: Cell::new(0.0),
-            pixels_per_unit_x: Cell::new(0.0),
-            pixels_per_unit_y: Cell::new(0.0),
+            pixels_per_unit: Cell::new(Vec2::ZERO),
             right: Cell::new(Vec3::default()),
             top: Cell::new(Vec3::default()),
-            half_fov_x: Cell::new(0.0),
-            half_fov_y: Cell::new(0.0),
+            half_fov: Cell::new(Vec2::ZERO),
             aspect_ratio: Cell::new(0.0),
             near_clip: Cell::new(0.0),
             far_clip: Cell::new(0.0),
@@ -115,13 +108,10 @@ impl EngineCameraBase {
 pub trait EngineCamera: Any + IRenderCamera {
     fn engine_camera_base(&self) -> &EngineCameraBase;
     fn engine_camera_rc(&self) -> Rc<dyn EngineCamera>;
-    fn screen_to_view(&self, screen_x: f32, screen_y: f32) -> Vec3 {
+    fn screen_to_view(&self, screen: Vec2) -> Vec3 {
         let base = self.engine_camera_base();
-        Vec3::new(
-            (screen_x - base.center_x.get()) * base.near_clip.get() / base.pixels_per_unit_x.get(),
-            (screen_y - base.center_y.get()) * base.near_clip.get() / base.pixels_per_unit_y.get(),
-            -base.near_clip.get(),
-        )
+        let near_clip = base.near_clip.get();
+        ((screen - base.center.get()) * near_clip / base.pixels_per_unit.get()).extend(-near_clip)
     }
     fn set_transform(&self, transform: Affine3) {
         let base = self.engine_camera_base();
@@ -137,50 +127,39 @@ pub trait EngineCamera: Any + IRenderCamera {
     fn set_parameter(&self, name: Option<&str>, value: Option<&str>) -> bool {
         engine_camera_set_parameter(self, name, value)
     }
-    fn update_frustum(&self, tan_x: f32, tan_y: f32) {
+    fn update_frustum(&self, tangent: Vec2) {
         let base = self.engine_camera_base();
-        let mut right = Vec3::new(1.0, 0.0, tan_x);
-        right = right.normalize();
-        base.right.set(right);
-        if tan_x > 0.0 {
-            base.pixels_per_unit_x.set(base.half_width.get() / tan_x);
+        base.right.set(Vec3::new(1.0, 0.0, tangent.x).normalize());
+        base.top.set(Vec3::new(0.0, 1.0, tangent.y).normalize());
+        let mut pixels_per_unit = base.pixels_per_unit.get();
+        if tangent.x > 0.0 {
+            pixels_per_unit.x = base.half_width.get() / tangent.x;
         }
-
-        let mut top = Vec3::new(0.0, 1.0, tan_y);
-        top = top.normalize();
-        base.top.set(top);
-        if tan_y > 0.0 {
-            base.pixels_per_unit_y
-                .set(-(base.half_height.get() / tan_y));
+        if tangent.y > 0.0 {
+            pixels_per_unit.y = -(base.half_height.get() / tangent.y);
         }
+        base.pixels_per_unit.set(pixels_per_unit);
     }
     fn set_fov_x(&self, half_fov_x: f32) {
         let base = self.engine_camera_base();
-        base.half_fov_x.set(half_fov_x);
-
-        let tan_x = f64::from(base.half_fov_x.get().to_radians()).tan() as f32
+        let tan_x = half_fov_x.to_radians().tan()
             * DisplayManager::widening(std::ptr::from_ref(self), base.screen_pane.get());
         let tan_y = tan_x / base.aspect_ratio.get();
-        base.half_fov_y
-            .set((f64::from(tan_y).atan() * (180.0 / f64::from(PI))) as f32);
+        base.half_fov
+            .set(Vec2::new(half_fov_x, tan_y.atan().to_degrees()));
 
-        self.update_frustum(tan_x, tan_y);
+        self.update_frustum(Vec2::new(tan_x, tan_y));
     }
     fn set_fov_y(&self, half_fov_y: f32) {
         let base = self.engine_camera_base();
-        base.half_fov_y.set(half_fov_y);
-
-        let tan_y = f64::from(base.half_fov_y.get().to_radians()).tan() as f32;
+        let tan_y = half_fov_y.to_radians().tan();
         let tan_x = tan_y * base.aspect_ratio.get();
-        base.half_fov_x.set(
-            (f64::from(
-                tan_x / DisplayManager::widening(std::ptr::from_ref(self), base.screen_pane.get()),
-            )
-            .atan()
-                * (180.0 / f64::from(PI))) as f32,
-        );
+        let widened_tan_x =
+            tan_x / DisplayManager::widening(std::ptr::from_ref(self), base.screen_pane.get());
+        base.half_fov
+            .set(Vec2::new(widened_tan_x.atan().to_degrees(), half_fov_y));
 
-        self.update_frustum(tan_x, tan_y);
+        self.update_frustum(Vec2::new(tan_x, tan_y));
     }
     fn set_clip(&self, near_clip: f32, far_clip: f32) {
         let base = self.engine_camera_base();
@@ -200,12 +179,12 @@ pub trait EngineCamera: Any + IRenderCamera {
         base.aspect_ratio.set(width / height);
         base.half_width.set(width * 0.5);
         base.half_height.set(height * 0.5);
-        base.center_x
-            .set(screen_pane.left as f32 + base.half_width.get());
-        base.center_y
-            .set(screen_pane.top as f32 + base.half_height.get());
+        base.center.set(Vec2::new(
+            screen_pane.left as f32 + base.half_width.get(),
+            screen_pane.top as f32 + base.half_height.get(),
+        ));
 
-        self.set_fov_x(base.half_fov_x.get());
+        self.set_fov_x(base.half_fov.get().x);
         true
     }
 }
@@ -223,11 +202,11 @@ pub fn engine_camera_pane<This: EngineCamera + ?Sized>(this: &This) -> ViewPane 
 }
 
 pub fn engine_camera_fov_x<This: EngineCamera + ?Sized>(this: &This) -> f32 {
-    this.engine_camera_base().half_fov_x.get()
+    this.engine_camera_base().half_fov.get().x
 }
 
 pub fn engine_camera_fov_y<This: EngineCamera + ?Sized>(this: &This) -> f32 {
-    this.engine_camera_base().half_fov_y.get()
+    this.engine_camera_base().half_fov.get().y
 }
 
 pub fn engine_camera_z_near<This: EngineCamera + ?Sized>(this: &This) -> f32 {
@@ -245,11 +224,11 @@ pub fn engine_camera_aspect<This: EngineCamera + ?Sized>(this: &This) -> f32 {
 pub fn engine_camera_horizontal_projection_constant<This: EngineCamera + ?Sized>(
     this: &This,
 ) -> f32 {
-    this.engine_camera_base().pixels_per_unit_x.get() / this.engine_camera_base().near_clip.get()
+    this.engine_camera_base().pixels_per_unit.get().x / this.engine_camera_base().near_clip.get()
 }
 
 pub fn engine_camera_vertical_projection_constant<This: EngineCamera + ?Sized>(this: &This) -> f32 {
-    this.engine_camera_base().pixels_per_unit_y.get() / this.engine_camera_base().near_clip.get()
+    this.engine_camera_base().pixels_per_unit.get().y / this.engine_camera_base().near_clip.get()
 }
 
 pub fn engine_camera_inverse_transform<This: EngineCamera + ?Sized>(this: &This) -> Affine3 {
@@ -273,16 +252,10 @@ pub fn engine_camera_vector_to_screen<This: EngineCamera + ?Sized>(
 pub fn engine_camera_screen_to_point<This: EngineCamera + ?Sized>(
     this: &This,
     world_vector: &mut Vec3,
-    screen_x: f32,
-    screen_y: f32,
+    screen: Vec2,
 ) -> f32 {
     let base = this.engine_camera_base();
-    let view_point = Vec3::new(
-        base.near_clip.get() / base.pixels_per_unit_x.get() * (screen_x - base.center_x.get()),
-        base.near_clip.get() / base.pixels_per_unit_y.get() * (screen_y - base.center_y.get()),
-        -base.near_clip.get(),
-    );
-    *world_vector = base.transform.get().matrix3 * view_point;
+    *world_vector = base.transform.get().matrix3 * this.screen_to_view(screen);
     base.near_clip.get()
 }
 
@@ -327,8 +300,10 @@ pub fn engine_camera_point_to_screen<This: EngineCamera + ?Sized>(
         .transform_point3(world_vector);
     if view.z <= -base.near_clip.get() {
         let inverse_depth = -1.0 / view.z;
-        *screen_x = view.x * base.pixels_per_unit_x.get() * inverse_depth + base.center_x.get();
-        *screen_y = view.y * base.pixels_per_unit_y.get() * inverse_depth + base.center_y.get();
+        let screen =
+            view.truncate() * base.pixels_per_unit.get() * inverse_depth + base.center.get();
+        *screen_x = screen.x;
+        *screen_y = screen.y;
         *depth = -view.z;
         return true;
     }
@@ -426,8 +401,8 @@ impl IRenderCamera for EngineCameraBase {
     ) -> bool {
         engine_camera_point_to_screen(self, screen_x, screen_y, depth, world_vector)
     }
-    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
-        engine_camera_screen_to_point(self, world_vector, screen_x, screen_y)
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen: Vec2) -> f32 {
+        engine_camera_screen_to_point(self, world_vector, screen)
     }
 }
 

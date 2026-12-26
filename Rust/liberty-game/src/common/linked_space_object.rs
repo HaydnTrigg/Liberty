@@ -44,7 +44,7 @@ use crate::common::TerminalType;
 use crate::common::ThrusterEquip;
 use crate::common::TractorEquip;
 use crate::common::ai::BehaviorType;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_platform::Log;
 use std::cell::RefCell;
@@ -404,13 +404,12 @@ pub fn linked_space_object_get_speed<This: LinkedSpaceObject + ?Sized>(
 
 pub fn linked_space_object_get_time_to_accelerate_angularly<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    throttle_x: f32,
-    throttle_y: f32,
+    throttle: Vec2,
     start_speed: f32,
     end_speed: f32,
 ) -> f32 {
     ship(this).map_or(-1.0, |ship| {
-        ship.get_time_to_accelerate_angularly(throttle_x, throttle_y, start_speed, end_speed)
+        ship.get_time_to_accelerate_angularly(throttle, start_speed, end_speed)
     })
 }
 
@@ -418,18 +417,12 @@ pub fn linked_space_object_get_angular_distance_traveled_throttle_x_throttle_y<
     This: LinkedSpaceObject + ?Sized,
 >(
     this: &This,
-    throttle_x: f32,
-    throttle_y: f32,
+    throttle: Vec2,
     start_speed: f32,
     time: f32,
 ) -> f32 {
     ship(this).map_or(-1.0, |ship| {
-        ship.get_angular_distance_traveled_throttle_x_throttle_y(
-            throttle_x,
-            throttle_y,
-            start_speed,
-            time,
-        )
+        ship.get_angular_distance_traveled_throttle_x_throttle_y(throttle, start_speed, time)
     })
 }
 
@@ -453,12 +446,9 @@ pub fn linked_space_object_get_projected_axis_throttle_xy<This: LinkedSpaceObjec
 
 pub fn linked_space_object_get_angular_speed_xy<This: LinkedSpaceObject + ?Sized>(
     this: &This,
-    throttle_x: f32,
-    throttle_y: f32,
+    throttle: Vec2,
 ) -> f32 {
-    ship(this).map_or(-1.0, |ship| {
-        ship.get_angular_speed_xy(throttle_x, throttle_y)
-    })
+    ship(this).map_or(-1.0, |ship| ship.get_angular_speed_xy(throttle))
 }
 
 pub fn linked_space_object_get_angular_speed_z<This: LinkedSpaceObject + ?Sized>(

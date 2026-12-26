@@ -4,12 +4,11 @@ use crate::common::ObjectId;
 use crate::common::StringId;
 use crate::network::Packet;
 use crate::network::PacketBase;
-use crate::network::PacketQuaternion;
 use crate::network::PacketResult;
 use crate::network::PacketType;
-use crate::network::PacketVector;
 use crate::network::read_cell;
 use crate::server::space::LootKind;
+use glam::{Quat, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -129,9 +128,9 @@ pub struct ServerCreateLootPacketItem {
     pub archetype_id: ArchetypeId,
     pub hit_points: f32,
     pub name: StringId,
-    pub position: PacketVector,
-    pub velocity: PacketVector,
-    pub orientation: PacketQuaternion,
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub orientation: Quat,
     pub flagged: bool,
     pub temporary: bool,
 }
@@ -146,9 +145,9 @@ impl ServerCreateLootPacketItem {
             archetype_id: ArchetypeId::none(),
             hit_points: 0.0,
             name: StringId::None,
-            position: PacketVector::default(),
-            velocity: PacketVector::default(),
-            orientation: PacketQuaternion::new(),
+            position: Vec3::ZERO,
+            velocity: Vec3::ZERO,
+            orientation: Quat::IDENTITY,
             flagged: false,
             temporary: false,
         }

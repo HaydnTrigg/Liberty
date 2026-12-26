@@ -1,6 +1,6 @@
 mod accessory;
 mod account_page_button;
-mod anchor;
+pub mod anchor;
 mod base_rich_text_window;
 mod body_description;
 mod body_part_description;
@@ -126,7 +126,6 @@ mod wire_static_control;
 
 pub use accessory::*;
 pub use account_page_button::*;
-pub use anchor::*;
 pub use base_rich_text_window::*;
 pub use body_description::*;
 pub use body_part_description::*;

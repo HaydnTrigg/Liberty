@@ -188,7 +188,7 @@ impl TextBlock {
 
         let camera = WindowManager::camera();
         let base = camera.engine_camera_base();
-        let width = base.pixels_per_unit_x.get() / base.near_clip.get()
+        let width = base.pixels_per_unit.get().x / base.near_clip.get()
             * (base.near_clip.get() / depth)
             * size;
         self.set_max_width(FloatConversion::double_to_int((f64::from(width) + 0.5).floor()) as u32);

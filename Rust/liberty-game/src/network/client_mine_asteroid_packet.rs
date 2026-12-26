@@ -4,8 +4,8 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketResult;
 use crate::network::PacketType;
-use crate::network::PacketVector;
 use crate::network::read_cell;
+use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
@@ -14,7 +14,7 @@ pub struct ClientMineAsteroidPacket {
     pub this: Weak<Self>,
     pub base: PacketBase,
     pub system_id: Cell<SystemId>,
-    pub position: Cell<PacketVector>,
+    pub position: Cell<Vec3>,
     pub crate_id: Cell<ArchetypeId>,
     pub loot_id: Cell<ArchetypeId>,
     pub count: Cell<u32>,
@@ -26,7 +26,7 @@ impl ClientMineAsteroidPacket {
             this: this.clone(),
             base: PacketBase::new(),
             system_id: Cell::new(SystemId::none()),
-            position: Cell::new(PacketVector::default()),
+            position: Cell::new(Vec3::ZERO),
             crate_id: Cell::new(ArchetypeId::none()),
             loot_id: Cell::new(ArchetypeId::none()),
             count: Cell::new(0),

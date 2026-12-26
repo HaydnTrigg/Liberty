@@ -8,7 +8,7 @@ use crate::common::ai::BoxExtents;
 use crate::common::ai::IntersectionTests;
 use crate::common::ai::ShipInfo;
 use crate::game_random::GameRandom;
-use glam::{Mat3, Quat, Vec3};
+use glam::{Mat3, Quat, Vec2, Vec3, Vec3Swizzles};
 use std::f32::consts::PI;
 use std::rc::Rc;
 
@@ -187,15 +187,9 @@ impl TurnHelper {
         }
 
         let mut throttle = orientation.transpose() * axis;
-        let throttle_x = throttle.x.abs();
-        let throttle_y = throttle.y.abs();
-        let biggest = (if throttle_x < throttle_y {
-            throttle_y
-        } else {
-            throttle_x
-        }) as f64;
+        let biggest = throttle.xy().abs().max_element();
         if biggest > 0.001 {
-            let scale = (1.0 / biggest) as f32;
+            let scale = 1.0 / biggest;
             throttle.x *= scale;
             throttle.y *= scale;
         }
@@ -245,13 +239,12 @@ impl TurnHelper {
         }
         let stop_time = TurnHelper::get_time_to_accelerate_angularly(
             Some(ship),
-            0.0,
-            0.0,
+            Vec2::ZERO,
             speed,
             target_angular_speed,
         );
         let mut stop_angle =
-            TurnHelper::get_angular_distance_traveled(Some(ship), 0.0, 0.0, speed, stop_time)
+            TurnHelper::get_angular_distance_traveled(Some(ship), Vec2::ZERO, speed, stop_time)
                 * 0.98;
         if stop_angle < 0.001 {
             stop_angle = 0.001;
@@ -476,12 +469,8 @@ impl TurnHelper {
         let mut high_corner = Vec3::default();
         target.get_archetype_extents(&mut low_corner, &mut high_corner);
         let extents = BoxExtents {
-            low_x: low_corner.x,
-            low_y: low_corner.y,
-            low_z: low_corner.z,
-            high_x: high_corner.x,
-            high_y: high_corner.y,
-            high_z: high_corner.z,
+            low: low_corner,
+            high: high_corner,
         };
         let mut hit = Vec3::default();
         let (intersects, inside) = IntersectionTests::intersect_box(
@@ -649,8 +638,7 @@ impl TurnHelper {
     }
     pub fn get_angular_distance_traveled(
         ship: Option<&Rc<dyn SpaceObject>>,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         speed: f32,
         time: f32,
     ) -> f32 {
@@ -664,9 +652,7 @@ impl TurnHelper {
         if speed < 0.001 {
             speed = 0.0;
         }
-        ship.get_angular_distance_traveled_throttle_x_throttle_y(
-            throttle_x, throttle_y, speed, time,
-        )
+        ship.get_angular_distance_traveled_throttle_x_throttle_y(throttle, speed, time)
     }
     pub fn get_acceleration_distance(
         ship: Option<&Rc<dyn SpaceObject>>,
@@ -713,15 +699,11 @@ impl TurnHelper {
         };
         ship.get_speed(throttle, thrust_type)
     }
-    pub fn get_turn_speed(
-        ship: Option<&Rc<dyn SpaceObject>>,
-        throttle_x: f32,
-        throttle_y: f32,
-    ) -> f32 {
+    pub fn get_turn_speed(ship: Option<&Rc<dyn SpaceObject>>, throttle: Vec2) -> f32 {
         let Some(ship) = ship else {
             return 0.0;
         };
-        ship.get_angular_speed_xy(throttle_x, throttle_y)
+        ship.get_angular_speed_xy(throttle)
     }
     pub fn get_projected_throttle(
         ship: Option<&Rc<dyn SpaceObject>>,
@@ -773,7 +755,7 @@ impl TurnHelper {
         if distance > 0.01 && distance < range {
             to_position = to_position.normalize();
             if turn_speed == 0.0 {
-                turn_speed = ship.get_angular_speed_xy(0.0, 1.0);
+                turn_speed = ship.get_angular_speed_xy(Vec2::Y);
             }
             if speed == 0.0 {
                 speed = ship.get_speed(1.0, MotionEstimateThrustEquipType::Normal);
@@ -874,8 +856,7 @@ impl TurnHelper {
     }
     pub fn get_time_to_accelerate_angularly(
         ship: Option<&Rc<dyn SpaceObject>>,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         end_speed: f32,
     ) -> f32 {
@@ -890,7 +871,7 @@ impl TurnHelper {
         if start_speed < 0.001 {
             start_speed = 0.0;
         }
-        ship.get_time_to_accelerate_angularly(throttle_x, throttle_y, start_speed, end_speed)
+        ship.get_time_to_accelerate_angularly(throttle, start_speed, end_speed)
     }
     pub fn roll_orientation(orientation: &mut Mat3, angle: f32) {
         let cosine = angle.cos();

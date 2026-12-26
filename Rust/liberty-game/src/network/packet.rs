@@ -15,10 +15,8 @@ use crate::common::StringId;
 use crate::content::MissionKind;
 use crate::network::PacketDirection;
 use crate::network::PacketEquipItem;
-use crate::network::PacketQuaternion;
 use crate::network::PacketResult;
 use crate::network::PacketType;
-use crate::network::PacketVector;
 use crate::server::DestroyType;
 use crate::server::DirectiveKind;
 use crate::server::GotoType;
@@ -371,17 +369,14 @@ pub trait Packet: Any {
     fn write_single(&self, value: f32) -> bool {
         self.write_u_int32(value.to_bits())
     }
-    fn write_vector(&self, value: PacketVector) -> bool {
+    fn write_vector(&self, value: Vec3) -> bool {
         let mut bytes = [0u8; 12];
         bytes[0..4].copy_from_slice(&value.x.to_le_bytes());
         bytes[4..8].copy_from_slice(&value.y.to_le_bytes());
         bytes[8..12].copy_from_slice(&value.z.to_le_bytes());
         self.write_raw(&bytes)
     }
-    fn write_vector_value(&self, value: Vec3) -> bool {
-        self.write_vector(PacketVector::new(value.x, value.y, value.z))
-    }
-    fn write_quaternion(&self, value: PacketQuaternion) -> bool {
+    fn write_quaternion(&self, value: Quat) -> bool {
         let mut bytes = [0u8; 16];
         bytes[0..4].copy_from_slice(&value.w.to_le_bytes());
         bytes[4..8].copy_from_slice(&value.x.to_le_bytes());
@@ -533,36 +528,28 @@ pub trait Packet: Any {
         *value = f32::from_bits(raw);
         true
     }
-    fn read_vector(&self, value: &mut PacketVector) -> bool {
+    fn read_vector(&self, value: &mut Vec3) -> bool {
         let Some(at) = self.take(12, PacketResult::ReadFailed) else {
             return false;
         };
         let bytes = self.packet_base().get::<12>(at);
-        *value = PacketVector::new(
+        *value = Vec3::new(
             f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
             f32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
             f32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]),
         );
         true
     }
-    fn read_vector_value(&self, value: &mut Vec3) -> bool {
-        let mut raw = PacketVector::default();
-        if !self.read_vector(&mut raw) {
-            return false;
-        }
-        *value = Vec3::new(raw.x, raw.y, raw.z);
-        true
-    }
-    fn read_quaternion(&self, value: &mut PacketQuaternion) -> bool {
+    fn read_quaternion(&self, value: &mut Quat) -> bool {
         let Some(at) = self.take(16, PacketResult::ReadFailed) else {
             return false;
         };
         let bytes = self.packet_base().get::<16>(at);
-        *value = PacketQuaternion::new_f32_f32_f32_f32(
-            f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
+        *value = Quat::from_xyzw(
             f32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
             f32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]),
             f32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]),
+            f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
         );
         true
     }

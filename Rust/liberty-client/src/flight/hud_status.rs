@@ -59,7 +59,6 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowEventType;
-use crate::interface::WindowSize;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
 use crate::screens::ToolTip;
@@ -1024,7 +1023,7 @@ impl Window3D for HudStatus {
                 force_radius: 0,
             },
         ));
-        base.size.set(WindowSize::new_x_y_z(0.105, 0.02, 0.0));
+        base.size.set(Vec3::new(0.105, 0.02, 0.0));
         base.mouse_area_offset.set(Vec3::new(0.4, -0.371, 0.0));
         self.set_open_button(self.create_button_control(
             Some("HudStatusOpen"),
@@ -1520,7 +1519,7 @@ impl IButtonMover for HudStatus {
         } else {
             self.base.is_open.set(false);
             Hud::update_interface_state(Hud::interface_state() & !InterfaceState::StatusOpen);
-            self.base.base.size.set(Vec3::new(0.105, 0.02, 0.0).into());
+            self.base.base.size.set(Vec3::new(0.105, 0.02, 0.0));
             self.base
                 .base
                 .mouse_area_offset
@@ -1706,7 +1705,7 @@ impl IButtonScaler for HudStatus {
                 self.show_rows(true);
             }
             minimized_frame.hide();
-            base.size.set(Vec3::new(0.131, 0.117, 0.0).into());
+            base.size.set(Vec3::new(0.131, 0.117, 0.0));
             base.mouse_area_offset.set(Vec3::new(0.376, -0.267, 0.0));
         } else {
             minimized_frame.show();

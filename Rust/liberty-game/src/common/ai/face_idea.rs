@@ -9,7 +9,7 @@ use crate::common::ai::IdeaStatus;
 use crate::common::ai::PilotState;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
-use glam::{Mat3, Vec3};
+use glam::{Mat3, Vec2, Vec3};
 use std::cell::Cell;
 use std::f32::consts::PI;
 use std::rc::Rc;
@@ -41,11 +41,10 @@ impl FaceIdea {
     ) -> Rc<Self> {
         let target = Watcher::new(None);
         target.set_t(None);
-        let speed = TurnHelper::get_turn_speed(Some(owner), 1.0, 0.0);
+        let speed = TurnHelper::get_turn_speed(Some(owner), Vec2::X);
         let ease_angle = TurnHelper::get_angular_distance_traveled(
             Some(owner),
-            0.0,
-            0.0,
+            Vec2::ZERO,
             speed,
             FaceIdea::TURN_TIME_LIMIT,
         );

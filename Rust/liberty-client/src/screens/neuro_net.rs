@@ -28,6 +28,7 @@ use crate::interface::WindowManager;
 use crate::interface::WireButtonControl;
 use crate::interface::WireControls;
 use crate::interface::WireStaticControl;
+use crate::interface::set_window_size;
 use crate::screens::InfocardMap;
 use crate::screens::KnowledgeMap;
 use crate::screens::Messaging;
@@ -142,9 +143,7 @@ pub(crate) fn same_object<A: ?Sized, B: ?Sized>(a: Option<&Rc<A>>, b: Option<&Rc
 
 pub(crate) fn size_to_model<This: WindowControl + ?Sized>(this: &This) {
     let base = this.window_control_base();
-    let mut size = base.size.get();
-    size.set(&base.object);
-    base.size.set(size);
+    set_window_size(&base.size, &base.object);
 }
 
 pub(crate) fn to_upper_invariant(text: &str) -> String {

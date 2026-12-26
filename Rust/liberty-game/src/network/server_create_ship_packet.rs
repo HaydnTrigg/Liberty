@@ -9,8 +9,8 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketResult;
 use crate::network::PacketType;
-use crate::network::PacketVector;
 use crate::network::read_cell;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -20,7 +20,7 @@ pub struct ServerCreateShipPacket {
     pub this: Weak<Self>,
     pub base: CreateObjectPacketBase,
     pub using_tradelane: Cell<bool>,
-    pub velocity: Cell<PacketVector>,
+    pub velocity: Cell<Vec3>,
     pub owner_player: Cell<ClientId>,
     pub rank: Cell<u8>,
     pub group_id: Cell<u16>,
@@ -38,7 +38,7 @@ impl ServerCreateShipPacket {
             this: this.clone(),
             base: CreateObjectPacketBase::new(),
             using_tradelane: Cell::new(false),
-            velocity: Cell::new(PacketVector::default()),
+            velocity: Cell::new(Vec3::ZERO),
             owner_player: Cell::new(ClientId::default()),
             rank: Cell::new(0),
             group_id: Cell::new(0),

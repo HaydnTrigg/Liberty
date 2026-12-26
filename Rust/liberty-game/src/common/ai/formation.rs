@@ -17,7 +17,7 @@ use crate::common::ai::SpeedLimit;
 use crate::common::ai::TurnHelper;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::space::ShipRequest;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -252,7 +252,7 @@ impl Formation {
             } else {
                 speed
             };
-            let follower_turn_speed = follower.get_angular_speed_xy(1.0, 0.0);
+            let follower_turn_speed = follower.get_angular_speed_xy(Vec2::X);
             turn_speed = if follower_turn_speed < turn_speed {
                 follower_turn_speed
             } else {
@@ -329,8 +329,7 @@ impl Formation {
             limit.throttle.set(1.0);
             limit.turn_speed.set(TurnHelper::get_turn_speed(
                 pilot.ship.get().as_ref(),
-                1.0,
-                1.0,
+                Vec2::ONE,
             ));
         }
 

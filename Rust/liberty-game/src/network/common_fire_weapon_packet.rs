@@ -4,8 +4,8 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketResult;
 use crate::network::PacketType;
-use crate::network::PacketVector;
 use crate::network::read_cell;
+use glam::Vec3;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -15,19 +15,19 @@ pub struct CommonFireWeaponPacket {
     pub this: Weak<Self>,
     pub base: PacketBase,
     pub object: Cell<ObjectId>,
-    pub target: Cell<PacketVector>,
+    pub target: Cell<Vec3>,
     pub hardpoint_ids: RefCell<Vec<u16>>,
 }
 
 impl CommonFireWeaponPacket {
-    const BYTE_RANGE: f64 = 64.0;
-    const SHORT_RANGE: f64 = 8192.0;
+    const BYTE_RANGE: f32 = 64.0;
+    const SHORT_RANGE: f32 = 8192.0;
     pub fn new() -> Rc<Self> {
         let packet = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: PacketBase::new(),
             object: Cell::new(ObjectId::none()),
-            target: Cell::new(PacketVector::new(f32::MAX, f32::MAX, f32::MAX)),
+            target: Cell::new(Vec3::new(f32::MAX, f32::MAX, f32::MAX)),
             hardpoint_ids: RefCell::new(Vec::new()),
         });
         packet.set_type(PacketType::FireWeapon);
@@ -53,20 +53,19 @@ impl Packet for CommonFireWeaponPacket {
         }
 
         let target = self.target.get();
+        let absolute = target.abs();
         let mut flags = FireWeaponFlags::default();
-        let absolute_x = (target.x as f64).abs() as f32;
-        if (absolute_x as f64) < Self::BYTE_RANGE {
+        if absolute.x < Self::BYTE_RANGE {
             flags = FireWeaponFlags::XByte;
-        } else if (absolute_x as f64) < Self::SHORT_RANGE {
+        } else if absolute.x < Self::SHORT_RANGE {
             flags = FireWeaponFlags::XShort;
         }
-        let absolute_y = (target.y as f64).abs() as f32;
-        if (absolute_y as f64) < Self::BYTE_RANGE {
+        if absolute.y < Self::BYTE_RANGE {
             flags |= FireWeaponFlags::YByte;
-        } else if (absolute_y as f64) < Self::SHORT_RANGE {
+        } else if absolute.y < Self::SHORT_RANGE {
             flags |= FireWeaponFlags::YShort;
         }
-        if (target.z as f64).abs() < Self::BYTE_RANGE {
+        if absolute.z < Self::BYTE_RANGE {
             flags |= FireWeaponFlags::ZByte;
         }
         let hardpoint_ids = self.hardpoint_ids.borrow().clone();
@@ -77,14 +76,10 @@ impl Packet for CommonFireWeaponPacket {
         let write_coordinate =
             |value: f32, byte_flag: FireWeaponFlags, short_flag: FireWeaponFlags| -> bool {
                 if flags.contains(byte_flag) {
-                    return self.write_s_byte(PacketBase::truncate(
-                        (value * (1.0f32 / Self::BYTE_RANGE as f32)) as f64 * 127.0,
-                    ) as i8);
+                    return self.write_s_byte((value / Self::BYTE_RANGE * 127.0) as i8);
                 }
                 if flags.contains(short_flag) {
-                    return self.write_int16(PacketBase::truncate(
-                        (value * (1.0f32 / Self::SHORT_RANGE as f32)) as f64 * 32767.0,
-                    ) as i16);
+                    return self.write_int16((value / Self::SHORT_RANGE * 32767.0) as i16);
                 }
                 self.write_single(value)
             };
@@ -128,7 +123,7 @@ impl Packet for CommonFireWeaponPacket {
                     if !self.read_s_byte(&mut packed) {
                         return false;
                     }
-                    *value = (packed as f64 * (Self::BYTE_RANGE / 127.0)) as f32;
+                    *value = packed as f32 * (Self::BYTE_RANGE / 127.0);
                     return true;
                 }
                 if flags.contains(short_flag) {
@@ -136,7 +131,7 @@ impl Packet for CommonFireWeaponPacket {
                     if !self.read_int16(&mut packed) {
                         return false;
                     }
-                    *value = (packed as f64 * (Self::SHORT_RANGE / 32767.0)) as f32;
+                    *value = packed as f32 * (Self::SHORT_RANGE / 32767.0);
                     return true;
                 }
                 self.read_single(value)

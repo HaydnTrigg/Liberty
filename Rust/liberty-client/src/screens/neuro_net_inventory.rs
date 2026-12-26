@@ -55,7 +55,6 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
 use crate::interface::WireButtonControlBase;
 use crate::interface::WireButtonSpec;
 use crate::interface::WireControls;
@@ -3184,7 +3183,7 @@ pub fn neuro_net_inventory_create_controls<This: NeuroNetInventory + ?Sized>(thi
             "Interface\\NeuroNet\\Inventory\\INV_biginforcard.cmp".to_string(),
             None,
         );
-        base.base.size.set(WindowSize::new_x_y_z(0.66, 0.397, 0.0));
+        base.base.size.set(Vec3::new(0.66, 0.397, 0.0));
         base.base
             .mouse_area_offset
             .set(Vec3::new(0.64, -0.398, 0.0));
@@ -3970,13 +3969,13 @@ pub fn neuro_net_inventory_handle_message<This: NeuroNetInventory + ?Sized>(
     let base = this.neuro_net_inventory_base();
     match message {
         ControlNotification::HandlesToolTip => {
-            let request_tip = |text: &str, id: StringId, position: Vec3, offset: WindowSize| {
+            let request_tip = |text: &str, id: StringId, position: Vec3, offset: Vec3| {
                 let tip = ToolTipInfo::new();
                 tip.text.copy_from_text(Some(text));
                 tip.id.set(id.0 as i32);
                 tip.text_id.set(id);
                 tip.position.set(position);
-                tip.offset.set(offset.into());
+                tip.offset.set(offset);
                 tip.has_position.set(true);
                 ToolTip::request_tip(&tip);
                 tip.dispose();

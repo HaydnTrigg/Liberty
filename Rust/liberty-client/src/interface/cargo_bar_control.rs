@@ -19,6 +19,7 @@ use crate::interface::parent_hardpoint;
 use crate::interface::window_control_draw;
 use crate::interface::window_control_move_to;
 use crate::interface::window_control_turn_to;
+use crate::interface::window_size_hit;
 use crate::interface::window3_d_update;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
@@ -93,7 +94,7 @@ impl CargoBarControl {
                 .hardpoint_transform
                 .set(parent_hardpoint(self, hardpoint_name));
         }
-        self.base.size.set(mouse_size.into());
+        self.base.size.set(mouse_size);
         self.has_tip.set(label_ids != StringId::None);
         self.label_ids.set(label_ids);
         self.color.set(color);
@@ -147,7 +148,7 @@ impl Window3D for CargoBarControl {
         crate::interface::window_control_as_control(self)
     }
     fn hit_test(&self, mouse: Vec3) -> bool {
-        self.base.size.get().hit(self.world(), mouse)
+        window_size_hit(self.base.size.get(), self.world(), mouse)
     }
     fn move_to(&self, position: Vec3) {
         window_control_move_to(self, self.get_hardpoint_position() + position);

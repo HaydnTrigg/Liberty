@@ -10,12 +10,11 @@ use crate::common::QuadImage;
 use crate::common::QuadRect;
 use crate::common::Required;
 use crate::common::Rgba;
-use crate::common::ScreenPoint;
 use crate::common::TextSize;
 use crate::common::WString;
 use crate::common::w_string::utf16_length;
 use crate::interface::WindowManager;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use indexmap::IndexMap;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
@@ -123,7 +122,7 @@ impl Font {
     pub fn create_string() -> Rc<dyn FontString> {
         FontRenderedString::new()
     }
-    pub fn size_to_screen(width: f32, height: f32, distance: f32) -> ScreenPoint {
+    pub fn size_to_screen(width: f32, height: f32, distance: f32) -> Vec2 {
         let mut depth = distance.abs();
         if depth < 0.001 {
             depth = 1.0;
@@ -132,18 +131,16 @@ impl Font {
         let camera = WindowManager::camera();
         let base = camera.engine_camera_base();
         let scale = base.near_clip.get() / depth;
-        ScreenPoint {
-            x: base.pixels_per_unit_x.get() / base.near_clip.get() * scale * width,
-            y: -(base.pixels_per_unit_y.get() / base.near_clip.get() * scale * height),
-        }
+        let size =
+            base.pixels_per_unit.get() / base.near_clip.get() * scale * Vec2::new(width, height);
+        Vec2::new(size.x, -size.y)
     }
-    pub fn to_screen(point: Vec3) -> ScreenPoint {
-        let mut screen = ScreenPoint::default();
+    pub fn to_screen(point: Vec3) -> Vec2 {
+        let mut screen = Vec2::ZERO;
         let mut depth = 0.0f32;
         if !WindowManager::camera().point_to_screen(&mut screen.x, &mut screen.y, &mut depth, point)
         {
-            screen.x = 0.0;
-            screen.y = 0.0;
+            screen = Vec2::ZERO;
         }
 
         screen

@@ -1,5 +1,5 @@
 use super::{IFxCamera, ViewPane, Visibility};
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 pub trait IRenderCamera: IFxCamera {
     fn pane(&self) -> ViewPane;
@@ -28,5 +28,5 @@ pub trait IRenderCamera: IFxCamera {
         world_vector: Vec3,
     ) -> bool;
 
-    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32;
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen: Vec2) -> f32;
 }

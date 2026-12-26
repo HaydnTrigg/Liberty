@@ -1,9 +1,6 @@
 use crate::common::ai::BoxExtents;
 use crate::common::ai::PathfindManagerCapsule;
-use glam::{Affine3, Vec3};
-use std::cmp::Ordering;
-use std::ops::Index;
-use std::ops::IndexMut;
+use glam::{Affine3, Mat3, Vec3, Vec3Swizzles};
 use std::rc::Rc;
 
 pub struct IntersectionTests;
@@ -16,7 +13,7 @@ impl IntersectionTests {
         radius: f32,
     ) -> (bool, f32) {
         let to_center = center - origin;
-        let along_ray = Vec3::dot(to_center, direction);
+        let along_ray = to_center.dot(direction);
         let discriminant = along_ray * along_ray - to_center.length_squared() + radius * radius;
         if discriminant >= 0.0 {
             let root = discriminant.sqrt();
@@ -29,14 +26,7 @@ impl IntersectionTests {
             } else if far_distance < 0.0 {
                 return (true, near_distance);
             } else {
-                return (
-                    true,
-                    if near_distance < far_distance {
-                        near_distance
-                    } else {
-                        far_distance
-                    },
-                );
+                return (true, near_distance.min(far_distance));
             }
         }
         (false, 0.0)
@@ -51,37 +41,21 @@ impl IntersectionTests {
         let r#box = IntersectionTestsOrientedBox::new(transform, extents);
 
         let offset = origin - r#box.center;
-        let mut direction_dot_axis = [0.0f32; 3];
-        let mut abs_direction_dot_axis = [0.0f32; 3];
-        for axis in 0..3 {
-            direction_dot_axis[axis] = Vec3::dot(direction, r#box.axes[axis]);
-            abs_direction_dot_axis[axis] = direction_dot_axis[axis].abs();
-            let offset_dot_axis = Vec3::dot(offset, r#box.axes[axis]);
-            if offset_dot_axis.abs() > r#box.half_extents[axis]
-                && offset_dot_axis * direction_dot_axis[axis] >= 0.0
-            {
-                return (false, false);
-            }
-        }
-
-        let direction_cross_offset = Vec3::cross(direction, offset);
-
-        if Vec3::dot(direction_cross_offset, r#box.axes[0]).abs()
-            > r#box.half_extents[1] * abs_direction_dot_axis[2]
-                + r#box.half_extents[2] * abs_direction_dot_axis[1]
+        let to_box_axes = r#box.axes.transpose();
+        let direction_dot_axis = to_box_axes * direction;
+        let abs_direction_dot_axis = direction_dot_axis.abs();
+        let offset_dot_axis = to_box_axes * offset;
+        if (offset_dot_axis.abs().cmpgt(r#box.half_extents)
+            & (offset_dot_axis * direction_dot_axis).cmpge(Vec3::ZERO))
+        .any()
         {
             return (false, false);
         }
-        if Vec3::dot(direction_cross_offset, r#box.axes[1]).abs()
-            > r#box.half_extents[0] * abs_direction_dot_axis[2]
-                + r#box.half_extents[2] * abs_direction_dot_axis[0]
-        {
-            return (false, false);
-        }
-        if Vec3::dot(direction_cross_offset, r#box.axes[2]).abs()
-            > r#box.half_extents[1] * abs_direction_dot_axis[0]
-                + r#box.half_extents[0] * abs_direction_dot_axis[1]
-        {
+
+        let cross_dot_axis = to_box_axes * direction.cross(offset);
+        let cross_radius = r#box.half_extents.yzx() * abs_direction_dot_axis.zxy()
+            + r#box.half_extents.zxy() * abs_direction_dot_axis.yzx();
+        if cross_dot_axis.abs().cmpgt(cross_radius).any() {
             return (false, false);
         }
 
@@ -99,9 +73,7 @@ impl IntersectionTests {
             return (true, true);
         }
 
-        let to_first = points[0] - origin;
-        let to_second = points[1] - origin;
-        *hit = if to_first.length_squared() < to_second.length_squared() {
+        *hit = if origin.distance_squared(points[0]) < origin.distance_squared(points[1]) {
             points[0]
         } else {
             points[1]
@@ -146,7 +118,7 @@ impl IntersectionTests {
         let start = capsule.axis.start.get();
         let delta = capsule.axis.delta.get();
         let mut offset = point - start;
-        let mut along_axis = Vec3::dot(offset, delta);
+        let mut along_axis = offset.dot(delta);
         if along_axis > 0.0 {
             let axis_length_squared = delta.length_squared();
             if along_axis >= axis_length_squared {
@@ -183,45 +155,26 @@ impl IntersectionTests {
     pub fn clip_line_to_box(
         origin: Vec3,
         direction: Vec3,
-        half_extents: &[f32],
+        half_extents: Vec3,
         entry: &mut f32,
         exit: &mut f32,
     ) -> bool {
         let original_entry = *entry;
         let original_exit = *exit;
 
-        let not_entirely_clipped =
-            IntersectionTests::clip_to_slab(direction.x, -origin.x - half_extents[0], entry, exit)
-                && IntersectionTests::clip_to_slab(
-                    -direction.x,
-                    origin.x - half_extents[0],
-                    entry,
-                    exit,
-                )
-                && IntersectionTests::clip_to_slab(
-                    direction.y,
-                    -origin.y - half_extents[1],
-                    entry,
-                    exit,
-                )
-                && IntersectionTests::clip_to_slab(
-                    -direction.y,
-                    origin.y - half_extents[1],
-                    entry,
-                    exit,
-                )
-                && IntersectionTests::clip_to_slab(
-                    direction.z,
-                    -origin.z - half_extents[2],
-                    entry,
-                    exit,
-                )
-                && IntersectionTests::clip_to_slab(
-                    -direction.z,
-                    origin.z - half_extents[2],
-                    entry,
-                    exit,
-                );
+        let not_entirely_clipped = (0..3).all(|axis| {
+            IntersectionTests::clip_to_slab(
+                direction[axis],
+                -origin[axis] - half_extents[axis],
+                entry,
+                exit,
+            ) && IntersectionTests::clip_to_slab(
+                -direction[axis],
+                origin[axis] - half_extents[axis],
+                entry,
+                exit,
+            )
+        });
 
         not_entirely_clipped && (*entry != original_entry || *exit != original_exit)
     }
@@ -232,24 +185,16 @@ impl IntersectionTests {
         point_count: &mut i32,
         points: &mut [Vec3],
     ) {
-        let offset = origin - r#box.center;
-        let box_origin = Vec3::new(
-            Vec3::dot(offset, r#box.axes[0]),
-            Vec3::dot(offset, r#box.axes[1]),
-            Vec3::dot(offset, r#box.axes[2]),
-        );
-        let box_direction = Vec3::new(
-            Vec3::dot(direction, r#box.axes[0]),
-            Vec3::dot(direction, r#box.axes[1]),
-            Vec3::dot(direction, r#box.axes[2]),
-        );
+        let to_box_axes = r#box.axes.transpose();
+        let box_origin = to_box_axes * (origin - r#box.center);
+        let box_direction = to_box_axes * direction;
 
         let mut entry = 0.0f32;
         let mut exit = f32::MAX;
         let intersects = IntersectionTests::clip_line_to_box(
             box_origin,
             box_direction,
-            &r#box.half_extents.element,
+            r#box.half_extents,
             &mut entry,
             &mut exit,
         );
@@ -271,121 +216,47 @@ impl IntersectionTests {
         box_a: IntersectionTestsOrientedBox,
         box_b: IntersectionTestsOrientedBox,
     ) -> bool {
-        let axes_a = &box_a.axes.element;
-        let axes_b = &box_b.axes.element;
-        let extents_a = &box_a.half_extents.element;
-        let extents_b = &box_b.half_extents.element;
-
         let center_offset = box_b.center - box_a.center;
+        let rotation = box_a.axes.transpose() * box_b.axes;
+        let abs_rotation = rotation.abs();
+        let extents_a = box_a.half_extents;
+        let extents_b = box_b.half_extents;
 
-        let mut axis_dots = [0.0f32; 9];
-        let mut abs_axis_dots = [0.0f32; 9];
-        let mut axis_dot_offset = [0.0f32; 3];
-        let mut radius_a;
-        let mut radius_b;
-        let mut center_distance;
+        let offset_in_a = box_a.axes.transpose() * center_offset;
+        if offset_in_a
+            .abs()
+            .cmpgt(extents_a + abs_rotation * extents_b)
+            .any()
+        {
+            return false;
+        }
 
-        for axis_a in 0..3 {
-            axis_dots[axis_a * 3] = Vec3::dot(axes_a[axis_a], axes_b[0]);
-            axis_dots[axis_a * 3 + 1] = Vec3::dot(axes_a[axis_a], axes_b[1]);
-            axis_dots[axis_a * 3 + 2] = Vec3::dot(axes_a[axis_a], axes_b[2]);
-            axis_dot_offset[axis_a] = Vec3::dot(axes_a[axis_a], center_offset);
-            abs_axis_dots[axis_a * 3] = axis_dots[axis_a * 3].abs();
-            abs_axis_dots[axis_a * 3 + 1] = axis_dots[axis_a * 3 + 1].abs();
-            abs_axis_dots[axis_a * 3 + 2] = axis_dots[axis_a * 3 + 2].abs();
-            center_distance = axis_dot_offset[axis_a].abs();
-            radius_b = extents_b[0] * abs_axis_dots[axis_a * 3]
-                + extents_b[1] * abs_axis_dots[axis_a * 3 + 1]
-                + extents_b[2] * abs_axis_dots[axis_a * 3 + 2];
-            if center_distance > extents_a[axis_a] + radius_b {
+        let offset_in_b = box_b.axes.transpose() * center_offset;
+        if offset_in_b
+            .abs()
+            .cmpgt(abs_rotation.transpose() * extents_a + extents_b)
+            .any()
+        {
+            return false;
+        }
+
+        let rows = rotation.transpose();
+        let abs_rows = abs_rotation.transpose();
+        for axis in 0..3 {
+            let next = (axis + 1) % 3;
+            let previous = (axis + 2) % 3;
+            let center_distance = (rows.col(next) * offset_in_a[previous]
+                - rows.col(previous) * offset_in_a[next])
+                .abs();
+            let radius_a =
+                abs_rows.col(previous) * extents_a[next] + abs_rows.col(next) * extents_a[previous];
+            let radius_b = extents_b.yzx() * abs_rows.col(axis).zxy()
+                + extents_b.zxy() * abs_rows.col(axis).yzx();
+            if center_distance.cmpgt(radius_a + radius_b).any() {
                 return false;
             }
         }
-
-        for axis_b in 0..3 {
-            center_distance = Vec3::dot(axes_b[axis_b], center_offset).abs();
-            radius_a = extents_a[0] * abs_axis_dots[axis_b]
-                + extents_a[1] * abs_axis_dots[3 + axis_b]
-                + extents_a[2] * abs_axis_dots[2 * 3 + axis_b];
-            if center_distance > radius_a + extents_b[axis_b] {
-                return false;
-            }
-        }
-
-        center_distance =
-            (axis_dot_offset[2] * axis_dots[3] - axis_dot_offset[1] * axis_dots[2 * 3]).abs();
-        radius_a = extents_a[1] * abs_axis_dots[2 * 3] + extents_a[2] * abs_axis_dots[3];
-        radius_b = extents_b[1] * abs_axis_dots[2] + extents_b[2] * abs_axis_dots[1];
-        if center_distance > radius_a + radius_b {
-            return false;
-        }
-
-        center_distance = (axis_dot_offset[2] * axis_dots[3 + 1]
-            - axis_dot_offset[1] * axis_dots[2 * 3 + 1])
-            .abs();
-        radius_a = extents_a[1] * abs_axis_dots[2 * 3 + 1] + extents_a[2] * abs_axis_dots[3 + 1];
-        radius_b = extents_b[0] * abs_axis_dots[2] + extents_b[2] * abs_axis_dots[0];
-        if center_distance > radius_a + radius_b {
-            return false;
-        }
-
-        center_distance = (axis_dot_offset[2] * axis_dots[3 + 2]
-            - axis_dot_offset[1] * axis_dots[2 * 3 + 2])
-            .abs();
-        radius_a = extents_a[1] * abs_axis_dots[2 * 3 + 2] + extents_a[2] * abs_axis_dots[3 + 2];
-        radius_b = extents_b[0] * abs_axis_dots[1] + extents_b[1] * abs_axis_dots[0];
-        if center_distance > radius_a + radius_b {
-            return false;
-        }
-
-        center_distance =
-            (axis_dot_offset[0] * axis_dots[2 * 3] - axis_dot_offset[2] * axis_dots[0]).abs();
-        radius_a = extents_a[0] * abs_axis_dots[2 * 3] + extents_a[2] * abs_axis_dots[0];
-        radius_b = extents_b[1] * abs_axis_dots[3 + 2] + extents_b[2] * abs_axis_dots[3 + 1];
-        if center_distance > radius_a + radius_b {
-            return false;
-        }
-
-        center_distance =
-            (axis_dot_offset[0] * axis_dots[2 * 3 + 1] - axis_dot_offset[2] * axis_dots[1]).abs();
-        radius_a = extents_a[0] * abs_axis_dots[2 * 3 + 1] + extents_a[2] * abs_axis_dots[1];
-        radius_b = extents_b[0] * abs_axis_dots[3 + 2] + extents_b[2] * abs_axis_dots[3];
-        if center_distance > radius_a + radius_b {
-            return false;
-        }
-
-        center_distance =
-            (axis_dot_offset[0] * axis_dots[2 * 3 + 2] - axis_dot_offset[2] * axis_dots[2]).abs();
-        radius_a = extents_a[0] * abs_axis_dots[2 * 3 + 2] + extents_a[2] * abs_axis_dots[2];
-        radius_b = extents_b[0] * abs_axis_dots[3 + 1] + extents_b[1] * abs_axis_dots[3];
-        if center_distance > radius_a + radius_b {
-            return false;
-        }
-
-        center_distance =
-            (axis_dot_offset[1] * axis_dots[0] - axis_dot_offset[0] * axis_dots[3]).abs();
-        radius_a = extents_a[0] * abs_axis_dots[3] + extents_a[1] * abs_axis_dots[0];
-        radius_b =
-            extents_b[1] * abs_axis_dots[2 * 3 + 2] + extents_b[2] * abs_axis_dots[2 * 3 + 1];
-        if center_distance > radius_a + radius_b {
-            return false;
-        }
-
-        center_distance =
-            (axis_dot_offset[1] * axis_dots[1] - axis_dot_offset[0] * axis_dots[3 + 1]).abs();
-        radius_a = extents_a[0] * abs_axis_dots[3 + 1] + extents_a[1] * abs_axis_dots[1];
-        radius_b = extents_b[0] * abs_axis_dots[2 * 3 + 2] + extents_b[2] * abs_axis_dots[2 * 3];
-        if center_distance > radius_a + radius_b {
-            return false;
-        }
-
-        center_distance =
-            (axis_dot_offset[1] * axis_dots[2] - axis_dot_offset[0] * axis_dots[3 + 2]).abs();
-        radius_a = extents_a[0] * abs_axis_dots[3 + 2] + extents_a[1] * abs_axis_dots[2];
-        radius_b = extents_b[0] * abs_axis_dots[2 * 3 + 1] + extents_b[1] * abs_axis_dots[2 * 3];
-        center_distance
-            .partial_cmp(&(radius_a + radius_b))
-            .is_none_or(Ordering::is_le)
+        true
     }
     pub fn generate_orthonormal_basis(
         first_perpendicular: &mut Vec3,
@@ -398,18 +269,12 @@ impl IntersectionTests {
         }
 
         if axis.x.abs() >= axis.y.abs() {
-            let inverse_length = (axis.x * axis.x + axis.z * axis.z).sqrt().recip();
-            first_perpendicular.x = -axis.z * inverse_length;
-            first_perpendicular.y = 0.0;
-            first_perpendicular.z = axis.x * inverse_length;
+            *first_perpendicular = Vec3::new(-axis.z, 0.0, axis.x) * axis.xz().length_recip();
         } else {
-            let inverse_length = (axis.y * axis.y + axis.z * axis.z).sqrt().recip();
-            first_perpendicular.x = 0.0;
-            first_perpendicular.y = axis.z * inverse_length;
-            first_perpendicular.z = -axis.y * inverse_length;
+            *first_perpendicular = Vec3::new(0.0, axis.z, -axis.y) * axis.yz().length_recip();
         }
 
-        *second_perpendicular = Vec3::cross(*axis, *first_perpendicular);
+        *second_perpendicular = axis.cross(*first_perpendicular);
     }
     pub fn find_capsule_intersections(
         origin: Vec3,
@@ -420,8 +285,7 @@ impl IntersectionTests {
         let mut first_perpendicular = Vec3::default();
         let mut second_perpendicular = Vec3::default();
         let mut axis = capsule.axis.delta.get();
-        let axis_length_squared = axis.length_squared();
-        let axis_length = axis_length_squared * axis_length_squared.sqrt().recip();
+        let axis_length = axis.length();
         axis = axis.normalize();
         IntersectionTests::generate_orthonormal_basis(
             &mut first_perpendicular,
@@ -429,29 +293,18 @@ impl IntersectionTests {
             &mut axis,
             true,
         );
-        let local_direction = Vec3::new(
-            Vec3::dot(first_perpendicular, direction),
-            Vec3::dot(second_perpendicular, direction),
-            Vec3::dot(axis, direction),
-        );
-        let direction_length_squared = local_direction.length_squared();
-        let inverse_direction_length =
-            1.0 / (direction_length_squared * direction_length_squared.sqrt().recip());
-        let offset = origin - capsule.axis.start.get();
-        let local_origin = Vec3::new(
-            Vec3::dot(first_perpendicular, offset),
-            Vec3::dot(second_perpendicular, offset),
-            Vec3::dot(axis, offset),
-        );
+        let to_local = Mat3::from_cols(first_perpendicular, second_perpendicular, axis).transpose();
+        let local_direction = to_local * direction;
+        let inverse_direction_length = local_direction.length_recip();
+        let local_origin = to_local * (origin - capsule.axis.start.get());
         let radius_squared = capsule.radius.get() * capsule.radius.get();
 
         let mut root;
         let mut line_parameter;
         let mut height;
 
-        if local_direction.z.abs() as f64 >= 0.999999999999 {
-            height =
-                radius_squared - local_origin.x * local_origin.x - local_origin.y * local_origin.y;
+        if local_direction.z.abs() >= 1.0 {
+            height = radius_squared - local_origin.xy().length_squared();
             if height >= 0.0 {
                 root = height.sqrt();
                 hit_parameters[0] = -(local_origin.z + root) * inverse_direction_length;
@@ -462,12 +315,9 @@ impl IntersectionTests {
             return 0;
         }
 
-        let quadratic_a =
-            local_direction.x * local_direction.x + local_direction.y * local_direction.y;
-        let mut quadratic_b =
-            local_origin.x * local_direction.x + local_origin.y * local_direction.y;
-        let mut quadratic_c =
-            local_origin.x * local_origin.x + local_origin.y * local_origin.y - radius_squared;
+        let quadratic_a = local_direction.xy().length_squared();
+        let mut quadratic_b = local_origin.xy().dot(local_direction.xy());
+        let mut quadratic_c = local_origin.xy().length_squared() - radius_squared;
         let mut discriminant = quadratic_b * quadratic_b - quadratic_a * quadratic_c;
         if discriminant < 0.0 {
             return 0;
@@ -580,67 +430,20 @@ impl IntersectionTests {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-pub struct IntersectionTestsBoxAxes {
-    pub element: [Vec3; 3],
-}
-
-impl Index<usize> for IntersectionTestsBoxAxes {
-    type Output = Vec3;
-    fn index(&self, index: usize) -> &Vec3 {
-        &self.element[index]
-    }
-}
-
-impl IndexMut<usize> for IntersectionTestsBoxAxes {
-    fn index_mut(&mut self, index: usize) -> &mut Vec3 {
-        &mut self.element[index]
-    }
-}
-
-#[derive(Clone, Copy, Default)]
-pub struct IntersectionTestsBoxHalfExtents {
-    pub element: [f32; 3],
-}
-
-impl Index<usize> for IntersectionTestsBoxHalfExtents {
-    type Output = f32;
-    fn index(&self, index: usize) -> &f32 {
-        &self.element[index]
-    }
-}
-
-impl IndexMut<usize> for IntersectionTestsBoxHalfExtents {
-    fn index_mut(&mut self, index: usize) -> &mut f32 {
-        &mut self.element[index]
-    }
-}
-
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub struct IntersectionTestsOrientedBox {
     pub center: Vec3,
-    pub axes: IntersectionTestsBoxAxes,
-    pub half_extents: IntersectionTestsBoxHalfExtents,
+    pub axes: Mat3,
+    pub half_extents: Vec3,
 }
 
 impl IntersectionTestsOrientedBox {
     pub fn new(transform: Affine3, extents: BoxExtents) -> Self {
-        let mut this = Self::default();
-        this.axes[0] = transform.matrix3.x_axis;
-        this.axes[1] = transform.matrix3.y_axis;
-        this.axes[2] = transform.matrix3.z_axis;
-        this.half_extents[0] = (extents.high_x - extents.low_x).abs() * 0.5;
-        this.half_extents[1] = (extents.high_y - extents.low_y).abs() * 0.5;
-        this.half_extents[2] = (extents.high_z - extents.low_z).abs() * 0.5;
-        let low_corner = Vec3::new(extents.low_x, extents.low_y, extents.low_z);
-        this.center = transform.transform_point3(
-            low_corner
-                + Vec3::new(
-                    this.half_extents[0],
-                    this.half_extents[1],
-                    this.half_extents[2],
-                ),
-        );
-        this
+        let half_extents = (extents.high - extents.low).abs() * 0.5;
+        Self {
+            center: transform.transform_point3(extents.low + half_extents),
+            axes: transform.matrix3,
+            half_extents,
+        }
     }
 }

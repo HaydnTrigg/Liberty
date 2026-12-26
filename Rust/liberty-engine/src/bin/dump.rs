@@ -5,8 +5,7 @@ use std::fmt::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
-use glam::{Affine3, Mat3, Quat, Vec3};
-use liberty_engine::mathematics::EulerAngles;
+use glam::{Affine3, EulerRot, Mat3, Quat, Vec3};
 use liberty_engine::mathematics::{affine_to_floats, spline_squad, squad};
 use liberty_engine::meshes::{
     MeshBoundsComponent, MeshElement, SphereMeshData, TriangleMeshData, TriangleMeshItem,
@@ -473,9 +472,13 @@ fn dump_math(out: &Output) {
             v(&(random_matrix * a))
         )
         .unwrap();
-        let (x0, y0, z0) = EulerAngles::from_matrix(matrix, false);
-        let (x1, y1, z1) = EulerAngles::from_matrix(matrix, true);
-        let (x2, y2, z2) = EulerAngles::from_matrix(random_matrix, false);
+        let (x0, y0, z0) = matrix.to_euler(EulerRot::XYZEx);
+        let (x1, y1, z1) = (
+            PI.copysign(x0) - x0,
+            PI.copysign(y0) - y0,
+            PI.copysign(z0) - z0,
+        );
+        let (x2, y2, z2) = random_matrix.to_euler(EulerRot::XYZEx);
         writeln!(
             o,
             "E {} {} {} {} {} {} {} {} {}",

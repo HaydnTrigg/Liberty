@@ -1,14 +1,15 @@
 use std::cell::{Cell, RefCell};
+use std::f32::consts::PI;
 use std::rc::Rc;
 
-use liberty_engine::mathematics::{EulerAngles, Pose};
+use liberty_engine::mathematics::Pose;
 use liberty_engine::scene::animation::{
     AnimationComponent, ChannelObjectRef, IVirtualChannel, Target, TargetType,
 };
 use liberty_engine::scene::{EngineInstanceRef, JointInfo};
 
 use super::{AimAxis, AimDescription, IKMatrix, IKVector};
-use glam::{Mat3, Quat, Vec3};
+use glam::{EulerRot, Mat3, Quat, Vec3};
 use liberty_engine::mathematics::{quat_from_wxyz, quat_to_wxyz};
 
 const JOINT_SLOTS: usize = IKScriptLink::MAXIMUM_JOINTS as usize + 1;
@@ -133,92 +134,26 @@ impl IKScriptLink {
             .unwrap_or_else(|| panic!("The joint of the chain is not connected."))
     }
 
-    fn check_limits(joint: &JointInfo, angle_x: f32, angle_y: f32, angle_z: f32) -> i32 {
-        let mut result = 0;
-        if angle_x < joint.min0 || angle_x > joint.max0 {
-            result += 1;
-        }
-        if angle_y < joint.min1 || angle_y > joint.max1 {
-            result += 1;
-        }
-        if angle_z < joint.min2() || angle_z > joint.max2() {
-            result += 1;
-        }
-        result
-    }
-
-    fn matrix_from_euler_angles(angle_x: f32, angle_y: f32, angle_z: f32) -> Mat3 {
-        let sinx = (angle_x as f64).sin();
-        let cosx = (angle_x as f64).cos();
-        let siny = (angle_y as f64).sin();
-        let cosy = (angle_y as f64).cos();
-        let sinz = (angle_z as f64).sin();
-        let cosz = (angle_z as f64).cos();
-
-        let sysx = (siny * sinx) as f32;
-        let cxsz = (cosx * sinz) as f32;
-        let cxcz = (cosx * cosz) as f32;
-
-        Mat3::from_cols(
-            Vec3::new((cosy * cosz) as f32, (cosy * sinz) as f32, (-siny) as f32),
-            Vec3::new(
-                (sysx as f64 * cosz - cxsz as f64) as f32,
-                (sysx as f64 * sinz + cxcz as f64) as f32,
-                (cosy * sinx) as f32,
-            ),
-            Vec3::new(
-                (siny * cxcz as f64 + sinx * sinz) as f32,
-                (siny * cxsz as f64 - sinx * cosz) as f32,
-                (cosy * cosx) as f32,
-            ),
-        )
-    }
-
     fn enforce_limits(joint: &JointInfo, orientation: Mat3) -> Mat3 {
-        let (mut angle_x, mut angle_y, mut angle_z) = EulerAngles::from_matrix(orientation, false);
+        let minimum = Vec3::new(joint.min0, joint.min1, joint.min2());
+        let maximum = Vec3::new(joint.max0, joint.max1, joint.max2());
+        let violations = |angles: Vec3| {
+            (angles.cmplt(minimum) | angles.cmpgt(maximum))
+                .bitmask()
+                .count_ones()
+        };
 
-        let violations = Self::check_limits(joint, angle_x, angle_y, angle_z);
-        if violations != 0 {
-            let (alternate_x, alternate_y, alternate_z) =
-                EulerAngles::from_matrix(orientation, true);
-            if Self::check_limits(joint, alternate_x, alternate_y, alternate_z) <= violations {
-                angle_x = alternate_x;
-                angle_y = alternate_y;
-                angle_z = alternate_z;
-            }
+        let mut angles = Vec3::from(orientation.to_euler(EulerRot::XYZEx));
+        let alternate = Vec3::splat(PI).copysign(angles) - angles;
+        if violations(angles) != 0 && violations(alternate) <= violations(angles) {
+            angles = alternate;
         }
-
-        let mut limit = false;
-        if angle_x < joint.min0 {
-            angle_x = joint.min0;
-            limit = true;
-        }
-        if angle_x > joint.max0 {
-            angle_x = joint.max0;
-            limit = true;
-        }
-        if angle_y < joint.min1 {
-            angle_y = joint.min1;
-            limit = true;
-        }
-        if angle_y > joint.max1 {
-            angle_y = joint.max1;
-            limit = true;
-        }
-        if angle_z < joint.min2() {
-            angle_z = joint.min2();
-            limit = true;
-        }
-        if angle_z > joint.max2() {
-            angle_z = joint.max2();
-            limit = true;
+        if violations(angles) == 0 {
+            return orientation;
         }
 
-        if limit {
-            Self::matrix_from_euler_angles(angle_x, angle_y, angle_z)
-        } else {
-            orientation
-        }
+        let limited = angles.max(minimum).min(maximum);
+        Mat3::from_euler(EulerRot::XYZEx, limited.x, limited.y, limited.z)
     }
 
     fn compute_goal_orientation(look: Vec3, orientation: Mat3, axis: Option<AimAxis>) -> Mat3 {
@@ -228,25 +163,16 @@ impl IKScriptLink {
 
         if axis == Some(AimAxis::I) {
             axis_i = look;
-            let k = orientation.z_axis;
-            let mut j = Vec3::cross(k, axis_i);
-            j = j.normalize();
-            axis_j = j;
-            axis_k = Vec3::cross(axis_i, axis_j);
+            axis_j = orientation.z_axis.cross(axis_i).normalize();
+            axis_k = axis_i.cross(axis_j);
         } else if axis == Some(AimAxis::J) {
             axis_j = look;
-            let i = orientation.x_axis;
-            let mut k = Vec3::cross(i, axis_j);
-            k = k.normalize();
-            axis_k = k;
-            axis_i = Vec3::cross(axis_j, axis_k);
+            axis_k = orientation.x_axis.cross(axis_j).normalize();
+            axis_i = axis_j.cross(axis_k);
         } else if axis == Some(AimAxis::K) {
             axis_k = look;
-            let j = orientation.y_axis;
-            let mut i = Vec3::cross(j, axis_k);
-            i = i.normalize();
-            axis_i = i;
-            axis_j = Vec3::cross(axis_k, axis_i);
+            axis_i = orientation.y_axis.cross(axis_k).normalize();
+            axis_j = axis_k.cross(axis_i);
         } else {
             return orientation;
         }
@@ -255,39 +181,26 @@ impl IKScriptLink {
     }
 
     fn logarithm(rotation: Quat) -> Vec3 {
-        if ((1.0f32 - rotation.w) as f64).abs() < 1e-5 {
+        if (1.0 - rotation.w).abs() < 1e-5 {
             return Vec3::ZERO;
         }
-        let scale =
-            ((rotation.w as f64).acos() / ((1.0 - Self::square(rotation.w)) as f64).sqrt()) as f32;
-        scale * Vec3::new(rotation.x, rotation.y, rotation.z)
+        rotation.w.acos() / (1.0 - Self::square(rotation.w)).sqrt() * rotation.xyz()
     }
 
     fn exponential(rotation_vector: Vec3) -> Quat {
         let magnitude = rotation_vector.length();
-        if magnitude as f64 > 1e-5 {
-            let scale = ((magnitude as f64).sin() / magnitude as f64) as f32;
-            let scaled = scale * rotation_vector;
-            return Quat::from_xyzw(
-                scaled.x,
-                scaled.y,
-                scaled.z,
-                (magnitude as f64).cos() as f32,
-            );
+        if magnitude > 1e-5 {
+            let scaled = magnitude.sin() / magnitude * rotation_vector;
+            return Quat::from_vec4(scaled.extend(magnitude.cos()));
         }
         Quat::IDENTITY
     }
 
     fn relative_rotation(source: Quat, target: Quat) -> Vec3 {
-        let closest_target = if source.w * target.w
-            + source.x * target.x
-            + source.y * target.y
-            + source.z * target.z
-            >= 0.0
-        {
+        let closest_target = if source.dot(target) >= 0.0 {
             target
         } else {
-            Quat::from_xyzw(-target.x, -target.y, -target.z, -target.w)
+            -target
         };
 
         2.0 * Self::logarithm(closest_target * source.conjugate())
@@ -406,8 +319,7 @@ impl IKScriptLink {
 
         let mut out_of_whack = false;
         if compute_position {
-            let total = goal - positions[effector];
-            out_of_whack = total.length() as f64 > 1e-3;
+            out_of_whack = goal.distance(positions[effector]) > 1e-3;
         }
 
         let goal_rotation = Quat::from_mat3(&goal_orientation);
@@ -415,7 +327,7 @@ impl IKScriptLink {
         if !out_of_whack && compute_orientation {
             let turn =
                 Self::relative_rotation(Quat::from_mat3(&orientations[effector]), goal_rotation);
-            out_of_whack = turn.length() as f64 > 1e-2;
+            out_of_whack = turn.length() > 1e-2;
         }
 
         if !out_of_whack {
@@ -429,7 +341,7 @@ impl IKScriptLink {
         let orientation_row = if compute_position { 3 } else { 0 };
 
         let mut step_count = 1i32;
-        let mut step_size = (1.0 / step_count as f64) as f32;
+        let mut step_size = 1.0 / step_count as f32;
         let mut percent_goal = 0.0f32;
 
         let mut jacobian = IKMatrix::new(coordinate_count, degrees_of_freedom);
@@ -521,7 +433,7 @@ impl IKScriptLink {
             }
 
             loop {
-                step_fraction = (step_fraction as f64 * 0.5) as f32;
+                step_fraction *= 0.5;
 
                 let mut d_position = goal - positions[effector];
                 d_position /= step_count.max(1) as f32;
@@ -611,16 +523,15 @@ impl IKScriptLink {
                 delta_error = error - last_error;
                 last_error = error;
 
-                if !(error as f64 > 1e-2 && (delta_error as f64) < -1e-5) {
+                if !(error > 1e-2 && delta_error < -1e-5) {
                     break;
                 }
             }
 
             percent_goal += step_fraction * step_size;
 
-            let left = 1.0 - percent_goal;
-            step_size = if left < step_size { left } else { step_size };
-            finished = (percent_goal as f64 - 1.0).abs() <= 1e-2 || delta_error >= 0.0;
+            step_size = step_size.min(1.0 - percent_goal);
+            finished = (percent_goal - 1.0).abs() <= 1e-2 || delta_error >= 0.0;
         }
 
         element = 0;

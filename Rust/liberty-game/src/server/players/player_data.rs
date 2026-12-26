@@ -107,8 +107,7 @@ use crate::server::players::exe_folder;
 use crate::server::space::GameServer;
 use crate::server::space::ServerObject;
 use crate::server::space::ServerSpace;
-use glam::{Mat3, Vec3};
-use liberty_engine::mathematics::EulerAngles;
+use glam::{EulerRot, Mat3, Vec3};
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
 use liberty_files::ini::Numbers;
@@ -194,7 +193,6 @@ impl PlayerData {
     const UNCOUNTED_STACK_SIZE: i32 = 1000000;
     const MAXIMUM_ACCOUNT_NAME_LENGTH: i32 = 39;
     const MAXIMUM_DAMAGE_SCALE: f32 = 2.0;
-    pub const DEGREES_PER_RADIAN: f32 = 57.295776;
     pub fn with_body_parts<R>(f: impl FnOnce(&RefCell<Vec<Rc<BodyPartKey>>>) -> R) -> R {
         PLAYER_DATA_BODY_PARTS.with(f)
     }
@@ -862,14 +860,14 @@ impl PlayerData {
                 )),
             );
             ship_orientation = object.get_orientation();
-            let (x, y, z) = EulerAngles::from_matrix(ship_orientation, false);
+            let (x, y, z) = ship_orientation.to_euler(EulerRot::XYZEx);
             writer.write_string(
                 Some("rotate"),
                 Some(&format!(
                     "{},{},{}",
-                    PlayerFiles::save_number((x * Self::DEGREES_PER_RADIAN) as f64),
-                    PlayerFiles::save_number((y * Self::DEGREES_PER_RADIAN) as f64),
-                    PlayerFiles::save_number((z * Self::DEGREES_PER_RADIAN) as f64)
+                    PlayerFiles::save_number(x.to_degrees() as f64),
+                    PlayerFiles::save_number(y.to_degrees() as f64),
+                    PlayerFiles::save_number(z.to_degrees() as f64)
                 )),
             );
             writer.write_line(None);

@@ -11,9 +11,8 @@ use crate::network::PacketBase;
 use crate::network::PacketCostume;
 use crate::network::PacketEquipItem;
 use crate::network::PacketEquipList;
-use crate::network::PacketQuaternion;
-use crate::network::PacketVector;
 use crate::network::read_cell;
+use glam::{Quat, Vec3};
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -26,8 +25,8 @@ pub struct CreateObjectPacketBase {
     pub reputation: Cell<i32>,
     pub costume: Rc<PacketCostume>,
     pub voice_id: Cell<u32>,
-    pub position: Cell<PacketVector>,
-    pub orientation: Cell<PacketQuaternion>,
+    pub position: Cell<Vec3>,
+    pub orientation: Cell<Quat>,
     pub hit_points: Cell<i32>,
     pub shield: Cell<Option<ShieldState>>,
     pub loadout: Cell<u32>,
@@ -45,8 +44,8 @@ impl CreateObjectPacketBase {
             reputation: Cell::new(0),
             costume: PacketCostume::new(),
             voice_id: Cell::new(0),
-            position: Cell::new(PacketVector::default()),
-            orientation: Cell::new(PacketQuaternion::new()),
+            position: Cell::new(Vec3::ZERO),
+            orientation: Cell::new(Quat::IDENTITY),
             hit_points: Cell::new(0),
             shield: Cell::new(None),
             loadout: Cell::new(0),
