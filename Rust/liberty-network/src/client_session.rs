@@ -20,7 +20,6 @@ struct Event {
 #[derive(Clone, Copy)]
 struct PingState {
     send_time: i64,
-    receive_time: i64,
     send_count: u32,
     receive_count: u32,
     last_delay: i64,
@@ -30,7 +29,6 @@ impl PingState {
     fn fresh() -> PingState {
         PingState {
             send_time: tick_count64(),
-            receive_time: 0,
             send_count: 0,
             receive_count: 0,
             last_delay: 0,
@@ -69,7 +67,6 @@ impl ClientSession {
                     disposed: false,
                     ping: PingState {
                         send_time: 0,
-                        receive_time: 0,
                         send_count: 0,
                         receive_count: 0,
                         last_delay: 0,
@@ -142,12 +139,11 @@ impl ClientSession {
     }
 
     pub fn ping_delay(&self) -> u32 {
-        let mut state = self.shared.sync.lock().unwrap();
+        let state = self.shared.sync.lock().unwrap();
         if state.ping.send_count == 0 {
             return 0;
         }
         if state.ping.send_count == state.ping.receive_count {
-            state.ping.last_delay = state.ping.receive_time - state.ping.send_time;
             return state.ping.last_delay as u32;
         }
         (tick_count64() - state.ping.send_time).max(state.ping.last_delay) as u32
@@ -352,7 +348,7 @@ fn received(shared: &ClientShared, _from: &Connection, kind: FrameKind, body: Ve
         }
         FrameKind::Pong => {
             let mut state = shared.sync.lock().unwrap();
-            state.ping.receive_time = tick_count64();
+            state.ping.last_delay = tick_count64() - state.ping.send_time;
             state.ping.receive_count = state.ping.receive_count.wrapping_add(1);
         }
         _ => {}
