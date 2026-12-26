@@ -60,6 +60,6 @@ overflow-checks = false
 
 [profile.web]
 inherits = "release"
-opt-level = "s"
+opt-level = 3
 lto = "fat"
 codegen-units = 1

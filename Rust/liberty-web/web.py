@@ -5,18 +5,24 @@ import http.server
 import json
 import mimetypes
 import pathlib
+import platform
 import re
 import shutil
 import ssl
 import subprocess
+import tarfile
 import urllib.parse
+import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WWW = ROOT / "Rust" / "liberty-web" / "www"
 EXE_FILES = [ROOT / "Rust" / "liberty-host" / name for name in ("Liberty.ini", "dacom.ini", "newplayer.fl")]
 ICON_FILE = ROOT / "Rust" / "liberty-host" / "liberty.ico"
 PAGE_FILES = ["index.html", "page.css", "page.js", "audio.js", "worker.js", "audio-worklet.js", "wireframe.bin"]
-BUILDS = {"release": ("pkg", ["--profile", "web"]), "debug": ("pkg-debug", ["--dev"])}
+BUILDS = {"release": ("pkg", ["--profile", "web"], True), "debug": ("pkg-debug", ["--dev"], False)}
+BINARYEN_VERSION = "version_134.a"
+BINARYEN_PLATFORMS = {"x86_64-windows", "arm64-windows", "x86_64-linux", "aarch64-linux", "x86_64-macos", "arm64-macos"}
+WASM_OPT_ARGUMENTS = ["-O3", "--enable-simd"]
 PROGRAM_FILES = ["liberty_web.js", "liberty_web_bg.wasm"]
 PROBE_FILES = ["probe.html"]
 COMPRESSED = {".html", ".css", ".js", ".json", ".wasm", ".ini", ".fl", ".txt"}
@@ -42,11 +48,38 @@ def set_list_server(ini, address):
     ini.write_text(text[:section.start(1)] + body + text[section.end(1):], encoding="utf-8", newline="")
 
 
+def binaryen_platform():
+    system = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}.get(platform.system())
+    machine = platform.machine().lower()
+    if machine in ("x86_64", "amd64"):
+        machine = "x86_64"
+    elif machine in ("arm64", "aarch64"):
+        machine = "aarch64" if system == "linux" else "arm64"
+    name = f"{machine}-{system}"
+    if name not in BINARYEN_PLATFORMS:
+        raise SystemExit(f"no binaryen {BINARYEN_VERSION} build for {platform.system()} {platform.machine()}")
+    return name
+
+
+def wasm_opt():
+    folder = ROOT / "target" / "binaryen" / BINARYEN_VERSION
+    program = folder / f"binaryen-{BINARYEN_VERSION}" / "bin" / ("wasm-opt.exe" if platform.system() == "Windows" else "wasm-opt")
+    if not program.is_file():
+        name = binaryen_platform()
+        url = f"https://github.com/WebAssembly/binaryen/releases/download/{BINARYEN_VERSION}/binaryen-{BINARYEN_VERSION}-{name}.tar.gz"
+        with urllib.request.urlopen(url) as response, tarfile.open(fileobj=response, mode="r|gz") as tar:
+            tar.extractall(folder, filter="data")
+    return program
+
+
 def build(options):
     features = ["--features", "testing"] if options.testing else []
     output = pathlib.Path(options.folder).resolve()
-    for folder, profile in (BUILDS[name] for name in options.builds):
+    for folder, profile, optimize in (BUILDS[name] for name in options.builds):
         subprocess.run(["wasm-pack", "build", str(WWW.parent), "--target", "web", "--out-dir", f"www/{folder}", "--no-typescript", *profile, *features], check=True, cwd=ROOT)
+        if optimize:
+            program = WWW / folder / "liberty_web_bg.wasm"
+            subprocess.run([wasm_opt(), *WASM_OPT_ARGUMENTS, program, "-o", program], check=True)
         (output / folder).mkdir(parents=True, exist_ok=True)
         for name in PROGRAM_FILES:
             shutil.copyfile(WWW / folder / name, output / folder / name)

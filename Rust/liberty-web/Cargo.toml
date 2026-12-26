@@ -27,7 +27,7 @@ testing = ["liberty-client/testing", "liberty-audio/testing", "liberty-files/tes
 workspace = true
 
 [package.metadata.wasm-pack.profile.release]
-wasm-opt = ["-O", "--skip-pass=precompute"]
+wasm-opt = false
 
 [package.metadata.wasm-pack.profile.custom]
-wasm-opt = ["-O", "--skip-pass=precompute"]
+wasm-opt = false
