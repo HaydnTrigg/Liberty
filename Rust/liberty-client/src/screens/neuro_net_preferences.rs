@@ -1571,15 +1571,10 @@ impl NeuroNetPreferences {
         let Some(options) = self.page_options() else {
             return 0;
         };
-        let count = options
+        options
             .iter()
             .rposition(|option| is_listed(option.ids.get()))
-            .map_or(0, |last| last as i32 + 1);
-        if self.shown_page.get() == PreferencesButton::Video {
-            count
-        } else {
-            count.min(Self::OPTION_ROW_COUNT)
-        }
+            .map_or(0, |last| last as i32 + 1)
     }
     pub fn scroll_options(&self, first_option: i32) {
         let offered_count = self.offered_option_count();
@@ -2397,8 +2392,14 @@ impl NeuroNetPreferences {
         if applied > 0.999 { 1.0 } else { 0.0 }
     }
     pub fn find_interface_row(window: &Rc<NeuroNetPreferences>, ids: StringId) -> i32 {
+        let options = window.interface_options.borrow();
+        let first = window.first_shown_option.get() as usize;
         (0..Self::OPTION_ROW_COUNT)
-            .find(|&row_index| element(&window.interface_options, row_index).ids.get() == ids)
+            .find(|&row_index| {
+                options
+                    .get(first + row_index as usize)
+                    .is_some_and(|option| option.ids.get() == ids)
+            })
             .unwrap_or(-1)
     }
     pub fn get_default_detail() -> f32 {
@@ -3731,6 +3732,11 @@ impl NeuroNetPreferencesControlSet {
         self.option_small_buttons[row].move_to(offset);
         self.option_small_button_texts[row].move_to(offset);
         self.option_toggle_texts[row].move_to(offset);
+        let choice = &self.option_choices[row];
+        choice.cycle.move_to(offset);
+        choice.r#box.move_to(offset * 2.0);
+        choice.cycle_box.move_to(offset * 2.0);
+        choice.text.move_to(offset);
     }
     fn set_option_row_grayed(&self, row: usize, grayed: bool) {
         let color = if grayed {
