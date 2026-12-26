@@ -446,7 +446,8 @@ impl GraphicsDevice {
             }
         };
         let (samples, scale) = (anti_aliasing.samples(), anti_aliasing.scale());
-        width * scale <= self.max_texture_size
+        (scale == 1 || !cfg!(target_arch = "wasm32"))
+            && width * scale <= self.max_texture_size
             && height * scale <= self.max_texture_size
             && (samples == 1
                 || flags(COLOR_FORMAT)
