@@ -77,7 +77,8 @@ impl InstanceJoint {
                     - transform.matrix3 * info.child_point;
             }
             JointType::Spherical => {
-                transform.matrix3 = Mat3::from_quat(self.rotation()) * info.relative_orientation;
+                transform.matrix3 =
+                    Mat3::from_quat(self.rotation().normalize()) * info.relative_orientation;
                 transform.translation = info.parent_point - transform.matrix3 * info.child_point;
             }
             JointType::Translational => {
@@ -85,7 +86,8 @@ impl InstanceJoint {
                 transform.translation = info.child_point + self.position();
             }
             JointType::Loose => {
-                transform.matrix3 = Mat3::from_quat(self.rotation()) * info.relative_orientation;
+                transform.matrix3 =
+                    Mat3::from_quat(self.rotation().normalize()) * info.relative_orientation;
                 transform.translation = info.child_point + self.position();
             }
             JointType::None => return false,
