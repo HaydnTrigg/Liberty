@@ -1,61 +1,52 @@
 use std::collections::HashMap;
 
-use epaint::{ImageData, ImageDelta, Mesh, Vertex};
+use egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor};
+use epaint::{ClippedPrimitive, ImageData, ImageDelta, Mesh, Primitive, TextureId, Vertex};
 
 use crate::graphics_device::{COLOR_FORMAT, DEPTH_FORMAT};
 use crate::interop::{GpuContext, Recorder, Viewport};
-use crate::shaders::ShaderCode;
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum TextBlend {
-    Tile,
-    Rich,
-}
 
 struct Atlas {
     texture: wgpu::Texture,
-    group: wgpu::BindGroup,
+    view: wgpu::TextureView,
+    version: u64,
+}
+
+struct PooledRenderer {
+    renderer: Renderer,
+    texture: TextureId,
+    version: u64,
 }
 
 pub(crate) struct TextPainter {
-    module: wgpu::ShaderModule,
-    group_layout: wgpu::BindGroupLayout,
-    layout: wgpu::PipelineLayout,
     atlas: Option<Atlas>,
-    pipelines: HashMap<(TextBlend, u32), wgpu::RenderPipeline>,
+    pools: HashMap<u32, Vec<PooledRenderer>>,
+    used: HashMap<u32, usize>,
+    submission: u64,
 }
 
+const NEAREST: wgpu::SamplerDescriptor = wgpu::SamplerDescriptor {
+    label: Some("text atlas"),
+    address_mode_u: wgpu::AddressMode::ClampToEdge,
+    address_mode_v: wgpu::AddressMode::ClampToEdge,
+    address_mode_w: wgpu::AddressMode::ClampToEdge,
+    mag_filter: wgpu::FilterMode::Nearest,
+    min_filter: wgpu::FilterMode::Nearest,
+    mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+    lod_min_clamp: 0.0,
+    lod_max_clamp: 32.0,
+    compare: None,
+    anisotropy_clamp: 1,
+    border_color: None,
+};
+
 impl TextPainter {
-    pub fn new(context: &GpuContext) -> Self {
-        let device = &context.device;
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("Text"),
-            source: wgpu::ShaderSource::Wgsl(ShaderCode::load("Text").into()),
-        });
-        let group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("text atlas"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            }],
-        });
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("text"),
-            bind_group_layouts: &[Some(&group_layout)],
-            immediate_size: 0,
-        });
+    pub fn new() -> Self {
         Self {
-            module,
-            group_layout,
-            layout,
             atlas: None,
-            pipelines: HashMap::new(),
+            pools: HashMap::new(),
+            used: HashMap::new(),
+            submission: u64::MAX,
         }
     }
 
@@ -69,7 +60,27 @@ impl TextPainter {
         let ImageData::Color(image) = &delta.image;
         let [width, height] = image.resolution().map(|size| size as u32);
         if delta.pos.is_none() {
-            self.atlas = Some(self.create_atlas(context, width, height));
+            let version = self.atlas.as_ref().map_or(0, |atlas| atlas.version + 1);
+            let texture = context.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("text atlas"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+            self.atlas = Some(Atlas {
+                texture,
+                view,
+                version,
+            });
         }
         let Some(atlas) = &self.atlas else {
             return;
@@ -102,143 +113,96 @@ impl TextPainter {
         );
     }
 
-    fn create_atlas(&self, context: &GpuContext, width: u32, height: u32) -> Atlas {
-        let texture = context.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("text atlas"),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let group = context
-            .device
-            .create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("text atlas"),
-                layout: &self.group_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                }],
-            });
-        Atlas { texture, group }
-    }
-
-    fn prepare_pipeline(&mut self, context: &GpuContext, blend: TextBlend, samples: u32) {
-        let module = &self.module;
-        let layout = &self.layout;
-        self.pipelines.entry((blend, samples)).or_insert_with(|| {
-            let alpha = wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::SrcAlpha,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            };
-            context
-                .device
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some("text"),
-                    layout: Some(layout),
-                    vertex: wgpu::VertexState {
-                        module,
-                        entry_point: Some("text_vertex_main"),
-                        compilation_options: Default::default(),
-                        buffers: &[Some(wgpu::VertexBufferLayout {
-                            array_stride: size_of::<Vertex>() as u64,
-                            step_mode: wgpu::VertexStepMode::Vertex,
-                            attributes: &wgpu::vertex_attr_array![
-                                0 => Float32x2,
-                                1 => Float32x2,
-                                2 => Unorm8x4
-                            ],
-                        })],
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module,
-                        entry_point: Some("text_pixel_main"),
-                        compilation_options: wgpu::PipelineCompilationOptions {
-                            constants: &[("tile", f64::from(u8::from(blend == TextBlend::Tile)))],
-                            ..Default::default()
-                        },
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: COLOR_FORMAT,
-                            blend: Some(wgpu::BlendState {
-                                color: alpha,
-                                alpha,
-                            }),
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                    }),
-                    primitive: wgpu::PrimitiveState {
-                        cull_mode: None,
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(wgpu::DepthStencilState {
-                        format: DEPTH_FORMAT,
-                        depth_write_enabled: Some(false),
-                        depth_compare: Some(wgpu::CompareFunction::Always),
-                        stencil: wgpu::StencilState::default(),
-                        bias: wgpu::DepthBiasState::default(),
-                    }),
-                    multisample: wgpu::MultisampleState {
-                        count: samples,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
-        });
-    }
-
     pub fn draw(
         &mut self,
         context: &GpuContext,
         recorder: &mut Recorder,
         mesh: &Mesh,
-        blend: TextBlend,
         viewport: Viewport,
         target: Viewport,
     ) {
-        if mesh.indices.is_empty() || self.atlas.is_none() {
+        let Some(atlas) = &self.atlas else {
+            return;
+        };
+        if mesh.indices.is_empty() {
             return;
         }
-        let scale = [2.0 / viewport.width, -2.0 / viewport.height];
-        let vertices: Vec<Vertex> = mesh
-            .vertices
-            .iter()
-            .map(|vertex| Vertex {
-                pos: epaint::pos2(
-                    (vertex.pos.x - viewport.top_left_x) * scale[0] - 1.0,
-                    (vertex.pos.y - viewport.top_left_y) * scale[1] + 1.0,
-                ),
-                ..*vertex
-            })
-            .collect();
+        if self.submission != recorder.submission() {
+            self.submission = recorder.submission();
+            self.used.clear();
+        }
         let device = &context.device;
-        let vertices = recorder.vertex_ring.upload(
-            device,
-            bytemuck::cast_slice(&vertices),
-            size_of::<Vertex>() as u64,
-        );
-        let indices = recorder
-            .index_ring
-            .upload(device, bytemuck::cast_slice(&mesh.indices), 4);
         let samples = recorder.samples();
-        self.prepare_pipeline(context, blend, samples);
-        let atlas = self.atlas.as_ref().expect("the atlas is made");
-        recorder.draw_text(
-            &self.pipelines[&(blend, samples)],
-            &atlas.group,
-            (&vertices.1, vertices.2),
-            (&indices.1, indices.2),
-            mesh.indices.len() as u32,
-            &target,
+        let used = self.used.entry(samples).or_default();
+        let pool = self.pools.entry(samples).or_default();
+        if pool.len() == *used {
+            let mut renderer = Renderer::new(
+                device,
+                COLOR_FORMAT,
+                RendererOptions {
+                    msaa_samples: samples,
+                    depth_stencil_format: Some(DEPTH_FORMAT),
+                    dithering: false,
+                    predictable_texture_filtering: true,
+                },
+            );
+            let texture =
+                renderer.register_native_texture_with_sampler_options(device, &atlas.view, NEAREST);
+            pool.push(PooledRenderer {
+                renderer,
+                texture,
+                version: atlas.version,
+            });
+        }
+        let pooled = &mut pool[*used];
+        *used += 1;
+        if pooled.version != atlas.version {
+            pooled
+                .renderer
+                .update_egui_texture_from_wgpu_texture_with_sampler_options(
+                    device,
+                    &atlas.view,
+                    NEAREST,
+                    pooled.texture,
+                );
+            pooled.version = atlas.version;
+        }
+
+        let size = [atlas.texture.width() as f32, atlas.texture.height() as f32];
+        let offset = epaint::vec2(
+            target.top_left_x - viewport.top_left_x,
+            target.top_left_y - viewport.top_left_y,
         );
+        let placed = Mesh {
+            indices: mesh.indices.clone(),
+            vertices: mesh
+                .vertices
+                .iter()
+                .map(|vertex| Vertex {
+                    pos: vertex.pos + offset,
+                    uv: epaint::pos2(vertex.uv.x / size[0], vertex.uv.y / size[1]),
+                    color: vertex.color,
+                })
+                .collect(),
+            texture_id: pooled.texture,
+        };
+        let jobs = [ClippedPrimitive {
+            clip_rect: epaint::Rect::from_min_size(
+                epaint::pos2(target.top_left_x, target.top_left_y),
+                epaint::vec2(target.width, target.height),
+            ),
+            primitive: Primitive::Mesh(placed),
+        }];
+        let screen = ScreenDescriptor {
+            size_in_pixels: recorder.target_size(),
+            pixels_per_point: recorder.scale(),
+        };
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("text"),
+        });
+        pooled
+            .renderer
+            .update_buffers(device, &context.queue, &mut encoder, &jobs, &screen);
+        recorder.draw_external(|pass| pooled.renderer.render(pass, &jobs, &screen));
     }
 }

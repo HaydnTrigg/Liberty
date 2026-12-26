@@ -1,5 +1,4 @@
 use epaint::{Color32, ImageDelta, Mesh, Pos2, TextOptions, TextureAtlas, Vec2, pos2};
-use liberty_graphics::TextBlend;
 use liberty_platform::fonts::{self, GRAY_LEVELS, Glyph};
 use liberty_platform::interop::Rect;
 use liberty_rendering::interop::RenderHost;
@@ -14,11 +13,51 @@ const ATLAS_RESET_FILL: f32 = 0.75;
 
 const STRETCH_BIAS: f32 = 1.0 / 1024.0;
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TextLook {
+    Tile,
+    Rich([u8; 3]),
+}
+
+impl TextLook {
+    fn texel(self, level: u8) -> Color32 {
+        match self {
+            TextLook::Tile => {
+                let five = (f32::from(level) / 8.0).floor() / 31.0;
+                let truncated = f32::from_bits(five.to_bits() & 0xFFFF_E000);
+                let value = (truncated * 255.0).round_ties_even() as u8;
+                let alpha = if level > 0 { u8::MAX } else { 0 };
+                Color32::from_rgba_premultiplied(value, value, value, alpha)
+            }
+            TextLook::Rich(color) => {
+                rich_texel(color.map(|channel| (u32::from(channel) * u32::from(level) / 255) as u8))
+            }
+        }
+    }
+}
+
+fn solid_texel(look: TextLook) -> Pos2 {
+    GLYPH_ATLAS.with(|atlas| {
+        atlas
+            .borrow_mut()
+            .texel(AtlasKey::Solid(look), [1, 1], |_, _| look.texel(u8::MAX))
+    })
+}
+
+fn rich_texel(color: [u8; 3]) -> Color32 {
+    if color.iter().all(|&channel| channel < 8) {
+        return Color32::TRANSPARENT;
+    }
+    let [red, green, blue] = color;
+    Color32::from_rgba_premultiplied(red, green, blue, u8::MAX)
+}
+
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum AtlasKey {
-    Glyph(u32, u16),
-    Patch(u32, Vec<(u16, i32)>, i32),
+    Glyph(u32, u16, TextLook),
+    Patch(u32, Vec<(u16, i32)>, i32, TextLook),
     Image(u32),
+    Solid(TextLook),
 }
 
 struct GlyphAtlas {
@@ -104,10 +143,6 @@ fn intersect(left: Rect, right: Rect) -> Rect {
     }
 }
 
-fn level(value: u8) -> Color32 {
-    Color32::from_rgba_premultiplied(value, value, value, value)
-}
-
 fn coverage(glyph: &Glyph, column: i32, row: i32) -> u8 {
     if column < 0 || row < 0 || column >= glyph.width || row >= glyph.height {
         return 0;
@@ -116,7 +151,13 @@ fn coverage(glyph: &Glyph, column: i32, row: i32) -> u8 {
 }
 
 pub fn text_color(red: u8, green: u8, blue: u8, alpha: u8) -> Color32 {
-    Color32::from_rgba_premultiplied(red, green, blue, alpha)
+    let premultiply = |channel: u8| ((u32::from(channel) * u32::from(alpha) + 127) / 255) as u8;
+    Color32::from_rgba_premultiplied(
+        premultiply(red),
+        premultiply(green),
+        premultiply(blue),
+        alpha,
+    )
 }
 
 pub struct RichImage<'a> {
@@ -134,6 +175,7 @@ struct Placed {
 
 struct Run {
     font: u32,
+    look: TextLook,
     baseline: i32,
     color: Color32,
     clip: Rect,
@@ -176,21 +218,22 @@ impl TextMesh {
         );
     }
 
-    pub fn rect(&mut self, area: Rect, color: Color32) {
-        self.quad(area, pos2(0.0, 0.0), Vec2::ZERO, color, area);
+    pub fn rect(&mut self, area: Rect, look: TextLook, color: Color32) {
+        self.quad(area, solid_texel(look), Vec2::ZERO, color, area);
     }
 
     pub fn text(
         &mut self,
         font: &fonts::Font,
-        x: i32,
-        y: i32,
+        [x, y]: [i32; 2],
         units: &[u16],
+        look: TextLook,
         color: Color32,
         clip: Rect,
     ) {
         let run = Run {
             font: font.id(),
+            look,
             baseline: y + font.metrics().ascent,
             color,
             clip,
@@ -228,7 +271,7 @@ impl TextMesh {
                 right: pen,
                 bottom: top + line.thickness,
             };
-            self.quad(area, pos2(0.0, 0.0), Vec2::ZERO, color, clip);
+            self.quad(area, solid_texel(look), Vec2::ZERO, color, clip);
         }
     }
 
@@ -263,10 +306,11 @@ impl TextMesh {
         let glyph = &item.glyph;
         let texel = GLYPH_ATLAS.with(|atlas| {
             atlas.borrow_mut().texel(
-                AtlasKey::Glyph(run.font, item.unit),
+                AtlasKey::Glyph(run.font, item.unit, run.look),
                 [glyph.width as usize, glyph.height as usize],
                 |column, row| {
-                    level(GRAY_LEVELS[coverage(glyph, column as i32, row as i32) as usize])
+                    run.look
+                        .texel(GRAY_LEVELS[coverage(glyph, column as i32, row as i32) as usize])
                 },
             )
         });
@@ -304,6 +348,7 @@ impl TextMesh {
                 .map(|item| (item.unit, item.left - from))
                 .collect(),
             to - from,
+            run.look,
         );
         let texel = GLYPH_ATLAS.with(|atlas| {
             atlas.borrow_mut().texel(
@@ -321,7 +366,7 @@ impl TextMesh {
                             value += (255 - value) * i32::from(GRAY_LEVELS[covered as usize]) / 255;
                         }
                     }
-                    level(value as u8)
+                    run.look.texel(value as u8)
                 },
             )
         });
@@ -347,12 +392,7 @@ impl TextMesh {
                 .borrow_mut()
                 .texel(AtlasKey::Image(image.id), [width, height], |column, row| {
                     let pixel = image.pixels[row * width + column];
-                    Color32::from_rgba_premultiplied(
-                        (pixel >> 16) as u8,
-                        (pixel >> 8) as u8,
-                        pixel as u8,
-                        u8::MAX,
-                    )
+                    rich_texel([(pixel >> 16) as u8, (pixel >> 8) as u8, pixel as u8])
                 })
         });
         self.cover(intersect(area, clip));
@@ -411,13 +451,11 @@ impl TextMesh {
         }
     }
 
-    pub fn draw(&self, blend: TextBlend) {
+    pub fn draw(&self) {
         if self.mesh.is_empty() || !RenderHost::started() {
             return;
         }
         GLYPH_ATLAS.with(|atlas| atlas.borrow_mut().upload());
-        RenderHost::pipeline()
-            .borrow_mut()
-            .draw_text(&self.mesh, blend);
+        RenderHost::pipeline().borrow_mut().draw_text(&self.mesh);
     }
 }

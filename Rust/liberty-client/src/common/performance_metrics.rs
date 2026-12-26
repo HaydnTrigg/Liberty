@@ -1,12 +1,12 @@
 use crate::ClientMain;
 use crate::common::DisplayManager;
+use crate::common::TextLook;
 use crate::common::TextMesh;
 use crate::common::text_atlas_generation;
 use crate::common::text_color;
 use crate::remote_server::RemoteGameServer;
 use epaint::Color32;
 use liberty_engine::cameras::ViewPane;
-use liberty_graphics::TextBlend;
 use liberty_network::ConnectionStatistics;
 use liberty_platform::clock;
 use liberty_platform::fonts;
@@ -271,12 +271,14 @@ impl MetricsOverlay {
             right: pane.left + gap + widths.iter().sum::<i32>(),
             bottom: pane.top + gap + line * units.len() as i32,
         };
-        self.mesh.rect(area, text_color(0, 0, 0, BACKGROUND_ALPHA));
+        self.mesh
+            .rect(area, TextLook::Tile, text_color(0, 0, 0, BACKGROUND_ALPHA));
         for (index, row) in units.iter().enumerate() {
             let mut x = area.left + gap;
             let y = area.top + gap / 2 + line * index as i32;
             for (cell, width) in row.iter().zip(&widths) {
-                self.mesh.text(&font, x, y, cell, TEXT_COLOR, area);
+                self.mesh
+                    .text(&font, [x, y], cell, TextLook::Tile, TEXT_COLOR, area);
                 x += width;
             }
         }
@@ -306,7 +308,7 @@ impl MetricsOverlay {
             pane.right - pane.left + 1,
             pane.bottom - pane.top + 1,
         );
-        self.mesh.draw(TextBlend::Tile);
+        self.mesh.draw();
         pipeline.borrow_mut().set_viewport(x, y, width, height);
     }
 }

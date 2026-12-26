@@ -40,6 +40,7 @@ ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-pro
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 skrifa = "0.50.0"
 epaint = { version = "0.38.1", default-features = false, features = ["bytemuck"] }
+egui-wgpu = { version = "0.38.1", default-features = false }
 dirs = "7.0.0"
 windows-sys = "0.101.0"
 bytemuck = { version = "1.25.2", features = ["derive"] }

@@ -78,7 +78,6 @@ pub use scoped_state::ScopedState;
 pub use screen_area::ScreenArea;
 pub use stage_states::StageStates;
 pub use stencil_operation::StencilOperation;
-pub use text_painter::TextBlend;
 pub use texture_address::TextureAddress;
 pub use texture_argument::TextureArgument;
 pub use texture_coordinate_generation::TextureCoordinateGeneration;

@@ -3,6 +3,7 @@ use crate::ConfigOption;
 use crate::common::DisplayManager;
 use crate::common::IFont;
 use crate::common::Rgba;
+use crate::common::TextLook;
 use crate::common::TextMesh;
 use crate::common::TextSize;
 use crate::common::WString;
@@ -16,7 +17,6 @@ use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
-use liberty_graphics::TextBlend;
 use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use liberty_platform::eq_ignore_case;
@@ -168,7 +168,7 @@ impl Font {
     }
     pub fn flush() {
         Font::with_text(|text| {
-            text.draw(TextBlend::Tile);
+            text.draw();
             text.clear();
         });
     }
@@ -210,7 +210,16 @@ impl Font {
         text_color(color.r, color.g, color.b, Font::text_color().a)
     }
     fn draw_text(font: &fonts::Font, x: i32, y: i32, units: &[u16], color: Rgba, clip: Rect) {
-        Font::with_text(|text| text.text(font, x, y, units, Font::quad_color(color), clip));
+        Font::with_text(|text| {
+            text.text(
+                font,
+                [x, y],
+                units,
+                TextLook::Tile,
+                Font::quad_color(color),
+                clip,
+            )
+        });
     }
 }
 

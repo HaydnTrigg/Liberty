@@ -616,6 +616,7 @@ impl GraphicsDevice {
                 Some(world.depth.clone()),
                 samples,
                 scale,
+                [self.width * scale, self.height * scale],
             );
             self.world_bound = true;
         }
@@ -714,7 +715,9 @@ impl GraphicsDevice {
 
     pub fn destroy_targets(&mut self) {
         self.recorder.borrow_mut().submit();
-        self.recorder.borrow_mut().set_targets(None, None, 1, 1);
+        self.recorder
+            .borrow_mut()
+            .set_targets(None, None, 1, 1, [0, 0]);
         self.present_groups = None;
         self.surface_config = None;
         self.color_view = None;
@@ -734,6 +737,7 @@ impl GraphicsDevice {
             self.depth_view.clone(),
             1,
             1,
+            [self.width, self.height],
         );
     }
 

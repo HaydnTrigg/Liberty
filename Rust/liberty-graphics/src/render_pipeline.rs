@@ -19,7 +19,7 @@ use crate::text_painter::TextPainter;
 use crate::{
     AntiAliasing, BuffersInfo, ColorDepth, DeviceAbilities, DisplayMode, Material,
     PipelineIndexBuffer, PipelineLight, PipelineTexture, PipelineVertexBuffer, PixelFormat,
-    PixelRectangle, RenderStates, ScreenArea, StageStates, TextBlend, TextureOperation,
+    PixelRectangle, RenderStates, ScreenArea, StageStates, TextureOperation,
 };
 use glam::{Mat4, Vec4};
 
@@ -562,11 +562,11 @@ impl RenderPipeline {
     pub fn update_text_atlas(&mut self, delta: &ImageDelta) {
         let context = self.device.context().clone();
         self.text
-            .get_or_insert_with(|| TextPainter::new(&context))
+            .get_or_insert_with(TextPainter::new)
             .update_atlas(&context, delta);
     }
 
-    pub fn draw_text(&mut self, mesh: &Mesh, blend: TextBlend) {
+    pub fn draw_text(&mut self, mesh: &Mesh) {
         if !self.can_draw("DrawText") {
             return;
         }
@@ -577,14 +577,7 @@ impl RenderPipeline {
         let target = self.state.screen_area().map(viewport);
         let context = self.device.context().clone();
         let recorder = self.device.recorder().clone();
-        text.draw(
-            &context,
-            &mut recorder.borrow_mut(),
-            mesh,
-            blend,
-            viewport,
-            target,
-        );
+        text.draw(&context, &mut recorder.borrow_mut(), mesh, viewport, target);
     }
 
     pub fn verify_state(&self) -> bool {

@@ -5,9 +5,9 @@ use crate::common::ProjectedMesh;
 use crate::common::Required;
 use crate::common::Rgba;
 use crate::common::RichImage;
+use crate::common::TextLook;
 use crate::common::TextMesh;
 use crate::common::rgba_color;
-use crate::common::text_color;
 use crate::interface::IWindowSetup;
 use crate::interface::RichTextAlignment;
 use crate::interface::UIPageScrollParameters;
@@ -26,6 +26,7 @@ use crate::interface::window3_d_update;
 use crate::interface::window3_d_update_disabled;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
+use epaint::Color32;
 use glam::{Affine3, Vec3};
 use liberty_game::common::RenderDisplayList;
 use liberty_game::common::RenderDisplayListBase;
@@ -33,7 +34,6 @@ use liberty_game::common::RichTextContext;
 use liberty_game::common::RichTextItem;
 use liberty_game::common::StringId;
 use liberty_game::common::TextRenderContext;
-use liberty_graphics::TextBlend;
 use liberty_platform::FloatConversion;
 use liberty_platform::interop::Rect;
 use liberty_rendering::PipelineExtensions;
@@ -627,10 +627,10 @@ fn draw_items(base: &BaseRichTextWindowBase) {
                 clip,
             } => mesh.text(
                 font,
-                screen.left + x,
-                screen.top + y,
+                [screen.left + x, screen.top + y],
                 units,
-                text_color(*color as u8, (*color >> 8) as u8, (*color >> 16) as u8, 255),
+                TextLook::Rich([*color as u8, (*color >> 8) as u8, (*color >> 16) as u8]),
+                Color32::WHITE,
                 clip_of(clip),
             ),
             RichTextItem::Image { image, area, clip } => mesh.image(
@@ -650,7 +650,7 @@ fn draw_items(base: &BaseRichTextWindowBase) {
             ),
         }
     }
-    mesh.draw(TextBlend::Rich);
+    mesh.draw();
 }
 
 fn intersect(left: Rect, right: Rect) -> Rect {
