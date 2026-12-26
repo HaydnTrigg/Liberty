@@ -414,15 +414,11 @@ pub trait BaseRichTextWindow: WindowControl {
             bitmap.release();
             bitmap.create(bitmap_width, bitmap_height);
             base.dirty_image.set(true);
-            base.pitch.set(bitmap.width.get() * 2);
-            if (base.pitch.get() & 3) != 0 {
-                base.pitch
-                    .set(base.pitch.get() - (base.pitch.get() & 3) + 4);
-            }
+            base.pitch.set(bitmap.width.get() * 4);
 
             let pixels = vec![0u8; (base.pitch.get() * bitmap.height.get()) as usize];
-            let source_format = PixelFormat::A1R5G5B5;
-            let texture_format = PixelFormat::A1R5G5B5;
+            let source_format = PixelFormat::A8R8G8B8;
+            let texture_format = PixelFormat::A8R8G8B8;
             let callback = Rc::new(
                 |texture: &PipelineTexture,
                  color: u32,
@@ -626,7 +622,7 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
         bitmap_info.bmi_header.bi_width = bitmap.width.get();
         bitmap_info.bmi_header.bi_height = -rows;
         bitmap_info.bmi_header.bi_planes = 1;
-        bitmap_info.bmi_header.bi_bit_count = 16;
+        bitmap_info.bmi_header.bi_bit_count = 32;
         bitmap_info.bmi_header.bi_size_image = size as u32;
         gdi::select_object(bitmap.device_context.get(), bitmap.previous_object.get());
         let copied = gdi::get_dib_bits(
@@ -639,15 +635,9 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
         );
         gdi::select_object(bitmap.device_context.get(), bitmap.bitmap.get());
         if copied != 0 {
-            let pitch = base.pitch.get() as usize;
-            for row_index in 0..rows as usize {
-                for column_index in 0..bitmap.width.get() as usize {
-                    let offset = row_index * pitch + column_index * 2;
-                    let value = u16::from_le_bytes([pixels[offset], pixels[offset + 1]]);
-                    if value != 0 {
-                        let value = value | 0x8000;
-                        pixels[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
-                    }
+            for pixel in pixels.as_chunks_mut::<4>().0 {
+                if u32::from_le_bytes(*pixel) & 0xF8F8F8 != 0 {
+                    pixel[3] = 0xFF;
                 }
             }
         }
@@ -658,7 +648,7 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
         {
             if image.update_textures(
                 &mut pixels,
-                PixelFormat::A1R5G5B5,
+                PixelFormat::A8R8G8B8,
                 bitmap.width.get() as u32,
                 bitmap.height.get() as u32,
                 base.pitch.get(),
