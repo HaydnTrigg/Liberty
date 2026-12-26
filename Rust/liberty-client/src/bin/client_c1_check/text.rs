@@ -266,7 +266,7 @@ pub fn dump(setup: &Setup, out: &mut String) {
     config.debug_option_values.borrow_mut().fill(1);
     config.debug_option_values.borrow_mut()[ConfigOption::LikePetal as usize] = 0;
     #[cfg(not(target_arch = "wasm32"))]
-    liberty_platform::fonts::set_font_folder(&DataFolder::path("FONTS"));
+    liberty_platform::fonts::use_embedded_fonts();
     dump_rgba(out);
     dump_wstring(out);
     dump_strings(setup, out);

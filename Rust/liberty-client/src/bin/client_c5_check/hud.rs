@@ -145,7 +145,7 @@ fn start_interface(setup: &Setup, width: i32, height: i32) {
     config.display.width.set(width as u32);
     config.display.height.set(height as u32);
     config.debug_option_values.borrow_mut().fill(1);
-    liberty_platform::fonts::set_font_folder(&DataFolder::path("FONTS"));
+    liberty_platform::fonts::use_embedded_fonts();
     for file in setup.values("fonts") {
         Font::read_file(Some(&file));
     }

@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use js_sys::Uint8Array;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::file_systems::web::{self as files, Archive, Progress};
-use liberty_platform::web::{post_to_page, provide_settings, set_font_source};
+use liberty_platform::web::{post_to_page, provide_settings};
 use liberty_platform::{Host, HostKind, HostOptions, Settings};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
@@ -13,8 +13,6 @@ use web_sys::{Response, WorkerGlobalScope};
 use crate::page;
 
 const EXE_FILES: [&str; 3] = [Settings::FILE_NAME, "dacom.ini", "newplayer.fl"];
-
-const FONTS: &str = "/data/FONTS";
 
 thread_local! {
     static DATA_ADDRESS: RefCell<String> = const { RefCell::new(String::new()) };
@@ -36,16 +34,6 @@ pub async fn prepare(message: JsValue) {
         Err(error) => return page::show_error(&storage_error(&error)),
     };
     Host::start(HostOptions::new("Lancer", HostKind::Client));
-    set_font_source(
-        Box::new(|| {
-            FileSystem::enumerate_file_system_entries(FONTS, "*")
-                .unwrap_or_default()
-                .iter()
-                .map(|path| path.rsplit(['/', '\\']).next().unwrap_or(path).to_string())
-                .collect()
-        }),
-        Box::new(|name| FileSystem::read_all_bytes(&FileSystem::join(FONTS, name)).ok()),
-    );
     if stored {
         ready();
         offer_update().await;

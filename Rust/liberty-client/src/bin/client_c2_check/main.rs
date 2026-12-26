@@ -98,7 +98,7 @@ fn main() {
     for table in TABLES {
         TextLibrary::add_module(&FileSystem::join(&FileSystem::join(exe, "Text"), table));
     }
-    liberty_platform::fonts::set_font_folder(&DataFolder::path("FONTS"));
+    liberty_platform::fonts::use_embedded_fonts();
     start_rendering(exe);
     PerformanceOptions::with_enum_values(|values| values.borrow_mut().fill(1.0));
     ClientConfig::current()

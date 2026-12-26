@@ -112,7 +112,7 @@ fn start_rendering(width: i32, height: i32) {
 
 fn start_data(width: i32, height: i32) {
     DataFolder::open("..\\DATA");
-    liberty_platform::fonts::set_font_folder(&DataFolder::path("FONTS"));
+    liberty_platform::fonts::use_embedded_fonts();
     PerformanceOptions::with_enum_values(|values| values.borrow_mut().fill(1.0));
     let config = ClientConfig::current();
     config.debug_option_values.borrow_mut().fill(1);

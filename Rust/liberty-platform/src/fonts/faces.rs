@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::io::Read;
 use std::rc::Rc;
 
+use ruzstd::decoding::StreamingDecoder;
 use skrifa::font::name::{NameId, Names};
 use skrifa::raw::tables::os2::SelectionFlags;
 use skrifa::raw::{FontRef, TableProvider};
@@ -10,17 +12,17 @@ use skrifa::{Font, Tag};
 use crate::{Log, LogSeverity, eq_ignore_case};
 
 const FACE_FILES: [(&str, [&[&str]; 4]); 3] = [
-    ("agency fb", [&["AGENCYR.TTF"], &["AGENCYB.TTF"], &[], &[]]),
+    ("agency fb", [&["agencyr.ttf"], &["agencyb.ttf"], &[], &[]]),
     (
         "arial",
         [
-            &["arial.ttf", "ARIALUNI.TTF"],
+            &["arial.ttf", "arialuni.ttf"],
             &["arialbd.ttf"],
             &["ariali.ttf"],
             &["arialbi.ttf"],
         ],
     ),
-    ("arial unicode ms", [&["ARIALUNI.TTF"], &[], &[], &[]]),
+    ("arial unicode ms", [&["arialuni.ttf"], &[], &[], &[]]),
 ];
 
 const FALLBACK_FAMILIES: [&str; 2] = ["arial", "agency fb"];
@@ -95,51 +97,27 @@ pub fn set_font_source(list: FontList, read: FontReader) {
     });
 }
 
-/** Finds the folder on a case-sensitive file system, as the game asks for `..\Data\FONTS` but the folder is `DATA`. */
-#[cfg(not(target_arch = "wasm32"))]
-fn resolve_ignoring_case(path: &str) -> std::path::PathBuf {
-    let mut current = std::path::PathBuf::new();
-    for component in std::path::Path::new(path).components() {
-        let name = component.as_os_str();
-        let exact = current.join(name);
-        if exact.exists() {
-            current = exact;
-            continue;
-        }
-        let folder = if current.as_os_str().is_empty() {
-            std::path::Path::new(".")
-        } else {
-            current.as_path()
-        };
-        let found = std::fs::read_dir(folder).ok().and_then(|entries| {
-            entries
-                .flatten()
-                .map(|entry| entry.file_name())
-                .find(|entry| eq_ignore_case(&entry.to_string_lossy(), &name.to_string_lossy()))
-        });
-        current.push(found.as_deref().unwrap_or(name));
-    }
-    current
-}
+include!(concat!(env!("OUT_DIR"), "/embedded_fonts.rs"));
 
-#[cfg(not(target_arch = "wasm32"))]
-pub fn set_font_folder(path: &str) {
-    let folder = resolve_ignoring_case(&path.replace('\\', std::path::MAIN_SEPARATOR_STR));
-    let listed = folder.clone();
+pub fn use_embedded_fonts() {
     set_font_source(
-        Box::new(move || {
-            let Ok(entries) = std::fs::read_dir(&listed) else {
-                return Vec::new();
-            };
-            let mut names: Vec<String> = entries
-                .flatten()
-                .filter(|entry| entry.path().is_file())
-                .map(|entry| entry.file_name().to_string_lossy().into_owned())
-                .collect();
-            names.sort();
-            names
+        Box::new(|| {
+            EMBEDDED_FONTS
+                .iter()
+                .map(|(name, _)| name.to_string())
+                .collect()
         }),
-        Box::new(move |name| std::fs::read(folder.join(name)).ok()),
+        Box::new(|name| {
+            let (_, packed) = EMBEDDED_FONTS
+                .iter()
+                .find(|(file, _)| eq_ignore_case(file, name))?;
+            let mut bytes = Vec::new();
+            StreamingDecoder::new(&mut &packed[..])
+                .ok()?
+                .read_to_end(&mut bytes)
+                .ok()?;
+            Some(bytes)
+        }),
     );
 }
 
@@ -197,7 +175,7 @@ pub fn select(face_name: &str, bold: bool, italic: bool) -> Option<Selection> {
                 LogSeverity::Warning,
                 &format!("font:{requested}"),
                 &format!(
-                    "The font '{face_name}' is not in DATA/FONTS; using '{}' in its place",
+                    "The font '{face_name}' is not one of Liberty's fonts; using '{}' in its place",
                     selection.face.family
                 ),
             );
@@ -207,7 +185,7 @@ pub fn select(face_name: &str, bold: bool, italic: bool) -> Option<Selection> {
     Log::once(
         LogSeverity::Error,
         "font:none",
-        "No font could be found in DATA/FONTS; put AgencyB.TTF, AgencyR.TTF and arial.ttf there",
+        "None of Liberty's fonts could be read",
     );
     None
 }
@@ -258,7 +236,7 @@ fn load(file: &str, index: u32) -> Option<Rc<FaceData>> {
         Log::once(
             LogSeverity::Warning,
             &format!("fontload:{file}#{index}"),
-            &format!("The font DATA/FONTS/{file} could not be read"),
+            &format!("The font {file} could not be read"),
         );
     }
     REGISTRY.with(|registry| registry.borrow_mut().loaded.insert(key, face.clone()));
