@@ -22,6 +22,7 @@ mod network_address;
 mod network_application;
 mod network_trace;
 mod protocol;
+mod release;
 mod runtime;
 mod server_finder;
 mod server_query;
@@ -44,6 +45,7 @@ pub use listed_server::ListedServer;
 pub use network_address::{AddressFamily, NetworkAddress};
 pub use network_application::NetworkApplication;
 pub use protocol::Protocol;
+pub use release::RELEASE;
 pub use server_finder::ServerFinder;
 pub use server_query::ServerQuery;
 

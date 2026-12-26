@@ -456,7 +456,7 @@ impl PageServerSelect {
         self.set_cell(row, column, &list, active, is_selected);
     }
     pub fn set_row(&self, row: u32, server: &Rc<ServerInfo>) {
-        let active = server.version.get() == ClientMain::client_version();
+        let active = ClientMain::is_compatible(server.version.get());
         let is_selected = server.id.get() == self.selected.get();
         let address = server.address.borrow().clone();
         self.set_text(
@@ -516,10 +516,10 @@ impl PageServerSelect {
             let text = if server.experimental.get() {
                 "EXP".to_string()
             } else {
-                format!("{}.{}", (version >> 24) as u8, (version >> 16) & 0xFF)
+                (version & 0xFFFF).to_string()
             };
             let list = new_list();
-            if version != ClientMain::client_version() {
+            if !ClientMain::is_compatible(version) {
                 let red = TextRenderAttributes::new_bool_bool_bool_u8_u32(
                     false, false, false, 0, 0x1D1DBF,
                 );
@@ -948,13 +948,8 @@ impl Window3D for PageServerSelect {
         );
         let format = ResourceStrings::load(ResourceStrings::IDS_VERSION_FORMAT, 256);
         let version = ClientMain::client_version();
-        let text = ResourceFormat::format_wide(
-            &format,
-            &[
-                FormatArgument::I32((version >> 24) as u8 as i32),
-                FormatArgument::I32(((version >> 16) & 0xFF) as i32),
-            ],
-        );
+        let text =
+            ResourceFormat::format_wide(&format, &[FormatArgument::I32((version & 0xFFFF) as i32)]);
         controls.version.replace_text(Some(&text));
         controls.version.hide();
         EventIHandler::add(self, UserCommand::Cancel);
