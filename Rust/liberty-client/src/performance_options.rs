@@ -9,6 +9,7 @@ use crate::common::DisplayMode;
 use crate::common::InterfaceLayout;
 use crate::common::LodRanges;
 use crate::common::MouseMouseSpeedOption;
+use crate::common::PerformanceMetrics;
 use crate::common::Sound;
 use crate::flight::AsteroidFields;
 use crate::flight::ClientSolar;
@@ -53,6 +54,7 @@ impl PerformanceOptions {
     pub const RUN_IN_BACKGROUND_TEXT_ID: StringId = StringId(1695);
     pub const RUN_IN_BACKGROUND_TIP_TEXT_ID: StringId = StringId(1696);
     pub const PERF_VERSION: f32 = 5.0;
+    pub const PERFORMANCE_METRICS: &str = "performance_metrics";
     pub fn with_enum_values<R>(f: impl FnOnce(&RefCell<Vec<f32>>) -> R) -> R {
         PERFORMANCE_OPTIONS_ENUM_VALUES.with(f)
     }
@@ -252,6 +254,14 @@ impl PerformanceOptions {
                 ),
                 Self::RUN_IN_BACKGROUND_TEXT_ID,
                 1.0,
+            ),
+            Self::option(
+                PerformanceOptionsCallbackClassBase::new_rc(
+                    Some(Self::PERFORMANCE_METRICS.to_string()),
+                    Some(Rc::new(PerformanceMetrics::set_value)),
+                ),
+                StringId::None,
+                0.0,
             ),
             Self::option(
                 PerformanceOptionsCallbackClassBase::new_rc(
