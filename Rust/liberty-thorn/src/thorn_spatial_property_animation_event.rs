@@ -124,11 +124,14 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
             }
 
             if animated.contains(SpatialPropertyIndex::Orientation) {
-                entity.set_orientation(Mat3::from_quat(Quat::slerp(
-                    self.start_properties.get().orientation,
-                    self.target_properties.get().orientation,
-                    step,
-                )));
+                entity.set_orientation(Mat3::from_quat(
+                    Quat::slerp(
+                        self.start_properties.get().orientation,
+                        self.target_properties.get().orientation,
+                        step,
+                    )
+                    .normalize(),
+                ));
             }
 
             if animated.contains(SpatialPropertyIndex::AxisRotation) {
@@ -154,7 +157,8 @@ impl ThornEvent for ThornSpatialPropertyAnimationEvent {
                     _ => {}
                 }
 
-                let start_orientation = Mat3::from_quat(self.start_properties.get().orientation);
+                let start_orientation =
+                    Mat3::from_quat(self.start_properties.get().orientation.normalize());
                 entity.set_orientation(if around_own_axis {
                     start_orientation * rotation
                 } else {
