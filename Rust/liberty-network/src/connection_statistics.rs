@@ -4,6 +4,8 @@ pub struct ConnectionStatistics {
     pub bytes_received: i64,
     pub messages_sent: i64,
     pub messages_received: i64,
+    pub frames_sent: i64,
+    pub frames_received: i64,
     pub throughput: i64,
     pub queued_bytes: i64,
 }
