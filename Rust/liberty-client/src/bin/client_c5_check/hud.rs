@@ -862,7 +862,6 @@ fn frame(delta: f32) {
     let trace = Rc::new(RefCell::new(DrawTrace::new()));
     pipeline.borrow_mut().set_trace(Some(trace.clone()));
     pipeline.borrow_mut().begin_scene();
-    WireControls::begin();
     ButtonIcons::load();
     Hud::update_mouse_steering();
     HudTargetableObjects::hide_indicators_in_letterbox();

@@ -333,7 +333,6 @@ impl WindowManager {
     pub fn draw() {
         WINDOW_MANAGER_DRAWING.set(true);
         Self::begin_draw();
-        WireControls::begin();
         ButtonIcons::load();
 
         let list = WindowManagerDrawList::new();
@@ -446,7 +445,6 @@ impl WindowManager {
         let drawing = WINDOW_MANAGER_DRAWING.get();
         if drawing {
             WireControls::flush();
-            WireControls::begin();
         }
         Self::camera().set_pane(pane);
         if drawing {
@@ -505,7 +503,6 @@ impl WindowManager {
         }
 
         Mouse::load_cursors();
-        WireControls::startup();
 
         const INTERFACE_MATERIALS: &str = "interface\\interface.generic.vms";
         if let Some(archive) = DataFolder::open_archive(INTERFACE_MATERIALS) {
@@ -545,7 +542,6 @@ impl WindowManager {
         let mut materials = Self::with_interface_materials(RefCell::take);
         ModelLibraryRegister::release(&mut materials);
         Mouse::shutdown();
-        WireControls::shutdown();
 
         if let Some(events) = Self::with_window_events(RefCell::take) {
             events.delete();
