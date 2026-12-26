@@ -1,5 +1,6 @@
 mod open_enum;
 
+mod bitmap_file;
 pub mod clock;
 mod crash_dumps;
 mod cursor;
@@ -9,6 +10,7 @@ mod dot_net_random;
 mod eax_environment;
 mod float_conversion;
 mod fog_mode;
+pub mod fonts;
 mod frame_clock;
 mod game_window;
 mod host;
@@ -38,6 +40,7 @@ pub mod interop;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 
+pub use bitmap_file::BitmapFile;
 pub(crate) use crash_dumps::*;
 pub use cursor::*;
 pub use dacom_crc::DacomCrc;

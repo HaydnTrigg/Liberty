@@ -15,6 +15,7 @@ liberty-platform = { path = "../liberty-platform" }
 liberty-files = { path = "../liberty-files" }
 wgpu.workspace = true
 bytemuck.workspace = true
+epaint.workspace = true
 indexmap.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

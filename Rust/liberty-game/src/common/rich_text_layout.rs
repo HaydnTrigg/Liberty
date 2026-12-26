@@ -1,8 +1,8 @@
-use crate::common::GdiTextContext;
 use crate::common::PositionNode;
 use crate::common::RdlEntry;
 use crate::common::RdlNode;
 use crate::common::RenderDisplayList;
+use crate::common::RichTextContext;
 use crate::common::StyleCollection;
 use crate::common::TextAttributesNode;
 use crate::common::TextJustify;
@@ -83,16 +83,16 @@ impl RichTextLayout {
         let shadow = FloatConversion::float_to_int(
             RichTextLayout::text_scale() + RichTextLayout::text_scale(),
         );
-        GdiTextContext::set_drop_shadow_offset(shadow, shadow);
+        RichTextContext::set_drop_shadow_offset(shadow, shadow);
         RichTextLayout::set_initialized(true);
     }
     pub fn reinitialize_fonts() {
         for font_index in 0..RichTextLayout::STANDARD_FONT_COUNT {
-            GdiTextContext::release_font(font_index);
+            RichTextContext::release_font(font_index);
             let description = RichTextLayout::with_standard_fonts(|fonts| {
                 fonts.borrow()[font_index as usize].description.clone()
             });
-            GdiTextContext::set_font(font_index, &description, RichTextLayout::text_scale());
+            RichTextContext::set_font(font_index, &description, RichTextLayout::text_scale());
         }
     }
     pub fn set_standard_font(index: i32, description: &Rc<TextRenderContextFontDescription>) {
@@ -107,7 +107,7 @@ impl RichTextLayout {
     }
     pub fn shutdown() {
         for font_index in 0..RichTextLayout::STANDARD_FONT_COUNT {
-            GdiTextContext::release_font(font_index);
+            RichTextContext::release_font(font_index);
         }
         RichTextLayout::set_initialized(false);
     }

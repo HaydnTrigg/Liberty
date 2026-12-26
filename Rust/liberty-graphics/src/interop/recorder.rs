@@ -402,6 +402,30 @@ impl Recorder {
         };
     }
 
+    pub fn draw_text(
+        &mut self,
+        pipeline: &wgpu::RenderPipeline,
+        group: &wgpu::BindGroup,
+        vertices: (&wgpu::Buffer, u64),
+        indices: (&wgpu::Buffer, u64),
+        count: u32,
+        viewport: &Viewport,
+    ) {
+        let limit = self.context.device.limits().max_texture_dimension_2d as f32;
+        if self.pass().is_none() {
+            return;
+        }
+        let scale = self.scale;
+        let pass = self.pass.as_mut().expect("the pass is open");
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, group, &[]);
+        pass.set_vertex_buffer(0, vertices.0.slice(vertices.1..));
+        pass.set_index_buffer(indices.0.slice(indices.1..), wgpu::IndexFormat::Uint32);
+        Self::set_viewport(pass, viewport, limit, scale);
+        pass.draw_indexed(0..count, 0, 0..1);
+        self.bound = PassBindings::default();
+    }
+
     pub fn present(
         &mut self,
         target: &wgpu::TextureView,

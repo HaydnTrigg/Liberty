@@ -28,7 +28,6 @@ use liberty_graphics::{BuffersInfo, ColorDepth, DrawTrace};
 use liberty_platform::WindowMessage;
 use liberty_platform::interop::Point;
 use liberty_platform::interop::Rect;
-use liberty_platform::interop::gdi;
 use liberty_rendering::interop::RenderHost;
 use std::any::Any;
 use std::cell::RefCell;
@@ -146,7 +145,7 @@ fn start_interface(setup: &Setup, width: i32, height: i32) {
     config.display.width.set(width as u32);
     config.display.height.set(height as u32);
     config.debug_option_values.borrow_mut().fill(1);
-    gdi::set_font_folder(&DataFolder::path("FONTS"));
+    liberty_platform::fonts::set_font_folder(&DataFolder::path("FONTS"));
     for file in setup.values("fonts") {
         Font::read_file(Some(&file));
     }
@@ -159,7 +158,7 @@ fn start_interface(setup: &Setup, width: i32, height: i32) {
     InterfaceSound::startup();
     RichTextLayout::initialize(height);
     RichTextLayout::reinitialize_fonts();
-    GdiTextContext::set_image_root("..\\DATA".to_string());
+    RichTextContext::set_image_root("..\\DATA".to_string());
     Hud::set_file(Some(&DataFolder::path(&setup.values("HUD")[0])));
     Mouse::set_is_enabled(true);
 }

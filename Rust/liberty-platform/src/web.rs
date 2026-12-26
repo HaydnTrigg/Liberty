@@ -43,8 +43,8 @@ pub fn provide_settings(overrides: Option<&str>, file_text: Option<&str>) -> boo
     Settings::provide(overrides, file_text)
 }
 
-pub fn set_font_source(list: crate::interop::gdi::FontList, read: crate::interop::gdi::FontReader) {
-    crate::interop::gdi::set_font_source(list, read);
+pub fn set_font_source(list: crate::fonts::FontList, read: crate::fonts::FontReader) {
+    crate::fonts::set_font_source(list, read);
 }
 
 pub fn screen(width: i32, height: i32) {

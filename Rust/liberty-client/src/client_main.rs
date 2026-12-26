@@ -69,11 +69,11 @@ use liberty_game::common::DataConfig;
 use liberty_game::common::DataConfigProgressCallback;
 use liberty_game::common::DataConfigProgressCallbackBase;
 use liberty_game::common::GameMode;
-use liberty_game::common::GdiTextContext;
 use liberty_game::common::IdMaker;
 use liberty_game::common::LoadingProgress;
 use liberty_game::common::NicknameId;
 use liberty_game::common::ReputationVibe;
+use liberty_game::common::RichTextContext;
 use liberty_game::common::RichTextLayout;
 use liberty_game::common::StringCache;
 use liberty_game::common::StringId;
@@ -95,8 +95,6 @@ use liberty_platform::WindowIcon;
 use liberty_platform::WindowMessage;
 use liberty_platform::clock;
 use liberty_platform::eq_ignore_case;
-#[cfg(not(target_arch = "wasm32"))]
-use liberty_platform::interop::gdi;
 use liberty_platform::interop::user32;
 use liberty_rendering::interop::RenderHost;
 use liberty_video::MoviePlayer;
@@ -606,7 +604,7 @@ impl ClientMain {
     fn start_vanilla_server() {}
     #[cfg(not(target_arch = "wasm32"))]
     fn set_font_folder(data_path: &str) {
-        gdi::set_font_folder(&FileSystem::full_path(&FileSystem::join(
+        liberty_platform::fonts::set_font_folder(&FileSystem::full_path(&FileSystem::join(
             data_path, "FONTS",
         )));
     }
@@ -963,7 +961,7 @@ impl ClientMain {
         MissionBriefing::get().init();
         RichTextLayout::initialize(DisplayManager::layout_height());
         RichTextLayout::reinitialize_fonts();
-        GdiTextContext::set_image_root(data_path);
+        RichTextContext::set_image_root(data_path);
         Chat::startup();
         Self::create_window("ToolTip");
         Self::create_window("Rollover");

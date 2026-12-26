@@ -19,10 +19,10 @@ use liberty_graphics::CompareFunction;
 use liberty_graphics::CullMode;
 use liberty_graphics::PixelFormat;
 use liberty_graphics::ScopedState;
+use liberty_platform::BitmapFile;
 use liberty_platform::Log;
 use liberty_platform::eq_ignore_case;
 use liberty_platform::interop::Rect;
-use liberty_platform::interop::gdi;
 use liberty_rendering::interop::RenderHost;
 use liberty_rendering::materials::MaterialStates;
 use std::cell::RefCell;
@@ -121,52 +121,41 @@ impl Image {
         Self::with_tga_path(|tga_path| path.push_str(&tga_path.borrow()));
         path.push_str(file.unwrap_or_default());
 
-        let bitmap =
-            FileSystem::read_all_bytes(&path).map_or(0, |bytes| gdi::load_bitmap_memory(&bytes));
-        if bitmap == 0 {
+        let Ok(bytes) = FileSystem::read_all_bytes(&path) else {
             return false;
-        }
+        };
+        let Some(bitmap) =
+            BitmapFile::parse(&bytes).filter(|bitmap| matches!(bitmap.bit_count, 16 | 24 | 32))
+        else {
+            return false;
+        };
 
-        let mut result = false;
-        let mut dib = gdi::DibSection::default();
-        if gdi::get_object(bitmap, &mut dib) == size_of::<gdi::DibSection>() as i32
-            && matches!(
-                dib.ds_bmih.bi_compression,
-                gdi::BitmapCompression::Rgb | gdi::BitmapCompression::BitFields
+        let (red_bits, green_bits, blue_bits) = if bitmap.bit_fields {
+            (
+                Self::count_bits(bitmap.masks[0]),
+                Self::count_bits(bitmap.masks[1]),
+                Self::count_bits(bitmap.masks[2]),
             )
-            && matches!(dib.ds_bmih.bi_bit_count, 16 | 24 | 32)
-        {
-            let mut red_bits = 8;
-            let mut green_bits = 8;
-            let mut blue_bits = 8;
-            if dib.ds_bmih.bi_compression != gdi::BitmapCompression::Rgb {
-                red_bits = Self::count_bits(dib.ds_bitfields[0]);
-                green_bits = Self::count_bits(dib.ds_bitfields[1]);
-                blue_bits = Self::count_bits(dib.ds_bitfields[2]);
-            }
-
-            let mut source_format =
-                match (dib.ds_bmih.bi_bit_count, red_bits, green_bits, blue_bits) {
-                    (16, 5, 6, 5) => PixelFormat::R5G6B5,
-                    (16, 5, 5, 5) => PixelFormat::X1R5G5B5,
-                    (24, 8, 8, 8) => PixelFormat::R8G8B8,
-                    (32, 8, 8, 8) => PixelFormat::X8R8G8B8,
-                    _ => PixelFormat::Unknown,
-                };
-            let mut destination_format = PixelFormat::X8R8G8B8;
-            let mut bits = vec![0; (dib.ds_bm.bm_width_bytes * dib.ds_bm.bm_height) as usize];
-            gdi::get_bitmap_bits(bitmap, &mut bits);
-            result = self.create_picture(
-                &mut destination_format,
-                &mut bits,
-                &mut source_format,
-                dib.ds_bm.bm_width,
-                dib.ds_bm.bm_height,
-                dib.ds_bm.bm_width_bytes,
-            );
-        }
-        gdi::delete_object(bitmap);
-        result
+        } else {
+            (8, 8, 8)
+        };
+        let mut source_format = match (bitmap.bit_count, red_bits, green_bits, blue_bits) {
+            (16, 5, 6, 5) => PixelFormat::R5G6B5,
+            (16, 5, 5, 5) => PixelFormat::X1R5G5B5,
+            (24, 8, 8, 8) => PixelFormat::R8G8B8,
+            (32, 8, 8, 8) => PixelFormat::X8R8G8B8,
+            _ => PixelFormat::Unknown,
+        };
+        let mut destination_format = PixelFormat::X8R8G8B8;
+        let mut bits = bitmap.rows.to_vec();
+        self.create_picture(
+            &mut destination_format,
+            &mut bits,
+            &mut source_format,
+            bitmap.width,
+            bitmap.height,
+            bitmap.row_bytes as i32,
+        )
     }
     pub fn load_tga(&self, file: Option<&str>) -> bool {
         if self.picture.borrow().is_some() {

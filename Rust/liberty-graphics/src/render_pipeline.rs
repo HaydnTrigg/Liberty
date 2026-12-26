@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use bytemuck::Pod;
+use epaint::{ImageDelta, Mesh};
 use indexmap::IndexSet;
 use liberty_files::profile::ProfileSection;
 use liberty_platform::{FrameClock, Log, LogSeverity, PrimitiveType, VertexFormat};
@@ -14,10 +15,11 @@ use crate::graphics_settings::GraphicsSettings;
 use crate::interop::{DrawCall, Viewport};
 use crate::pipeline_options::PipelineOptions;
 use crate::resources::{Dds, GeometryBuffer, PixelConversion, Texture};
+use crate::text_painter::TextPainter;
 use crate::{
     AntiAliasing, BuffersInfo, ColorDepth, DeviceAbilities, DisplayMode, Material,
     PipelineIndexBuffer, PipelineLight, PipelineTexture, PipelineVertexBuffer, PixelFormat,
-    PixelRectangle, RenderStates, ScreenArea, StageStates, TextureOperation,
+    PixelRectangle, RenderStates, ScreenArea, StageStates, TextBlend, TextureOperation,
 };
 use glam::{Mat4, Vec4};
 
@@ -43,6 +45,7 @@ pub struct RenderPipeline {
     capture_path: Option<String>,
     clear_color: u32,
     abilities: DeviceAbilities,
+    text: Option<TextPainter>,
 }
 
 impl RenderPipeline {
@@ -59,6 +62,7 @@ impl RenderPipeline {
         self.index_buffers.clear();
         self.stop_textures();
         self.state.dispose();
+        self.text = None;
     }
 
     pub fn create_vertex_buffer<T: Pod>(
@@ -551,6 +555,38 @@ impl RenderPipeline {
         true
     }
 
+    pub fn text_atlas_size(&self) -> Option<[u32; 2]> {
+        self.text.as_ref().and_then(TextPainter::atlas_size)
+    }
+
+    pub fn update_text_atlas(&mut self, delta: &ImageDelta) {
+        let context = self.device.context().clone();
+        self.text
+            .get_or_insert_with(|| TextPainter::new(&context))
+            .update_atlas(&context, delta);
+    }
+
+    pub fn draw_text(&mut self, mesh: &Mesh, blend: TextBlend) {
+        if !self.can_draw("DrawText") {
+            return;
+        }
+        let Some(text) = self.text.as_mut() else {
+            return;
+        };
+        let viewport = self.state.viewport();
+        let target = self.state.screen_area().map(viewport);
+        let context = self.device.context().clone();
+        let recorder = self.device.recorder().clone();
+        text.draw(
+            &context,
+            &mut recorder.borrow_mut(),
+            mesh,
+            blend,
+            viewport,
+            target,
+        );
+    }
+
     pub fn verify_state(&self) -> bool {
         if !self.buffers_created {
             return false;
@@ -869,6 +905,7 @@ impl RenderPipeline {
             sync_interval: 0,
             capture_path: None,
             abilities,
+            text: None,
         };
         pipeline.state.use_profile(profile);
         pipeline
@@ -887,37 +924,22 @@ impl RenderPipeline {
         let pipeline = Rc::new_cyclic(|self_ref| {
             RefCell::new(RenderPipeline::new(device, profile, self_ref.clone()))
         });
-        Self::register_capture(&pipeline);
         Some(pipeline)
     }
 
-    fn register_capture(pipeline: &RenderPipelineRef) {
-        let weak = Rc::downgrade(pipeline);
-        liberty_platform::interop::gdi::set_window_capture(Some(Box::new(move || {
-            let pipeline = weak.upgrade()?;
-            let mut pipeline = pipeline.try_borrow_mut().ok()?;
-            pipeline.capture_window()
-        })));
-    }
-
-    fn capture_window(&mut self) -> Option<liberty_platform::interop::gdi::WindowCapture> {
-        if !self.buffers_created {
-            return None;
-        }
-        let frame = self.device.read_frame()?;
-        let width = self.buffers.width as i32;
-        let height = self.buffers.height as i32;
+    pub fn read_frame_pixels(&mut self) -> Option<(i32, i32, Vec<u32>)> {
+        let frame = self.read_frame()?;
         let pixels = frame
             .as_chunks::<4>()
             .0
             .iter()
             .map(|pixel| u32::from(pixel[0]) | u32::from(pixel[1]) << 8 | u32::from(pixel[2]) << 16)
             .collect();
-        Some(liberty_platform::interop::gdi::WindowCapture {
-            width,
-            height,
+        Some((
+            self.buffers.width as i32,
+            self.buffers.height as i32,
             pixels,
-        })
+        ))
     }
 
     pub fn dispose(&mut self) {

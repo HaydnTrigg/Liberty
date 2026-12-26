@@ -277,7 +277,7 @@ fn edit(out: &mut String) {
 }
 
 fn infocards(setup: &Setup) {
-    for (name, fixed) in [("infocards.txt", true), ("infocards_gdi.txt", false)] {
+    for (name, fixed) in [("infocards.txt", true), ("infocards_fonts.txt", false)] {
         let mut out = String::new();
         for (index, ids) in CARDS
             .step_by(3)

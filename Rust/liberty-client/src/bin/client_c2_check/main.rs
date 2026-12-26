@@ -23,7 +23,6 @@ use liberty_graphics::RenderPipeline;
 use liberty_graphics::textures::TextureLibrary;
 use liberty_platform::Log;
 use liberty_platform::LogSeverity;
-use liberty_platform::interop::gdi;
 use liberty_rendering::interop::RenderHost;
 
 pub struct Setup {
@@ -99,7 +98,7 @@ fn main() {
     for table in TABLES {
         TextLibrary::add_module(&FileSystem::join(&FileSystem::join(exe, "Text"), table));
     }
-    gdi::set_font_folder(&DataFolder::path("FONTS"));
+    liberty_platform::fonts::set_font_folder(&DataFolder::path("FONTS"));
     start_rendering(exe);
     PerformanceOptions::with_enum_values(|values| values.borrow_mut().fill(1.0));
     ClientConfig::current()
