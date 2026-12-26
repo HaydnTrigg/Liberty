@@ -175,9 +175,9 @@ impl AnimationComponent {
                 TargetType::Object => {
                     if let Some(instance) = target.live_instance() {
                         instance.set_position(Vec3::from_slice(&state));
-                        instance.set_orientation(Mat3::from_quat(quat_from_wxyz(
-                            &state[Pose::ORIENTATION_OFFSET as usize..],
-                        )));
+                        instance.set_orientation(Mat3::from_quat(
+                            quat_from_wxyz(&state[Pose::ORIENTATION_OFFSET as usize..]).normalize(),
+                        ));
                     }
                 }
                 TargetType::Event => {}
