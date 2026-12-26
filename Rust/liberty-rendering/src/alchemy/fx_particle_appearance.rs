@@ -218,30 +218,20 @@ impl FxParticleAppearance {
         };
         let mut local = Affine3::from_translation(position);
         if properties.use_dynamic_rotation.get() {
-            let inverse =
-                (velocity.y * velocity.y + velocity.x * velocity.x + velocity.z * velocity.z)
-                    .sqrt()
-                    .recip();
-            let direction = Vec3::new(
-                velocity.x * inverse,
-                velocity.y * inverse,
-                velocity.z * inverse,
-            );
             let speed = velocity.length();
+            let direction = velocity / speed;
             let mut target;
             if direction.y.abs() < 0.99 {
                 target = Quat::from_axis_angle(
-                    (Vec3::new(direction.z, 0.0, -direction.x)).normalize(),
-                    f64::from(direction.y).acos() as f32,
+                    Vec3::new(direction.z, 0.0, -direction.x).normalize(),
+                    direction.y.acos(),
                 );
             } else {
                 let turn = Quat::from_axis_angle(
-                    (Vec3::new(0.0, -direction.z, direction.y)).normalize(),
-                    f64::from(direction.x).acos() as f32,
+                    Vec3::new(0.0, -direction.z, direction.y).normalize(),
+                    direction.x.acos(),
                 );
-                let quarter =
-                    Quat::from_axis_angle((Vec3::new(0.0, 0.0, 1.0)).normalize(), -FRAC_PI_2);
-                target = turn * quarter;
+                target = turn * Quat::from_rotation_z(-FRAC_PI_2);
             }
             if properties.smooth_rotation.get() {
                 let mut step;

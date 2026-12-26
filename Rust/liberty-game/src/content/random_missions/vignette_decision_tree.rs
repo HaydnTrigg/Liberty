@@ -530,16 +530,14 @@ impl VignetteDecisionTree {
         true
     }
     pub fn difficulty_level(difficulty: f32) -> f32 {
-        let value = difficulty as f64;
-        let mut level = if value < 0.900376 {
-            (15.193 * value * value * value - 28.236 * value * value + 28.682 * value - 1.0113)
-                as f32
+        let level = if difficulty < 0.900376 {
+            15.193 * difficulty * difficulty * difficulty - 28.236 * difficulty * difficulty
+                + 28.682 * difficulty
+                - 1.0113
         } else {
-            (value.ln() * 6.3693 + 13.668) as f32
-        };
-        if level < 0.0 {
-            level = 0.0;
+            difficulty.ln() * 6.3693 + 13.668
         }
+        .max(0.0);
         let rounded = FloatConversion::double_to_int((level as f64 + 0.5).floor()) as f32;
         if 1.0 < rounded { rounded } else { 1.0 }
     }
@@ -614,7 +612,7 @@ impl VignetteGenerator for VignetteDecisionTree {
                 .partial_cmp(&Difficulty::MAXIMUM)
                 .is_none_or(Ordering::is_gt)
             || parameters.zone.get() == 0
-            || position.x * position.x + position.y * position.y + position.z * position.z == 0.0
+            || position.length_squared() == 0.0
             || parameters.player.get() == ClientId::none()
             || parameters.system.get() == SystemId::none()
         {

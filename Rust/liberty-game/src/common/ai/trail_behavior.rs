@@ -92,7 +92,7 @@ impl TrailBehavior {
             trail_offset: Cell::new(0.0),
             trail_distance: Cell::new(50.0),
             locked: Cell::new(false),
-            lock_cone_cosine: Cell::new(f64::cos(PI as f64 / 6.0) as f32),
+            lock_cone_cosine: Cell::new((PI / 6.0).cos()),
             break_timer: Cell::new(0.0),
             lock_timer: Cell::new(0.0),
             break_time: Cell::new(2.5),
@@ -216,8 +216,7 @@ impl Behavior for TrailBehavior {
                 if self.lock_timer.get() > self.min_no_lock_time.get() {
                     self.lock_timer.set(self.lock_timer.get() + delta_time);
                     self.was_locked.set(false);
-                    self.face
-                        .turn(Vec3::new(0.0, 0.0, self.break_roll_throttle.get()));
+                    self.face.turn(Vec3::Z * self.break_roll_throttle.get());
                     self.face.update(delta_time);
                     return set_result(BehaviorStatus::Running);
                 }
@@ -231,8 +230,7 @@ impl Behavior for TrailBehavior {
                 && self.break_timer.get() < self.break_time.get()
             {
                 self.break_timer.set(self.break_timer.get() + delta_time);
-                self.face
-                    .turn(Vec3::new(0.0, 0.0, self.break_roll_throttle.get()));
+                self.face.turn(Vec3::Z * self.break_roll_throttle.get());
                 if self.break_afterburner.get() {
                     self.afterburner.update(delta_time);
                 }
@@ -271,7 +269,7 @@ impl Behavior for TrailBehavior {
         self.trail_offset
             .set(TurnHelper::get_radius(&target) + self.trail_distance.get());
         let target_orientation = TurnHelper::get_orientation(&target);
-        let trail_point = target_orientation * Vec3::new(0.0, 0.0, self.trail_offset.get())
+        let trail_point = target_orientation * (Vec3::Z * self.trail_offset.get())
             + TurnHelper::get_center(Some(&target));
         self.facing
             .set(TurnHelper::is_facing(&pilot.own_ship, Some(&target), 0.0));
@@ -288,7 +286,7 @@ impl Behavior for TrailBehavior {
         }
         self.face.face_object(Some(&target));
         if pilot.surroundings.roll_active() {
-            self.face.set_up_direction(Vec3::new(0.0, 0.0, 1.0));
+            self.face.set_up_direction(Vec3::Z);
         }
         self.face.update(delta_time);
         set_result(BehaviorStatus::Running)
@@ -354,7 +352,7 @@ impl Behavior for TrailBehavior {
         }
         let trail = pilot.personality.trail.clone();
         self.lock_cone_cosine
-            .set(f64::cos(trail.trail_lock_cone_angle.get() as f64) as f32);
+            .set(trail.trail_lock_cone_angle.get().cos());
         self.break_time.set(trail.trail_break_time.get());
         self.min_no_lock_time
             .set(trail.trail_min_no_lock_time.get());

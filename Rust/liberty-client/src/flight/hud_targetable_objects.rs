@@ -37,9 +37,9 @@ use crate::flight::ObjectNames;
 use crate::flight::ObjectTextLines;
 use crate::flight::PickResult;
 use crate::flight::Space;
-use crate::flight::SpaceMath;
 use crate::flight::Standing;
 use crate::flight::TargetablePlace;
+use crate::flight::heading_angle;
 use crate::flight::same_client_object;
 use crate::interface::ButtonIcon;
 use crate::interface::ButtonIcons;
@@ -300,24 +300,28 @@ impl HudTargetableObjects {
             mark.delete();
         }
     }
-    fn is_mouse_in(position: Vec3, size: f32) -> bool {
+    fn mouse_point() -> Vec2 {
         let mouse = Mouse::position();
-        let (x, y) = (mouse.x as f32, mouse.y as f32);
-        x >= position.x - size
-            && x <= position.x + size
-            && y >= position.y - size
-            && y <= position.y + size
+        Vec2::new(mouse.x as f32, mouse.y as f32)
     }
-    fn mouse_share() -> (f32, f32) {
-        Self::screen_share(Mouse::position().x as f32, Mouse::position().y as f32)
+    fn is_mouse_in(position: Vec3, size: f32) -> bool {
+        (Self::mouse_point() - position.truncate())
+            .abs()
+            .max_element()
+            <= size
     }
-    fn screen_share(x: f32, y: f32) -> (f32, f32) {
-        let width = DisplayManager::screen_width() as f32;
-        let height = DisplayManager::screen_height() as f32;
-        ((x - width * 0.5) / width, (y - height * 0.5) / height)
+    fn mouse_share() -> Vec2 {
+        Self::screen_share(Self::mouse_point())
     }
-    fn place_view_position(x: f32, y: f32) -> Vec3 {
-        let mut position = WindowManager::whole_window_camera().screen_to_view(Vec2::new(x, y));
+    fn screen_share(point: Vec2) -> Vec2 {
+        let screen = Vec2::new(
+            DisplayManager::screen_width() as f32,
+            DisplayManager::screen_height() as f32,
+        );
+        (point - screen * 0.5) / screen
+    }
+    fn place_view_position(screen: Vec2) -> Vec3 {
+        let mut position = WindowManager::whole_window_camera().screen_to_view(screen);
         position *= -1.0 / position.z;
         position
     }
@@ -648,7 +652,7 @@ impl HudTargetableObjects {
     ) -> f32 {
         let mut center = Vec3::default();
         let radius = object.get_physical_radius(&mut center);
-        ((center - player.get_position()).length() - radius).abs()
+        (center.distance(player.get_position()) - radius).abs()
     }
     pub fn parent_of(object: Option<&Rc<dyn SimpleObject>>) -> Option<Rc<dyn SimpleObject>> {
         let Some(parent) =
@@ -732,16 +736,14 @@ impl HudTargetableObjects {
     pub fn edge_point(local: Vec3, depth: f32, reach_x: f32, reach_y: f32) -> Vec3 {
         let camera = WindowManager::whole_window_camera();
         let camera = camera.engine_camera_base();
+        let tangent = camera.half_fov.get().y.to_radians().tan();
         let mut edge = Vec3::default();
         if local.x.abs() > local.y.abs() * camera.aspect_ratio.get() {
-            let x = (camera.half_fov.get().y * (PI / 180.0)).tan()
-                * camera.aspect_ratio.get()
-                * -depth
-                * reach_x;
+            let x = tangent * camera.aspect_ratio.get() * -depth * reach_x;
             edge.x = if local.x > 0.0 { x } else { -x };
             edge.y = local.y / local.x * edge.x;
         } else {
-            let y = (camera.half_fov.get().y * (PI / 180.0)).tan() * -depth * reach_y;
+            let y = tangent * -depth * reach_y;
             edge.y = if local.y > 0.0 { y } else { -y };
             edge.x = edge.y / (local.y / local.x);
         }
@@ -754,12 +756,7 @@ impl HudTargetableObjects {
         if !camera.point_to_screen(&mut screen.x, &mut screen.y, &mut screen.z, position) {
             return false;
         }
-        let mouse = Vec3::new(
-            Mouse::position().x as f32,
-            Mouse::position().y as f32,
-            screen.z,
-        );
-        (screen - mouse).length()
+        screen.distance(Self::mouse_point().extend(screen.z))
             <= -size / depth * camera.engine_camera_base().pixels_per_unit.get().x
     }
     pub fn camera_transform(camera: &Rc<dyn IRenderCamera>) -> Affine3 {
@@ -815,7 +812,9 @@ impl HudTargetableObjects {
             on_screen = Self::clamp_to_screen(screen);
             screen.z = 0.0;
         }
-        *distance = (Self::required_player_ship().get_position() - position).length();
+        *distance = Self::required_player_ship()
+            .get_position()
+            .distance(position);
         if on_screen {
             let radii = *distance / radius * 10.0;
             let scale = if radii < 100.0 {
@@ -993,7 +992,7 @@ impl HudTargetableObjects {
         }
         let mut center = Vec3::default();
         let pick_radius = simple.get_physical_radius(&mut center);
-        let pick_distance = (center - player.get_position()).length();
+        let pick_distance = center.distance(player.get_position());
         if (pick_distance / pick_radius)
             .partial_cmp(&Self::PICK_RADII)
             .is_none_or(Ordering::is_ge)
@@ -1120,9 +1119,7 @@ impl HudTargetableObjects {
 
         let arm_share = 0.2
             - (radius - Self::MARK_MIN_SIZE) * 0.15 / (Self::MARK_MAX_SIZE - Self::MARK_MIN_SIZE);
-        let along = |from: usize, toward: usize| {
-            (corners[toward] - corners[from]) * arm_share + corners[from]
-        };
+        let along = |from: usize, toward: usize| corners[from].lerp(corners[toward], arm_share);
         let line = |from: Vec3, end: Vec3| WireControls::add_screen_line(from, end, argb, rgb, 2.0);
         if hostile {
             let left_start = along(0, 3);
@@ -1229,7 +1226,10 @@ impl HudTargetableObjects {
                     Self::draw_label(
                         range_text,
                         Some(label),
-                        Self::place_view_position(screen.x, screen.y - place.radius.get() * 1.1),
+                        Self::place_view_position(Vec2::new(
+                            screen.x,
+                            screen.y - place.radius.get() * 1.1,
+                        )),
                     );
                 } else {
                     self.draw_edge_arrow(place.clone());
@@ -1266,8 +1266,10 @@ impl HudTargetableObjects {
                     continue;
                 }
                 let screen = place.position.get();
-                let position =
-                    Self::place_view_position(screen.x, screen.y - place.radius.get() - 2.0);
+                let position = Self::place_view_position(Vec2::new(
+                    screen.x,
+                    screen.y - place.radius.get() - 2.0,
+                ));
                 let Some(other) = Ship::cast_game_object_2(object.get_common_object().as_ref())
                 else {
                     continue;
@@ -1412,7 +1414,7 @@ impl HudTargetableObjects {
             }
         }
 
-        let position = Self::place_view_position(place.position.get().x, place.position.get().y);
+        let position = Self::place_view_position(place.position.get().truncate());
         let mut transform = Affine3::from_mat3_translation(Mat3::IDENTITY * scale, position);
 
         let waypoint = flags == ObjectType::Waypoint;
@@ -1467,8 +1469,7 @@ impl HudTargetableObjects {
             );
         } else if waypoint && self.waypoint_target.is_some() {
             let size = scale * 0.25;
-            let mut fade =
-                ((position.x * position.x + position.y * position.y) * 4.0 - 0.01) / 0.29;
+            let mut fade = (position.truncate().length_squared() * 4.0 - 0.01) / 0.29;
             fade = fade.clamp(0.0, 1.0);
             let mut faded = color;
             faded.a = FloatConversion::float_to_int(fade * 255.0 + (1.0 - fade) * 150.0) as u8;
@@ -1784,7 +1785,7 @@ impl HudTargetableObjects {
         let mut heading = 0.0;
         if !waypoint {
             let z_axis = orientation.z_axis;
-            heading = SpaceMath::heading_angle(z_axis.x, z_axis.y);
+            heading = heading_angle(z_axis.x, z_axis.y);
         }
         let angle = heading + PI - PI / 4.0;
         let draw = |icon: &Option<Rc<ButtonIcon>>, color: Rgba, size: f32, angle: f32| {
@@ -1960,10 +1961,10 @@ impl HudTargetableObjects {
                 nearest = picked.distance.get() * picked.distance.get();
             } else if let Some(ring) = self.find_ring_under_mouse() {
                 self.click_target_id.set(ring.get_id());
-                nearest = (ring.get_position() - camera.position()).length_squared();
+                nearest = ring.get_position().distance_squared(camera.position());
             }
             if let Some(hostile) = self.find_hostile_under_mouse()
-                && (hostile.get_position() - camera.position()).length_squared() < nearest
+                && hostile.get_position().distance_squared(camera.position()) < nearest
             {
                 self.click_target_id.set(hostile.get_id());
                 Log::warning("Used Hostile Pick Assistance!");
@@ -1994,7 +1995,7 @@ impl HudTargetableObjects {
         let mut center = Vec3::default();
         if range < HudContactList::DEFAULT_SCANNER_RANGE {
             let radius = simple.get_physical_radius(&mut center);
-            let distance = (center - ship.get_position()).length();
+            let distance = center.distance(ship.get_position());
             if (distance - radius).abs() > range {
                 out_of_range = true;
             }
@@ -2006,7 +2007,7 @@ impl HudTargetableObjects {
             } else {
                 let mut center = Vec3::default();
                 let radius = simple.get_physical_radius(&mut center);
-                if (center - ship.get_position()).length() / radius < Self::PICK_RADII {
+                if center.distance(ship.get_position()) / radius < Self::PICK_RADII {
                     *id = simple.get_id();
                 }
             }
@@ -2057,7 +2058,7 @@ impl HudTargetableObjects {
 
         let mut found = None;
         let mut nearest = f32::MAX;
-        let (mouse_x, mouse_y) = Self::mouse_share();
+        let mouse = Self::mouse_share();
         for entry_index in 0..self.scanner_list().count.get() {
             let Some(object) = self
                 .listed_object(entry_index)
@@ -2070,12 +2071,9 @@ impl HudTargetableObjects {
                 && place.r#type.get() == ObjectType::Fighter
                 && NeuroNet::get_standing(Some(&player), Some(&object)) == Standing::Hostile
             {
-                let (x, y) = Self::screen_share(place.position.get().x, place.position.get().y);
-                let offset_x = mouse_x - x;
-                let offset_y = mouse_y - y;
+                let share = Self::screen_share(place.position.get().truncate());
                 let radius = place.radius.get() / DisplayManager::screen_width() as f32;
-                if offset_x * offset_x + offset_y * offset_y
-                    < radius * radius + Self::HOSTILE_PICK_SLACK
+                if mouse.distance_squared(share) < radius * radius + Self::HOSTILE_PICK_SLACK
                     && place.distance.get() < nearest
                 {
                     found = Some(object);
@@ -2190,20 +2188,17 @@ impl HudTargetableObjects {
             f32::MAX
         };
         let mut standing = Standing::Neutral;
-        let (mouse_x, mouse_y) = Self::mouse_share();
+        let mouse = Self::mouse_share();
         for mark in self.lead_marks.borrow().iter() {
             let reach = if mark.required_object().get_id() == target_id {
                 Self::LEAD_REACH_TARGET
             } else {
                 Self::LEAD_REACH
             };
-            let (x, y) =
-                Self::screen_share(mark.screen_position.get().x, mark.screen_position.get().y);
-            let offset_x = mouse_x - x;
-            let offset_y = mouse_y - y;
-            let mouse_distance = offset_x * offset_x + offset_y * offset_y;
+            let mouse_distance =
+                mouse.distance_squared(Self::screen_share(mark.screen_position.get().truncate()));
             if mouse_distance < reach {
-                let distance = (mark.lead - camera.position()).length_squared();
+                let distance = mark.lead.distance_squared(camera.position());
                 if distance < range {
                     range = distance;
                     nearest = mouse_distance;
@@ -2222,12 +2217,8 @@ impl HudTargetableObjects {
         self.aim_at_mark.set(found.is_some());
         let mouse_ray = || {
             let mut ray = Vec3::default();
-            camera.screen_to_point(
-                &mut ray,
-                Vec2::new(Mouse::position().x as f32, Mouse::position().y as f32),
-            );
-            ray = ray.normalize();
-            ray
+            camera.screen_to_point(&mut ray, Self::mouse_point());
+            ray.normalize()
         };
         if let Some(found) = found {
             self.aim_standing.set(standing);
@@ -2240,7 +2231,7 @@ impl HudTargetableObjects {
             }
             let ray = mouse_ray();
             self.aim
-                .set(ray * (found.lead - camera.position()).length() + camera.position());
+                .set(ray * found.lead.distance(camera.position()) + camera.position());
         } else {
             let ray = mouse_ray();
             let mut gun_range = 0.0;
@@ -2310,7 +2301,9 @@ impl HudTargetableObjects {
                 {
                     continue;
                 }
-                let distance = (player.get_position() - object.get_position()).length_squared();
+                let distance = player
+                    .get_position()
+                    .distance_squared(object.get_position());
                 if distance < nearest {
                     nearest = distance;
                     incoming = true;

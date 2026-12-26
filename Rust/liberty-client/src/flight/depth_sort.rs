@@ -160,8 +160,7 @@ impl DepthSortItemLists {
     }
     pub fn add_object(&self, object: &Rc<dyn ClientGameObject>, camera: &Rc<dyn EngineCamera>) {
         let render_camera: Rc<dyn IRenderCamera> = camera.clone();
-        let offset = object.get_position() - camera.position();
-        let mut distance_squared = offset.x * offset.x + offset.y * offset.y + offset.z * offset.z;
+        let mut distance_squared = (object.get_position() - camera.position()).length_squared();
         let kind = object.client_game_object_base().kind;
 
         let fade_distance = CameraDistances::fade_distance();

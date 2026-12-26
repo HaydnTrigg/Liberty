@@ -126,10 +126,8 @@ impl MaterialBase for ThickWireMaterial {
             let mut written = 0usize;
             {
                 let mut write = |point: &Vec3, vertex_color: u32, shift: f32| {
-                    vertices[written] = WireVertex::new(
-                        Vec3::new(point.x + shift, point.y + shift, point.z),
-                        vertex_color,
-                    );
+                    vertices[written] =
+                        WireVertex::new(*point + Vec3::new(shift, shift, 0.0), vertex_color);
                     written += 1;
                 };
                 for edge in 0..edge_count as usize {

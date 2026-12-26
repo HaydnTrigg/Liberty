@@ -9,7 +9,7 @@ use glam::{Mat3, Vec3};
 
 pub(crate) struct ThornUtilities;
 
-static RANGE_MAX: LazyLock<f32> = LazyLock::new(|| (f32::MAX as f64).sqrt() as f32);
+static RANGE_MAX: LazyLock<f32> = LazyLock::new(|| f32::MAX.sqrt());
 
 const AXES: [Vec3; 6] = [
     Vec3::new(1.0, 0.0, 0.0),
@@ -40,10 +40,9 @@ impl ThornUtilities {
             }
         }
 
-        let scene_side = Vec3::cross(AXES[up_index as usize], AXES[front_index as usize]);
+        let scene_side = AXES[up_index as usize].cross(AXES[front_index as usize]);
 
-        let mut front_direction = direction;
-        front_direction = front_direction.normalize();
+        let mut front_direction = direction.normalize();
 
         let mut up_direction = AXES[up_index as usize];
 
@@ -54,12 +53,12 @@ impl ThornUtilities {
             up_direction = -up_direction;
         }
 
-        let direction_is_nearly_up = (Vec3::dot(front_direction, up_direction) as f64).abs() > 0.99;
+        let direction_is_nearly_up = front_direction.dot(up_direction).abs() > 0.99;
         if direction_is_nearly_up {
-            up_direction = Vec3::cross(front_direction, scene_side).normalize();
+            up_direction = front_direction.cross(scene_side).normalize();
         } else {
-            let side_direction = Vec3::cross(up_direction, front_direction).normalize();
-            up_direction = Vec3::cross(front_direction, side_direction).normalize();
+            let side_direction = up_direction.cross(front_direction).normalize();
+            up_direction = front_direction.cross(side_direction).normalize();
         }
         let mut have_i = false;
         let mut have_j = false;
@@ -98,11 +97,11 @@ impl ThornUtilities {
         }
 
         if !have_i {
-            orientation.x_axis = Vec3::cross(orientation.y_axis, orientation.z_axis).normalize();
+            orientation.x_axis = orientation.y_axis.cross(orientation.z_axis).normalize();
         } else if !have_j {
-            orientation.y_axis = Vec3::cross(orientation.z_axis, orientation.x_axis).normalize();
+            orientation.y_axis = orientation.z_axis.cross(orientation.x_axis).normalize();
         } else if !have_k {
-            orientation.z_axis = Vec3::cross(orientation.x_axis, orientation.y_axis).normalize();
+            orientation.z_axis = orientation.x_axis.cross(orientation.y_axis).normalize();
         }
     }
 
@@ -115,8 +114,8 @@ impl ThornUtilities {
             light.phi = PI;
         } else {
             light.r#type = LightType::Spot;
-            light.theta = min_pi(properties.cutoff.to_radians());
-            light.phi = min_pi(light.theta * 1.1);
+            light.theta = properties.cutoff.to_radians().min(PI);
+            light.phi = (light.theta * 1.1).min(PI);
         }
 
         light.diffuse.r = properties.color.r as f32 * (1.0 / 255.0);
@@ -129,7 +128,7 @@ impl ThornUtilities {
 
         light.falloff = 1.0;
 
-        if (properties.range as f64) < 0.0001 {
+        if properties.range < 0.0001 {
             light.linear_attenuation = 0.0001;
             light.constant_attenuation = 0.0;
             light.quadratic_attenuation = 0.0;
@@ -166,14 +165,10 @@ impl ThornUtilities {
                 falloff: 1.0,
                 phi: PI,
                 theta: PI * 0.8,
-                quadratic_attenuation: (100.0 / (RANGE * RANGE) as f64) as f32,
+                quadratic_attenuation: 100.0 / (RANGE * RANGE),
                 ..D3DLight::default()
             },
             ..ThornLightProperties::default()
         }
     }
-}
-
-fn min_pi(angle: f32) -> f32 {
-    if PI < angle { PI } else { angle }
 }

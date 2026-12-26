@@ -212,23 +212,19 @@ impl BaseIdea for SplineMoveIdea {
                 ObjectType::Asteroid,
             ]));
         let move_result = self.r#move.update(delta_time);
-        if (look_ahead_parameter as f64) < 1.0 {
+        if look_ahead_parameter < 1.0 {
             self.face.face_position(next_point);
         } else {
             let points = spline.points.borrow().clone();
             self.face.face_direction(points[3] - points[2]);
         }
         self.face.update(delta_time);
-        if move_result == IdeaStatus::Done || current_parameter as f64 > 1.0 {
+        if move_result == IdeaStatus::Done || current_parameter > 1.0 {
             let points = spline.points.borrow().clone();
             let exit_direction = TurnHelper::normalized(points[3] - points[2]);
             let back_distance = -self.arrive_distance - 1.0;
             if TurnHelper::is_clear(
-                Vec3::new(
-                    exit_direction.x * back_distance,
-                    exit_direction.y * back_distance,
-                    exit_direction.z * back_distance,
-                ) + points[2],
+                exit_direction * back_distance + points[2],
                 Some(&owner),
                 0.0,
             ) {
@@ -243,10 +239,7 @@ impl BaseIdea for SplineMoveIdea {
         self.set_target_object(ObjectId::none());
         self.r#move.stop();
         self.face.stop();
-        self.base
-            .pilot
-            .thrust()
-            .set_nudge_vector(Vec3::new(0.0, 0.0, 0.0));
+        self.base.pilot.thrust().set_nudge_vector(Vec3::ZERO);
         self.spline_parameter.set(0.0);
     }
 }

@@ -27,7 +27,7 @@ impl TransitionNode {
         TransitionNode {
             time: Cell::new(0.0),
             duration,
-            inverse_duration: (1.0 / duration as f64) as f32,
+            inverse_duration: 1.0 / duration,
             remove_source: Cell::new(remove_source),
             special_blend: Cell::new(false),
             start_position: Cell::new(Vec3::default()),
@@ -97,7 +97,7 @@ impl TransitionNode {
 
         let time = self.time.get();
         let parameter = if self.duration > 0.0 {
-            ((time * self.inverse_duration * 255.0) as f64).floor() as i32
+            (time * self.inverse_duration * 255.0).floor() as i32
         } else {
             255
         };
@@ -180,15 +180,14 @@ impl TransitionNode {
 }
 
 fn ramp(progress: i32) -> f32 {
-    let index = if progress < 0 { 0 } else { progress };
-    RAMP_TABLE[if index > 255 { 255 } else { index } as usize]
+    RAMP_TABLE[progress.clamp(0, 255) as usize]
 }
 
 fn make_ramp() -> [f32; 256] {
     let mut ramp = [0.0f32; 256];
     for (step, value) in ramp.iter_mut().enumerate() {
-        let angle = (std::f64::consts::PI * step as f64 / 255.0) as f32;
-        *value = ((1.0 - (angle as f64).cos()) / 2.0) as f32;
+        let angle = std::f32::consts::PI * step as f32 / 255.0;
+        *value = (1.0 - angle.cos()) / 2.0;
     }
     ramp
 }

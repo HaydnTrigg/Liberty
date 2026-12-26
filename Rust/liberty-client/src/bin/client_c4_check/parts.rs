@@ -66,7 +66,7 @@ fn boxes() {
         for shields in [false, true] {
             let instance_box = InstanceBox::new();
             instance_box.set(ship.get_instance().as_ref(), ship.get_transform(), shields);
-            let mut center = Vec3::default();
+            let mut center = Vec3::ZERO;
             instance_box.get_sphere(&mut center);
             line(&format!(
                 "box {id:x} {} {} {}",
@@ -130,11 +130,8 @@ fn boxes() {
     }
     line(&format!(
         "math {} {}",
-        f(SpaceMath::heading_angle(0.3, -0.7)),
-        v(ColorMath::modulate(
-            Vec3::new(0.5, 0.6, 0.7),
-            Vec3::new(0.2, 0.9, 1.5)
-        ))
+        f(heading_angle(0.3, -0.7)),
+        v(Vec3::new(0.5, 0.6, 0.7) * Vec3::new(0.2, 0.9, 1.5))
     ));
 }
 
@@ -314,7 +311,7 @@ fn speaker() {
 fn effects() {
     let camera = camera();
     let player = player_ship();
-    let velocity = Vec3::new(1.0, 0.0, 0.0);
+    let velocity = Vec3::X;
     for name in [
         "tlr_player_exit",
         "tlr_player_splash",
@@ -366,7 +363,7 @@ fn effects() {
                 player.get_instance().as_ref(),
                 Affine3::from_translation(Vec3::new(1.0, 2.0, 3.0)),
             );
-            let mut center = Vec3::default();
+            let mut center = Vec3::ZERO;
             let radius = lamp.get_sphere(&mut center);
             if head {
                 lamp.update(0.1, &camera);

@@ -665,10 +665,9 @@ impl NeuroNetTrade {
         }
     }
     pub fn draw_cargo_fill(bar: &Rc<StaticControl>, fill: f64) {
-        let fill = if fill > 1.0 { 1.0 } else { fill };
         bar.custom_colors.set(true);
         let size = bar.base.size.get();
-        let fill_edge_x = (size.x as f64 * fill * 2.0 - size.x as f64) as f32;
+        let fill_edge_x = size.x * (fill.min(1.0) as f32 * 2.0 - 1.0);
         let bar_transform = bar
             .base
             .object
@@ -1044,14 +1043,13 @@ pub struct NeuroNetTradeControlSet {
 
 impl NeuroNetTradeControlSet {
     pub fn new(window: &Rc<NeuroNetTrade>) -> Rc<Self> {
-        let zero = Vec3::new(0.0, 0.0, 0.0);
         let title_frame = window.create_static(
             Some(&NeuroNetTradeControlName::new(Some("TitleFrame")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_tradetitlebox.3db"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_title_frame"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: true,
                 z_clear: true,
                 no_mesh_render: true,
@@ -1066,9 +1064,9 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("TitleArrow")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_transactiondirection.3db"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_title_arrow"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: true,
                 z_clear: true,
                 no_mesh_render: false,
@@ -1082,7 +1080,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("TitleText")).text),
             TextSpec {
                 font: Some("PageHeader"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_title_text"),
                 width: 0.172,
                 height: 0.051,
@@ -1096,7 +1094,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("PlayerName")).text),
             TextSpec {
                 font: Some("TradePlayerName"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_player_name"),
                 width: 0.415,
                 height: 0.039,
@@ -1110,7 +1108,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("TargetName")).text),
             TextSpec {
                 font: Some("TradePlayerName"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_target_name"),
                 width: 0.415,
                 height: 0.039,
@@ -1126,7 +1124,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("PlayerAcceptedText")).text),
             TextSpec {
                 font: Some("SubHeader"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_player_accepted"),
                 width: 0.415,
                 height: 0.029,
@@ -1140,7 +1138,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("TargetAcceptedText")).text),
             TextSpec {
                 font: Some("SubHeader"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_target_accepted"),
                 width: 0.415,
                 height: 0.029,
@@ -1154,9 +1152,9 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("PlayerCargoBarFull")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_cargofull.3db"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_player_cargo_capacity"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: true,
                 z_clear: true,
                 no_mesh_render: false,
@@ -1177,7 +1175,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("PlayerCargoText")).text),
             TextSpec {
                 font: Some("SubHeader"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_player_cargo_text"),
                 width: player_cargo_bar.base.size.get().x * 2.0,
                 height: 0.051,
@@ -1191,9 +1189,9 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("PlayerCargoBarFull")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_cargoempty.3db"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_player_cargo_capacity"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: true,
                 z_clear: true,
                 no_mesh_render: false,
@@ -1208,9 +1206,9 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("TargetCargoBarFull")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_cargofull.3db"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_target_cargo_capacity"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: true,
                 z_clear: true,
                 no_mesh_render: false,
@@ -1232,7 +1230,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("TargetCargoText")).text),
             TextSpec {
                 font: Some("SubHeader"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_traget_cargo_text"),
                 width: other_cargo_bar.base.size.get().x * 2.0,
                 height: 0.051,
@@ -1246,9 +1244,9 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("TargetCargoBarFull")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_cargoempty.3db"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_target_cargo_capacity"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: true,
                 z_clear: true,
                 no_mesh_render: false,
@@ -1272,7 +1270,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("QuantTitTxt")).text),
             TextSpec {
                 font: Some("ItemName"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_quantity_title"),
                 width: 0.415,
                 height: 0.051,
@@ -1286,9 +1284,9 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("QuantFrame")).text),
             StaticSpec {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_quantitybox.3db"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_quantity_number_frame"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: true,
                 z_clear: true,
                 no_mesh_render: true,
@@ -1320,9 +1318,9 @@ impl NeuroNetTradeControlSet {
                 toggled_model: Some("interface\\multiplayer\\trade\\TRADE_executetransaction.3db"),
                 sound: None,
                 event_name: None,
-                offset: zero,
+                offset: Vec3::ZERO,
                 hardpoint: Some("hp_center_add_accept"),
-                size: zero,
+                size: Vec3::ZERO,
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: StringId::None,
@@ -1338,9 +1336,9 @@ impl NeuroNetTradeControlSet {
                 toggled_model: Some("interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db"),
                 sound: None,
                 event_name: None,
-                offset: zero,
+                offset: Vec3::ZERO,
                 hardpoint: Some("hp_center_add_cancel"),
-                size: zero,
+                size: Vec3::ZERO,
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: StringId::None,
@@ -1354,32 +1352,32 @@ impl NeuroNetTradeControlSet {
             ScrollControlSpec {
                 back: ScrollPartSpec {
                     mesh: Some("interface\\multiplayer\\trade\\TRADE_quantityscrollbar.3db"),
-                    offset: zero,
+                    offset: Vec3::ZERO,
                     hardpoint: Some("hp_center_quantity_bar"),
-                    mouse: zero,
+                    mouse: Vec3::ZERO,
                     no_mesh_render: true,
                 },
                 next_button: ScrollPartSpec {
                     mesh: Some("interface\\multiplayer\\trade\\TRADE_rightarrow.3db"),
-                    offset: zero,
+                    offset: Vec3::ZERO,
                     hardpoint: Some("hp_center_quantity_right"),
-                    mouse: zero,
+                    mouse: Vec3::ZERO,
                     no_mesh_render: false,
                 },
                 previous_button: ScrollPartSpec {
                     mesh: Some("interface\\multiplayer\\trade\\TRADE_leftarrow.3db"),
-                    offset: zero,
+                    offset: Vec3::ZERO,
                     hardpoint: Some("hp_center_quantity_left"),
-                    mouse: zero,
+                    mouse: Vec3::ZERO,
                     no_mesh_render: false,
                 },
                 thumb: ScrollThumbSpec {
                     mesh: Some("interface\\multiplayer\\trade\\TRADE_quantityscrollhandle.3db"),
-                    first_offset: zero,
-                    last_offset: zero,
+                    first_offset: Vec3::ZERO,
+                    last_offset: Vec3::ZERO,
                     first_hardpoint: Some("hp_center_quantity_thumb_left"),
                     last_hardpoint: Some("hp_center_quantity_thumb_right"),
-                    mouse: zero,
+                    mouse: Vec3::ZERO,
                     no_mesh_render: false,
                 },
                 min_range: 0,
@@ -1405,9 +1403,9 @@ impl NeuroNetTradeControlSet {
                 toggled_model: Some("interface\\multiplayer\\trade\\TRADE_accepttradebox.3db"),
                 sound: None,
                 event_name: None,
-                offset: zero,
+                offset: Vec3::ZERO,
                 hardpoint: Some("hp_center_trade_accept"),
-                size: zero,
+                size: Vec3::ZERO,
                 no_mesh_render: true,
                 no_color_change: false,
                 tool_tip: StringId::None,
@@ -1420,7 +1418,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("AcceptTradeText")).text),
             TextSpec {
                 font: Some("ButtonText"),
-                position: zero,
+                position: Vec3::ZERO,
                 hardpoint: Some("hp_center_trade_accept"),
                 width: accept_trade_button.window_control_base().size.get().x * 2.0,
                 height: accept_trade_button.window_control_base().size.get().y * 2.0,
@@ -1436,7 +1434,7 @@ impl NeuroNetTradeControlSet {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_infoframe.3db"),
                 position: Vec3::new(0.002, -0.007, 0.0),
                 hardpoint: Some("hp_player_infocard_center"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: false,
                 z_clear: true,
                 no_mesh_render: true,
@@ -1454,9 +1452,9 @@ impl NeuroNetTradeControlSet {
                 toggled_model: Some("interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db"),
                 sound: None,
                 event_name: None,
-                offset: zero,
+                offset: Vec3::ZERO,
                 hardpoint: Some("hp_player_infocard_close"),
-                size: zero,
+                size: Vec3::ZERO,
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: StringId::None,
@@ -1470,7 +1468,7 @@ impl NeuroNetTradeControlSet {
             Some(&NeuroNetTradeControlName::new(Some("PICModel")).text),
             ShipViewSpec {
                 rotation_speed: Vec3::new(0.0, 0.0, 30.0),
-                offset: zero,
+                offset: Vec3::ZERO,
                 ypr: Vec3::new(0.0, 270.0, 0.0),
                 view_size: Vec3::new(0.13, -0.047, 0.0),
                 hardpoint: Some("hp_player_infocard_model"),
@@ -1508,7 +1506,7 @@ impl NeuroNetTradeControlSet {
                 model: Some("Interface\\multiplayer\\trade\\TRADE_infoframe.3db"),
                 position: Vec3::new(0.01, -0.007, 0.0),
                 hardpoint: Some("hp_target_infocard_center"),
-                size: zero,
+                size: Vec3::ZERO,
                 z_enable: false,
                 z_clear: true,
                 no_mesh_render: true,
@@ -1528,7 +1526,7 @@ impl NeuroNetTradeControlSet {
                 event_name: None,
                 offset: Vec3::new(0.01, 0.0, 0.0),
                 hardpoint: Some("hp_target_infocard_close"),
-                size: zero,
+                size: Vec3::ZERO,
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: StringId::None,
@@ -1581,9 +1579,9 @@ impl NeuroNetTradeControlSet {
                 toggled_model: Some("interface\\multiplayer\\trade\\TRADE_closeinterfacex.3db"),
                 sound: None,
                 event_name: None,
-                offset: zero,
+                offset: Vec3::ZERO,
                 hardpoint: Some("hp_tradecancel"),
-                size: zero,
+                size: Vec3::ZERO,
                 no_mesh_render: false,
                 no_color_change: false,
                 tool_tip: StringId::None,

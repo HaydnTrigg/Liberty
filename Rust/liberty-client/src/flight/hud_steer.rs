@@ -8,11 +8,11 @@ use crate::flight::HudItemState;
 use crate::flight::HudStatus;
 use crate::flight::IHudItem;
 use crate::flight::Space;
-use crate::flight::SpaceMath;
+use crate::flight::heading_angle;
 use crate::interface::InterfaceColors;
 use crate::interface::Object3D;
 use crate::interface::WindowManager;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_files::ini::IniReader;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::Ship;
@@ -55,17 +55,16 @@ impl HudSteer {
             .expect("The object is no longer shared.")
     }
     pub fn get_length(&self) -> f32 {
-        let y = Hud::mouse_y();
-        let x = Mouse::position().x;
-        let center = Vec3::new(
+        let center = Vec2::new(
             (DisplayManager::screen_width() / 2) as f32,
             (DisplayManager::screen_height() / 2) as f32,
-            0.0,
+        );
+        let mouse = Vec2::new(
+            Mouse::position().x as f32,
+            FloatConversion::float_to_int(Hud::mouse_y()) as f32,
         );
         let scaled_range = self.range * DisplayManager::layout_width() as f32 / 800.0;
-        let direction = (Vec3::new(x as f32, FloatConversion::float_to_int(y) as f32, 0.0)
-            - center)
-            / -scaled_range;
+        let direction = (mouse - center) / -scaled_range;
         let inner = self.radius / self.range;
         let mut length = direction.length();
         if length > 1.0 {
@@ -120,7 +119,7 @@ impl IHudItem for HudSteer {
 
         let length = self.get_length();
         let x = Mouse::position().x;
-        let angle = -SpaceMath::heading_angle(
+        let angle = -heading_angle(
             (x - DisplayManager::screen_width() / 2) as f32,
             (DisplayManager::screen_height() / 2 - FloatConversion::float_to_int(Hud::mouse_y()))
                 as f32,
@@ -132,8 +131,7 @@ impl IHudItem for HudSteer {
         let camera = WindowManager::get_camera();
         let mut along = 0.15f32;
         while along < length {
-            let mut position = rotation * Vec3::new(0.0, along * 0.265, 0.0);
-            position.z = -1.0;
+            let position = rotation.y_axis * (along * 0.265) - Vec3::Z;
             let transform =
                 Affine3::from_mat3_translation(rotation * (along * 0.5 + 0.1), position);
             self.arrow.set_transform(transform);

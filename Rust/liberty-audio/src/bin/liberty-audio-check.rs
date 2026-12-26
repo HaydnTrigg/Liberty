@@ -323,13 +323,13 @@ mod check {
         let mut now: u32 = 0;
         let mut status_logged = false;
         while now < seconds * 1000 {
-            let angle = now as f32 / 1000.0 * std::f32::consts::TAU / 4.0;
+            let angular_speed = std::f32::consts::TAU / 4.0;
+            let (sine, cosine) = (now as f32 / 1000.0 * angular_speed).sin_cos();
             let radius = 40.0;
             {
                 let mut moving = moving.borrow_mut();
-                moving.position = Vec3::new(radius * angle.sin(), 0.0, radius * angle.cos());
-                moving.velocity = Vec3::new(radius * angle.cos(), 0.0, -radius * angle.sin())
-                    * (std::f32::consts::TAU / 4.0);
+                moving.position = radius * Vec3::new(sine, 0.0, cosine);
+                moving.velocity = radius * angular_speed * Vec3::new(cosine, 0.0, -sine);
             }
             manager.update(&sources, now).notify();
             if offline {

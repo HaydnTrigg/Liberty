@@ -68,8 +68,9 @@ impl StarSpineSet {
             let mut angle = 0.0f32;
             let step = 2.0 * PI / spines.len() as f32;
             for spine in spines.iter() {
-                spine.x.set(angle.cos());
-                spine.y.set(angle.sin());
+                let (sine, cosine) = angle.sin_cos();
+                spine.x.set(cosine);
+                spine.y.set(sine);
                 angle += step;
             }
         }
@@ -100,8 +101,7 @@ impl StarSpineSet {
         let glow = &star.lens_glow;
         let tween = glow.interior_tween.get();
         let inner = tween * glow.radius_scale.get() * size;
-        let outer =
-            ((f64::from(tween) + 1.0) * f64::from(size * glow.radius_scale.get()) * 0.5) as f32;
+        let outer = (tween + 1.0) * size * glow.radius_scale.get() * 0.5;
         let center_value = glow.ring[0].visibility.get();
         let spines = self.spines.borrow().clone();
         let count = spines.len() as i32;
@@ -121,7 +121,7 @@ impl StarSpineSet {
         OpenGl::begin(PrimitiveMode::Quads);
         for (spine_index, spine) in spines.iter().enumerate() {
             let length = size * spine.length.get();
-            let width = (f64::from(size * spine.width.get()) * 0.5) as f32;
+            let width = size * spine.width.get() * 0.5;
             let x = spine.x.get();
             let y = spine.y.get();
             let spine_inner = spine.inner_color.get();
@@ -147,14 +147,13 @@ impl StarSpineSet {
             let inner_fraction = inner / length;
             let outer_fraction = outer / length;
             let spine_value = self.get_spine_value(spine_index as i32, count, star);
-            let weighted = (1.0 - f64::from(Self::GLOW_VALUE_WEIGHT))
-                * f64::from(star.visibility.get())
-                + f64::from(spine_value * Self::GLOW_VALUE_WEIGHT);
-            let value = (weighted * f64::from(spine.alpha.get()) * f64::from(alpha)) as f32;
+            let weighted = (1.0 - Self::GLOW_VALUE_WEIGHT) * star.visibility.get()
+                + spine_value * Self::GLOW_VALUE_WEIGHT;
+            let value = weighted * spine.alpha.get() * alpha;
             let inner_u = u0 * (1.0 - inner_fraction) + u1 * inner_fraction;
             let outer_u = u0 * (1.0 - outer_fraction) + u1 * outer_fraction;
-            let inner_color = (1.0 - inner_fraction) * spine_inner + inner_fraction * spine_outer;
-            let outer_color = (1.0 - outer_fraction) * spine_inner + outer_fraction * spine_outer;
+            let inner_color = spine_inner.lerp(spine_outer, inner_fraction);
+            let outer_color = spine_inner.lerp(spine_outer, outer_fraction);
 
             vertex(u0, v0, spine_inner, 0.0, base_left);
             vertex(inner_u, v0, inner_color, value * center_value, inner_left);
@@ -177,7 +176,6 @@ impl StarSpineSet {
         let glow = &star.lens_glow;
         let ring = |entry: i32| glow.ring[entry as usize].visibility.get();
         let inner_ring = |entry: i32| glow.inner_ring[entry as usize].visibility.get();
-        let times = |value: f32, factor: f64| (f64::from(value) * factor) as f32;
         let wrap_ring = |entry: i32| if entry > 12 { entry - 12 } else { entry };
         let wrap_inner = |entry: i32| {
             if entry < 0 {
@@ -202,13 +200,13 @@ impl StarSpineSet {
             }
             4 | 6 => {
                 let entry = if count == 6 { index * 2 } else { index * 3 };
-                value = times(ring(wrap_ring(entry + 1)), 2.0);
+                value = ring(wrap_ring(entry + 1)) * 2.0;
                 value += ring((entry + 11) % 12 + 1);
                 value += ring(wrap_ring(entry + 2));
                 weight = 4.0;
                 if detailed {
                     value += inner_ring(wrap_inner(entry - 1));
-                    value += times(inner_ring(entry), 3.0);
+                    value += inner_ring(entry) * 3.0;
                     value += inner_ring(wrap_inner(entry + 1));
                     weight = 9.0;
                 }
@@ -216,16 +214,16 @@ impl StarSpineSet {
             2 => {
                 let entry = index * 6;
                 value = ring(if entry < 2 { entry + 11 } else { entry - 1 });
-                value += times(ring((entry + 11) % 12 + 1), 2.0);
-                value += times(ring(wrap_ring(entry + 1)), 4.0);
-                value += times(ring(wrap_ring(entry + 2)), 2.0);
+                value += ring((entry + 11) % 12 + 1) * 2.0;
+                value += ring(wrap_ring(entry + 1)) * 4.0;
+                value += ring(wrap_ring(entry + 2)) * 2.0;
                 value += ring(entry + 3);
                 weight = 10.0;
                 if detailed {
                     value += inner_ring(wrap_inner(entry - 2));
-                    value += times(inner_ring(wrap_inner(entry - 1)), 3.0);
-                    value += times(inner_ring(entry), 6.0);
-                    value += times(inner_ring(wrap_inner(entry + 1)), 3.0);
+                    value += inner_ring(wrap_inner(entry - 1)) * 3.0;
+                    value += inner_ring(entry) * 6.0;
+                    value += inner_ring(wrap_inner(entry + 1)) * 3.0;
                     value += inner_ring(wrap_inner(entry + 2));
                     weight = 24.0;
                 }

@@ -27,25 +27,18 @@ impl Positional {
     }
 
     pub(crate) fn orthonormalize(front: &mut Vec3, top: &mut Vec3) {
-        let mut length = Vec3::dot(*front, *front).sqrt();
-        *front = if length < 1e-6 {
-            Vec3::Z
-        } else {
-            *front * (1.0 / length)
-        };
+        *front = front.normalize_or(Vec3::Z);
 
-        let mut perpendicular = *top - *front * Vec3::dot(*top, *front);
-        length = Vec3::dot(perpendicular, perpendicular).sqrt();
-        if length < 1e-6 {
-            perpendicular = if front.y.abs() < 0.9 {
+        let mut perpendicular = top.reject_from_normalized(*front);
+        if perpendicular.length() < 1e-6 {
+            let axis = if front.y.abs() < 0.9 {
                 Vec3::Y
             } else {
                 Vec3::X
             };
-            perpendicular -= *front * Vec3::dot(perpendicular, *front);
-            length = Vec3::dot(perpendicular, perpendicular).sqrt();
+            perpendicular = axis.reject_from_normalized(*front);
         }
-        *top = perpendicular * (1.0 / length);
+        *top = perpendicular.normalize();
     }
 
     pub(crate) fn distance_gain(mut distance: f32, emitter: &SoundEmitter, rolloff: f32) -> f32 {
@@ -65,15 +58,14 @@ impl Positional {
         let outside_angle = emitter.cone_outside_angle.min(SoundCone::FULL_ANGLE);
         let inside_angle = emitter.cone_inside_angle.min(outside_angle);
         let orientation = emitter.cone_orientation;
-        let length = Vec3::dot(orientation, orientation).sqrt();
+        let length = orientation.length();
         if inside_angle == SoundCone::FULL_ANGLE || length <= 0.0 || distance <= 0.0 {
             return 1.0;
         }
 
-        let to_listener_cosine = -Vec3::dot(orientation, offset) / (length * distance);
-        const RADIANS_PER_DEGREE: f32 = std::f32::consts::PI / 180.0;
-        let inside_cosine = (0.5 * inside_angle as f32 * RADIANS_PER_DEGREE).cos();
-        let outside_cosine = (0.5 * outside_angle as f32 * RADIANS_PER_DEGREE).cos();
+        let to_listener_cosine = -orientation.dot(offset) / (length * distance);
+        let inside_cosine = (0.5 * inside_angle as f32).to_radians().cos();
+        let outside_cosine = (0.5 * outside_angle as f32).to_radians().cos();
         if to_listener_cosine >= inside_cosine {
             return 1.0;
         }

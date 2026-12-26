@@ -57,7 +57,7 @@ impl SceneLight {
     }
     pub fn create(
         frame: &Rc<Csys>,
-        values: D3DLight,
+        mut values: D3DLight,
         direction: Vec3,
         group: u8,
     ) -> Rc<SceneLight> {
@@ -65,12 +65,11 @@ impl SceneLight {
         let engine_light: Rc<dyn EngineLight> = EngineLightBase::new_rc(LightType::Invalid);
         *light.light.borrow_mut() = Some(engine_light.clone());
 
-        let mut d3d = values;
-        if d3d.r#type == LightType::Point {
-            d3d.theta = PI;
-            d3d.phi = PI;
+        if values.r#type == LightType::Point {
+            values.theta = PI;
+            values.phi = PI;
         }
-        engine_light.set_light(d3d);
+        engine_light.set_light(values);
         engine_light.set_position(frame.position.get());
         engine_light.set_orientation(OrientationMatrices::look_y_up(
             frame.orientation.get() * direction,
@@ -127,8 +126,8 @@ impl SceneLight {
             return true;
         }
 
-        let range_squared = (light.range * light.range) as f64;
-        if range_squared as f32 == 0.0 {
+        let range_squared = light.range * light.range;
+        if range_squared == 0.0 {
             *strength = 0.0;
             return false;
         }
@@ -136,14 +135,13 @@ impl SceneLight {
         let offset = point - position;
         let distance_squared = offset.length_squared();
         let mut scale = 2.0f32;
-        if light.r#type != LightType::Point && distance_squared as f64 >= 0.00001 {
-            let cosine =
-                (Vec3::dot(direction, offset) as f64 / (distance_squared as f64).sqrt()) as f32;
-            if ((light.phi * 0.5) as f64).cos() >= cosine as f64 {
+        if light.r#type != LightType::Point && distance_squared >= 0.00001 {
+            let cosine = direction.dot(offset) / distance_squared.sqrt();
+            if (light.phi * 0.5).cos() >= cosine {
                 scale = cosine;
             }
         }
-        *strength = (scale as f64 - distance_squared as f64 / range_squared) as f32;
+        *strength = scale - distance_squared / range_squared;
         true
     }
     pub fn select_lights(

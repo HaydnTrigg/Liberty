@@ -27,7 +27,7 @@ use crate::interface::same_window;
 use crate::screens::NeuroNetMainButton;
 use crate::screens::Rollover;
 use crate::screens::ToolTip;
-use glam::{Vec2, Vec3};
+use glam::{IVec2, Vec2, Vec3};
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
@@ -58,7 +58,7 @@ thread_local! {
     static WINDOW_MANAGER_BLINK: Cell<bool> = Cell::new(Default::default());
     static WINDOW_MANAGER_BLINK_TIME: Cell<f32> = Cell::new(Default::default());
     static WINDOW_MANAGER_MOUSE_PIXEL: Cell<Option<Point>> = const { Cell::new(None) };
-    static WINDOW_MANAGER_SHIFT: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
+    static WINDOW_MANAGER_SHIFT: Cell<IVec2> = const { Cell::new(IVec2::ZERO) };
     static WINDOW_MANAGER_DRAWING: Cell<bool> = const { Cell::new(false) };
     static WINDOW_MANAGER_INTERFACE_MATERIALS: RefCell<Option<Rc<ModelLibraries>>> = RefCell::new(Default::default());
     static WINDOW_MANAGER_WINDOW_EVENTS: RefCell<Option<Rc<WindowManagerWindowEvents>>> = RefCell::new(Default::default());
@@ -373,14 +373,11 @@ impl WindowManager {
             ) * 0.5
     }
     pub fn unanchored(point: Vec3) -> Vec3 {
-        let (shift_x, shift_y) = WINDOW_MANAGER_SHIFT.get();
         let camera = Self::camera();
         let base = camera.engine_camera_base();
-        Vec3::new(
-            point.x - shift_x as f32 * point.z / base.pixels_per_unit.get().x,
-            point.y - shift_y as f32 * point.z / base.pixels_per_unit.get().y,
-            point.z,
-        )
+        point
+            - (WINDOW_MANAGER_SHIFT.get().as_vec2() * point.z / base.pixels_per_unit.get())
+                .extend(0.0)
     }
     pub fn draw_anchored(window: &Rc<dyn Window3D>) {
         if window.as_control().is_some_and(|control| {
@@ -411,7 +408,7 @@ impl WindowManager {
         anchor::CENTRE
     }
     pub fn with_anchor<R>(anchor: Vec2, f: impl FnOnce() -> R) -> R {
-        let shift: (i32, i32) = anchor::shift(anchor).into();
+        let shift = anchor::shift(anchor);
         let previous = WINDOW_MANAGER_SHIFT.get();
         if shift == previous {
             return f();
@@ -436,13 +433,13 @@ impl WindowManager {
         Self::shift_camera(WINDOW_MANAGER_SHIFT.get());
         result
     }
-    fn shift_camera(shift: (i32, i32)) {
+    fn shift_camera(shift: IVec2) {
         WINDOW_MANAGER_SHIFT.set(shift);
         Self::set_pane(ViewPane::new(
-            shift.0,
-            shift.1,
-            DisplayManager::screen_width() - 1 + shift.0,
-            DisplayManager::screen_height() - 1 + shift.1,
+            shift.x,
+            shift.y,
+            DisplayManager::screen_width() - 1 + shift.x,
+            DisplayManager::screen_height() - 1 + shift.y,
         ));
     }
     fn set_pane(pane: ViewPane) {
@@ -674,7 +671,7 @@ impl WindowManager {
         *node.next_closed.borrow_mut() = closed;
     }
     pub fn resize(width: i32, height: i32) {
-        WINDOW_MANAGER_SHIFT.set((0, 0));
+        WINDOW_MANAGER_SHIFT.set(IVec2::ZERO);
         Self::camera().set_pane(ViewPane::new(0, 0, width - 1, height - 1));
         Self::whole_window_camera().set_pane(DisplayManager::window_pane());
     }
@@ -831,9 +828,7 @@ impl WindowManager {
         };
         let camera = Self::camera();
         let point = camera.screen_to_view(Vec2::new(mouse.x as f32, mouse.y as f32));
-        let mut direction = camera.engine_camera_base().transform.get().matrix3 * point;
-        direction = direction.normalize();
-        direction
+        (camera.engine_camera_base().transform.get().matrix3 * point).normalize()
     }
     pub fn find_node(window: Option<&Rc<dyn Window3D>>) -> Option<Rc<WindowManagerWindowNode>> {
         let mut node = Self::open_head();

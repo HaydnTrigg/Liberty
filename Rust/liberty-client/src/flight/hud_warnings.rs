@@ -177,9 +177,7 @@ impl HudWarningsState {
                     continue;
                 }
                 let offset = other.get_position() - position;
-                if offset.x * offset.x + offset.y * offset.y + offset.z * offset.z
-                    < HudWarnings::ANOMALY_RANGE_SQUARED
-                {
+                if offset.length_squared() < HudWarnings::ANOMALY_RANGE_SQUARED {
                     close = true;
                     let id = other.get_id();
                     if self.anomaly_id.get() != id {

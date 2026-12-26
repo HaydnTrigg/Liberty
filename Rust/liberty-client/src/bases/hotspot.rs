@@ -1,6 +1,7 @@
 use crate::bases::HotspotMouse;
 use crate::bases::HotspotMouseEvent;
 use crate::bases::SupportObject;
+use glam::Vec2;
 use glam::Vec3;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_game::common::ScreenProjection;
@@ -54,13 +55,12 @@ impl HotspotBase {
                 continue;
             }
             let (center_x, center_y) = rect.get_center();
+            let center = Vec2::new(center_x as f32, center_y as f32);
+            let size = Vec2::new(rect.get_width() as f32, rect.get_height() as f32);
             let mut distance = 1.0f32;
-            let width = rect.get_width();
-            let height = rect.get_height();
-            if width > 0 && height > 0 {
-                let offset_x = (point.x - center_x) as f32 / width as f32;
-                let offset_y = (point.y - center_y) as f32 / height as f32;
-                distance = offset_x * offset_x + offset_y * offset_y;
+            if size.min_element() > 0.0 {
+                distance =
+                    ((Vec2::new(point.x as f32, point.y as f32) - center) / size).length_squared();
             }
             if best.is_none() || distance < best_distance {
                 best_distance = distance;
@@ -105,12 +105,10 @@ pub trait Hotspot: Any {
         let (mut x, mut y, mut radius) = (0.0f32, 0.0f32, 0.0f32);
         if ScreenProjection::get_bounding_circle(camera, position, 1.0, &mut x, &mut y, &mut radius)
         {
-            let left = FloatConversion::double_to_int(
-                (x as f64 - radius as f64 * (1.2f32 as f64 * 0.5) + 0.5).floor(),
-            );
-            let top = FloatConversion::double_to_int(((y - radius) as f64 + 0.5).floor());
-            let width = FloatConversion::double_to_int(((radius * 1.2) as f64 + 0.5).floor());
-            let height = FloatConversion::double_to_int(((radius * 2.0) as f64 + 0.5).floor());
+            let left = FloatConversion::float_to_int((x - radius * 0.6 + 0.5).floor());
+            let top = FloatConversion::float_to_int((y - radius + 0.5).floor());
+            let width = FloatConversion::float_to_int((radius * 1.2 + 0.5).floor());
+            let height = FloatConversion::float_to_int((radius * 2.0 + 0.5).floor());
             b.rect.set(ScreenRectangle::new_i32_i32_i32_i32(
                 left, top, width, height,
             ));

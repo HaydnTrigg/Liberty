@@ -1014,10 +1014,10 @@ impl NeuroNetPreferences {
         }
         controls.keymap_primary_heading.show();
         controls.keymap_secondary_heading.show();
-        let sensitivity = FloatConversion::double_to_int(
-            (applied_value(&PerformanceOptions::require_callback_ids_name(
+        let sensitivity = FloatConversion::float_to_int(
+            applied_value(&PerformanceOptions::require_callback_ids_name(
                 Self::IDS_OPTION_MOUSE_SENSITIVITY,
-            )) * 100.0) as f64,
+            )) * 100.0,
         );
         self.mouse_sensitivity_shown.set(sensitivity);
         controls
@@ -1662,7 +1662,7 @@ impl NeuroNetPreferences {
                 .visible
                 .get()
             {
-                let enabled = shown_value as f64 >= 0.999;
+                let enabled = shown_value >= 0.999;
                 controls.option_toggles[row].state.set(enabled);
                 self.set_check_option(ids, if enabled { 0 } else { 1 }, row_index);
             }
@@ -1732,12 +1732,10 @@ impl NeuroNetPreferences {
             if let Some(callback) = &callback {
                 let applied = applied_value(callback);
                 if option.is_slider.get() {
-                    scroll.set_scroll_position(FloatConversion::double_to_int(
-                        (applied * 100.0) as f64,
-                    ));
+                    scroll.set_scroll_position(FloatConversion::float_to_int(applied * 100.0));
                     scroll.show();
                 } else {
-                    controls.show_toggle(row, applied as f64 > 0.999);
+                    controls.show_toggle(row, applied > 0.999);
                 }
             }
             match option_ids {
@@ -1793,8 +1791,7 @@ impl NeuroNetPreferences {
                     let scale =
                         applied_value(&PerformanceOptions::require_callback_ids_name(option_ids));
                     scroll.set_scroll_range(0, 3);
-                    scroll
-                        .set_scroll_position(FloatConversion::double_to_int((scale * 2.0) as f64));
+                    scroll.set_scroll_position(FloatConversion::float_to_int(scale * 2.0));
                     scroll.show();
                     small_text.replace_text(Some(&Self::difficulty_name(
                         FloatConversion::float_to_int(scale * 2.0),
@@ -1805,7 +1802,7 @@ impl NeuroNetPreferences {
                     if callback.is_some() {
                         scroll.set_scroll_range(8, 32);
                         let sounds = PerformanceOptions::max_submitted_sounds() as f32;
-                        scroll.set_scroll_position(FloatConversion::double_to_int(sounds as f64));
+                        scroll.set_scroll_position(FloatConversion::float_to_int(sounds));
                         scroll.show();
                         small_text.replace_text(Some(&format!("{sounds:.0}")));
                         small_text.show();
@@ -1818,9 +1815,7 @@ impl NeuroNetPreferences {
                         let applied = applied_value(&PerformanceOptions::require_callback(
                             "general_graphics",
                         ));
-                        scroll.set_scroll_position(FloatConversion::double_to_int(
-                            (applied * 100.0) as f64,
-                        ));
+                        scroll.set_scroll_position(FloatConversion::float_to_int(applied * 100.0));
                     }
                     scroll.show();
                     text.set_width(0.185);
@@ -1845,7 +1840,7 @@ impl NeuroNetPreferences {
         if ids != Self::IDS_OPTION_DIFFICULTY
             && let Some(option) = PerformanceOptions::find_callback_ids_name(ids)
         {
-            let percent = (value as f64 * 0.01) as f32;
+            let percent = value as f32 * 0.01;
             set_option_value(&option, percent);
             let followers: &[StringId] = match ids {
                 Self::IDS_OPTION_SOUND_EFFECTS_VOLUME => &[Self::IDS_OPTION_INTERFACE_VOLUME],
@@ -1864,7 +1859,7 @@ impl NeuroNetPreferences {
         }
         match ids {
             Self::IDS_OPTION_DIFFICULTY => {
-                let scale = (value as f64 * 0.5) as f32;
+                let scale = value as f32 * 0.5;
                 if PerformanceOptions::get_enum_option(
                     PerformanceOptionsEnumOptionType::DifficultyScale,
                 ) != scale
@@ -1979,7 +1974,7 @@ impl NeuroNetPreferences {
         {
             return;
         }
-        let value = if value as f64 > 0.999 { 1 } else { 0 };
+        let value = i32::from(value > 0);
         if let Some(option) = PerformanceOptions::find_callback_ids_name(ids) {
             set_option_value(&option, value as f32);
             if !self.apply_options_when_read.get() && row >= 0 {
@@ -2321,7 +2316,7 @@ impl NeuroNetPreferences {
                     100
                 } else {
                     FloatConversion::double_to_int(
-                        (100.0 / (end - start) as f64) * (value - start) as f32 as f64,
+                        (100.0 / (end - start) as f64) * (value - start) as f64,
                     )
                 };
                 self.set_slider_option(ids, percent, -1);
@@ -2331,7 +2326,7 @@ impl NeuroNetPreferences {
         }
         set_option_value(
             &PerformanceOptions::require_callback("general_graphics"),
-            (value as f64 * 0.01) as f32,
+            value as f32 * 0.01,
         );
         if self.apply_options_when_read.get() {
             self.layout_rows(Self::IDS_OPTION_GRAPHICS_DETAIL);
@@ -2606,7 +2601,7 @@ impl Window3D for NeuroNetPreferences {
                 self.show_interface_page();
                 self.show_interface_page();
                 self.page_chosen.set(false);
-                controls.r#box().move_to(Vec3::new(0.0, 0.0, 0.0));
+                controls.r#box().move_to(Vec3::ZERO);
                 self.tab_slide.set(1.0);
             } else {
                 controls
@@ -2870,7 +2865,7 @@ pub struct NeuroNetPreferencesControlSet {
 impl NeuroNetPreferencesControlSet {
     pub fn new(window: &Rc<NeuroNetPreferences>) -> Rc<Self> {
         type Window = NeuroNetPreferences;
-        let zero = Vec3::new(0.0, 0.0, 0.0);
+        let zero = Vec3::ZERO;
         let in_game = window.in_game.get();
         let r#box = if in_game {
             window.create_static(
@@ -3016,12 +3011,12 @@ impl NeuroNetPreferencesControlSet {
             .then(|| make_tab("CreditsButton", tab_top - step * 4.0, 0.026) as Rc<dyn Window3D>);
         let main_menu_button = make_tab("MainMenuButton", tab_top - step * 6.0, 0.026);
 
-        let text_x = (tab_x as f64 - 0.13) as f32;
-        let make_tab_text = |name: &str, y: f64, ids: StringId| {
+        let text_x = tab_x - 0.13;
+        let make_tab_text = |name: &str, y: f32, ids: StringId| {
             let text = make_text(
                 name,
                 "ButtonText",
-                Vec3::new(text_x, y as f32, 0.0),
+                Vec3::new(text_x, y, 0.0),
                 0.258,
                 0.03,
                 ids,
@@ -3031,36 +3026,19 @@ impl NeuroNetPreferencesControlSet {
             text.set_clickable(true);
             text
         };
-        let text_top = tab_top as f64 + 0.015;
+        let text_top = tab_top + 0.015;
         let interface_text = make_tab_text("InterfaceText", text_top, Window::IDS_GENERAL);
-        let keys_text = make_tab_text("keymapText", text_top - step as f64, Window::IDS_CONTROLS);
-        let video_text = make_tab_text(
-            "VideoText",
-            text_top - (step * 2.0) as f64,
-            Window::IDS_PERFORMANCE,
-        );
-        let audio_text = make_tab_text(
-            "AudioText",
-            text_top - (step * 3.0) as f64,
-            Window::IDS_AUDIO,
-        );
-        let credits_text = (!in_game).then(|| {
-            make_tab_text(
-                "CreditsText",
-                text_top - (step * 4.0) as f64,
-                Window::IDS_CREDITS,
-            )
-        });
+        let keys_text = make_tab_text("keymapText", text_top - step, Window::IDS_CONTROLS);
+        let video_text = make_tab_text("VideoText", text_top - step * 2.0, Window::IDS_PERFORMANCE);
+        let audio_text = make_tab_text("AudioText", text_top - step * 3.0, Window::IDS_AUDIO);
+        let credits_text = (!in_game)
+            .then(|| make_tab_text("CreditsText", text_top - step * 4.0, Window::IDS_CREDITS));
         let main_menu_ids = if in_game {
             ResourceStrings::IDS_RETURN_TO_GAME
         } else {
             Window::IDS_MAIN_MENU
         };
-        let main_menu_text = make_tab_text(
-            "mainMenuText",
-            text_top - (step * 6.0) as f64,
-            main_menu_ids,
-        );
+        let main_menu_text = make_tab_text("mainMenuText", text_top - step * 6.0, main_menu_ids);
         set_color(&main_menu_text, InterfaceColors::light_blue());
         let tab_texts = vec![keys_text, interface_text, video_text, audio_text];
 
@@ -3338,7 +3316,7 @@ impl NeuroNetPreferencesControlSet {
 
         let mut group_buttons = Vec::new();
         for button_index in 0..Window::KEY_GROUP_COUNT {
-            let position = Vec3::new((button_index as f64 * 0.175 - 0.03) as f32, 0.19, 0.0);
+            let position = Vec3::new(button_index as f32 * 0.175 - 0.03, 0.19, 0.0);
             let button = make_button(
                 &format!("IGroup_Btn_Row{button_index}"),
                 position,
@@ -3390,9 +3368,8 @@ impl NeuroNetPreferencesControlSet {
         let mut key_texts = Vec::new();
         let mut second_key_texts = Vec::new();
         for button_index in 0..Window::KEY_ROW_COUNT {
-            let button_y = (0.1745 - button_index as f64 * 0.059) as f32;
-            let text_y =
-                |base: f32| (base as f64 - (button_index as f64 + 1.5) * 0.0295f32 as f64) as f32;
+            let button_y = 0.1745 - button_index as f32 * 0.059;
+            let text_y = |base: f32| base - (button_index as f32 + 1.5) * 0.0295;
             let button_size = Vec3::new(0.15, 0.0295, 0.0);
             let button = make_button(
                 &format!("IBtn_Row{button_index}"),
@@ -3496,7 +3473,7 @@ impl NeuroNetPreferencesControlSet {
         Window::make_discrete(&mouse_sensitivity_scroll);
         let mut row_frames = Vec::new();
         for index in 1..=Window::KEY_ROW_COUNT + 1 {
-            let position = Vec3::new(0.287, (0.1745 - (index - 1) as f64 * 0.059) as f32, -1.0);
+            let position = Vec3::new(0.287, 0.1745 - (index - 1) as f32 * 0.059, -1.0);
             row_frames.push(window.create_wire_static(
                 Some(&format!("Istatics_Row{index}")),
                 position,

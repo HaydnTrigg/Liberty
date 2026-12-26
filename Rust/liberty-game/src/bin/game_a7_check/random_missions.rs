@@ -464,7 +464,7 @@ fn rm_math(out: &mut String) {
     }
     GameRandom::seed(5);
     let curves: Vec<String> = (0..40)
-        .map(|_| d(MissionDifficulty::random_curve()))
+        .map(|_| d(f64::from(MissionDifficulty::random_curve())))
         .collect();
     line(out, &format!("curve {}", curves.join(" ")));
 }

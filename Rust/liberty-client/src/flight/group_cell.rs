@@ -21,8 +21,8 @@ impl GroupCell {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            front_color: Cell::new(Vec3::new(1.0, 1.0, 1.0)),
-            back_color: Cell::new(Vec3::new(0.2, 0.2, 0.2)),
+            front_color: Cell::new(Vec3::ONE),
+            back_color: Cell::new(Vec3::splat(0.2)),
             fade: Cell::new(1.0),
             half_height: Cell::new(1000.0),
             facing: Cell::new(true),
@@ -63,8 +63,7 @@ impl GroupCell {
         }
 
         if self.fade.get() > 0.0 || too_near {
-            let direction = delta * (1.0 / f64::from(distance_squared).sqrt()) as f32;
-            let mut cosine = Vec3::dot(direction, self.normal.get());
+            let mut cosine = delta.normalize().dot(self.normal.get());
             self.facing.set(cosine > 0.0);
             cosine = cosine.abs();
             if cosine < Self::EDGE_FADE_OUT {

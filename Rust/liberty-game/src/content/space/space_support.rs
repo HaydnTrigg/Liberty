@@ -563,10 +563,7 @@ impl SpaceSupport {
         first: &Rc<SpaceSupportReputationObject>,
         second: &Rc<SpaceSupportReputationObject>,
     ) -> bool {
-        (first.position.get() - second.position.get())
-            .length_squared()
-            .sqrt()
-            <= Self::ATTITUDE_RANGE
+        first.position.get().distance(second.position.get()) <= Self::ATTITUDE_RANGE
     }
     fn take_sides(
         taker: &Rc<SpaceSupportReputationObject>,
@@ -806,7 +803,7 @@ impl SpaceSupport {
             system,
             &mut objects,
             1000,
-            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::ZERO,
             f32::MAX,
             ObjectTypeSet::solars(),
             &mut count,
@@ -1197,7 +1194,7 @@ impl SpaceSupport {
                 }) as f32
                     * properties.drop_chance.get();
                 let mut drop = FloatConversion::double_to_int((amount as f64).floor());
-                if GameRandom::chance((amount as f64 - (amount as f64).floor()) as f32) {
+                if GameRandom::chance(amount - amount.floor()) {
                     drop = drop.wrapping_add(1);
                 }
                 count = if properties.max_drop_large.get() < drop {

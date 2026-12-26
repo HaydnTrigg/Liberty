@@ -111,8 +111,7 @@ impl LaneAction {
             self.elapsed_time.set(3.0);
         } else {
             self.state.set(LaneState::Accelerating);
-            let squared = self.required_ship().get_velocity().length_squared();
-            let fraction = squared * squared.sqrt().recip() / Self::LANE_SPEED;
+            let fraction = self.required_ship().get_velocity().length() / Self::LANE_SPEED;
             self.minimum_speed_fraction.set(fraction);
             self.speed_fraction.set(fraction);
         }
@@ -144,11 +143,9 @@ impl LaneAction {
         let end = to_ring.hardpoint.get().translation;
         let ship_position = self.required_ship().get_position();
         let length = (end - start).length();
-        if length as f64 > 0.00001 {
-            let mut direction = end - start;
-            direction = direction.normalize();
-            let along =
-                Vec3::dot(ship_position - start, direction) / Vec3::dot(direction, direction);
+        if length > 0.00001 {
+            let direction = (end - start).normalize();
+            let along = (ship_position - start).dot(direction);
             *progress = along / length;
             placement.translation = direction * along + start;
         } else {
@@ -318,13 +315,12 @@ impl IPhysicsControllerUser for LaneAction {
                 self.exit_speed_fraction.set(self.speed_fraction.get());
             }
             if self.disrupted.get() {
-                let turn = Mat3::from_rotation_y((delta_time as f64 * -0.56) as f32);
+                let turn = Mat3::from_rotation_y(delta_time * -0.56);
                 let mut transform = self.ship_transform.get();
                 transform.matrix3 = turn * transform.matrix3;
                 self.ship_transform.set(transform);
             }
-            let rate = (self.exit_speed_fraction.get() as f64
-                - self.minimum_speed_fraction.get() as f64 * 0.4) as f32;
+            let rate = self.exit_speed_fraction.get() - self.minimum_speed_fraction.get() * 0.4;
             self.speed_fraction
                 .set(self.speed_fraction.get() - rate * delta_time);
             if self.speed_fraction.get() <= self.minimum_speed_fraction.get() {
@@ -380,7 +376,7 @@ impl IPhysicsControllerUser for LaneAction {
                     self.last_passed_ring.copy_from(&next_ring);
                     if id != ObjectId::none() {
                         self.get_ring(object_database.require_object(id), &next_ring);
-                        progress = (progress as f64 % 1.0) as f32;
+                        progress %= 1.0;
                         if self.state.get() != LaneState::Arriving {
                             let mut after = id;
                             next_ring
@@ -426,10 +422,8 @@ impl IPhysicsControllerUser for LaneAction {
                 let mut in_lane = true;
                 leader.is_using_tradelane(&mut in_lane);
                 if !in_lane {
-                    let mut normal = -ship_transform.matrix3.z_axis;
-                    normal = normal.normalize();
-                    let distance = Vec3::dot(normal, ship_transform.translation)
-                        - Vec3::dot(normal, leader.get_position());
+                    let normal = (-ship_transform.matrix3.z_axis).normalize();
+                    let distance = normal.dot(ship_transform.translation - leader.get_position());
                     if distance > -500.0 {
                         self.state.set(LaneState::Leaving);
                         return;
@@ -440,7 +434,7 @@ impl IPhysicsControllerUser for LaneAction {
         match self.state.get() {
             LaneState::Accelerating => {
                 self.speed_fraction
-                    .set(self.speed_fraction.get() + (delta_time as f64 * 0.125) as f32);
+                    .set(self.speed_fraction.get() + delta_time * 0.125);
                 if self.speed_fraction.get() >= 1.0 {
                     self.state.set(LaneState::Cruising);
                     self.speed_fraction.set(1.0);
@@ -450,7 +444,7 @@ impl IPhysicsControllerUser for LaneAction {
                 self.speed_fraction.set(1.0);
             }
             LaneState::Arriving => {
-                let end_speed = (400.0 / Self::LANE_SPEED as f64) as f32;
+                let end_speed = 400.0 / Self::LANE_SPEED;
                 self.speed_fraction.set(1.0 - (1.0 - end_speed) * progress);
             }
             _ => {}
@@ -461,16 +455,18 @@ impl IPhysicsControllerUser for LaneAction {
         transform.translation += step;
         self.ship_transform.set(transform);
         self.lane_position.set(self.lane_position.get() + step);
-        if self.state.get() == LaneState::Accelerating && (self.elapsed_time.get() as f64) < 3.0 {
-            let turn_fraction = (self.elapsed_time.get() as f64 * (1.0 / 3.0)) as f32;
+        if self.state.get() == LaneState::Accelerating && self.elapsed_time.get() < 3.0 {
+            let turn_fraction = self.elapsed_time.get() / 3.0;
             let mut transform = self.ship_transform.get();
             transform.matrix3 = Mat3::from_quat(Quat::slerp(
                 self.start_orientation.get(),
                 Quat::from_mat3(&transform.matrix3),
                 turn_fraction,
             ));
-            transform.translation = self.lane_position.get() * (1.0 - turn_fraction)
-                + transform.translation * turn_fraction;
+            transform.translation = self
+                .lane_position
+                .get()
+                .lerp(transform.translation, turn_fraction);
             self.ship_transform.set(transform);
         }
         let ship_object = self.required_ship().required_common_object();

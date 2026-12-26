@@ -7,7 +7,7 @@ use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
 use crate::world::*;
-use glam::{Affine3, Mat3, Quat, Vec3, Vec4};
+use glam::{Affine3, Mat3, Quat, Vec3, Vec3Swizzles, Vec4};
 
 pub struct Core {
     this: Weak<Core>,
@@ -334,11 +334,7 @@ impl Core {
     }
 
     pub fn calculate_worst_case_virtual_mass(&self, core_point: &Vec3) -> f32 {
-        let direction = Vec3::new(
-            core_point.y * core_point.y + core_point.z * core_point.z,
-            core_point.x * core_point.x + core_point.z * core_point.z,
-            core_point.x * core_point.x + core_point.y * core_point.y,
-        );
+        let direction = Vec3::splat(core_point.length_squared()) - *core_point * *core_point;
         let worst_direction = direction * self.inverse_rotation_inertia.get().truncate();
         let max_inverse_inertia = worst_direction.max_element();
         let inverse_virtual_mass = self.inverse_mass() + max_inverse_inertia;
@@ -771,11 +767,10 @@ impl Core {
 
         if !self.rotation_inertias_are_equal.get() {
             let angle_to_speed_factor = 2.0 * self.inverse_delta_time.get();
-            self.rotation_speed.set(Vec3::new(
-                angle_to_speed_factor * step_rotation.x.asin(),
-                angle_to_speed_factor * step_rotation.y.asin(),
-                angle_to_speed_factor * step_rotation.z.asin(),
-            ));
+            let sines = step_rotation.xyz();
+            self.rotation_speed.set(
+                Vec3::new(sines.x.asin(), sines.y.asin(), sines.z.asin()) * angle_to_speed_factor,
+            );
         }
     }
 
@@ -794,13 +789,7 @@ impl Core {
         self.inverse_rotation_inertia
             .set(inverse_inertia.extend(1.0 / self.mass()));
 
-        let inverse_inertia_differences = Vec3::new(
-            inverse_inertia.y - inverse_inertia.z,
-            inverse_inertia.z - inverse_inertia.x,
-            inverse_inertia.x - inverse_inertia.y,
-        );
-
-        let squared_difference = inverse_inertia_differences.length_squared();
+        let squared_difference = (inverse_inertia.yzx() - inverse_inertia.zxy()).length_squared();
         let squared_inverse_inertia = inverse_inertia.length_squared();
         const TOLERANCE: f32 = 0.1;
         self.rotation_inertias_are_equal

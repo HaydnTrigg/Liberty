@@ -114,9 +114,9 @@ impl StrafeBehavior {
                         &mut subtarget_center,
                     ) == ObjectResult::Ok
                 {
-                    let mut subtarget_to_target = target.get_center_of_mass() - subtarget_center;
-                    subtarget_to_target = subtarget_to_target.normalize();
-                    if Vec3::dot(subtarget_to_target, pilot.own_ship.get_heading()) as f64 > 0.2 {
+                    let subtarget_to_target =
+                        (target.get_center_of_mass() - subtarget_center).normalize();
+                    if subtarget_to_target.dot(pilot.own_ship.get_heading()) > 0.2 {
                         self.strafe_position.set(subtarget_center);
                     }
                 }
@@ -129,17 +129,13 @@ impl StrafeBehavior {
                 let ship_position = pilot.required_ship().get_position();
                 let target_position = target.get_position();
                 let radius = TurnHelper::get_radius(target);
-                let distance = (ship_position - target_position).length();
-                let mut to_target = target_position - ship_position;
-                to_target = to_target.normalize();
-                let mut run_away_direction;
-                if distance < radius {
-                    run_away_direction = RandomPoints::in_cone(to_target, 0.0, PI / 20.0);
+                let distance = ship_position.distance(target_position);
+                let to_target = (target_position - ship_position).normalize();
+                let mut run_away_direction = if distance < radius {
+                    RandomPoints::in_cone(to_target, 0.0, PI / 20.0)
                 } else {
-                    run_away_direction = Vec3::cross(to_target, Vec3::new(0.0, 1.0, 0.0));
-                    run_away_direction = run_away_direction.normalize();
-                    run_away_direction = RandomPoints::in_cone(run_away_direction, 0.0, PI / 9.0);
-                }
+                    RandomPoints::in_cone(to_target.cross(Vec3::Y).normalize(), 0.0, PI / 9.0)
+                };
                 run_away_direction.y = 0.0;
                 run_away_direction = run_away_direction.normalize();
                 self.run_away_direction.set(run_away_direction);
@@ -149,7 +145,7 @@ impl StrafeBehavior {
                 self.face.face_position(self.strafe_position.get());
                 self.r#move
                     .arrive_distance
-                    .set((pilot.own_ship.get_radius() as f64 * 5.0) as f32);
+                    .set(pilot.own_ship.get_radius() * 5.0);
             }
             _ => {}
         }
@@ -191,11 +187,9 @@ impl Behavior for StrafeBehavior {
             let center = pilot.own_ship.get_center();
             match self.strafe_state.get() {
                 StrafeState::RunAway => {
-                    let mut to_target = target.get_position() - center;
-                    let distance_squared = to_target.length_squared();
-                    let distance = distance_squared.sqrt().recip() * distance_squared;
-                    to_target /= distance;
-                    if (Vec3::dot(to_target, -pilot.own_ship.get_transform().matrix3.z_axis) as f64)
+                    let to_target = target.get_position() - center;
+                    let distance = to_target.length();
+                    if (to_target / distance).dot(-pilot.own_ship.get_transform().matrix3.z_axis)
                         < 0.0
                     {
                         let limit = TurnHelper::get_radius(&target) + self.run_away_distance.get();
@@ -207,20 +201,18 @@ impl Behavior for StrafeBehavior {
                 StrafeState::Approach => {
                     let owner = self.base.owner();
                     self.r#move.set_throttle(
-                        if (TurnHelper::get_angle(Some(&owner), Some(&target)) as f64)
-                            < PI as f64 / 8.0
-                        {
+                        if TurnHelper::get_angle(Some(&owner), Some(&target)) < PI / 8.0 {
                             self.attack_throttle.get()
                         } else {
                             self.turn_throttle.get()
                         },
                     );
-                    let nose = Vec3::new(0.0, 0.0, (self.nose_z.get() as f64 * 1.2) as f32);
+                    let nose = Vec3::new(0.0, 0.0, self.nose_z.get() * 1.2);
                     let ray_start = pilot.own_ship.get_transform().transform_point3(nose);
                     let ray_end =
                         ray_start + -pilot.own_ship.get_transform().matrix3.z_axis * 10000.0;
                     let hits = Arrays::new_make(1, &mut || PhysicsSystemRayHit::new());
-                    let distance_squared = if PhysicsSystem::find_ray_collisions(
+                    let distance = if PhysicsSystem::find_ray_collisions(
                         pilot
                             .manager()
                             .required_database()
@@ -231,12 +223,11 @@ impl Behavior for StrafeBehavior {
                         &hits,
                     ) > 0
                     {
-                        (ray_start - hits[0].position.get()).length_squared()
+                        ray_start.distance(hits[0].position.get())
                     } else {
-                        (center - target.get_position()).length_squared()
+                        center.distance(target.get_position())
                     };
-                    if distance_squared.sqrt().recip() * distance_squared < self.turn_distance.get()
-                    {
+                    if distance < self.turn_distance.get() {
                         self.set_strafe_state(StrafeState::RunAway, &target);
                     }
                     result = BehaviorStatus::Committed;
@@ -283,19 +274,16 @@ impl Behavior for StrafeBehavior {
         loop {
             angle = TurnHelper::get_angular_distance_traveled(Some(&owner), Vec2::X, 0.0, time);
             time += 0.1;
-            if time as f64 > 10.0 {
+            if time > 10.0 {
                 break;
             }
-            if (angle as f64)
-                .partial_cmp(&(PI as f64 / 2.0))
-                .is_none_or(Ordering::is_gt)
-            {
+            if angle.partial_cmp(&(PI / 2.0)).is_none_or(Ordering::is_gt) {
                 break;
             }
         }
         self.turn_distance.set(
-            (TurnHelper::get_speed(Some(&owner), 1.0, MotionEstimateThrustEquipType::Normal) as f64
-                * (time as f64 + 1.0)) as f32,
+            TurnHelper::get_speed(Some(&owner), 1.0, MotionEstimateThrustEquipType::Normal)
+                * (time + 1.0),
         );
         let mut low_corner = Vec3::default();
         let mut high_corner = Vec3::default();

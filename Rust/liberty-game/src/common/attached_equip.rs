@@ -66,7 +66,7 @@ impl AttachedEquipBase {
             fate: Cell::new(DamageEntrySubObjectFate::Destroyed),
             sphere_cached: Cell::new(false),
             sphere_radius: Cell::new(0.0),
-            sphere_center: Cell::new(Vec3::default()),
+            sphere_center: Cell::new(Vec3::ZERO),
         }
     }
     pub fn cast_equip(equip: Option<&Rc<dyn Equip>>) -> Option<Rc<dyn AttachedEquip>> {
@@ -118,7 +118,7 @@ impl AttachedEquipBase {
                         parent_info.max = PI;
                     } else {
                         while parent_range < 0.0 {
-                            parent_range = (parent_range as f64 + 2.0 * PI as f64) as f32;
+                            parent_range += 2.0 * PI;
                         }
                     }
                     let mut child_range = child_info.max - child_info.min;
@@ -127,7 +127,7 @@ impl AttachedEquipBase {
                         child_info.max = PI;
                     } else {
                         while child_range < 0.0 {
-                            child_range = (child_range as f64 + 2.0 * PI as f64) as f32;
+                            child_range += 2.0 * PI;
                         }
                     }
                     if parent_range < child_range {
@@ -306,9 +306,9 @@ pub fn attached_equip_disconnect<This: AttachedEquip + ?Sized>(this: &This) {
     if this.is_connected() {
         let fate = this.attached_equip_base().fate.get();
         if fate == DamageEntrySubObjectFate::Debris {
-            let mut parent_impulse = Vec3::default();
-            let mut child_impulse = Vec3::default();
-            let mut point = Vec3::default();
+            let mut parent_impulse = Vec3::ZERO;
+            let mut child_impulse = Vec3::ZERO;
+            let mut point = Vec3::ZERO;
             ExplosiveImpulses::compute(
                 this.get_root_instance().as_ref(),
                 &mut parent_impulse,
@@ -357,7 +357,7 @@ pub fn attached_equip_get_velocity<This: AttachedEquip + ?Sized>(
     this: &This,
     velocity: &mut Vec3,
 ) -> bool {
-    *velocity = Vec3::new(0.0, 0.0, 0.0);
+    *velocity = Vec3::ZERO;
     if this.is_connected()
         && let Some(object) = this.required_attachment().get_physics_owner()
     {
@@ -371,7 +371,7 @@ pub fn attached_equip_get_center_of_mass<This: AttachedEquip + ?Sized>(
     this: &This,
     center: &mut Vec3,
 ) -> bool {
-    *center = Vec3::new(0.0, 0.0, 0.0);
+    *center = Vec3::ZERO;
     if !this.is_connected() {
         return false;
     }
@@ -420,7 +420,7 @@ pub fn attached_equip_compute_bounding_sphere<This: AttachedEquip + ?Sized>(
 ) {
     let Some(root) = this.get_root_instance() else {
         *radius = -1.0;
-        *center = Vec3::default();
+        *center = Vec3::ZERO;
         return;
     };
     let (root_radius, root_center) = root.get_bounding_sphere(true);

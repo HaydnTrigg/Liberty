@@ -5,7 +5,6 @@ use crate::flight::AsteroidField;
 use crate::flight::AsteroidRendering;
 use crate::flight::ClientAsteroidDynamicAsteroid;
 use crate::flight::ClientGameObject;
-use crate::flight::ColorMath;
 use crate::flight::CurrentSystem;
 use crate::flight::FieldVertex;
 use crate::flight::MeshBuffers;
@@ -129,12 +128,10 @@ impl DynamicAsteroidManager {
         self.make_asteroids();
     }
     pub fn set_lighting(&self, diffuse_color: Vec3, ambient_color: Vec3) {
-        let mut diffuse = ColorMath::modulate(self.color_shift.get(), diffuse_color);
-        let mut ambient = ColorMath::modulate(self.color_shift.get(), ambient_color);
-        ColorMath::saturate(&mut diffuse);
-        ColorMath::saturate(&mut ambient);
-        self.diffuse.set(diffuse);
-        self.ambient.set(ambient);
+        self.diffuse
+            .set((self.color_shift.get() * diffuse_color).min(Vec3::ONE));
+        self.ambient
+            .set((self.color_shift.get() * ambient_color).min(Vec3::ONE));
     }
     fn slot(&self, index: i32) -> Option<Rc<ClientAsteroidDynamicAsteroid>> {
         self.asteroids
@@ -199,8 +196,7 @@ impl DynamicAsteroidManager {
                     .set(FloatConversion::float_to_int(ini.get_float(0)));
             } else if ini.is_value("placement_radius") {
                 self.placement_radius.set(ini.get_float(0));
-                self.placement_offset
-                    .set((f64::from(self.placement_radius.get()) * 0.7) as f32);
+                self.placement_offset.set(self.placement_radius.get() * 0.7);
             } else if ini.is_value("max_velocity") {
                 self.max_velocity.set(ini.get_float(0));
             } else if ini.is_value("max_angular_velocity") {
@@ -309,8 +305,8 @@ impl DynamicAsteroidManager {
         }
 
         let radius_squared = self.placement_radius.get() * self.placement_radius.get();
-        let outer_squared = f64::from(1.05 * radius_squared);
-        let fade_squared = f64::from(radius_squared * Self::FADE_RANGE);
+        let outer_squared = 1.05 * radius_squared;
+        let fade_squared = radius_squared * Self::FADE_RANGE;
         let inner_squared = outer_squared - fade_squared;
         self.any_visible.set(false);
 
@@ -320,15 +316,14 @@ impl DynamicAsteroidManager {
                 .as_ref()
                 .filter(|asteroid| asteroid.has_position.get())
             {
-                let distance_squared =
-                    f64::from((asteroid.get_position() - center).length_squared());
+                let distance_squared = asteroid.get_position().distance_squared(center);
                 if distance_squared > outer_squared {
                     asteroid.has_position.set(false);
                 } else {
                     if asteroid.alive.get() {
                         let mut alpha = 1.0f32;
                         if distance_squared > inner_squared {
-                            alpha = ((outer_squared - distance_squared) / fade_squared) as f32;
+                            alpha = (outer_squared - distance_squared) / fade_squared;
                         }
                         asteroid.alpha.set(alpha);
                         if alpha > 0.005 {
@@ -367,7 +362,7 @@ impl DynamicAsteroidManager {
                 asteroid.alive.set(true);
                 asteroid
                     .alpha
-                    .set(((outer_squared - f64::from(radius_squared)) / fade_squared) as f32);
+                    .set((outer_squared - radius_squared) / fade_squared);
                 self.any_visible.set(true);
             } else if asteroid.is_some() {
                 self.release_asteroid(asteroid_index);
@@ -419,15 +414,9 @@ impl DynamicAsteroidManager {
 
         let mut translucent = false;
         let mut material = Material::default();
-        let diffuse = self.diffuse.get();
-        material.diffuse.x = diffuse.x;
-        material.diffuse.y = diffuse.y;
-        material.diffuse.z = diffuse.z;
+        material.diffuse = self.diffuse.get().extend(material.diffuse.w);
         if ClientConfig::is_option_on(ConfigOption::Lighting) {
-            let ambient = self.ambient.get();
-            material.ambient.x = ambient.x;
-            material.ambient.y = ambient.y;
-            material.ambient.z = ambient.z;
+            material.ambient = self.ambient.get().extend(material.ambient.w);
         } else {
             material.ambient = material.diffuse;
         }

@@ -53,7 +53,7 @@ impl FaceIdea {
             base: BaseIdeaBase::new(owner.clone(), pilot.clone(), manager.clone()),
             target,
             position: Cell::new(Vec3::default()),
-            direction: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            direction: Cell::new(Vec3::ZERO),
             orientation: Cell::new(Mat3::default()),
             turn_throttle: Cell::new(Vec3::default()),
             tolerance: Cell::new(PI / 32.0),
@@ -109,7 +109,7 @@ impl FaceIdea {
             ));
     }
     pub fn set_up_direction(&self, up_direction: Vec3) {
-        if up_direction.x == 0.0 && up_direction.y == 0.0 && up_direction.z == 0.0 {
+        if up_direction == Vec3::ZERO {
             self.has_up_direction.set(false);
         } else {
             self.has_up_direction.set(true);
@@ -226,15 +226,14 @@ impl BaseIdea for FaceIdea {
 
         let owner = self.base.owner();
         match self.target.get() {
-            Some(target) if TurnHelper::get_current_speed(Some(&target)) as f64 > 1.0 => {
+            Some(target) if TurnHelper::get_current_speed(Some(&target)) > 1.0 => {
                 let center = pilot.own_ship.get_center();
                 let target_direction =
                     TurnHelper::normalized(TurnHelper::get_center(Some(&target)) - center);
                 let ahead = TurnHelper::normalized(
                     TurnHelper::get_center(Some(&target)) + target.get_velocity() - center,
                 );
-                let target_angular_speed =
-                    (TurnHelper::clamped_dot(target_direction, ahead) as f64).acos() as f32;
+                let target_angular_speed = TurnHelper::clamped_dot(target_direction, ahead).acos();
                 throttle = TurnHelper::get_turn_throttle(
                     Some(&owner),
                     throttle,
@@ -255,11 +254,9 @@ impl BaseIdea for FaceIdea {
                 );
             }
         }
-        let throttle_squared = Vec3::dot(throttle, throttle);
         let max_throttle = self.max_throttle.get();
-        if throttle_squared > max_throttle * max_throttle {
-            throttle *= 1.0 / (throttle_squared as f64).sqrt() as f32;
-            throttle = max_throttle * throttle;
+        if throttle.length_squared() > max_throttle * max_throttle {
+            throttle = throttle.normalize() * max_throttle;
         }
         if self.has_up_direction.get() {
             let up_direction = self.up_direction.get();
@@ -279,9 +276,6 @@ impl BaseIdea for FaceIdea {
         }
     }
     fn stop(&self) {
-        self.base
-            .pilot
-            .thrust()
-            .set_axis_throttle(Vec3::new(0.0, 0.0, 0.0));
+        self.base.pilot.thrust().set_axis_throttle(Vec3::ZERO);
     }
 }

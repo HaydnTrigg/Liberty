@@ -16,7 +16,7 @@ use crate::test::FlyRoute;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use glam::{Mat3, Vec3};
+use glam::{IVec2, Mat3, Vec2, Vec3, Vec3Swizzles};
 use liberty_game::common::ObjectId;
 use liberty_game::common::ObjectType;
 use liberty_game::common::SimpleObject;
@@ -52,29 +52,25 @@ impl PickRoute {
         let Some(camera) = EngineCameraBase::current_engine_camera() else {
             return false;
         };
-        let mut screen = Vec3::default();
+        let mut screen = Vec3::ZERO;
         if !camera.vector_to_screen(&mut screen, ring.get_center_of_mass()) {
             return false;
         }
         let mouse = Mouse::position();
-        let per_count = PlatformMouse::pixels_per_count();
-        let counts = |to: f32, from: i32| ((to - from as f32) / per_count).round() as i32;
-        let (x, y) = (counts(screen.x, mouse.x), counts(screen.y, mouse.y));
-        PlatformMouse::inject(x, y, 0);
-        x == 0 && y == 0
+        let mouse = Vec2::new(mouse.x as f32, mouse.y as f32);
+        let counts = ((screen.xy() - mouse) / PlatformMouse::pixels_per_count())
+            .round()
+            .as_ivec2();
+        PlatformMouse::inject(counts.x, counts.y, 0);
+        counts == IVec2::ZERO
     }
     fn place_ship(ring: Vec3, planet: Vec3, radius: f32, angle: f32) {
-        let up = Vec3::new(0.0, 1.0, 0.0);
-        let mut away = ring - planet;
-        away = away.normalize();
-        let mut side = Vec3::cross(up, away);
-        side = side.normalize();
+        let away = (ring - planet).normalize();
+        let side = Vec3::Y.cross(away).normalize();
         let (sine, cosine) = angle.to_radians().sin_cos();
-        let mut back = away * cosine + side * sine;
-        back = back.normalize();
-        let mut right = Vec3::cross(up, back);
-        right = right.normalize();
-        let orientation = Mat3::from_cols(right, Vec3::cross(back, right), back);
+        let back = (away * cosine + side * sine).normalize();
+        let right = Vec3::Y.cross(back).normalize();
+        let orientation = Mat3::from_cols(right, back.cross(right), back);
         let ship = Autopilot::player_ship();
         Autopilot::set_directive(&ship, BehaviorType::FreeFlight, None);
         PlayerControls::set_throttle(0.0);

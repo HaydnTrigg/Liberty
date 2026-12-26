@@ -46,7 +46,7 @@ impl DistanceFade {
             return self.approach(0.0, seconds);
         };
 
-        let distance_squared = (point - other).length_squared();
+        let distance_squared = point.distance_squared(other);
 
         if distance_squared >= self.far_distance * self.far_distance {
             self.approach(0.0, seconds);
@@ -54,9 +54,9 @@ impl DistanceFade {
             self.approach(1.0, seconds);
         } else {
             let target = 1.0
-                - (f64::from(distance_squared).sqrt() - f64::from(self.near_distance))
-                    / f64::from(self.far_distance - self.near_distance);
-            self.approach(target as f32, seconds);
+                - (distance_squared.sqrt() - self.near_distance)
+                    / (self.far_distance - self.near_distance);
+            self.approach(target, seconds);
         }
         self.level
     }

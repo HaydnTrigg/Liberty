@@ -435,11 +435,12 @@ impl Intro {
             if button.message.get() == state.0 {
                 let corner = button.window3_d_base().transform.get().translation;
                 return MouseRay::world_to_pixel(
-                    Vec3::new(
-                        corner.x + button.base.width.get() * 0.5,
-                        corner.y - button.base.height.get() * 0.5,
-                        corner.z,
-                    ),
+                    corner
+                        + Vec3::new(
+                            button.base.width.get() * 0.5,
+                            -button.base.height.get() * 0.5,
+                            0.0,
+                        ),
                     center,
                 );
             }

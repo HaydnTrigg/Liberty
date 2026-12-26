@@ -18,7 +18,7 @@ use crate::materials::{
     AppearanceColor, AppearanceColorSlot, MaterialRef, MaterialServices, MaterialStates,
 };
 use crate::meshes::{IMesh, LodMode, RenderManager, RenderOptions, VMeshWire, VMeshWireframe};
-use glam::{Affine3, Vec3};
+use glam::{Affine3, Vec2, Vec3, Vec3Swizzles};
 
 const MATERIAL_NAMES: [&str; 9] = [
     "ColorizeMaterial",
@@ -40,7 +40,7 @@ const SHADOW_FADE_START: f32 = 0.8;
 
 const SHADOW_GROW_FACTOR: f32 = 4.0;
 
-const SHADOW_GROW_BASE: f64 = 0.8;
+const SHADOW_GROW_BASE: f32 = 0.8;
 
 const SHADOW_DEFAULT_OFFSET: f32 = -0.1;
 
@@ -52,7 +52,12 @@ const SHADOW_DEFAULT_BOTTOM: f32 = 0.05;
 
 const VERTICES_PER_QUAD: usize = 6;
 
-const CORNER_MAP_COORDINATES: [(f32, f32); 4] = [(0.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)];
+const CORNER_MAP_COORDINATES: [Vec2; 4] = [
+    Vec2::new(0.0, 0.0),
+    Vec2::new(0.0, 1.0),
+    Vec2::new(1.0, 1.0),
+    Vec2::new(1.0, 0.0),
+];
 
 const QUAD_CORNERS: [usize; 6] = [0, 1, 2, 3, 0, 2];
 
@@ -280,7 +285,6 @@ impl AppearanceRenderer {
         }
         let mut written = 0usize;
         let mut r#box = [0.0f32; 6];
-        let mut corners = [Vec3::default(); 4];
 
         for shadow in instances {
             let instance = EngineInstance::live(shadow.instance.as_ref());
@@ -311,18 +315,14 @@ impl AppearanceRenderer {
             if lift {
                 height += r#box[3];
             }
-            let mut depth = center.y - height;
-            if depth < 0.0 {
-                depth = 0.0;
-            }
+            let depth = (center.y - height).max(0.0);
             if depth > SHADOW_MAX_HEIGHT {
                 continue;
             }
 
             let depth_fraction = depth / SHADOW_MAX_HEIGHT;
             let scale = if grow {
-                ((depth_fraction * depth_fraction * SHADOW_GROW_FACTOR) as f64 + SHADOW_GROW_BASE)
-                    as f32
+                depth_fraction * depth_fraction * SHADOW_GROW_FACTOR + SHADOW_GROW_BASE
             } else {
                 1.0
             };
@@ -332,9 +332,7 @@ impl AppearanceRenderer {
                 if alpha < 0.0 {
                     continue;
                 }
-                if alpha > 1.0 {
-                    alpha = 1.0;
-                }
+                alpha = alpha.min(1.0);
             }
             if alpha.partial_cmp(&0.0) != Some(Ordering::Greater) {
                 continue;
@@ -345,45 +343,27 @@ impl AppearanceRenderer {
                 | 0x00FFFFFF;
 
             let forward = transform.matrix3.z_axis;
-            let angle = forward.x.atan2(forward.z) as f64;
-            let scaled_sine = (angle.sin() * scale as f64) as f32;
-            let scaled_cosine = (angle.cos() * scale as f64) as f32;
+            let (sine, cosine) = forward.x.atan2(forward.z).sin_cos();
 
             let width = r#box[0] - r#box[1];
             let length = r#box[4] - r#box[5];
-            let center_x = center.x + (0.5 * width as f64 + r#box[1] as f64) as f32;
-            let center_z = center.z + (length as f64 * 0.5 + r#box[5] as f64) as f32;
-            let width_cosine = width * scaled_cosine;
-            let width_sine = width * scaled_sine;
-            let length_cosine = length * scaled_cosine;
-            let length_sine = length * scaled_sine;
+            let middle = center.xz() + Vec2::new(0.5 * width + r#box[1], 0.5 * length + r#box[5]);
+            let across = Vec2::new(cosine, -sine) * (width * scale);
+            let along = Vec2::new(sine, cosine) * (length * scale);
 
-            corners[0] = Vec3::new(
-                center_x - width_cosine + length_sine,
-                height,
-                center_z + (width_sine + length_cosine),
-            );
-            corners[1] = Vec3::new(
-                center_x - width_cosine - length_sine,
-                height,
-                (center_z + width_sine) - length_cosine,
-            );
-            corners[2] = Vec3::new(
-                center_x + width_cosine - length_sine,
-                height,
-                (center_z - width_sine) - length_cosine,
-            );
-            corners[3] = Vec3::new(
-                center_x + width_cosine + length_sine,
-                height,
-                (center_z - width_sine) + length_cosine,
-            );
+            let corner_position = |point: Vec2| Vec3::new(point.x, height, point.y);
+            let corners = [
+                corner_position(middle - across + along),
+                corner_position(middle - across - along),
+                corner_position(middle + across - along),
+                corner_position(middle + across + along),
+            ];
             for &corner in QUAD_CORNERS.iter() {
                 shadow_vertices[written] = ShadowVertex::new(
                     corners[corner],
                     color,
-                    CORNER_MAP_COORDINATES[corner].0,
-                    CORNER_MAP_COORDINATES[corner].1,
+                    CORNER_MAP_COORDINATES[corner].x,
+                    CORNER_MAP_COORDINATES[corner].y,
                 );
                 written += 1;
             }

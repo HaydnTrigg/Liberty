@@ -22,7 +22,7 @@ use crate::common::SystemId;
 use crate::common::Universe;
 use crate::common::UniverseZone;
 use crate::common::ZoneShape;
-use glam::{Mat3, Vec3};
+use glam::{EulerRot, Mat3, Vec3};
 use indexmap::IndexMap;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_files::ini::IniReader;
@@ -129,10 +129,7 @@ impl CommonAsteroids {
         let angle_x = rotations.x.borrow()[Self::clamp_rotation(index_x) as usize];
         let angle_y = rotations.y.borrow()[Self::clamp_rotation(index_y) as usize];
         let angle_z = rotations.z.borrow()[Self::clamp_rotation(index_z) as usize];
-        *orientation = Mat3::from_rotation_z(angle_z)
-            * Mat3::from_rotation_y(angle_y)
-            * Mat3::from_rotation_x(angle_x)
-            * *orientation;
+        *orientation = Mat3::from_euler(EulerRot::ZYX, angle_z, angle_y, angle_x) * *orientation;
         true
     }
     pub fn compute_cube_id(position: Vec3) -> u32 {
@@ -224,7 +221,7 @@ impl CommonAsteroidsCubeAsteroid {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             asteroid_archetype: RefCell::new(None),
-            position: Cell::new(Vec3::new(0.0, 0.0, 0.0)),
+            position: Cell::new(Vec3::ZERO),
             orientation: Cell::new(Mat3::IDENTITY),
             mine: Cell::new(false),
             instant_kill: Cell::new(false),
@@ -443,11 +440,8 @@ impl CommonAsteroidsAsteroidCube {
                 .base
                 .orientation
                 .set(self.orientation.get() * cube_asteroid.orientation.get());
-            parameters.base.velocity.set(Vec3::new(0.0, 0.0, 0.0));
-            parameters
-                .base
-                .angular_velocity
-                .set(Vec3::new(0.0, 0.0, 0.0));
+            parameters.base.velocity.set(Vec3::ZERO);
+            parameters.base.angular_velocity.set(Vec3::ZERO);
             parameters.mine.set(cube_asteroid.mine.get());
             parameters
                 .instant_kill
@@ -722,32 +716,32 @@ impl CommonAsteroidsAsteroidField {
                         let asteroid = self.cube_arrangement.add_asteroid();
                         *asteroid.asteroid_archetype.borrow_mut() = Some(asteroid_archetype);
 
-                        let mut x = ini.get_number(1) as f32;
-                        let mut y = ini.get_number(2) as f32;
-                        let mut z = ini.get_number(3) as f32;
-                        x = x.clamp(-1.0, 1.0);
-                        y = y.clamp(-1.0, 1.0);
-                        z = z.clamp(-1.0, 1.0);
-                        asteroid.position.set(Vec3::new(x, y, z));
+                        let position = Vec3::new(
+                            ini.get_number(1) as f32,
+                            ini.get_number(2) as f32,
+                            ini.get_number(3) as f32,
+                        );
                         asteroid.position.set(
-                            asteroid.position.get()
-                                * (self.cube_arrangement.cube_size.get() as f64 * 0.5) as f32,
+                            position.clamp(Vec3::NEG_ONE, Vec3::ONE)
+                                * (self.cube_arrangement.cube_size.get() as f32 * 0.5),
                         );
 
                         let rotation = if ini.is_empty(4) || ini.is_empty(5) || ini.is_empty(6) {
                             Log::error("invalid rotation specified for an asteroid");
-                            Vec3::new(0.0, 0.0, 0.0)
+                            Vec3::ZERO
                         } else {
-                            let rotation_z = ini.get_number(6) as f32;
-                            let rotation_y = ini.get_number(5) as f32;
-                            let rotation_x = ini.get_number(4) as f32;
-                            Vec3::new(rotation_x, rotation_y, rotation_z)
+                            Vec3::new(
+                                ini.get_number(4) as f32,
+                                ini.get_number(5) as f32,
+                                ini.get_number(6) as f32,
+                            )
                         };
-                        let mut orientation = Mat3::IDENTITY;
-                        orientation = Mat3::from_rotation_x(rotation.x.to_radians()) * orientation;
-                        orientation = Mat3::from_rotation_y(rotation.y.to_radians()) * orientation;
-                        orientation = Mat3::from_rotation_z(rotation.z.to_radians()) * orientation;
-                        asteroid.orientation.set(orientation);
+                        asteroid.orientation.set(Mat3::from_euler(
+                            EulerRot::ZYX,
+                            rotation.z.to_radians(),
+                            rotation.y.to_radians(),
+                            rotation.x.to_radians(),
+                        ));
 
                         asteroid.mine.set(false);
                         asteroid.instant_kill.set(false);
@@ -917,17 +911,16 @@ impl CommonAsteroidsAsteroidField {
             return true;
         };
         let range = (self.cube_size.get().wrapping_add(self.fill_distance.get())) as f32 * 1.74;
-        let mut offset = position - zone.get_position();
+        let offset = position - zone.get_position();
         let radius = zone.get_radius() + range;
         let distance_squared = offset.length_squared();
         if distance_squared > radius * radius {
             return false;
         }
-        let distance = (distance_squared as f64).sqrt() as f32;
+        let distance = distance_squared.sqrt();
         let mut edge = 0.0;
         if distance > 0.0001 {
-            offset *= (1.0 / distance as f64) as f32;
-            edge = distance - zone.get_edge_distance(offset);
+            edge = distance - zone.get_edge_distance(offset / distance);
         }
         edge <= range
     }
@@ -940,17 +933,16 @@ impl CommonAsteroidsAsteroidField {
         } else {
             (self.cube_size.get().wrapping_add(self.fill_distance.get())) as f32 * 1.2
         };
-        let mut offset = position - zone.get_position();
+        let offset = position - zone.get_position();
         let radius = zone.get_radius() + limit;
         let distance_squared = offset.length_squared();
         if distance_squared > radius * radius {
             return 0.0;
         }
-        let distance = (distance_squared as f64).sqrt() as f32;
+        let distance = distance_squared.sqrt();
         let mut edge = 0.0;
         if distance > 0.0001 {
-            offset *= (1.0 / distance as f64) as f32;
-            edge = distance - zone.get_edge_distance(offset);
+            edge = distance - zone.get_edge_distance(offset / distance);
         }
         if edge <= limit {
             return 1.0 - edge / limit;
@@ -984,41 +976,22 @@ impl CommonAsteroidsAsteroidField {
     }
     pub fn populate_asteroids(&self, position: Vec3, direction: Vec3) {
         let cube = self.closest_cube_position(position);
-        let cube_size = self.cube_size.get();
-        let max_distance_squared = ((cube_size as f64 * 0.99) * (cube_size as f64 * 0.99)) as f32;
-        let step_x = if position.x > cube.x {
-            cube_size
-        } else {
-            cube_size.wrapping_neg()
-        };
-        let step_y = if position.y > cube.y {
-            cube_size
-        } else {
-            cube_size.wrapping_neg()
-        };
-        let step_z = if position.z > cube.z {
-            cube_size
-        } else {
-            cube_size.wrapping_neg()
-        };
-        for along_z in 0..2 {
-            for along_y in 0..2 {
-                for along_x in 0..2 {
-                    let mut center = cube;
-                    if along_x != 0 {
-                        center.x += step_x as f32;
-                    }
-                    if along_y != 0 {
-                        center.y += step_y as f32;
-                    }
-                    if along_z != 0 {
-                        center.z += step_z as f32;
-                    }
+        let cube_size = self.cube_size.get() as f32;
+        let max_distance_squared = (cube_size * 0.99) * (cube_size * 0.99);
+        let step = Vec3::select(
+            position.cmpgt(cube),
+            Vec3::splat(cube_size),
+            Vec3::splat(-cube_size),
+        );
+        for along_z in [0.0, 1.0] {
+            for along_y in [0.0, 1.0] {
+                for along_x in [0.0, 1.0] {
+                    let center = cube + step * Vec3::new(along_x, along_y, along_z);
                     self.populate_asteroids_internal(position, center, max_distance_squared);
                 }
             }
         }
-        let ahead = position + direction * cube_size as f32 * 1.25;
+        let ahead = position + direction * cube_size * 1.25;
         self.populate_asteroids_internal(position, self.closest_cube_position(ahead), 1000000.0);
     }
     pub fn populate_asteroids_internal(
@@ -1051,12 +1024,12 @@ impl CommonAsteroidsAsteroidField {
             let state = found.get_state();
             if state != CommonAsteroidsCubeState::Created
                 && state != CommonAsteroidsCubeState::Alive
-                && (position - cube_position).length_squared() < max_distance_squared
+                && position.distance_squared(cube_position) < max_distance_squared
             {
                 found.set_state(CommonAsteroidsCubeState::Alive);
                 found.time.set(0.0);
             }
-        } else if (position - cube_position).length_squared() < max_distance_squared
+        } else if position.distance_squared(cube_position) < max_distance_squared
             && self.get_immersion(cube_position) != 0.0
         {
             let cube = CommonAsteroidsAsteroidCube::new(Some(self.rc()));

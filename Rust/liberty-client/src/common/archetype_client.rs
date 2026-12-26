@@ -1866,8 +1866,7 @@ client_object!(ArchetypeClientLight {
 
         if ini.is_value("color") {
             self.color.set(ini.get_vector() / 255.0);
-            let glow_color = self.glow_color.get();
-            if glow_color.x == 0.0 && glow_color.y == 0.0 && glow_color.z == 0.0 {
+            if self.glow_color.get() == Vec3::ZERO {
                 self.glow_color.set(self.color.get());
             }
         } else if ini.is_value("glow_color") {
@@ -1887,8 +1886,8 @@ client_object!(ArchetypeClientLight {
         } else if ini.is_value("flare_cone") {
             let inner = ini.get_float(0);
             let outer = ini.get_float(1);
-            self.flare_cone_min.set(f64::from(outer.to_radians()).cos() as f32);
-            self.flare_cone_max.set(f64::from(inner.to_radians()).cos() as f32);
+            self.flare_cone_min.set(outer.to_radians().cos());
+            self.flare_cone_max.set(inner.to_radians().cos());
         } else if ini.is_value("lightsource_cone") {
             self.lightsource_cone.set(ini.get_float(0));
         } else {

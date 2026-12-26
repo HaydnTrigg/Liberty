@@ -546,8 +546,10 @@ impl HudTarget {
             && ship.is_some()
             && let Some(player) = Space::get_player()
         {
-            let distance =
-                (self.required_shown_object().get_position() - player.get_position()).length();
+            let distance = self
+                .required_shown_object()
+                .get_position()
+                .distance(player.get_position());
             if let Some(own) = Ship::cast_game_object_2(player.common_object().as_ref()) {
                 let scanner = ScannerEquip::cast(
                     own.equipped_object_base()
@@ -583,8 +585,10 @@ impl HudTarget {
         if ship.is_some()
             && let Some(player) = Space::get_player()
         {
-            distance =
-                (self.required_shown_object().get_position() - player.get_position()).length();
+            distance = self
+                .required_shown_object()
+                .get_position()
+                .distance(player.get_position());
         }
         let trading = || NeuroNetTrade::with_open_window(|window| window.borrow().is_some());
         if distance > Self::TRADE_RANGE && (Self::trade_request_sent() || trading()) {
@@ -749,13 +753,10 @@ impl HudTarget {
         let camera = &self.base.camera;
         let world = instance.transform().transform_point3(hardpoint.point);
         if !camera.vector_to_screen(point, world) {
-            let center = camera.engine_camera_base().center.get();
-            point.x = center.x;
-            point.y = center.y;
+            *point = camera.engine_camera_base().center.get().extend(point.z);
         } else {
             let pane = camera.pane();
-            point.x -= pane.left as f32;
-            point.y -= pane.top as f32;
+            *point -= Vec3::new(pane.left as f32, pane.top as f32, 0.0);
         }
     }
     pub fn draw_scan_line(&self) {
@@ -786,12 +787,9 @@ impl HudTarget {
         }
         let progress = self.scan_time.get() / Self::SCAN_STEP_TIME;
         let from = self.scan_from.get();
-        let delta = self.scan_to.get() - from;
-        let point = Vec3::new(
-            (delta.x * progress + from.x + 0.49999).floor(),
-            (delta.y * progress + from.y + 0.49999).floor(),
-            0.0,
-        );
+        let point = (from.lerp(self.scan_to.get(), progress) + 0.49999)
+            .floor()
+            .with_z(0.0);
 
         let camera = self.base.camera.clone() as Rc<dyn IRenderCamera>;
         OpenGl::disable(GlCapability::Texture2D);
@@ -902,7 +900,7 @@ impl Window3D for HudTarget {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        let none = Vec3::new(0.0, 0.0, 0.0);
+        let none = Vec3::ZERO;
         let base = &self.base.base;
         self.set_frame_window(self.create_static(
             Some("TargetBackground"),
@@ -1184,7 +1182,9 @@ impl Window3D for HudTarget {
             let other = Ship::cast_game_object_2(object.common_object().as_ref());
             if other.is_some_and(|other| other.equipped_object_base().cloak_percentage.get() >= 1.0)
                 || (!listed
-                    && (watched.get_position() - object.get_position()).length_squared()
+                    && watched
+                        .get_position()
+                        .distance_squared(object.get_position())
                         > Self::TARGET_RANGE_SQUARED)
             {
                 watched.set_target(None, SubObjectIds::NONE, Player::client_id());

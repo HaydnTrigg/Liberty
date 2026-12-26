@@ -11,7 +11,7 @@ use crate::flight::LightAnimationsAnimation;
 use crate::flight::LightTree;
 use crate::flight::LightTreeEntry;
 use crate::flight::LightTreeNode;
-use glam::{Affine3, Vec3};
+use glam::{Affine3, Vec2, Vec3, Vec3Swizzles};
 use liberty_engine::scene::DestroyedHandler;
 use liberty_engine::scene::EngineInstance;
 use liberty_files::ini::IniReader;
@@ -66,7 +66,7 @@ impl GameLightBase {
             animation: GameLightAnimation::new(),
             instance: RefCell::new(None),
             offset: Cell::new(Affine3::IDENTITY),
-            velocity: Cell::new(Vec3::default()),
+            velocity: Cell::new(Vec3::ZERO),
         }
     }
     pub fn new_rc() -> Rc<Self> {
@@ -217,10 +217,9 @@ impl GameLightBase {
             if !include_effect_lights && light.engine_light_base().effect_owned.get() {
                 continue;
             }
-            let offset_x = position.x - nearby.x.get() as f32;
-            let offset_z = position.z - nearby.z.get() as f32;
+            let offset = position.xz() - Vec2::new(nearby.x.get() as f32, nearby.z.get() as f32);
             let reach = nearby.radius.get() as f32 + radius;
-            if offset_x * offset_x + offset_z * offset_z < reach * reach {
+            if offset.length_squared() < reach * reach {
                 lights[overlap_count as usize] = Some(light);
                 overlap_count += 1;
             }
@@ -283,7 +282,7 @@ pub trait GameLight: EngineLight {
                 .map_or(Affine3::IDENTITY, |instance| instance.transform())
                 * base.offset.get(),
         );
-        base.velocity.set(Vec3::new(0.0, 0.0, 0.0));
+        base.velocity.set(Vec3::ZERO);
     }
     fn instance_destroyed_handler(&self) -> DestroyedHandler {
         let base = self.game_light_base();

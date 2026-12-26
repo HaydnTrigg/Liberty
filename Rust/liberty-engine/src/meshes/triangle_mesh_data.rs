@@ -161,17 +161,10 @@ impl TriangleMeshData {
             cached.fill(0.0);
             let points = self.point_span();
             if !points.is_empty() {
-                cached[0] = points[0].x;
-                cached[1] = points[0].x;
-                cached[2] = points[0].y;
-                cached[3] = points[0].y;
-                cached[4] = points[0].z;
-                cached[5] = points[0].z;
-                for point in &points[1..] {
-                    bound(&mut cached, point.x, 0);
-                    bound(&mut cached, point.y, 2);
-                    bound(&mut cached, point.z, 4);
-                }
+                let (minimum, maximum) = extents(&points);
+                *cached = [
+                    maximum.x, minimum.x, maximum.y, minimum.y, maximum.z, minimum.z,
+                ];
                 self.box_valid.set(true);
             }
         }
@@ -184,58 +177,18 @@ impl TriangleMeshData {
             let mut sphere_radius = 0.0f32;
             let points = self.point_span();
             if !points.is_empty() {
-                let (mut min_x, mut max_x, mut min_y, mut max_y, mut min_z, mut max_z) =
-                    (0usize, 0usize, 0usize, 0usize, 0usize, 0usize);
-                for point_index in 1..points.len() {
-                    extreme(
-                        point_index,
-                        points[point_index].x,
-                        points[min_x].x,
-                        points[max_x].x,
-                        &mut min_x,
-                        &mut max_x,
-                    );
-                    extreme(
-                        point_index,
-                        points[point_index].y,
-                        points[min_y].y,
-                        points[max_y].y,
-                        &mut min_y,
-                        &mut max_y,
-                    );
-                    extreme(
-                        point_index,
-                        points[point_index].z,
-                        points[min_z].z,
-                        points[max_z].z,
-                        &mut min_z,
-                        &mut max_z,
-                    );
-                }
-                let span_x = points[max_x].x - points[min_x].x;
-                let span_y = points[max_y].y - points[min_y].y;
-                let span_z = points[max_z].z - points[min_z].z;
-                let mut largest = if span_x > span_y { span_x } else { span_y };
-                largest = if largest > span_z { largest } else { span_z };
-                sphere_center = 0.5
-                    * Vec3::new(
-                        points[min_x].x + points[max_x].x,
-                        points[max_y].y + points[min_y].y,
-                        points[max_z].z + points[min_z].z,
-                    );
-                sphere_radius = 0.5 * largest;
+                let (minimum, maximum) = extents(&points);
+                sphere_center = 0.5 * (minimum + maximum);
+                sphere_radius = 0.5 * (maximum - minimum).max_element();
                 let mut squared = sphere_radius * sphere_radius;
                 for point in &points {
-                    let delta = *point - sphere_center;
-                    let distance_squared =
-                        delta.y * delta.y + delta.z * delta.z + delta.x * delta.x;
+                    let distance_squared = point.distance_squared(sphere_center);
                     if distance_squared > squared {
                         let distance = distance_squared.sqrt();
                         sphere_radius = 0.5 * (sphere_radius + distance);
                         squared = sphere_radius * sphere_radius;
                         let offset = distance - sphere_radius;
-                        sphere_center =
-                            (sphere_radius * sphere_center + offset * *point) / distance;
+                        sphere_center = sphere_center.lerp(*point, offset / distance);
                     }
                 }
                 self.sphere_valid.set(true);
@@ -256,7 +209,7 @@ impl TriangleMeshData {
             for _ in 0..points.len() {
                 centroid += points[0];
             }
-            centroid /= points.len() as i32 as f32;
+            centroid /= points.len() as f32;
         }
         self.centroid.set(centroid);
         centroid
@@ -323,27 +276,12 @@ impl TriangleMeshData {
     }
 }
 
-fn bound(bounding_box: &mut [f32; 6], value: f32, max_slot: usize) {
-    if value > bounding_box[max_slot] {
-        bounding_box[max_slot] = value;
-    } else if value < bounding_box[max_slot + 1] {
-        bounding_box[max_slot + 1] = value;
-    }
-}
-
-fn extreme(
-    index: usize,
-    value: f32,
-    min: f32,
-    max: f32,
-    min_index: &mut usize,
-    max_index: &mut usize,
-) {
-    if value < min {
-        *min_index = index;
-    } else if value > max {
-        *max_index = index;
-    }
+fn extents(points: &[Vec3]) -> (Vec3, Vec3) {
+    points
+        .iter()
+        .fold((points[0], points[0]), |(minimum, maximum), point| {
+            (minimum.min(*point), maximum.max(*point))
+        })
 }
 
 fn make_relative(indices: Option<&mut [u16]>) -> (i32, i32) {

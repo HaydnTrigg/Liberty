@@ -80,12 +80,12 @@ impl TractorArm {
             TractorArmArmMode::Reaching => {
                 let source = tractor.get_source_position();
                 let target_position = self.required_target().get_position();
-                let mut step_vector = target_position - (source + self.reach.get());
+                let step_vector = target_position - (source + self.reach.get());
                 let step = delta * tractor.tractor_archetype().reach_speed.get();
                 let distance_squared = step_vector.length_squared();
                 if distance_squared > step * step {
-                    step_vector *= step / (distance_squared as f64).sqrt() as f32;
-                    self.reach.set(self.reach.get() + step_vector);
+                    self.reach
+                        .set(self.reach.get() + step_vector * (step / distance_squared.sqrt()));
                 } else {
                     self.reach.set(target_position - source);
                     let notification: Rc<dyn Notification> =

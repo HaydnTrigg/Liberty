@@ -101,22 +101,21 @@ impl HudCore {
     }
     pub fn draw_bar(&self, y: f32, color: u32, ratio: f32) {
         let origin = WindowManager::layout_origin();
-        let height = (DisplayManager::layout_height() as f64 * (1.0 / 192.0)) as f32;
-        let eight_segments_span = (DisplayManager::layout_width() as f64 * 0.08544921875) as f32;
-        let segment_spacing = FloatConversion::double_to_int(eight_segments_span as f64 / 8.0);
-        let segment_width = (segment_spacing as f64 * 0.8) as f32;
-        let bar_length = (segment_spacing * 16) as f32;
-        let half_bar_length = (bar_length as f64 * 0.5) as f32;
+        let layout_width = DisplayManager::layout_width() as f32;
+        let layout_height = DisplayManager::layout_height() as f32;
+        let height = layout_height / 192.0;
+        let segment_spacing = (layout_width * 0.085_449_22 / 8.0) as i32 as f32;
+        let segment_width = segment_spacing * 0.8;
+        let bar_length = segment_spacing * 16.0;
+        let half_bar_length = bar_length * 0.5;
 
         QuadCache::set_group(QuadGroup::new_name("core_bars"));
         let image = QuadCache::default_image();
         let batch = QuadCache::get_batch(&image, QuadBlend::None, false);
         let mut rectangle = QuadRect::default();
-        rectangle.x0 = ((origin.x + (DisplayManager::layout_width() / 2) as f32 - half_bar_length)
-            as f64
-            + segment_spacing as f64 * 0.5) as f32;
-        rectangle.y0 =
-            origin.y + (DisplayManager::layout_height() as f64 * (y as f64 / 768.0)) as f32;
+        rectangle.x0 = origin.x + (DisplayManager::layout_width() / 2) as f32 - half_bar_length
+            + segment_spacing * 0.5;
+        rectangle.y0 = origin.y + layout_height * (y / 768.0);
         rectangle.x1 = rectangle.x0 + segment_width;
         rectangle.y1 = rectangle.y0 + height * 2.0;
         let end = rectangle.x0 + bar_length * ratio;
@@ -125,11 +124,11 @@ impl HudCore {
         }
         for _ in 0..16 {
             batch.add_quad_rect_uv_color(rectangle, image.uv.get(), color);
-            rectangle.x0 += segment_spacing as f32;
+            rectangle.x0 += segment_spacing;
             if rectangle.x0 > end {
                 break;
             }
-            rectangle.x1 += segment_spacing as f32;
+            rectangle.x1 += segment_spacing;
             if rectangle.x1 > end {
                 rectangle.x1 = end;
             }
@@ -183,7 +182,7 @@ impl Window3D for HudCore {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        let none = Vec3::new(0.0, 0.0, 0.0);
+        let none = Vec3::ZERO;
         let bar_size = Vec3::new(0.085, 0.0055, 0.0);
 
         self.set_model("Interface\\hud\\HUD_guagewindow.cmp".to_string(), None);
@@ -355,7 +354,7 @@ impl Window3D for HudCore {
         if ship.is_using_tradelane() {
             speed = ship.get_tradelane_speed();
         } else {
-            speed = -Vec3::dot(ship.get_orientation().z_axis, ship.get_velocity());
+            speed = -ship.get_orientation().z_axis.dot(ship.get_velocity());
             if ship.is_cruise_active() && speed > 300.0 {
                 speed = 300.0;
             }

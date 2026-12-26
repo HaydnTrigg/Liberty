@@ -189,7 +189,7 @@ impl FxBasicAppearance {
                 properties.color.sample_packed(parameter, age_fraction) | FxMath::alpha_bits(alpha);
             let angle = properties.rotate.sample(parameter, age_fraction);
             let aspect = properties.aspect.sample(parameter, age_fraction);
-            let (cosine, sine) = FxMath::sin_cos(angle);
+            let (sine, cosine) = angle.sin_cos();
             if per_particle_frame {
                 let frame_number = FxMath::frame_number(
                     texture.frame_count(),
@@ -205,8 +205,7 @@ impl FxBasicAppearance {
             }
             let (corner3, corner2, corner1, corner0) = if motion_blur {
                 let velocity = view_world.matrix3 * particle.motion.velocity;
-                let mut along = position.cross(velocity).cross(position);
-                FxMath::fast_normalize(&mut along);
+                let mut along = position.cross(velocity).cross(position).normalize();
                 let tail = position - along * (velocity.dot(along) * BLUR_TIME);
                 along *= size;
                 let across = Vec3::new(-along.y, along.x, 0.0) * aspect;
@@ -318,7 +317,7 @@ impl FxBasicAppearance {
             let radius = size + size;
             let half_side = radius * 0.866_025_4;
             let angle = properties.rotate.sample(parameter, age_fraction);
-            let (cosine, sine) = FxMath::sin_cos(angle);
+            let (sine, cosine) = angle.sin_cos();
             let side_x = cosine * half_side;
             let side_y = sine * half_side;
             let center_x = cosine * size;

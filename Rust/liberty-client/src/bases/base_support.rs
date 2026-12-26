@@ -114,7 +114,7 @@ impl BaseSupport {
         Sound::set_view_mode(SoundViewMode::CutScene);
         LoadingProgress::refresh();
         ScreenFade::set_alpha_f32(1.0);
-        ScreenFade::fade(0.0, (1.0 / ScreenFade::duration() as f64) as f32);
+        ScreenFade::fade(0.0, 1.0 / ScreenFade::duration());
         LoadingProgress::refresh();
         HotspotMouse::initialize();
         Mouse::set_cursor(Some("arrow"), false);

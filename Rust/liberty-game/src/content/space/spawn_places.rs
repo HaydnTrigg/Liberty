@@ -13,6 +13,7 @@ use crate::content::systems::SystemInfo;
 use crate::server::space::SpaceObjects;
 use crate::server::space::StarSystems;
 use crate::server::space::Zones;
+use glam::Vec2;
 use glam::Vec3;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
@@ -69,8 +70,7 @@ impl SpawnPlaces {
     pub fn get_segment_distance(point: Vec3, start: Vec3, end: Vec3, nearest: &mut Vec3) -> f32 {
         let offset = point - start;
         let segment = end - start;
-        let segment_fraction = (offset.x * segment.x + offset.y * segment.y + offset.z * segment.z)
-            / segment.length_squared();
+        let segment_fraction = offset.dot(segment) / segment.length_squared();
         if segment_fraction > 1.0 {
             *nearest = end;
         } else if segment_fraction < 0.0 {
@@ -155,7 +155,7 @@ impl SpawnPlaces {
                 found_count += 1;
             }
         }
-        *nearest = Vec3::new(0.0, 0.0, 0.0);
+        *nearest = Vec3::ZERO;
         if found_count > 0 {
             let scale = 1.0 / found_count as f32;
             for &point in &found[..found_count as usize] {
@@ -168,7 +168,8 @@ impl SpawnPlaces {
         let mut unit = vec![Vec3::default(); Self::DIRECTION_COUNT as usize];
         for direction_index in 0..Self::DIRECTION_COUNT {
             let angle = direction_index as f32 * (PI / (Self::DIRECTION_COUNT / 2) as f32);
-            unit[direction_index as usize] = Vec3::new(angle.cos(), 0.0, angle.sin());
+            let (sine, cosine) = angle.sin_cos();
+            unit[direction_index as usize] = Vec3::new(cosine, 0.0, sine);
         }
         unit
     }
@@ -194,7 +195,7 @@ impl SpawnPlaces {
         let mut inside_count = 0;
         let mut result = 0;
         for obstacle in obstacles {
-            if (position - obstacle.position.get()).length() < obstacle.radius.get() {
+            if position.distance(obstacle.position.get()) < obstacle.radius.get() {
                 inside_count += 1;
             } else {
                 result += 1;
@@ -294,12 +295,11 @@ impl SpawnPlaces {
         let mut points = vec![Vec3::default(); (Self::RING_COUNT * Self::DIRECTION_COUNT) as usize];
         Self::get_sphere_points(position, radius, &mut points);
         let mut candidates: Vec<i32> = Vec::with_capacity(256);
-        let half_height = cylinder_height as f64 * 0.5;
+        let half_height = cylinder_height * 0.5;
         for ring_index in 0..Self::RING_COUNT {
             for direction_index in 0..Self::DIRECTION_COUNT {
                 let point = points[(ring_index * Self::DIRECTION_COUNT + direction_index) as usize];
-                let in_height = point.y as f64 <= toward.y as f64 + half_height
-                    && point.y as f64 >= toward.y as f64 - half_height;
+                let in_height = (point.y - toward.y).abs() <= half_height;
                 let in_within = Self::check_obstacles(point, within, true, true);
                 if Self::check_obstacles(point, avoid, true, false) && in_height && in_within {
                     candidates.push(ring_index * Self::DIRECTION_COUNT + direction_index);
@@ -413,16 +413,11 @@ impl SpawnPlaces {
     fn make_sphere_directions() -> Vec<Vec<Vec3>> {
         let mut unit = Arrays::jagged::<Vec3>(Self::RING_COUNT, Self::DIRECTION_COUNT);
         for ring_index in 0..Self::RING_COUNT {
-            let theta = (ring_index as f32 * (PI / Self::RING_COUNT as f32)) as f64;
-            let sine = theta.sin();
+            let (sine, cosine) = (ring_index as f32 * (PI / Self::RING_COUNT as f32)).sin_cos();
             for direction_index in 0..Self::DIRECTION_COUNT {
-                let phi =
-                    direction_index as f64 * (PI as f64 / (Self::DIRECTION_COUNT as f64 / 2.0));
-                unit[direction_index as usize][ring_index as usize] = Vec3::new(
-                    (phi.cos() * sine) as f32,
-                    (phi.sin() * sine) as f32,
-                    theta.cos() as f32,
-                );
+                let phi = direction_index as f32 * (PI / (Self::DIRECTION_COUNT as f32 / 2.0));
+                unit[direction_index as usize][ring_index as usize] =
+                    (Vec2::from_angle(phi) * sine).extend(cosine);
             }
         }
         unit

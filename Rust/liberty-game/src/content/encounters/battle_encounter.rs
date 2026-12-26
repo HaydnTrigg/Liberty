@@ -339,26 +339,28 @@ impl BattleEncounter {
             StateMachineEvents::get_controller_message::<ObjectDestroyedMessage>(event)
         {
             let players = self.get_player_map();
-            if let Some(player) = players.get(&kill.owner_player.get()) {
-                let offset = kill.position.get() - self.base.position.get();
-                if offset.y * offset.y + offset.z * offset.z + offset.x * offset.x < 1.0e8
-                    && self.base.mission().decrement_players_left() <= 0
-                {
-                    self.description_reference
-                        .as_battle()
-                        .spawner
-                        .start_conditions(
-                            EncounterCommEvent::GlobalFailOther,
-                            &self.group(),
-                            Some(player),
-                        );
-                    self.base.failure_reason.set(if GameApi::single_player() {
-                        MissionFailureReason::PlayerDied
-                    } else {
-                        MissionFailureReason::GroupLivesExhausted
-                    });
-                    self.set_state_encounter_state(EncounterState::Failed);
-                }
+            if let Some(player) = players.get(&kill.owner_player.get())
+                && kill
+                    .position
+                    .get()
+                    .distance_squared(self.base.position.get())
+                    < 1.0e8
+                && self.base.mission().decrement_players_left() <= 0
+            {
+                self.description_reference
+                    .as_battle()
+                    .spawner
+                    .start_conditions(
+                        EncounterCommEvent::GlobalFailOther,
+                        &self.group(),
+                        Some(player),
+                    );
+                self.base.failure_reason.set(if GameApi::single_player() {
+                    MissionFailureReason::PlayerDied
+                } else {
+                    MissionFailureReason::GroupLivesExhausted
+                });
+                self.set_state_encounter_state(EncounterState::Failed);
             }
             return true;
         }
@@ -1488,16 +1490,16 @@ impl BattleEncounter {
             .get_text(&parameters);
         let players = self.get_players();
         for player in players.iter() {
-            if player.has_ship() {
-                let offset = player.get_position() - self.base.position.get();
-                if offset.y * offset.y + offset.z * offset.z + offset.x * offset.x
+            if player.has_ship()
+                && player
+                    .get_position()
+                    .distance_squared(self.base.position.get())
                     < Self::ALERT_RANGE * Self::ALERT_RANGE
-                {
-                    player.clamp_attitudes.set(true);
-                    player.no_trade_lane_attacks.set(false);
-                    player.clamp_attitudes_timer.set(Self::END_FLAGS_TIME);
-                    continue;
-                }
+            {
+                player.clamp_attitudes.set(true);
+                player.no_trade_lane_attacks.set(false);
+                player.clamp_attitudes_timer.set(Self::END_FLAGS_TIME);
+                continue;
             }
             player.clear_restrictions();
         }
