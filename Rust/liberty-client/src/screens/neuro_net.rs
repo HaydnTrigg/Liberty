@@ -331,7 +331,6 @@ impl NeuroNet {
     }
     pub fn flush_controls() {
         WireControls::flush();
-        WireControls::begin();
         ButtonIcons::flush();
         ButtonIcons::load();
         Font::flush();

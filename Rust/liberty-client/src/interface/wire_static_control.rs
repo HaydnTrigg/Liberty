@@ -194,7 +194,7 @@ pub fn wire_static_control_draw<This: WireStaticControl + ?Sized>(this: &This) {
         (sides.left, upper_left, lower_left),
     ] {
         if shown {
-            WireControls::lines().add(
+            WireControls::add_line(
                 from + position,
                 end + position,
                 inner,
@@ -207,7 +207,6 @@ pub fn wire_static_control_draw<This: WireStaticControl + ?Sized>(this: &This) {
     base.selected.set(was_selected);
     if base.flush.get() {
         WireControls::flush();
-        WireControls::begin();
     }
 }
 

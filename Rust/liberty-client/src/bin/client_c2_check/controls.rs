@@ -165,32 +165,28 @@ const KEYS: [VirtualKey; 8] = [
 
 fn draw(parent: &Rc<LogParent>, out: &mut String) {
     WindowManager::begin_draw();
-    WireControls::begin();
     parent.draw();
-    let lines = WireControls::lines();
-    let _ = write!(
-        out,
-        "lines {} {} {}",
-        lines.vertex_count.get(),
-        lines.index_count.get(),
-        WireControls::screen_lines().vertex_count.get()
-    );
-    for vertex in lines
-        .vertices
-        .borrow()
-        .iter()
-        .take(lines.vertex_count.get() as usize)
-    {
-        let _ = write!(out, " {} {:08x}", crate::v(vertex.position), vertex.color);
-    }
-    for index in lines
-        .indices
-        .borrow()
-        .iter()
-        .take(lines.index_count.get() as usize)
-    {
-        let _ = write!(out, " {index}");
-    }
+    WireControls::line_meshes(|lines, screen| {
+        let _ = write!(
+            out,
+            "lines {} {} {}",
+            lines.vertices.len(),
+            lines.indices.len(),
+            screen.vertices.len()
+        );
+        for vertex in &lines.vertices {
+            let _ = write!(
+                out,
+                " {} {} {:08x}",
+                vertex.pos.x,
+                vertex.pos.y,
+                u32::from_le_bytes(vertex.color.to_array())
+            );
+        }
+        for index in &lines.indices {
+            let _ = write!(out, " {index}");
+        }
+    });
     out.push('\n');
     WireControls::flush();
     WindowManager::end_draw();
@@ -442,7 +438,6 @@ pub fn dump(_setup: &Setup, out: &mut String) {
     let names: Vec<Rc<dyn Window3D>> = parent.window3_d_base().children();
     let mut random = Random::new(3);
     let mut held = false;
-    WireControls::startup();
     for step in 0..12000 {
         let action = random.next(28);
         let pick = names[if random.next(3) == 0 {

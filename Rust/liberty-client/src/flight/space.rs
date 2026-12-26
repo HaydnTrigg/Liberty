@@ -1052,7 +1052,6 @@ impl SpaceSpaceEnvironment {
 
         let drawn = DisplayManager::begin_scene();
         if drawn {
-            WireControls::begin();
             ButtonIcons::load();
             Hud::update_mouse_steering();
             HudTargetableObjects::hide_indicators_in_letterbox();
