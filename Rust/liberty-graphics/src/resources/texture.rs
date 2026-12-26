@@ -125,11 +125,6 @@ impl Texture {
                 format: gpu_format,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
-                texture_binding_view_dimension: Some(if cube {
-                    wgpu::TextureViewDimension::Cube
-                } else {
-                    wgpu::TextureViewDimension::D2
-                }),
             });
         let view = texture.create_view(&wgpu::TextureViewDescriptor {
             label: Some("texture"),

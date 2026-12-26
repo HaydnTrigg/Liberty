@@ -11,7 +11,7 @@ license = "AGPL-3.0-only"
 warnings = "deny"
 
 [workspace.dependencies]
-wgpu = "31.0.1"
+wgpu = "30"
 winit = "0.30.13"
 pollster = "1.0.3"
 indexmap = "2"

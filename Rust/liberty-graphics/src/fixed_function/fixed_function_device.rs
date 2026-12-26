@@ -211,7 +211,6 @@ impl FixedFunctionDevice {
                 format: wgpu::TextureFormat::Bgra8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
-                texture_binding_view_dimension: Some(dimension),
             });
             texture.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(dimension),
