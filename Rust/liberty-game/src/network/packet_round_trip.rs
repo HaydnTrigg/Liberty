@@ -7,9 +7,7 @@ mod cases_server_area;
 use crate::network::Packet;
 use crate::network::PacketDirection;
 use crate::network::PacketFactory;
-use crate::network::PacketQuaternion;
 use crate::network::PacketResult;
-use crate::network::PacketVector;
 use glam::{Quat, Vec3};
 use liberty_platform::DotNetRandom;
 use std::fmt::Write;
@@ -119,19 +117,6 @@ impl Gen {
             .map(|_| alphabet[self.pick(alphabet.len() as i32) as usize])
             .collect();
         String::from_utf16(&units).expect("The alphabet has no surrogates.")
-    }
-    pub fn packet_vector(&mut self) -> PacketVector {
-        let x = self.f32();
-        let y = self.f32();
-        let z = self.f32();
-        PacketVector::new(x, y, z)
-    }
-    pub fn packet_quaternion(&mut self) -> PacketQuaternion {
-        let w = self.unit();
-        let x = self.unit();
-        let y = self.unit();
-        let z = self.unit();
-        PacketQuaternion::new_f32_f32_f32_f32(w, x, y, z)
     }
     pub fn vector(&mut self) -> Vec3 {
         let x = self.f32();

@@ -5,7 +5,7 @@ use liberty_platform::FloatConversion;
 use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Mat3, Quat, Vec3, Vec3Swizzles};
 
 fn quat_from_scaled_angles(angles: Vec3, factor: f32) -> Quat {
     let mut xyz = Vec3::from_array((angles * (factor * 0.5)).to_array().map(f32::sin));
@@ -53,22 +53,16 @@ impl NextPsiSolver {
 
         *step_rotation = quat_from_scaled_angles(core.rotation_speed.get(), substep_time);
 
-        let rotation_inertia = core.rotation_inertia.get();
-        let inverse_rotation_inertia = core.inverse_rotation_inertia.get();
+        let rotation_inertia = core.rotation_inertia.get().truncate();
+        let inverse_rotation_inertia = core.inverse_rotation_inertia.get().truncate();
 
-        let euler_coefficients = Vec3::new(
-            (rotation_inertia[1] - rotation_inertia[2]) * inverse_rotation_inertia[0],
-            (rotation_inertia[2] - rotation_inertia[0]) * inverse_rotation_inertia[1],
-            (rotation_inertia[0] - rotation_inertia[1]) * inverse_rotation_inertia[2],
-        );
+        let euler_coefficients =
+            (rotation_inertia.yzx() - rotation_inertia.zxy()) * inverse_rotation_inertia;
         let mut substep = 1;
         loop {
             let rotation_speed = core.rotation_speed.get();
-            let gyroscopic_acceleration = Vec3::new(
-                rotation_speed[1] * rotation_speed[2] * euler_coefficients[0],
-                rotation_speed[2] * rotation_speed[0] * euler_coefficients[1],
-                rotation_speed[0] * rotation_speed[1] * euler_coefficients[2],
-            );
+            let gyroscopic_acceleration =
+                rotation_speed.yzx() * rotation_speed.zxy() * euler_coefficients;
 
             core.rotation_speed
                 .set(core.rotation_speed.get() + gyroscopic_acceleration * substep_time);
@@ -137,23 +131,17 @@ impl NextPsiSolver {
 
     fn calculate_psi_rotation_axis(&self, step_rotation: &Quat) {
         let core = &self.core;
-        let squared_length = step_rotation.x * step_rotation.x
-            + step_rotation.y * step_rotation.y
-            + step_rotation.z * step_rotation.z;
-        if squared_length > NumericLimits::DOUBLE_EPSILON {
-            let inverse_length = FloatMath::inverse_sqrt(squared_length);
-            let half_rotation_angle: f32 =
-                FloatMath::asin_upper_bound(squared_length * inverse_length);
+        let rotation_axis_core = step_rotation.xyz();
+        if rotation_axis_core.length_squared() > NumericLimits::DOUBLE_EPSILON {
+            let half_rotation_angle: f32 = FloatMath::asin_upper_bound(rotation_axis_core.length());
             core.absolute_omega
                 .set(2.0 * half_rotation_angle * core.inverse_delta_time.get());
 
-            let rotation_axis_core = Vec3::new(step_rotation.x, step_rotation.y, step_rotation.z);
             let rotation_axis_world = core
                 .world_from_core_last_psi
                 .get()
-                .transform_vector3(rotation_axis_core);
-            core.rotation_axis_world_space
-                .set(rotation_axis_world * inverse_length);
+                .transform_vector3(rotation_axis_core.normalize());
+            core.rotation_axis_world_space.set(rotation_axis_world);
         } else {
             core.absolute_omega.set(0.0);
             core.rotation_axis_world_space.set(Vec3::X);

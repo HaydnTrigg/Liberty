@@ -1,15 +1,13 @@
 use bytemuck::{Pod, Zeroable};
+use glam::{Vec2, Vec3};
 use liberty_platform::VertexFormat;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct FxVertex {
-    pub x: f32,
-    pub y: f32,
-    pub z: f32,
+    pub position: Vec3,
     pub color: u32,
-    pub u: f32,
-    pub v: f32,
+    pub uv: Vec2,
 }
 
 impl FxVertex {

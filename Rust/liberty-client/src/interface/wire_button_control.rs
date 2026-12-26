@@ -267,7 +267,7 @@ pub fn wire_button_control_show_tool_tip<This: WireButtonControl + ?Sized>(this:
         base.base.tool_tip.get(),
         this.wire_button_control_base().command.get(),
         base.center.get().translation,
-        base.base.size.get().into(),
+        base.base.size.get(),
     );
 }
 

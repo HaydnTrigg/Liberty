@@ -4,7 +4,6 @@ use crate::bases::NavBar;
 use crate::common::FrameTiming;
 use crate::common::Letterbox;
 use crate::common::Mouse;
-use crate::interface::Anchor;
 use crate::interface::ButtonControl;
 use crate::interface::ButtonMoverState;
 use crate::interface::ButtonScalerState;
@@ -31,6 +30,7 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
+use crate::interface::anchor;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_handle_message;
 use crate::interface::window3_d_setup;
@@ -45,7 +45,7 @@ use crate::screens::Player;
 use crate::screens::current;
 use crate::screens::element;
 use crate::screens::same_object;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_game::common::GameMode;
 use liberty_game::common::StringId;
 use liberty_game::server::TradeResult;
@@ -251,9 +251,9 @@ impl NeuroNetMainButton {
             Self::BUTTON_POSITIONS[slot as usize]
         }
     }
-    pub fn anchor_of(&self, window: &Rc<dyn Window3D>) -> Option<Anchor> {
+    pub fn anchor_of(&self, window: &Rc<dyn Window3D>) -> Option<Vec2> {
         if same_object(current(&self.window_background).as_ref(), Some(window)) {
-            return Some(Anchor::CENTRE);
+            return Some(anchor::CENTRE);
         }
         let control = window.as_control()?;
         let slot = (0..Self::SLOT_COUNT)
@@ -265,7 +265,7 @@ impl NeuroNetMainButton {
         } else {
             0.0
         };
-        Some(Anchor::TOP_RIGHT.scaled(1.0 - done.clamp(0.0, 1.0)))
+        Some(anchor::TOP_RIGHT * (1.0 - done.clamp(0.0, 1.0)))
     }
     pub fn select_roots(&self) {
         let (current_window, closing_window) =

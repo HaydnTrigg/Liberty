@@ -13,7 +13,7 @@ use super::{
     FxDrawBatch, FxMath, FxNode, FxNodeProperties, FxParticle, FxParticleKind, FxParticleMotion,
     FxPooledAppearance, FxSphere, FxTextureInfo,
 };
-use glam::{Mat3, Vec3};
+use glam::{Mat3, Vec2, Vec3};
 
 const MINIMUM_SECTION_DISTANCE: f32 = 0.01;
 
@@ -305,21 +305,18 @@ impl<'a> Strip<'a> {
             frame.v1
         };
 
-        let mut offset = self.axes.x_axis * half_width;
-        let mut corner = position - offset;
-        let across_left = batch.add_vertex(corner.x, corner.y, corner.z, color, frame.u0, v);
-        corner = position + offset;
-        let across_right = batch.add_vertex(corner.x, corner.y, corner.z, color, frame.u1, v);
-        offset = self.axes.y_axis * half_width;
-        corner = position - offset;
-        let up_left = batch.add_vertex(corner.x, corner.y, corner.z, color, frame.u0, v);
-        corner = position + offset;
-        let up_right = batch.add_vertex(corner.x, corner.y, corner.z, color, frame.u1, v);
+        let across_offset = self.axes.x_axis * half_width;
+        let across_left = batch.add_vertex(position - across_offset, color, Vec2::new(frame.u0, v));
+        let across_right =
+            batch.add_vertex(position + across_offset, color, Vec2::new(frame.u1, v));
+        let up_offset = self.axes.y_axis * half_width;
+        let up_left = batch.add_vertex(position - up_offset, color, Vec2::new(frame.u0, v));
+        let up_right = batch.add_vertex(position + up_offset, color, Vec2::new(frame.u1, v));
 
         if self.last_across.0 != NO_SECTION {
             if properties.quad_texture.get() {
                 let middle = (position + self.previous) * 0.5;
-                let center = batch.add_vertex(middle.x, middle.y, middle.z, color, 0.5, 0.5);
+                let center = batch.add_vertex(middle, color, Vec2::splat(0.5));
                 batch.add_triangle(self.last_across.0, self.last_across.1, center);
                 batch.add_triangle(self.last_across.1, across_right, center);
                 batch.add_triangle(across_right, across_left, center);

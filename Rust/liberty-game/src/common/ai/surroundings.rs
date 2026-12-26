@@ -556,12 +556,8 @@ impl Surroundings {
             .get_archetype_extents(&mut box_min, &mut box_max)
             == ObjectResult::Ok
         {
-            r#box.low_x = box_min.x * 1.5;
-            r#box.low_y = box_min.y * 1.5;
-            r#box.low_z = box_min.z * 1.5;
-            r#box.high_x = box_max.x * 1.5;
-            r#box.high_y = box_max.y * 1.5;
-            r#box.high_z = box_max.z * 1.5;
+            r#box.low = box_min * 1.5;
+            r#box.high = box_max * 1.5;
         }
 
         let mut leader: Option<Rc<dyn SpaceObject>> = None;
@@ -624,14 +620,10 @@ impl Surroundings {
                     continue;
                 }
                 let mut swept = r#box;
-                swept.low_z -= ahead;
+                swept.low.z -= ahead;
                 let other_box = BoxExtents {
-                    low_x: other_min.x,
-                    low_y: other_min.y,
-                    low_z: other_min.z - other_ahead,
-                    high_x: other_max.x,
-                    high_y: other_max.y,
-                    high_z: other_max.z,
+                    low: other_min - Vec3::Z * other_ahead,
+                    high: other_max,
                 };
                 IntersectionTests::boxes_collide(transform, swept, other.get_transform(), other_box)
             } else {

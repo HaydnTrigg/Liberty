@@ -233,12 +233,7 @@ impl ButtonControlBase {
             .object
             .instance()
             .map_or(Vec3::default(), |instance| instance.transform().translation);
-        request_text_tip(
-            tool_tip,
-            UserCommand::None,
-            position,
-            base.size.get().into(),
-        );
+        request_text_tip(tool_tip, UserCommand::None, position, base.size.get());
     }
 }
 
@@ -333,7 +328,7 @@ pub trait ButtonControl: WindowControl {
                 .set(parent_hardpoint(self, Some(hardpoint)));
         }
 
-        base.size.set(size.into());
+        base.size.set(size);
         button.no_mesh_render.set(no_mesh_render);
         button.no_color_change.set(no_color_change);
         base.tool_tip.set(tool_tip);
@@ -385,7 +380,7 @@ pub fn button_control_setup<This: ButtonControl + ?Sized>(
                 base.hardpoint_transform
                     .set(parent_hardpoint(this, Some(&ini.value())));
             } else if ini.is_value("mouse_size") {
-                base.size.set(ini.get_vector().into());
+                base.size.set(ini.get_vector());
             } else if ini.is_value("no_mesh_render") {
                 button.no_mesh_render.set(ini.get_number(0) != 0.0);
             } else if ini.is_value("no_color_change") {
@@ -681,7 +676,7 @@ pub fn button_control_show_tool_tip<This: ButtonControl + ?Sized>(this: &This) {
         base.tool_tip.get(),
         this.button_control_base().event.get(),
         position,
-        base.size.get().into(),
+        base.size.get(),
     );
 }
 

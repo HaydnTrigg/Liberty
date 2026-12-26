@@ -1,6 +1,6 @@
 use crate::bases::BaseCameraImpl;
 use crate::bases::BaseCameraImplBase;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::IFxCamera;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
@@ -122,8 +122,8 @@ impl IRenderCamera for BaseCamera {
             world_vector,
         )
     }
-    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
-        crate::bases::base_camera_impl_screen_to_point(self, world_vector, screen_x, screen_y)
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen: Vec2) -> f32 {
+        crate::bases::base_camera_impl_screen_to_point(self, world_vector, screen)
     }
 }
 

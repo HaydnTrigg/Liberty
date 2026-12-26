@@ -1,5 +1,5 @@
 use crate::flight::CurrentSystem;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::EquippedObject;
@@ -46,7 +46,7 @@ impl PickResult {
     ) -> Rc<PickResult> {
         let camera = camera.expect("Value cannot be null. (Parameter 'camera')");
         let mut direction = Vec3::default();
-        camera.screen_to_point(&mut direction, x, y);
+        camera.screen_to_point(&mut direction, Vec2::new(x, y));
         direction *= Self::PICK_RANGE / direction.length();
         Self::pick_ray(camera, direction + camera.position(), ignore, skip_cloaked)
     }

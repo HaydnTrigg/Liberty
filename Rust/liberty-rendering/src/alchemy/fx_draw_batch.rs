@@ -1,4 +1,5 @@
 use bytemuck::Zeroable;
+use glam::{Vec2, Vec3};
 use liberty_graphics::RenderPipelineRef;
 use liberty_platform::{Log, PrimitiveType};
 
@@ -66,15 +67,12 @@ impl FxDrawBatch {
         true
     }
 
-    pub fn add_vertex(&mut self, x: f32, y: f32, z: f32, color: u32, u: f32, v: f32) -> u16 {
+    pub fn add_vertex(&mut self, position: Vec3, color: u32, uv: Vec2) -> u16 {
         if i32::from(self.vertex_count) < self.vertex_limit {
             self.vertices[self.vertex_count as usize] = FxVertex {
-                x,
-                y,
-                z,
+                position,
                 color,
-                u,
-                v,
+                uv,
             };
             let index = self.vertex_count;
             self.vertex_count = self.vertex_count.wrapping_add(1);

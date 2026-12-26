@@ -1,5 +1,5 @@
 use crate::common::DisplayManager;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::cameras::Visibility;
@@ -16,8 +16,7 @@ pub struct BaseCameraImplBase {
     pub fovy: Cell<f32>,
     pub znear: Cell<f32>,
     pub zfar: Cell<f32>,
-    pub tan_x: Cell<f32>,
-    pub tan_y: Cell<f32>,
+    pub tangent: Cell<Vec2>,
     pub aspect_ratio: Cell<f32>,
     pub half_width: Cell<f32>,
     pub half_height: Cell<f32>,
@@ -35,8 +34,7 @@ impl BaseCameraImplBase {
             fovy: Cell::new(Default::default()),
             znear: Cell::new(Default::default()),
             zfar: Cell::new(Default::default()),
-            tan_x: Cell::new(Default::default()),
-            tan_y: Cell::new(Default::default()),
+            tangent: Cell::new(Default::default()),
             aspect_ratio: Cell::new(Default::default()),
             half_width: Cell::new(Default::default()),
             half_height: Cell::new(Default::default()),
@@ -58,8 +56,7 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
         b.znear.set(1.0);
         b.zfar.set(100000.0);
         b.aspect_ratio.set(4.0 / 3.0);
-        b.tan_x.set(1.0);
-        b.tan_y.set(0.75);
+        b.tangent.set(Vec2::new(1.0, 0.75));
         if let Some(pane) = pane {
             b.pane_rectangle.set(pane);
         } else {
@@ -76,9 +73,9 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
         b.half_width.set(width * 0.5);
         b.half_height.set(height * 0.5);
         b.horizontal_projection
-            .set(b.half_width.get() / b.tan_x.get());
+            .set(b.half_width.get() / b.tangent.get().x);
         b.vertical_projection
-            .set(b.half_height.get() / -b.tan_y.get());
+            .set(b.half_height.get() / -b.tangent.get().y);
         self.update_x();
         self.update_y();
     }
@@ -111,26 +108,21 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
     fn get_inverse_transform(&self) -> Affine3;
     fn widened_tan_x(&self) -> f32 {
         let b = self.base_camera_impl_base();
-        b.tan_x.get() * DisplayManager::widening(std::ptr::from_ref(self), b.pane_rectangle.get())
+        b.tangent.get().x
+            * DisplayManager::widening(std::ptr::from_ref(self), b.pane_rectangle.get())
     }
     fn update_x(&self) {
         let b = self.base_camera_impl_base();
-        b.fovx
-            .set(((b.tan_x.get() as f64).atan() * (180.0 / PI as f64)) as f32);
+        b.fovx.set(b.tangent.get().x.atan().to_degrees());
         let tan_x = self.widened_tan_x();
-        let mut right = Vec3::new(1.0, 0.0, tan_x);
-        right = right.normalize();
-        b.right.set(right);
+        b.right.set(Vec3::new(1.0, 0.0, tan_x).normalize());
         b.horizontal_projection.set(b.half_width.get() / tan_x);
     }
     fn update_y(&self) {
         let b = self.base_camera_impl_base();
-        let tan_y = b.tan_y.get();
-        b.fovy
-            .set(((tan_y as f64).atan() * (180.0 / PI as f64)) as f32);
-        let mut top = Vec3::new(0.0, 1.0, tan_y);
-        top = top.normalize();
-        b.top.set(top);
+        let tan_y = b.tangent.get().y;
+        b.fovy.set(tan_y.atan().to_degrees());
+        b.top.set(Vec3::new(0.0, 1.0, tan_y).normalize());
         b.vertical_projection.set(-(b.half_height.get() / tan_y));
     }
     fn delete(&self) {
@@ -138,36 +130,40 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
     }
     fn set_tan_x(&self, tangent: f32) {
         let b = self.base_camera_impl_base();
-        b.tan_x.set(tangent);
+        b.tangent.set(b.tangent.get().with_x(tangent));
         self.update_x();
-        b.aspect_ratio.set(self.widened_tan_x() / b.tan_y.get());
+        b.aspect_ratio.set(self.widened_tan_x() / b.tangent.get().y);
     }
     fn set_tan_y(&self, tangent: f32) {
         let b = self.base_camera_impl_base();
-        b.tan_y.set(tangent);
+        b.tangent.set(b.tangent.get().with_y(tangent));
         self.update_y();
-        b.aspect_ratio.set(self.widened_tan_x() / b.tan_y.get());
+        b.aspect_ratio.set(self.widened_tan_x() / b.tangent.get().y);
     }
     fn set_fovx(&self, fov: f32) {
-        self.set_tan_x((((fov + fov) * (PI / 360.0)) as f64).tan() as f32);
+        self.set_tan_x(fov.to_radians().tan());
     }
     fn set_fovy(&self, fov: f32) {
-        self.set_tan_y((((fov + fov) * (PI / 360.0)) as f64).tan() as f32);
+        self.set_tan_y(fov.to_radians().tan());
     }
     fn set_fovx_angle(&self, angle: f32) {
         let b = self.base_camera_impl_base();
         b.fovx.set(angle * 0.5);
-        self.set_tan_x(((b.fovx.get().to_radians()) as f64).tan() as f32);
+        self.set_tan_x(b.fovx.get().to_radians().tan());
     }
     fn set_fovy_angle(&self, angle: f32) {
         let b = self.base_camera_impl_base();
         b.fovy.set(angle * 0.5);
-        self.set_tan_y(((b.fovy.get().to_radians()) as f64).tan() as f32);
+        self.set_tan_y(b.fovy.get().to_radians().tan());
     }
     fn set_aspect(&self, width: i32, height: i32) {
         let b = self.base_camera_impl_base();
         b.aspect_ratio.set(width as f32 / height as f32);
-        b.tan_y.set(self.widened_tan_x() / b.aspect_ratio.get());
+        b.tangent.set(
+            b.tangent
+                .get()
+                .with_y(self.widened_tan_x() / b.aspect_ratio.get()),
+        );
         self.update_y();
     }
     fn set_pane(&self, pane: ViewPane) {
@@ -180,7 +176,7 @@ pub trait BaseCameraImpl: Any + IRenderCamera {
         b.horizontal_projection
             .set(b.half_width.get() / self.widened_tan_x());
         b.vertical_projection
-            .set(-(b.half_height.get() / b.tan_y.get()));
+            .set(-(b.half_height.get() / b.tangent.get().y));
     }
     fn set_fov(&self, fov: f32, width: i32, height: i32) {
         self.set_fovx(fov);
@@ -273,7 +269,7 @@ pub fn base_camera_impl_object_visibility<This: BaseCameraImpl + ?Sized>(
     {
         result = Visibility::PartiallyVisible;
     }
-    if (view_position.z as f64).abs() >= 0.0001 {
+    if view_position.z.abs() >= 0.0001 {
         let projected_scale = -(radius / view_position.z);
         if b.vertical_projection.get()
             * b.horizontal_projection.get()
@@ -313,16 +309,17 @@ pub fn base_camera_impl_point_to_screen<This: BaseCameraImpl + ?Sized>(
 pub fn base_camera_impl_screen_to_point<This: BaseCameraImpl + ?Sized>(
     this: &This,
     world_vector: &mut Vec3,
-    screen_x: f32,
-    screen_y: f32,
+    screen: Vec2,
 ) -> f32 {
     let b = this.base_camera_impl_base();
     let pane = b.pane_rectangle.get();
-    let x = (screen_x - (pane.left as f32 + b.half_width.get())) / b.horizontal_projection.get();
-    let y = (screen_y - (pane.top as f32 + b.half_height.get())) / b.vertical_projection.get();
-    let orientation = this.get_orientation();
-    *world_vector = orientation.x_axis * x + orientation.y_axis * y - orientation.z_axis;
-    *world_vector *= b.znear.get();
+    let center = Vec2::new(
+        pane.left as f32 + b.half_width.get(),
+        pane.top as f32 + b.half_height.get(),
+    );
+    let projection = Vec2::new(b.horizontal_projection.get(), b.vertical_projection.get());
+    let offset = (screen - center) / projection;
+    *world_vector = this.get_orientation() * offset.extend(-1.0) * b.znear.get();
     b.znear.get()
 }
 

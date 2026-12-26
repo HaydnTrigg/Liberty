@@ -10,7 +10,7 @@ use crate::images::BigImageRectangle;
 use crate::images::BigImageUv;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
@@ -199,34 +199,20 @@ impl QuadCache {
             let uv = list.image.uv.get();
             let current = list.required_current();
             let mut vertices = current.add_vertices(4);
-            vertices[0].set(
-                Vec3::new(corner_x[0], corner_y[0], depth),
-                rhw,
-                color,
-                uv.x0,
-                uv.y0,
-            );
-            vertices[1].set(
-                Vec3::new(corner_x[1], corner_y[1], depth),
-                rhw,
-                color,
-                uv.x0,
-                uv.y1,
-            );
-            vertices[2].set(
-                Vec3::new(corner_x[2], corner_y[2], depth),
-                rhw,
-                color,
-                uv.x1,
-                uv.y1,
-            );
-            vertices[3].set(
-                Vec3::new(corner_x[3], corner_y[3], depth),
-                rhw,
-                color,
-                uv.x1,
-                uv.y0,
-            );
+            let corner_uvs = [
+                Vec2::new(uv.x0, uv.y0),
+                Vec2::new(uv.x0, uv.y1),
+                Vec2::new(uv.x1, uv.y1),
+                Vec2::new(uv.x1, uv.y0),
+            ];
+            for corner in 0..4 {
+                vertices[corner].set(
+                    Vec3::new(corner_x[corner], corner_y[corner], depth),
+                    rhw,
+                    color,
+                    corner_uvs[corner],
+                );
+            }
         }
     }
     pub fn add_flare(
@@ -689,10 +675,30 @@ impl QuadCacheBatch {
             let rect = quad.rect.get();
             let uv = quad.uv.get();
             let (z, rhw, color) = (quad.z.get(), quad.rhw.get(), quad.color.get());
-            drawn[at].set(Vec3::new(rect.x0, rect.y0, z), rhw, color, uv.x0, uv.y0);
-            drawn[at + 1].set(Vec3::new(rect.x0, rect.y1, z), rhw, color, uv.x0, uv.y1);
-            drawn[at + 2].set(Vec3::new(rect.x1, rect.y1, z), rhw, color, uv.x1, uv.y1);
-            drawn[at + 3].set(Vec3::new(rect.x1, rect.y0, z), rhw, color, uv.x1, uv.y0);
+            drawn[at].set(
+                Vec3::new(rect.x0, rect.y0, z),
+                rhw,
+                color,
+                Vec2::new(uv.x0, uv.y0),
+            );
+            drawn[at + 1].set(
+                Vec3::new(rect.x0, rect.y1, z),
+                rhw,
+                color,
+                Vec2::new(uv.x0, uv.y1),
+            );
+            drawn[at + 2].set(
+                Vec3::new(rect.x1, rect.y1, z),
+                rhw,
+                color,
+                Vec2::new(uv.x1, uv.y1),
+            );
+            drawn[at + 3].set(
+                Vec3::new(rect.x1, rect.y0, z),
+                rhw,
+                color,
+                Vec2::new(uv.x1, uv.y0),
+            );
             at += 4;
         }
         let vertices = self.vertices.borrow();
@@ -778,25 +784,21 @@ pub struct ProjectedQuad {
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct QuadCacheVertex {
-    pub x: f32,
-    pub y: f32,
-    pub z: f32,
+    pub position: Vec3,
     pub rhw: f32,
     pub diffuse: u32,
     pub specular: u32,
-    pub u: f32,
-    pub v: f32,
+    pub uv: Vec2,
 }
 
 impl QuadCacheVertex {
-    pub fn set(&mut self, position: Vec3, rhw: f32, diffuse: u32, u: f32, v: f32) {
-        self.x = position.x;
-        self.y = position.y;
-        self.z = position.z;
-        self.rhw = rhw;
-        self.diffuse = diffuse;
-        self.specular = 0;
-        self.u = u;
-        self.v = v;
+    pub fn set(&mut self, position: Vec3, rhw: f32, diffuse: u32, uv: Vec2) {
+        *self = QuadCacheVertex {
+            position,
+            rhw,
+            diffuse,
+            specular: 0,
+            uv,
+        };
     }
 }

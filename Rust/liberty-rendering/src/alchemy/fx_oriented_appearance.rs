@@ -8,7 +8,7 @@ use super::{
     FxParticleKind, FxParticleMotion, FxPooledAppearance, FxRectAppearance, FxSphere,
     FxTextureInfo, OrientedParticle,
 };
-use glam::{Affine3, Vec3};
+use glam::{Affine3, Vec2, Vec3};
 
 pub(crate) struct FxOrientedAppearance {
     pub pooled: FxPooledAppearance<OrientedParticle>,
@@ -179,16 +179,16 @@ impl FxOrientedAppearance {
                 orientation = Affine3::IDENTITY;
             }
             if angle_fade {
-                let normal = Vec3::cross(orientation.matrix3.x_axis, orientation.matrix3.y_axis);
+                let normal = orientation.matrix3.x_axis.cross(orientation.matrix3.y_axis);
                 let mut to_camera = world_to_appearance.transform_point3(camera) - position;
                 let distance = to_camera.length();
                 to_camera = if distance <= 0.000001 {
-                    Vec3::new(0.0, 1.0, 0.0)
+                    Vec3::Y
                 } else {
                     to_camera / distance
                 };
 
-                let edge_on = (1.0 - f64::from(Vec3::dot(normal, to_camera).abs())) as f32;
+                let edge_on = 1.0 - normal.dot(to_camera).abs();
                 if edge_on > FxRectAppearance::FADE_END {
                     continue;
                 }
@@ -224,33 +224,10 @@ impl FxOrientedAppearance {
             let top_left = position - across + upward;
             let top_right = across + position + upward;
 
-            let corner3 = batch.add_vertex(
-                top_right.x,
-                top_right.y,
-                top_right.z,
-                color,
-                frame.u1,
-                frame.v0,
-            );
-            let corner2 = batch.add_vertex(
-                top_left.x, top_left.y, top_left.z, color, frame.u0, frame.v0,
-            );
-            let corner1 = batch.add_vertex(
-                bottom_right.x,
-                bottom_right.y,
-                bottom_right.z,
-                color,
-                frame.u1,
-                frame.v1,
-            );
-            let corner0 = batch.add_vertex(
-                bottom_left.x,
-                bottom_left.y,
-                bottom_left.z,
-                color,
-                frame.u0,
-                frame.v1,
-            );
+            let corner3 = batch.add_vertex(top_right, color, Vec2::new(frame.u1, frame.v0));
+            let corner2 = batch.add_vertex(top_left, color, Vec2::new(frame.u0, frame.v0));
+            let corner1 = batch.add_vertex(bottom_right, color, Vec2::new(frame.u1, frame.v1));
+            let corner0 = batch.add_vertex(bottom_left, color, Vec2::new(frame.u0, frame.v1));
             batch.add_quad(corner0, corner1, corner2, corner3);
         }
     }

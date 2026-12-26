@@ -100,7 +100,7 @@ impl HudCore {
             .expect("The object is no longer shared.")
     }
     pub fn draw_bar(&self, y: f32, color: u32, ratio: f32) {
-        let (left, top) = WindowManager::layout_origin();
+        let origin = WindowManager::layout_origin();
         let height = (DisplayManager::layout_height() as f64 * (1.0 / 192.0)) as f32;
         let eight_segments_span = (DisplayManager::layout_width() as f64 * 0.08544921875) as f32;
         let segment_spacing = FloatConversion::double_to_int(eight_segments_span as f64 / 8.0);
@@ -112,10 +112,11 @@ impl HudCore {
         let image = QuadCache::default_image();
         let batch = QuadCache::get_batch(&image, QuadBlend::None, false);
         let mut rectangle = QuadRect::default();
-        rectangle.x0 = ((left + (DisplayManager::layout_width() / 2) as f32 - half_bar_length)
+        rectangle.x0 = ((origin.x + (DisplayManager::layout_width() / 2) as f32 - half_bar_length)
             as f64
             + segment_spacing as f64 * 0.5) as f32;
-        rectangle.y0 = top + (DisplayManager::layout_height() as f64 * (y as f64 / 768.0)) as f32;
+        rectangle.y0 =
+            origin.y + (DisplayManager::layout_height() as f64 * (y as f64 / 768.0)) as f32;
         rectangle.x1 = rectangle.x0 + segment_width;
         rectangle.y1 = rectangle.y0 + height * 2.0;
         let end = rectangle.x0 + bar_length * ratio;
@@ -287,7 +288,7 @@ impl Window3D for HudCore {
             true,
         );
         let _ = self.thrust_text.set(thrust_text);
-        self.base.size.set(Vec3::new(0.1, 0.02, 0.0).into());
+        self.base.size.set(Vec3::new(0.1, 0.02, 0.0));
         self.base.mouse_area_offset.set(Vec3::new(0.005, 0.0, 0.0));
         self.add(UserCommand::MinimizeHud);
         self.set_offset(Vec3::new(0.005, -0.365, -1.0));

@@ -1,5 +1,4 @@
 use crate::common::ResourceStrings;
-use crate::interface::Anchor;
 use crate::interface::BaseRichTextWindow;
 use crate::interface::BaseRichTextWindowBase;
 use crate::interface::IDataViewOwner;
@@ -14,13 +13,14 @@ use crate::interface::WindowCommand;
 use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
+use crate::interface::anchor;
 use crate::interface::rich_text_window_update;
 use crate::screens::Chat;
 use crate::screens::ChatChatText;
 use crate::screens::Player;
 use crate::screens::current;
 use crate::screens::reference_node;
-use glam::{Mat3, Vec3};
+use glam::{Mat3, Vec2, Vec3};
 use liberty_game::common::Reputation;
 use liberty_game::common::ReputationGroupId;
 use liberty_game::common::ReputationVibe;
@@ -80,11 +80,11 @@ impl Window3D for MessageWindow {
     fn window3_d_base(&self) -> &Window3DBase {
         &self.base.base.base.base
     }
-    fn anchor(&self) -> Option<Anchor> {
+    fn anchor(&self) -> Option<Vec2> {
         let base = self.window3_d_base();
         (base.parent().is_none()
             && base.transform.get().translation == Chat::MESSAGE_POSITION_DEFAULT)
-            .then_some(Anchor::TOP_LEFT)
+            .then_some(anchor::TOP_LEFT)
     }
     fn window3_d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()

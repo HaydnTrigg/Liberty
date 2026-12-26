@@ -113,7 +113,7 @@ pub trait WireStaticControl: WindowControl {
         base.sides.set(sides.unwrap_or(FrameSides::all()));
         base.base.offset.set(position);
         set_center(self, self.get_position());
-        base.base.size.set(size.into());
+        base.base.size.set(size);
         base.white.set(white);
         base.base.tool_tip.set(tool_tip);
     }
@@ -284,7 +284,7 @@ pub fn wire_static_control_show_tool_tip<This: WireStaticControl + ?Sized>(this:
         base.base.tool_tip.get(),
         UserCommand::None,
         base.center.get().translation,
-        base.base.size.get().into(),
+        base.base.size.get(),
     );
 }
 

@@ -1,4 +1,3 @@
-use crate::interface::Anchor;
 use crate::interface::IWindowSetup;
 use crate::interface::LinkTreeBase;
 use crate::interface::WindowCommand;
@@ -7,7 +6,8 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowKey;
 use crate::interface::WindowManager;
 use crate::interface::WindowManagerDrawList;
-use glam::{Affine3, Mat3, Vec3};
+use crate::interface::anchor;
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_platform::VirtualKey;
 use std::any::Any;
 use std::cell::Cell;
@@ -141,12 +141,12 @@ pub trait Window3D: Any {
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
         window3_d_as_control(self)
     }
-    fn anchor(&self) -> Option<Anchor> {
+    fn anchor(&self) -> Option<Vec2> {
         self.window3_d_base()
             .name
             .borrow()
             .as_deref()
-            .and_then(Anchor::named)
+            .and_then(anchor::named)
     }
     fn is_descendant_of(&self, window: Option<&Rc<dyn Window3D>>) -> bool {
         window3_d_is_descendant_of(self, window)

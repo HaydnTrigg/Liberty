@@ -26,7 +26,7 @@ use crate::common::ai::behavior_deactivate;
 use crate::common::ai::behavior_destruct;
 use crate::server::ShipAiOperation;
 use crate::server::ShipAiStrafeDirective;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use std::any::Any;
 use std::cell::Cell;
 use std::cmp::Ordering;
@@ -281,7 +281,7 @@ impl Behavior for StrafeBehavior {
         let mut time = 0.1f32;
         let mut angle;
         loop {
-            angle = TurnHelper::get_angular_distance_traveled(Some(&owner), 1.0, 0.0, 0.0, time);
+            angle = TurnHelper::get_angular_distance_traveled(Some(&owner), Vec2::X, 0.0, time);
             time += 0.1;
             if time as f64 > 10.0 {
                 break;

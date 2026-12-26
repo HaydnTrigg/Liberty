@@ -8,7 +8,7 @@ use super::{
     FxPerpAppearanceProperties, FxPooledAppearance, FxRectAppearance, FxSphere, FxTextureInfo,
     PerpParticle,
 };
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 pub(crate) struct FxPerpAppearance {
     pub pooled: FxPooledAppearance<PerpParticle>,
@@ -64,10 +64,10 @@ impl FxPerpAppearance {
                 .borrow_mut()
                 .particle_mut(particle)
                 .data
-                .up_direction = if motion.velocity.abs_diff_eq(Vec3::new(1.0, 0.0, 0.0), 0.001) {
-                Vec3::new(0.0, 0.0, 1.0)
+                .up_direction = if motion.velocity.abs_diff_eq(Vec3::X, 0.001) {
+                Vec3::Z
             } else {
-                Vec3::new(1.0, 0.0, 0.0)
+                Vec3::X
             };
         }
     }
@@ -175,9 +175,9 @@ impl FxPerpAppearance {
             let previous_up = particle.data.up_direction;
             let speed = direction.length();
             if speed <= 0.000001 {
-                direction = Vec3::new(0.0, 1.0, 0.0);
-                if Vec3::new(0.0, 1.0, 0.0).abs_diff_eq(previous_up, 0.0001) {
-                    direction = Vec3::new(1.0, 0.0, 0.0);
+                direction = Vec3::Y;
+                if Vec3::Y.abs_diff_eq(previous_up, 0.0001) {
+                    direction = Vec3::X;
                 }
             } else {
                 direction /= speed;
@@ -187,12 +187,12 @@ impl FxPerpAppearance {
                 let mut to_camera = world_to_appearance.transform_point3(camera) - position;
                 let distance = to_camera.length();
                 to_camera = if distance <= 0.000001 {
-                    Vec3::new(0.0, 1.0, 0.0)
+                    Vec3::Y
                 } else {
                     to_camera / distance
                 };
 
-                let edge_on = (1.0 - f64::from(Vec3::dot(direction, to_camera).abs())) as f32;
+                let edge_on = 1.0 - direction.dot(to_camera).abs();
                 if edge_on > FxRectAppearance::FADE_END {
                     continue;
                 }
@@ -221,47 +221,21 @@ impl FxPerpAppearance {
                     FxAppearance::flip_frame(&mut frame, properties);
                 }
             }
-            let mut across = Vec3::cross(previous_up, direction);
+            let mut across = previous_up.cross(direction);
             FxMath::fast_normalize(&mut across);
-            let mut new_up = Vec3::cross(direction, across);
+            let mut new_up = direction.cross(across);
             particle.data.up_direction = new_up;
             across *= half_size;
             new_up *= half_size;
             let sum = new_up + across;
             let difference = new_up - across;
 
-            let corner3 = batch.add_vertex(
-                position.x + difference.x,
-                position.y + difference.y,
-                position.z + difference.z,
-                color,
-                frame.u1,
-                frame.v0,
-            );
-            let corner2 = batch.add_vertex(
-                position.x - sum.x,
-                position.y - sum.y,
-                position.z - sum.z,
-                color,
-                frame.u0,
-                frame.v0,
-            );
-            let corner1 = batch.add_vertex(
-                sum.x + position.x,
-                sum.y + position.y,
-                sum.z + position.z,
-                color,
-                frame.u1,
-                frame.v1,
-            );
-            let corner0 = batch.add_vertex(
-                position.x - difference.x,
-                position.y - difference.y,
-                position.z - difference.z,
-                color,
-                frame.u0,
-                frame.v1,
-            );
+            let corner3 =
+                batch.add_vertex(position + difference, color, Vec2::new(frame.u1, frame.v0));
+            let corner2 = batch.add_vertex(position - sum, color, Vec2::new(frame.u0, frame.v0));
+            let corner1 = batch.add_vertex(position + sum, color, Vec2::new(frame.u1, frame.v1));
+            let corner0 =
+                batch.add_vertex(position - difference, color, Vec2::new(frame.u0, frame.v1));
             batch.add_quad(corner0, corner1, corner2, corner3);
         }
     }

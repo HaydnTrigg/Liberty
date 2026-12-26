@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::{IFxCamera, IRenderCamera, ViewPane, Visibility};
 use liberty_graphics::RenderPipeline;
 
@@ -215,8 +215,7 @@ impl IRenderCamera for BackdropCamera<'_> {
             .point_to_screen(screen_x, screen_y, depth, world_vector)
     }
 
-    fn screen_to_point(&self, world_vector: &mut Vec3, screen_x: f32, screen_y: f32) -> f32 {
-        self.camera()
-            .screen_to_point(world_vector, screen_x, screen_y)
+    fn screen_to_point(&self, world_vector: &mut Vec3, screen: Vec2) -> f32 {
+        self.camera().screen_to_point(world_vector, screen)
     }
 }

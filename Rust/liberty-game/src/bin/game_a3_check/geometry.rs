@@ -87,14 +87,9 @@ pub fn run(out: &mut Out) {
 fn extents(lcg: &mut Lcg) -> BoxExtents {
     let low = lcg.v(-150.0, 50.0);
     let size = lcg.v(-20.0, 250.0);
-    let high = low + size;
     BoxExtents {
-        low_x: low.x,
-        high_x: high.x,
-        low_y: low.y,
-        high_y: high.y,
-        low_z: low.z,
-        high_z: high.z,
+        low,
+        high: low + size,
     }
 }
 
@@ -114,11 +109,7 @@ fn intersection(out: &mut Out) {
         let transform = lcg.t(300.0);
         let box_extents = extents(&mut lcg);
         let box_origin_point = if i % 6 == 0 {
-            transform.transform_point3(Vec3::new(
-                (box_extents.low_x + box_extents.high_x) * 0.5,
-                (box_extents.low_y + box_extents.high_y) * 0.5,
-                (box_extents.low_z + box_extents.high_z) * 0.5,
-            ))
+            transform.transform_point3((box_extents.low + box_extents.high) * 0.5)
         } else {
             origin
         };
@@ -203,17 +194,14 @@ fn intersection(out: &mut Out) {
         let slab = IntersectionTests::clip_to_slab(denominator, numerator, &mut entry, &mut exit);
         out.line(&format!("slab {} {} {} {}", i, b(slab), f(entry), f(exit)));
 
-        let half_x = lcg.f(1.0, 100.0);
-        let half_y = lcg.f(1.0, 100.0);
-        let half_z = lcg.f(1.0, 100.0);
-        let half = [half_x, half_y, half_z];
+        let half = lcg.v(1.0, 100.0);
         let box_origin = lcg.v(-150.0, 150.0);
         let mut line_entry = 0.0f32;
         let mut line_exit = f32::MAX;
         let clipped = IntersectionTests::clip_line_to_box(
             box_origin,
             direction,
-            &half,
+            half,
             &mut line_entry,
             &mut line_exit,
         );

@@ -97,9 +97,7 @@ use crate::network::PacketDirection;
 use crate::network::PacketEquipItem;
 use crate::network::PacketEquipList;
 use crate::network::PacketFactory;
-use crate::network::PacketQuaternion;
 use crate::network::PacketType;
-use crate::network::PacketVector;
 use crate::network::PlayerListAction;
 use crate::network::PlayerTradeEvent;
 use crate::network::ServerCancelMusicPacket;
@@ -214,7 +212,7 @@ use crate::server::UseItemPacket;
 use crate::server::UseItemRequest;
 use crate::server::VisitEntry;
 use crate::server::space::ShipRequest;
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use std::any::Any;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -260,19 +258,8 @@ impl ClientStubBase {
         object.shield.set(source.shield.get());
         object.loadout.set(source.loadout.get());
         object.costume.copy_from(&source.costume.borrow());
-        let position = source.position.get();
-        object
-            .position
-            .set(PacketVector::new(position.x, position.y, position.z));
-        let orientation = source.orientation.get();
-        object
-            .orientation
-            .set(PacketQuaternion::new_f32_f32_f32_f32(
-                orientation.w,
-                orientation.x,
-                orientation.y,
-                orientation.z,
-            ));
+        object.position.set(source.position.get());
+        object.orientation.set(source.orientation.get());
         Self::add_equipment(&object.equipment, &source.equipment, true);
         let groups = source.collision_groups.borrow().clone();
         object.groups.borrow_mut().extend_from_slice(&groups);
@@ -439,8 +426,7 @@ pub trait ClientStub: Any + IClient + IChatClient {
             let info = FireWeaponRequest::new();
 
             info.object.set(received.object.get());
-            let target = received.target.get();
-            info.target.set(Vec3::new(target.x, target.y, target.z));
+            info.target.set(received.target.get());
             *info.hardpoint_ids.borrow_mut() = received.hardpoint_ids.borrow().clone();
             self.game_server().fire_weapon(client, &info);
         } else if packet_type == PacketType::SetWeaponGroup {
@@ -548,14 +534,8 @@ pub trait ClientStub: Any + IClient + IChatClient {
             let data = cast::<CommonUpdateObjectPacket>(packet).data.get();
             let info = ObjectUpdateInfo::new();
 
-            info.position
-                .set(Vec3::new(data.position.x, data.position.y, data.position.z));
-            let mut direction = info.direction.get();
-            direction.w = data.orientation.w;
-            direction.x = data.orientation.x;
-            direction.y = data.orientation.y;
-            direction.z = data.orientation.z;
-            info.direction.set(direction);
+            info.position.set(data.position);
+            info.direction.set(data.orientation);
             info.object_id.set(data.object_id);
             info.state.set(data.state);
             info.timestamp.set(data.timestamp as f64);
@@ -580,10 +560,9 @@ pub trait ClientStub: Any + IClient + IChatClient {
             );
         } else if packet_type == PacketType::MineAsteroid {
             let received = cast::<ClientMineAsteroidPacket>(packet);
-            let position = received.position.get();
             self.game_server().mine_asteroid(
                 received.system_id.get(),
-                Vec3::new(position.x, position.y, position.z),
+                received.position.get(),
                 received.crate_id.get(),
                 received.loot_id.get(),
                 received.count.get(),
@@ -919,10 +898,7 @@ pub fn client_stub_send_fire_weapon<This: ClientStub + ?Sized>(
 ) {
     if let Some(packet) = new_packet::<CommonFireWeaponPacket, This>(this, PacketType::FireWeapon) {
         packet.object.set(request.object.get());
-        let target = request.target.get();
-        packet
-            .target
-            .set(PacketVector::new(target.x, target.y, target.z));
+        packet.target.set(request.target.get());
         packet
             .hardpoint_ids
             .borrow_mut()
@@ -1060,15 +1036,8 @@ pub fn client_stub_send_update_object<This: ClientStub + ?Sized>(
         new_packet::<CommonUpdateObjectPacket, This>(this, PacketType::UpdateObject)
     {
         let mut data = packet.data.get();
-        let direction = update.direction.get();
-        data.orientation = PacketQuaternion::new_f32_f32_f32_f32(
-            direction.w,
-            direction.x,
-            direction.y,
-            direction.z,
-        );
-        let position = update.position.get();
-        data.position = PacketVector::new(position.x, position.y, position.z);
+        data.orientation = update.direction.get();
+        data.position = update.position.get();
         data.timestamp = update.timestamp.get();
         data.object_id = update.object_id.get();
         data.state = update.state.get();
@@ -1717,10 +1686,7 @@ pub fn client_stub_send_create_ship<This: ClientStub + ?Sized>(
     packet.using_tradelane.set(creation.using_tradelane.get());
     packet.owner_player.set(creation.owner_player.get());
     packet.rank.set(creation.rank.get() as u8);
-    let velocity = creation.velocity.get();
-    packet
-        .velocity
-        .set(PacketVector::new(velocity.x, velocity.y, velocity.z));
+    packet.velocity.set(creation.velocity.get());
     packet.flagged.set(creation.base.flagged.get());
     packet.group_id.set(creation.group_id.get() as u16);
 
@@ -1774,17 +1740,11 @@ pub fn client_stub_send_create_loot<This: ClientStub + ?Sized>(
         item.archetype_id = from.archetype_id.get();
         item.hit_points = from.hit_points.get();
         item.name = from.name.get();
-        let position = from.position.get();
-        item.position = PacketVector::new(position.x, position.y, position.z);
-        let velocity = from.velocity.get();
-        item.velocity = PacketVector::new(velocity.x, velocity.y, velocity.z);
+        item.position = from.position.get();
+        item.velocity = from.velocity.get();
         let orientation = from.orientation.get();
-        item.orientation = PacketQuaternion::new_f32_f32_f32_f32(
-            orientation.w,
-            orientation.y,
-            orientation.x,
-            orientation.z,
-        );
+        item.orientation =
+            Quat::from_xyzw(orientation.y, orientation.x, orientation.z, orientation.w);
         item.flagged = from.flagged.get();
         item.temporary = from.temporary.get();
         sent.add_item(item);
@@ -1917,9 +1877,7 @@ pub fn client_stub_send_formation_update<This: ClientStub + ?Sized>(
         new_packet::<ServerFormationUpdatePacket, This>(this, PacketType::FormationUpdate)
     {
         packet.ship.set(ship);
-        packet
-            .offset
-            .set(PacketVector::new(offset.x, offset.y, offset.z));
+        packet.offset.set(*offset);
         send(this, client, packet);
     }
 }

@@ -49,7 +49,7 @@ impl UIWindowDeform {
         let window_camera = window_camera.engine_camera_base();
         camera.set_viewport(window_camera.screen_pane.get());
         camera.set_clip(window_camera.near_clip.get(), window_camera.far_clip.get());
-        camera.set_fov_x(window_camera.half_fov_x.get());
+        camera.set_fov_x(window_camera.half_fov.get().x);
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: Window3DBase::new(),

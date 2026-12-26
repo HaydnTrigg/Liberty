@@ -81,7 +81,7 @@ use crate::common::ai::TradelaneEvent;
 use crate::common::equipment_archetype_as;
 use crate::common::notifications::BayDoorsNotification;
 use crate::common::notifications::Notification;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3, Vec3Swizzles};
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
@@ -1029,52 +1029,32 @@ impl Ship {
     }
     pub fn get_time_to_accelerate_angularly(
         &self,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         end_speed: f32,
     ) -> f32 {
-        let inertia = self.get_moment_of_inertia();
-        let mut torque_x = 0.0f32;
-        let mut drag_x = 0.0f32;
-        self.collect_angular_force_components(0, throttle_x, &mut torque_x, &mut drag_x);
-        let acceleration_x = torque_x / inertia.x;
-        let mut torque_y = 0.0f32;
-        let mut drag_y = 0.0f32;
-        self.collect_angular_force_components(1, throttle_y, &mut torque_y, &mut drag_y);
-        let acceleration_y = torque_y / inertia.y;
-        let moment = (inertia.x * inertia.x + inertia.y * inertia.y).sqrt();
+        let inertia = self.get_moment_of_inertia().xy();
+        let (torque, drag) = self.collect_angular_force_components_xy(throttle);
         self.get_time_to_accelerate_acceleration_mass_drag(
-            (acceleration_x * acceleration_x + acceleration_y * acceleration_y).sqrt(),
-            moment,
-            drag_y,
+            (torque / inertia).length(),
+            inertia.length(),
+            drag.y,
             start_speed,
             end_speed,
         )
     }
     pub fn get_angular_distance_traveled_throttle_x_throttle_y(
         &self,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         time: f32,
     ) -> f32 {
-        let inertia = self.get_moment_of_inertia();
-        let mut torque_x = 0.0f32;
-        let mut drag_x = 0.0f32;
-        self.collect_angular_force_components(0, throttle_x, &mut torque_x, &mut drag_x);
-        let acceleration_x = torque_x / inertia.x;
-        let mut torque_y = 0.0f32;
-        let mut drag_y = 0.0f32;
-        self.collect_angular_force_components(1, throttle_y, &mut torque_y, &mut drag_y);
-        let acceleration_y = torque_y / inertia.y;
-        let acceleration =
-            (acceleration_x * acceleration_x + acceleration_y * acceleration_y).sqrt();
-        let moment = (inertia.x * inertia.x + inertia.y * inertia.y).sqrt();
+        let inertia = self.get_moment_of_inertia().xy();
+        let (torque, drag) = self.collect_angular_force_components_xy(throttle);
         self.get_distance_traveled_acceleration_mass_drag(
-            acceleration,
-            moment,
-            drag_y,
+            (torque / inertia).length(),
+            inertia.length(),
+            drag.y,
             start_speed,
             time,
         )
@@ -1098,32 +1078,17 @@ impl Ship {
         )
     }
     pub fn get_projected_axis_throttle_xy(&self, speed: f32) -> f32 {
-        let inertia = self.get_moment_of_inertia();
-        let mut torque_x = 0.0f32;
-        let mut drag_x = 0.0f32;
-        self.collect_angular_force_components(0, 1.0, &mut torque_x, &mut drag_x);
-        let acceleration_x = torque_x / inertia.x;
-        let mut torque_y = 0.0f32;
-        let mut drag_y = 0.0f32;
-        self.collect_angular_force_components(1, 1.0, &mut torque_y, &mut drag_y);
-        let acceleration_y = torque_y / inertia.y;
-        let acceleration =
-            (acceleration_x * acceleration_x + acceleration_y * acceleration_y).sqrt();
+        let inertia = self.get_moment_of_inertia().xy();
+        let (torque, drag) = self.collect_angular_force_components_xy(Vec2::ONE);
+        let acceleration = (torque / inertia).length();
         if acceleration.abs() > 0.01 {
-            return drag_y * speed / (inertia.y * acceleration);
+            return drag.y * speed / (inertia.y * acceleration);
         }
         0.0
     }
-    pub fn get_angular_speed_xy(&self, throttle_x: f32, throttle_y: f32) -> f32 {
-        let mut torque_x = 0.0f32;
-        let mut drag_x = 0.0f32;
-        self.collect_angular_force_components(0, throttle_x, &mut torque_x, &mut drag_x);
-        let speed_x = torque_x / drag_x;
-        let mut torque_y = 0.0f32;
-        let mut drag_y = 0.0f32;
-        self.collect_angular_force_components(1, throttle_y, &mut torque_y, &mut drag_y);
-        let speed_y = torque_y / drag_y;
-        (speed_x * speed_x + speed_y * speed_y).sqrt()
+    pub fn get_angular_speed_xy(&self, throttle: Vec2) -> f32 {
+        let (torque, drag) = self.collect_angular_force_components_xy(throttle);
+        (torque / drag).length()
     }
     pub fn get_angular_speed_z(&self, throttle_z: f32) -> f32 {
         let mut torque = 0.0f32;
@@ -1262,6 +1227,13 @@ impl Ship {
                 * self.simple_object_base().zone_immersion_factor.get()
                 * total;
         }
+    }
+    fn collect_angular_force_components_xy(&self, throttle: Vec2) -> (Vec2, Vec2) {
+        let mut torque = Vec2::ZERO;
+        let mut drag = Vec2::ZERO;
+        self.collect_angular_force_components(0, throttle.x, &mut torque.x, &mut drag.x);
+        self.collect_angular_force_components(1, throttle.y, &mut torque.y, &mut drag.y);
+        (torque, drag)
     }
     fn collect_angular_force_components(
         &self,

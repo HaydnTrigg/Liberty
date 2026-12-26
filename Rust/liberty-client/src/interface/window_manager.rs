@@ -9,7 +9,6 @@ use crate::common::ModelLibraries;
 use crate::common::ModelLibraryRegister;
 use crate::common::Mouse;
 use crate::common::OpenGl;
-use crate::interface::Anchor;
 use crate::interface::ButtonIcons;
 use crate::interface::EventIHandler;
 use crate::interface::IWindowSetup;
@@ -23,11 +22,12 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowEventType;
 use crate::interface::WindowKey;
 use crate::interface::WireControls;
+use crate::interface::anchor;
 use crate::interface::same_window;
 use crate::screens::NeuroNetMainButton;
 use crate::screens::Rollover;
 use crate::screens::ToolTip;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
@@ -363,21 +363,22 @@ impl WindowManager {
         Self::end_draw();
         WINDOW_MANAGER_DRAWING.set(false);
     }
-    pub fn layout_origin() -> (f32, f32) {
+    pub fn layout_origin() -> Vec2 {
         let camera = Self::camera();
         let base = camera.engine_camera_base();
-        (
-            base.center_x.get() - DisplayManager::layout_width() as f32 * 0.5,
-            base.center_y.get() - DisplayManager::layout_height() as f32 * 0.5,
-        )
+        base.center.get()
+            - Vec2::new(
+                DisplayManager::layout_width() as f32,
+                DisplayManager::layout_height() as f32,
+            ) * 0.5
     }
     pub fn unanchored(point: Vec3) -> Vec3 {
         let (shift_x, shift_y) = WINDOW_MANAGER_SHIFT.get();
         let camera = Self::camera();
         let base = camera.engine_camera_base();
         Vec3::new(
-            point.x - shift_x as f32 * point.z / base.pixels_per_unit_x.get(),
-            point.y - shift_y as f32 * point.z / base.pixels_per_unit_y.get(),
+            point.x - shift_x as f32 * point.z / base.pixels_per_unit.get().x,
+            point.y - shift_y as f32 * point.z / base.pixels_per_unit.get().y,
             point.z,
         )
     }
@@ -391,7 +392,7 @@ impl WindowManager {
         }
         Self::with_own_anchor(window, || window.draw());
     }
-    pub fn anchor_of(window: &Rc<dyn Window3D>) -> Option<Anchor> {
+    pub fn anchor_of(window: &Rc<dyn Window3D>) -> Option<Vec2> {
         let bar = window
             .window3_d_base()
             .parent()
@@ -399,7 +400,7 @@ impl WindowManager {
         bar.and_then(|bar| bar.anchor_of(window))
             .or_else(|| window.anchor())
     }
-    pub fn resolved_anchor(window: &Rc<dyn Window3D>) -> Anchor {
+    pub fn resolved_anchor(window: &Rc<dyn Window3D>) -> Vec2 {
         let mut current = Some(window.clone());
         while let Some(window) = current {
             if let Some(anchor) = Self::anchor_of(&window) {
@@ -407,10 +408,10 @@ impl WindowManager {
             }
             current = window.window3_d_base().parent();
         }
-        Anchor::CENTRE
+        anchor::CENTRE
     }
-    pub fn with_anchor<R>(anchor: Anchor, f: impl FnOnce() -> R) -> R {
-        let shift = anchor.shift();
+    pub fn with_anchor<R>(anchor: Vec2, f: impl FnOnce() -> R) -> R {
+        let shift: (i32, i32) = anchor::shift(anchor).into();
         let previous = WINDOW_MANAGER_SHIFT.get();
         if shift == previous {
             return f();
@@ -829,7 +830,7 @@ impl WindowManager {
             return Vec3::new(0.0, 0.0, -1.0);
         };
         let camera = Self::camera();
-        let point = camera.screen_to_view(mouse.x as f32, mouse.y as f32);
+        let point = camera.screen_to_view(Vec2::new(mouse.x as f32, mouse.y as f32));
         let mut direction = camera.engine_camera_base().transform.get().matrix3 * point;
         direction = direction.normalize();
         direction

@@ -5,7 +5,7 @@ use crate::collisions::*;
 use crate::controllers::*;
 use crate::simulation::*;
 use crate::utility::*;
-use glam::Vec3;
+use glam::{Mat2, Vec2, Vec3};
 
 pub struct ContactPoint {
     this: Weak<ContactPoint>,
@@ -80,7 +80,7 @@ impl ContactPoint {
             );
             contact_point
                 .inverse_triangle_determinant
-                .set(1.0 / triangle_hesse_in_face_space.length());
+                .set(triangle_hesse_in_face_space.length_recip());
         }
 
         contact_point.old_dynamic_friction_energy.set(0.0);
@@ -167,10 +167,8 @@ impl ContactPoint {
             CompactLedgeSolver::get_object_coordinates_cache(triangle_edge, face_cache);
         let face_next_in_face_space =
             CompactLedgeSolver::get_object_coordinates_cache(&triangle_edge.next(), face_cache);
-        self.last_gap_length.set(
-            face_hesse_in_face_space.dot(point_in_face_space)
-                - face_hesse_in_face_space.dot(face_start_in_face_space),
-        );
+        self.last_gap_length
+            .set(face_hesse_in_face_space.dot(point_in_face_space - face_start_in_face_space));
         info.situation.surface_normal.set(-face_hesse_world_space);
 
         let face_edge_in_face_space = face_next_in_face_space - face_start_in_face_space;
@@ -226,7 +224,7 @@ impl ContactPoint {
 
         let edge_direction = edge_end - edge_start;
         let start_to_point = *point - edge_start;
-        let inverse_edge_length = FloatMath::inverse_sqrt(edge_direction.length_squared());
+        let inverse_edge_length = edge_direction.length_recip();
 
         let mut perpendicular = edge_direction.cross(start_to_point);
         let distance = perpendicular.length() * inverse_edge_length;
@@ -331,7 +329,7 @@ impl ContactPoint {
                 closest_points_connection / length
             } else {
                 self.last_gap_length.set(0.0);
-                common_normal / squared_normal_length.sqrt()
+                common_normal.normalize()
             };
             info.situation.surface_normal.set(surface_normal);
 
@@ -643,7 +641,6 @@ impl ContactPoint {
         }
 
         let mut reaction_solver = CoreReactionSolver::new();
-        let mut impulses = Vec3::default();
         let first_core = info.contact_cores[0].get();
         let second_core = info.contact_cores[1].get();
 
@@ -664,39 +661,23 @@ impl ContactPoint {
 
         let velocity_from_impulse = &reaction_solver.velocity_from_impulse_direction_space;
 
-        let mut inverse_xx = 0.0f32;
-        let mut inverse_xy = 0.0f32;
-        let mut inverse_yx = 0.0f32;
-        let mut inverse_yy = 0.0f32;
-
-        let response_xx = velocity_from_impulse.matrix3.col(0)[0];
-        let response_xy = velocity_from_impulse.matrix3.col(1)[0];
-        let response_yy = velocity_from_impulse.matrix3.col(1)[1];
-
-        let invert_result = FloatMath::invert_2x2_matrix(
-            response_xx,
-            response_xy,
-            response_xy,
-            response_yy,
-            &mut inverse_xx,
-            &mut inverse_xy,
-            &mut inverse_yx,
-            &mut inverse_yy,
+        let response_xy = velocity_from_impulse.matrix3.y_axis.x;
+        let response = Mat2::from_cols(
+            Vec2::new(velocity_from_impulse.matrix3.x_axis.x, response_xy),
+            Vec2::new(response_xy, velocity_from_impulse.matrix3.y_axis.y),
         );
-        if invert_result != ResultCode::Success {
+        let determinant = response.determinant();
+        if determinant * determinant < NumericLimits::DOUBLE_EPSILON * NumericLimits::DOUBLE_EPSILON
+        {
             return 0.0;
         }
 
-        impulses[0] = inverse_xx * desired_velocity_x + inverse_xy * desired_velocity_y;
-        impulses[1] = inverse_yx * desired_velocity_x + inverse_yy * desired_velocity_y;
-
-        let squared_impulse: f32 = impulses[0] * impulses[0] + impulses[1] * impulses[1];
+        let mut impulses =
+            (response.inverse() * Vec2::new(desired_velocity_x, desired_velocity_y)).extend(0.0);
+        let squared_impulse = impulses.length_squared();
 
         if squared_impulse > maximum_impulse_force * maximum_impulse_force {
-            let inverse_impulse_length = FloatMath::inverse_sqrt(squared_impulse);
-            let clip_factor = maximum_impulse_force * inverse_impulse_length;
-            impulses[0] *= clip_factor;
-            impulses[1] *= clip_factor;
+            impulses *= maximum_impulse_force * impulses.length_recip();
         }
 
         reaction_solver.exert_two_dimensional_impulse(
@@ -705,11 +686,9 @@ impl ContactPoint {
             &mut impulses,
         );
 
-        let friction_span_coordinates = self.friction_span_coordinates.get();
         let mut energy =
             squared_impulse * simulation_event.delta_time * simulation_event.delta_time;
-        energy *= friction_span_coordinates[0] * friction_span_coordinates[0]
-            + friction_span_coordinates[1] * friction_span_coordinates[1];
+        energy *= Vec2::from_array(friction_span_coordinates).length_squared();
         energy = 0.5 * energy.sqrt();
         let energy_difference = energy - self.old_dynamic_friction_energy.get();
         self.old_dynamic_friction_energy.set(energy);
@@ -723,16 +702,10 @@ impl ContactPoint {
     }
 
     pub fn clip_pretension(&self, max_length: f32) {
-        let mut friction_span_coordinates = self.friction_span_coordinates.get();
-        let squared_spring_length = friction_span_coordinates[0] * friction_span_coordinates[0]
-            + friction_span_coordinates[1] * friction_span_coordinates[1];
-        if squared_spring_length > max_length * max_length + NumericLimits::FLOAT_RESOLUTION {
-            let inverse_spring_length = FloatMath::inverse_sqrt(squared_spring_length);
-            let shrink_factor = max_length * inverse_spring_length;
-            friction_span_coordinates[0] *= shrink_factor;
-            friction_span_coordinates[1] *= shrink_factor;
+        let spring = Vec2::from_array(self.friction_span_coordinates.get());
+        if spring.length_squared() > max_length * max_length + NumericLimits::FLOAT_RESOLUTION {
             self.friction_span_coordinates
-                .set(friction_span_coordinates);
+                .set((spring * (max_length * spring.length_recip())).to_array());
             self.break_status.set(ContactPointBreakStatus::NeedsRecheck);
         }
     }

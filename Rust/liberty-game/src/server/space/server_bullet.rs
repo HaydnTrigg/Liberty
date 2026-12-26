@@ -49,7 +49,7 @@ use crate::server::space::ServerObjectBase;
 use crate::server::space::ServerProjectile;
 use crate::server::space::ServerProjectileBase;
 use crate::server::space::ShipRequest;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_engine::scene::IInstanceHandler;
 use std::any::Any;
@@ -302,30 +302,26 @@ impl ReadOnlySpaceObject for ServerBullet {
     }
     fn get_time_to_accelerate_angularly(
         &self,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         end_speed: f32,
     ) -> f32 {
         crate::common::linked_space_object_get_time_to_accelerate_angularly(
             self,
-            throttle_x,
-            throttle_y,
+            throttle,
             start_speed,
             end_speed,
         )
     }
     fn get_angular_distance_traveled_throttle_x_throttle_y(
         &self,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         time: f32,
     ) -> f32 {
         crate::common::linked_space_object_get_angular_distance_traveled_throttle_x_throttle_y(
             self,
-            throttle_x,
-            throttle_y,
+            throttle,
             start_speed,
             time,
         )
@@ -338,8 +334,8 @@ impl ReadOnlySpaceObject for ServerBullet {
             time,
         )
     }
-    fn get_angular_speed_xy(&self, throttle_x: f32, throttle_y: f32) -> f32 {
-        crate::common::linked_space_object_get_angular_speed_xy(self, throttle_x, throttle_y)
+    fn get_angular_speed_xy(&self, throttle: Vec2) -> f32 {
+        crate::common::linked_space_object_get_angular_speed_xy(self, throttle)
     }
     fn get_angular_speed_z(&self, throttle_z: f32) -> f32 {
         crate::common::linked_space_object_get_angular_speed_z(self, throttle_z)

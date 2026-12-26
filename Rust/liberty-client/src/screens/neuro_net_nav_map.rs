@@ -64,13 +64,13 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowEventType;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
 use crate::interface::WireButtonSpec;
 use crate::interface::WireControls;
 use crate::interface::WireStaticControl;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_hit_test;
 use crate::interface::window_control_move_to;
+use crate::interface::window_size_hit;
 use crate::interface::window3_d_setup;
 use crate::interface::window3_d_update;
 use crate::screens::InfocardMap;
@@ -97,7 +97,7 @@ use crate::screens::styled_list;
 use crate::screens::to_upper_invariant;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
 use liberty_engine::scene::EngineInstance;
@@ -1211,7 +1211,7 @@ impl NeuroNetNavMap {
         let screen = Mouse::position();
         let mut mouse = Vec3::default();
         self.map_camera
-            .screen_to_point(&mut mouse, screen.x as f32, screen.y as f32);
+            .screen_to_point(&mut mouse, Vec2::new(screen.x as f32, screen.y as f32));
         let depth = Self::OVERLAY_DEPTH / mouse.z;
         mouse.x *= depth;
         mouse.y *= depth;
@@ -1467,7 +1467,7 @@ impl NeuroNetNavMap {
         let base = camera.engine_camera_base();
         self.map_camera
             .set_clip(base.near_clip.get(), base.far_clip.get());
-        self.map_camera.set_fov_x(base.half_fov_x.get());
+        self.map_camera.set_fov_x(base.half_fov.get().x);
         self.map_camera.set_pane(pane);
     }
     fn draw_digit(&self, digit: i32, position: Vec3) {
@@ -4815,15 +4815,15 @@ impl Window3D for NeuroNetNavMap {
         if self.base.object.is_valid() {
             model = Self::model_transform(&self.base.object);
         }
-        let window_size = WindowSize::new_x_y_z(0.19, 0.28, 0.0);
+        let half_size = Vec3::new(0.19, 0.28, 0.0);
         let mut panel = model;
         panel.translation += Vec3::new(0.54, 0.0, 0.0);
-        if window_size.hit(panel, mouse) {
+        if window_size_hit(half_size, panel, mouse) {
             return true;
         }
         panel = model;
         panel.translation -= Vec3::new(0.536, 0.0, 0.0);
-        window_size.hit(panel, mouse)
+        window_size_hit(half_size, panel, mouse)
     }
     fn move_to(&self, position: Vec3) {
         window_control_move_to(self, position);
@@ -5572,7 +5572,7 @@ impl NeuroNetNavMapControlSet {
                 force_radius: 0,
             },
         );
-        window.base.size.set(Vec3::new(0.35, 0.33, 0.0).into());
+        window.base.size.set(Vec3::new(0.35, 0.33, 0.0));
 
         let button_size = Vec3::new(0.018, 0.018, 0.0);
         let universe_button = window.create_button_control(

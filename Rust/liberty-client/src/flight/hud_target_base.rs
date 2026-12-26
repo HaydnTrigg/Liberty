@@ -32,7 +32,7 @@ use crate::interface::window_control_hit_test;
 use crate::screens::NeuroNet;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::BaseWatcher;
@@ -455,7 +455,8 @@ pub trait HudTargetBase: WindowControl + IHudItem + IButtonMover + EventIHandler
         };
 
         let mut point = Vec3::default();
-        base.camera.screen_to_point(&mut point, x as f32, y as f32);
+        base.camera
+            .screen_to_point(&mut point, Vec2::new(x as f32, y as f32));
         let end = point + base.camera.position();
 
         if !self.hit_test(MouseRay::screen_to_world(

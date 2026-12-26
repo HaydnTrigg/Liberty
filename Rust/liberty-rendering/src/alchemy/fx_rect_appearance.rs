@@ -7,7 +7,7 @@ use super::{
     FxAppearance, FxBatchQueue, FxMath, FxNode, FxNodeProperties, FxParticleKind, FxParticleMotion,
     FxPooledAppearance, FxRectAppearanceProperties, FxSphere, FxTextureInfo, RectParticle,
 };
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 const BLUR_TIME: f32 = 0.03333;
 
@@ -182,7 +182,7 @@ impl FxRectAppearance {
             let mut direction = particle.motion.velocity;
             let speed = direction.length();
             direction = if speed <= 0.000001 {
-                Vec3::new(0.0, 1.0, 0.0)
+                Vec3::Y
             } else {
                 direction / speed
             };
@@ -190,11 +190,11 @@ impl FxRectAppearance {
             if angle_fade {
                 let eye_distance = to_eye.length();
                 to_eye = if eye_distance <= 0.000001 {
-                    Vec3::new(0.0, 1.0, 0.0)
+                    Vec3::Y
                 } else {
                     to_eye / eye_distance
                 };
-                let alignment = Vec3::dot(to_eye, direction).abs();
+                let alignment = to_eye.dot(direction).abs();
                 if alignment > Self::FADE_END {
                     continue;
                 }
@@ -234,45 +234,17 @@ impl FxRectAppearance {
                 (position, direction * reach + position)
             };
 
-            let mut side = Vec3::cross(direction, to_eye);
+            let mut side = direction.cross(to_eye);
             let side_length = side.length();
             if side_length <= 0.000001 {
                 continue;
             }
             side *= half_width / side_length;
 
-            let corner3 = batch.add_vertex(
-                tip.x - side.x,
-                tip.y - side.y,
-                tip.z - side.z,
-                color,
-                frame.u1,
-                frame.v0,
-            );
-            let corner2 = batch.add_vertex(
-                side.x + tip.x,
-                side.y + tip.y,
-                side.z + tip.z,
-                color,
-                frame.u0,
-                frame.v0,
-            );
-            let corner1 = batch.add_vertex(
-                start.x - side.x,
-                start.y - side.y,
-                start.z - side.z,
-                color,
-                frame.u1,
-                frame.v1,
-            );
-            let corner0 = batch.add_vertex(
-                start.x + side.x,
-                start.y + side.y,
-                start.z + side.z,
-                color,
-                frame.u0,
-                frame.v1,
-            );
+            let corner3 = batch.add_vertex(tip - side, color, Vec2::new(frame.u1, frame.v0));
+            let corner2 = batch.add_vertex(tip + side, color, Vec2::new(frame.u0, frame.v0));
+            let corner1 = batch.add_vertex(start - side, color, Vec2::new(frame.u1, frame.v1));
+            let corner0 = batch.add_vertex(start + side, color, Vec2::new(frame.u0, frame.v1));
             batch.add_quad(corner0, corner1, corner2, corner3);
         }
     }

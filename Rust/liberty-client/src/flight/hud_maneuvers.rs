@@ -38,10 +38,11 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
+use crate::interface::set_window_size;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
 use crate::interface::window_control_hit_test;
+use crate::interface::window_size_hit;
 use crate::interface::window3_d_update_disabled;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
@@ -107,8 +108,8 @@ pub struct HudManeuvers {
     pub tab: OnceCell<Rc<StaticControl>>,
     pub tab_model: Cell<i32>,
     pub cruise_button: OnceCell<Rc<dyn ButtonControl>>,
-    pub frame_size: Cell<WindowSize>,
-    pub tab_size: Cell<WindowSize>,
+    pub frame_size: Cell<Vec3>,
+    pub tab_size: Cell<Vec3>,
     pub throttle_rate: Cell<f32>,
     pub item_state: Rc<HudItemState>,
 }
@@ -204,10 +205,8 @@ impl HudManeuvers {
     fn button(&self, index: i32) -> Option<Rc<dyn ButtonControl>> {
         self.buttons.borrow()[index as usize].clone()
     }
-    fn set_size_of(size: &Cell<WindowSize>, control: &Rc<StaticControl>) {
-        let mut value = size.get();
-        value.set(&control.window_control_base().object);
-        size.set(value);
+    fn set_size_of(size: &Cell<Vec3>, control: &Rc<StaticControl>) {
+        set_window_size(size, &control.window_control_base().object);
     }
     fn change_model(
         button: &Rc<dyn ButtonControl>,
@@ -257,8 +256,8 @@ impl HudManeuvers {
             tab: OnceCell::new(),
             tab_model: Cell::new(0),
             cruise_button: OnceCell::new(),
-            frame_size: Cell::new(WindowSize::new()),
-            tab_size: Cell::new(WindowSize::new()),
+            frame_size: Cell::new(Vec3::ZERO),
+            tab_size: Cell::new(Vec3::ZERO),
             throttle_rate: Cell::new(0.0),
             item_state: HudItemState::new(),
         });
@@ -631,11 +630,9 @@ impl HudManeuvers {
             );
         }
         Self::set_size_of(&self.frame_size, frame);
-        let mut size = self.frame_size.get();
-        size.y *= 2.5;
-        self.base.size.set(WindowSize::new_x_y_z(0.174, 0.036, 0.0));
-        size.x *= 1.1;
-        self.frame_size.set(size);
+        self.frame_size
+            .set(self.frame_size.get() * Vec3::new(1.1, 2.5, 1.0));
+        self.base.size.set(Vec3::new(0.174, 0.036, 0.0));
         self.base
             .mouse_area_offset
             .set(Vec3::new(0.002, 0.351, 0.0));
@@ -732,9 +729,11 @@ impl Window3D for HudManeuvers {
         if window_control_hit_test(self, mouse) {
             return true;
         }
-        self.tab_size
-            .get()
-            .hit(Self::area_transform(self.tab.get().unwrap()), mouse)
+        window_size_hit(
+            self.tab_size.get(),
+            Self::area_transform(self.tab.get().unwrap()),
+            mouse,
+        )
     }
     fn move_to(&self, position: Vec3) {
         crate::interface::window_control_move_to(self, position)
@@ -896,15 +895,15 @@ impl Window3D for HudManeuvers {
             > 0.999
         {
             let mouse = WindowManager::mouse_position();
-            if !self
-                .frame_size
-                .get()
-                .hit(Self::area_transform(self.frame.get().unwrap()), mouse)
-                && !self
-                    .tab_size
-                    .get()
-                    .hit(Self::area_transform(self.tab.get().unwrap()), mouse)
-            {
+            if !window_size_hit(
+                self.frame_size.get(),
+                Self::area_transform(self.frame.get().unwrap()),
+                mouse,
+            ) && !window_size_hit(
+                self.tab_size.get(),
+                Self::area_transform(self.tab.get().unwrap()),
+                mouse,
+            ) {
                 return;
             }
         }

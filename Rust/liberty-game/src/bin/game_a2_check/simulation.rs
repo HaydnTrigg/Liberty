@@ -1,5 +1,5 @@
 use crate::out::{Out, b, d, f, m, q, t, v};
-use glam::{Affine3, Mat3, Quat, Vec3};
+use glam::{Affine3, Mat3, Quat, Vec2, Vec3};
 use liberty_engine::scene::{
     EngineInstance, HardpointInfo, IInstanceHandler, JointInfo, JointType, LocalInstanceHandler,
     PartName, SceneEngine,
@@ -2459,16 +2459,21 @@ fn ship_motion(out: &mut Out) {
             let y = random.f(-1.2, 1.2);
             out.line(&format!(
                 "angular {} {} {} {} {} {} {} {}",
-                f(ship.get_time_to_accelerate_angularly(x, y, start * 0.01, end * 0.01)),
+                f(
+                    ship.get_time_to_accelerate_angularly(
+                        Vec2::new(x, y),
+                        start * 0.01,
+                        end * 0.01
+                    )
+                ),
                 f(ship.get_angular_distance_traveled_throttle_x_throttle_y(
-                    x,
-                    y,
+                    Vec2::new(x, y),
                     start * 0.01,
                     time
                 )),
                 f(ship.get_angular_distance_traveled(x, start * 0.01, time)),
                 f(ship.get_projected_axis_throttle_xy(start * 0.01)),
-                f(ship.get_angular_speed_xy(x, y)),
+                f(ship.get_angular_speed_xy(Vec2::new(x, y))),
                 f(ship.get_angular_speed_z(y)),
                 f(ship.get_initial_speed_to_coast_distance(start, true)),
                 f(ship.get_initial_speed_to_coast_distance(end, false))

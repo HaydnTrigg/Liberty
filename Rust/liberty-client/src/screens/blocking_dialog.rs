@@ -11,7 +11,6 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
 use crate::interface::window3_d_setup;
@@ -93,7 +92,7 @@ impl Window3D for BlockingDialog {
             .set(GeneralDialogs::DIALOG_LAYER);
         self.mouse_shown_before_pause.set(NeuroNetPause::suspend());
         WindowManager::set_focus(Some(self.window3_d_rc()));
-        self.base.size.set(WindowSize::new_x_y_z(2.0, 2.0, 0.0));
+        self.base.size.set(Vec3::new(2.0, 2.0, 0.0));
         window3_d_setup(self, parent, setup)
     }
     fn on_close(&self) {

@@ -31,7 +31,6 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowKey;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
 use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
@@ -396,7 +395,7 @@ impl Window3D for NeuroNetShipTrader {
             "Interface\\NeuroNet\\Inventory\\INV_biginforcard.cmp".to_string(),
             None,
         );
-        self.base.size.set(WindowSize::new_x_y_z(0.66, 0.64, 0.0));
+        self.base.size.set(Vec3::new(0.66, 0.64, 0.0));
         self.base.mouse_area_offset.set(Vec3::new(0.64, -0.27, 0.0));
         self.set_controls(NeuroNetShipTraderControlSet::new(
             &self.rc(),

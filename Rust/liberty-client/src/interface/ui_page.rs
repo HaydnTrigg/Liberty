@@ -12,7 +12,7 @@ use crate::interface::WindowManager;
 use crate::interface::window3_d_delete;
 use crate::interface::window3_d_on_close;
 use crate::interface::window3_d_setup;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_files::ini::Numbers;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
@@ -1124,12 +1124,14 @@ pub fn ui_page_master_window_setup<This: UIPageMasterWindow + ?Sized>(
 
     let camera = WindowManager::get_camera();
     let mut top_left = Vec3::default();
-    camera.screen_to_point(&mut top_left, 0.0, 0.0);
+    camera.screen_to_point(&mut top_left, Vec2::ZERO);
     let mut bottom_right = Vec3::default();
     camera.screen_to_point(
         &mut bottom_right,
-        DisplayManager::layout_width() as f32,
-        DisplayManager::layout_height() as f32,
+        Vec2::new(
+            DisplayManager::layout_width() as f32,
+            DisplayManager::layout_height() as f32,
+        ),
     );
 
     let height = top_left.y - bottom_right.y;

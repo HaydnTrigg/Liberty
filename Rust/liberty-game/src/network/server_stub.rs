@@ -94,9 +94,7 @@ use crate::network::PacketCostume;
 use crate::network::PacketEquipItem;
 use crate::network::PacketEquipList;
 use crate::network::PacketFactory;
-use crate::network::PacketQuaternion;
 use crate::network::PacketType;
-use crate::network::PacketVector;
 use crate::network::PlayerListAction;
 use crate::network::PlayerTradeEvent;
 use crate::network::ServerCharacterInfoPacket;
@@ -210,7 +208,7 @@ use crate::server::UseItemPacket;
 use crate::server::UseItemRequest;
 use crate::server::VisitEntry;
 use crate::server::space::ShipRequest;
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use std::any::Any;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -273,17 +271,8 @@ impl ServerStubBase {
         target.hit_points.set(source.hit_points.get());
         target.shield.set(source.shield.get());
         target.loadout.set(source.loadout.get());
-        let position = source.position.get();
-        target
-            .position
-            .set(Vec3::new(position.x, position.y, position.z));
-        let orientation = source.orientation.get();
-        target.orientation.set(Quat::from_xyzw(
-            orientation.x,
-            orientation.y,
-            orientation.z,
-            orientation.w,
-        ));
+        target.position.set(source.position.get());
+        target.orientation.set(source.orientation.get());
         for item in source.equipment.get_items() {
             let equipment_item = EquipmentItem::new();
             PacketEquipItem::to_equipment_item(&equipment_item, &item);
@@ -378,14 +367,8 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 let data = cast::<CommonUpdateObjectPacket>(packet).data.get();
                 let info = SimpleObjectUpdateInfo::new();
                 info.object_id.set(data.object_id);
-                info.direction.set(Quat::from_xyzw(
-                    data.orientation.x,
-                    data.orientation.y,
-                    data.orientation.z,
-                    data.orientation.w,
-                ));
-                info.position
-                    .set(Vec3::new(data.position.x, data.position.y, data.position.z));
+                info.direction.set(data.orientation);
+                info.position.set(data.position);
                 info.timestamp.set(data.timestamp);
                 info.throttle.set(data.throttle);
                 info.state.set(data.state);
@@ -395,8 +378,7 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 let received = cast::<CommonFireWeaponPacket>(packet);
                 let info = FireWeaponRequest::new();
                 info.object.set(received.object.get());
-                let target = received.target.get();
-                info.target.set(Vec3::new(target.x, target.y, target.z));
+                info.target.set(received.target.get());
                 *info.hardpoint_ids.borrow_mut() = received.hardpoint_ids.borrow().clone();
                 self.game_client().send_fire_weapon(player, &info);
             }
@@ -590,9 +572,7 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 info.owner_player.set(received.owner_player.get());
                 info.group_id.set(received.group_id.get() as u32);
                 info.rank.set(received.rank.get() as u32);
-                let velocity = received.velocity.get();
-                info.velocity
-                    .set(Vec3::new(velocity.x, velocity.y, velocity.z));
+                info.velocity.set(received.velocity.get());
                 info.base.flagged.set(received.flagged.get());
                 if !GameMode::is_single_player() {
                     let name = received.name.borrow().clone();
@@ -681,8 +661,7 @@ pub trait ServerStub: Any + IServer + IChatServer {
             }
             PacketType::FormationUpdate => {
                 let received = cast::<ServerFormationUpdatePacket>(packet);
-                let offset = received.offset.get();
-                let mut offset = Vec3::new(offset.x, offset.y, offset.z);
+                let mut offset = received.offset.get();
                 self.game_client()
                     .send_formation_update(player, received.ship.get(), &mut offset);
             }
@@ -1177,18 +1156,9 @@ pub trait ServerStub: Any + IServer + IChatServer {
             target.archetype_id.set(item.archetype_id);
             target.hit_points.set(item.hit_points);
             target.name.set(item.name);
-            target
-                .position
-                .set(Vec3::new(item.position.x, item.position.y, item.position.z));
-            target
-                .velocity
-                .set(Vec3::new(item.velocity.x, item.velocity.y, item.velocity.z));
-            target.orientation.set(Quat::from_xyzw(
-                item.orientation.x,
-                item.orientation.y,
-                item.orientation.z,
-                item.orientation.w,
-            ));
+            target.position.set(item.position);
+            target.velocity.set(item.velocity);
+            target.orientation.set(item.orientation);
             target.flagged.set(item.flagged);
             target.temporary.set(item.temporary);
         }
@@ -1316,10 +1286,7 @@ pub fn server_stub_fire_weapon<This: ServerStub + ?Sized>(
 ) {
     if let Some(packet) = new_packet::<CommonFireWeaponPacket, This>(this, PacketType::FireWeapon) {
         packet.object.set(request.object.get());
-        let target = request.target.get();
-        packet
-            .target
-            .set(PacketVector::new(target.x, target.y, target.z));
+        packet.target.set(request.target.get());
         packet
             .hardpoint_ids
             .borrow_mut()
@@ -1476,15 +1443,8 @@ pub fn server_stub_update_object<This: ServerStub + ?Sized>(
         let mut data = packet.data.get();
         data.state = update.state.get();
         data.object_id = update.object_id.get();
-        let position = update.position.get();
-        data.position = PacketVector::new(position.x, position.y, position.z);
-        let direction = update.direction.get();
-        data.orientation = PacketQuaternion::new_f32_f32_f32_f32(
-            direction.w,
-            direction.x,
-            direction.y,
-            direction.z,
-        );
+        data.position = update.position.get();
+        data.orientation = update.direction.get();
         data.timestamp = update.timestamp.get() as f32;
         data.throttle = update.throttle.get();
         packet.data.set(data);
@@ -1596,9 +1556,7 @@ pub fn server_stub_mine_asteroid<This: ServerStub + ?Sized>(
         new_packet::<ClientMineAsteroidPacket, This>(this, PacketType::MineAsteroid)
     {
         packet.system_id.set(system_id);
-        packet
-            .position
-            .set(PacketVector::new(position.x, position.y, position.z));
+        packet.position.set(position);
         packet.crate_id.set(crate_id);
         packet.loot_id.set(loot_id);
         packet.count.set(count);

@@ -9,7 +9,7 @@ use super::{
     FxNodeProperties, FxParticleKind, FxParticleMotion, FxPooledAppearance, FxSphere,
     FxTextureInfo,
 };
-use glam::{Affine3, Vec3};
+use glam::{Affine3, Vec2, Vec3};
 
 const BLUR_TIME: f32 = 0.033_333_3;
 
@@ -205,43 +205,31 @@ impl FxBasicAppearance {
             }
             let (corner3, corner2, corner1, corner0) = if motion_blur {
                 let velocity = view_world.matrix3 * particle.motion.velocity;
-                let mut along = Vec3::cross(Vec3::cross(position, velocity), position);
+                let mut along = position.cross(velocity).cross(position);
                 FxMath::fast_normalize(&mut along);
-                let tail = position - along * (Vec3::dot(velocity, along) * BLUR_TIME);
+                let tail = position - along * (velocity.dot(along) * BLUR_TIME);
                 along *= size;
                 let across = Vec3::new(-along.y, along.x, 0.0) * aspect;
                 (
                     batch.add_vertex(
-                        tail.x - along.x - across.x,
-                        tail.y - along.y - across.y,
-                        position.z,
+                        (tail - along - across).with_z(position.z),
                         color,
-                        frame.u1,
-                        frame.v0,
+                        Vec2::new(frame.u1, frame.v0),
                     ),
                     batch.add_vertex(
-                        position.x + along.x - across.x,
-                        position.y + along.y - across.y,
-                        position.z,
+                        (position + along - across).with_z(position.z),
                         color,
-                        frame.u1,
-                        frame.v1,
+                        Vec2::new(frame.u1, frame.v1),
                     ),
                     batch.add_vertex(
-                        tail.x - along.x + across.x,
-                        tail.y - along.y + across.y,
-                        position.z,
+                        (tail - along + across).with_z(position.z),
                         color,
-                        frame.u0,
-                        frame.v0,
+                        Vec2::new(frame.u0, frame.v0),
                     ),
                     batch.add_vertex(
-                        position.x + across.x + along.x,
-                        position.y + across.y + along.y,
-                        position.z,
+                        (position + across + along).with_z(position.z),
                         color,
-                        frame.u0,
-                        frame.v1,
+                        Vec2::new(frame.u0, frame.v1),
                     ),
                 )
             } else {
@@ -250,39 +238,13 @@ impl FxBasicAppearance {
                 let across_y = sine * width;
                 let along_x = cosine * size;
                 let along_y = sine * size;
+                let first = Vec3::new(along_y + across_x, along_x - across_y, 0.0);
+                let second = Vec3::new(along_y - across_x, along_x + across_y, 0.0);
                 (
-                    batch.add_vertex(
-                        position.x + along_y + across_x,
-                        position.y - across_y + along_x,
-                        position.z,
-                        color,
-                        frame.u1,
-                        frame.v0,
-                    ),
-                    batch.add_vertex(
-                        position.x - across_x + along_y,
-                        position.y + along_x + across_y,
-                        position.z,
-                        color,
-                        frame.u0,
-                        frame.v0,
-                    ),
-                    batch.add_vertex(
-                        position.x + across_x - along_y,
-                        position.y - across_y - along_x,
-                        position.z,
-                        color,
-                        frame.u1,
-                        frame.v1,
-                    ),
-                    batch.add_vertex(
-                        position.x - across_x - along_y,
-                        position.y + across_y - along_x,
-                        position.z,
-                        color,
-                        frame.u0,
-                        frame.v1,
-                    ),
+                    batch.add_vertex(position + first, color, Vec2::new(frame.u1, frame.v0)),
+                    batch.add_vertex(position + second, color, Vec2::new(frame.u0, frame.v0)),
+                    batch.add_vertex(position - second, color, Vec2::new(frame.u1, frame.v1)),
+                    batch.add_vertex(position - first, color, Vec2::new(frame.u0, frame.v1)),
                 )
             };
             batch.add_quad(corner0, corner1, corner2, corner3);
@@ -382,28 +344,19 @@ impl FxBasicAppearance {
                 }
             }
             let first = batch.add_vertex(
-                position.x + side_x - center_y,
-                position.y - side_y - center_x,
-                position.z,
+                position + Vec3::new(side_x - center_y, -side_y - center_x, 0.0),
                 color,
-                u[2],
-                v[2],
+                Vec2::new(u[2], v[2]),
             );
             let second = batch.add_vertex(
-                position.x - side_x - center_y,
-                position.y + side_y - center_x,
-                position.z,
+                position + Vec3::new(-side_x - center_y, side_y - center_x, 0.0),
                 color,
-                u[1],
-                v[1],
+                Vec2::new(u[1], v[1]),
             );
             let third = batch.add_vertex(
-                sine * radius + position.x,
-                cosine * radius + position.y,
-                position.z,
+                position + Vec3::new(sine * radius, cosine * radius, 0.0),
                 color,
-                u[0],
-                v[0],
+                Vec2::new(u[0], v[0]),
             );
             batch.add_triangle(third, second, first);
         }

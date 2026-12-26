@@ -49,12 +49,12 @@ use crate::interface::WindowCast;
 use crate::interface::WindowCommand;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
 use crate::interface::WireButtonControl;
 use crate::interface::WireButtonControlBase;
 use crate::interface::WireButtonSpec;
 use crate::interface::WireStaticControl;
 use crate::interface::WireStaticControlBase;
+use crate::interface::window_size_hit;
 use crate::interface::window3_d_delete;
 use crate::interface::window3_d_draw;
 use crate::interface::window3_d_on_close;
@@ -94,7 +94,7 @@ pub struct WindowControlBase {
     pub base: Window3DBase,
     pub object: Rc<Object3D>,
     pub offset: Cell<Vec3>,
-    pub size: Cell<WindowSize>,
+    pub size: Cell<Vec3>,
     pub mouse_area_offset: Cell<Vec3>,
     pub tool_tip: Cell<StringId>,
     pub model_file: RefCell<String>,
@@ -125,7 +125,7 @@ impl WindowControlBase {
             base: Window3DBase::new(),
             object: Object3D::new(),
             offset: Cell::new(Vec3::default()),
-            size: Cell::new(WindowSize::new()),
+            size: Cell::new(Vec3::ZERO),
             mouse_area_offset: Cell::new(Vec3::default()),
             tool_tip: Cell::new(StringId::None),
             model_file: RefCell::new(String::new()),
@@ -224,7 +224,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     }
     fn hit_test_own(&self, mouse: Vec3) -> bool {
         let base = self.window_control_base();
-        let hit = base.size.get().hit(self.mouse_area_transform(), mouse);
+        let hit = window_size_hit(base.size.get(), self.mouse_area_transform(), mouse);
         if hit {
             if let Some(control) = parent_control(self) {
                 control.handle_message(
@@ -696,7 +696,7 @@ pub fn window_control_read_ini<This: WindowControl + ?Sized>(this: &This, file: 
                 instance.update_joints();
             }
         } else if ini.is_value("mouse_size") {
-            base.size.set(ini.get_vector().into());
+            base.size.set(ini.get_vector());
         } else if ini.is_value("no_z_enable") {
             base.z_enable.set(ini.get_number(0) != 0.0);
         } else if ini.is_value("z_order") {

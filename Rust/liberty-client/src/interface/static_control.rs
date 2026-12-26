@@ -130,7 +130,7 @@ impl StaticControl {
         if let Some(model) = model {
             self.set_model(model.to_string(), None);
         }
-        self.base.size.set(size.into());
+        self.base.size.set(size);
         self.base.offset.set(position);
         self.place_object();
 
@@ -224,7 +224,7 @@ impl Window3D for StaticControl {
                 if ini.is_value("mesh") {
                     self.set_model(ini.value(), None);
                 } else if ini.is_value("mouse_size") {
-                    self.base.size.set(ini.get_vector().into());
+                    self.base.size.set(ini.get_vector());
                 } else if ini.is_value("offset") {
                     self.base.offset.set(ini.get_vector());
                     self.place_object();
@@ -321,7 +321,7 @@ impl Window3D for StaticControl {
             OpenGl::get_viewport(&mut viewport);
             position = object.get_position();
 
-            let size: Vec3 = self.base.size.get().into();
+            let size = self.base.size.get();
             let mut screen = Vec3::default();
             let mut pane = ViewPane::default();
             camera.point_to_screen(&mut screen.x, &mut screen.y, &mut screen.z, position - size);
@@ -427,7 +427,7 @@ impl WindowControl for StaticControl {
             self.base.tool_tip.get(),
             UserCommand::None,
             position,
-            self.base.size.get().into(),
+            self.base.size.get(),
         );
     }
 }

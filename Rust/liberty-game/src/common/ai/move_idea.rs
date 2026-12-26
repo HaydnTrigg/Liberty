@@ -15,7 +15,7 @@ use crate::common::ai::PilotState;
 use crate::common::ai::SteeringKind;
 use crate::common::ai::SteeringMode;
 use crate::common::ai::TurnHelper;
-use glam::{Mat3, Vec3};
+use glam::{Mat3, Vec2, Vec3};
 use std::cell::Cell;
 use std::f32::consts::PI;
 use std::rc::Rc;
@@ -48,7 +48,7 @@ impl MoveIdea {
     ) -> Rc<Self> {
         let target = Watcher::new(None);
         target.set_t(None);
-        let max_turn_speed = owner.get_angular_speed_xy(0.0, 1.0);
+        let max_turn_speed = owner.get_angular_speed_xy(Vec2::Y);
         let max_speed = owner.get_speed(1.0, MotionEstimateThrustEquipType::Normal);
         Rc::new_cyclic(|this| Self {
             this: this.clone(),

@@ -64,7 +64,6 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowEventType;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
 use crate::screens::Chat;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
@@ -750,8 +749,9 @@ impl HudTarget {
         let camera = &self.base.camera;
         let world = instance.transform().transform_point3(hardpoint.point);
         if !camera.vector_to_screen(point, world) {
-            point.x = camera.engine_camera_base().center_x.get();
-            point.y = camera.engine_camera_base().center_y.get();
+            let center = camera.engine_camera_base().center.get();
+            point.x = center.x;
+            point.y = center.y;
         } else {
             let pane = camera.pane();
             point.x -= pane.left as f32;
@@ -936,7 +936,7 @@ impl Window3D for HudTarget {
                 force_radius: 0,
             },
         ));
-        base.size.set(WindowSize::new_x_y_z(0.109, 0.02, 0.0));
+        base.size.set(Vec3::new(0.109, 0.02, 0.0));
         base.mouse_area_offset.set(Vec3::new(-0.402, -0.371, 0.0));
         self.set_open_button(self.create_button_control(
             Some("HudTargetOpen"),
@@ -1676,7 +1676,7 @@ impl IButtonMover for HudTarget {
             self.base.is_open.set(false);
             Hud::update_interface_state(Hud::interface_state() & !InterfaceState::TargetOpen);
             self.select_mode_buttons();
-            self.base.base.size.set(Vec3::new(0.109, 0.02, 0.0).into());
+            self.base.base.size.set(Vec3::new(0.109, 0.02, 0.0));
             self.base
                 .base
                 .mouse_area_offset
@@ -1863,7 +1863,7 @@ impl IButtonScaler for HudTarget {
             Self::control(&self.next_enemy_button).show();
             Self::control(&self.formation_list).set_shown(self.formation_shown.get());
             self.select_mode_buttons();
-            base.size.set(Vec3::new(0.131, 0.117, 0.0).into());
+            base.size.set(Vec3::new(0.131, 0.117, 0.0));
             base.mouse_area_offset.set(Vec3::new(-0.379, -0.266, 0.0));
         } else {
             IButtonMover::begin(self, HudTargetBaseBase::WINDOW_MOVE_TIME);

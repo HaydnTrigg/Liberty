@@ -13,7 +13,7 @@ use liberty_client::interface::KeyModifiers;
 use liberty_client::interface::TgaHeader;
 use liberty_client::interface::UserCommand;
 use liberty_client::interface::WindowManager;
-use liberty_client::interface::WindowSize;
+use liberty_client::interface::window_size_hit;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusWriter;
@@ -329,14 +329,10 @@ fn tables(out: &mut String) {
     }
     for _ in 0..400 {
         let mut number = || random.next(2001) as f32 / 1000.0 - 1.0;
-        let size = WindowSize::new_x_y_z(
-            number().abs() * 0.4,
-            number().abs() * 0.4,
-            number().abs() * 0.4,
-        );
+        let size = Vec3::new(number(), number(), number()).abs() * 0.4;
         let place = Affine3::from_translation(Vec3::new(number(), number(), number() - 1.0));
         let mouse = Vec3::new(number(), number(), -1.0);
-        let _ = write!(out, "{}", size.hit(place, mouse) as u8);
+        let _ = write!(out, "{}", window_size_hit(size, place, mouse) as u8);
     }
     out.push('\n');
     for phase in [false, true] {

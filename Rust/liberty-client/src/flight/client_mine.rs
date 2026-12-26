@@ -6,7 +6,7 @@ use crate::flight::ClientSimple;
 use crate::flight::ClientSimpleBase;
 use crate::flight::CollisionContact;
 use crate::flight::ObjectKind;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::scene::EngineInstance;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::BaseId;
@@ -299,27 +299,24 @@ impl ReadOnlySpaceObject for ClientMine {
     }
     fn get_time_to_accelerate_angularly(
         &self,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         end_speed: f32,
     ) -> f32 {
         liberty_game::common::linked_space_object_get_time_to_accelerate_angularly(
             self,
-            throttle_x,
-            throttle_y,
+            throttle,
             start_speed,
             end_speed,
         )
     }
     fn get_angular_distance_traveled_throttle_x_throttle_y(
         &self,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         time: f32,
     ) -> f32 {
-        liberty_game::common::linked_space_object_get_angular_distance_traveled_throttle_x_throttle_y(self, throttle_x, throttle_y, start_speed, time)
+        liberty_game::common::linked_space_object_get_angular_distance_traveled_throttle_x_throttle_y(self, throttle, start_speed, time)
     }
     fn get_angular_distance_traveled(&self, throttle_z: f32, start_speed: f32, time: f32) -> f32 {
         liberty_game::common::linked_space_object_get_angular_distance_traveled(
@@ -329,8 +326,8 @@ impl ReadOnlySpaceObject for ClientMine {
             time,
         )
     }
-    fn get_angular_speed_xy(&self, throttle_x: f32, throttle_y: f32) -> f32 {
-        liberty_game::common::linked_space_object_get_angular_speed_xy(self, throttle_x, throttle_y)
+    fn get_angular_speed_xy(&self, throttle: Vec2) -> f32 {
+        liberty_game::common::linked_space_object_get_angular_speed_xy(self, throttle)
     }
     fn get_angular_speed_z(&self, throttle_z: f32) -> f32 {
         liberty_game::common::linked_space_object_get_angular_speed_z(self, throttle_z)

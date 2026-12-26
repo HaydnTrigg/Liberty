@@ -16,7 +16,7 @@ use crate::common::SpaceObject;
 use crate::common::StrafeDirection;
 use crate::common::TerminalType;
 use crate::common::ai::BehaviorType;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::scene::EngineInstance;
 use std::any::Any;
 use std::rc::Rc;
@@ -120,20 +120,18 @@ pub trait ReadOnlySpaceObject: Any {
     fn get_initial_speed_to_coast_distance(&self, distance: f32, cruise: bool) -> f32;
     fn get_time_to_accelerate_angularly(
         &self,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         end_speed: f32,
     ) -> f32;
     fn get_angular_distance_traveled_throttle_x_throttle_y(
         &self,
-        throttle_x: f32,
-        throttle_y: f32,
+        throttle: Vec2,
         start_speed: f32,
         time: f32,
     ) -> f32;
     fn get_angular_distance_traveled(&self, throttle_z: f32, start_speed: f32, time: f32) -> f32;
-    fn get_angular_speed_xy(&self, throttle_x: f32, throttle_y: f32) -> f32;
+    fn get_angular_speed_xy(&self, throttle: Vec2) -> f32;
     fn get_angular_speed_z(&self, throttle_z: f32) -> f32;
     fn get_projected_axis_throttle_xy(&self, speed: f32) -> f32;
     fn get_max_bank_angle(&self) -> f32;

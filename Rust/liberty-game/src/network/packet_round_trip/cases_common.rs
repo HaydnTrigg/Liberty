@@ -45,7 +45,6 @@ use crate::network::CommonUpdateObjectPacket;
 use crate::network::PacketCostume;
 use crate::network::PacketEnum;
 use crate::network::PacketEquipItem;
-use crate::network::PacketVector;
 use crate::network::PlayerTradeEvent;
 use crate::network::ServerCancelMusicPacket;
 use crate::network::ServerCharacterInfoPacket;
@@ -91,6 +90,7 @@ use crate::server::ShipTypeKills;
 use crate::server::TradeResult;
 use crate::server::VisitEntry;
 use crate::server::space::LootKind;
+use glam::Vec3;
 use std::rc::Rc;
 
 const TRADE_EVENTS: [u8; 9] = [1, 2, 4, 8, 16, 32, 64, 128, 3];
@@ -203,7 +203,7 @@ pub fn cases() -> Vec<PacketCase> {
                 let x = fire_coordinate(generator, true);
                 let y = fire_coordinate(generator, true);
                 let z = fire_coordinate(generator, false);
-                packet.target.set(PacketVector::new(x, y, z));
+                packet.target.set(Vec3::new(x, y, z));
                 let count = generator.count(3);
                 for _ in 0..count {
                     packet.hardpoint_ids.borrow_mut().push(generator.u16());
@@ -428,8 +428,8 @@ pub fn cases() -> Vec<PacketCase> {
                 let mut data = packet.data.get();
                 data.state = BehaviorType(generator.i8() as i32);
                 data.object_id = ObjectId::new(generator.u32());
-                data.position = generator.packet_vector();
-                data.orientation = generator.packet_quaternion();
+                data.position = generator.vector();
+                data.orientation = generator.quaternion();
                 data.timestamp = generator.f32();
                 data.throttle = generator.unit();
                 packet.data.set(data);
@@ -520,9 +520,9 @@ pub fn cases() -> Vec<PacketCase> {
                     item.archetype_id = ArchetypeId::new(generator.u32());
                     item.hit_points = generator.f32();
                     item.name = StringId(generator.u32());
-                    item.position = generator.packet_vector();
-                    item.velocity = generator.packet_vector();
-                    item.orientation = generator.packet_quaternion();
+                    item.position = generator.vector();
+                    item.velocity = generator.vector();
+                    item.orientation = generator.quaternion();
                     item.flagged = generator.bool();
                     item.temporary = generator.bool();
                     packet.add_item(item);
@@ -576,7 +576,7 @@ pub fn cases() -> Vec<PacketCase> {
             |generator| {
                 let packet = ServerFormationUpdatePacket::new();
                 packet.ship.set(ObjectId::new(generator.u32()));
-                packet.offset.set(generator.packet_vector());
+                packet.offset.set(generator.vector());
                 packet
             },
             || ServerFormationUpdatePacket::new(),

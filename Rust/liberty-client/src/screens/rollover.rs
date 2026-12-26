@@ -8,7 +8,6 @@ use crate::common::Mouse;
 use crate::common::ResourceStrings;
 use crate::common::Rgba;
 use crate::common::TextAlignment;
-use crate::interface::Anchor;
 use crate::interface::IWindowSetup;
 use crate::interface::LinkTree;
 use crate::interface::LinkTreeBase;
@@ -18,6 +17,7 @@ use crate::interface::Window3D;
 use crate::interface::Window3DBase;
 use crate::interface::WindowCommand;
 use crate::interface::WindowControl;
+use crate::interface::anchor;
 use crate::interface::text_window_delete;
 use crate::interface::text_window_setup;
 use crate::screens::KnowledgeMap;
@@ -27,7 +27,7 @@ use crate::screens::current;
 use crate::screens::draw_popup;
 use crate::screens::same_object;
 use crate::screens::write_neuro_net_text;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusWriter;
@@ -357,11 +357,11 @@ impl Window3D for Rollover {
     fn window3_d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn anchor(&self) -> Option<Anchor> {
+    fn anchor(&self) -> Option<Vec2> {
         if ClientMain::in_intro() {
             None
         } else {
-            Some(Anchor::TOP_LEFT)
+            Some(anchor::TOP_LEFT)
         }
     }
     fn window3_d_rc(&self) -> Rc<dyn Window3D> {

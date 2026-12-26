@@ -8,7 +8,7 @@ use crate::common::Required;
 use crate::common::Rgba;
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use glam::{Affine3, Mat4, Vec3};
+use glam::{Affine3, Mat4, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CompareFunction;
@@ -345,13 +345,11 @@ impl OpenGl {
             let vertex_index = state.vertex_count.get();
             state.vertex_count.set(vertex_index + 1);
             let mut vertices = state.vertices.borrow_mut();
-            let vertex = &mut vertices[vertex_index as usize];
-            vertex.x = x;
-            vertex.y = y;
-            vertex.z = z;
-            vertex.color = state.color.get();
-            vertex.u = state.u.get();
-            vertex.v = state.v.get();
+            vertices[vertex_index as usize] = OpenGlVertex {
+                position: Vec3::new(x, y, z),
+                color: state.color.get(),
+                uv: Vec2::new(state.u.get(), state.v.get()),
+            };
             return;
         }
 
@@ -681,12 +679,9 @@ impl OpenGl {
 #[repr(C)]
 #[derive(Clone, Copy, Default, Pod, Zeroable)]
 pub struct OpenGlVertex {
-    pub x: f32,
-    pub y: f32,
-    pub z: f32,
+    pub position: Vec3,
     pub color: u32,
-    pub u: f32,
-    pub v: f32,
+    pub uv: Vec2,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]

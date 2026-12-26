@@ -73,7 +73,7 @@ use crate::screens::NeuroNet;
 use crate::screens::Player;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::ArchetypeMunition;
@@ -317,7 +317,7 @@ impl HudTargetableObjects {
         ((x - width * 0.5) / width, (y - height * 0.5) / height)
     }
     fn place_view_position(x: f32, y: f32) -> Vec3 {
-        let mut position = WindowManager::whole_window_camera().screen_to_view(x, y);
+        let mut position = WindowManager::whole_window_camera().screen_to_view(Vec2::new(x, y));
         position *= -1.0 / position.z;
         position
     }
@@ -734,14 +734,14 @@ impl HudTargetableObjects {
         let camera = camera.engine_camera_base();
         let mut edge = Vec3::default();
         if local.x.abs() > local.y.abs() * camera.aspect_ratio.get() {
-            let x = (camera.half_fov_y.get() * (PI / 180.0)).tan()
+            let x = (camera.half_fov.get().y * (PI / 180.0)).tan()
                 * camera.aspect_ratio.get()
                 * -depth
                 * reach_x;
             edge.x = if local.x > 0.0 { x } else { -x };
             edge.y = local.y / local.x * edge.x;
         } else {
-            let y = (camera.half_fov_y.get() * (PI / 180.0)).tan() * -depth * reach_y;
+            let y = (camera.half_fov.get().y * (PI / 180.0)).tan() * -depth * reach_y;
             edge.y = if local.y > 0.0 { y } else { -y };
             edge.x = edge.y / (local.y / local.x);
         }
@@ -760,7 +760,7 @@ impl HudTargetableObjects {
             screen.z,
         );
         (screen - mouse).length()
-            <= -size / depth * camera.engine_camera_base().pixels_per_unit_x.get()
+            <= -size / depth * camera.engine_camera_base().pixels_per_unit.get().x
     }
     pub fn camera_transform(camera: &Rc<dyn IRenderCamera>) -> Affine3 {
         EngineCameraBase::from_render_camera(camera)
@@ -2224,8 +2224,7 @@ impl HudTargetableObjects {
             let mut ray = Vec3::default();
             camera.screen_to_point(
                 &mut ray,
-                Mouse::position().x as f32,
-                Mouse::position().y as f32,
+                Vec2::new(Mouse::position().x as f32, Mouse::position().y as f32),
             );
             ray = ray.normalize();
             ray

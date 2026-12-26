@@ -36,6 +36,7 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
+use crate::interface::set_window_size;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
 use crate::interface::window3_d_setup;
@@ -1036,9 +1037,7 @@ impl Window3D for NeuroNetStoryStar {
             "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp".to_string(),
             None,
         );
-        let mut size = self.base.size.get();
-        size.set(&self.base.object);
-        self.base.size.set(size);
+        set_window_size(&self.base.size, &self.base.object);
         let died = NeuroNetMainButton::required().story_pending.get();
         if !died {
             let close_button = self.create_button_control(

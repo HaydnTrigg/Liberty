@@ -165,7 +165,7 @@ impl StarLensGlow {
         point: Vec3,
     ) -> f32 {
         let mut direction = Vec3::default();
-        camera.screen_to_point(&mut direction, point.x, point.y);
+        camera.screen_to_point(&mut direction, point.truncate());
         direction = direction.normalize();
         let end = from + direction * distance;
         if Self::is_blocked(star, from, end, camera) {

@@ -6,7 +6,6 @@ use crate::common::GlCapability;
 use crate::common::IFont;
 use crate::common::OpenGl;
 use crate::common::Rgba;
-use crate::common::ScreenPoint;
 use crate::common::TextAlignment;
 use crate::common::TextBlock;
 use crate::common::TextBox;
@@ -32,16 +31,16 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowEventType;
 use crate::interface::WindowManager;
-use crate::interface::WindowSize;
 use crate::interface::move_to_parent;
 use crate::interface::parent_hardpoint;
 use crate::interface::request_text_tip;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_move_to;
+use crate::interface::window_size_hit;
 use crate::interface::window3_d_turn_to;
 use crate::interface::window3_d_update;
 use crate::interface::window3_d_update_disabled;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::StringId;
 use liberty_platform::FloatConversion;
@@ -94,7 +93,7 @@ pub struct TextControlBase {
     pub blink_on_color: Cell<Rgba>,
     pub blink_off_color: Cell<Rgba>,
     pub typing_sound: Cell<bool>,
-    pub cached_position: Cell<ScreenPoint>,
+    pub cached_position: Cell<Vec2>,
     pub cached_valid: Cell<bool>,
     pub keeps_place: Cell<bool>,
     pub cached_width: Cell<i32>,
@@ -144,7 +143,7 @@ impl TextControlBase {
             blink_on_color: Cell::new(Rgba::new()),
             blink_off_color: Cell::new(Rgba::new()),
             typing_sound: Cell::new(false),
-            cached_position: Cell::new(ScreenPoint::default()),
+            cached_position: Cell::new(Vec2::ZERO),
             cached_valid: Cell::new(false),
             keeps_place: Cell::new(false),
             cached_width: Cell::new(0),
@@ -283,7 +282,7 @@ pub trait TextControl: WindowControl {
             self.block().set_font(Some(font));
         }
     }
-    fn place_box(&self, r#box: &Rc<TextBox>, position: Vec3, extent: ScreenPoint) {
+    fn place_box(&self, r#box: &Rc<TextBox>, position: Vec3, extent: Vec2) {
         let base = self.text_control_base();
         if base.keeps_place.get() {
             if base.cached_width.get() != DisplayManager::screen_width() {
@@ -409,7 +408,7 @@ pub fn text_control_hit_test<This: TextControl + ?Sized>(this: &This, mouse: Vec
     let mut center = this.get_position();
     center.x += half_size.x;
     center.y -= half_size.y;
-    if !WindowSize::from(half_size).hit(Affine3::from_translation(center), mouse) {
+    if !window_size_hit(half_size, Affine3::from_translation(center), mouse) {
         return false;
     }
 

@@ -7,7 +7,7 @@ use crate::collisions::{
     MinDistance, MinDistanceRecalculationType, MinDistanceSettings, MinimizerLoopEntry, Synapse,
     SynapsePolygonStatus, UnscaledEdgeEdgeResult, UnscaledQrResult, UnscaledSValueResult,
 };
-use crate::utility::{FixedArray2, FixedArray4, FloatMath, NumericLimits, ResultCode};
+use crate::utility::{FixedArray2, FixedArray4, NumericLimits, ResultCode};
 use glam::{Vec3, Vec4};
 
 thread_local! {
@@ -482,7 +482,7 @@ impl MinDistanceMinimizer {
         let contact_plane = first_position - second_position;
         let squared_length = contact_plane.length_squared();
         let inverse_length = if squared_length.abs() > NumericLimits::DOUBLE_EPSILON {
-            FloatMath::inverse_sqrt(squared_length)
+            contact_plane.length_recip()
         } else {
             1.0
         };
@@ -600,8 +600,8 @@ impl MinDistanceMinimizer {
                 .transform_vector_to_world_coords(&face_hesse_object, &mut contact_plane);
             self.target_min_distance.contact_plane.set(contact_plane);
 
-            let distance_plus_radius = ball_center_in_face_space.dot(face_hesse_object)
-                - face_hesse_object.dot(face_point_object);
+            let distance_plus_radius =
+                face_hesse_object.dot(ball_center_in_face_space - face_point_object);
             face_ledge_cache
                 .synapse()
                 .update_synapse(face, SynapsePolygonStatus::Triangle);
@@ -686,10 +686,9 @@ impl MinDistanceMinimizer {
 
         let face_point_in_face_space =
             CompactLedgeSolver::get_object_coordinates_cache(face, face_ledge_cache);
-        self.target_min_distance.length.set(
-            face_hesse_in_face_space.dot(*point_in_face_space)
-                - face_hesse_in_face_space.dot(face_point_in_face_space),
-        );
+        self.target_min_distance
+            .length
+            .set(face_hesse_in_face_space.dot(*point_in_face_space - face_point_in_face_space));
         self.target_min_distance.contact_plane.set(face_hesse_world);
 
         if self.target_min_distance.length.get() < back_side_check_distance {
@@ -717,15 +716,11 @@ impl MinDistanceMinimizer {
         loop {
             let neighbor_point_object =
                 CompactLedgeSolver::get_object_coordinates_cache(&neighbor_edge, point_ledge_cache);
-            let neighbor_direction = neighbor_point_object - point_object;
-            let mut gradient = hesse_in_point_space.dot(neighbor_direction);
-            if gradient < 0.0 {
-                let squared_edge_length = neighbor_direction.length_squared();
-                gradient *= FloatMath::inverse_sqrt(squared_edge_length);
-                if gradient < min_gradient {
-                    nearer_neighbor_edge = Some(neighbor_edge.clone());
-                    min_gradient = gradient;
-                }
+            let neighbor_direction = (neighbor_point_object - point_object).normalize();
+            let gradient = hesse_in_point_space.dot(neighbor_direction);
+            if gradient < min_gradient {
+                nearer_neighbor_edge = Some(neighbor_edge.clone());
+                min_gradient = gradient;
             }
             if Rc::ptr_eq(&neighbor_edge, &previous_edge) {
                 break;
@@ -1029,13 +1024,10 @@ impl MinDistanceMinimizer {
 
         let unscaled_distance =
             edge_start_difference.dot(edge_edge_input.edge_directions_cross_product);
-        let squared_normal_length = edge_edge_input
-            .edge_directions_cross_product
-            .length_squared();
 
         let side = (unscaled_distance.to_bits() >> 31) as i32;
 
-        let inverse_normal_length = FloatMath::inverse_sqrt(squared_normal_length);
+        let inverse_normal_length = edge_edge_input.edge_directions_cross_product.length_recip();
 
         let normal_in_second_space = edge_edge_input.edge_directions_cross_product;
 
@@ -1145,11 +1137,9 @@ impl MinDistanceMinimizer {
                 continue;
             }
 
-            let inverse_hesse_length =
-                FloatMath::inverse_sqrt(face_case.hesse_in_face_space.length_squared());
-            let mut gradient = height_delta
-                * FloatMath::inverse_sqrt(edge_direction_in_face_space.length_squared());
-            gradient *= inverse_hesse_length;
+            let gradient = height_delta
+                * edge_direction_in_face_space.length_recip()
+                * face_case.hesse_in_face_space.length_recip();
             if gradient < min_gradient {
                 let mut qr_values = UnscaledQrResult::default();
                 let face_case_face = face_case.face.clone().unwrap();
@@ -1341,23 +1331,17 @@ impl MinDistanceMinimizer {
 
         let point_to_ball_center = ball_center_in_point_space - point_object;
 
-        let point_projection = point_to_ball_center.dot(point_object);
-
         vertex_edge = vertex_edge.previous();
         let mut neighbor_edge = vertex_edge.opposite().previous();
 
         loop {
             let neighbor_point_object =
                 CompactLedgeSolver::get_object_coordinates_cache(&neighbor_edge, point_ledge_cache);
-            let mut gradient = point_to_ball_center.dot(neighbor_point_object) - point_projection;
-            if gradient > 0.0 {
-                let inverse_length =
-                    FloatMath::inverse_sqrt(neighbor_point_object.distance_squared(point_object));
-                gradient *= inverse_length;
-                if gradient > max_gradient {
-                    max_gradient = gradient;
-                    best_edge = Some(neighbor_edge.clone());
-                }
+            let neighbor_direction = (neighbor_point_object - point_object).normalize();
+            let gradient = point_to_ball_center.dot(neighbor_direction);
+            if gradient > max_gradient {
+                max_gradient = gradient;
+                best_edge = Some(neighbor_edge.clone());
             }
             if Rc::ptr_eq(&neighbor_edge, &vertex_edge) {
                 break;
@@ -1432,15 +1416,14 @@ impl MinDistanceMinimizer {
             .cache_object
             .transform_position_to_object_coords(&points_world[1], &mut points_in_other_space[1]);
 
-        let squared_length = points_world[0].distance_squared(points_world[1]);
-        if squared_length > NumericLimits::DOUBLE_RESOLUTION {
-            let inverse_length = FloatMath::inverse_sqrt(squared_length);
-            self.target_min_distance.length.set(
-                squared_length * inverse_length - self.target_min_distance.sum_extra_radius.get(),
-            );
+        let separation = points_world[0] - points_world[1];
+        if separation.length_squared() > NumericLimits::DOUBLE_RESOLUTION {
+            self.target_min_distance
+                .length
+                .set(separation.length() - self.target_min_distance.sum_extra_radius.get());
             self.target_min_distance
                 .contact_plane
-                .set((points_world[0] - points_world[1]) * inverse_length);
+                .set(separation.normalize());
         } else {
             return MinDistanceRecalculationType::EndlessLoop;
         }
@@ -1471,8 +1454,6 @@ impl MinDistanceMinimizer {
                 CompactLedgeSolver::get_object_coordinates_cache(&other_edge, &other_cache);
             let other_to_point = point_in_other_space - other_point_object;
 
-            let other_point_projection = other_to_point.dot(other_point_object);
-
             other_edge = other_edge.previous();
 
             let mut neighbor_edge = other_edge.opposite().previous();
@@ -1480,21 +1461,15 @@ impl MinDistanceMinimizer {
             loop {
                 let neighbor_point_object =
                     CompactLedgeSolver::get_object_coordinates_cache(&neighbor_edge, &other_cache);
-                let mut gradient =
-                    other_to_point.dot(neighbor_point_object) - other_point_projection;
-                if gradient > 0.0 {
-                    let inverse_length = FloatMath::inverse_sqrt(
-                        neighbor_point_object.distance_squared(other_point_object),
-                    );
-                    gradient *= inverse_length;
-                    if gradient > max_gradient {
-                        best_point_index = point_index;
-                        max_gradient = gradient;
-                        best_edge = Some(neighbor_edge.clone());
-                        best_point = Some(points[point_index as usize].clone());
-                        best_edge_cache = Some(other_cache.clone());
-                        best_point_cache = Some(ledge_caches[point_index as usize].clone());
-                    }
+                let neighbor_direction = (neighbor_point_object - other_point_object).normalize();
+                let gradient = other_to_point.dot(neighbor_direction);
+                if gradient > max_gradient {
+                    best_point_index = point_index;
+                    max_gradient = gradient;
+                    best_edge = Some(neighbor_edge.clone());
+                    best_point = Some(points[point_index as usize].clone());
+                    best_edge_cache = Some(other_cache.clone());
+                    best_point_cache = Some(ledge_caches[point_index as usize].clone());
                 }
                 if Rc::ptr_eq(&neighbor_edge, &other_edge) {
                     break;
@@ -1677,10 +1652,10 @@ impl MinDistanceMinimizer {
 
         let inverse_squared_edge_length = 1.0 / edge_direction.length_squared();
         let squared_distance = perpendicular.length_squared() * inverse_squared_edge_length;
-        let inverse_distance = FloatMath::inverse_sqrt(squared_distance);
-        self.target_min_distance.length.set(
-            squared_distance * inverse_distance - self.target_min_distance.sum_extra_radius.get(),
-        );
+        let distance = squared_distance.sqrt();
+        self.target_min_distance
+            .length
+            .set(distance - self.target_min_distance.sum_extra_radius.get());
 
         let perpendicular_input = edge_direction.cross(perpendicular);
         edge_ledge_cache
@@ -1689,7 +1664,7 @@ impl MinDistanceMinimizer {
 
         self.target_min_distance
             .contact_plane
-            .set(perpendicular * (-inverse_distance * inverse_squared_edge_length));
+            .set(perpendicular * (-inverse_squared_edge_length / distance));
 
         let center_difference = ball_cache.cache_object.core_position.get()
             - edge_ledge_cache.cache_object.core_position.get();
@@ -1844,18 +1819,17 @@ impl MinDistanceMinimizer {
         let inverse_squared_edge_length = 1.0 / edge_direction.length_squared();
         let squared_distance = perpendicular.length_squared() * inverse_squared_edge_length;
         if squared_distance > NumericLimits::DOUBLE_EPSILON {
-            let inverse_distance = FloatMath::inverse_sqrt(squared_distance);
-            self.target_min_distance.length.set(
-                squared_distance * inverse_distance
-                    - self.target_min_distance.sum_extra_radius.get(),
-            );
+            let distance = squared_distance.sqrt();
+            self.target_min_distance
+                .length
+                .set(distance - self.target_min_distance.sum_extra_radius.get());
             let perpendicular_input = edge_direction.cross(perpendicular);
             edge_ledge_cache
                 .cache_object
                 .transform_vector_to_world_coords(&perpendicular_input, &mut perpendicular);
             self.target_min_distance
                 .contact_plane
-                .set(perpendicular * (-inverse_distance * inverse_squared_edge_length));
+                .set(perpendicular * (-inverse_squared_edge_length / distance));
         } else {
             self.target_min_distance
                 .length
@@ -1886,16 +1860,15 @@ impl MinDistanceMinimizer {
         let mut neighbor_edge = previous_edge.opposite().previous();
 
         loop {
-            let neighbor_direction =
-                CompactLedgeSolver::get_object_coordinates_cache(&neighbor_edge, point_ledge_cache)
-                    - point_object;
-            let mut angle = neighbor_direction.dot(perpendicular);
-            if angle > 0.0 {
-                angle *= FloatMath::inverse_sqrt(neighbor_direction.length_squared());
-                if angle > max_s_value {
-                    max_s_value = angle;
-                    best_neighbor_edge = Some(neighbor_edge.clone());
-                }
+            let neighbor_direction = (CompactLedgeSolver::get_object_coordinates_cache(
+                &neighbor_edge,
+                point_ledge_cache,
+            ) - point_object)
+                .normalize();
+            let angle = neighbor_direction.dot(perpendicular);
+            if angle > max_s_value {
+                max_s_value = angle;
+                best_neighbor_edge = Some(neighbor_edge.clone());
             }
             if Rc::ptr_eq(&neighbor_edge, &previous_edge) {
                 break;
