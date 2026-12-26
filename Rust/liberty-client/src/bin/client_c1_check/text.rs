@@ -1067,7 +1067,6 @@ fn dump_draws(setup: &Setup) {
         OpenGl::clear_color(0.2, 0.4, 0.6, 1.0);
         OpenGl::clear(true, true);
         OpenGl::set_viewport(10, 20, 700, 500);
-        OpenGl::ortho_screen();
         shapes(out);
         for capability in [
             GlCapability::CullFace,
@@ -1098,16 +1097,13 @@ fn dump_draws(setup: &Setup) {
         OpenGl::bind_texture(shape.get_pipeline_handle(0));
         shapes(out);
         OpenGl::disable(GlCapability::Fog);
-        OpenGl::push_projection();
         OpenGl::set_camera(Some(&camera));
         OpenGl::set_viewport_to_camera(Some(&camera));
         shapes(out);
         OpenGl::world_transform(Some(&camera), world);
         shapes(out);
-        OpenGl::pop_projection();
-        shapes(out);
         OpenGl::ortho_camera(Some(&camera));
-        OpenGl::begin_flat_draw(world);
+        OpenGl::world_transform(None, world);
         shapes(out);
         OpenGl::set_viewport_to_camera(None);
         OpenGl::perspective_camera(Some(&camera));

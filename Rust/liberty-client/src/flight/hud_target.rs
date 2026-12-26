@@ -1,18 +1,21 @@
 use crate::ClientConfig;
 use crate::ClientMain;
 use crate::ConfigOption;
+use crate::common::Blend;
 use crate::common::Font;
 use crate::common::FrameTiming;
 use crate::common::GlCapability;
 use crate::common::IFont;
 use crate::common::Letterbox;
 use crate::common::OpenGl;
-use crate::common::PrimitiveMode;
+use crate::common::Paint;
 use crate::common::ResourceStrings;
 use crate::common::Rgba;
 use crate::common::TextAlignment;
 use crate::common::WString;
 use crate::common::WireSphere;
+use crate::common::add_line;
+use crate::common::draw_mesh;
 use crate::flight::ClientObjectCast;
 use crate::flight::ClientShip;
 use crate::flight::Hud;
@@ -72,6 +75,9 @@ use crate::screens::NeuroNetScanner;
 use crate::screens::NeuroNetTrade;
 use crate::screens::Player;
 use crate::screens::ToolTip;
+use epaint::Color32;
+use epaint::Mesh;
+use epaint::pos2;
 use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::scene::EngineInstance;
@@ -111,7 +117,6 @@ use liberty_game::common::ai::BehaviorType;
 use liberty_game::server::GroupMessageType;
 use liberty_game::server::InterfaceState;
 use liberty_game::server::TradeResult;
-use liberty_graphics::BlendFactor;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::OnceCell;
@@ -791,34 +796,31 @@ impl HudTarget {
             .floor()
             .with_z(0.0);
 
-        let camera = self.base.camera.clone() as Rc<dyn IRenderCamera>;
-        OpenGl::disable(GlCapability::Texture2D);
-        OpenGl::disable(GlCapability::DepthTest);
-        OpenGl::ortho_camera(Some(&camera));
-        OpenGl::enable(GlCapability::Blend);
-        OpenGl::blend_function(BlendFactor::SourceAlpha, BlendFactor::InverseSourceAlpha);
-        OpenGl::color4ubv(&[255, 0, 0, 128]);
-        OpenGl::begin(PrimitiveMode::Lines);
+        let pane = self.base.camera.pane();
         let screen = self.base.camera.engine_camera_base().screen_pane.get();
+        let (left, top) = (pane.left as f32, pane.top as f32);
         let height = (screen.bottom - screen.top + 1) as f32;
         let width = (screen.right - screen.left + 1) as f32;
-        let draw_cross = |point: Vec3| {
-            OpenGl::vertex3f(point.x, 0.0, 0.0);
-            OpenGl::vertex3f(point.x, height, 0.0);
-            OpenGl::vertex3f(0.0, point.y, 0.0);
-            OpenGl::vertex3f(width, point.y, 0.0);
+        let mut mesh = Mesh::default();
+        let mut cross = |point: Vec3, alpha: u8| {
+            let color = Color32::from_rgba_premultiplied(255, 0, 0, alpha);
+            let (x, y) = (left + point.x, top + point.y);
+            add_line(&mut mesh, pos2(x, top), pos2(x, top + height), color);
+            add_line(&mut mesh, pos2(left, y), pos2(left + width, y), color);
         };
-        draw_cross(point);
+        cross(point, 128);
         let mut alpha = 128.0;
         let trail_count = self.scan_trail_count.get();
         let step = (128 / (trail_count + 1)) as f32;
         let mut trail = self.scan_trail.borrow_mut();
         for trail_index in (0..trail_count as usize).rev() {
             alpha -= step;
-            OpenGl::color4ubv(&[255, 0, 0, FloatConversion::float_to_int(alpha) as u8]);
-            draw_cross(trail[trail_index]);
+            cross(
+                trail[trail_index],
+                FloatConversion::float_to_int(alpha) as u8,
+            );
         }
-        OpenGl::end();
+        draw_mesh(&mesh, &Paint::flat(Blend::ALPHA));
 
         if trail_count < Self::SCAN_TRAIL_LENGTH {
             trail[trail_count as usize] = point;
