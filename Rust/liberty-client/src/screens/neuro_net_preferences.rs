@@ -7,6 +7,7 @@ use crate::bases::BaseSupport;
 use crate::common::DisplayManager;
 use crate::common::FrameTiming;
 use crate::common::InterfaceLayout;
+use crate::common::PerformanceMetrics;
 use crate::common::ResourceStrings;
 use crate::common::Rgba;
 use crate::common::Sound;
@@ -222,6 +223,10 @@ impl NeuroNetPreferences {
     pub const IDS_OPTION_ANTI_ALIASING_TIP: StringId = StringId(2465);
     pub const IDS_OPTION_INTERFACE_LAYOUT: StringId = StringId(2472);
     pub const IDS_OPTION_INTERFACE_LAYOUT_TIP: StringId = StringId(2473);
+    pub const IDS_OPTION_PERFORMANCE_METRICS: StringId = StringId(2474);
+    pub const IDS_OPTION_PERFORMANCE_METRICS_TIP: StringId = StringId(2475);
+    pub const IDS_PERFORMANCE_METRICS: [StringId; 3] =
+        [StringId(2476), StringId(2477), StringId(2478)];
     pub const IDS_ANTI_ALIASING: [StringId; 6] = [
         StringId(2466),
         StringId(2467),
@@ -242,10 +247,11 @@ impl NeuroNetPreferences {
     pub const PERF_OPTIONS_FILE: &str = "PerfOptions.ini";
     pub const OPTION_ROW_COUNT: i32 = 14;
     const REMOVED_OPTIONS: [StringId; 3] = [StringId(1671), StringId(1914), StringId(1915)];
-    const CHOICE_OPTIONS: [StringId; 3] = [
+    const CHOICE_OPTIONS: [StringId; 4] = [
         Self::IDS_OPTION_RESOLUTION,
         Self::IDS_OPTION_WINDOW_MODE,
         Self::IDS_OPTION_ANTI_ALIASING,
+        Self::IDS_OPTION_PERFORMANCE_METRICS,
     ];
     pub const SCROLLED_ROW_SHIFT: f32 = -0.025;
     pub const KEY_ROW_COUNT: i32 = 12;
@@ -639,6 +645,9 @@ impl NeuroNetPreferences {
     }
     fn anti_aliasing_name(anti_aliasing: AntiAliasing) -> String {
         ResourceStrings::load(Self::IDS_ANTI_ALIASING[anti_aliasing as usize], 64)
+    }
+    fn performance_metrics_name(metrics: PerformanceMetrics) -> String {
+        ResourceStrings::load(Self::IDS_PERFORMANCE_METRICS[metrics.index()], 64)
     }
     fn apply_chosen_display(&self) -> bool {
         let display = ClientConfig::current().display.clone();
@@ -1398,9 +1407,11 @@ impl NeuroNetPreferences {
                 .value
                 .set(run_in_background.default_percent.get() as f32 * 0.01);
         }
-        self.video_options
-            .borrow_mut()
-            .insert(Self::OPTION_ROW_COUNT as usize, run_in_background);
+        let row = Self::OPTION_ROW_COUNT as usize;
+        self.video_options.borrow_mut().splice(
+            row..row,
+            [run_in_background, Self::performance_metrics_option()],
+        );
         if !opened {
             return false;
         }
@@ -1502,6 +1513,16 @@ impl NeuroNetPreferences {
                 .borrow_mut()
                 .push(options.remove(row));
         }
+    }
+    fn performance_metrics_option() -> Rc<PreferenceOption> {
+        let metrics = PreferenceOption::new();
+        metrics.ids.set(Self::IDS_OPTION_PERFORMANCE_METRICS);
+        metrics
+            .tool_tip_ids
+            .set(Self::IDS_OPTION_PERFORMANCE_METRICS_TIP);
+        metrics.default_percent.set(0);
+        metrics.is_slider.set(true);
+        metrics
     }
     fn add_master_volume(&self, apply: bool) {
         let master = PreferenceOption::new();
@@ -1798,6 +1819,15 @@ impl NeuroNetPreferences {
                         &Self::anti_aliasing_name(anti_aliasing),
                     );
                 }
+                Self::IDS_OPTION_PERFORMANCE_METRICS => {
+                    let metrics = PerformanceMetrics::current();
+                    controls.show_choice(
+                        row,
+                        PerformanceMetrics::ALL.len(),
+                        metrics.index() as i32,
+                        &Self::performance_metrics_name(metrics),
+                    );
+                }
                 Self::IDS_OPTION_DIFFICULTY => {
                     let scale =
                         applied_value(&PerformanceOptions::require_callback_ids_name(option_ids));
@@ -1922,6 +1952,17 @@ impl NeuroNetPreferences {
                 {
                     self.chosen_anti_aliasing.set(anti_aliasing);
                     self.show_chosen(row, value, &Self::anti_aliasing_name(anti_aliasing));
+                }
+            }
+            Self::IDS_OPTION_PERFORMANCE_METRICS => {
+                if let Some(&metrics) = PerformanceMetrics::ALL.get(value.max(0) as usize) {
+                    set_option_value(
+                        &PerformanceOptions::require_callback(
+                            PerformanceOptions::PERFORMANCE_METRICS,
+                        ),
+                        metrics.value(),
+                    );
+                    self.show_chosen(row, value, &Self::performance_metrics_name(metrics));
                 }
             }
             Self::IDS_OPTION_GAMMA if row >= 0 => {
@@ -2379,6 +2420,9 @@ impl NeuroNetPreferences {
             .unwrap_or_else(PreferenceOption::new)
     }
     pub fn get_option_row_value(option: &Rc<PreferenceOption>) -> f32 {
+        if option.ids.get() == Self::IDS_OPTION_PERFORMANCE_METRICS {
+            return PerformanceMetrics::current().value();
+        }
         let Some(callback) = PerformanceOptions::find_callback_ids_name(option.ids.get()) else {
             return -1.0;
         };
