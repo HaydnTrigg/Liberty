@@ -15,4 +15,7 @@ impl ViewPane {
             bottom,
         }
     }
+    pub const fn width(&self) -> i32 {
+        self.right - self.left + 1
+    }
 }
