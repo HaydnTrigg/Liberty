@@ -9,7 +9,9 @@ use crate::frame_codec::{FrameCodec, Hello};
 use crate::frame_kind::FrameKind;
 use crate::runtime::{self, Shared, tick_count64};
 use crate::transport::NetError;
-use crate::{ConnectResult, Connection, Guid, IClientHandler, NetworkAddress, Protocol};
+use crate::{
+    ConnectResult, Connection, ConnectionStatistics, Guid, IClientHandler, NetworkAddress, Protocol,
+};
 
 struct Event {
     kind: EventKind,
@@ -147,6 +149,19 @@ impl ClientSession {
             return state.ping.last_delay as u32;
         }
         (tick_count64() - state.ping.send_time).max(state.ping.last_delay) as u32
+    }
+
+    pub fn pings_answered(&self) -> u32 {
+        self.shared.sync.lock().unwrap().ping.receive_count
+    }
+
+    pub fn is_connected(&self) -> bool {
+        self.shared.sync.lock().unwrap().connection.is_some()
+    }
+
+    pub fn statistics(&self) -> ConnectionStatistics {
+        let server = self.shared.sync.lock().unwrap().connection.clone();
+        server.map(|server| server.statistics()).unwrap_or_default()
     }
 
     pub fn dispose(&self) {

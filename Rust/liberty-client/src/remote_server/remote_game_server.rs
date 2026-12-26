@@ -52,6 +52,7 @@ use liberty_game::server::VisitEntry;
 use liberty_game::server::space::ShipRequest;
 use liberty_network::ClientSession;
 use liberty_network::ConnectResult;
+use liberty_network::ConnectionStatistics;
 use liberty_network::IClientHandler;
 use liberty_network::IConnectionHandler;
 use liberty_network::NetworkApplication;
@@ -110,6 +111,15 @@ impl RemoteGameServer {
     }
     pub fn ping_delay(&self) -> u32 {
         self.session.ping_delay()
+    }
+    pub fn pings_answered(&self) -> u32 {
+        self.session.pings_answered()
+    }
+    pub fn is_connected(&self) -> bool {
+        self.session.is_connected()
+    }
+    pub fn statistics(&self) -> ConnectionStatistics {
+        self.session.statistics()
     }
     pub fn connected(&self, result: ConnectResult) {
         if result != ConnectResult::Ok {

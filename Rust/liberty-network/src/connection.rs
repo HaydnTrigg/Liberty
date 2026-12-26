@@ -61,6 +61,8 @@ struct Inner {
     bytes_received: AtomicI64,
     messages_sent: AtomicI64,
     messages_received: AtomicI64,
+    frames_sent: AtomicI64,
+    frames_received: AtomicI64,
     last_send_time: AtomicI64,
     last_receive_time: AtomicI64,
 }
@@ -125,6 +127,8 @@ impl Connection {
                 bytes_received: AtomicI64::new(0),
                 messages_sent: AtomicI64::new(0),
                 messages_received: AtomicI64::new(0),
+                frames_sent: AtomicI64::new(0),
+                frames_received: AtomicI64::new(0),
                 last_send_time: AtomicI64::new(now),
                 last_receive_time: AtomicI64::new(now),
             }),
@@ -163,6 +167,8 @@ impl Connection {
             bytes_received: self.inner.bytes_received.load(Ordering::SeqCst),
             messages_sent: self.inner.messages_sent.load(Ordering::SeqCst),
             messages_received: self.inner.messages_received.load(Ordering::SeqCst),
+            frames_sent: self.inner.frames_sent.load(Ordering::SeqCst),
+            frames_received: self.inner.frames_received.load(Ordering::SeqCst),
             throughput: state.throughput,
             queued_bytes: state.queued_bytes,
         }
@@ -177,6 +183,7 @@ impl Connection {
         self.restore_writer(writer);
         written.unwrap_or(Err(NetError::Cancelled))?;
         self.inner.bytes_sent.fetch_add(length, Ordering::SeqCst);
+        self.inner.frames_sent.fetch_add(1, Ordering::SeqCst);
         self.inner
             .last_send_time
             .store(tick_count64(), Ordering::SeqCst);
@@ -214,6 +221,7 @@ impl Connection {
             Protocol::FRAME_HEADER_SIZE as i64 + body.len() as i64,
             Ordering::SeqCst,
         );
+        self.inner.frames_received.fetch_add(1, Ordering::SeqCst);
         self.inner
             .last_receive_time
             .store(tick_count64(), Ordering::SeqCst);
