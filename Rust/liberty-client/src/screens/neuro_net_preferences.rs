@@ -1374,6 +1374,7 @@ impl NeuroNetPreferences {
         self.add_window_mode();
         self.add_anti_aliasing();
         self.add_interface_layout();
+        self.move_difficulty();
         for (_, options) in pages {
             let mut options = options.borrow_mut();
             while options.len() <= Self::OPTION_ROW_COUNT as usize {
@@ -1491,6 +1492,17 @@ impl NeuroNetPreferences {
             .map_or(options.len(), |row| row + 1);
         options.insert(row, layout);
     }
+    fn move_difficulty(&self) {
+        let mut options = self.video_options.borrow_mut();
+        if let Some(row) = options
+            .iter()
+            .position(|option| option.ids.get() == Self::IDS_OPTION_DIFFICULTY)
+        {
+            self.interface_options
+                .borrow_mut()
+                .push(options.remove(row));
+        }
+    }
     fn add_master_volume(&self, apply: bool) {
         let master = PreferenceOption::new();
         master.ids.set(Self::IDS_OPTION_MASTER_VOLUME);
@@ -1559,7 +1571,10 @@ impl NeuroNetPreferences {
         let Some(options) = self.page_options() else {
             return 0;
         };
-        let count = options.len() as i32;
+        let count = options
+            .iter()
+            .rposition(|option| is_listed(option.ids.get()))
+            .map_or(0, |last| last as i32 + 1);
         if self.shown_page.get() == PreferencesButton::Video {
             count
         } else {
@@ -1699,7 +1714,6 @@ impl NeuroNetPreferences {
                     !RenderHost::pipeline().borrow().abilities().cube_maps()
                 }
                 Self::IDS_OPTION_DITHER => ClientConfig::current().display.color_bpp.get() == 32,
-                Self::IDS_OPTION_DIFFICULTY => !GameMode::is_single_player(),
                 _ => false,
             };
             if ids != StringId::Invalid && ids != option_ids {
@@ -2274,8 +2288,11 @@ impl NeuroNetPreferences {
     }
     fn gray_option_row(&self, row: i32) {
         let option = Self::get_page_option(&self.rc(), row);
-        let unused = option.ids.get() == Self::IDS_OPTION_RESOLUTION
-            && !self.chosen_window_mode.get().uses_resolution();
+        let unused = match option.ids.get() {
+            Self::IDS_OPTION_RESOLUTION => !self.chosen_window_mode.get().uses_resolution(),
+            Self::IDS_OPTION_DIFFICULTY => !GameMode::is_single_player(),
+            _ => false,
+        };
         self.controls().set_option_row_grayed(
             row as usize,
             option.gray_in_game.get() && self.in_game.get() || unused,
