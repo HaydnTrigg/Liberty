@@ -28,6 +28,7 @@ const FONT_HEIGHT: f32 = 0.018;
 const SMALLEST_FONT_HEIGHT: i32 = 12;
 const TEXT_COLOR: Color32 = Color32::from_rgb(220, 235, 255);
 const BACKGROUND_ALPHA: u8 = 200;
+const RATE_UNITS: [&str; 3] = ["KB/s", "MB/s", "GB/s"];
 
 thread_local! {
     static PERFORMANCE_METRICS: Cell<PerformanceMetrics> = const { Cell::new(PerformanceMetrics::Off) };
@@ -116,8 +117,25 @@ fn spread(values: impl Iterator<Item = f64> + Clone) -> (f64, f64, f64) {
     (low, high, values.sum::<f64>() / count)
 }
 
-fn kilobytes_per_second(bytes: i64, seconds: f64) -> String {
-    format!("{:.1} KB/s", bytes as f64 / 1024.0 / seconds)
+fn bytes_per_second(bytes: i64, seconds: f64) -> String {
+    let rate = bytes as f64 / seconds;
+    if rate.round() < 1000.0 {
+        return format!("{rate:.0} B/s");
+    }
+    let mut value = rate / 1000.0;
+    let mut unit = 0;
+    while value >= 999.5 && unit + 1 < RATE_UNITS.len() {
+        value /= 1000.0;
+        unit += 1;
+    }
+    let decimals = if value < 9.995 {
+        2
+    } else if value < 99.95 {
+        1
+    } else {
+        0
+    };
+    format!("{value:.decimals$} {}", RATE_UNITS[unit])
 }
 
 fn packets_per_second(packets: i64, seconds: f64) -> String {
@@ -207,12 +225,12 @@ impl MetricsOverlay {
         let seconds = (last_time - first_time).max(UPDATE_SECONDS);
         rows.push(vec![
             "In".to_string(),
-            kilobytes_per_second(last.bytes_received - first.bytes_received, seconds),
+            bytes_per_second(last.bytes_received - first.bytes_received, seconds),
             packets_per_second(last.frames_received - first.frames_received, seconds),
         ]);
         rows.push(vec![
             "Out".to_string(),
-            kilobytes_per_second(last.bytes_sent - first.bytes_sent, seconds),
+            bytes_per_second(last.bytes_sent - first.bytes_sent, seconds),
             packets_per_second(last.frames_sent - first.frames_sent, seconds),
         ]);
     }
