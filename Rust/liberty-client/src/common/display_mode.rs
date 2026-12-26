@@ -1,5 +1,4 @@
 use crate::CommandLine;
-use crate::common::InterfaceLayout;
 use liberty_files::ini::Numbers;
 use liberty_graphics::AntiAliasing;
 use liberty_platform::WindowMode;
@@ -20,7 +19,6 @@ pub struct DisplayMode {
     pub flip: Cell<bool>,
     pub window_mode: Cell<WindowMode>,
     pub anti_aliasing: Cell<AntiAliasing>,
-    pub interface_layout: Cell<InterfaceLayout>,
 }
 
 impl DisplayMode {
@@ -37,7 +35,6 @@ impl DisplayMode {
             flip: Cell::new(true),
             window_mode: Cell::new(WindowMode::default()),
             anti_aliasing: Cell::new(AntiAliasing::default()),
-            interface_layout: Cell::new(InterfaceLayout::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -61,7 +58,6 @@ impl DisplayMode {
         self.flip.set(other.flip.get());
         self.window_mode.set(other.window_mode.get());
         self.anti_aliasing.set(other.anti_aliasing.get());
-        self.interface_layout.set(other.interface_layout.get());
     }
     pub fn parse(&self, command_line: &Rc<CommandLine>) {
         let mut word_index = 0u32;

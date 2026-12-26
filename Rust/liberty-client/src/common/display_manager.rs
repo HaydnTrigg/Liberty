@@ -7,7 +7,7 @@ use crate::common::DisplayMode;
 use crate::common::Font;
 use crate::common::FrameTiming;
 use crate::common::GlCapability;
-use crate::common::InterfaceLayout;
+use crate::common::InterfaceWidth;
 use crate::common::Letterbox;
 use crate::common::Mouse;
 use crate::common::OpenGl;
@@ -30,7 +30,6 @@ use liberty_graphics::ScreenArea;
 use liberty_graphics::TextureFilter;
 use liberty_platform::GameWindow;
 use liberty_platform::Log;
-use liberty_platform::Rectangle;
 use liberty_platform::WindowMode;
 #[cfg(feature = "testing")]
 use liberty_platform::clock;
@@ -46,6 +45,7 @@ thread_local! {
     static DISPLAY_MANAGER_LAYOUT_SIZE: Cell<(i32, i32)> = const { Cell::new((640, 480)) };
     static DISPLAY_MANAGER_BUFFER_SIZE: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
     static DISPLAY_MANAGER_RELAYOUT: Cell<bool> = const { Cell::new(false) };
+    static DISPLAY_MANAGER_INTERFACE_WIDTH: Cell<InterfaceWidth> = const { Cell::new(InterfaceWidth::FULL) };
     static DISPLAY_MANAGER_WINDOW_PANE: Cell<ViewPane> = const { Cell::new(ViewPane::new(0, 0, 639, 479)) };
     static DISPLAY_MANAGER_GAMMA: Cell<f32> = const { Cell::new(DisplayManager::DEFAULT_GAMMA) };
     static DISPLAY_MANAGER_DITHER: Cell<bool> = const { Cell::new(true) };
@@ -229,7 +229,6 @@ impl DisplayManager {
         } else {
             mode.window_mode.set(requested.window_mode.get());
             mode.anti_aliasing.set(requested.anti_aliasing.get());
-            mode.interface_layout.set(requested.interface_layout.get());
             (width, height) = Self::native_size();
             color_depth = 32;
         }
@@ -265,15 +264,9 @@ impl DisplayManager {
     }
     fn lay_out(width: u32, height: u32) {
         DISPLAY_MANAGER_BUFFER_SIZE.with(|cell| cell.set((width, height)));
-        let layout = Rectangle::fitted(4, 3, width as i32, height as i32);
+        let layout = InterfaceWidth::BOXED.area(width as i32, height as i32);
         DISPLAY_MANAGER_LAYOUT_SIZE.with(|cell| cell.set((layout.width, layout.height)));
-        let boxed =
-            ClientConfig::current().display.interface_layout.get() == InterfaceLayout::Boxed;
-        let area = if boxed {
-            layout
-        } else {
-            Rectangle::new(0, 0, width as i32, height as i32)
-        };
+        let area = Self::interface_width().area(width as i32, height as i32);
         Self::set_screen_width(area.width);
         Self::set_screen_height(area.height);
         if let Some(window) = GameWindow::main() {
@@ -305,10 +298,11 @@ impl DisplayManager {
             environment.refresh_view();
         }
     }
-    pub fn set_interface_layout(layout: InterfaceLayout) {
-        let display = ClientConfig::current().display.clone();
-        if display.interface_layout.get() != layout {
-            display.interface_layout.set(layout);
+    pub fn interface_width() -> InterfaceWidth {
+        DISPLAY_MANAGER_INTERFACE_WIDTH.with(Cell::get)
+    }
+    pub fn set_interface_width(width: InterfaceWidth) {
+        if DISPLAY_MANAGER_INTERFACE_WIDTH.replace(width) != width {
             DISPLAY_MANAGER_RELAYOUT.set(true);
         }
     }
@@ -556,7 +550,6 @@ impl DisplayManager {
         result.flip.set(made.flip);
         result.window_mode.set(mode.window_mode.get());
         result.anti_aliasing.set(made.anti_aliasing);
-        result.interface_layout.set(mode.interface_layout.get());
 
         Self::set_gamma();
         Self::lay_out(made.width, made.height);

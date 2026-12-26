@@ -1336,8 +1336,8 @@ S 2468 4X MSAA
 S 2469 8X MSAA
 S 2470 2X2 SSAA
 S 2471 3X3 SSAA
-S 2472 4:3 INTERFACE
-S 2473 Keeps the interface in a 4:3 box in the middle of the screen instead of spreading it to the edges and corners.
+S 2472 INTERFACE WIDTH
+S 2473 How far the interface spreads toward the window's sides: 0% keeps it in a centred 4:3 area, 100% uses the full width.
 S 2474 PERFORMANCE METRICS
 S 2475 Shows the frame rate, and the network latency and traffic in a multiplayer game, in the top-left corner.
 S 2476 OFF
