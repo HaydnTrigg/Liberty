@@ -2,6 +2,7 @@ use bytemuck::Pod;
 use bytemuck::Zeroable;
 use epaint::Color32;
 use epaint::Mesh;
+use epaint::Rect;
 use glam::{Vec2, Vec3};
 use liberty_graphics::BlendFactor;
 use liberty_graphics::CompareFunction;
@@ -42,7 +43,7 @@ impl Paint {
         }
     }
     pub fn flat(blend: Blend) -> Self {
-        Self::new(PipelineTexture::none(), blend, TextureFilter::Point)
+        Self::new(PipelineTexture::none(), blend, TextureFilter::Linear)
     }
 }
 
@@ -77,6 +78,28 @@ pub fn argb_color(argb: u32) -> Color32 {
 fn color_argb(color: Color32) -> u32 {
     let [red, green, blue, alpha] = color.to_array();
     u32::from_le_bytes([blue, green, red, alpha])
+}
+
+pub fn clip_rect(rect: Rect, uv: Rect, clip: Rect) -> Option<(Rect, Rect)> {
+    if rect.max.x < clip.min.x
+        || rect.min.x >= clip.max.x
+        || rect.max.y < clip.min.y
+        || rect.min.y >= clip.max.y
+    {
+        return None;
+    }
+    let clipped = Rect::from_min_max(rect.min.max(clip.min), rect.max.min(clip.max));
+    let uv_at = |point: epaint::Pos2| uv.min + (point - rect.min) / rect.size() * uv.size();
+    Some((
+        clipped,
+        Rect::from_min_max(uv_at(clipped.min), uv_at(clipped.max)),
+    ))
+}
+
+pub fn quad_indices(count: usize) -> Vec<u16> {
+    (0..count as u16)
+        .flat_map(|quad| [0, 1, 2, 0, 2, 3].map(|corner| quad * 4 + corner))
+        .collect()
 }
 
 pub fn draw_mesh(mesh: &Mesh, paint: &Paint) {
