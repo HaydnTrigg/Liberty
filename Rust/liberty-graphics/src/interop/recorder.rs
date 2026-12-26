@@ -171,6 +171,7 @@ pub(crate) struct Recorder {
     depth: Option<wgpu::TextureView>,
     samples: u32,
     scale: f32,
+    target_size: [u32; 2],
     submission: u64,
     recorded: bool,
     bound: PassBindings,
@@ -201,6 +202,7 @@ impl Recorder {
             depth: None,
             samples: 1,
             scale: 1.0,
+            target_size: [0, 0],
             submission: 1,
             recorded: false,
             bound: PassBindings::default(),
@@ -222,18 +224,28 @@ impl Recorder {
         self.samples
     }
 
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+
+    pub fn target_size(&self) -> [u32; 2] {
+        self.target_size
+    }
+
     pub fn set_targets(
         &mut self,
         color: Option<wgpu::TextureView>,
         depth: Option<wgpu::TextureView>,
         samples: u32,
         scale: u32,
+        target_size: [u32; 2],
     ) {
         self.end_pass();
         self.color = color;
         self.depth = depth;
         self.samples = samples;
         self.scale = scale as f32;
+        self.target_size = target_size;
     }
 
     pub fn end_pass(&mut self) {
@@ -402,27 +414,11 @@ impl Recorder {
         };
     }
 
-    pub fn draw_text(
-        &mut self,
-        pipeline: &wgpu::RenderPipeline,
-        group: &wgpu::BindGroup,
-        vertices: (&wgpu::Buffer, u64),
-        indices: (&wgpu::Buffer, u64),
-        count: u32,
-        viewport: &Viewport,
-    ) {
-        let limit = self.context.device.limits().max_texture_dimension_2d as f32;
-        if self.pass().is_none() {
+    pub fn draw_external(&mut self, draw: impl FnOnce(&mut wgpu::RenderPass<'static>)) {
+        let Some(pass) = self.pass() else {
             return;
-        }
-        let scale = self.scale;
-        let pass = self.pass.as_mut().expect("the pass is open");
-        pass.set_pipeline(pipeline);
-        pass.set_bind_group(0, group, &[]);
-        pass.set_vertex_buffer(0, vertices.0.slice(vertices.1..));
-        pass.set_index_buffer(indices.0.slice(indices.1..), wgpu::IndexFormat::Uint32);
-        Self::set_viewport(pass, viewport, limit, scale);
-        pass.draw_indexed(0..count, 0, 0..1);
+        };
+        draw(pass);
         self.bound = PassBindings::default();
     }
 
