@@ -1,8 +1,6 @@
 use crate::AudioSourceAdapter;
 use crate::ClientConfig;
 use crate::ConfigOption;
-use crate::PerformanceOptions;
-use crate::PerformanceOptionsEnumOptionType;
 use crate::audio::ClientSoundManager;
 use crate::audio::ClientStreamer;
 use crate::common::ArchetypeClientIniSound;
@@ -117,7 +115,7 @@ impl Sound {
     pub const SILENCE: f32 = -96.0;
     pub const INAUDIBLE: f32 = -1.0e10;
     pub const MAX_ACTIVE_SOUNDS: u32 = 128;
-    pub const MIN_ACTIVE_SOUNDS: i32 = 8;
+    pub const MAX_SUBMITTED_SOUNDS: i32 = 32;
     pub const DEFAULT_FADE: f32 = 100000000.0;
     pub const MAX_PRIORITY: f32 = f32::MAX;
     pub const FLAT_PRIORITY: f32 = 100.0;
@@ -391,18 +389,11 @@ impl Sound {
             Self::set_ear(ClientSoundManager::current().get_ear_position());
         }
 
-        let mut max_sounds = Sound::MAX_ACTIVE_SOUNDS as i32;
-        if ClientConfig::is_option_on(ConfigOption::Audio) {
-            let count = PerformanceOptions::max_submitted_sounds();
-            max_sounds = (if count < Sound::MAX_ACTIVE_SOUNDS as i32 {
-                count as u32
-            } else {
-                Sound::MAX_ACTIVE_SOUNDS
-            }) as i32;
-            if max_sounds < Sound::MIN_ACTIVE_SOUNDS {
-                max_sounds = Sound::MIN_ACTIVE_SOUNDS;
-            }
-        }
+        let max_sounds = if ClientConfig::is_option_on(ConfigOption::Audio) {
+            Sound::MAX_SUBMITTED_SOUNDS
+        } else {
+            Sound::MAX_ACTIVE_SOUNDS as i32
+        };
 
         let mut node = Self::with_sounds(|sounds| sounds.borrow().last());
         while let Some(current) = node {
@@ -1056,12 +1047,7 @@ pub trait SoundSource: Any {
     fn max_distance(&self) -> f32 {
         let sound_archetype = self.sound_source_base().sound_archetype.borrow().clone();
         match sound_archetype {
-            Some(sound_archetype) => {
-                sound_archetype.get_max_distance()
-                    * PerformanceOptions::get_enum_option(
-                        PerformanceOptionsEnumOptionType::SoundMaxDistanceScale,
-                    )
-            }
+            Some(sound_archetype) => sound_archetype.get_max_distance(),
             None => f32::INFINITY,
         }
     }

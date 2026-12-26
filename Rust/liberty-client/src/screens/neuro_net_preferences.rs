@@ -236,12 +236,12 @@ impl NeuroNetPreferences {
     pub const IDS_OPTION_SUN_EFFECT: StringId = StringId(1482);
     pub const IDS_OPTION_ENVIRONMENT_MAPS: StringId = StringId(1623);
     pub const IDS_OPTION_DITHER: StringId = StringId(1663);
-    pub const IDS_OPTION_MAX_SOUNDS: StringId = StringId(1671);
     pub const IDS_OPTION_GRAPHICS_DETAIL: StringId = StringId(1895);
     pub const OPTIONS_FILE: &str = "interface/optlist.ini";
     pub const KEYS_FILE: &str = "interface/keylist.ini";
     pub const PERF_OPTIONS_FILE: &str = "PerfOptions.ini";
     pub const OPTION_ROW_COUNT: i32 = 14;
+    const REMOVED_OPTIONS: [StringId; 3] = [StringId(1671), StringId(1914), StringId(1915)];
     const CHOICE_OPTIONS: [StringId; 3] = [
         Self::IDS_OPTION_RESOLUTION,
         Self::IDS_OPTION_WINDOW_MODE,
@@ -1361,7 +1361,9 @@ impl NeuroNetPreferences {
                         if ini.is_value("option") {
                             let option = PreferenceOption::new();
                             option.read(&mut ini, apply);
-                            options.borrow_mut().push(option);
+                            if !Self::REMOVED_OPTIONS.contains(&option.ids.get()) {
+                                options.borrow_mut().push(option);
+                            }
                         }
                     }
                 }
@@ -1798,16 +1800,6 @@ impl NeuroNetPreferences {
                     )));
                     small_text.show();
                 }
-                Self::IDS_OPTION_MAX_SOUNDS => {
-                    if callback.is_some() {
-                        scroll.set_scroll_range(8, 32);
-                        let sounds = PerformanceOptions::max_submitted_sounds() as f32;
-                        scroll.set_scroll_position(FloatConversion::float_to_int(sounds));
-                        scroll.show();
-                        small_text.replace_text(Some(&format!("{sounds:.0}")));
-                        small_text.show();
-                    }
-                }
                 Self::IDS_OPTION_GRAPHICS_DETAIL => {
                     scroll.set_size(0.353 + shift, 0.018);
                     scroll.move_to(Vec3::new(-0.11, 0.0, 0.0));
@@ -1935,10 +1927,6 @@ impl NeuroNetPreferences {
             }
             Self::IDS_OPTION_INTERFACE_VOLUME if row >= 0 => {
                 InterfaceSound::play_looped(InterfaceSoundId::InterfaceTest)
-            }
-            Self::IDS_OPTION_MAX_SOUNDS if row >= 0 => {
-                self.controls().option_small_texts[row as usize]
-                    .replace_text(Some(&value.to_string()));
             }
             Self::IDS_OPTION_GRAPHICS_DETAIL => self.spread_detail(value),
             _ => {}

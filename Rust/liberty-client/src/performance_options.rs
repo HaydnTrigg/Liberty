@@ -1,7 +1,6 @@
 use crate::ClientConfig;
 use crate::bases::ClientObjectsTrait;
 use crate::bases::ScriptSequence;
-use crate::common::ArchetypeClientIniSound;
 use crate::common::ArchetypeClientRoot;
 use crate::common::DisplayManagerDitherControlCallback;
 use crate::common::DisplayManagerGammaCallback;
@@ -33,7 +32,6 @@ use liberty_game::common::GamePaths;
 use liberty_game::common::RtcSlider;
 use liberty_game::common::StringId;
 use liberty_graphics::AntiAliasing;
-use liberty_platform::FloatConversion;
 use liberty_platform::WindowMode;
 use liberty_platform::latin1_bytes;
 use liberty_rendering::interop::RenderHost;
@@ -46,7 +44,6 @@ use std::rc::Weak;
 
 thread_local! {
     static PERFORMANCE_OPTIONS_ENUM_VALUES: RefCell<Vec<f32>> = RefCell::new(vec![0.0; PerformanceOptionsEnumOptionType::Count as usize]);
-    static PERFORMANCE_OPTIONS_MAX_SUBMITTED_SOUNDS: Cell<i32> = const { Cell::new(32) };
     static PERFORMANCE_OPTIONS_CALLBACKS: RefCell<Vec<Rc<dyn PerformanceOptionsCallbackClass>>> = RefCell::new(PerformanceOptions::initial_callbacks());
 }
 
@@ -105,19 +102,6 @@ impl PerformanceOptions {
             Self::option(
                 PerformanceOptionsTextureDetailCallback::new(),
                 PlanetaryRingsPlanetRing::TEXTURE_DETAIL_OPTION,
-                0.0,
-            ),
-            Self::option(
-                PerformanceOptionsEnumOptionBase::new_rc(
-                    Some("sound_max_dist_scale"),
-                    PerformanceOptionsEnumOptionType::SoundMaxDistanceScale,
-                ),
-                StringId(1914),
-                0.0,
-            ),
-            Self::option(
-                PerformanceOptionsSoundLevelOfDetailOption::new(),
-                StringId(1915),
                 0.0,
             ),
             Self::option(
@@ -263,14 +247,6 @@ impl PerformanceOptions {
             ),
             Self::option(
                 PerformanceOptionsCallbackClassBase::new_rc(
-                    Some("max_submitted_sounds".to_string()),
-                    Some(Rc::new(Self::set_max_submitted_sounds_f32)),
-                ),
-                NeuroNetPreferences::IDS_OPTION_MAX_SOUNDS,
-                0.0,
-            ),
-            Self::option(
-                PerformanceOptionsCallbackClassBase::new_rc(
                     Some("run_in_background".to_string()),
                     Some(Rc::new(Self::set_run_in_background)),
                 ),
@@ -366,12 +342,6 @@ impl PerformanceOptions {
             census.real(Some("value"), value);
         }
     }
-    pub fn max_submitted_sounds() -> i32 {
-        PERFORMANCE_OPTIONS_MAX_SUBMITTED_SOUNDS.with(Cell::get)
-    }
-    pub fn set_max_submitted_sounds(value: i32) {
-        PERFORMANCE_OPTIONS_MAX_SUBMITTED_SOUNDS.with(|cell| cell.set(value));
-    }
     pub fn get_path(file: &str) -> String {
         let mut directory = String::new();
         GamePaths::get_user_data_path(&mut directory);
@@ -382,9 +352,6 @@ impl PerformanceOptions {
     }
     pub fn set_dock_assist(value: f32) {
         DockAssist::set_enabled(value > 0.5);
-    }
-    pub fn set_max_submitted_sounds_f32(value: f32) {
-        Self::set_max_submitted_sounds(FloatConversion::float_to_int(value * 100.0 + 0.5));
     }
     pub fn get_enum_option(r#type: PerformanceOptionsEnumOptionType) -> f32 {
         Self::with_enum_values(|cell| cell.borrow()[r#type as usize])
@@ -423,19 +390,12 @@ impl PerformanceOptions {
             )
         })
     }
-    pub fn load(file: &str, display: Option<&Rc<DisplayMode>>) -> bool {
-        let path = Self::get_path(file);
-
-        Self::with_enum_values(|cell| cell.borrow_mut().fill(0.0));
-
-        let mut up_to_date = false;
-        let mut count = 0;
-        let mut read = 0;
+    pub fn load(file: &str, display: &DisplayMode) {
         let mut ini = IniReader::new();
-        if !ini.open(&path) {
-            return false;
+        if !ini.open(&Self::get_path(file)) {
+            return;
         }
-
+        let mut up_to_date = false;
         while ini.read_header() {
             if ini.is_header("PerfVersion") {
                 while ini.read_value() {
@@ -443,33 +403,19 @@ impl PerformanceOptions {
                         up_to_date = ini.get_float(0) >= Self::PERF_VERSION;
                     }
                 }
-            } else if ini.is_header("PerfCount") {
+            } else if ini.is_header("PerfOptions") && up_to_date {
                 while ini.read_value() {
-                    if ini.is_value("count") {
-                        count = FloatConversion::float_to_int(ini.get_float(0));
+                    let value = ini.get_float(0);
+                    if let Some(callback) = Self::find_callback(Some(ini.name()))
+                        && value >= 0.0
+                    {
+                        callback
+                            .performance_options_callback_class_base()
+                            .value
+                            .set(value);
                     }
                 }
-            } else if ini.is_header("PerfOptions") {
-                if !up_to_date {
-                    break;
-                }
-                while ini.read_value() && up_to_date {
-                    if let Some(callback) = Self::find_callback(Some(ini.name())) {
-                        let value = ini.get_float(0);
-                        read += 1;
-                        if value >= 0.0 {
-                            callback
-                                .performance_options_callback_class_base()
-                                .value
-                                .set(value);
-                        } else {
-                            up_to_date = false;
-                        }
-                    }
-                }
-            } else if ini.is_header("Display")
-                && let Some(display) = display
-            {
+            } else if ini.is_header("Display") {
                 while ini.read_value() {
                     if ini.is_value("size") {
                         display.width.set(ini.get_int(0) as u32);
@@ -494,19 +440,11 @@ impl PerformanceOptions {
                 }
             }
         }
-        if read != count {
-            up_to_date = false;
-        }
         ini.close();
-        if up_to_date {
-            Self::apply_all();
-        }
-        up_to_date
     }
     pub fn save(file: &str) {
         let callbacks = Self::callbacks();
         let mut text = format!("[PerfVersion]\r\nversion={}\r\n\r\n", Self::PERF_VERSION);
-        text += &format!("[PerfCount]\r\ncount={}\r\n\r\n", callbacks.len());
         text += "[PerfOptions]\r\n";
         for callback in &callbacks {
             let base = callback.performance_options_callback_class_base();
@@ -556,12 +494,10 @@ pub enum PerformanceOptionsEnumOptionType {
     #[default]
     UseEnvironmentMaps = 0,
     HighDetailTextures = 1,
-    SoundMaxDistanceScale = 2,
-    SoundLevelOfDetail = 3,
-    Use3DSounds = 4,
-    UseDynamicCommHead = 5,
-    DifficultyScale = 6,
-    Count = 7,
+    Use3DSounds = 2,
+    UseDynamicCommHead = 3,
+    DifficultyScale = 4,
+    Count = 5,
 }
 
 pub type PerformanceOptionsCallback = Rc<dyn Fn(f32)>;
@@ -906,56 +842,6 @@ impl PerformanceOptionsCallbackClass for PerformanceOptionsTextureDetailCallback
 }
 
 impl PerformanceOptionsEnumOption for PerformanceOptionsTextureDetailCallback {
-    fn performance_options_enum_option_base(&self) -> &PerformanceOptionsEnumOptionBase {
-        &self.base
-    }
-    fn performance_options_enum_option_rc(&self) -> Rc<dyn PerformanceOptionsEnumOption> {
-        self.rc()
-    }
-}
-
-#[derive(Default)]
-pub struct PerformanceOptionsSoundLevelOfDetailOption {
-    pub this: Weak<Self>,
-    pub base: PerformanceOptionsEnumOptionBase,
-}
-
-impl PerformanceOptionsSoundLevelOfDetailOption {
-    pub fn new() -> Rc<Self> {
-        Rc::new_cyclic(|this| Self {
-            this: this.clone(),
-            base: PerformanceOptionsEnumOptionBase::new(
-                Some("sound_level_of_detail"),
-                PerformanceOptionsEnumOptionType::SoundLevelOfDetail,
-            ),
-        })
-    }
-    pub fn rc(&self) -> Rc<Self> {
-        self.this
-            .upgrade()
-            .expect("The object is no longer shared.")
-    }
-}
-
-impl PerformanceOptionsCallbackClass for PerformanceOptionsSoundLevelOfDetailOption {
-    fn performance_options_callback_class_base(&self) -> &PerformanceOptionsCallbackClassBase {
-        &self.base.base
-    }
-    fn performance_options_callback_class_rc(&self) -> Rc<dyn PerformanceOptionsCallbackClass> {
-        self.rc()
-    }
-    fn apply(&self, value: f32) {
-        PerformanceOptions::set_enum_value(
-            PerformanceOptionsEnumOptionType::SoundLevelOfDetail,
-            value,
-        );
-        ArchetypeClientIniSound::set_lod_level(FloatConversion::float_to_int(
-            ((1.0 - value) * 2.0).floor(),
-        ));
-    }
-}
-
-impl PerformanceOptionsEnumOption for PerformanceOptionsSoundLevelOfDetailOption {
     fn performance_options_enum_option_base(&self) -> &PerformanceOptionsEnumOptionBase {
         &self.base
     }
