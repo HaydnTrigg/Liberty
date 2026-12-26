@@ -28,7 +28,7 @@ use liberty_files::profile::ProfileFile;
 use liberty_game::GameRandom;
 use liberty_game::common::ArchetypeIClientObjectFactory;
 use liberty_game::common::DataConfig;
-use liberty_game::common::GdiTextContext;
+use liberty_game::common::RichTextContext;
 use liberty_game::common::RichTextLayout;
 use liberty_game::common::Timing;
 use liberty_graphics::BuffersInfo;
@@ -37,7 +37,6 @@ use liberty_graphics::RenderPipeline;
 use liberty_graphics::textures::TextureLibrary;
 use liberty_platform::Log;
 use liberty_platform::LogSeverity;
-use liberty_platform::interop::gdi;
 use liberty_rendering::interop::RenderHost;
 use std::rc::Rc;
 
@@ -113,7 +112,7 @@ fn start_rendering(width: i32, height: i32) {
 
 fn start_data(width: i32, height: i32) {
     DataFolder::open("..\\DATA");
-    gdi::set_font_folder(&DataFolder::path("FONTS"));
+    liberty_platform::fonts::set_font_folder(&DataFolder::path("FONTS"));
     PerformanceOptions::with_enum_values(|values| values.borrow_mut().fill(1.0));
     let config = ClientConfig::current();
     config.debug_option_values.borrow_mut().fill(1);
@@ -135,6 +134,6 @@ fn start_data(width: i32, height: i32) {
     InterfaceSound::startup();
     RichTextLayout::initialize(height);
     RichTextLayout::reinitialize_fonts();
-    GdiTextContext::set_image_root("..\\DATA".to_string());
+    RichTextContext::set_image_root("..\\DATA".to_string());
     LocationController::instance().startup();
 }

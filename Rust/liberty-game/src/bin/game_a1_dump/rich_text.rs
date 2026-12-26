@@ -14,7 +14,6 @@ use liberty_game::common::FormattedArgumentType;
 use liberty_game::common::FormattedStringIds;
 use liberty_game::common::FormattedText;
 use liberty_game::common::FormattedTextNavigationMarker;
-use liberty_game::common::GdiTextContext;
 use liberty_game::common::GoodId;
 use liberty_game::common::ImageNode;
 use liberty_game::common::JustifyNode;
@@ -30,6 +29,7 @@ use liberty_game::common::RenderDisplayList;
 use liberty_game::common::RenderDisplayListBase;
 use liberty_game::common::ReputationGroupId;
 use liberty_game::common::RichTextArea;
+use liberty_game::common::RichTextContext;
 use liberty_game::common::RichTextLayout;
 use liberty_game::common::ScreenProjection;
 use liberty_game::common::ScreenRectangle;
@@ -52,7 +52,6 @@ use liberty_game::common::TextStyle;
 use liberty_game::common::VisualSize;
 use liberty_platform::FloatConversion;
 use liberty_platform::interop::Rect;
-use liberty_platform::interop::gdi;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -1907,10 +1906,10 @@ fn dump_conversions(out: &mut String) {
     }
 }
 
-fn dump_gdi(out: &mut String) {
-    let _ = writeln!(out, "RICH TEXT gdi");
+fn dump_fonts(out: &mut String) {
+    let _ = writeln!(out, "RICH TEXT fonts");
     #[cfg(not(target_arch = "wasm32"))]
-    gdi::set_font_folder(&liberty_files::DataFolder::path("FONTS"));
+    liberty_platform::fonts::set_font_folder(&liberty_files::DataFolder::path("FONTS"));
     RichTextLayout::initialize(768);
     let faces = [
         ("Arial Unicode MS", 22),
@@ -1926,9 +1925,8 @@ fn dump_gdi(out: &mut String) {
         RichTextLayout::set_standard_font(index, &description);
     }
     RichTextLayout::reinitialize_fonts();
-    let context = GdiTextContext::new();
-    let device = gdi::create_compatible_dc(0);
-    context.bind_to_dc(device);
+    let context = RichTextContext::new();
+    context.set_bound(true);
     let dynamic: Rc<dyn TextRenderContext> = context.clone();
     for flags in [0u8, 1, 2, 4, 8, 9, 0x10, 0x18, 0x19, 0x20] {
         context.set_current_attributes(&TextRenderAttributes::new_new_flags_new_color(
@@ -1980,7 +1978,6 @@ fn dump_gdi(out: &mut String) {
             );
         }
     }
-    gdi::delete_dc(device);
 }
 
 pub fn dump(out: &mut String) {
@@ -1989,7 +1986,7 @@ pub fn dump(out: &mut String) {
     dump_formatted_text(out);
     dump_layout(out);
     dump_conversions(out);
-    if std::env::var("LIBERTY_A1_GDI").is_ok_and(|value| value == "1") {
-        dump_gdi(out);
+    if std::env::var("LIBERTY_A1_FONTS").is_ok_and(|value| value == "1") {
+        dump_fonts(out);
     }
 }

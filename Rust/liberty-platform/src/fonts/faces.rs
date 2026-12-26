@@ -29,8 +29,8 @@ pub type FontList = Box<dyn Fn() -> Vec<String>>;
 
 pub type FontReader = Box<dyn Fn(&str) -> Option<Vec<u8>>>;
 
-#[derive(Clone, Copy)]
-pub struct Line {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FontLine {
     pub position: i32,
     pub thickness: i32,
 }
@@ -48,11 +48,7 @@ pub struct FaceData {
     pub units_per_em: i32,
     pub ascent: i32,
     pub descent: i32,
-    pub external_leading: i32,
-    pub average_char_width: i32,
-    pub max_char_width: i32,
-    pub underline: Line,
-    pub strikeout: Line,
+    pub underline: FontLine,
     pub vertical_metrics: Vec<VerticalMetrics>,
     pub linear_thresholds: Vec<u8>,
 }
@@ -90,6 +86,7 @@ thread_local! {
 }
 
 pub fn set_font_source(list: FontList, read: FontReader) {
+    super::forget_fonts();
     REGISTRY.with(|registry| {
         *registry.borrow_mut() = Registry {
             source: Some(Source { list, read }),
@@ -173,6 +170,7 @@ fn is_font_file(name: &str) -> bool {
 }
 
 pub fn select(face_name: &str, bold: bool, italic: bool) -> Option<Selection> {
+    ensure_family(FALLBACK_FAMILIES[0]);
     let requested = face_name.trim().to_lowercase();
     if let Some(selection) = select_family(&requested, bold, italic) {
         return Some(selection);
@@ -285,35 +283,21 @@ fn parse(bytes: Vec<u8>, index: u32) -> Option<FaceData> {
         })
         .filter(|&(ascent, descent)| ascent + descent != 0)
         .unwrap_or((ascender, -descender));
-    let default_line = Line {
-        position: units_per_em / 4,
-        thickness: units_per_em / 20,
-    };
     Some(FaceData {
         family: family_name(&tables).unwrap_or_default(),
         units_per_em,
         ascent,
         descent,
-        external_leading: hhea.line_gap().to_i16() as i32
-            - (ascent + descent - (ascender - descender)),
-        average_char_width: os2
-            .as_ref()
-            .map_or(units_per_em / 2, |os2| os2.x_avg_char_width() as i32),
-        max_char_width: head.x_max() as i32 - head.x_min() as i32,
         underline: tables.post().ok().map_or(
-            Line {
+            FontLine {
                 position: -units_per_em / 10,
-                ..default_line
+                thickness: units_per_em / 20,
             },
-            |post| Line {
+            |post| FontLine {
                 position: post.underline_position().to_i16() as i32,
                 thickness: post.underline_thickness().to_i16() as i32,
             },
         ),
-        strikeout: os2.as_ref().map_or(default_line, |os2| Line {
-            position: os2.y_strikeout_position() as i32,
-            thickness: os2.y_strikeout_size() as i32,
-        }),
         vertical_metrics: tables
             .table_data(Tag::new(b"VDMX"))
             .and_then(|table| vertical_metrics(table.as_bytes()))

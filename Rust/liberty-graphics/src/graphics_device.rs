@@ -13,8 +13,8 @@ use crate::shaders::ShaderCode;
 use crate::{AntiAliasing, PixelRectangle};
 use glam::Vec4;
 
-const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
-const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
+pub(crate) const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8Unorm;
+pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const VERTEX_RING_SIZE: u64 = 4 << 20;
 const INDEX_RING_SIZE: u64 = 1 << 20;
 const CONSTANT_RING_SIZE: u64 = 256 << 10;

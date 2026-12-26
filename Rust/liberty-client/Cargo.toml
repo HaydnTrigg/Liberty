@@ -49,6 +49,7 @@ liberty-network = { path = "../liberty-network" }
 liberty-physics = { path = "../liberty-physics" }
 indexmap.workspace = true
 bytemuck.workspace = true
+epaint.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 pollster.workspace = true

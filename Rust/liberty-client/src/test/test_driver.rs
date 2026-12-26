@@ -89,8 +89,8 @@ use liberty_platform::VirtualKey;
 use liberty_platform::WindowMessage;
 use liberty_platform::clock;
 use liberty_platform::eq_ignore_case;
-use liberty_platform::interop::gdi;
 use liberty_platform::interop::user32;
+use liberty_rendering::interop::RenderHost;
 use liberty_video::MoviePlayer;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -149,9 +149,8 @@ impl TestDriver {
     pub const FRAME_WARMUP: i32 = 30;
     pub const TEST_ACCOUNT: &str = "LibertyTestAccount";
     pub const TEST_CHARACTER: &str = "TestPilot";
-    const PRINT_WINDOW_CLIENT_ONLY: u32 = 1;
-    const PRINT_WINDOW_RENDER_FULL_CONTENT: u32 = 2;
-    const BITMAP_FILE_TYPE: u16 = 0x4D42;
+    const BITMAP_HEADERS_SIZE: u32 = 14 + 40;
+    const BITMAP_INFO_SIZE: u32 = 40;
     pub const DEFAULT_TEST_SERVER_NAME: &str = "LibertyTest";
     pub const TEST_SERVER_DESCRIPTION: &str = "Liberty test routes";
     const SCENE_NAMES: [&str; 3] = ["menu", "base", "space"];
@@ -412,50 +411,20 @@ impl TestDriver {
             return None;
         }
         let (width, height) = (client.right, client.bottom);
-
-        let screen = gdi::get_dc(window);
-        let memory = gdi::create_compatible_dc(screen);
-        let mut bits = 0;
-        let bitmap =
-            gdi::create_dib_section(screen, &Self::bitmap_header(width, height), &mut bits);
-        let old = gdi::select_object(memory, bitmap);
-        let taken = bitmap != 0
-            && gdi::print_window(
-                window,
-                memory,
-                Self::PRINT_WINDOW_CLIENT_ONLY | Self::PRINT_WINDOW_RENDER_FULL_CONTENT,
-            );
-        gdi::select_object(memory, old);
-        let pixels = taken.then(|| {
-            let mut bytes = vec![0u8; (width * height) as usize * 4];
-            let mut info = gdi::BitmapInfo {
-                bmi_header: Self::bitmap_header(width, height),
-                ..Default::default()
-            };
-            gdi::get_dib_bits(screen, bitmap, 0, height as u32, &mut bytes, &mut info);
-            bytes
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|pixel| u32::from_le_bytes([pixel[0], pixel[1], pixel[2], pixel[3]]))
-                .collect::<Vec<_>>()
-        });
-        gdi::delete_dc(memory);
-        gdi::release_dc(window, screen);
-        if bitmap != 0 {
-            gdi::delete_object(bitmap);
+        if !RenderHost::started() {
+            return None;
         }
-        pixels.map(|pixels| (pixels, width, height))
-    }
-    fn bitmap_header(width: i32, height: i32) -> gdi::BitmapInfoHeader {
-        gdi::BitmapInfoHeader {
-            bi_size: 40,
-            bi_width: width,
-            bi_height: -height,
-            bi_planes: 1,
-            bi_bit_count: 32,
-            ..Default::default()
+        let (frame_width, frame_height, frame) = RenderHost::pipeline()
+            .try_borrow_mut()
+            .ok()?
+            .read_frame_pixels()?;
+        let mut pixels = vec![0u32; (width * height) as usize];
+        for y in 0..frame_height.min(height) {
+            for x in 0..frame_width.min(width) {
+                pixels[(y * width + x) as usize] = frame[(y * frame_width + x) as usize];
+            }
         }
+        Some((pixels, width, height))
     }
     pub fn capture(name: &str) -> bool {
         let Some(folder) = Self::variable("LIBERTY_USER_DATA") else {
@@ -465,19 +434,19 @@ impl TestDriver {
             return false;
         };
 
-        let header = gdi::BitmapInfoHeader {
-            bi_size_image: pixels.len() as u32 * 4,
-            ..Self::bitmap_header(width, height)
-        };
-        let off_bits = 14 + 40;
-        let file_header = gdi::BitmapFileHeader {
-            bf_type: Self::BITMAP_FILE_TYPE,
-            bf_off_bits: off_bits,
-            bf_size: off_bits + header.bi_size_image,
-            ..Default::default()
-        };
-        let mut file = file_header.to_bytes().to_vec();
-        file.extend_from_slice(&header.to_bytes());
+        let image_size = pixels.len() as u32 * 4;
+        let off_bits = Self::BITMAP_HEADERS_SIZE;
+        let mut file = b"BM".to_vec();
+        for value in [off_bits + image_size, 0, off_bits, Self::BITMAP_INFO_SIZE] {
+            file.extend_from_slice(&value.to_le_bytes());
+        }
+        file.extend_from_slice(&width.to_le_bytes());
+        file.extend_from_slice(&(-height).to_le_bytes());
+        file.extend_from_slice(&1u16.to_le_bytes());
+        file.extend_from_slice(&32u16.to_le_bytes());
+        for value in [0, image_size, 0, 0, 0, 0] {
+            file.extend_from_slice(&value.to_le_bytes());
+        }
         file.extend(pixels.iter().flat_map(|pixel| pixel.to_le_bytes()));
         FileSystem::write_all_bytes(&format!("{folder}\\{name}.bmp"), &file).is_ok()
     }

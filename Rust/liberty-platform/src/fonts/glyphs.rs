@@ -6,7 +6,7 @@ use skrifa::raw::TableProvider;
 use skrifa::raw::tables::gasp::GaspRangeBehavior;
 use skrifa::{DrawMemory, GlyphId, HintOptions, PathSink, RasterTarget, ScalerFont};
 
-use super::fonts::{FaceData, VerticalMetrics};
+use super::faces::{FaceData, VerticalMetrics};
 
 const MINIMUM_PIXELS_PER_EM: i32 = 2;
 
@@ -61,7 +61,7 @@ pub struct ScaledFace {
     scaler: ScalerFont,
     scale: i64,
     smooth: bool,
-    pub pixels_per_em: i32,
+    pixels_per_em: i32,
     pub ascent: i32,
     pub descent: i32,
 }

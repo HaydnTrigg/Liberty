@@ -61,8 +61,8 @@ impl IFont for FakeFont {
         self.height as f32 / 600.0
     }
 
-    fn get_font_handle(&self) -> isize {
-        0
+    fn get_raster_font(&self) -> Option<Rc<liberty_platform::fonts::Font>> {
+        None
     }
 
     fn get_char_width(&self, character: u16) -> f32 {
@@ -95,14 +95,6 @@ impl IFont for FakeFont {
             width += Self::width(*unit);
         }
         TextSize::new_width_height(width.ceil() as u32, self.height as u32)
-    }
-
-    fn get_raster_size(&self, text: Option<&str>, length: i32) -> TextSize {
-        self.get_size(text, length)
-    }
-
-    fn get_raster_scale(&self) -> f32 {
-        1.0
     }
 
     fn count_fit(&self, width: u32, text: &str, length: i32) -> i32 {
@@ -275,7 +267,7 @@ pub fn dump(setup: &Setup, out: &mut String) {
     config.debug_option_values.borrow_mut().fill(1);
     config.debug_option_values.borrow_mut()[ConfigOption::LikePetal as usize] = 0;
     #[cfg(not(target_arch = "wasm32"))]
-    liberty_platform::interop::gdi::set_font_folder(&DataFolder::path("FONTS"));
+    liberty_platform::fonts::set_font_folder(&DataFolder::path("FONTS"));
     dump_rgba(out);
     dump_wstring(out);
     dump_strings(setup, out);
@@ -332,11 +324,6 @@ fn dump_rgba(out: &mut String) {
         b(QuadGroup::new(5) == QuadGroup::new(5)),
         liberty_platform::DacomCrc::compute_str("font")
     );
-    for value in [
-        0u32, 1, 2, 3, 5, 63, 64, 65, 127, 128, 129, 255, 256, 257, 1000, 4096, 5000,
-    ] {
-        let _ = writeln!(out, "power {value} {}", Font::next_power_of_two(value));
-    }
 }
 
 fn dump_wstring(out: &mut String) {

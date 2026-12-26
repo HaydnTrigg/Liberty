@@ -1,16 +1,14 @@
+use crate::common::DisplayManager;
 use crate::common::GlCapability;
 use crate::common::OpenGl;
 use crate::common::PrimitiveMode;
-use crate::common::QuadCache;
 use crate::common::Required;
 use crate::common::Rgba;
-use crate::images::BigImage;
-use crate::images::BigImageDescription;
-use crate::images::BigImageSource;
-use crate::images::UpdatableBigImageBase;
+use crate::common::RichImage;
+use crate::common::TextMesh;
+use crate::common::text_color;
 use crate::interface::IWindowSetup;
 use crate::interface::RichTextAlignment;
-use crate::interface::RichTextDeviceContext;
 use crate::interface::UIPageScrollParameters;
 use crate::interface::UIScroll;
 use crate::interface::Window3D;
@@ -28,20 +26,16 @@ use crate::interface::window3_d_update_disabled;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
 use glam::{Affine3, Vec3};
-use liberty_files::file_systems::GeneralResult;
-use liberty_game::common::GdiTextContext;
 use liberty_game::common::RenderDisplayList;
 use liberty_game::common::RenderDisplayListBase;
+use liberty_game::common::RichTextContext;
+use liberty_game::common::RichTextItem;
 use liberty_game::common::StringId;
 use liberty_game::common::TextRenderContext;
 use liberty_graphics::CullMode;
-use liberty_graphics::PipelineTexture;
-use liberty_graphics::PixelFormat;
+use liberty_graphics::TextBlend;
 use liberty_platform::FloatConversion;
-use liberty_platform::Log;
 use liberty_platform::interop::Rect;
-use liberty_platform::interop::gdi;
-use liberty_platform::interop::gdi::BitmapInfo;
 use liberty_rendering::PipelineExtensions;
 use liberty_rendering::interop::RenderHost;
 use std::any::Any;
@@ -69,12 +63,11 @@ pub struct BaseRichTextWindowBase {
     pub scroll_y: Cell<i32>,
     pub lines: Rc<dyn RenderDisplayList>,
     pub text_height: Cell<i32>,
-    pub text_context: Rc<GdiTextContext>,
+    pub text_context: Rc<RichTextContext>,
     #[cfg(feature = "testing")]
     pub test_context: RefCell<Option<Rc<dyn TextRenderContext>>>,
-    pub text_bitmap: Rc<RichTextDeviceContext>,
-    pub pitch: Cell<i32>,
-    pub image: RefCell<Option<Rc<dyn UpdatableBigImageBase>>>,
+    pub surface: Cell<(i32, i32)>,
+    pub items: RefCell<Vec<RichTextItem>>,
     pub vertical_scroll_bar: RefCell<Option<Rc<dyn UIScroll>>>,
     pub scroll_size: f32,
     pub margin: Cell<f32>,
@@ -123,12 +116,11 @@ impl BaseRichTextWindowBase {
             scroll_y: Cell::new(0),
             lines: RenderDisplayListBase::new_rc(),
             text_height: Cell::new(0),
-            text_context: GdiTextContext::new(),
+            text_context: RichTextContext::new(),
             #[cfg(feature = "testing")]
             test_context: RefCell::new(None),
-            text_bitmap: RichTextDeviceContext::new(),
-            pitch: Cell::new(0),
-            image: RefCell::new(None),
+            surface: Cell::new((0, 0)),
+            items: RefCell::new(Vec::new()),
             vertical_scroll_bar: RefCell::new(None),
             scroll_size: 0.02,
             margin: Cell::new(0.002),
@@ -404,52 +396,18 @@ pub trait BaseRichTextWindow: WindowControl {
             .set(screen_rectangle.right - screen_rectangle.left);
         base.pixel_height
             .set(screen_rectangle.bottom - screen_rectangle.top);
-        let bitmap_width = BaseRichTextWindowBase::power_of_two(base.pixel_width.get());
-        let bitmap_height = BaseRichTextWindowBase::power_of_two(base.pixel_height.get());
-        let bitmap = &base.text_bitmap;
-        if bitmap_height > 0
-            && bitmap_width > 0
-            && (bitmap.height.get() != bitmap_height || bitmap.width.get() != bitmap_width)
-        {
-            bitmap.release();
-            bitmap.create(bitmap_width, bitmap_height);
+        let surface = (
+            BaseRichTextWindowBase::power_of_two(base.pixel_width.get()),
+            BaseRichTextWindowBase::power_of_two(base.pixel_height.get()),
+        );
+        if surface.0 > 0 && surface.1 > 0 && base.surface.get() != surface {
+            base.surface.set(surface);
             base.dirty_image.set(true);
-            base.pitch.set(bitmap.width.get() * 4);
-
-            let pixels = vec![0u8; (base.pitch.get() * bitmap.height.get()) as usize];
-            let source_format = PixelFormat::A8R8G8B8;
-            let texture_format = PixelFormat::A8R8G8B8;
-            let callback = Rc::new(
-                |texture: &PipelineTexture,
-                 color: u32,
-                 rectangle: &Rc<crate::images::BigImageRectangle>,
-                 uvs: &mut [crate::images::BigImageUv]| {
-                    QuadCache::draw_image(texture.clone(), color, rectangle, uvs)
-                },
-            );
-            let image_description = BigImageDescription::new(
-                Some(RenderHost::pipeline()),
-                Some(RenderHost::textures()),
-                texture_format,
-                BigImageSource {
-                    bits: &pixels,
-                    format: source_format,
-                    width: bitmap.width.get(),
-                    height: bitmap.height.get(),
-                    stride: base.pitch.get(),
-                },
-                Some(callback),
-            );
-            if let Some(instance) = BigImage::create(&image_description) {
-                *base.image.borrow_mut() = Some(instance);
-            } else {
-                Log::error("Failed to create BigImage instance.");
-            }
         }
         if old_width != base.pixel_width.get() || old_height != base.pixel_height.get() {
             self.invalidate(true, true);
         }
-        base.text_context.bind_to_dc(bitmap.device_context.get());
+        base.text_context.set_bound(base.surface.get().0 > 0);
     }
     fn invalidate(&self, image: bool, layout: bool) {
         let base = self.base_rich_text_window_base();
@@ -462,7 +420,7 @@ pub trait BaseRichTextWindow: WindowControl {
     }
     fn layout(&self) {
         let base = self.base_rich_text_window_base();
-        if base.text_bitmap.device_context.get() == 0 || !base.dirty_layout.get() {
+        if base.surface.get().0 == 0 || !base.dirty_layout.get() {
             return;
         }
 
@@ -513,8 +471,7 @@ pub fn base_rich_text_window_layout_lines<This: BaseRichTextWindow + ?Sized>(_th
 pub fn base_rich_text_window_delete<This: BaseRichTextWindow + ?Sized>(this: &This) {
     let base = this.base_rich_text_window_base();
     base.tip.delete();
-    *base.image.borrow_mut() = None;
-    base.text_bitmap.delete();
+    base.items.borrow_mut().clear();
     base.text_context.delete();
     base.lines.delete();
     window_control_delete(this);
@@ -578,20 +535,7 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
         && base.pixel_width.get() > 0
         && base.pixel_height.get() > 0
     {
-        let bitmap = &base.text_bitmap;
-        gdi::select_clip_rgn(bitmap.device_context.get(), 0);
-        let all = Rect {
-            left: 0,
-            top: 0,
-            right: bitmap.width.get(),
-            bottom: bitmap.height.get(),
-        };
-        let brush = gdi::create_solid_brush(0x000000);
-        gdi::fill_rect(bitmap.device_context.get(), &all, brush);
-        if brush != 0 {
-            gdi::delete_object(brush);
-        }
-
+        base.text_context.begin_items();
         if let Some(scroll_bar) = base.vertical_scroll_bar() {
             scroll_bar.set_page(base.pixel_height.get() as f32);
             scroll_bar.set_step((base.pixel_height.get() / 10) as f32);
@@ -613,76 +557,16 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
         base.context().set_position_y(0);
         base.context().set_position_x(0);
         base.lines.execute(&base.context(), true);
-
-        let rows = bitmap.height.get();
-        let size = rows * base.pitch.get();
-        let mut pixels = vec![0u8; size as usize];
-        let mut bitmap_info = BitmapInfo::default();
-        bitmap_info.bmi_header.bi_size = 40;
-        bitmap_info.bmi_header.bi_width = bitmap.width.get();
-        bitmap_info.bmi_header.bi_height = -rows;
-        bitmap_info.bmi_header.bi_planes = 1;
-        bitmap_info.bmi_header.bi_bit_count = 32;
-        bitmap_info.bmi_header.bi_size_image = size as u32;
-        gdi::select_object(bitmap.device_context.get(), bitmap.previous_object.get());
-        let copied = gdi::get_dib_bits(
-            bitmap.device_context.get(),
-            bitmap.bitmap.get(),
-            0,
-            rows as u32,
-            &mut pixels,
-            &mut bitmap_info,
-        );
-        gdi::select_object(bitmap.device_context.get(), bitmap.bitmap.get());
-        if copied != 0 {
-            for pixel in pixels.as_chunks_mut::<4>().0 {
-                if u32::from_le_bytes(*pixel) & 0xF8F8F8 != 0 {
-                    pixel[3] = 0xFF;
-                }
-            }
-        }
-
-        let image = base.image.borrow().clone();
-        if !base.frozen.get()
-            && let Some(image) = image
-        {
-            if image.update_textures(
-                &mut pixels,
-                PixelFormat::A8R8G8B8,
-                bitmap.width.get() as u32,
-                bitmap.height.get() as u32,
-                base.pitch.get(),
-            ) == GeneralResult::Ok
-            {
-                base.dirty_image.set(false);
-            } else {
-                Log::error("Failed to set BigImage from a buffer.");
-            }
+        let items = base.text_context.take_items();
+        if !base.frozen.get() && base.surface.get().0 > 0 {
+            *base.items.borrow_mut() = items;
+            base.dirty_image.set(false);
         }
     }
 
     this.draw_model();
-    let image = base.image.borrow().clone();
-    if let Some(image) = image {
-        let mut white = Vec3::new(1.0, 1.0, 1.0);
-        image.set_alpha(1.0);
-        image.set_color(&mut white);
-
-        let screen_rectangle = base.screen_rectangle.get();
-        let destination = Rect {
-            top: screen_rectangle.top,
-            left: screen_rectangle.left,
-            bottom: screen_rectangle.bottom + 1,
-            right: screen_rectangle.right + 1,
-        };
-        let source = Rect {
-            top: 0,
-            left: 0,
-            bottom: screen_rectangle.bottom - screen_rectangle.top + 1,
-            right: screen_rectangle.right - screen_rectangle.left + 1,
-        };
-        image.render_rects(Some(source), destination);
-
+    if base.surface.get().0 > 0 {
+        draw_items(base);
         if base.outline.get() {
             OpenGl::disable(GlCapability::DepthTest);
             OpenGl::disable(GlCapability::CullFace);
@@ -704,6 +588,85 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
         }
     }
     this.draw_own();
+}
+
+fn draw_items(base: &BaseRichTextWindowBase) {
+    let screen = base.screen_rectangle.get();
+    let pane = DisplayManager::window_pane();
+    let (width, height) = base.surface.get();
+    let bounds = Rect {
+        left: screen.left,
+        top: screen.top,
+        right: screen.left + width.min(base.pixel_width.get() + 1),
+        bottom: screen.top + height.min(base.pixel_height.get() + 1),
+    };
+    let bounds = intersect(
+        bounds,
+        Rect {
+            left: pane.left,
+            top: pane.top,
+            right: pane.right,
+            bottom: pane.bottom,
+        },
+    );
+    let clip_of = |clip: &Option<Rect>| {
+        clip.map_or(bounds, |clip| {
+            intersect(
+                bounds,
+                Rect {
+                    left: clip.left + screen.left,
+                    top: clip.top + screen.top,
+                    right: clip.right + screen.left,
+                    bottom: clip.bottom + screen.top,
+                },
+            )
+        })
+    };
+    let mut mesh = TextMesh::default();
+    for item in base.items.borrow().iter() {
+        match item {
+            RichTextItem::Text {
+                font,
+                x,
+                y,
+                color,
+                units,
+                clip,
+            } => mesh.text(
+                font,
+                screen.left + x,
+                screen.top + y,
+                units,
+                text_color(*color as u8, (*color >> 8) as u8, (*color >> 16) as u8, 255),
+                clip_of(clip),
+            ),
+            RichTextItem::Image { image, area, clip } => mesh.image(
+                &RichImage {
+                    id: image.id,
+                    width: image.base.width.get() as i32,
+                    height: image.base.height.get() as i32,
+                    pixels: &image.pixels,
+                },
+                Rect {
+                    left: area.left + screen.left,
+                    top: area.top + screen.top,
+                    right: area.right + screen.left,
+                    bottom: area.bottom + screen.top,
+                },
+                clip_of(clip),
+            ),
+        }
+    }
+    mesh.draw(TextBlend::Rich);
+}
+
+fn intersect(left: Rect, right: Rect) -> Rect {
+    Rect {
+        left: left.left.max(right.left),
+        top: left.top.max(right.top),
+        right: left.right.min(right.right),
+        bottom: left.bottom.min(right.bottom),
+    }
 }
 
 pub fn base_rich_text_window_handle_command<This: BaseRichTextWindow + ?Sized>(
