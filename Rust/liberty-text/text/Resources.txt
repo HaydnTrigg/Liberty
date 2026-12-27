@@ -1347,6 +1347,11 @@ S 2479 CONFINE TARGET MARKERS
 S 2480 Keep target brackets and off-screen arrows inside the interface width instead of the whole window.
 S 2481 INTRO MOVIES
 S 2482 Plays the intro movies when the game starts.
+S 2483 NETWORK QUALITY
+S 2484 How closely other ships follow the server in multiplayer; higher uses more bandwidth. Takes effect at the next log in.
+S 2485 LOW
+S 2486 MEDIUM
+S 2487 HIGH
 S 2500 >>> Objective strings
 S 2501 (Optional)
 S 2502  

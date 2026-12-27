@@ -76,6 +76,7 @@ use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
 use liberty_game::common::ClientId;
 use liberty_game::common::GameMode;
+use liberty_game::common::NetworkQuality;
 use liberty_game::common::OrientationMatrices;
 use liberty_game::common::ParagraphNode;
 use liberty_game::common::RenderDisplayList;
@@ -227,6 +228,9 @@ impl NeuroNetPreferences {
     pub const IDS_OPTION_CONFINE_TARGET_MARKERS_TIP: StringId = StringId(2480);
     pub const IDS_OPTION_INTRO_MOVIES: StringId = StringId(2481);
     pub const IDS_OPTION_INTRO_MOVIES_TIP: StringId = StringId(2482);
+    pub const IDS_OPTION_NETWORK_QUALITY: StringId = StringId(2483);
+    pub const IDS_OPTION_NETWORK_QUALITY_TIP: StringId = StringId(2484);
+    pub const IDS_NETWORK_QUALITY: [StringId; 3] = [StringId(2485), StringId(2486), StringId(2487)];
     pub const IDS_OPTION_PERFORMANCE_METRICS: StringId = StringId(2474);
     pub const IDS_OPTION_PERFORMANCE_METRICS_TIP: StringId = StringId(2475);
     pub const IDS_PERFORMANCE_METRICS: [StringId; 3] =
@@ -251,11 +255,12 @@ impl NeuroNetPreferences {
     pub const PERF_OPTIONS_FILE: &str = "PerfOptions.ini";
     pub const OPTION_ROW_COUNT: i32 = 14;
     const REMOVED_OPTIONS: [StringId; 3] = [StringId(1671), StringId(1914), StringId(1915)];
-    const CHOICE_OPTIONS: [StringId; 4] = [
+    const CHOICE_OPTIONS: [StringId; 5] = [
         Self::IDS_OPTION_RESOLUTION,
         Self::IDS_OPTION_WINDOW_MODE,
         Self::IDS_OPTION_ANTI_ALIASING,
         Self::IDS_OPTION_PERFORMANCE_METRICS,
+        Self::IDS_OPTION_NETWORK_QUALITY,
     ];
     pub const SCROLLED_ROW_SHIFT: f32 = -0.025;
     pub const KEY_ROW_COUNT: i32 = 12;
@@ -650,6 +655,9 @@ impl NeuroNetPreferences {
     }
     fn performance_metrics_name(metrics: PerformanceMetrics) -> String {
         ResourceStrings::load(Self::IDS_PERFORMANCE_METRICS[metrics.index()], 64)
+    }
+    fn network_quality_name(quality: NetworkQuality) -> String {
+        ResourceStrings::load(Self::IDS_NETWORK_QUALITY[quality.index()], 64)
     }
     fn apply_chosen_display(&self) -> bool {
         let display = ClientConfig::current().display.clone();
@@ -1386,6 +1394,7 @@ impl NeuroNetPreferences {
         self.add_anti_aliasing();
         self.add_interface_bounds();
         self.add_intro_movies();
+        self.add_network_quality();
         self.move_difficulty();
         for (_, options) in pages {
             let mut options = options.borrow_mut();
@@ -1520,6 +1529,18 @@ impl NeuroNetPreferences {
         movies.tool_tip_ids.set(Self::IDS_OPTION_INTRO_MOVIES_TIP);
         movies.default_percent.set(100);
         self.interface_options.borrow_mut().push(movies);
+    }
+    fn add_network_quality(&self) {
+        let quality = PreferenceOption::new();
+        quality.ids.set(Self::IDS_OPTION_NETWORK_QUALITY);
+        quality
+            .tool_tip_ids
+            .set(Self::IDS_OPTION_NETWORK_QUALITY_TIP);
+        quality
+            .default_percent
+            .set(NetworkQuality::default().index() as i32);
+        quality.is_slider.set(true);
+        self.interface_options.borrow_mut().push(quality);
     }
     fn move_difficulty(&self) {
         let mut options = self.video_options.borrow_mut();
@@ -1841,6 +1862,15 @@ impl NeuroNetPreferences {
                         &Self::performance_metrics_name(metrics),
                     );
                 }
+                Self::IDS_OPTION_NETWORK_QUALITY => {
+                    let quality = PerformanceOptions::network_quality();
+                    controls.show_choice(
+                        row,
+                        NetworkQuality::ALL.len(),
+                        quality.index() as i32,
+                        &Self::network_quality_name(quality),
+                    );
+                }
                 Self::IDS_OPTION_DIFFICULTY => {
                     let scale =
                         applied_value(&PerformanceOptions::require_callback_ids_name(option_ids));
@@ -1976,6 +2006,15 @@ impl NeuroNetPreferences {
                         metrics.value(),
                     );
                     self.show_chosen(row, value, &Self::performance_metrics_name(metrics));
+                }
+            }
+            Self::IDS_OPTION_NETWORK_QUALITY => {
+                if let Some(&quality) = NetworkQuality::ALL.get(value.max(0) as usize) {
+                    set_option_value(
+                        &PerformanceOptions::require_callback(PerformanceOptions::NETWORK_QUALITY),
+                        quality.value(),
+                    );
+                    self.show_chosen(row, value, &Self::network_quality_name(quality));
                 }
             }
             Self::IDS_OPTION_GAMMA if row >= 0 => {
@@ -2418,6 +2457,9 @@ impl NeuroNetPreferences {
     pub fn get_option_row_value(option: &Rc<PreferenceOption>) -> f32 {
         if option.ids.get() == Self::IDS_OPTION_PERFORMANCE_METRICS {
             return PerformanceMetrics::current().value();
+        }
+        if option.ids.get() == Self::IDS_OPTION_NETWORK_QUALITY {
+            return PerformanceOptions::network_quality().value();
         }
         let Some(callback) = PerformanceOptions::find_callback_ids_name(option.ids.get()) else {
             return -1.0;

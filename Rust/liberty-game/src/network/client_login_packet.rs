@@ -1,3 +1,4 @@
+use crate::common::NetworkQuality;
 use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketResult;
@@ -51,6 +52,7 @@ impl Packet for ClientLoginPacket {
             || !self.write_bool(data.new_account.get())
             || !self.write_byte(account_length)
             || !self.write_chars(&account, account_length as u32)
+            || !self.write_byte(data.network_quality.get().index() as u8)
         {
             return PacketResult::WriteFailed;
         }
@@ -62,10 +64,13 @@ impl Packet for ClientLoginPacket {
         *self.data.borrow_mut() = data.clone();
         let mut account_length = 0u8;
         let mut account = data.account.borrow().clone();
+        let mut quality = 0u8;
         let result = read_cell(&data.new_account, |value| self.read_bool(value))
             && self.read_byte(&mut account_length)
-            && self.read_chars(&mut account, account_length as u32);
+            && self.read_chars(&mut account, account_length as u32)
+            && self.read_byte(&mut quality);
         *data.account.borrow_mut() = account;
+        data.network_quality.set(NetworkQuality::from_byte(quality));
         if !result {
             return self.cursor().error.get();
         }

@@ -1615,6 +1615,7 @@ pub fn server_stub_login<This: ServerStub + ?Sized>(
             let data = packet.data.borrow();
             *data.account.borrow_mut() = request.account.borrow().clone();
             data.new_account.set(request.new_account.get());
+            data.network_quality.set(request.network_quality.get());
         }
         push(this, packet);
     }

@@ -1,5 +1,6 @@
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::{IniReader, Numbers};
+use liberty_game::common::NetworkQuality;
 use liberty_game::server::{FixedField, ServerModule};
 use liberty_network::Protocol;
 use liberty_platform::{Log, LogSeverity, eq_ignore_case};
@@ -14,6 +15,7 @@ pub struct ServerConfig {
     pub max_players: i32,
     pub allow_pvp: bool,
     pub multiple_characters: bool,
+    pub max_network_quality: NetworkQuality,
     pub experimental: bool,
     pub web_socket_port: i32,
     pub web_socket_certificate: String,
@@ -37,6 +39,7 @@ impl Default for ServerConfig {
             max_players: Protocol::DEFAULT_MAX_PLAYERS,
             allow_pvp: true,
             multiple_characters: true,
+            max_network_quality: NetworkQuality::High,
             experimental: false,
             web_socket_port: Protocol::DEFAULT_WEB_SOCKET_PORT,
             web_socket_certificate: String::new(),
@@ -106,6 +109,8 @@ impl ServerConfig {
                     config.allow_pvp = ini.get_bool(0);
                 } else if ini.is_value("multiple_characters") {
                     config.multiple_characters = ini.get_bool(0);
+                } else if ini.is_value("max_network_quality") {
+                    config.set_max_network_quality(&ini.value());
                 } else if ini.is_value("experimental") {
                     config.experimental = ini.get_bool(0);
                 } else if ini.is_value("websocket_port") {
@@ -135,7 +140,7 @@ impl ServerConfig {
     pub fn write(&self) {
         ServerModule::current().players.build_local_user_directory();
         let text = format!(
-            "[{}]\r\nname = {}\r\ndescription = {}\r\npassword = {}\r\nnew_players = {}\r\ninternet = {}\r\nmax_players = {}\r\npvp = {}\r\nmultiple_characters = {}\r\nexperimental = {}\r\nwebsocket_port = {}\r\nwebsocket_certificate = {}\r\nwebsocket_key = {}\r\nwebsocket_acme = {}\r\nwebsocket_acme_email = {}\r\nwebsocket_acme_directory = {}\r\nwebsocket_acme_cache = {}\r\nwebsocket_acme_http_port = {}\r\nwebsocket_acme_root_certificate = {}\r\n",
+            "[{}]\r\nname = {}\r\ndescription = {}\r\npassword = {}\r\nnew_players = {}\r\ninternet = {}\r\nmax_players = {}\r\npvp = {}\r\nmultiple_characters = {}\r\nmax_network_quality = {}\r\nexperimental = {}\r\nwebsocket_port = {}\r\nwebsocket_certificate = {}\r\nwebsocket_key = {}\r\nwebsocket_acme = {}\r\nwebsocket_acme_email = {}\r\nwebsocket_acme_directory = {}\r\nwebsocket_acme_cache = {}\r\nwebsocket_acme_http_port = {}\r\nwebsocket_acme_root_certificate = {}\r\n",
             Self::CONFIG_SECTION,
             self.name,
             self.description,
@@ -145,6 +150,7 @@ impl ServerConfig {
             self.max_players,
             Self::flag(self.allow_pvp),
             Self::flag(self.multiple_characters),
+            self.max_network_quality.name(),
             Self::flag(self.experimental),
             self.web_socket_port,
             self.web_socket_certificate,
@@ -196,6 +202,10 @@ impl ServerConfig {
             }
             "multichar" => {
                 self.multiple_characters = Self::parse_flag(value);
+                true
+            }
+            "quality" => {
+                self.set_max_network_quality(value);
                 true
             }
             "experimental" => {
@@ -270,6 +280,18 @@ impl ServerConfig {
             return false;
         }
         true
+    }
+
+    fn set_max_network_quality(&mut self, value: &str) {
+        match NetworkQuality::parse(value) {
+            Some(quality) => self.max_network_quality = quality,
+            None => Log::write(
+                LogSeverity::Warning,
+                &format!(
+                    "Unknown network quality (max_network_quality): {value}; it must be Low, Medium or High."
+                ),
+            ),
+        }
     }
 
     fn parse_flag(value: &str) -> bool {

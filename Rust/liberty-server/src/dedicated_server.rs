@@ -344,7 +344,7 @@ impl DedicatedServer {
         Log::write(
             LogSeverity::Trace1,
             &format!(
-                "Session \"{}\": {} players, password {}, new players {}, PvP {}, several characters per account {}.",
+                "Session \"{}\": {} players, password {}, new players {}, PvP {}, several characters per account {}, network quality up to {}.",
                 config.name,
                 config.max_players,
                 if !config.password.is_empty() {
@@ -362,7 +362,8 @@ impl DedicatedServer {
                     "on"
                 } else {
                     "off"
-                }
+                },
+                config.max_network_quality.name()
             ),
         );
         true
@@ -382,6 +383,7 @@ impl DedicatedServer {
         info.allow_new_players.set(config.allow_new_players);
         info.multiple_characters.set(config.multiple_characters);
         info.system_lifetime.set(SystemLifetime::Persistent);
+        info.max_network_quality.set(config.max_network_quality);
         info
     }
 
@@ -529,6 +531,8 @@ impl DedicatedServer {
             "  -pvp:<0|1>            allow players to harm other players (default 1)\n",
             "  -multichar:<0|1>      let an account play several characters at once,\n",
             "                        one per client (default 1)\n",
+            "  -quality:<Low|Medium|High>\n",
+            "                        highest network quality clients may ask for (default High)\n",
             "  -experimental:<0|1>   list the server as experimental (default 0)\n",
             "\n",
             "Console:\n",

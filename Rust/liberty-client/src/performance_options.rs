@@ -31,6 +31,7 @@ use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
 use liberty_game::common::GamePaths;
+use liberty_game::common::NetworkQuality;
 use liberty_game::common::RtcSlider;
 use liberty_game::common::StringId;
 use liberty_graphics::AntiAliasing;
@@ -59,6 +60,7 @@ impl PerformanceOptions {
     pub const INTERFACE_WIDTH: &str = "interface_width";
     pub const CONFINE_TARGET_MARKERS: &str = "confine_target_markers";
     pub const INTRO_MOVIES: &str = "intro_movies";
+    pub const NETWORK_QUALITY: &str = "network_quality";
     pub fn with_enum_values<R>(f: impl FnOnce(&RefCell<Vec<f32>>) -> R) -> R {
         PERFORMANCE_OPTIONS_ENUM_VALUES.with(f)
     }
@@ -297,6 +299,14 @@ impl PerformanceOptions {
             ),
             Self::option(
                 PerformanceOptionsCallbackClassBase::new_rc(
+                    Some(Self::NETWORK_QUALITY.to_string()),
+                    None,
+                ),
+                NeuroNetPreferences::IDS_OPTION_NETWORK_QUALITY,
+                NetworkQuality::default().value(),
+            ),
+            Self::option(
+                PerformanceOptionsCallbackClassBase::new_rc(
                     Some("dock_assist".to_string()),
                     Some(Rc::new(Self::set_dock_assist)),
                 ),
@@ -404,6 +414,14 @@ impl PerformanceOptions {
             .applied
             .get()
             > 0.5
+    }
+    pub fn network_quality() -> NetworkQuality {
+        NetworkQuality::from_value(
+            Self::require_callback(Self::NETWORK_QUALITY)
+                .performance_options_callback_class_base()
+                .applied
+                .get(),
+        )
     }
     pub fn set_dock_assist(value: f32) {
         DockAssist::set_enabled(value > 0.5);
