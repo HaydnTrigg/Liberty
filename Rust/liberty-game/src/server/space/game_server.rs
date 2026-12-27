@@ -1203,6 +1203,8 @@ impl IServer for GameServer {
         }
 
         player.ship.set(create.info.base.id.get());
+        #[cfg(feature = "testing")]
+        crate::TestServer::protect();
 
         let launched = PlayerLaunchedMessage::new();
         launched.client.set(client);
