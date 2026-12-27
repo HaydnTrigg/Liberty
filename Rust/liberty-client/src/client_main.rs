@@ -119,7 +119,7 @@ thread_local! {
     static CLIENT_MAIN_CLIENT_VERSION: Cell<u32> = Cell::new(Default::default());
     static CLIENT_MAIN_ZERO_DIFFICULTY_SCALE: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_MUTED: Cell<bool> = Cell::new(Default::default());
-    static CLIENT_MAIN_NO_MOVIES: Cell<bool> = const { Cell::new(false) };
+    static CLIENT_MAIN_MOVIES: Cell<Option<bool>> = const { Cell::new(None) };
     static CLIENT_MAIN_SERVER_CONNECTED: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_SERVER_CONNECTION_LOST: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_RETURN_TO_INTRO: Cell<bool> = Cell::new(Default::default());
@@ -566,8 +566,12 @@ impl ClientMain {
                 Self::set_muted(true);
                 continue;
             }
+            if eq_ignore_case(word, "--movies") {
+                CLIENT_MAIN_MOVIES.set(Some(true));
+                continue;
+            }
             if eq_ignore_case(word, "--no-movies") {
-                CLIENT_MAIN_NO_MOVIES.set(true);
+                CLIENT_MAIN_MOVIES.set(Some(false));
                 continue;
             }
 
@@ -872,6 +876,12 @@ impl ClientMain {
         let mode = DisplayMode::new();
         NeuroNetPreferences::apply_defaults();
         PerformanceOptions::load("PerfOptions.ini", &mode);
+        if let Some(movies) = CLIENT_MAIN_MOVIES.get() {
+            PerformanceOptions::require_callback(PerformanceOptions::INTRO_MOVIES)
+                .performance_options_callback_class_base()
+                .value
+                .set(f32::from(movies));
+        }
         PerformanceOptions::apply_all();
         mode.parse(command_line);
         if !DisplayManager::initialize(Self::main_window(), &mode) {
@@ -883,7 +893,7 @@ impl ClientMain {
             if movie.is_empty()
                 || Self::quit_requested()
                 || Self::skips_movies()
-                || CLIENT_MAIN_NO_MOVIES.get()
+                || !PerformanceOptions::intro_movies()
             {
                 continue;
             }

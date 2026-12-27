@@ -177,6 +177,10 @@ const actions = {
     },
     cursor: message => { screen.style.cursor = message.visible ? "default" : "none"; },
     title: message => { document.title = message.text; },
+    movies: message => {
+        element("movies").checked = message.on;
+        localStorage.setItem("liberty.movies", message.on ? "on" : "off");
+    },
 };
 
 const enterFullScreen = async () => {
@@ -188,9 +192,7 @@ const play = async () => {
     started = true;
     showProgress("Starting");
     const message = { kind: "play", arguments: parameters.get("arguments") ?? "" };
-    if (!element("movies").checked) {
-        message.arguments += " --no-movies";
-    }
+    message.arguments += element("movies").checked ? " --movies" : " --no-movies";
     const transfer = [];
     if (parameters.has("server")) {
         message.arguments += ` -s${parameters.get("server")}`;
