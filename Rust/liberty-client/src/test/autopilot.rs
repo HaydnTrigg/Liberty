@@ -45,6 +45,7 @@ use liberty_game::common::SystemId;
 use liberty_game::common::Universe;
 use liberty_game::common::ai::BehaviorManager;
 use liberty_game::common::ai::BehaviorType;
+use liberty_game::content::ContentModule;
 use liberty_game::content::systems::SystemPaths;
 use liberty_game::server::ConnectionType;
 use liberty_game::server::GotoType;
@@ -294,6 +295,7 @@ impl Autopilot {
         }
         let current = Player::system();
         if current != system
+            && ContentModule::is_loaded()
             && SystemPaths::get_path(current, system, ConnectionType::JumpGate).len() < 2
         {
             let hole = SystemPaths::get_next_jump(current, system, ConnectionType::Any);
