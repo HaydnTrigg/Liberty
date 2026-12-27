@@ -1493,7 +1493,7 @@ impl StarSystem {
                 self.pending_docks.borrow_mut().clear();
             }
 
-            if !GameMode::is_single_player() && !self.observers.borrow().is_empty() {
+            if !GameMode::is_single_player() && self.started.get() {
                 let bullets = self.bullets.borrow().clone();
                 let mut list_index = 0;
                 while list_index < bullets.count() {
