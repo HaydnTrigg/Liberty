@@ -20,18 +20,26 @@ crate::open_enum! {
 
 pub struct MessageBox;
 
+static UNATTENDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 impl MessageBox {
+    pub fn set_unattended(unattended: bool) {
+        UNATTENDED.store(unattended, std::sync::atomic::Ordering::Relaxed);
+    }
     pub fn show(
         owner: isize,
         text: Option<&str>,
         caption: Option<&str>,
         style: MessageBoxStyle,
     ) -> DialogResult {
-        backend::show(owner, text.unwrap_or(""), caption.unwrap_or("Error"), style)
+        let (text, caption) = (text.unwrap_or(""), caption.unwrap_or("Error"));
+        if UNATTENDED.load(std::sync::atomic::Ordering::Relaxed) {
+            return fallback(text, caption, is_yes_no(style));
+        }
+        backend::show(owner, text, caption, style)
     }
 }
 
-#[cfg(not(windows))]
 fn is_yes_no(style: MessageBoxStyle) -> bool {
     (style.0 & 0xF) == MessageBoxStyle::YesNo.0
 }
@@ -152,7 +160,6 @@ mod backend {
     }
 }
 
-#[cfg(not(windows))]
 fn fallback(text: &str, caption: &str, yes_no: bool) -> DialogResult {
     crate::Log::write(crate::LogSeverity::Warning, &format!("{caption}: {text}"));
     if yes_no {
