@@ -1533,12 +1533,6 @@ impl SystemInfo {
             ObjectId::none()
         }
     }
-    pub fn set_ships_voices(&self, voices_on: bool) {
-        let ships = self.ships.borrow().clone();
-        for ship in ships {
-            ship.set_quiet(!voices_on);
-        }
-    }
     pub fn get_ship_despawn_rate(&self, ship: &Rc<NpcShip>) -> f32 {
         if ship.in_trade_lane() {
             return -1.0;

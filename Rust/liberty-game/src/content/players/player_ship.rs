@@ -12,7 +12,6 @@ use crate::content::PlayerShipInfo;
 use crate::content::PlayerThreat;
 use crate::content::ReputationScale;
 use crate::content::players::ContentPlayer;
-use crate::server::GameApi;
 use crate::server::Reputations;
 use crate::server::ShipAi;
 use crate::server::ShipAiIDirectiveCallback;
@@ -120,15 +119,13 @@ impl PlayerShip {
 
             let mut attitude = 0.0f32;
             if let Some(known) = known {
-                if GameApi::single_player() {
-                    Reputations::get_attitude(
-                        npc.required_reputation().get_reputation(),
-                        self.required_reputation().get_reputation(),
-                        &mut attitude,
-                    );
-                    if attitude > ReputationScale::HOSTILE {
-                        continue;
-                    }
+                Reputations::get_attitude(
+                    npc.required_reputation().get_reputation(),
+                    self.required_reputation().get_reputation(),
+                    &mut attitude,
+                );
+                if attitude > ReputationScale::HOSTILE {
+                    continue;
                 }
                 known.time_unseen.set(0.0);
             } else {
@@ -156,18 +153,10 @@ impl PlayerShip {
                 self.base.in_combat.set(false);
                 self.peace_time.set(GameSupport::get_game_time());
                 self.threat_count.set(0);
-
-                if let Some(system) = self.get_system() {
-                    system.set_ships_voices(true);
-                }
             }
         } else if !self.base.in_combat.get() {
             self.base.in_combat.set(true);
             self.peace_time.set(ContentTime::NOT_SET as f64);
-
-            if let Some(system) = self.get_system() {
-                system.set_ships_voices(false);
-            }
         }
     }
     pub fn reset_threats(&self) {
