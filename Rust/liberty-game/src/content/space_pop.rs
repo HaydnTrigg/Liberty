@@ -169,9 +169,6 @@ impl SpacePop {
                 &mut empty,
             );
             if !empty {
-                if !GameApi::single_player() {
-                    zones_ahead.clear();
-                }
                 let nearby = PopulationZones {
                     zones: &zones,
                     fields: &fields,
