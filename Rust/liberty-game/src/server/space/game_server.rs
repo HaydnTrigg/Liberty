@@ -457,6 +457,7 @@ impl IServer for GameServer {
         module
             .max_network_quality
             .set(startup.max_network_quality.get());
+        module.stream_ranges.set(startup.stream_ranges.get());
 
         LoadingProgress::refresh();
         *module.client.borrow_mut() = startup.client.borrow().clone();

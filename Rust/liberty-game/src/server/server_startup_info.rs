@@ -1,6 +1,7 @@
 use crate::common::NetworkQuality;
 use crate::server::IChatClient;
 use crate::server::IClient;
+use crate::server::StreamRanges;
 use crate::server::SystemLifetime;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -20,6 +21,7 @@ pub struct ServerStartupInfo {
     pub multiple_characters: Cell<bool>,
     pub system_lifetime: Cell<SystemLifetime>,
     pub max_network_quality: Cell<NetworkQuality>,
+    pub stream_ranges: Cell<StreamRanges>,
 }
 
 impl ServerStartupInfo {
@@ -36,6 +38,7 @@ impl ServerStartupInfo {
             multiple_characters: Cell::new(Default::default()),
             system_lifetime: Cell::new(Default::default()),
             max_network_quality: Cell::new(NetworkQuality::High),
+            stream_ranges: Cell::new(StreamRanges::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -64,6 +67,7 @@ impl ServerStartupInfo {
         self.system_lifetime.set(other.system_lifetime.get());
         self.max_network_quality
             .set(other.max_network_quality.get());
+        self.stream_ranges.set(other.stream_ranges.get());
     }
     pub fn zero(&self) {
         *self.client.borrow_mut() = None;
@@ -76,5 +80,6 @@ impl ServerStartupInfo {
         self.multiple_characters.set(false);
         self.system_lifetime.set(SystemLifetime::default());
         self.max_network_quality.set(NetworkQuality::Low);
+        self.stream_ranges.set(StreamRanges::default());
     }
 }

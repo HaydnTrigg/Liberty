@@ -1,7 +1,7 @@
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::{IniReader, Numbers};
 use liberty_game::common::NetworkQuality;
-use liberty_game::server::{FixedField, ServerModule};
+use liberty_game::server::{FixedField, ServerModule, StreamRanges};
 use liberty_network::Protocol;
 use liberty_platform::{Log, LogSeverity, eq_ignore_case};
 
@@ -16,6 +16,7 @@ pub struct ServerConfig {
     pub allow_pvp: bool,
     pub multiple_characters: bool,
     pub max_network_quality: NetworkQuality,
+    pub stream_ranges: StreamRanges,
     pub experimental: bool,
     pub web_socket_port: i32,
     pub web_socket_certificate: String,
@@ -40,6 +41,7 @@ impl Default for ServerConfig {
             allow_pvp: true,
             multiple_characters: true,
             max_network_quality: NetworkQuality::High,
+            stream_ranges: StreamRanges::default(),
             experimental: false,
             web_socket_port: Protocol::DEFAULT_WEB_SOCKET_PORT,
             web_socket_certificate: String::new(),
@@ -111,6 +113,14 @@ impl ServerConfig {
                     config.multiple_characters = ini.get_bool(0);
                 } else if ini.is_value("max_network_quality") {
                     config.set_max_network_quality(&ini.value());
+                } else if ini.is_value("object_range") {
+                    config.stream_ranges.object = ini.get_float(0);
+                } else if ini.is_value("player_range") {
+                    config.stream_ranges.player = ini.get_float(0);
+                } else if ini.is_value("group_range") {
+                    config.stream_ranges.group = ini.get_float(0);
+                } else if ini.is_value("interest_margin") {
+                    config.stream_ranges.margin = ini.get_float(0);
                 } else if ini.is_value("experimental") {
                     config.experimental = ini.get_bool(0);
                 } else if ini.is_value("websocket_port") {
@@ -140,7 +150,7 @@ impl ServerConfig {
     pub fn write(&self) {
         ServerModule::current().players.build_local_user_directory();
         let text = format!(
-            "[{}]\r\nname = {}\r\ndescription = {}\r\npassword = {}\r\nnew_players = {}\r\ninternet = {}\r\nmax_players = {}\r\npvp = {}\r\nmultiple_characters = {}\r\nmax_network_quality = {}\r\nexperimental = {}\r\nwebsocket_port = {}\r\nwebsocket_certificate = {}\r\nwebsocket_key = {}\r\nwebsocket_acme = {}\r\nwebsocket_acme_email = {}\r\nwebsocket_acme_directory = {}\r\nwebsocket_acme_cache = {}\r\nwebsocket_acme_http_port = {}\r\nwebsocket_acme_root_certificate = {}\r\n",
+            "[{}]\r\nname = {}\r\ndescription = {}\r\npassword = {}\r\nnew_players = {}\r\ninternet = {}\r\nmax_players = {}\r\npvp = {}\r\nmultiple_characters = {}\r\nmax_network_quality = {}\r\nobject_range = {}\r\nplayer_range = {}\r\ngroup_range = {}\r\ninterest_margin = {}\r\nexperimental = {}\r\nwebsocket_port = {}\r\nwebsocket_certificate = {}\r\nwebsocket_key = {}\r\nwebsocket_acme = {}\r\nwebsocket_acme_email = {}\r\nwebsocket_acme_directory = {}\r\nwebsocket_acme_cache = {}\r\nwebsocket_acme_http_port = {}\r\nwebsocket_acme_root_certificate = {}\r\n",
             Self::CONFIG_SECTION,
             self.name,
             self.description,
@@ -151,6 +161,10 @@ impl ServerConfig {
             Self::flag(self.allow_pvp),
             Self::flag(self.multiple_characters),
             self.max_network_quality.name(),
+            self.stream_ranges.object,
+            self.stream_ranges.player,
+            self.stream_ranges.group,
+            self.stream_ranges.margin,
             Self::flag(self.experimental),
             self.web_socket_port,
             self.web_socket_certificate,
@@ -225,6 +239,22 @@ impl ServerConfig {
                     Self::MIN_PLAYER_COUNT,
                     Self::MAX_PLAYER_COUNT
                 ),
+            );
+            return false;
+        }
+        let ranges = [
+            ("object_range", self.stream_ranges.object),
+            ("player_range", self.stream_ranges.player),
+            ("group_range", self.stream_ranges.group),
+            ("interest_margin", self.stream_ranges.margin),
+        ];
+        if let Some((key, value)) = ranges
+            .into_iter()
+            .find(|&(_, value)| !value.is_finite() || value <= 0.0)
+        {
+            Log::write(
+                LogSeverity::Error,
+                &format!("{key} must be a number greater than 0 (it is {value})."),
             );
             return false;
         }

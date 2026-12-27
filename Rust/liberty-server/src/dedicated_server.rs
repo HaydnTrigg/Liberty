@@ -384,6 +384,7 @@ impl DedicatedServer {
         info.multiple_characters.set(config.multiple_characters);
         info.system_lifetime.set(SystemLifetime::Persistent);
         info.max_network_quality.set(config.max_network_quality);
+        info.stream_ranges.set(config.stream_ranges);
         info
     }
 
