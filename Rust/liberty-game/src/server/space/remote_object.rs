@@ -1,4 +1,3 @@
-use crate::common::IRemotePhysicsSimulation;
 use crate::common::RemotePhysicsSimulationState;
 use crate::server::space::ServerObject;
 use std::cell::Cell;
@@ -8,7 +7,7 @@ use std::rc::Weak;
 pub struct RemoteObject {
     pub this: Weak<Self>,
     pub object: Rc<dyn ServerObject>,
-    pub simulation: Rc<dyn IRemotePhysicsSimulation>,
+    pub simulation: Rc<RemotePhysicsSimulationState>,
     pub created: Cell<bool>,
 }
 
@@ -28,11 +27,5 @@ impl RemoteObject {
         self.this
             .upgrade()
             .expect("The object is no longer shared.")
-    }
-    pub fn destruct(&self) {
-        self.simulation.simulation_state().delete();
-    }
-    pub fn delete(&self) {
-        self.destruct();
     }
 }

@@ -366,7 +366,7 @@ impl ObjectDatabase {
                         .state
                         .set(ship.equipped_object_base().own_behavior.get());
                     ClientMain::server().update_object(&update, Player::client_id());
-                    remote.simulation.remote_update(motion, 0.0);
+                    remote.simulation.remote_update(motion);
                 }
             }
             object = current.client_game_object_base().next.borrow().clone();

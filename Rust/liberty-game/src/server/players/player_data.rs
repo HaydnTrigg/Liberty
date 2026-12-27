@@ -29,7 +29,6 @@ use crate::common::GoodId;
 use crate::common::GoodList;
 use crate::common::GoodType;
 use crate::common::HardpointType;
-use crate::common::IRemotePhysicsSimulation;
 use crate::common::ISave;
 use crate::common::IdString;
 use crate::common::LoadingProgress;

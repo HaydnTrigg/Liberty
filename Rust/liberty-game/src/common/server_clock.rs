@@ -8,6 +8,7 @@ thread_local! {
 #[derive(Clone, Copy)]
 pub struct ServerClock {
     offset: f64,
+    jitter: f64,
     batch_time: f64,
     received_at: f64,
     synchronized: bool,
@@ -16,6 +17,7 @@ pub struct ServerClock {
 impl ServerClock {
     const NONE: ServerClock = ServerClock {
         offset: 0.0,
+        jitter: 0.0,
         batch_time: 0.0,
         received_at: 0.0,
         synchronized: false,
@@ -23,6 +25,8 @@ impl ServerClock {
     pub const TICK: f64 = 1.0 / 60.0;
     const RESYNCHRONIZE_ERROR: f64 = 1.0;
     const SETTLE_TIME: f64 = 2.0;
+    const JITTER_WEIGHT: f64 = 0.1;
+    const DELAY_TICKS: f64 = 2.0;
 
     pub fn receive(server_time: f64) {
         let local = Timing::get_global_time();
@@ -31,6 +35,7 @@ impl ServerClock {
             let sample = server_time - local;
             if !clock.synchronized || (sample - clock.offset).abs() > Self::RESYNCHRONIZE_ERROR {
                 clock.offset = sample;
+                clock.jitter = 0.0;
                 clock.synchronized = true;
             } else if sample > clock.offset {
                 clock.offset = sample;
@@ -38,6 +43,7 @@ impl ServerClock {
                 let settle = ((local - clock.received_at) / Self::SETTLE_TIME).clamp(0.0, 1.0);
                 clock.offset += (sample - clock.offset) * settle;
             }
+            clock.jitter += (clock.offset - sample - clock.jitter) * Self::JITTER_WEIGHT;
             clock.batch_time = server_time;
             clock.received_at = local;
             cell.set(clock);
@@ -48,7 +54,11 @@ impl ServerClock {
         Timing::get_global_time() + SERVER_CLOCK.with(Cell::get).offset
     }
 
-    pub fn batch_age() -> f64 {
-        (Self::now() - SERVER_CLOCK.with(Cell::get).batch_time).max(0.0)
+    pub fn render_time() -> f64 {
+        Self::now() - Self::DELAY_TICKS * Self::TICK - SERVER_CLOCK.with(Cell::get).jitter
+    }
+
+    pub fn batch_time() -> f64 {
+        SERVER_CLOCK.with(Cell::get).batch_time
     }
 }
