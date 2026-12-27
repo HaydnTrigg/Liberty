@@ -234,16 +234,6 @@ impl StarSystem {
     }
     pub fn set_system(&self, id: SystemId) {
         *self.system.borrow_mut() = Universe::get_system(id);
-        if !GameMode::is_single_player() {
-            PhysicsSystem::with_collision_filter(|filter| {
-                *filter.borrow_mut() = Some(Rc::new(
-                    |object_a: Option<&Rc<dyn GameObject>>,
-                     object_b: Option<&Rc<dyn GameObject>>| {
-                        Self::collision_filter(object_a, object_b)
-                    },
-                ))
-            });
-        }
     }
     pub fn startup(&self) {
         if self.started.get() {
@@ -2909,20 +2899,6 @@ impl StarSystem {
         packet.target_sub_object.set(guided.sub_target.get());
         packet.launcher_id.set(SubObjectIds::NONE);
     }
-    pub fn collision_filter(
-        object_a: Option<&Rc<dyn GameObject>>,
-        object_b: Option<&Rc<dyn GameObject>>,
-    ) -> bool {
-        if GameMode::is_single_player() {
-            return true;
-        }
-
-        let (Some(object_a), Some(object_b)) = (object_a, object_b) else {
-            return true;
-        };
-
-        Self::is_munition(object_a) || Self::is_munition(object_b)
-    }
     pub fn traverse_list(
         types: ObjectTypeSet,
         objects: Rc<ObjectList>,
@@ -3070,10 +3046,6 @@ impl StarSystem {
             Ok(value) => Some(value),
             Err(_) => None,
         }
-    }
-    fn is_munition(object: &Rc<dyn GameObject>) -> bool {
-        let object: &dyn Any = object.as_ref();
-        object.is::<Guided>() || object.is::<Beam>()
     }
     fn common_solar(object: &Rc<dyn ServerObject>) -> Option<Rc<Solar>> {
         ReadOnlySpaceObject::get_common_object(object.as_ref())

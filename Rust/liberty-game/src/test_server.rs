@@ -1,19 +1,30 @@
 use crate::GameRandom;
+use crate::common::Archetype;
+use crate::common::ArchetypeEquippedObject;
+use crate::common::ArchetypeRoot;
 use crate::common::ClientId;
+use crate::common::IdMaker;
+use crate::common::ObjectId;
 use crate::common::Timing;
 use crate::common::Universe;
 use crate::content::ContentModule;
 use crate::content::ControlledObject;
 use crate::content::MissionKind;
+use crate::server::NewShipInfo;
 use crate::server::ServerModule;
 use crate::server::StarSystem;
+use crate::server::space::ServerObject;
+use crate::server::space::ServerSpace;
 use crate::server::space::SpaceObjects;
+use glam::Mat3;
 use glam::Quat;
+use glam::Vec3;
 use liberty_files::file_systems::FileSystem;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::fmt::Write;
+use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TestCommand {
@@ -23,6 +34,7 @@ pub enum TestCommand {
     NoTradeLaneAttacks,
     ForceMission(MissionKind, i32),
     Seed(i32),
+    Ram(ObjectId),
 }
 
 impl TestCommand {
@@ -34,6 +46,7 @@ impl TestCommand {
             Self::Seed(seed) => [3, seed as u32, 0],
             Self::Trust => [4, 0, 0],
             Self::OpenGates => [5, 0, 0],
+            Self::Ram(target) => [6, target.value, 0],
         }
     }
     pub fn from_values([kind, first, second]: [u32; 3]) -> Option<Self> {
@@ -44,6 +57,7 @@ impl TestCommand {
             3 => Some(Self::Seed(first as i32)),
             4 => Some(Self::Trust),
             5 => Some(Self::OpenGates),
+            6 => Some(Self::Ram(ObjectId { value: first })),
             _ => None,
         }
     }
@@ -79,6 +93,9 @@ pub struct TestServer;
 impl TestServer {
     pub const CENSUS_PERIOD: f64 = 1.0;
     pub const CENSUS_RANGES: [f32; 2] = [5000.0, 10000.0];
+    pub const RAM_SIDE: f32 = 100.0;
+    pub const RAM_AHEAD: f32 = 400.0;
+    pub const RAM_SPEED: f32 = 150.0;
     fn account(client: ClientId) -> String {
         ServerModule::current()
             .players
@@ -106,9 +123,84 @@ impl TestServer {
                     settings.forced_mission = Some((kind, seed))
                 }
                 TestCommand::Seed(seed) => GameRandom::seed(seed),
+                TestCommand::Ram(_) => {}
             }
         });
+        if let TestCommand::Ram(target) = command {
+            Self::ram(client, target);
+        }
         Self::protect();
+    }
+    pub fn ram_starts(position: Vec3, orientation: Mat3, target: ObjectId) -> Vec<Vec3> {
+        let side = orientation.x_axis * Self::RAM_SIDE;
+        if target == ObjectId::none() {
+            let meeting = position - orientation.z_axis * Self::RAM_AHEAD;
+            vec![meeting + side, meeting - side]
+        } else {
+            vec![position + side]
+        }
+    }
+    fn ram(client: ClientId, target: ObjectId) {
+        let Some(ship) =
+            ServerSpace::find_game_object(ServerModule::current().players.get(client).ship.get())
+        else {
+            return;
+        };
+        let Some(system) = ship.get_system() else {
+            return;
+        };
+        let starts = Self::ram_starts(ship.get_position(), ship.get_orientation(), target);
+        let aims: Vec<Vec3> = if target == ObjectId::none() {
+            starts.iter().rev().copied().collect()
+        } else if let Some(object) = system.find(target) {
+            vec![object.get_position()]
+        } else {
+            return;
+        };
+        for (start, aim) in starts.into_iter().zip(aims) {
+            Self::create_ram_ship(
+                &system,
+                &ship,
+                start,
+                (aim - start).normalize() * Self::RAM_SPEED,
+            );
+        }
+    }
+    fn create_ram_ship(
+        system: &StarSystem,
+        like: &Rc<dyn ServerObject>,
+        position: Vec3,
+        velocity: Vec3,
+    ) {
+        let Some(archetype) =
+            Archetype::get_ship(like.common_simple_object().get_archetype().get_id())
+        else {
+            return;
+        };
+        let create = NewShipInfo::new();
+        create.info.base.archetype_id.set(archetype.get_id());
+        create
+            .info
+            .base
+            .hit_points
+            .set(Archetype::get_max_hit_points(archetype.get_id()));
+        create.info.base.position.set(position);
+        create
+            .info
+            .base
+            .orientation
+            .set(Quat::from_mat3(&like.get_orientation()));
+        create.info.velocity.set(velocity);
+        create.info.owner_player.set(ClientId::none());
+        archetype.get_undamaged_collision_group_list(
+            &mut create.info.base.collision_groups.borrow_mut(),
+        );
+        create
+            .info
+            .base
+            .id
+            .set(IdMaker::get_instance().allocate_object_id());
+        system.create_ship(&create);
     }
     pub fn update(seconds: f32) {
         Self::protect();
