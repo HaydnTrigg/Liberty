@@ -56,7 +56,6 @@ use crate::test::MultiplayerRoute;
 use crate::test::MultiplayerTradeRoute;
 use crate::test::NeuroNetWindowsRoute;
 use crate::test::NewGameRoute;
-use crate::test::PickRoute;
 use crate::test::RouteSteps;
 use crate::test::SinglePlayerMissionRoute;
 use crate::test::SinglePlayerSaveRoute;
@@ -204,7 +203,6 @@ impl TestDriver {
         MultiplayerMenuRoute::ROUTE,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
-        PickRoute::ROUTE,
     ];
     pub fn variable(name: &str) -> Option<String> {
         std::env::var(name).ok().filter(|value| !value.is_empty())
