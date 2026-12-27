@@ -100,6 +100,7 @@ use liberty_game::common::ProjectileCreateParameters;
 use liberty_game::common::ProjectileCreateParametersBase;
 use liberty_game::common::ReadOnlySpaceObject;
 use liberty_game::common::RemoteMotion;
+use liberty_game::common::RemoteTiming;
 use liberty_game::common::ReputationGroupId;
 use liberty_game::common::ReputationRelation;
 use liberty_game::common::ReputationVibe;
@@ -762,6 +763,7 @@ impl IClient for GameClient {
                     velocity: creation.velocity.get(),
                     angular_velocity: Vec3::ZERO,
                 },
+                RemoteTiming::Delayed,
             );
         }
 
@@ -845,6 +847,7 @@ impl IClient for GameClient {
                         velocity: item.velocity.get(),
                         angular_velocity: Vec3::ZERO,
                     },
+                    RemoteTiming::Delayed,
                 );
             }
 
@@ -909,6 +912,7 @@ impl IClient for GameClient {
                     velocity: packet.velocity.get(),
                     angular_velocity: Vec3::ZERO,
                 },
+                RemoteTiming::Delayed,
             );
         }
 
@@ -982,6 +986,7 @@ impl IClient for GameClient {
                     velocity: Vec3::ZERO,
                     angular_velocity: Vec3::ZERO,
                 },
+                RemoteTiming::Delayed,
             );
         }
 
@@ -1052,6 +1057,7 @@ impl IClient for GameClient {
                     velocity: packet.velocity.get(),
                     angular_velocity: Vec3::ZERO,
                 },
+                RemoteTiming::Delayed,
             );
         }
 
@@ -1104,7 +1110,6 @@ impl IClient for GameClient {
         PhysicsSystem::update_remote_control(
             &require(Self::simple_of(&object)),
             update.motion.get(),
-            ServerClock::batch_age(),
         );
         #[cfg(feature = "testing")]
         crate::test::StreamCheck::received();

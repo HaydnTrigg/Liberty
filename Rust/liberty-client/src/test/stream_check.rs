@@ -67,7 +67,7 @@ impl StreamCheck {
             let _ = writeln!(
                 self.text,
                 "S\t{wall:.4}\t{:.4}\t{system}",
-                ServerClock::now()
+                ServerClock::render_time()
             );
             let center = player.get_position();
             for object in Autopilot::objects(ObjectKind::Ship) {

@@ -225,10 +225,6 @@ impl StarSystem {
         for entry in &pending_docks {
             entry.delete();
         }
-        let observers = self.observers.borrow().clone();
-        for observer in &observers {
-            Self::destruct_observer(observer);
-        }
     }
     pub fn delete(&self) {
         self.destruct();
@@ -339,10 +335,6 @@ impl StarSystem {
         }
     }
     pub fn free_all(&self) {
-        let observers = self.observers.borrow().clone();
-        for observer in &observers {
-            Self::destruct_observer(observer);
-        }
         self.observers.borrow_mut().clear();
 
         self.ships.borrow().clone().delete_all();
@@ -540,7 +532,6 @@ impl StarSystem {
         while index < self.observers.borrow().len() {
             let observer = self.observers.borrow()[index].clone();
             if observer.client == client {
-                Self::destruct_observer(&observer);
                 self.observers.borrow_mut().remove(index);
                 break;
             }
@@ -1310,7 +1301,7 @@ impl StarSystem {
                 continue;
             }
 
-            PhysicsSystem::update_remote_control(&simple, update_info.motion.get(), 0.0);
+            PhysicsSystem::update_remote_control(&simple, update_info.motion.get());
 
             let update = SimpleObjectUpdateInfo::new();
             update.state.set(update_info.state.get());
@@ -2917,12 +2908,6 @@ impl StarSystem {
         });
         packet.target_sub_object.set(guided.sub_target.get());
         packet.launcher_id.set(SubObjectIds::NONE);
-    }
-    pub fn destruct_observer(observer: &Rc<Observer>) {
-        let remotes = observer.remotes.borrow().clone();
-        for remote in &remotes {
-            remote.delete();
-        }
     }
     pub fn collision_filter(
         object_a: Option<&Rc<dyn GameObject>>,

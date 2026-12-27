@@ -129,6 +129,7 @@ impl Observer {
                 return;
             }
 
+            self.send_time();
             if let Some(loot) = common_as::<Loot>(&object) {
                 let item = CreateLootItem::new();
                 StarSystem::fill_loot_info(&item, &loot);
@@ -271,7 +272,7 @@ impl Observer {
             }
 
             self.send_update(&update);
-            remote.simulation.remote_update(motion, 0.0);
+            remote.simulation.remote_update(motion);
         }
 
         if saturated() {
@@ -316,7 +317,7 @@ impl Observer {
                 if remote.created.get() {
                     self.send_update(update);
                 }
-                remote.simulation.remote_update(update.motion.get(), 0.0);
+                remote.simulation.remote_update(update.motion.get());
                 return;
             }
         }
@@ -459,6 +460,7 @@ impl Observer {
         let remote = self.add_object(object.clone());
         if GameMode::is_single_player() || self.in_range(Some(object)) {
             remote.created.set(true);
+            self.send_time();
             ServerModule::current()
                 .client()
                 .send_create_counter_measure(self.client, packet);
@@ -495,6 +497,7 @@ impl Observer {
         let remote = self.add_object(objects[0].clone());
         if GameMode::is_single_player() || self.in_range(Some(&objects[0])) {
             remote.created.set(true);
+            self.send_time();
             ServerModule::current()
                 .client()
                 .send_create_guided(self.client, packet);
@@ -516,6 +519,7 @@ impl Observer {
         let remote = self.add_object(object.clone());
         if GameMode::is_single_player() || self.in_range(Some(object)) {
             remote.created.set(true);
+            self.send_time();
             ServerModule::current()
                 .client()
                 .send_create_mine(self.client, packet);
@@ -612,14 +616,20 @@ impl Observer {
             angular_velocity: object.get_angular_velocity(),
         }
     }
-    fn send_update(&self, update: &Rc<SimpleObjectUpdateInfo>) {
-        let client = ServerModule::current().client();
+    fn send_time(&self) {
         let now = Timing::get_global_time();
-        if self.sent_time.get() != now {
+        if !GameMode::is_single_player() && self.sent_time.get() != now {
             self.sent_time.set(now);
-            client.send_server_time(self.client, now);
+            ServerModule::current()
+                .client()
+                .send_server_time(self.client, now);
         }
-        client.send_update_object(self.client, update);
+    }
+    fn send_update(&self, update: &Rc<SimpleObjectUpdateInfo>) {
+        self.send_time();
+        ServerModule::current()
+            .client()
+            .send_update_object(self.client, update);
     }
     pub fn in_range(&self, object: Option<&Rc<dyn ServerObject>>) -> bool {
         self.within_range(object, 1.0)

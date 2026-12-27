@@ -21,6 +21,7 @@ use crate::common::PhysicsSystem;
 use crate::common::PhysicsSystemCreateParameters;
 use crate::common::ReadOnlySpaceObject;
 use crate::common::RemoteMotion;
+use crate::common::RemoteTiming;
 use crate::common::SimpleObject;
 use crate::common::SimpleObjectBase;
 use crate::common::SpaceObject;
@@ -327,6 +328,7 @@ pub fn server_object_connect<This: ServerObject + ?Sized>(
                 velocity: simple.get_velocity(),
                 angular_velocity: Vec3::ZERO,
             },
+            RemoteTiming::Latest,
         );
     }
 

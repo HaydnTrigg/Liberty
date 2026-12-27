@@ -209,18 +209,17 @@ fn remote_simulation(out: &mut Out) {
                 velocity,
                 angular_velocity: random.v(-1.0, 1.0),
             };
-            state.remote_update(motion, random.f(0.0, 0.1) as f64);
+            state.remote_update(motion);
         }
         state.advance(random.f(0.01, 0.1) as f64);
-        let predicted = state.predicted();
+        let predicted = state.predicted.get();
         out.line(&format!(
-            "{} {} {} {} {} {}",
+            "{} {} {} {} {}",
             v(predicted.position),
             v(predicted.velocity),
             q(predicted.orientation),
             d(state.get_simulation_time()),
-            state.get_sample_count(),
-            v(state.get_latest_update())
+            v(state.sample.get().position)
         ));
         let observer = random.v(-2000.0, 2000.0);
         let probe = position + random.v(-3.0, 3.0);
@@ -234,8 +233,8 @@ fn remote_simulation(out: &mut Out) {
     state.reset(RemoteMotion::default());
     out.line(&format!(
         "reset {} {}",
-        v(state.predicted().velocity),
-        state.get_sample_count()
+        v(state.predicted.get().velocity),
+        d(state.sync_interval.get())
     ));
 }
 
@@ -835,6 +834,7 @@ fn star_system(out: &mut Out) {
             velocity: remote_velocity,
             ..RemoteMotion::default()
         },
+        RemoteTiming::Latest,
     );
 
     let mut phantom: Option<Rc<PhysicsSystemPhantom>> = None;
@@ -862,28 +862,26 @@ fn star_system(out: &mut Out) {
     for step in 0..60 {
         if step % 4 == 0 {
             remote_position += remote_velocity * 0.12 + random.v(-0.5, 0.5);
-            controller.remote_update(
-                RemoteMotion {
-                    position: remote_position,
-                    orientation: random.q(),
-                    velocity: remote_velocity,
-                    angular_velocity: Vec3::ZERO,
-                },
-                0.0,
-            );
+            controller.remote_update(RemoteMotion {
+                position: remote_position,
+                orientation: random.q(),
+                velocity: remote_velocity,
+                angular_velocity: Vec3::ZERO,
+            });
         }
+        Timing::update_global_time(1.0 / 30.0);
         world.simulate(1.0 / 30.0);
         for (index, body) in bodies.iter().enumerate() {
             print_body(out, &format!("body{}", index), body);
         }
         print_body(out, "remote", &remote_body);
-        let predicted = controller.predicted();
+        let predicted = controller.predicted.get();
         out.line(&format!(
             "predicted {} {} {} {}",
             v(predicted.position),
             v(predicted.velocity),
             q(predicted.orientation),
-            d(controller.get_simulation_time())
+            controller.get_sample_count()
         ));
         let mut found: Vec<Option<Rc<dyn GameObject>>> = vec![None; 8];
         let count = PhysicsSystem::find_sphere_collisions(

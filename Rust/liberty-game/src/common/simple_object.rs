@@ -114,11 +114,11 @@ pub trait SimpleObject: GameObject + IWatchable {
                     .ok()
             });
             if let Some(remote) = remote {
-                if crate::common::IRemotePhysicsSimulation::get_sample_count(&*remote) == 0 {
+                if remote.get_sample_count() == 0 {
                     *base.current_flight_zone.borrow_mut() = None;
                     return;
                 }
-                position = crate::common::IRemotePhysicsSimulation::get_latest_update(&*remote);
+                position = remote.get_latest_update();
             }
         }
         let zone = database.required_system().find_flight_zone(position);

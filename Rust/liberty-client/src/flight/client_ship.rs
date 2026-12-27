@@ -87,7 +87,6 @@ use liberty_game::common::GameObjectClass;
 use liberty_game::common::Hierarchy;
 use liberty_game::common::ICommonObjectLink;
 use liberty_game::common::INotify;
-use liberty_game::common::IRemotePhysicsSimulation;
 use liberty_game::common::IRequestCallback;
 use liberty_game::common::IWatchable;
 use liberty_game::common::IdString;
@@ -2194,7 +2193,7 @@ impl INotify for ClientShip {
 
 pub struct ClientShipRemoteSync {
     pub this: Weak<Self>,
-    pub simulation: Rc<dyn IRemotePhysicsSimulation>,
+    pub simulation: Rc<RemotePhysicsSimulationState>,
 }
 
 impl ClientShipRemoteSync {
