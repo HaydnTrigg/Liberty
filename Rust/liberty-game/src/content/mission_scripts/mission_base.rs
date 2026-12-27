@@ -574,11 +574,12 @@ pub trait MissionBase: Mission {
         let mission = self.mission_base();
         let base = self.mission_base_base();
         let module = ContentModule::current();
+        let player = self.required_owner_player();
         write_line(
             file,
             &format!(
                 "mission_accepted = {}",
-                if self.required_owner_player().mission.get() == mission.id {
+                if player.mission.get() == mission.id {
                     1
                 } else {
                     0
@@ -587,7 +588,7 @@ pub trait MissionBase: Mission {
         );
         write_line(
             file,
-            if module.attack_clamp.get() {
+            if player.attack_clamp.get() {
                 "att_clamp = true"
             } else {
                 "att_clamp = false"
@@ -595,7 +596,7 @@ pub trait MissionBase: Mission {
         );
         write_line(
             file,
-            if SpacePop::get_tradelane_attacks() {
+            if player.tradelane_attacks.get() {
                 "tradelane_attacks = true"
             } else {
                 "tradelane_attacks = false"
@@ -619,7 +620,7 @@ pub trait MissionBase: Mission {
         );
         write_line(
             file,
-            if SpacePop::get_hostile_clamp() {
+            if player.hostile_clamp_on.get() {
                 "hostile_clamp = true"
             } else {
                 "hostile_clamp = false "
@@ -627,7 +628,7 @@ pub trait MissionBase: Mission {
         );
         write_line(
             file,
-            if SpacePop::get_random_population() {
+            if player.random_population.get() {
                 "random_pop = true"
             } else {
                 "random_pop = false"
@@ -754,17 +755,25 @@ pub trait MissionBase: Mission {
                             }
                         }
                     } else if ini.is_value("att_clamp") {
-                        ContentModule::current().attack_clamp.set(ini.get_bool(0));
+                        self.required_owner_player()
+                            .attack_clamp
+                            .set(ini.get_bool(0));
                     } else if ini.is_value("tradelane_attacks") {
-                        SpacePop::set_tradelane_attacks(ini.get_bool(0));
+                        self.required_owner_player()
+                            .tradelane_attacks
+                            .set(ini.get_bool(0));
                     } else if ini.is_value("scan_clamp") {
                         ContentModule::current().scan_clamp.set(ini.get_bool(0));
                     } else if ini.is_value("gcs_clamp") {
                         GcsSettings::set_disabled(ini.get_bool(0));
                     } else if ini.is_value("random_pop") {
-                        SpacePop::set_random_population(ini.get_bool(0));
+                        self.required_owner_player()
+                            .random_population
+                            .set(ini.get_bool(0));
                     } else if ini.is_value("hostile_clamp") {
-                        SpacePop::set_hostile_clamp(ini.get_bool(0));
+                        self.required_owner_player()
+                            .hostile_clamp_on
+                            .set(ini.get_bool(0));
                     } else if ini.is_value("msn_offer") {
                         if ini.get_int(0) != 0 {
                             MissionBaseBase::set_mad_lib(&mission.mission_offer, ini);
@@ -1042,8 +1051,8 @@ pub trait MissionBase: Mission {
             request.pending.set(false);
             request.system.set(SystemId::default());
             request.groups.base.borrow_mut().clear();
-            ContentModule::current().attack_clamp.set(true);
-            SpacePop::set_tradelane_attacks(false);
+            self.required_owner_player().attack_clamp.set(true);
+            self.required_owner_player().tradelane_attacks.set(false);
             ContentModule::current().scan_clamp.set(true);
             let npc = IdString::new();
             self.required_owner_player().start_mission(
@@ -1324,13 +1333,14 @@ pub fn mission_base_end_mission<This: MissionBase + ?Sized>(this: &This) {
     mission.random_encounters.borrow_mut().clear();
     let module = ContentModule::current();
     module.dialogs.borrow_mut().clear();
-    module.attack_clamp.set(false);
     module.scan_clamp.set(false);
-    SpacePop::set_tradelane_attacks(true);
-    SpacePop::set_random_population(true);
     SpacePop::clear_encounter_zones();
-    SpacePop::set_hostile_clamp(true);
     if ContentPlayer::find(mission.owner_client.get()).is_some() {
+        let player = this.required_owner_player();
+        player.attack_clamp.set(false);
+        player.tradelane_attacks.set(true);
+        player.random_population.set(true);
+        player.hostile_clamp_on.set(true);
         this.required_owner_player().set_dock(true, None);
         this.required_owner_player().set_trade_lanes(true, None);
         ClientAudio::cancel_music(mission.owner_client.get());

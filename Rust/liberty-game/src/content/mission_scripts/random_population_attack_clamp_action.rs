@@ -1,7 +1,7 @@
-use crate::content::ContentModule;
 use crate::content::mission_scripts::MissionBase;
 use crate::content::mission_scripts::TriggerAction;
 use crate::content::mission_scripts::TriggerActionBase;
+use crate::content::players::ContentPlayer;
 use liberty_files::ini::IniReader;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -40,8 +40,10 @@ impl TriggerAction for RandomPopulationAttackClampAction {
         self.enabled.set(ini.get_bool(0));
     }
     fn execute(&self) {
-        ContentModule::current()
-            .attack_clamp
-            .set(self.enabled.get());
+        if let Some(player) =
+            ContentPlayer::find(self.base.mission().mission_base().owner_client.get())
+        {
+            player.attack_clamp.set(self.enabled.get());
+        }
     }
 }

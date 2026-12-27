@@ -154,6 +154,9 @@ impl SpacePop {
             }
             let system = player.required_system();
             let place = ship.get_transform();
+            if !Self::populating(&ship, place.translation) {
+                continue;
+            }
             let mut velocity = Vec3::default();
             let mut angular_velocity = Vec3::default();
             ship.get_motion(&mut velocity, &mut angular_velocity);
@@ -351,14 +354,43 @@ impl SpacePop {
             field_index += 1;
         }
     }
-    pub fn add_encounter_ship(ship: &Rc<PlayerShip>, info: &Rc<NpcShipInfo>) {
-        if !ContentModule::current().attack_clamp.get()
-            && !ContentPlayer::require_by_ship(ship.get_id())
-                .clamp_attitudes
-                .get()
-        {
-            return;
+    pub fn affected_players(ship: &Rc<PlayerShip>, position: Vec3) -> Vec<Rc<ContentPlayer>> {
+        let range_squared = NpcRanges::DENSITY * NpcRanges::DENSITY;
+        let mut players = vec![ContentPlayer::require_by_ship(ship.get_id())];
+        for player in ship.required_system().get_players().base.borrow().iter() {
+            if !players.iter().any(|known| Rc::ptr_eq(known, player))
+                && player.ship.borrow().as_ref().is_some_and(|other| {
+                    other.get_position().distance_squared(position) <= range_squared
+                })
+            {
+                players.push(player.clone());
+            }
         }
+        players
+    }
+    pub fn clamps_attacks(ship: &Rc<PlayerShip>, position: Vec3) -> bool {
+        Self::affected_players(ship, position)
+            .iter()
+            .any(|player| player.attack_clamp.get() || player.clamp_attitudes.get())
+    }
+    fn allows_lane_attacks(ship: &Rc<PlayerShip>) -> bool {
+        Self::affected_players(ship, ship.get_position())
+            .iter()
+            .all(|player| {
+                #[cfg(feature = "testing")]
+                if !crate::TestServer::trade_lane_attacks(player.client) {
+                    return false;
+                }
+                player.tradelane_attacks.get() && !player.no_trade_lane_attacks.get()
+            })
+    }
+    fn populating(ship: &Rc<PlayerShip>, position: Vec3) -> bool {
+        Self::population_allowed()
+            && Self::affected_players(ship, position)
+                .iter()
+                .all(|player| player.random_population.get())
+    }
+    pub fn add_encounter_ship(ship: &Rc<PlayerShip>, info: &Rc<NpcShipInfo>) {
         const MAX_OBJECTS: usize = 64;
         let mut ids = [ObjectId::default(); MAX_OBJECTS];
         let mut count: u32 = 0;
@@ -395,27 +427,6 @@ impl SpacePop {
                 }
             }
         }
-    }
-    pub fn get_hostile_clamp() -> bool {
-        ContentModule::current().hostile_clamp_on.get()
-    }
-    pub fn set_hostile_clamp(enabled: bool) {
-        ContentModule::current().hostile_clamp_on.set(enabled);
-    }
-    pub fn set_random_population(enabled: bool) {
-        ContentModule::current().random_pop.set(enabled);
-    }
-    fn populating() -> bool {
-        Self::population_allowed() && Self::get_random_population()
-    }
-    pub fn get_random_population() -> bool {
-        ContentModule::current().random_pop.get()
-    }
-    pub fn set_tradelane_attacks(enabled: bool) {
-        ContentModule::current().tradelane_attacks.set(enabled);
-    }
-    pub fn get_tradelane_attacks() -> bool {
-        ContentModule::current().tradelane_attacks.get()
     }
     pub fn add_encounter_zone(system: SystemId, position: Vec3, radius: f32) {
         let module = ContentModule::current();
@@ -656,35 +667,30 @@ impl ContentObject for SpacePop {
     fn handle_message(&self, message: &Rc<dyn ControllerMessage>) {
         let any = message.clone() as Rc<dyn Any>;
         if any.is::<HeartbeatMessage>() {
-            if Self::populating() {
+            if Self::population_allowed() {
                 self.populate();
             }
         } else if let Ok(enter) = any.clone().downcast::<SystemEnterMessage>() {
-            if Self::populating() {
-                let player = ContentPlayer::find(enter.client.get());
-                if let Some(player) = player {
-                    let ship = player.ship.borrow().clone();
-                    if let Some(ship) = ship
-                        && enter.from_system.get() != SystemId::none()
-                    {
-                        self.populate_at(
-                            &player.required_system(),
-                            Some(&ship),
-                            enter.position.get(),
-                        );
-                    }
+            let player = ContentPlayer::find(enter.client.get());
+            if let Some(player) = player {
+                let ship = player.ship.borrow().clone();
+                if let Some(ship) = ship
+                    && enter.from_system.get() != SystemId::none()
+                    && Self::populating(&ship, enter.position.get())
+                {
+                    self.populate_at(&player.required_system(), Some(&ship), enter.position.get());
                 }
             }
         } else if let Ok(launched) = any.clone().downcast::<PlayerLaunchedMessage>() {
-            if Self::populating() {
-                let player = ContentPlayer::find(launched.client.get());
-                let Some(player) = player else {
-                    return;
-                };
-                let Some(ship) = player.ship.borrow().clone() else {
-                    return;
-                };
-                let position = ship.get_position();
+            let player = ContentPlayer::find(launched.client.get());
+            let Some(player) = player else {
+                return;
+            };
+            let Some(ship) = player.ship.borrow().clone() else {
+                return;
+            };
+            let position = ship.get_position();
+            if Self::populating(&ship, position) {
                 self.populate_at(&player.required_system(), Some(&ship), position);
             }
         } else if let Ok(enter) = any.downcast::<TradelaneEnterMessage>() {
@@ -716,35 +722,26 @@ impl ContentObject for SpacePop {
                     }
                 }
             }
-            if !Self::populating() {
-                return;
-            }
             let Some(player) = ContentPlayer::find_by_ship(enter.base.ship.get()) else {
                 return;
             };
-            let ship = player.ship.borrow().clone();
+            let ship = player.required_ship();
+            if !Self::populating(&ship, ship.get_position()) {
+                return;
+            }
+            let lane_attacks = Self::allows_lane_attacks(&ship);
             if entry_index < target_index {
-                if Self::get_tradelane_attacks() {
-                    system.attack_trade_lane(
-                        &player.required_ship(),
-                        PathDirection::Forward,
-                        entry_index as i32,
-                        &lane,
-                    );
+                if lane_attacks {
+                    system.attack_trade_lane(PathDirection::Forward, entry_index as i32, &lane);
                 }
                 let last = lane.rings.base.borrow().len() as i32 - 1;
-                self.populate_lane(&system, &lane, last, ship.as_ref());
+                self.populate_lane(&system, &lane, last, Some(&ship));
             } else {
-                if Self::get_tradelane_attacks() {
-                    system.attack_trade_lane(
-                        &player.required_ship(),
-                        PathDirection::Backward,
-                        entry_index as i32,
-                        &lane,
-                    );
+                if lane_attacks {
+                    system.attack_trade_lane(PathDirection::Backward, entry_index as i32, &lane);
                 }
                 let first = 0;
-                self.populate_lane(&system, &lane, first, ship.as_ref());
+                self.populate_lane(&system, &lane, first, Some(&ship));
             }
         }
     }
