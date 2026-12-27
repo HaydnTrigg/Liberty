@@ -84,6 +84,7 @@ use liberty_game::server::NewCharacterRequest;
 use liberty_platform::Keyboard;
 use liberty_platform::Log;
 use liberty_platform::LogSeverity;
+use liberty_platform::MessageBox;
 use liberty_platform::VirtualKey;
 use liberty_platform::WindowMessage;
 use liberty_platform::clock;
@@ -375,6 +376,7 @@ impl TestDriver {
         let Some(name) = Self::variable("LIBERTY_TEST") else {
             return;
         };
+        MessageBox::set_unattended(true);
         TEST_DRIVER_ROLE.with(|cell| {
             *cell.borrow_mut() = Self::variable("LIBERTY_TEST_ROLE").unwrap_or_default()
         });
