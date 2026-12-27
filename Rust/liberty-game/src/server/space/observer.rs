@@ -73,9 +73,6 @@ fn common_as<T: GameObject>(object: &Rc<dyn ServerObject>) -> Option<Rc<T>> {
 
 impl Observer {
     pub const LINK_SATURATED: f64 = 0.9;
-    pub const RANGE_SQUARED: f32 = 6250000.0;
-    pub const PLAYER_RANGE_SQUARED: f32 = 25000000.0;
-    pub const GROUP_RANGE_SQUARED: f32 = 100000000.0;
     pub fn new(client: ClientId, quality: NetworkQuality) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -221,7 +218,7 @@ impl Observer {
             }
 
             let object = remote.object.clone();
-            if !self.in_range(Some(&object)) {
+            if !self.within_range(Some(&object), 1.0 + module.stream_ranges.get().margin) {
                 let packet = DestroyObjectPacket::new();
                 packet.id.set(object.get_id());
                 packet.destruction.set(DestroyType::Vanish);
@@ -625,6 +622,9 @@ impl Observer {
         client.send_update_object(self.client, update);
     }
     pub fn in_range(&self, object: Option<&Rc<dyn ServerObject>>) -> bool {
+        self.within_range(object, 1.0)
+    }
+    fn within_range(&self, object: Option<&Rc<dyn ServerObject>>, scale: f32) -> bool {
         let Some(object) = object else {
             return true;
         };
@@ -637,21 +637,21 @@ impl Observer {
             return true;
         }
 
-        let distance_squared = (object.get_position() - self.position.get()).length_squared();
-        if owner != ClientId::none() {
-            let players = &ServerModule::current().players;
-            let group = players.get(self.client).group.borrow().clone();
-            if let Some(group) = group {
-                let owner_group = players.get(owner).group.borrow().clone();
-                if owner_group.is_some_and(|owner_group| Rc::ptr_eq(&group, &owner_group))
-                    && distance_squared <= Self::GROUP_RANGE_SQUARED
-                {
-                    return true;
+        let module = ServerModule::current();
+        let ranges = module.stream_ranges.get();
+        let range = if owner == ClientId::none() {
+            ranges.object
+        } else {
+            let group = module.players.get(self.client).group.borrow().clone();
+            let owner_group = module.players.get(owner).group.borrow().clone();
+            match (group, owner_group) {
+                (Some(group), Some(owner_group)) if Rc::ptr_eq(&group, &owner_group) => {
+                    ranges.group.max(ranges.player)
                 }
+                _ => ranges.player,
             }
-            return distance_squared <= Self::PLAYER_RANGE_SQUARED;
-        }
-        distance_squared <= Self::RANGE_SQUARED
+        };
+        object.get_position().distance_squared(self.position.get()) <= (range * scale).powi(2)
     }
     pub fn knows(&self, id: ObjectId) -> bool {
         if GameMode::is_single_player() {

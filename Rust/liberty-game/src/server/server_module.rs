@@ -10,6 +10,7 @@ use crate::server::IChatClient;
 use crate::server::IClient;
 use crate::server::Reputations;
 use crate::server::StarSystem;
+use crate::server::StreamRanges;
 use crate::server::SystemLifetime;
 use crate::server::bases::BaseDatabase;
 use crate::server::bases::BasePosition;
@@ -61,6 +62,7 @@ pub struct ServerModule {
     pub allow_pvp: Cell<bool>,
     pub system_lifetime: Cell<SystemLifetime>,
     pub max_network_quality: Cell<NetworkQuality>,
+    pub stream_ranges: Cell<StreamRanges>,
     pub players: Rc<PlayerDatabase>,
     pub last_save_file: RefCell<String>,
     pub cheat_message: RefCell<String>,
@@ -114,6 +116,7 @@ impl ServerModule {
             allow_pvp: Cell::new(true),
             system_lifetime: Cell::new(SystemLifetime::default()),
             max_network_quality: Cell::new(NetworkQuality::High),
+            stream_ranges: Cell::new(StreamRanges::default()),
             players: PlayerDatabase::new(),
             last_save_file: RefCell::new(String::new()),
             cheat_message: RefCell::new("Possible cheating detected: ".to_string()),
