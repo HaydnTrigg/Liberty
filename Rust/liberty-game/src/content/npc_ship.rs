@@ -292,6 +292,16 @@ impl NpcShip {
     pub fn is_quiet(&self) -> bool {
         self.quiet.get()
     }
+    fn is_quiet_to(&self, receiver: ObjectId) -> bool {
+        self.quiet.get()
+            || ContentPlayer::find_by_ship(receiver).is_some_and(|player| {
+                player
+                    .ship
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|ship| ship.is_in_combat())
+            })
+    }
     pub fn report_target(&self) {
         self.report_countdown
             .set(self.report_countdown.get().wrapping_sub(1));
@@ -515,7 +525,7 @@ impl ShipAiIContentCallback for NpcShip {
         position: Vec3,
     ) {
         let events = ContentModule::current().npc_ship_events.clone();
-        if self.quiet.get() || events.last_tether.get() == status {
+        if self.is_quiet_to(object_id) || events.last_tether.get() == status {
             return;
         }
         let Some(system) = self.get_system() else {
@@ -561,7 +571,7 @@ impl ShipAiIContentCallback for NpcShip {
     ) {
         let system = self.get_system();
         let events = ContentModule::current().npc_ship_events.clone();
-        if !self.quiet.get()
+        if !self.is_quiet_to(object_id)
             && events.last_lead.get() != status
             && let Some(system) = system
         {
