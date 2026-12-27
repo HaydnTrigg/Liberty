@@ -186,6 +186,9 @@ impl MissionBaseBase {
         let client = create.mission_create_parameters_base().client.get();
         base.owner_client.set(client);
         *base.owner_player.borrow_mut() = ContentPlayer::find(client);
+        if let Some(player) = base.owner_player.borrow().as_ref() {
+            player.script_missions.borrow_mut().push(id);
+        }
         Self {
             base,
             triggers: RefCell::new(BTreeMap::new()),
@@ -1285,6 +1288,13 @@ pub fn mission_base_ead_ini<This: MissionBase + ?Sized>(this: &This, ini: &mut I
 
 pub fn mission_base_destruct<This: MissionBase + ?Sized>(this: &This) {
     let base = this.mission_base_base();
+    let mission = this.mission_base();
+    if let Some(player) = mission.owner_player.borrow().as_ref() {
+        player
+            .script_missions
+            .borrow_mut()
+            .retain(|&id| id != mission.id);
+    }
     this.reset_triggers();
     this.end_rtcs();
     base.nags.delete_objects();

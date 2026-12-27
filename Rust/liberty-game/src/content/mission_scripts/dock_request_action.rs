@@ -43,7 +43,9 @@ impl TriggerAction for DockRequestAction {
             .set(ObjectId::from_nickname(Some(&ini.get_string(0))));
     }
     fn execute(&self) {
-        let Some(player) = ContentPlayer::get_first() else {
+        let Some(player) =
+            ContentPlayer::find(self.base.mission().mission_base().owner_client.get())
+        else {
             return;
         };
         let ship = player.get_ship_id();

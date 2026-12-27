@@ -396,9 +396,7 @@ impl SpaceSupport {
         let Some(npc) = system.find_object(hit.inflictor.get()) else {
             return;
         };
-        if GameApi::single_player()
-            && let Some(player) = ContentPlayer::get_first()
-        {
+        if let Some(player) = ContentPlayer::find_by_ship(hit.inflictor.get()) {
             let ship = player.ship.borrow().clone();
             if player.mission.get() != 0 && ship.is_some_and(|ship| ship.is_in_combat()) {
                 return;

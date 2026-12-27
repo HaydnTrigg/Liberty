@@ -67,6 +67,7 @@ pub struct ContentPlayer {
     pub no_trade_lane_attacks: Cell<bool>,
     pub clamp_attitudes_timer: Cell<f32>,
     pub mission: Cell<u32>,
+    pub script_missions: RefCell<Vec<u32>>,
     pub story_state: Cell<StoryState>,
     pub next_offer: Cell<i32>,
     pub maneuver: Cell<BehaviorType>,
@@ -94,6 +95,7 @@ impl ContentPlayer {
             no_trade_lane_attacks: Cell::new(false),
             clamp_attitudes_timer: Cell::new(ContentTime::NOT_SET),
             mission: Cell::new(0),
+            script_missions: RefCell::new(Vec::new()),
             story_state: Cell::new(StoryState::default()),
             next_offer: Cell::new(1),
             maneuver: Cell::new(BehaviorType::default()),
@@ -654,7 +656,10 @@ impl ContentPlayer {
             .players
             .borrow()
             .values()
-            .find(|player| player.mission.get() == mission)
+            .find(|player| {
+                player.mission.get() == mission
+                    || player.script_missions.borrow().contains(&mission)
+            })
             .cloned()
     }
     pub fn find_by_ship(ship: ObjectId) -> Option<Rc<ContentPlayer>> {
@@ -676,14 +681,6 @@ impl ContentPlayer {
     pub fn require_by_ship(ship: ObjectId) -> Rc<ContentPlayer> {
         ContentPlayer::find_by_ship(ship)
             .unwrap_or_else(|| panic!("No player flies the ship {}.", ship.value))
-    }
-    pub fn get_first() -> Option<Rc<ContentPlayer>> {
-        ContentModule::current()
-            .players
-            .borrow()
-            .values()
-            .next()
-            .cloned()
     }
     pub fn any_in_system(system: SystemId) -> bool {
         !SystemInfo::require(system)
