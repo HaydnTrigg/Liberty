@@ -870,10 +870,7 @@ fn dump_tables(out: &mut String) {
         }
     }
     ContentModule::current().critical_loots.borrow_mut().clear();
-    read_data(
-        "RandomMissions\\VignetteCriticalLoot.ini",
-        &mut CriticalLoot::read,
-    );
+    read_data(CriticalLoot::FILE, &mut CriticalLoot::read);
     let critical = CriticalLoot::census();
     let _ = writeln!(out, "critical {}", critical.len());
     for loot in &critical {

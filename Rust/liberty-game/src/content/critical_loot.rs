@@ -12,6 +12,7 @@ use std::rc::Rc;
 pub struct CriticalLoot;
 
 impl CriticalLoot {
+    pub const FILE: &str = "RandomMissions\\VignetteCriticalLoot.ini";
     pub fn read(ini: &mut IniReader) {
         while ini.read_header() {
             if !ini.is_header("critical_loot") {

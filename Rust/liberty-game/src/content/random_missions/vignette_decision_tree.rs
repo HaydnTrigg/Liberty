@@ -96,7 +96,7 @@ impl VignetteDecisionTree {
             KillableSolar::read_all(&mut ini);
             ini.close();
         }
-        if ContentData::open_ini(Some("RandomMissions\\VignetteCriticalLoot.ini"), &mut ini) {
+        if ContentData::open_ini(Some(CriticalLoot::FILE), &mut ini) {
             CriticalLoot::read(&mut ini);
             ini.close();
         }
