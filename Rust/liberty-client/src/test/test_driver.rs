@@ -514,6 +514,7 @@ impl TestDriver {
                         return;
                     }
                     Self::command(TestCommand::Trust);
+                    Self::command(TestCommand::OpenGates);
                     if route.skips_menu {
                         if !Self::load_save() {
                             return;

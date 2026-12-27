@@ -18,6 +18,7 @@ use std::fmt::Write;
 pub enum TestCommand {
     Protect,
     Trust,
+    OpenGates,
     NoTradeLaneAttacks,
     ForceMission(MissionKind, i32),
     Seed(i32),
@@ -31,6 +32,7 @@ impl TestCommand {
             Self::ForceMission(kind, seed) => [2, kind.0 as u32, seed as u32],
             Self::Seed(seed) => [3, seed as u32, 0],
             Self::Trust => [4, 0, 0],
+            Self::OpenGates => [5, 0, 0],
         }
     }
     pub fn from_values([kind, first, second]: [u32; 3]) -> Option<Self> {
@@ -40,6 +42,7 @@ impl TestCommand {
             2 => Some(Self::ForceMission(MissionKind(first as u8), second as i32)),
             3 => Some(Self::Seed(first as i32)),
             4 => Some(Self::Trust),
+            5 => Some(Self::OpenGates),
             _ => None,
         }
     }
@@ -49,6 +52,7 @@ impl TestCommand {
 struct TestSettings {
     protected: bool,
     trusted: bool,
+    gates_open: bool,
     no_trade_lane_attacks: bool,
     forced_mission: Option<(MissionKind, i32)>,
 }
@@ -95,6 +99,7 @@ impl TestServer {
             match command {
                 TestCommand::Protect => settings.protected = true,
                 TestCommand::Trust => settings.trusted = true,
+                TestCommand::OpenGates => settings.gates_open = true,
                 TestCommand::NoTradeLaneAttacks => settings.no_trade_lane_attacks = true,
                 TestCommand::ForceMission(kind, seed) => {
                     settings.forced_mission = Some((kind, seed))
@@ -219,6 +224,9 @@ impl TestServer {
             );
         }
         let _ = FileSystem::append_all_bytes(&path, text.as_bytes());
+    }
+    pub fn gates_open(client: ClientId) -> bool {
+        ServerModule::current().players.is_logged_in(client) && Self::settings(client).gates_open
     }
     pub fn trusted(client: ClientId) -> bool {
         Self::settings(client).trusted
