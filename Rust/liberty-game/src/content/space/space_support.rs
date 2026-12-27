@@ -871,12 +871,11 @@ impl SpaceSupport {
         }
     }
     pub fn update_space(delta: f32) {
-        let systems = SystemInfo::get_all();
-        for system in systems.values() {
-            system.update_ships(Self::HEARTBEAT_INTERVAL);
-        }
-        for system in systems.values() {
-            system.despawn_far_solars();
+        for system in SystemInfo::get_all().values() {
+            if system.has_player_in_space() {
+                system.update_ships(Self::HEARTBEAT_INTERVAL);
+                system.despawn_far_solars();
+            }
         }
         DockRequests::update_dock_reservations();
         ShipQueue::create_queued_ships();
