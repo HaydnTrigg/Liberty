@@ -63,6 +63,7 @@ use crate::server::Controllers;
 use crate::server::DestroyType;
 use crate::server::GameApi;
 use crate::server::Reputations;
+use crate::server::SystemLifetime;
 use crate::server::space::CommSpeaker;
 use crate::server::space::SpaceObjects;
 use crate::server::space::StarSystems;
@@ -1306,12 +1307,10 @@ impl SystemInfo {
                 players.remove(index);
             }
         }
-        if GameApi::single_player() {
-            self.despawn_all();
-        }
+        self.player_changed();
     }
     pub fn player_changed(&self) {
-        if GameApi::single_player() {
+        if GameApi::system_lifetime() == SystemLifetime::UnloadWhenEmpty {
             self.despawn_all();
         }
     }

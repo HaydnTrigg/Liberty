@@ -18,6 +18,7 @@ use liberty_game::common::StringId;
 use liberty_game::common::TextConversions;
 use liberty_game::server::LoginResponseCode;
 use liberty_game::server::ServerStartupInfo;
+use liberty_game::server::SystemLifetime;
 use liberty_network::ConnectResult;
 use liberty_network::Guid;
 use liberty_network::NetworkAddress;
@@ -69,6 +70,7 @@ impl ListServer {
         startup.allow_new_players.set(true);
         startup.allow_pvp.set(true);
         startup.multiple_characters.set(true);
+        startup.system_lifetime.set(SystemLifetime::UnloadWhenEmpty);
         *startup.ini_path.borrow_mut() = ini_file.to_string();
         startup.port.set(Protocol::DEFAULT_PORT);
         ClientMain::server().startup(&startup)

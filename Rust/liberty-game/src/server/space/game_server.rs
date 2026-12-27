@@ -480,7 +480,7 @@ impl IServer for GameServer {
             BaseDatabase::startup_bases();
 
             LoadingProgress::refresh();
-            ServerSpace::startup(startup.allow_pvp.get());
+            ServerSpace::startup(startup.allow_pvp.get(), startup.system_lifetime.get());
 
             LoadingProgress::refresh();
         }

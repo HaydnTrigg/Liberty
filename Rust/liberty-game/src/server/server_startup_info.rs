@@ -1,5 +1,6 @@
 use crate::server::IChatClient;
 use crate::server::IClient;
+use crate::server::SystemLifetime;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -16,6 +17,7 @@ pub struct ServerStartupInfo {
     pub allow_pvp: Cell<bool>,
     pub allow_new_players: Cell<bool>,
     pub multiple_characters: Cell<bool>,
+    pub system_lifetime: Cell<SystemLifetime>,
 }
 
 impl ServerStartupInfo {
@@ -30,6 +32,7 @@ impl ServerStartupInfo {
             allow_pvp: Cell::new(Default::default()),
             allow_new_players: Cell::new(Default::default()),
             multiple_characters: Cell::new(Default::default()),
+            system_lifetime: Cell::new(Default::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -55,6 +58,7 @@ impl ServerStartupInfo {
         self.allow_new_players.set(other.allow_new_players.get());
         self.multiple_characters
             .set(other.multiple_characters.get());
+        self.system_lifetime.set(other.system_lifetime.get());
     }
     pub fn zero(&self) {
         *self.client.borrow_mut() = None;
@@ -65,5 +69,6 @@ impl ServerStartupInfo {
         self.allow_pvp.set(false);
         self.allow_new_players.set(false);
         self.multiple_characters.set(false);
+        self.system_lifetime.set(SystemLifetime::default());
     }
 }

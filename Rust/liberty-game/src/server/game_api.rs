@@ -25,6 +25,7 @@ use crate::server::ControllerMessage;
 use crate::server::ControllerTimer;
 use crate::server::Controllers;
 use crate::server::ServerModule;
+use crate::server::SystemLifetime;
 use crate::server::messages::TimerExpiredMessage;
 use crate::server::players::PlayerFiles;
 use crate::server::space::GameServer;
@@ -75,6 +76,9 @@ impl GameApi {
     }
     pub fn single_player() -> bool {
         GameMode::is_single_player()
+    }
+    pub fn system_lifetime() -> SystemLifetime {
+        ServerModule::current().system_lifetime.get()
     }
     pub fn get_ship_name_id(archetype_id: ArchetypeId, name: &mut StringId) {
         if !archetype_id.is_valid() {
