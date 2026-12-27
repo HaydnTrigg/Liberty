@@ -13,7 +13,7 @@ use liberty_game::GameRandom;
 use liberty_game::common::{GameMode, Timing};
 use liberty_game::network::ClientStub;
 use liberty_game::server::{
-    IChatClient, IClient, IServer, ServerCensus, ServerModule, ServerStartupInfo,
+    IChatClient, IClient, IServer, ServerCensus, ServerModule, ServerStartupInfo, SystemLifetime,
 };
 use liberty_network::{NetworkAddress, Protocol};
 use liberty_platform::{
@@ -381,6 +381,7 @@ impl DedicatedServer {
         info.allow_pvp.set(config.allow_pvp);
         info.allow_new_players.set(config.allow_new_players);
         info.multiple_characters.set(config.multiple_characters);
+        info.system_lifetime.set(SystemLifetime::Persistent);
         info
     }
 

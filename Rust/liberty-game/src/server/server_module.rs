@@ -9,6 +9,7 @@ use crate::server::IChatClient;
 use crate::server::IClient;
 use crate::server::Reputations;
 use crate::server::StarSystem;
+use crate::server::SystemLifetime;
 use crate::server::bases::BaseDatabase;
 use crate::server::bases::BasePosition;
 use crate::server::bases::IdAllocator;
@@ -57,6 +58,7 @@ pub struct ServerModule {
     pub chat_client: RefCell<Option<Rc<dyn IChatClient>>>,
     pub initial_world: RefCell<String>,
     pub allow_pvp: Cell<bool>,
+    pub system_lifetime: Cell<SystemLifetime>,
     pub players: Rc<PlayerDatabase>,
     pub last_save_file: RefCell<String>,
     pub cheat_message: RefCell<String>,
@@ -108,6 +110,7 @@ impl ServerModule {
             chat_client: RefCell::new(None),
             initial_world: RefCell::new(String::new()),
             allow_pvp: Cell::new(true),
+            system_lifetime: Cell::new(SystemLifetime::default()),
             players: PlayerDatabase::new(),
             last_save_file: RefCell::new(String::new()),
             cheat_message: RefCell::new("Possible cheating detected: ".to_string()),

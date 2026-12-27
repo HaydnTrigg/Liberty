@@ -106,6 +106,7 @@ use crate::server::SetTargetRequest;
 use crate::server::ShipCreateInfo;
 use crate::server::SimpleObjectUpdateInfo;
 use crate::server::SolarCreateInfo;
+use crate::server::SystemLifetime;
 use crate::server::SystemSwitchInPacket;
 use crate::server::TractorRequest;
 use crate::server::UseItemPacket;
@@ -568,9 +569,7 @@ impl StarSystem {
             Controllers::send_to_all(&(message as Rc<dyn ControllerMessage>));
         }
 
-        if GameMode::is_single_player() {
-            self.shutdown();
-        }
+        self.shutdown_if_empty();
     }
     pub fn remove_client(&self, client: ClientId) {
         self.remove_observer(client);
@@ -587,7 +586,12 @@ impl StarSystem {
             Controllers::send_to_all(&(message as Rc<dyn ControllerMessage>));
         }
 
-        if GameMode::is_single_player() {
+        self.shutdown_if_empty();
+    }
+    fn shutdown_if_empty(&self) {
+        if ServerModule::current().system_lifetime.get() == SystemLifetime::UnloadWhenEmpty
+            && self.observers.borrow().is_empty()
+        {
             self.shutdown();
         }
     }
