@@ -226,6 +226,11 @@ impl GeneralDialogs {
             if let Some(environment) = environment {
                 environment.update(delta_time as f32).await;
             }
+            #[cfg(feature = "testing")]
+            {
+                crate::test::TestDriver::update().await;
+                Modal::settle().await;
+            }
             RunPermission::give_server();
         }
         true
