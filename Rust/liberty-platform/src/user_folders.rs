@@ -15,15 +15,8 @@ impl UserFolders {
     pub fn get(folder: UserFolder) -> Option<String> {
         make(match folder {
             UserFolder::Data => data(),
-            UserFolder::LocalData => under(SpecialFolder::LocalApplicationData, "Liberty"),
+            UserFolder::LocalData | UserFolder::Logs => local_data(),
             UserFolder::ScreenShots => under(SpecialFolder::MyPictures, "LibertyShots"),
-            UserFolder::Logs => {
-                if data_variable().is_none() {
-                    under(SpecialFolder::LocalApplicationData, "Liberty")
-                } else {
-                    data()
-                }
-            }
             _ => None,
         })
     }
@@ -40,6 +33,13 @@ fn data_variable() -> Option<String> {
     std::env::var(UserFolders::DATA_VARIABLE)
         .ok()
         .filter(|folder| !folder.is_empty())
+}
+
+fn local_data() -> Option<String> {
+    match data_variable() {
+        Some(folder) => Some(folder),
+        None => under(SpecialFolder::LocalApplicationData, "Liberty"),
+    }
 }
 
 fn data() -> Option<String> {
