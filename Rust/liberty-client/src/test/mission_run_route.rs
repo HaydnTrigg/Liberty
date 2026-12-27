@@ -22,9 +22,12 @@ use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
 use glam::Vec3;
+use liberty_files::ini::IniReader;
 use liberty_game::TestCommand;
+use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::GameObject;
+use liberty_game::common::IdString;
 use liberty_game::common::Loot;
 use liberty_game::common::ObjectId;
 use liberty_game::common::ObjectType;
@@ -33,6 +36,7 @@ use liberty_game::common::SimpleObject;
 use liberty_game::common::StringId;
 use liberty_game::common::SystemId;
 use liberty_game::common::ai::BehaviorType;
+use liberty_game::content::ContentData;
 use liberty_game::content::CriticalLoot;
 use liberty_game::content::MissionKind;
 use liberty_game::server::MissionMessageType;
@@ -380,11 +384,20 @@ impl MissionRun {
         }
     }
     fn is_critical_loot(&mut self, archetype: ArchetypeId) -> bool {
-        if self.critical_loot.is_empty() {
-            self.critical_loot = CriticalLoot::census()
-                .iter()
-                .map(|loot| loot.archetype.get())
-                .collect();
+        let mut ini = IniReader::new();
+        if self.critical_loot.is_empty()
+            && ContentData::open_ini(Some(CriticalLoot::FILE), &mut ini)
+        {
+            while ini.read_header() {
+                while ini.is_header("critical_loot") && ini.read_value() {
+                    if ini.is_value("archetype") {
+                        self.critical_loot
+                            .push(Archetype::get_equipment_id(IdString::new_name(Some(
+                                &ini.get_string(0),
+                            ))));
+                    }
+                }
+            }
         }
         self.critical_loot.contains(&archetype)
     }
