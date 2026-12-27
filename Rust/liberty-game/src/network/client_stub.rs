@@ -664,6 +664,7 @@ pub trait ClientStub: Any + IClient + IChatClient {
             *request.account.borrow_mut() =
                 FixedField::text(&data.account.borrow(), LoginRequest::MAX_ACCOUNT_LENGTH);
             request.new_account.set(data.new_account.get());
+            request.network_quality.set(data.network_quality.get());
             self.game_server().login(&request, client);
         } else if packet_type == PacketType::RequestCharacterInfo {
             self.game_server().request_character_info(client, false);

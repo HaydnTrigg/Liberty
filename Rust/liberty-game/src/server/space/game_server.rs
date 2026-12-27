@@ -454,6 +454,9 @@ impl IServer for GameServer {
             startup.allow_new_players.get(),
             startup.multiple_characters.get(),
         );
+        module
+            .max_network_quality
+            .set(startup.max_network_quality.get());
 
         LoadingProgress::refresh();
         *module.client.borrow_mut() = startup.client.borrow().clone();
@@ -577,6 +580,12 @@ impl IServer for GameServer {
         let response = LoginResponsePacket::new();
         response.result.set(module.players.login(request, client));
         if response.result.get() == LoginResponseCode::Accepted {
+            module.players.get(client).network_quality.set(
+                request
+                    .network_quality
+                    .get()
+                    .min(module.max_network_quality.get()),
+            );
             let message = LoginMessage::new();
             message.base.client.set(client);
             send(message);

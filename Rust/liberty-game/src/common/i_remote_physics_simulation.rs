@@ -1,4 +1,5 @@
 use crate::common::DeadReckonedVector;
+use crate::common::NetworkQuality;
 use crate::common::RemotePhysicsSimulationState;
 use glam::{Mat3, Quat, Vec3};
 use liberty_engine::mathematics::mat3_from_quat;
@@ -101,12 +102,18 @@ pub trait IRemotePhysicsSimulation: Any {
                 .set(position_vector.project_velocity(simulation_time));
         }
     }
-    fn check_for_sync(&self, observer: Vec3, position: Vec3, orientation: Quat) -> bool {
+    fn check_for_sync(
+        &self,
+        observer: Vec3,
+        position: Vec3,
+        orientation: Quat,
+        quality: NetworkQuality,
+    ) -> bool {
         let state = self.simulation_state();
+        let divisor = quality.divisor();
+        let sync_period = RemotePhysicsSimulationState::SYNC_PERIOD / divisor;
         if state.simulation_time.get() > state.sync_interval.get() {
-            state
-                .sync_interval
-                .set(RemotePhysicsSimulationState::SYNC_PERIOD);
+            state.sync_interval.set(sync_period);
             return true;
         }
 
@@ -119,23 +126,20 @@ pub trait IRemotePhysicsSimulation: Any {
 
         let mut sync = false;
         if self.position().position_error(position)
-            > RemotePhysicsSimulationState::SYNC_POSITION_TOLERANCE * scale
+            > RemotePhysicsSimulationState::SYNC_POSITION_TOLERANCE * scale / divisor
         {
             sync = true;
         } else {
             let matrix = mat3_from_quat(orientation);
-            if self.orientation_x().angle_error(matrix.x_axis)
-                > RemotePhysicsSimulationState::SYNC_ORIENTATION_TOLERANCE
-                || self.orientation_y().angle_error(matrix.y_axis)
-                    > RemotePhysicsSimulationState::SYNC_ORIENTATION_TOLERANCE
+            let tolerance = RemotePhysicsSimulationState::SYNC_ORIENTATION_TOLERANCE / divisor;
+            if self.orientation_x().angle_error(matrix.x_axis) > tolerance
+                || self.orientation_y().angle_error(matrix.y_axis) > tolerance
             {
                 sync = true;
             }
         }
         if sync {
-            state
-                .sync_interval
-                .set(RemotePhysicsSimulationState::SYNC_PERIOD);
+            state.sync_interval.set(sync_period);
         }
         sync
     }

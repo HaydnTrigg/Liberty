@@ -300,6 +300,9 @@ impl LoginManager {
         let request = LoginRequest::new();
         self.login_answered.set(false);
         request.new_account.set(self.new_player.get());
+        request
+            .network_quality
+            .set(PerformanceOptions::network_quality());
         *request.account.borrow_mut() = FixedField::text(
             &self.account_name.borrow(),
             LoginRequest::MAX_ACCOUNT_LENGTH,

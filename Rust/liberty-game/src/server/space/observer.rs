@@ -13,6 +13,7 @@ use crate::common::Guided;
 use crate::common::GunEquip;
 use crate::common::Loot;
 use crate::common::Mine;
+use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::Projectile;
 use crate::common::ReadOnlySpaceObject;
@@ -59,6 +60,7 @@ pub struct Observer {
     pub leaving: Cell<bool>,
     pub time: Cell<f64>,
     pub client: ClientId,
+    pub quality: NetworkQuality,
     pub position: Cell<Vec3>,
 }
 
@@ -72,7 +74,7 @@ impl Observer {
     pub const RANGE_SQUARED: f32 = 6250000.0;
     pub const PLAYER_RANGE_SQUARED: f32 = 25000000.0;
     pub const GROUP_RANGE_SQUARED: f32 = 100000000.0;
-    pub fn new(client: ClientId) -> Rc<Self> {
+    pub fn new(client: ClientId, quality: NetworkQuality) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             remotes: RefCell::new(Default::default()),
@@ -80,6 +82,7 @@ impl Observer {
             leaving: Cell::new(Default::default()),
             time: Cell::new(Default::default()),
             client,
+            quality,
             position: Cell::new(Default::default()),
         })
     }
@@ -236,6 +239,7 @@ impl Observer {
                 self.position.get(),
                 object.get_position(),
                 orientation,
+                self.quality,
             ) {
                 let simulation_time = remote.simulation.get_simulation_time();
                 let mut position = 0;

@@ -34,6 +34,7 @@ use crate::common::IdString;
 use crate::common::LoadingProgress;
 use crate::common::Loadout;
 use crate::common::MarketGoodInfo;
+use crate::common::NetworkQuality;
 use crate::common::NewCharacterOptions;
 use crate::common::NicknameId;
 use crate::common::ObjectId;
@@ -167,6 +168,7 @@ pub struct PlayerData {
     pub weapon_groups: RefCell<String>,
     pub mission_log: RefCell<Vec<Rc<FormattedText>>>,
     pub interface_state: Cell<InterfaceState>,
+    pub network_quality: Cell<NetworkQuality>,
     pub visits: RefCell<BTreeMap<u32, VisitState>>,
     pub new_visits: RefCell<Vec<VisitEntry>>,
     pub damage_scale: Cell<f32>,
@@ -233,6 +235,7 @@ impl PlayerData {
             weapon_groups: RefCell::new(String::new()),
             mission_log: RefCell::new(Vec::new()),
             interface_state: Cell::new(Default::default()),
+            network_quality: Cell::new(Default::default()),
             visits: RefCell::new(BTreeMap::new()),
             new_visits: RefCell::new(Vec::new()),
             damage_scale: Cell::new(1.0),

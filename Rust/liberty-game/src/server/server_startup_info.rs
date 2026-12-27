@@ -1,3 +1,4 @@
+use crate::common::NetworkQuality;
 use crate::server::IChatClient;
 use crate::server::IClient;
 use crate::server::SystemLifetime;
@@ -18,6 +19,7 @@ pub struct ServerStartupInfo {
     pub allow_new_players: Cell<bool>,
     pub multiple_characters: Cell<bool>,
     pub system_lifetime: Cell<SystemLifetime>,
+    pub max_network_quality: Cell<NetworkQuality>,
 }
 
 impl ServerStartupInfo {
@@ -33,6 +35,7 @@ impl ServerStartupInfo {
             allow_new_players: Cell::new(Default::default()),
             multiple_characters: Cell::new(Default::default()),
             system_lifetime: Cell::new(Default::default()),
+            max_network_quality: Cell::new(NetworkQuality::High),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -59,6 +62,8 @@ impl ServerStartupInfo {
         self.multiple_characters
             .set(other.multiple_characters.get());
         self.system_lifetime.set(other.system_lifetime.get());
+        self.max_network_quality
+            .set(other.max_network_quality.get());
     }
     pub fn zero(&self) {
         *self.client.borrow_mut() = None;
@@ -70,5 +75,6 @@ impl ServerStartupInfo {
         self.allow_new_players.set(false);
         self.multiple_characters.set(false);
         self.system_lifetime.set(SystemLifetime::default());
+        self.max_network_quality.set(NetworkQuality::Low);
     }
 }

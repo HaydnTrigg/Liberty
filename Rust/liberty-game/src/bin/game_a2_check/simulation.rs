@@ -285,7 +285,7 @@ fn remote_simulation(out: &mut Out) {
         let orientation = random.q();
         out.line(&format!(
             "sync {} {}",
-            b(state.check_for_sync(observer, probe, orientation)),
+            b(state.check_for_sync(observer, probe, orientation, NetworkQuality::Low)),
             d(state.sync_interval())
         ));
     }

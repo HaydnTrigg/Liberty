@@ -381,10 +381,10 @@ impl StarSystem {
             return;
         }
 
-        let observer = Observer::new(client);
+        let module = ServerModule::current();
+        let observer = Observer::new(client, module.players.get(client).network_quality.get());
         self.observers.borrow_mut().push(observer.clone());
 
-        let module = ServerModule::current();
         if !GameMode::is_single_player() {
             module.players.send_system_id(client, self.get_id());
             let vibe = module.players.get(client).get_reputation();

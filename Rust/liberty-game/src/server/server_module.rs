@@ -1,5 +1,6 @@
 use crate::LinkedList;
 use crate::LinkedListNode;
+use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::SystemId;
 use crate::common::TimingDelta;
@@ -59,6 +60,7 @@ pub struct ServerModule {
     pub initial_world: RefCell<String>,
     pub allow_pvp: Cell<bool>,
     pub system_lifetime: Cell<SystemLifetime>,
+    pub max_network_quality: Cell<NetworkQuality>,
     pub players: Rc<PlayerDatabase>,
     pub last_save_file: RefCell<String>,
     pub cheat_message: RefCell<String>,
@@ -111,6 +113,7 @@ impl ServerModule {
             initial_world: RefCell::new(String::new()),
             allow_pvp: Cell::new(true),
             system_lifetime: Cell::new(SystemLifetime::default()),
+            max_network_quality: Cell::new(NetworkQuality::High),
             players: PlayerDatabase::new(),
             last_save_file: RefCell::new(String::new()),
             cheat_message: RefCell::new("Possible cheating detected: ".to_string()),

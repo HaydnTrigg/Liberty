@@ -16,6 +16,7 @@ use liberty_game::common::EquippedObject;
 use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GeometrySphere;
+use liberty_game::common::NetworkQuality;
 use liberty_game::common::NicknameId;
 use liberty_game::common::ObjectId;
 use liberty_game::common::ObjectResult;
@@ -347,10 +348,12 @@ impl ObjectDatabase {
                 let position = ship.get_position();
                 let orientation = Quat::from_mat3(&ship.get_orientation());
                 let camera = EngineCameraBase::current().expect("There is no current camera.");
-                if remote
-                    .simulation
-                    .check_for_sync(camera.position(), position, orientation)
-                {
+                if remote.simulation.check_for_sync(
+                    camera.position(),
+                    position,
+                    orientation,
+                    NetworkQuality::High,
+                ) {
                     let update = ObjectUpdateInfo::new();
                     update.object_id.set(ship.get_id());
                     update.direction.set(orientation);

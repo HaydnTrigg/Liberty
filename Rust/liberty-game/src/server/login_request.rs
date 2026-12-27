@@ -1,3 +1,4 @@
+use crate::common::NetworkQuality;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -8,6 +9,7 @@ pub struct LoginRequest {
     pub this: Weak<Self>,
     pub account: RefCell<String>,
     pub new_account: Cell<bool>,
+    pub network_quality: Cell<NetworkQuality>,
 }
 
 impl LoginRequest {
@@ -17,6 +19,7 @@ impl LoginRequest {
             this: this.clone(),
             account: RefCell::new("".to_string()),
             new_account: Cell::new(Default::default()),
+            network_quality: Cell::new(Default::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
