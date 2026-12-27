@@ -86,6 +86,8 @@ MULTIPLAYER_JOBS = 32
 # Cases that need what multiplayer does not have yet: (name prefix, why).
 SINGLE_PLAYER_ONLY = [
     ("story", "the story runs only in single player"),
+    ("deaths:rochester", "its Content.RandomPopulation=0 and the munition hits it traces (TestHooks) stay in the server"),
+    ("contraband:li01_13_base:split", "it waits for the scan's result (TestHooks), which stays in the server"),
 ]
 
 
