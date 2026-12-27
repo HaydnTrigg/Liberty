@@ -1421,9 +1421,6 @@ impl SystemInfo {
         false
     }
     pub fn is_player_target(&self, ship: ObjectId) -> bool {
-        if !GameApi::single_player() {
-            return false;
-        }
         for player in self.player_list() {
             let npc = player.ship.borrow().clone();
             if let Some(npc) = npc {
@@ -1568,7 +1565,7 @@ impl SystemInfo {
         if self.is_near_player(position, 2500.0, &mut nearest) {
             return -1.0;
         }
-        if GameApi::single_player() && self.is_seen_by_player(position, 4000.0, 70.0) {
+        if self.is_seen_by_player(position, 4000.0, 70.0) {
             return -1.0;
         }
         if self.is_near_player_lane_end(position, 4000.0)

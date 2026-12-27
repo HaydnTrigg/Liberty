@@ -298,7 +298,7 @@ impl Encounter {
         let system = SystemInfo::require(self.system.get());
         let zone = system.require_zone(self.zone.get());
         self.make_ships(formation, ships, &zone, spawn.controller);
-        if GameApi::single_player() && spawn.nearby && !ships.is_empty() {
+        if spawn.nearby && !ships.is_empty() {
             ships[0].despawn_timer.set(76.0);
         }
         if !NpcArrivals::arrive_encounter(spawn, &system, &zone, formation, placement, ships) {
