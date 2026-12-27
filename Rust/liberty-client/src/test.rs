@@ -96,6 +96,8 @@ mod story_scene_route;
 #[cfg(feature = "testing")]
 mod story_shop;
 #[cfg(feature = "testing")]
+mod stream_check;
+#[cfg(feature = "testing")]
 mod surroundings;
 #[cfg(feature = "testing")]
 mod test_driver;
@@ -211,6 +213,8 @@ pub use story_route::*;
 pub use story_scene_route::*;
 #[cfg(feature = "testing")]
 pub use story_shop::*;
+#[cfg(feature = "testing")]
+pub use stream_check::*;
 #[cfg(feature = "testing")]
 pub use surroundings::*;
 #[cfg(feature = "testing")]

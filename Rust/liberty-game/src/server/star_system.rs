@@ -1538,6 +1538,8 @@ impl StarSystem {
         for observer in &observers {
             observer.update(total);
         }
+        #[cfg(feature = "testing")]
+        crate::TestServer::stream_truth(self);
 
         let Some(changed) = crate::common::Reputation::get_changed_affiliation_client_map() else {
             return;

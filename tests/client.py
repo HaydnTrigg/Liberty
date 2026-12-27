@@ -12,6 +12,7 @@ import time
 
 import census
 import game_slots
+import streaming
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPOSITORY = os.path.dirname(TESTS)
@@ -298,6 +299,8 @@ def run_client(case, exe_folder, run_folder, options, windows, say, server=None)
                        DOTNET_DbgMiniDumpName=run_folder + "-crash-%p.dmp")
     if server is not None:
         environment.update(server.client_environment(case))
+        if getattr(options, "streaming", False):
+            environment["LIBERTY_TEST_STREAM"] = os.path.join(run_folder, streaming.STREAM)
     elif getattr(options, "census", False):
         environment["LIBERTY_TEST_CENSUS"] = os.path.join(run_folder, census.FILE)
     settings = [setting for setting in case.environment.get("LIBERTY_SETTINGS", "").split(";") if setting]

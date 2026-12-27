@@ -5,9 +5,12 @@ use crate::content::ContentModule;
 use crate::content::ControlledObject;
 use crate::content::MissionKind;
 use crate::server::ServerModule;
+use crate::server::StarSystem;
 use crate::server::space::SpaceObjects;
+use glam::Quat;
 use liberty_files::file_systems::FileSystem;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -63,6 +66,7 @@ thread_local! {
         time: 0.0,
         next: 0.0,
     });
+    static TEST_SERVER_STREAM: Option<String> = std::env::var("LIBERTY_TEST_STREAM").ok().filter(|path| !path.is_empty());
 }
 
 pub struct TestServer;
@@ -161,6 +165,60 @@ impl TestServer {
                 let _ = FileSystem::append_all_bytes(&path, text.as_bytes());
             }
         });
+    }
+    pub fn wall_clock() -> f64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |time| time.as_secs_f64())
+    }
+    pub fn stream_truth(system: &StarSystem) {
+        let Some(path) = TEST_SERVER_STREAM.with(Clone::clone) else {
+            return;
+        };
+        let observers = system.observers.borrow().clone();
+        if observers.is_empty() {
+            return;
+        }
+        let mut text = format!(
+            "T\t{:.4}\t{}\n",
+            Self::wall_clock(),
+            system.system().get_nickname().unwrap_or_default()
+        );
+        let mut objects = BTreeMap::new();
+        for observer in &observers {
+            let _ = write!(
+                text,
+                "C\t{}\t{:.4}\t",
+                Self::account(observer.client),
+                observer.time.get()
+            );
+            for remote in observer.remotes.borrow().iter() {
+                if remote.created.get() {
+                    let id = remote.object.get_id().value;
+                    let _ = write!(text, "{id},");
+                    objects.entry(id).or_insert_with(|| remote.object.clone());
+                }
+            }
+            text.push('\n');
+        }
+        for (id, object) in objects {
+            let position = object.get_position();
+            let orientation = Quat::from_mat3(&object.get_orientation());
+            let owned = object.common_simple_object().get_owner_player() != ClientId::none();
+            let _ = writeln!(
+                text,
+                "O\t{id}\t{}\t{:.3}\t{:.3}\t{:.3}\t{:.6}\t{:.6}\t{:.6}\t{:.6}",
+                u8::from(owned),
+                position.x,
+                position.y,
+                position.z,
+                orientation.x,
+                orientation.y,
+                orientation.z,
+                orientation.w
+            );
+        }
+        let _ = FileSystem::append_all_bytes(&path, text.as_bytes());
     }
     pub fn trusted(client: ClientId) -> bool {
         Self::settings(client).trusted
