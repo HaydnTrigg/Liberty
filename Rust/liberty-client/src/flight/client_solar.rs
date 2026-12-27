@@ -58,7 +58,6 @@ use liberty_game::common::ICommonObjectLink;
 use liberty_game::common::INotify;
 use liberty_game::common::IRequestCallback;
 use liberty_game::common::IWatchable;
-use liberty_game::common::IdString;
 use liberty_game::common::LinkedSpaceObject;
 use liberty_game::common::LinkedSpaceObjectBase;
 use liberty_game::common::MotionEstimateThrustEquipType;
@@ -103,7 +102,6 @@ pub struct ClientSolar {
     pub base: ClientEquippedObjectBase,
     pub star: RefCell<Option<Rc<StarEffectsStar>>>,
     pub ring_active: Cell<bool>,
-    pub jump_effect: Cell<IdString>,
     pub jump_gate_effect: RefCell<Option<Rc<JumpGateEffect>>>,
 }
 
@@ -122,7 +120,6 @@ impl ClientSolar {
             base: ClientEquippedObjectBase::new(ObjectKind::Solar),
             star: RefCell::new(None),
             ring_active: Cell::new(true),
-            jump_effect: Cell::new(IdString::new()),
             jump_gate_effect: RefCell::new(None),
         }))
     }
@@ -172,8 +169,6 @@ impl ClientSolar {
                     .equipped_object_base()
                     .voice_id
                     .set(NicknameId::create(Some(&ini.value())));
-            } else if ini.is_value("jump_effect") {
-                self.jump_effect.set(IdString::new_name(Some(&ini.value())));
             } else if ini.is_value("star") {
                 let star = StarEffects::create(&self.rc());
                 *self.star.borrow_mut() = Some(star.clone());
