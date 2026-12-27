@@ -301,6 +301,8 @@ def run_client(case, exe_folder, run_folder, options, windows, say, server=None)
         environment.update(server.client_environment(case))
         if getattr(options, "streaming", False):
             environment["LIBERTY_TEST_STREAM"] = os.path.join(run_folder, streaming.STREAM)
+        if getattr(options, "network_quality", None):
+            environment["LIBERTY_TEST_NETWORK_QUALITY"] = options.network_quality
     elif getattr(options, "census", False):
         environment["LIBERTY_TEST_CENSUS"] = os.path.join(run_folder, census.FILE)
     settings = [setting for setting in case.environment.get("LIBERTY_SETTINGS", "").split(";") if setting]

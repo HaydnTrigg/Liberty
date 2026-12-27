@@ -23,6 +23,7 @@ use liberty_game::common::BaseId;
 use liberty_game::common::CharacterId;
 use liberty_game::common::ClientId;
 use liberty_game::common::GameMode;
+use liberty_game::common::NetworkQuality;
 use liberty_game::common::NewCharacterOptions;
 use liberty_game::common::NewCharacterOptionsFaction;
 use liberty_game::common::ReputationVibe;
@@ -96,6 +97,15 @@ pub struct LoginManager {
 }
 
 impl LoginManager {
+    fn network_quality() -> NetworkQuality {
+        #[cfg(feature = "testing")]
+        if let Some(quality) = crate::test::TestDriver::variable("LIBERTY_TEST_NETWORK_QUALITY")
+            .and_then(|name| NetworkQuality::parse(&name))
+        {
+            return quality;
+        }
+        PerformanceOptions::network_quality()
+    }
     pub const ANSWER_NOTICE_TIME: f32 = 5.0;
     pub const ANSWER_TIMEOUT: f32 = 60.0;
     pub fn use_internet() -> bool {
@@ -300,9 +310,7 @@ impl LoginManager {
         let request = LoginRequest::new();
         self.login_answered.set(false);
         request.new_account.set(self.new_player.get());
-        request
-            .network_quality
-            .set(PerformanceOptions::network_quality());
+        request.network_quality.set(Self::network_quality());
         *request.account.borrow_mut() = FixedField::text(
             &self.account_name.borrow(),
             LoginRequest::MAX_ACCOUNT_LENGTH,
