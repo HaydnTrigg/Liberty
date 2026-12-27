@@ -104,7 +104,7 @@ impl TestServer {
         Self::protect();
         Self::census(seconds);
     }
-    fn protect() {
+    pub fn protect() {
         let players = ServerModule::current().players.clone();
         for client in players.client_ids() {
             if players.is_logged_in(client) && Self::settings(client).protected {
