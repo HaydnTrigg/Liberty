@@ -140,6 +140,8 @@ def main():
     parser.add_argument("--census", action="store_true", help="count the NPC ships near the players (tests/census.py)")
     parser.add_argument("--streaming", action="store_true", help="with --server: check the remote objects the "
                         "clients show against the server's (tests/streaming.py)")
+    parser.add_argument("--network-quality", choices=["low", "medium", "high"], help="with --server: the clients' "
+                        "Network quality option (their saved option without)")
     parser.add_argument("--server", action="store_true", help="run the cases in multiplayer, on one local dedicated "
                         "server")
     options = parser.parse_args()
