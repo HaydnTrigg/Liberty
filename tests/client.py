@@ -10,6 +10,7 @@ import subprocess
 import threading
 import time
 
+import census
 import game_slots
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -297,6 +298,8 @@ def run_client(case, exe_folder, run_folder, options, windows, say, server=None)
                        DOTNET_DbgMiniDumpName=run_folder + "-crash-%p.dmp")
     if server is not None:
         environment.update(server.client_environment(case))
+    elif getattr(options, "census", False):
+        environment["LIBERTY_TEST_CENSUS"] = os.path.join(run_folder, census.FILE)
     settings = [setting for setting in case.environment.get("LIBERTY_SETTINGS", "").split(";") if setting]
     if options.tick_rate > 0 and server is None:
         settings.append(f"Game.FixedFrameRate={options.tick_rate:g}")
