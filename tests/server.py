@@ -10,6 +10,7 @@ import threading
 
 import game_slots
 
+ACCOUNTS = "accounts.tsv"    # in the runs folder: each case's account
 START_TIME = 60.0
 STOP_TIME = 30.0
 NAME_KEY = "AKL!8167fGBA0712"    # PlayerFiles::NAME_KEY
@@ -131,6 +132,8 @@ class Server:
             with open(os.path.join(folder, file_name), "wb") as file:
                 file.write(character_save(case.save(), character))
             self.accounts[case.name] = (account, file_name)
+        with open(os.path.join(self.folder, ACCOUNTS), "w", encoding="utf-8") as file:
+            file.writelines(f"{account}\t{name}\n" for name, (account, _) in self.accounts.items())
 
         self.port = free_port()
         self.name = f"LibertySuite {self.port}"

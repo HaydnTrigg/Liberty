@@ -6,30 +6,48 @@ player's account, the system, and the NPC ships of that system within 5 km and w
 A run's summary (census-summary.tsv in its runs folder) has, for each system, the samples and the mean,
 minimum and maximum of both counts.
 
-    python tests/census.py RUNS_FOLDER [OTHER_RUNS_FOLDER]
+    python tests/census.py RUNS_FOLDER [OTHER_RUNS_FOLDER] [--only SELECTOR ...]
 
 prints a run's summary, or two runs' side by side with the difference of the means (the second's against
 the first's, in percent), such as a single player run and a --server run of the same cases and seed.
+--only counts only the cases a selector takes (as run_tests.py's selectors do).
 """
 
+import argparse
 import glob
 import os
-import sys
+
+import server
 
 FILE = "census.tsv"
 SUMMARY = "census-summary.tsv"
 RANGES = ("5 km", "10 km")
 
 
-def read(runs_folder):
-    """{system: [(count within 5 km, count within 10 km), ...]} of the run's census files: the server's in the
-    runs folder and each case's in its own."""
+def taken(name, selectors, separator=":"):
+    return not selectors or any(name == selector or name.startswith(selector + separator) for selector in selectors)
+
+
+def read(runs_folder, selectors=()):
+    """{system: [(count within 5 km, count within 10 km), ...]} of the run's census files, of the cases the
+    selectors take (all without one): the server's in the runs folder, whose accounts' cases server.ACCOUNTS
+    has, and each case's in its own."""
+    selectors = [selector.lower().rstrip(":") for selector in selectors]
+    cases = {}
+    if os.path.exists(os.path.join(runs_folder, server.ACCOUNTS)):
+        with open(os.path.join(runs_folder, server.ACCOUNTS), encoding="utf-8") as file:
+            cases = dict(line.rstrip("\n").split("\t") for line in file)
+    paths = [path for path in glob.glob(os.path.join(runs_folder, "*", FILE))
+             if taken(os.path.basename(os.path.dirname(path)), [selector.replace(":", "_") for selector in selectors],
+                      "_")]
     samples = {}
-    for path in glob.glob(os.path.join(runs_folder, FILE)) + glob.glob(os.path.join(runs_folder, "*", FILE)):
+    for path, server_file in [(path, True) for path in glob.glob(os.path.join(runs_folder, FILE))] + \
+            [(path, False) for path in paths]:
         with open(path, encoding="utf-8") as file:
             for line in file:
-                _, _, system, near, far = line.rstrip("\n").split("\t")
-                samples.setdefault(system.lower(), []).append((int(near), int(far)))
+                _, account, system, near, far = line.rstrip("\n").split("\t")
+                if not server_file or taken(cases.get(account, ""), selectors):
+                    samples.setdefault(system.lower(), []).append((int(near), int(far)))
     return samples
 
 
@@ -73,9 +91,13 @@ def compare(first, second):
 
 
 def main():
-    if len(sys.argv) not in (2, 3):
-        sys.exit(__doc__)
-    results = [summary(read(folder)) for folder in sys.argv[1:]]
+    parser = argparse.ArgumentParser(description="Summarises or compares runs' population censuses.")
+    parser.add_argument("runs", nargs="+", help="one runs folder, or two to compare")
+    parser.add_argument("--only", nargs="+", default=[], metavar="SELECTOR", help="only these cases")
+    options = parser.parse_args()
+    if len(options.runs) > 2:
+        parser.error("one runs folder, or two to compare")
+    results = [summary(read(folder, options.only)) for folder in options.runs]
     if len(results) == 1:
         show(results[0])
     else:
