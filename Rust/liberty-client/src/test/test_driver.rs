@@ -79,6 +79,7 @@ use liberty_game::common::EquippedObject;
 use liberty_game::common::FormattedText;
 use liberty_game::common::ObjectId;
 use liberty_game::common::RoomId;
+use liberty_game::common::SystemId;
 use liberty_game::common::ai::BehaviorType;
 use liberty_game::server::MissionMessageType;
 use liberty_game::server::NewCharacterRequest;
@@ -512,7 +513,18 @@ impl TestDriver {
                         return;
                     }
                     Self::command(TestCommand::Trust);
-                    if route.skips_menu && !Self::load_save() {
+                    if route.skips_menu {
+                        if !Self::load_save() {
+                            return;
+                        }
+                        RouteSteps::start(Box::pin(async move {
+                            RouteSteps::when(|| {
+                                Player::is_docked() || Player::system() != SystemId::none()
+                            })
+                            .await;
+                            (route.run)().await;
+                        }))
+                        .await;
                         return;
                     }
                 }
