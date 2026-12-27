@@ -26,6 +26,7 @@ use crate::server::ControllerMessage;
 use crate::server::Controllers;
 use crate::server::GameApi;
 use crate::server::Reputations;
+use crate::server::SystemLifetime;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::messages::PlayerLaunchedMessage;
 use crate::server::messages::SystemEnterMessage;
@@ -288,14 +289,8 @@ impl SpacePop {
             }
         }
         let mut most = density as i32;
-        if !GameApi::single_player() {
-            most = (density as i32).wrapping_sub(NpcGroups::count_ships_in_view(
-                system,
-                place,
-                NpcRanges::DENSITY_MULTIPLAYER,
-                0.0,
-                &[],
-            ));
+        if GameApi::system_lifetime() == SystemLifetime::Persistent {
+            most -= NpcGroups::count_ships_in_view(system, place, NpcRanges::DENSITY, 0.0, &[]);
         }
         let mut zone_shares = Vec::new();
         let mut field_shares = Vec::new();

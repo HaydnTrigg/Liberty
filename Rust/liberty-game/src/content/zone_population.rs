@@ -10,7 +10,6 @@ use crate::content::encounters::EncounterDensity;
 use crate::content::space::NpcGroups;
 use crate::content::space::SpawnLocation;
 use crate::content::systems::SystemInfo;
-use crate::server::GameApi;
 use crate::server::Reputations;
 use glam::Affine3;
 use liberty_files::ini::IniReader;
@@ -152,11 +151,7 @@ impl ZonePopulation {
         let count = NpcGroups::count_ships_in_view(
             &self.required_system(),
             place,
-            if GameApi::single_player() {
-                NpcRanges::DENSITY
-            } else {
-                NpcRanges::DENSITY_MULTIPLAYER
-            },
+            NpcRanges::DENSITY,
             NpcRanges::DENSITY_VIEW,
             &[],
         );
