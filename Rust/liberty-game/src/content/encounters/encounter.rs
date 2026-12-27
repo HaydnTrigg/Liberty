@@ -51,7 +51,6 @@ use crate::content::space::NpcGroups;
 use crate::content::space::SpaceSupport;
 use crate::content::space::SpawnLocation;
 use crate::content::systems::SystemInfo;
-use crate::server::GameApi;
 use crate::server::Reputations;
 use glam::Affine3;
 use liberty_files::ini::IniReader;
@@ -360,8 +359,10 @@ impl Encounter {
         let player_ship = (spawn.player_ship() as Rc<dyn Any>)
             .downcast::<PlayerShip>()
             .unwrap_or_else(|_| panic!("Specified cast is not valid."));
-        for info in ships.iter() {
-            SpacePop::add_encounter_ship(&player_ship, info);
+        if SpacePop::clamps_attacks(&player_ship, spawn.transform.get().translation) {
+            for info in ships.iter() {
+                SpacePop::add_encounter_ship(&player_ship, info);
+            }
         }
     }
     pub fn update(&self, time: f32) -> bool {
@@ -425,18 +426,21 @@ impl Encounter {
         let references = self.permutations.base.borrow()[self.permutation.get() as usize]
             .0
             .clone();
+        let players = SpacePop::affected_players(&ship, spawn.transform.get().translation);
         for reference in references {
             let formation = self.formations.borrow()[reference.formation_index as usize].clone();
-            let mut attitude = 0.0f32;
-            Reputations::get_reputation_group_feelings(
-                ship.required_reputation().get_reputation(),
-                formation.faction.get(),
-                &mut attitude,
-            );
-            if GameApi::single_player()
-                && attitude <= ReputationScale::HOSTILE
-                && !SpacePop::get_hostile_clamp()
-            {
+            if players.iter().any(|player| {
+                let mut attitude = 0.0f32;
+                Reputations::get_reputation_group_feelings(
+                    player
+                        .required_ship()
+                        .required_reputation()
+                        .get_reputation(),
+                    formation.faction.get(),
+                    &mut attitude,
+                );
+                !player.hostile_clamp_on.get() && attitude <= ReputationScale::HOSTILE
+            }) {
                 continue;
             }
             if ship.is_in_combat() {

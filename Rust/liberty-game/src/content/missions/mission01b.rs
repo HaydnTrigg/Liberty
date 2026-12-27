@@ -2,7 +2,6 @@ use crate::common::BaseId;
 use crate::common::IdString;
 use crate::common::StringId;
 use crate::content::ContentData;
-use crate::content::ContentModule;
 use crate::content::ContentObject;
 use crate::content::ContentObjectBase;
 use crate::content::MissionOwnerEvent;
@@ -75,7 +74,7 @@ impl Mission01b {
             self.base.story_state.get(),
             self.mission_base().id,
         );
-        ContentModule::current().attack_clamp.set(true);
+        self.required_owner_player().attack_clamp.set(true);
         self.end_rtc("missions\\m01a\\rtc_success.ini");
         while ini.read_header() {
             if !ini.is_header("Mission01bSave") {
@@ -134,7 +133,7 @@ impl Mission for Mission01b {
                     self.base.story_state.get(),
                     self.mission_base().id,
                 );
-                ContentModule::current().attack_clamp.set(true);
+                self.required_owner_player().attack_clamp.set(true);
                 self.started.set(true);
                 let rtc = MissionRtc::new();
                 *rtc.file.borrow_mut() = "missions\\m01a\\M001a_s006x_Li01_02_nrml.ini".to_string();

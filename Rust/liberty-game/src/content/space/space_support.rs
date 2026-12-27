@@ -302,12 +302,12 @@ impl SpaceSupport {
         Self::react_to_damage(info);
     }
     pub fn on_kill(&self, npc: &Rc<dyn ControlledObject>, killer: ObjectId) {
-        if ContentModule::current().attack_clamp.get() {
-            return;
-        }
         let Some(player) = ContentPlayer::find_by_ship(killer) else {
             return;
         };
+        if player.attack_clamp.get() {
+            return;
+        }
         let mut reputation = 0;
         SpaceObjects::get_reputation(npc.controlled_object_base().id.get(), &mut reputation);
         let mut faction = ReputationGroupId::default();

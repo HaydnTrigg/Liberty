@@ -948,21 +948,7 @@ impl SystemInfo {
             None => false,
         }
     }
-    pub fn attack_trade_lane(
-        &self,
-        ship: &Rc<PlayerShip>,
-        direction: PathDirection,
-        index: i32,
-        lane: &Rc<TradeLane>,
-    ) {
-        let player = ContentPlayer::require_by_ship(ship.get_id());
-        if player.no_trade_lane_attacks.get() {
-            return;
-        }
-        #[cfg(feature = "testing")]
-        if !crate::TestServer::trade_lane_attacks(player.client) {
-            return;
-        }
+    pub fn attack_trade_lane(&self, direction: PathDirection, index: i32, lane: &Rc<TradeLane>) {
         if !(GameSupport::get_game_time() - lane.attack_time.get() as f64 > 180.0
             || lane.attack_time.get() == 0.0)
         {
