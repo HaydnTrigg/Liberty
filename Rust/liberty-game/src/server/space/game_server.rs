@@ -1259,7 +1259,7 @@ impl IServer for GameServer {
             && module
                 .players
                 .get(client)
-                .check_position(update.position.get())
+                .check_position(update.motion.get().position)
         {
             system.update_object(update, client);
         }

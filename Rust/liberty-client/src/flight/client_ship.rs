@@ -2194,7 +2194,6 @@ impl INotify for ClientShip {
 
 pub struct ClientShipRemoteSync {
     pub this: Weak<Self>,
-    pub time: Cell<f64>,
     pub simulation: Rc<dyn IRemotePhysicsSimulation>,
 }
 
@@ -2202,7 +2201,6 @@ impl ClientShipRemoteSync {
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
-            time: Cell::new(0.0),
             simulation: RemotePhysicsSimulationState::new(),
         })
     }

@@ -99,12 +99,14 @@ use liberty_game::common::Projectile;
 use liberty_game::common::ProjectileCreateParameters;
 use liberty_game::common::ProjectileCreateParametersBase;
 use liberty_game::common::ReadOnlySpaceObject;
+use liberty_game::common::RemoteMotion;
 use liberty_game::common::ReputationGroupId;
 use liberty_game::common::ReputationRelation;
 use liberty_game::common::ReputationVibe;
 use liberty_game::common::ReputationVibeNames;
 use liberty_game::common::RoomId;
 use liberty_game::common::ScriptBehavior;
+use liberty_game::common::ServerClock;
 use liberty_game::common::ShieldEquip;
 use liberty_game::common::Ship;
 use liberty_game::common::ShipCreateParameters;
@@ -754,9 +756,12 @@ impl IClient for GameClient {
             created_ship.player_group_id.set(creation.group_id.get());
             PhysicsSystem::begin_remote_control(
                 &(created_ship as Rc<dyn SimpleObject>),
-                info.position.get(),
-                creation.velocity.get(),
-                info.orientation.get(),
+                RemoteMotion {
+                    position: info.position.get(),
+                    orientation: info.orientation.get(),
+                    velocity: creation.velocity.get(),
+                    angular_velocity: Vec3::ZERO,
+                },
             );
         }
 
@@ -834,9 +839,12 @@ impl IClient for GameClient {
                 common_loot.initialize_create_parameters(&parameters);
                 PhysicsSystem::begin_remote_control(
                     &(common_loot as Rc<dyn SimpleObject>),
-                    item.position.get(),
-                    item.velocity.get(),
-                    item.orientation.get(),
+                    RemoteMotion {
+                        position: item.position.get(),
+                        orientation: item.orientation.get(),
+                        velocity: item.velocity.get(),
+                        angular_velocity: Vec3::ZERO,
+                    },
                 );
             }
 
@@ -895,9 +903,12 @@ impl IClient for GameClient {
             let simple: Rc<dyn SimpleObject> = created;
             PhysicsSystem::begin_remote_control(
                 &simple,
-                packet.position.get(),
-                packet.velocity.get(),
-                packet.orientation.get(),
+                RemoteMotion {
+                    position: packet.position.get(),
+                    orientation: packet.orientation.get(),
+                    velocity: packet.velocity.get(),
+                    angular_velocity: Vec3::ZERO,
+                },
             );
         }
 
@@ -965,9 +976,12 @@ impl IClient for GameClient {
             let simple: Rc<dyn SimpleObject> = created;
             PhysicsSystem::begin_remote_control(
                 &simple,
-                packet.position.get(),
-                Vec3::new(0.0, 0.0, 0.0),
-                packet.orientation.get(),
+                RemoteMotion {
+                    position: packet.position.get(),
+                    orientation: packet.orientation.get(),
+                    velocity: Vec3::ZERO,
+                    angular_velocity: Vec3::ZERO,
+                },
             );
         }
 
@@ -1032,9 +1046,12 @@ impl IClient for GameClient {
             let simple: Rc<dyn SimpleObject> = created;
             PhysicsSystem::begin_remote_control(
                 &simple,
-                packet.position.get(),
-                packet.velocity.get(),
-                packet.orientation.get(),
+                RemoteMotion {
+                    position: packet.position.get(),
+                    orientation: packet.orientation.get(),
+                    velocity: packet.velocity.get(),
+                    angular_velocity: Vec3::ZERO,
+                },
             );
         }
 
@@ -1075,6 +1092,9 @@ impl IClient for GameClient {
             object.explode(Some(position));
         }
     }
+    fn send_server_time(&self, _client: ClientId, time: f64) {
+        ServerClock::receive(time);
+    }
     fn send_update_object(&self, _client: ClientId, update: &Rc<SimpleObjectUpdateInfo>) {
         let Some(object) = ObjectDatabase::find_by_id(update.object_id.get(), ObjectKind::Any)
         else {
@@ -1083,15 +1103,11 @@ impl IClient for GameClient {
 
         PhysicsSystem::update_remote_control(
             &require(Self::simple_of(&object)),
-            update.position.get(),
-            update.direction.get(),
-            update.timestamp.get() as f64,
+            update.motion.get(),
+            ServerClock::batch_age(),
         );
         #[cfg(feature = "testing")]
-        crate::test::StreamCheck::received(
-            require(Self::simple_of(&object)).get_owner_player(),
-            update.timestamp.get() as f64,
-        );
+        crate::test::StreamCheck::received();
         if let Some(ship) = Self::ship_of(&object) {
             ship.set_throttle(update.throttle.get());
             ship.base.own_behavior.set(update.state.get());

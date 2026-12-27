@@ -91,6 +91,7 @@ liberty_platform::open_enum! {
         PlaySoundEffect = 131161,
         GameflowMissionVendorWhyEmpty = 131162,
         MissionSaveA = 131163,
+        ServerTime = 131164,
         Login = 196609,
         MunitionCollision = 196611,
         RequestLaunch = 196612,

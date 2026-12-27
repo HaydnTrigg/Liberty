@@ -23,11 +23,15 @@ use crate::server::GotoType;
 use crate::server::LoginResponseCode;
 use crate::server::MissionMessageType;
 use glam::{Quat, Vec3};
+use half::f16;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::rc::Weak;
+
+const ORIENTATION_LIMIT: f32 = i16::MAX as f32;
+const ORIENTATION_SCALE: f32 = ORIENTATION_LIMIT * std::f32::consts::SQRT_2;
 
 pub trait PacketEnum: Copy {
     const SIZE: u32;
@@ -369,6 +373,9 @@ pub trait Packet: Any {
     fn write_single(&self, value: f32) -> bool {
         self.write_u_int32(value.to_bits())
     }
+    fn write_double(&self, value: f64) -> bool {
+        self.write_raw(&value.to_le_bytes())
+    }
     fn write_vector(&self, value: Vec3) -> bool {
         self.write_raw(&value.to_array().map(f32::to_le_bytes).concat())
     }
@@ -378,6 +385,30 @@ pub trait Packet: Any {
                 .map(f32::to_le_bytes)
                 .concat(),
         )
+    }
+    fn write_orientation(&self, value: Quat) -> bool {
+        let mut components = value.normalize().to_array();
+        let largest = (0..4)
+            .max_by(|&left, &right| components[left].abs().total_cmp(&components[right].abs()))
+            .unwrap_or(3);
+        if components[largest] < 0.0 {
+            components = components.map(|component| -component);
+        }
+        self.write_byte(largest as u8)
+            && (0..4).filter(|&index| index != largest).all(|index| {
+                self.write_int16(
+                    (components[index] * ORIENTATION_SCALE)
+                        .round()
+                        .clamp(-ORIENTATION_LIMIT, ORIENTATION_LIMIT) as i16,
+                )
+            })
+    }
+    fn write_half_vector(&self, value: Vec3) -> bool {
+        value.to_array().into_iter().all(|component| {
+            self.write_u_int16(
+                f16::from_f32(component.clamp(f16::MIN.to_f32(), f16::MAX.to_f32())).to_bits(),
+            )
+        })
     }
     fn write_u_int32s(&self, values: &[u32], count: u32) -> bool {
         let Some(at) = self.take(count as u64 * 4, PacketResult::WriteFailed) else {
@@ -523,6 +554,13 @@ pub trait Packet: Any {
         *value = f32::from_bits(raw);
         true
     }
+    fn read_double(&self, value: &mut f64) -> bool {
+        let Some(at) = self.take(8, PacketResult::ReadFailed) else {
+            return false;
+        };
+        *value = f64::from_le_bytes(self.packet_base().get::<8>(at));
+        true
+    }
     fn read_vector(&self, value: &mut Vec3) -> bool {
         let Some(at) = self.take(12, PacketResult::ReadFailed) else {
             return false;
@@ -540,6 +578,40 @@ pub trait Packet: Any {
             f32::from_le_bytes(self.packet_base().get::<4>(at + index * 4))
         });
         *value = Quat::from_xyzw(x, y, z, w);
+        true
+    }
+    fn read_orientation(&self, value: &mut Quat) -> bool {
+        let mut largest = 0u8;
+        if !self.read_byte(&mut largest) {
+            return false;
+        }
+        let largest = usize::from(largest & 3);
+        let mut components = [0.0f32; 4];
+        for index in (0..4).filter(|&index| index != largest) {
+            let mut packed = 0i16;
+            if !self.read_int16(&mut packed) {
+                return false;
+            }
+            components[index] = f32::from(packed) / ORIENTATION_SCALE;
+        }
+        let rest: f32 = components
+            .iter()
+            .map(|component| component * component)
+            .sum();
+        components[largest] = (1.0 - rest).max(0.0).sqrt();
+        *value = Quat::from_array(components).normalize();
+        true
+    }
+    fn read_half_vector(&self, value: &mut Vec3) -> bool {
+        let mut components = [0.0f32; 3];
+        for component in &mut components {
+            let mut raw = 0u16;
+            if !self.read_u_int16(&mut raw) {
+                return false;
+            }
+            *component = f16::from_bits(raw).to_f32();
+        }
+        *value = Vec3::from_array(components);
         true
     }
     fn read_u_int32s(&self, values: &mut [u32], count: u32) -> bool {

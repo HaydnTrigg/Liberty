@@ -29,6 +29,7 @@ use crate::common::GoodId;
 use crate::common::GoodList;
 use crate::common::GoodType;
 use crate::common::HardpointType;
+use crate::common::IRemotePhysicsSimulation;
 use crate::common::ISave;
 use crate::common::IdString;
 use crate::common::LoadingProgress;
@@ -839,13 +840,8 @@ impl PlayerData {
                             .ok()
                     });
                 if let Some(controller) = controller {
-                    ship_position = if controller.simulation_state.sample_count.get() != 0 {
-                        controller
-                            .simulation_state
-                            .position
-                            .borrow()
-                            .samples
-                            .borrow()[0]
+                    ship_position = if controller.get_sample_count() != 0 {
+                        controller.get_latest_update()
                     } else {
                         object.get_position()
                     };

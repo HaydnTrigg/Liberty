@@ -1,5 +1,6 @@
 use crate::GameRandom;
 use crate::common::ClientId;
+use crate::common::Timing;
 use crate::common::Universe;
 use crate::content::ContentModule;
 use crate::content::ControlledObject;
@@ -195,7 +196,7 @@ impl TestServer {
                 text,
                 "C\t{}\t{:.4}\t",
                 Self::account(observer.client),
-                observer.time.get()
+                Timing::get_global_time()
             );
             for remote in observer.remotes.borrow().iter() {
                 if remote.created.get() {

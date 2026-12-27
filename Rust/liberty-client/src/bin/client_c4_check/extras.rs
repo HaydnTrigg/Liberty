@@ -315,11 +315,13 @@ fn extras(setup: &Setup) {
         {
             let update = SimpleObjectUpdateInfo::new();
             update.object_id.set(guided.get_id());
-            update
-                .position
-                .set(player.get_position() + Vec3::new(0.0, 0.0, -60.0 + (tick - 20) as f32 * 4.0));
-            update.direction.set(Quat::from_xyzw(0.0, 1.0, 0.0, 0.0));
-            update.timestamp.set(tick as f32 * STEP);
+            update.motion.set(RemoteMotion {
+                position: player.get_position()
+                    + Vec3::new(0.0, 0.0, -60.0 + (tick - 20) as f32 * 4.0),
+                orientation: Quat::from_xyzw(0.0, 1.0, 0.0, 0.0),
+                velocity: Vec3::new(0.0, 0.0, 4.0 / STEP),
+                angular_velocity: Vec3::ZERO,
+            });
             update.throttle.set(1.0);
             client().send_update_object(Player::client_id(), &update);
         }

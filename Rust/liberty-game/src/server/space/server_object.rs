@@ -20,6 +20,7 @@ use crate::common::ObjectType;
 use crate::common::PhysicsSystem;
 use crate::common::PhysicsSystemCreateParameters;
 use crate::common::ReadOnlySpaceObject;
+use crate::common::RemoteMotion;
 use crate::common::SimpleObject;
 use crate::common::SimpleObjectBase;
 use crate::common::SpaceObject;
@@ -320,9 +321,12 @@ pub fn server_object_connect<This: ServerObject + ?Sized>(
         let simple = this.common_simple_object();
         PhysicsSystem::begin_remote_control(
             &simple,
-            simple.get_position(),
-            simple.get_velocity(),
-            Quat::from_mat3(&simple.get_orientation()),
+            RemoteMotion {
+                position: simple.get_position(),
+                orientation: Quat::from_mat3(&simple.get_orientation()),
+                velocity: simple.get_velocity(),
+                angular_velocity: Vec3::ZERO,
+            },
         );
     }
 

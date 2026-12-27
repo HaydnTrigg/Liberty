@@ -1,0 +1,53 @@
+use crate::common::Timing;
+use std::cell::Cell;
+
+thread_local! {
+    static SERVER_CLOCK: Cell<ServerClock> = const { Cell::new(ServerClock::NONE) };
+}
+
+#[derive(Clone, Copy)]
+pub struct ServerClock {
+    offset: f64,
+    batch_time: f64,
+    received_at: f64,
+    synchronized: bool,
+}
+
+impl ServerClock {
+    const NONE: ServerClock = ServerClock {
+        offset: 0.0,
+        batch_time: 0.0,
+        received_at: 0.0,
+        synchronized: false,
+    };
+    const RESYNCHRONIZE_ERROR: f64 = 1.0;
+    const SETTLE_TIME: f64 = 2.0;
+
+    pub fn receive(server_time: f64) {
+        let local = Timing::get_global_time();
+        SERVER_CLOCK.with(|cell| {
+            let mut clock = cell.get();
+            let sample = server_time - local;
+            if !clock.synchronized || (sample - clock.offset).abs() > Self::RESYNCHRONIZE_ERROR {
+                clock.offset = sample;
+                clock.synchronized = true;
+            } else if sample > clock.offset {
+                clock.offset = sample;
+            } else {
+                let settle = ((local - clock.received_at) / Self::SETTLE_TIME).clamp(0.0, 1.0);
+                clock.offset += (sample - clock.offset) * settle;
+            }
+            clock.batch_time = server_time;
+            clock.received_at = local;
+            cell.set(clock);
+        });
+    }
+
+    pub fn now() -> f64 {
+        Timing::get_global_time() + SERVER_CLOCK.with(Cell::get).offset
+    }
+
+    pub fn batch_age() -> f64 {
+        (Self::now() - SERVER_CLOCK.with(Cell::get).batch_time).max(0.0)
+    }
+}

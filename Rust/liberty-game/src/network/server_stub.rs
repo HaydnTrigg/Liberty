@@ -144,6 +144,7 @@ use crate::network::ServerSetRemoveItemPacket;
 use crate::network::ServerSetReputationPacket;
 use crate::network::ServerSetShipArchetypePacket;
 use crate::network::ServerSetStartRoomPacket;
+use crate::network::ServerTimePacket;
 use crate::server::ActivateCruiseRequest;
 use crate::server::ActivateEquipmentRequest;
 use crate::server::ActivateObjectPacket;
@@ -367,9 +368,7 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 let data = cast::<CommonUpdateObjectPacket>(packet).data.get();
                 let info = SimpleObjectUpdateInfo::new();
                 info.object_id.set(data.object_id);
-                info.direction.set(data.orientation);
-                info.position.set(data.position);
-                info.timestamp.set(data.timestamp);
+                info.motion.set(data.motion);
                 info.throttle.set(data.throttle);
                 info.state.set(data.state);
                 self.game_client().send_update_object(player, &info);
@@ -641,6 +640,10 @@ pub trait ServerStub: Any + IServer + IChatServer {
             PacketType::ItemTractored => {
                 self.game_client()
                     .send_item_tractored(player, &cast::<ItemTractoredPacket>(packet));
+            }
+            PacketType::ServerTime => {
+                let time = cast::<ServerTimePacket>(packet).time.get();
+                self.game_client().send_server_time(player, time);
             }
             PacketType::SetHullStatus => {
                 let value = cast::<ServerSetHullStatusPacket>(packet).base.value.get();
@@ -1443,9 +1446,7 @@ pub fn server_stub_update_object<This: ServerStub + ?Sized>(
         let mut data = packet.data.get();
         data.state = update.state.get();
         data.object_id = update.object_id.get();
-        data.position = update.position.get();
-        data.orientation = update.direction.get();
-        data.timestamp = update.timestamp.get() as f32;
+        data.motion = update.motion.get();
         data.throttle = update.throttle.get();
         packet.data.set(data);
         push(this, packet);

@@ -23,6 +23,7 @@ use liberty_game::common::ObjectResult;
 use liberty_game::common::ObjectType;
 use liberty_game::common::ObjectTypeSet;
 use liberty_game::common::ReadOnlySpaceObject;
+use liberty_game::common::RemoteMotion;
 use liberty_game::common::SimpleObject;
 use liberty_game::common::SpaceObject;
 use liberty_game::common::SpaceObjectDatabase;
@@ -343,32 +344,29 @@ impl ObjectDatabase {
                 && let Some(remote) = remote
             {
                 let ship = client_ship.common_ship();
-                remote.time.set(remote.time.get() + delta as f64);
                 remote.simulation.advance(delta as f64);
-                let position = ship.get_position();
-                let orientation = Quat::from_mat3(&ship.get_orientation());
+                let motion = RemoteMotion {
+                    position: ship.get_position(),
+                    orientation: Quat::from_mat3(&ship.get_orientation()),
+                    velocity: ship.get_travel_velocity(),
+                    angular_velocity: ship.get_angular_velocity(),
+                };
                 let camera = EngineCameraBase::current().expect("There is no current camera.");
                 if remote.simulation.check_for_sync(
                     camera.position(),
-                    position,
-                    orientation,
+                    motion.position,
+                    motion.orientation,
                     NetworkQuality::High,
                 ) {
                     let update = ObjectUpdateInfo::new();
                     update.object_id.set(ship.get_id());
-                    update.direction.set(orientation);
-                    update.position.set(ship.get_position());
-                    update.timestamp.set(remote.time.get());
+                    update.motion.set(motion);
                     update.throttle.set(ship.get_throttle());
                     update
                         .state
                         .set(ship.equipped_object_base().own_behavior.get());
                     ClientMain::server().update_object(&update, Player::client_id());
-                    remote.simulation.remote_update(
-                        ship.get_position(),
-                        orientation,
-                        update.timestamp.get(),
-                    );
+                    remote.simulation.remote_update(motion, 0.0);
                 }
             }
             object = current.client_game_object_base().next.borrow().clone();

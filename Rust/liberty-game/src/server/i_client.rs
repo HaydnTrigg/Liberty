@@ -143,6 +143,7 @@ pub trait IClient: Any {
     fn send_create_guided(&self, client: ClientId, packet: &Rc<CreateGuidedPacket>);
     fn send_create_counter_measure(&self, client: ClientId, packet: &Rc<CreateMinePacket>);
     fn send_explode_asteroid_mine(&self, client: ClientId, packet: &Rc<ExplodeAsteroidMinePacket>);
+    fn send_server_time(&self, client: ClientId, time: f64);
     fn send_update_object(&self, client: ClientId, update: &Rc<SimpleObjectUpdateInfo>);
     fn send_destroy_object(&self, client: ClientId, packet: &Rc<DestroyObjectPacket>);
     fn send_activate_object(&self, client: ClientId, packet: &Rc<ActivateObjectPacket>);
