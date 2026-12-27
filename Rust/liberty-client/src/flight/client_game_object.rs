@@ -331,8 +331,7 @@ pub trait ClientGameObject: LinkedSpaceObject {
                         replaced.stop();
                         replaced.release();
                     }
-                    hit_effects[slot] =
-                        Some(effect.clone());
+                    hit_effects[slot] = Some(effect.clone());
                 } else {
                     hit_effects.push(Some(effect.clone()));
                 }
@@ -803,7 +802,8 @@ pub fn client_game_object_set_remote_gun_target<This: ClientGameObject + ?Sized>
     _gun: u16,
     _target: ObjectId,
     _target_sub_object: u16,
-) {}
+) {
+}
 
 pub fn client_game_object_hit_object<This: ClientGameObject + ?Sized>(
     this: &This,
@@ -841,17 +841,17 @@ pub fn client_game_object_play_hit_sound<This: ClientGameObject + ?Sized>(
     for entry in &hit_sounds {
         if entry.attacker.get() == attacker
             && entry
-            .source
-            .required_sound_archetype()
-            .archetype_client_sound_archetype_base()
-            .nickname
-            .get()
-            .id
-            == lod_sound
-            .archetype_client_sound_archetype_base()
-            .nickname
-            .get()
-            .id
+                .source
+                .required_sound_archetype()
+                .archetype_client_sound_archetype_base()
+                .nickname
+                .get()
+                .id
+                == lod_sound
+                    .archetype_client_sound_archetype_base()
+                    .nickname
+                    .get()
+                    .id
         {
             source = Some(entry.source.clone());
             break;
@@ -888,7 +888,8 @@ pub fn client_game_object_play_hit_sound<This: ClientGameObject + ?Sized>(
 pub fn client_game_object_apply_damage<This: ClientGameObject + ?Sized>(
     _this: &This,
     _damage: &Rc<DamageList>,
-) {}
+) {
+}
 
 pub fn client_game_object_destroy<This: ClientGameObject + ?Sized>(
     this: &This,
@@ -932,42 +933,50 @@ pub fn client_game_object_update_zone<This: ClientGameObject + ?Sized>(_this: &T
 pub fn client_game_object_set_throttle<This: ClientGameObject + ?Sized>(
     _this: &This,
     _throttle: f32,
-) {}
+) {
+}
 
 pub fn client_game_object_set_axis_throttle<This: ClientGameObject + ?Sized>(
     _this: &This,
     _throttle: Vec3,
-) {}
+) {
+}
 
 pub fn client_game_object_set_nudge_vector<This: ClientGameObject + ?Sized>(
     _this: &This,
     _nudge: Vec3,
-) {}
+) {
+}
 
 pub fn client_game_object_set_strafe_direction<This: ClientGameObject + ?Sized>(
     _this: &This,
     _direction: StrafeDirection,
-) {}
+) {
+}
 
 pub fn client_game_object_set_formation_leader<This: ClientGameObject + ?Sized>(
     _this: &This,
     _leader: Option<&Rc<dyn SpaceObject>>,
-) {}
+) {
+}
 
 pub fn client_game_object_set_formation_offset<This: ClientGameObject + ?Sized>(
     _this: &This,
     _offset: Vec3,
-) {}
+) {
+}
 
 pub fn client_game_object_add_formation_follower<This: ClientGameObject + ?Sized>(
     _this: &This,
     _follower: Option<&Rc<dyn SpaceObject>>,
-) {}
+) {
+}
 
 pub fn client_game_object_remove_formation_follower<This: ClientGameObject + ?Sized>(
     _this: &This,
     _follower: Option<&Rc<dyn SpaceObject>>,
-) {}
+) {
+}
 
 pub fn client_game_object_get_formation_follower_count<This: ClientGameObject + ?Sized>(
     _this: &This,
@@ -978,22 +987,26 @@ pub fn client_game_object_get_formation_follower_count<This: ClientGameObject + 
 pub fn client_game_object_set_follow_leader<This: ClientGameObject + ?Sized>(
     _this: &This,
     _leader: Option<&Rc<dyn SpaceObject>>,
-) {}
+) {
+}
 
 pub fn client_game_object_set_follow_offset<This: ClientGameObject + ?Sized>(
     _this: &This,
     _offset: Vec3,
-) {}
+) {
+}
 
 pub fn client_game_object_add_follow_follower<This: ClientGameObject + ?Sized>(
     _this: &This,
     _follower: &Rc<dyn SpaceObject>,
-) {}
+) {
+}
 
 pub fn client_game_object_remove_follow_follower<This: ClientGameObject + ?Sized>(
     _this: &This,
     _follower: Option<&Rc<dyn SpaceObject>>,
-) {}
+) {
+}
 
 pub fn client_game_object_fire_weapons<This: ClientGameObject + ?Sized>(
     _this: &This,
@@ -1001,21 +1014,24 @@ pub fn client_game_object_fire_weapons<This: ClientGameObject + ?Sized>(
     _count: u32,
     _target: Option<Vec3>,
     _client: ClientId,
-) {}
+) {
+}
 
 pub fn client_game_object_jettison_cargo<This: ClientGameObject + ?Sized>(
     _this: &This,
     _id: u16,
     _count: u32,
     _client: ClientId,
-) {}
+) {
+}
 
 pub fn client_game_object_tractor_objects<This: ClientGameObject + ?Sized>(
     _this: &This,
     _tractor: u16,
     _objects: &[Rc<dyn SpaceObject>],
     _client: ClientId,
-) {}
+) {
+}
 
 pub fn client_game_object_tractor_single<This: ClientGameObject + ?Sized>(
     _this: &This,
@@ -1032,34 +1048,39 @@ pub fn client_game_object_set_gun_target<This: ClientGameObject + ?Sized>(
     _target: Option<&Rc<dyn SpaceObject>>,
     _sub_object_id: u16,
     _client: ClientId,
-) {}
+) {
+}
 
 pub fn client_game_object_set_target<This: ClientGameObject + ?Sized>(
     _this: &This,
     _target: Option<&Rc<dyn SpaceObject>>,
     _sub_object_id: u16,
     _client: ClientId,
-) {}
+) {
+}
 
 pub fn client_game_object_toggle_item<This: ClientGameObject + ?Sized>(
     _this: &This,
     _id: u16,
     _activate: bool,
     _client: ClientId,
-) {}
+) {
+}
 
 pub fn client_game_object_toggle_cruise<This: ClientGameObject + ?Sized>(
     _this: &This,
     _activate: bool,
     _disrupted: bool,
     _client: ClientId,
-) {}
+) {
+}
 
 pub fn client_game_object_toggle_thrusters<This: ClientGameObject + ?Sized>(
     _this: &This,
     _activate: bool,
     _client: ClientId,
-) {}
+) {
+}
 
 pub fn client_game_object_use_item<This: ClientGameObject + ?Sized>(
     _this: &This,
@@ -1077,13 +1098,15 @@ pub fn client_game_object_request_event<This: ClientGameObject + ?Sized>(
     _next_ring: ObjectId,
     _no_timeout: bool,
     _callback: Option<Rc<dyn IRequestCallback>>,
-) {}
+) {
+}
 
 pub fn client_game_object_request_cancel<This: ClientGameObject + ?Sized>(
     _this: &This,
     _type: ShipRequest,
     _target: ObjectId,
-) {}
+) {
+}
 
 pub fn client_game_object_go_tradelane<This: ClientGameObject + ?Sized>(
     _this: &This,
@@ -1099,17 +1122,20 @@ pub fn client_game_object_stop_tradelane<This: ClientGameObject + ?Sized>(_this:
 pub fn client_game_object_request_dock_cancel<This: ClientGameObject + ?Sized>(
     _this: &This,
     _reason: DockCancelReason,
-) {}
+) {
+}
 
 pub fn client_game_object_report_launch_complete<This: ClientGameObject + ?Sized>(
     _this: &This,
     _from: ObjectId,
-) {}
+) {
+}
 
 pub fn client_game_object_report_jump_in_complete<This: ClientGameObject + ?Sized>(
     _this: &This,
     _system_id: SystemId,
-) {}
+) {
+}
 
 pub trait ClientObjectCast {
     fn as_client<T: ClientGameObject>(&self) -> Option<Rc<T>>;
