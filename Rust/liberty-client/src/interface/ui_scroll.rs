@@ -1,7 +1,6 @@
 use crate::ClientCensus;
 use crate::ClientConfig;
 use crate::ConfigOption;
-use crate::common::{Blend, Mouse};
 use crate::common::FrameTiming;
 use crate::common::LibraryTexture;
 use crate::common::Paint;
@@ -11,6 +10,7 @@ use crate::common::Shape;
 use crate::common::ShapeMap;
 use crate::common::ShapeMapBase;
 use crate::common::rgba_color;
+use crate::common::{Blend, Mouse};
 use crate::interface::ControlNotification;
 use crate::interface::IDataViewOwner;
 use crate::interface::IWindowSetup;
@@ -678,7 +678,6 @@ pub fn ui_scroll_on_mouse_leave<This: UIScroll + ?Sized>(this: &This, _mouse: Ve
 }
 
 pub fn ui_scroll_on_mouse_wheel<This: UIScroll + ?Sized>(this: &This) -> bool {
-
     let base = this.ui_scroll_base();
     if !base.enabled.get() {
         return false;
