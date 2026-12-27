@@ -5,6 +5,7 @@ use crate::common::CostumeDescriptions;
 use crate::common::FuseDatabaseBase;
 use crate::common::GameConstants;
 use crate::common::GoodList;
+use crate::common::JumpOutTimes;
 use crate::common::Loadout;
 use crate::common::NewCharacterOptions;
 use crate::common::PetalDatabase;
@@ -132,6 +133,9 @@ impl DataConfig {
                 } else if ini.is_value("RtcSlider") {
                     path = DataFolder::path(&ini.value());
                     RtcSlider::load(&path);
+                } else if ini.is_value("jump_effect") {
+                    path = DataFolder::path(&ini.value());
+                    JumpOutTimes::load(&path);
                 }
             }
         }
@@ -157,6 +161,7 @@ impl DataConfig {
         Reputation::shutdown();
         FuseDatabaseBase::shutdown();
         WeaponModifierDatabase::destroy();
+        JumpOutTimes::free();
         NewCharacterOptions::with_the_database(|database| database.borrow().clone()).clear();
     }
     pub fn warn_if_nothing_new(loaded: bool, kind: Option<&str>, path: Option<&str>) {

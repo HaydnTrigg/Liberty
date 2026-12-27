@@ -596,7 +596,7 @@ pub fn dump_object(client: &Rc<dyn ClientGameObject>, detail: bool) {
             " solar {}{} {:08x}",
             b(solar.ring_active.get()),
             b(solar.jump_gate_effect.borrow().is_some()),
-            solar.jump_effect.get().id
+            solar.common_solar().jump_effect.get().id
         );
     }
     if let Some(projectile) = as_projectile(client) {

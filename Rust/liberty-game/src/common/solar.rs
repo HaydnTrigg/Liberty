@@ -29,6 +29,7 @@ use crate::common::IWatchable;
 use crate::common::IdString;
 use crate::common::IniFields;
 use crate::common::IniReaderExtensionsTrait;
+use crate::common::JumpOutTimes;
 use crate::common::Loadout;
 use crate::common::NicknameId;
 use crate::common::ObjectId;
@@ -93,6 +94,7 @@ pub struct Solar {
     pub tradelane_space_name: Cell<StringId>,
     pub visit_value: Cell<VisitState>,
     pub parent_nickname: Cell<IdString>,
+    pub jump_effect: Cell<IdString>,
 }
 
 impl Solar {
@@ -148,6 +150,16 @@ impl Solar {
                 Rc::new(
                     |parameters: &Rc<SolarCreateParameters>, ini: &mut IniReader| {
                         parameters.visit.set(VisitState(ini.get_int(0) as u8))
+                    },
+                ),
+            );
+            map.insert(
+                "jump_effect".into(),
+                Rc::new(
+                    |parameters: &Rc<SolarCreateParameters>, ini: &mut IniReader| {
+                        parameters
+                            .jump_effect
+                            .set(IdString::new_name(Some(&ini.value())))
                     },
                 ),
             );
@@ -357,6 +369,7 @@ impl Solar {
                 tradelane_space_name: Cell::new(StringId::default()),
                 visit_value: Cell::new(VisitState::default()),
                 parent_nickname: Cell::new(IdString::default()),
+                jump_effect: Cell::new(IdString::default()),
             }
         })
     }
@@ -382,6 +395,20 @@ impl Solar {
         let any: Rc<dyn Any> = self.get_archetype();
         any.downcast::<ArchetypeSolar>()
             .unwrap_or_else(|_| panic!("Unable to cast the archetype to Archetype.Solar."))
+    }
+    pub fn get_jump_effect(&self) -> IdString {
+        if self.jump_effect.get().is_empty() {
+            IdString::new_name(Some(JumpOutTimes::DEFAULT_EFFECT))
+        } else {
+            self.jump_effect.get()
+        }
+    }
+    pub fn get_jump_out_time(&self) -> f32 {
+        if self.get_object_type() == ObjectType::JumpHole {
+            0.0
+        } else {
+            JumpOutTimes::get(self.get_jump_effect())
+        }
     }
     pub fn get_destination_system(&self) -> SystemId {
         self.jump_system.get()
@@ -425,6 +452,7 @@ impl Solar {
         self.atmosphere_range.set(parameters.atmosphere_range.get());
         self.visit_value.set(parameters.visit.get());
         self.parent_nickname.set(parameters.parent.get());
+        self.jump_effect.set(parameters.jump_effect.get());
         if self.jump_system.get() != SystemId::none() {
             let animation = self.solar_archetype().open_animation.borrow().get_string();
             self.configure_system_gate(&animation);
@@ -951,6 +979,7 @@ pub struct SolarCreateParameters {
     pub nickname: Cell<IdString>,
     pub visit: Cell<VisitState>,
     pub parent: Cell<IdString>,
+    pub jump_effect: Cell<IdString>,
     pub destructible: Cell<bool>,
     pub dynamic: Cell<bool>,
     pub destination_system: Cell<SystemId>,
@@ -971,6 +1000,7 @@ impl SolarCreateParameters {
             nickname: Cell::new(IdString::default()),
             visit: Cell::new(VisitState::default()),
             parent: Cell::new(IdString::default()),
+            jump_effect: Cell::new(IdString::default()),
             destructible: Cell::new(false),
             dynamic: Cell::new(false),
             destination_system: Cell::new(SystemId::default()),

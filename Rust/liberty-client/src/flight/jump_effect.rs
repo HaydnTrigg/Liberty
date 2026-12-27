@@ -31,7 +31,6 @@ use liberty_game::common::EquippedObject;
 use liberty_game::common::Hierarchy;
 use liberty_game::common::IdString;
 use liberty_game::common::IniReaderExtensionsTrait;
-use liberty_game::common::ObjectType;
 use liberty_game::common::ReadOnlySpaceObject;
 use liberty_game::common::SpaceObject;
 use liberty_game::common::SystemId;
@@ -116,13 +115,9 @@ impl JumpEffect {
 
         let descriptor = Required::require(gate_effect.as_ref()).descriptor.clone();
         if let Some(descriptor) = &descriptor {
-            let mut r#type = ObjectType::None;
-            gate.query_object_type(&mut r#type);
-            effect.jump_out_time.set(if r#type == ObjectType::JumpHole {
-                0.0
-            } else {
-                descriptor.jump_out_time.get()
-            });
+            effect
+                .jump_out_time
+                .set(gate.common_solar().get_jump_out_time());
             effect
                 .jump_out_tunnel_time
                 .set(descriptor.jump_out_tunnel_time.get());

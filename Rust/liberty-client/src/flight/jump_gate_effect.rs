@@ -8,7 +8,6 @@ use crate::flight::JumpGateGlow;
 use glam::Affine3;
 use liberty_engine::scene::HardpointInfo;
 use liberty_game::common::Hierarchy;
-use liberty_game::common::NicknameId;
 use liberty_game::common::ReadOnlySpaceObject;
 use liberty_game::common::SpaceObject;
 use liberty_platform::Log;
@@ -33,10 +32,7 @@ impl JumpGateEffect {
             .collect();
         let mut descriptor = None;
         if let Some(solar) = &gate {
-            let mut name = solar.jump_effect.get();
-            if name.is_empty() {
-                name.id = NicknameId::create(Some("jump_effect_default"));
-            }
+            let name = solar.common_solar().get_jump_effect();
             descriptor = JumpEffect::with_gate_effects(|gate_effects| {
                 gate_effects
                     .borrow()

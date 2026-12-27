@@ -182,7 +182,6 @@ pub struct StarSystem {
 }
 
 impl StarSystem {
-    pub const JUMP_TIME: f32 = 12.0;
     pub const NO_JUMP_TIME: f32 = 0.0;
     pub const MAX_STEP: f32 = 0.2;
     pub const ACTIVE_RANGE: f32 = 10000.0;
@@ -1688,7 +1687,7 @@ impl StarSystem {
             } else {
                 Self::require_ship(&object.common_simple_object()).enable_collisions(false);
                 ship.jump_timer.set(if gate_or_hole {
-                    Self::JUMP_TIME
+                    Self::require_common::<Solar>(&gate.common_simple_object()).get_jump_out_time()
                 } else {
                     Self::NO_JUMP_TIME
                 });
