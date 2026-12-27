@@ -150,6 +150,7 @@ use crate::network::ServerSetRemoveItemPacket;
 use crate::network::ServerSetReputationPacket;
 use crate::network::ServerSetShipArchetypePacket;
 use crate::network::ServerSetStartRoomPacket;
+use crate::network::ServerTimePacket;
 use crate::server::ActivateCruiseRequest;
 use crate::server::ActivateEquipmentRequest;
 use crate::server::ActivateObjectPacket;
@@ -534,11 +535,9 @@ pub trait ClientStub: Any + IClient + IChatClient {
             let data = cast::<CommonUpdateObjectPacket>(packet).data.get();
             let info = ObjectUpdateInfo::new();
 
-            info.position.set(data.position);
-            info.direction.set(data.orientation);
+            info.motion.set(data.motion);
             info.object_id.set(data.object_id);
             info.state.set(data.state);
-            info.timestamp.set(data.timestamp as f64);
             info.throttle.set(data.throttle);
             self.game_server().update_object(&info, client);
         }
@@ -1041,6 +1040,17 @@ pub fn client_stub_send_jettison_cargo<This: ClientStub + ?Sized>(
     }
 }
 
+pub fn client_stub_send_server_time<This: ClientStub + ?Sized>(
+    this: &This,
+    client: ClientId,
+    time: f64,
+) {
+    if let Some(packet) = new_packet::<ServerTimePacket, This>(this, PacketType::ServerTime) {
+        packet.time.set(time);
+        send(this, client, packet);
+    }
+}
+
 pub fn client_stub_send_update_object<This: ClientStub + ?Sized>(
     this: &This,
     client: ClientId,
@@ -1050,9 +1060,7 @@ pub fn client_stub_send_update_object<This: ClientStub + ?Sized>(
         new_packet::<CommonUpdateObjectPacket, This>(this, PacketType::UpdateObject)
     {
         let mut data = packet.data.get();
-        data.orientation = update.direction.get();
-        data.position = update.position.get();
-        data.timestamp = update.timestamp.get();
+        data.motion = update.motion.get();
         data.object_id = update.object_id.get();
         data.state = update.state.get();
         data.throttle = update.throttle.get();

@@ -428,9 +428,10 @@ pub fn cases() -> Vec<PacketCase> {
                 let mut data = packet.data.get();
                 data.state = BehaviorType(generator.i8() as i32);
                 data.object_id = ObjectId::new(generator.u32());
-                data.position = generator.vector();
-                data.orientation = generator.quaternion();
-                data.timestamp = generator.f32();
+                data.motion.position = generator.vector();
+                data.motion.orientation = generator.quaternion();
+                data.motion.velocity = generator.vector();
+                data.motion.angular_velocity = generator.vector();
                 data.throttle = generator.unit();
                 packet.data.set(data);
                 packet

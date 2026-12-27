@@ -362,11 +362,10 @@ fn combat(setup: &Setup) {
         if tick == 120 {
             let update = SimpleObjectUpdateInfo::new();
             update.object_id.set(enemy.get_id());
-            update
-                .position
-                .set(enemy.get_position() + Vec3::new(5.0, 0.0, -40.0));
-            update.direction.set(Quat::from_xyzw(0.0, 0.0, 0.0, 1.0));
-            update.timestamp.set(1.0);
+            update.motion.set(RemoteMotion {
+                position: enemy.get_position() + Vec3::new(5.0, 0.0, -40.0),
+                ..RemoteMotion::default()
+            });
             update.throttle.set(0.7);
             client().send_update_object(Player::client_id(), &update);
         }

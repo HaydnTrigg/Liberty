@@ -1,6 +1,7 @@
 use crate::common::IRemotePhysicsSimulation;
 use crate::common::PhysicsSystemObjectController;
 use crate::common::PhysicsSystemObjectControllerBase;
+use crate::common::RemoteMotion;
 use crate::common::RemotePhysicsSimulationState;
 use crate::common::physics_system_object_controller_destruct;
 use glam::{Quat, Vec3};
@@ -20,9 +21,7 @@ impl RemotePhysicsController {
     pub fn new(
         body: &Rc<PhysicsBody>,
         parameters: PhysicsGolemParameters,
-        position: Vec3,
-        velocity: Vec3,
-        orientation: Quat,
+        motion: RemoteMotion,
     ) -> Rc<Self> {
         let controller = Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -31,8 +30,7 @@ impl RemotePhysicsController {
         });
         let user: Rc<dyn IPhysicsGolemUser> = controller.clone();
         controller.base.create_golem(body, parameters, Some(&user));
-        controller.apply_remote_update(position, orientation, 0.0);
-        controller.simulation_state.predicted_velocity.set(velocity);
+        controller.apply_remote_update(motion, 0.0);
         controller.simulation_state.sample_count.set(0);
         controller
     }
@@ -41,9 +39,9 @@ impl RemotePhysicsController {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    fn apply_remote_update(&self, position: Vec3, orientation: Quat, time: f64) {
+    fn apply_remote_update(&self, motion: RemoteMotion, age: f64) {
         let this_value: Rc<dyn IRemotePhysicsSimulation> = self.rc();
-        <dyn IRemotePhysicsSimulation>::remote_update_own(&this_value, position, orientation, time);
+        <dyn IRemotePhysicsSimulation>::remote_update_own(&this_value, motion, age);
         self.base.golem().wake();
     }
 }
@@ -65,18 +63,19 @@ impl IRemotePhysicsSimulation for RemotePhysicsController {
     fn simulation_state(&self) -> Rc<RemotePhysicsSimulationState> {
         self.simulation_state.clone()
     }
-    fn remote_update(&self, position: Vec3, orientation: Quat, time: f64) {
-        self.apply_remote_update(position, orientation, time);
+    fn remote_update(&self, motion: RemoteMotion, age: f64) {
+        self.apply_remote_update(motion, age);
     }
 }
 
 impl IPhysicsGolemUser for RemotePhysicsController {
     fn predict(&self, delta_time: f32) -> (Vec3, Vec3, Quat) {
         self.advance(delta_time as f64);
+        let predicted = self.predicted();
         (
-            self.simulation_state.predicted_position.get(),
-            self.simulation_state.predicted_velocity.get(),
-            self.simulation_state.predicted_orientation.get(),
+            predicted.position,
+            predicted.velocity,
+            predicted.orientation,
         )
     }
 }

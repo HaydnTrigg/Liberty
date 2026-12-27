@@ -1238,6 +1238,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "glam",
+ "half",
  "indexmap",
  "js-sys",
  "liberty-engine",

@@ -45,6 +45,7 @@ dirs = "7.0.0"
 windows-sys = "0.101.0"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 glam = { version = "0.34.4", features = ["bytemuck"] }
+half = "2.7.1"
 cpal = "0.18.2"
 regex = "1.13.2"
 quick-xml = "0.41.0"

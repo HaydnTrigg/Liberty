@@ -32,6 +32,7 @@ use crate::network::ServerSetRemoveItemPacket;
 use crate::network::ServerSetReputationPacket;
 use crate::network::ServerSetShipArchetypePacket;
 use crate::network::ServerSetStartRoomPacket;
+use crate::network::ServerTimePacket;
 use crate::network::packet_round_trip::Gen;
 use crate::network::packet_round_trip::PacketCase;
 use crate::network::packet_round_trip::case;
@@ -313,6 +314,15 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || ServerSetHullStatusPacket::new(),
+        ),
+        case(
+            "ServerTimePacket",
+            |generator| {
+                let packet = ServerTimePacket::new();
+                packet.time.set(generator.f64());
+                packet
+            },
+            || ServerTimePacket::new(),
         ),
         case(
             "ServerSetMusicPacket",

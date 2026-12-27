@@ -401,6 +401,13 @@ impl Ship {
             0.0
         }
     }
+    pub fn get_travel_velocity(&self) -> Vec3 {
+        if self.using_tradelane.get() {
+            -self.get_orientation().z_axis * self.tradelane_speed.get()
+        } else {
+            self.get_velocity()
+        }
+    }
     pub fn stop_tradelane(&self) {
         if let Some(lane) = self.find_lane_action() {
             self.using_tradelane.set(false);

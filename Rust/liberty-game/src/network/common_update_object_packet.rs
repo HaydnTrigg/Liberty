@@ -43,13 +43,11 @@ impl Packet for CommonUpdateObjectPacket {
         if !self.begin_write(max_size)
             || !self.write_s_byte(data.state.0 as i8)
             || !self.write_id(&data.object_id)
-            || !self.write_vector(data.position)
-            || !self.write_s_byte(PacketBase::pack_unit(data.orientation.x))
-            || !self.write_s_byte(PacketBase::pack_unit(data.orientation.y))
-            || !self.write_s_byte(PacketBase::pack_unit(data.orientation.z))
-            || !self.write_s_byte(PacketBase::pack_unit(data.orientation.w))
+            || !self.write_vector(data.motion.position)
+            || !self.write_orientation(data.motion.orientation)
+            || !self.write_half_vector(data.motion.velocity)
+            || !self.write_half_vector(data.motion.angular_velocity)
             || !self.write_s_byte(PacketBase::pack_unit(data.throttle))
-            || !self.write_single(data.timestamp)
         {
             return PacketResult::WriteFailed;
         }
@@ -59,33 +57,19 @@ impl Packet for CommonUpdateObjectPacket {
         self.begin_read(buffer, max_size);
         let mut data = self.data.get();
         let mut state = 0i8;
-        let (mut x, mut y, mut z, mut w, mut throttle) = (0i8, 0i8, 0i8, 0i8, 0i8);
+        let mut throttle = 0i8;
         let result = self.read_s_byte(&mut state)
             && self.read_id(&mut data.object_id)
-            && self.read_vector(&mut data.position)
-            && self.read_s_byte(&mut x)
-            && self.read_s_byte(&mut y)
-            && self.read_s_byte(&mut z)
-            && self.read_s_byte(&mut w);
+            && self.read_vector(&mut data.motion.position)
+            && self.read_orientation(&mut data.motion.orientation)
+            && self.read_half_vector(&mut data.motion.velocity)
+            && self.read_half_vector(&mut data.motion.angular_velocity)
+            && self.read_s_byte(&mut throttle);
         if !result {
             self.data.set(data);
             return self.cursor().error.get();
         }
-        data.orientation.x = PacketBase::unpack_unit(x);
-        data.orientation.y = PacketBase::unpack_unit(y);
-        data.orientation.z = PacketBase::unpack_unit(z);
-        data.orientation.w = PacketBase::unpack_unit(w);
-
-        if !self.read_s_byte(&mut throttle) {
-            self.data.set(data);
-            return self.cursor().error.get();
-        }
         data.throttle = PacketBase::unpack_unit(throttle);
-
-        if !self.read_single(&mut data.timestamp) {
-            self.data.set(data);
-            return self.cursor().error.get();
-        }
         data.state = BehaviorType(state as i32);
         self.data.set(data);
         self.end_read(read)

@@ -17,11 +17,13 @@ use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::Projectile;
 use crate::common::ReadOnlySpaceObject;
+use crate::common::RemoteMotion;
 use crate::common::Ship;
 use crate::common::SimpleObject;
 use crate::common::Solar;
 use crate::common::SpaceObject;
 use crate::common::SubObjectIds;
+use crate::common::Timing;
 use crate::common::ai::BehaviorType;
 use crate::server::CommMessage;
 use crate::server::CreateGuidedPacket;
@@ -58,7 +60,7 @@ pub struct Observer {
     pub remotes: RefCell<Vec<Rc<RemoteObject>>>,
     pub damaged: RefCell<BTreeSet<ObjectId>>,
     pub leaving: Cell<bool>,
-    pub time: Cell<f64>,
+    pub sent_time: Cell<f64>,
     pub client: ClientId,
     pub quality: NetworkQuality,
     pub position: Cell<Vec3>,
@@ -80,7 +82,7 @@ impl Observer {
             remotes: RefCell::new(Default::default()),
             damaged: RefCell::new(Default::default()),
             leaving: Cell::new(Default::default()),
-            time: Cell::new(Default::default()),
+            sent_time: Cell::new(f64::NEG_INFINITY),
             client,
             quality,
             position: Cell::new(Default::default()),
@@ -95,8 +97,6 @@ impl Observer {
         if GameMode::is_single_player() {
             return;
         }
-
-        self.time.set(self.time.get() + delta);
 
         let module = ServerModule::current();
         let ship = ServerSpace::find_game_object(module.players.get(self.client).ship.get());
@@ -211,7 +211,7 @@ impl Observer {
 
             remote.created.set(true);
             known.push(remote.clone());
-            remote.simulation.reset();
+            remote.simulation.reset(Self::motion(&object));
         }
 
         let mut sync: Vec<Rc<RemoteObject>> = Vec::new();
@@ -258,14 +258,11 @@ impl Observer {
             }
 
             let object = remote.object.clone();
-            let object_position = object.get_position();
-            let orientation = Quat::from_mat3(&object.get_orientation());
+            let motion = Self::motion(&object);
 
             let update = SimpleObjectUpdateInfo::new();
             update.object_id.set(object.get_id());
-            update.direction.set(orientation);
-            update.position.set(object_position);
-            update.timestamp.set(self.time.get() as f32);
+            update.motion.set(motion);
             update.state.set(BehaviorType::None);
 
             let common_ship = common_as::<Ship>(&object);
@@ -276,10 +273,8 @@ impl Observer {
                 update.throttle.set(0.0);
             }
 
-            module.client().send_update_object(self.client, &update);
-            remote
-                .simulation
-                .remote_update(object_position, orientation, self.time.get());
+            self.send_update(&update);
+            remote.simulation.remote_update(motion, 0.0);
         }
 
         if saturated() {
@@ -322,15 +317,9 @@ impl Observer {
         for remote in &remotes {
             if remote.object.get_id() == update.object_id.get() {
                 if remote.created.get() {
-                    ServerModule::current()
-                        .client()
-                        .send_update_object(self.client, update);
+                    self.send_update(update);
                 }
-                remote.simulation.remote_update(
-                    update.position.get(),
-                    update.direction.get(),
-                    update.timestamp.get() as f64,
-                );
+                remote.simulation.remote_update(update.motion.get(), 0.0);
                 return;
             }
         }
@@ -613,14 +602,27 @@ impl Observer {
         remote.created.set(GameMode::is_single_player());
 
         if !GameMode::is_single_player() {
-            let orientation = Quat::from_mat3(&remote.object.get_orientation());
-            remote.simulation.remote_update(
-                remote.object.get_position(),
-                orientation,
-                self.time.get(),
-            );
+            remote.simulation.reset(Self::motion(&remote.object));
         }
         remote
+    }
+    fn motion(object: &Rc<dyn ServerObject>) -> RemoteMotion {
+        RemoteMotion {
+            position: object.get_position(),
+            orientation: Quat::from_mat3(&object.get_orientation()),
+            velocity: common_as::<Ship>(object)
+                .map_or_else(|| object.get_velocity(), |ship| ship.get_travel_velocity()),
+            angular_velocity: object.get_angular_velocity(),
+        }
+    }
+    fn send_update(&self, update: &Rc<SimpleObjectUpdateInfo>) {
+        let client = ServerModule::current().client();
+        let now = Timing::get_global_time();
+        if self.sent_time.get() != now {
+            self.sent_time.set(now);
+            client.send_server_time(self.client, now);
+        }
+        client.send_update_object(self.client, update);
     }
     pub fn in_range(&self, object: Option<&Rc<dyn ServerObject>>) -> bool {
         let Some(object) = object else {

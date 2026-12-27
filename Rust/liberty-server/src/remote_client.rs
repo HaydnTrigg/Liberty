@@ -703,6 +703,10 @@ impl IClient for RemoteClient {
         network::client_stub_send_explode_asteroid_mine(self, client, packet)
     }
 
+    fn send_server_time(&self, client: ClientId, time: f64) {
+        network::client_stub_send_server_time(self, client, time)
+    }
+
     fn send_update_object(&self, client: ClientId, update: &Rc<SimpleObjectUpdateInfo>) {
         network::client_stub_send_update_object(self, client, update)
     }

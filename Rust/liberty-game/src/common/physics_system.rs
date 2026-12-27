@@ -18,6 +18,7 @@ use crate::common::ObjectId;
 use crate::common::ObjectTypeSet;
 use crate::common::PhysicsArchetype;
 use crate::common::PhysicsArchetypePart;
+use crate::common::RemoteMotion;
 use crate::common::RemotePhysicsController;
 use crate::common::Ship;
 use crate::common::SimpleObject;
@@ -549,7 +550,7 @@ impl PhysicsSystem {
             if let Some(controller) = controller {
                 let any: Rc<dyn Any> = controller;
                 if let Ok(remote) = any.downcast::<RemotePhysicsController>() {
-                    return remote.simulation_state.predicted_velocity.get();
+                    return remote.predicted().velocity;
                 }
             }
         }
@@ -574,12 +575,7 @@ impl PhysicsSystem {
                 .enable_collisions(enable, true);
         }
     }
-    pub fn begin_remote_control(
-        simple: &Rc<dyn SimpleObject>,
-        position: Vec3,
-        velocity: Vec3,
-        orientation: Quat,
-    ) {
+    pub fn begin_remote_control(simple: &Rc<dyn SimpleObject>, motion: RemoteMotion) {
         let golem_parameters = PhysicsGolemParameters {
             force_factor: 1.0,
             damp_factor: 1.0,
@@ -591,21 +587,11 @@ impl PhysicsSystem {
             max_delta_orientation: Self::remote_control_max_delta_orientation(),
             remote: true,
         };
-        let controller = RemotePhysicsController::new(
-            &simple.required_physical(),
-            golem_parameters,
-            position,
-            velocity,
-            orientation,
-        );
+        let controller =
+            RemotePhysicsController::new(&simple.required_physical(), golem_parameters, motion);
         *simple.game_object_base().controller.borrow_mut() = Some(controller);
     }
-    pub fn update_remote_control(
-        simple: &Rc<dyn SimpleObject>,
-        position: Vec3,
-        orientation: Quat,
-        time: f64,
-    ) {
+    pub fn update_remote_control(simple: &Rc<dyn SimpleObject>, motion: RemoteMotion, age: f64) {
         let controller = simple.game_object_base().controller.borrow().clone();
         if let Some(controller) = controller {
             let any: Rc<dyn Any> = controller;
@@ -614,7 +600,7 @@ impl PhysicsSystem {
                 .unwrap_or_else(|_| {
                     panic!("Unable to cast the controller to RemotePhysicsController.")
                 });
-            remote.remote_update(position, orientation, time);
+            remote.remote_update(motion, age);
         }
     }
     pub fn end_remote_control(simple: &Rc<dyn SimpleObject>) {

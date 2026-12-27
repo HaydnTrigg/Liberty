@@ -60,9 +60,6 @@ pub fn run(out: &mut Out) {
     if out.scenario("sim-spline") {
         spline(out);
     }
-    if out.scenario("sim-dead-reckoning") {
-        dead_reckoning(out);
-    }
     if out.scenario("sim-remote-simulation") {
         remote_simulation(out);
     }
@@ -198,84 +195,29 @@ fn spline(out: &mut Out) {
     }
 }
 
-fn print_reckoned(out: &mut Out, vector: &Rc<DeadReckonedVector>) {
-    out.line(&format!(
-        "{} {} {} {} {} {} {} {}",
-        v(vector.get_projected_position()),
-        v(vector.tracked_position.get()),
-        v(vector.velocity.get()),
-        v(vector.acceleration.get()),
-        v(vector.blend_velocity.get()),
-        v(vector.blend_acceleration.get()),
-        d(vector.converge_time.get()),
-        d(vector.elapsed_time.get())
-    ));
-}
-
-fn dead_reckoning(out: &mut Out) {
-    let mut random = Lcg::new(41);
-    for path in 0..6 {
-        let vector = DeadReckonedVector::new();
-        let mut time = 0.0f64;
-        let mut position = random.v(-100.0, 100.0);
-        let velocity = random.v(-50.0, 50.0);
-        let mut curve = random.v(-5.0, 5.0);
-        for step in 0..40 {
-            let interval = if random.i(7) == 0 {
-                0.0
-            } else {
-                random.f(0.05, 0.4) as f64
-            };
-            time += interval;
-            match path % 3 {
-                0 => position += velocity * interval as f32,
-                1 => {
-                    curve += random.v(-2.0, 2.0);
-                    position += (velocity + curve) * interval as f32;
-                }
-                _ => position += if step % 2 == 0 { velocity } else { -velocity },
-            }
-            vector.add_sample(position, time);
-            print_reckoned(out, &vector);
-            let advance = random.f(0.0, 0.3) as f64;
-            vector.advance(advance);
-            print_reckoned(out, &vector);
-            vector.normalize_projected_position();
-            vector.normalize_tracked_position();
-            let probe = random.v(-100.0, 100.0);
-            out.line(&format!(
-                "{} {} {} {}",
-                d(vector.position_error(probe)),
-                d(vector.angle_error(probe)),
-                v(vector.project_velocity(advance)),
-                v(vector.get_sample(step % 3))
-            ));
-        }
-        vector.reset();
-        vector.advance(0.5);
-        print_reckoned(out, &vector);
-    }
-}
-
 fn remote_simulation(out: &mut Out) {
     let mut random = Lcg::new(43);
     let state = RemotePhysicsSimulationState::new();
-    let mut time = 0.0f64;
     let mut position = random.v(-500.0, 500.0);
     let velocity = random.v(-80.0, 80.0);
     for step in 0..80 {
         if step % 3 == 0 {
-            time += random.f(0.05, 0.3) as f64;
             position += velocity * 0.2 + random.v(-1.0, 1.0);
-            let orientation = random.q();
-            state.remote_update(position, orientation, time);
+            let motion = RemoteMotion {
+                position,
+                orientation: random.q(),
+                velocity,
+                angular_velocity: random.v(-1.0, 1.0),
+            };
+            state.remote_update(motion, random.f(0.0, 0.1) as f64);
         }
         state.advance(random.f(0.01, 0.1) as f64);
+        let predicted = state.predicted();
         out.line(&format!(
             "{} {} {} {} {} {}",
-            v(state.predicted_position.get()),
-            v(state.predicted_velocity.get()),
-            q(state.predicted_orientation.get()),
+            v(predicted.position),
+            v(predicted.velocity),
+            q(predicted.orientation),
             d(state.get_simulation_time()),
             state.get_sample_count(),
             v(state.get_latest_update())
@@ -286,14 +228,14 @@ fn remote_simulation(out: &mut Out) {
         out.line(&format!(
             "sync {} {}",
             b(state.check_for_sync(observer, probe, orientation, NetworkQuality::Low)),
-            d(state.sync_interval())
+            d(state.sync_interval.get())
         ));
     }
-    state.reset();
+    state.reset(RemoteMotion::default());
     out.line(&format!(
         "reset {} {}",
-        v(state.predicted_velocity()),
-        state.sample_count()
+        v(state.predicted().velocity),
+        state.get_sample_count()
     ));
 }
 
@@ -888,11 +830,12 @@ fn star_system(out: &mut Out) {
     let controller = RemotePhysicsController::new(
         &remote_body,
         golem_parameters,
-        remote_position,
-        remote_velocity,
-        Quat::IDENTITY,
+        RemoteMotion {
+            position: remote_position,
+            velocity: remote_velocity,
+            ..RemoteMotion::default()
+        },
     );
-    let mut remote_time = 0.0f64;
 
     let mut phantom: Option<Rc<PhysicsSystemPhantom>> = None;
     let phantom_parameters = PhysicsSystemPhantomParameters::new();
@@ -918,22 +861,29 @@ fn star_system(out: &mut Out) {
     let world = system_physics.world();
     for step in 0..60 {
         if step % 4 == 0 {
-            remote_time += 0.12;
             remote_position += remote_velocity * 0.12 + random.v(-0.5, 0.5);
-            controller.remote_update(remote_position, random.q(), remote_time);
+            controller.remote_update(
+                RemoteMotion {
+                    position: remote_position,
+                    orientation: random.q(),
+                    velocity: remote_velocity,
+                    angular_velocity: Vec3::ZERO,
+                },
+                0.0,
+            );
         }
         world.simulate(1.0 / 30.0);
         for (index, body) in bodies.iter().enumerate() {
             print_body(out, &format!("body{}", index), body);
         }
         print_body(out, "remote", &remote_body);
-        let state = &controller.simulation_state;
+        let predicted = controller.predicted();
         out.line(&format!(
             "predicted {} {} {} {}",
-            v(state.predicted_position.get()),
-            v(state.predicted_velocity.get()),
-            q(state.predicted_orientation.get()),
-            d(state.simulation_time.get())
+            v(predicted.position),
+            v(predicted.velocity),
+            q(predicted.orientation),
+            d(controller.get_simulation_time())
         ));
         let mut found: Vec<Option<Rc<dyn GameObject>>> = vec![None; 8];
         let count = PhysicsSystem::find_sphere_collisions(

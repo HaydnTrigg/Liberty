@@ -1310,19 +1310,12 @@ impl StarSystem {
                 continue;
             }
 
-            PhysicsSystem::update_remote_control(
-                &simple,
-                update_info.position.get(),
-                update_info.direction.get(),
-                update_info.timestamp.get(),
-            );
+            PhysicsSystem::update_remote_control(&simple, update_info.motion.get(), 0.0);
 
             let update = SimpleObjectUpdateInfo::new();
-            update.timestamp.set(update_info.timestamp.get() as f32);
             update.state.set(update_info.state.get());
             update.object_id.set(update_info.object_id.get());
-            update.direction.set(update_info.direction.get());
-            update.position.set(update_info.position.get());
+            update.motion.set(update_info.motion.get());
             update.throttle.set(update_info.throttle.get());
             let observers = self.observers.borrow().clone();
             for observer in &observers {

@@ -118,6 +118,7 @@ use crate::network::ServerSetRemoveItemPacket;
 use crate::network::ServerSetReputationPacket;
 use crate::network::ServerSetShipArchetypePacket;
 use crate::network::ServerSetStartRoomPacket;
+use crate::network::ServerTimePacket;
 use crate::server::ActivateObjectPacket;
 use crate::server::BurnFusePacket;
 use crate::server::CharacterSelectVerifiedPacket;
@@ -333,6 +334,7 @@ impl PacketFactory {
             PacketType::MissionSaveA,
             Self::create(ServerMissionSaveAPacket::new),
         );
+        factory.register(PacketType::ServerTime, Self::create(ServerTimePacket::new));
         factory.register(
             PacketType::GameflowUpdateMissionComputer,
             Self::create(ServerGameflowUpdateMissionComputerPacket::new),
