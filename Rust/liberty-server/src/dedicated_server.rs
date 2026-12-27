@@ -10,7 +10,7 @@ use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::{IniReader, Numbers};
 use liberty_game::GameRandom;
-use liberty_game::common::{GameMode, Timing};
+use liberty_game::common::{GameMode, ServerClock, Timing};
 use liberty_game::network::ClientStub;
 use liberty_game::server::{
     IChatClient, IClient, IServer, ServerCensus, ServerModule, ServerStartupInfo, SystemLifetime,
@@ -56,11 +56,11 @@ fn unix_seconds() -> i64 {
 }
 
 impl DedicatedServer {
-    const FRAME_PERIOD: f32 = 1.0 / 30.0;
-    const FRAME_PERIOD_WARNING: f32 = 0.25;
+    const FRAME_PERIOD: f64 = ServerClock::TICK;
+    const FRAME_PERIOD_WARNING: f64 = 0.25;
     const STATUS_INTERVAL_MILLISECONDS: i32 = 1000;
     const LOAD_SAMPLES: i32 = 64;
-    const INITIAL_LOAD: i32 = 33;
+    const INITIAL_LOAD: i32 = (Self::FRAME_PERIOD * 1000.0) as i32;
     const FRAME_BUCKETS: i32 = 10000;
     const MESSAGE_OF_THE_DAY_MAX_CHARACTERS: usize = 5120;
     const MESSAGE_OF_THE_DAY_FILE: &str = "motd.txt";
@@ -427,6 +427,7 @@ impl DedicatedServer {
 
         let server = ServerModule::current().server.clone();
         let mut last_frame_ticks = Timing::read_ticks();
+        let mut next_frame = Timing::seconds(last_frame_ticks);
         let mut last_status = tick_count64();
         GameRandom::seed(tick_count64() as i32);
 
@@ -438,13 +439,17 @@ impl DedicatedServer {
                 }
             }
 
+            next_frame += Self::FRAME_PERIOD;
+            let wait = next_frame - Timing::seconds(Timing::read_ticks());
+            if wait > 0.0 {
+                std::thread::sleep(Duration::from_secs_f64(wait));
+            } else {
+                next_frame -= wait;
+            }
+
             let now = Timing::read_ticks();
             let elapsed = Timing::seconds(now - last_frame_ticks);
-            if elapsed < Self::FRAME_PERIOD as f64 {
-                let milliseconds =
-                    FloatConversion::double_to_int((Self::FRAME_PERIOD as f64 - elapsed) * 1000.0);
-                std::thread::sleep(Duration::from_millis(milliseconds.max(0) as u64));
-            } else if elapsed > Self::FRAME_PERIOD_WARNING as f64 {
+            if elapsed > Self::FRAME_PERIOD_WARNING {
                 Log::write(
                     LogSeverity::Trace1,
                     &format!("{}: {:.6}", self.frame_count, elapsed),
