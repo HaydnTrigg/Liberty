@@ -402,20 +402,6 @@ impl SpacePop {
     pub fn set_hostile_clamp(enabled: bool) {
         ContentModule::current().hostile_clamp_on.set(enabled);
     }
-    pub fn set_rpop_solar_detection(detect: bool) {
-        if GameApi::single_player() {
-            ContentModule::current()
-                .random_pop_solar_detection
-                .set(detect);
-        }
-    }
-    pub fn get_rpop_solar_detection() -> bool {
-        if GameApi::single_player() {
-            ContentModule::current().random_pop_solar_detection.get()
-        } else {
-            true
-        }
-    }
     pub fn set_random_population(enabled: bool) {
         ContentModule::current().random_pop.set(enabled);
     }
