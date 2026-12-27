@@ -45,6 +45,10 @@ character is the case's save (its [Player] section: base or place, ship, equipme
 each client logs in with its own account and starts where the single player case does. The server keeps
 the real clock, so the clients do too (--tick-rate is not used) and a case has MULTIPLAYER_TIME_SCALE times
 its time. The cases of SINGLE_PLAYER_ONLY are unavailable in multiplayer, with the reason.
+
+--census counts the NPC ships near each player in space every second of game time (tests/census.py) and
+summarises the counts by system at the end; run the same cases with the same --seed in single player and
+with --server, then compare the two runs with tests/census.py.
 """
 
 import argparse
@@ -56,6 +60,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import bases
+import census
 import client
 import contraband
 import deaths
@@ -125,6 +130,7 @@ def main():
     parser.add_argument("--use-sound", action="store_true", help="play the clients' sound (muted without)")
     parser.add_argument("--verbose", action="store_true", help="print every report of every client")
     parser.add_argument("--tag", help="appended to the runs folder's name")
+    parser.add_argument("--census", action="store_true", help="count the NPC ships near the players (tests/census.py)")
     parser.add_argument("--server", action="store_true", help="run the cases in multiplayer, on one local dedicated "
                         "server")
     options = parser.parse_args()
@@ -153,7 +159,13 @@ def main():
         for case in cases:
             case.timeout = options.timeout or case.timeout * MULTIPLAYER_TIME_SCALE
         shutil.rmtree(os.path.join(runs_folder, "ServerData"), ignore_errors=True)
-        host = server.Server(exe_folder, runs_folder, jobs, dict(os.environ, LIBERTY_DATA=client.DATA))
+        for name in (census.FILE,):
+            if os.path.exists(os.path.join(runs_folder, name)):
+                os.remove(os.path.join(runs_folder, name))
+        host_environment = dict(os.environ, LIBERTY_DATA=client.DATA)
+        if options.census:
+            host_environment["LIBERTY_TEST_CENSUS"] = os.path.join(runs_folder, census.FILE)
+        host = server.Server(exe_folder, runs_folder, jobs, host_environment)
         print("waiting for the server slot", flush=True)
         host.start([case for case in cases if single_player_only(case) is None])
     windows = window_grid.WindowGrid(jobs) if options.grid else None
@@ -222,6 +234,9 @@ def main():
     for case, status, why in results:
         if status == "failed":
             print(f"FAIL  {case.name}{f' ({case.note})' if case.note else ''}: {why}")
+    if options.census:
+        print("census (NPC ships within 5 and 10 km: mean, minimum, maximum):")
+        census.show(census.write(runs_folder))
     print(f"{totals['passed']} passed, {totals['failed']} failed, {totals['unavailable']} unavailable, "
           f"of {len(cases)} ({time.time() - start:.0f} s)")
     sys.exit(0 if totals["passed"] + totals["unavailable"] == len(cases) else 1)

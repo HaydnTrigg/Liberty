@@ -530,7 +530,7 @@ impl IServer for GameServer {
         Controllers::update(seconds);
         GameApi::update_timers(seconds);
         #[cfg(feature = "testing")]
-        crate::TestServer::update();
+        crate::TestServer::update(seconds);
     }
     fn connect(&self, _address: &str, _password: Option<&str>) {}
     fn disconnect(&self, client: ClientId) {
