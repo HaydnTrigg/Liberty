@@ -49,6 +49,10 @@ its time. The cases of SINGLE_PLAYER_ONLY are unavailable in multiplayer, with t
 --census counts the NPC ships near each player in space every second of game time (tests/census.py) and
 summarises the counts by system at the end; run the same cases with the same --seed in single player and
 with --server, then compare the two runs with tests/census.py.
+
+--streaming (with --server) has the server write its objects' truth and each client what it shows of them
+and what it receives, and checks them at the end (tests/streaming.py): the position and orientation
+errors of the remote objects, and each client's bytes and updates per second.
 """
 
 import argparse
@@ -70,6 +74,7 @@ import gates
 import missions
 import server
 import story
+import streaming
 import tradelanes
 import trading
 import wrecks
@@ -131,6 +136,8 @@ def main():
     parser.add_argument("--verbose", action="store_true", help="print every report of every client")
     parser.add_argument("--tag", help="appended to the runs folder's name")
     parser.add_argument("--census", action="store_true", help="count the NPC ships near the players (tests/census.py)")
+    parser.add_argument("--streaming", action="store_true", help="with --server: check the remote objects the "
+                        "clients show against the server's (tests/streaming.py)")
     parser.add_argument("--server", action="store_true", help="run the cases in multiplayer, on one local dedicated "
                         "server")
     options = parser.parse_args()
@@ -159,12 +166,14 @@ def main():
         for case in cases:
             case.timeout = options.timeout or case.timeout * MULTIPLAYER_TIME_SCALE
         shutil.rmtree(os.path.join(runs_folder, "ServerData"), ignore_errors=True)
-        for name in (census.FILE,):
+        for name in (census.FILE, streaming.TRUTH):
             if os.path.exists(os.path.join(runs_folder, name)):
                 os.remove(os.path.join(runs_folder, name))
         host_environment = dict(os.environ, LIBERTY_DATA=client.DATA)
         if options.census:
             host_environment["LIBERTY_TEST_CENSUS"] = os.path.join(runs_folder, census.FILE)
+        if options.streaming:
+            host_environment["LIBERTY_TEST_STREAM"] = os.path.join(runs_folder, streaming.TRUTH)
         host = server.Server(exe_folder, runs_folder, jobs, host_environment)
         print("waiting for the server slot", flush=True)
         host.start([case for case in cases if single_player_only(case) is None])
@@ -234,6 +243,8 @@ def main():
     for case, status, why in results:
         if status == "failed":
             print(f"FAIL  {case.name}{f' ({case.note})' if case.note else ''}: {why}")
+    if options.streaming and host is not None:
+        streaming.summarise(runs_folder, options.tag)
     if options.census:
         print("census (NPC ships within 5 and 10 km: mean, minimum, maximum):")
         census.show(census.write(runs_folder))

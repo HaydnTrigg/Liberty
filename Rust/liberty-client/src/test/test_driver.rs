@@ -63,6 +63,7 @@ use crate::test::SinglePlayerSessionsRoute;
 use crate::test::SolarFireRoute;
 use crate::test::StoryRoute;
 use crate::test::StorySceneRoute;
+use crate::test::StreamCheck;
 use crate::test::Surroundings;
 use crate::test::TestRoute;
 use crate::test::ThnRoute;
@@ -532,6 +533,7 @@ impl TestDriver {
             }
         } else {
             GateCheck::update();
+            StreamCheck::update();
             RouteSteps::step().await;
         }
     }

@@ -1087,6 +1087,11 @@ impl IClient for GameClient {
             update.direction.get(),
             update.timestamp.get() as f64,
         );
+        #[cfg(feature = "testing")]
+        crate::test::StreamCheck::received(
+            require(Self::simple_of(&object)).get_owner_player(),
+            update.timestamp.get() as f64,
+        );
         if let Some(ship) = Self::ship_of(&object) {
             ship.set_throttle(update.throttle.get());
             ship.base.own_behavior.set(update.state.get());
