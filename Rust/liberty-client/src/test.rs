@@ -75,7 +75,6 @@ mod new_game_route;
 #[cfg(feature = "testing")]
 mod patrol;
 #[cfg(feature = "testing")]
-mod pick_route;
 #[cfg(feature = "testing")]
 mod room_check;
 #[cfg(feature = "testing")]
@@ -192,7 +191,6 @@ pub use new_game_route::*;
 #[cfg(feature = "testing")]
 pub use patrol::*;
 #[cfg(feature = "testing")]
-pub use pick_route::*;
 #[cfg(feature = "testing")]
 pub use room_check::*;
 #[cfg(feature = "testing")]
