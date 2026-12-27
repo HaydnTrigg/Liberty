@@ -58,6 +58,7 @@ impl PerformanceOptions {
     pub const PERFORMANCE_METRICS: &str = "performance_metrics";
     pub const INTERFACE_WIDTH: &str = "interface_width";
     pub const CONFINE_TARGET_MARKERS: &str = "confine_target_markers";
+    pub const INTRO_MOVIES: &str = "intro_movies";
     pub fn with_enum_values<R>(f: impl FnOnce(&RefCell<Vec<f32>>) -> R) -> R {
         PERFORMANCE_OPTIONS_ENUM_VALUES.with(f)
     }
@@ -288,6 +289,14 @@ impl PerformanceOptions {
             ),
             Self::option(
                 PerformanceOptionsCallbackClassBase::new_rc(
+                    Some(Self::INTRO_MOVIES.to_string()),
+                    Some(Rc::new(Self::set_intro_movies)),
+                ),
+                NeuroNetPreferences::IDS_OPTION_INTRO_MOVIES,
+                1.0,
+            ),
+            Self::option(
+                PerformanceOptionsCallbackClassBase::new_rc(
                     Some("dock_assist".to_string()),
                     Some(Rc::new(Self::set_dock_assist)),
                 ),
@@ -382,6 +391,19 @@ impl PerformanceOptions {
     }
     pub fn set_run_in_background(value: f32) {
         ClientConfig::current().run_inactive.set(value > 0.5);
+    }
+    #[cfg(target_arch = "wasm32")]
+    pub fn set_intro_movies(value: f32) {
+        liberty_platform::web::post_to_page("movies", &[("on", (value > 0.5).into())]);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_intro_movies(_value: f32) {}
+    pub fn intro_movies() -> bool {
+        Self::require_callback(Self::INTRO_MOVIES)
+            .performance_options_callback_class_base()
+            .applied
+            .get()
+            > 0.5
     }
     pub fn set_dock_assist(value: f32) {
         DockAssist::set_enabled(value > 0.5);

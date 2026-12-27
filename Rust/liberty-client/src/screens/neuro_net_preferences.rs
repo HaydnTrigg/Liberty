@@ -225,6 +225,8 @@ impl NeuroNetPreferences {
     pub const IDS_OPTION_INTERFACE_WIDTH_TIP: StringId = StringId(2473);
     pub const IDS_OPTION_CONFINE_TARGET_MARKERS: StringId = StringId(2479);
     pub const IDS_OPTION_CONFINE_TARGET_MARKERS_TIP: StringId = StringId(2480);
+    pub const IDS_OPTION_INTRO_MOVIES: StringId = StringId(2481);
+    pub const IDS_OPTION_INTRO_MOVIES_TIP: StringId = StringId(2482);
     pub const IDS_OPTION_PERFORMANCE_METRICS: StringId = StringId(2474);
     pub const IDS_OPTION_PERFORMANCE_METRICS_TIP: StringId = StringId(2475);
     pub const IDS_PERFORMANCE_METRICS: [StringId; 3] =
@@ -1383,6 +1385,7 @@ impl NeuroNetPreferences {
         self.add_window_mode();
         self.add_anti_aliasing();
         self.add_interface_bounds();
+        self.add_intro_movies();
         self.move_difficulty();
         for (_, options) in pages {
             let mut options = options.borrow_mut();
@@ -1510,6 +1513,13 @@ impl NeuroNetPreferences {
             .rposition(|option| display.contains(&option.ids.get()))
             .map_or(options.len(), |row| row + 1);
         options.splice(row..row, [width, confine]);
+    }
+    fn add_intro_movies(&self) {
+        let movies = PreferenceOption::new();
+        movies.ids.set(Self::IDS_OPTION_INTRO_MOVIES);
+        movies.tool_tip_ids.set(Self::IDS_OPTION_INTRO_MOVIES_TIP);
+        movies.default_percent.set(100);
+        self.interface_options.borrow_mut().push(movies);
     }
     fn move_difficulty(&self) {
         let mut options = self.video_options.borrow_mut();
