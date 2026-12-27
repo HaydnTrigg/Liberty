@@ -375,9 +375,6 @@ impl SystemInfo {
         let mut ini = IniReader::new();
         GameApi::build_system_reader(&mut ini, self.system_id);
         self.read_objects(&mut ini);
-        if GameApi::single_player() {
-            SpacePop::set_rpop_solar_detection(self.rpop_solar_detection.get());
-        }
         ini.reset();
         self.load_ini(Some(&mut ini), true);
         self.load_trade_lanes();
@@ -396,9 +393,6 @@ impl SystemInfo {
         self.npc_objects.borrow_mut().clear();
         self.spawned_solars.borrow_mut().clear();
         self.far_solars.borrow_mut().clear();
-        if GameApi::single_player() {
-            SpacePop::set_rpop_solar_detection(true);
-        }
         self.unload();
     }
     pub fn get_zone_encounter(&self, id: u32, encounter: &Rc<Encounter>) {

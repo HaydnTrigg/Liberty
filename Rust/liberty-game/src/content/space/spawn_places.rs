@@ -6,7 +6,6 @@ use crate::common::ObjectTypeSet;
 use crate::common::RandomPoints;
 use crate::common::SystemId;
 use crate::content::PathDirection;
-use crate::content::SpacePop;
 use crate::content::SpawnObstacle;
 use crate::content::SystemZone;
 use crate::content::systems::SystemInfo;
@@ -81,7 +80,7 @@ impl SpawnPlaces {
         (point - *nearest).length_squared()
     }
     pub fn is_way_clear(origin: Vec3, destination: Vec3, system: &Rc<SystemInfo>) -> bool {
-        if !SpacePop::get_rpop_solar_detection() {
+        if !system.rpop_solar_detection.get() {
             return true;
         }
         let way = destination - origin;
@@ -259,8 +258,7 @@ impl SpawnPlaces {
                     continue;
                 }
                 if Self::is_excluded(exclusions, *place)
-                    || (SpacePop::get_rpop_solar_detection()
-                        && Self::has_objects_near(system, *place))
+                    || (system.rpop_solar_detection.get() && Self::has_objects_near(system, *place))
                 {
                     continue;
                 }
@@ -327,7 +325,7 @@ impl SpawnPlaces {
                         toward + RandomPoints::inside_cylinder(cylinder_radius, cylinder_height);
                     target.y = place.y;
                     tries += 1;
-                    if !(SpacePop::get_rpop_solar_detection()
+                    if !(system.rpop_solar_detection.get()
                         && Self::has_objects_near(system, *target)
                         && tries <= 3)
                     {
