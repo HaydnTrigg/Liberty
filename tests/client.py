@@ -274,11 +274,12 @@ def make_save(values, groups, world, equipment=None, reputation=0):
     return ("\r\n".join(lines) + "\r\n\r\n" + world + "\r\n").encode("latin-1")
 
 
-def run_client(case, exe_folder, run_folder, options, windows, say):
+def run_client(case, exe_folder, run_folder, options, windows, say, server=None):
     """Runs a case's client until it exits; returns (status, why, seconds, speed): status is passed,
     failed or unavailable, speed the game seconds per real second its route reported, or None. say is
     called with each of the client's reports. A client that crashes leaves <run_folder>-crash-<pid>.dmp,
-    kept when the case runs again, and fails its case, even one that had passed."""
+    kept when the case runs again, and fails its case, even one that had passed. With the run's server
+    (server.py), the client plays the case's account there instead of the save, on the real clock."""
     shutil.rmtree(run_folder, ignore_errors=True)
     user_data = os.path.join(run_folder, "UserData")
     saves = os.path.join(user_data, "Accts", "SinglePlayer")
@@ -294,8 +295,10 @@ def run_client(case, exe_folder, run_folder, options, windows, say):
                        # game's handler sees only .NET exceptions.
                        DOTNET_DbgEnableMiniDump="1", DOTNET_DbgMiniDumpType="2",
                        DOTNET_DbgMiniDumpName=run_folder + "-crash-%p.dmp")
+    if server is not None:
+        environment.update(server.client_environment(case))
     settings = [setting for setting in case.environment.get("LIBERTY_SETTINGS", "").split(";") if setting]
-    if options.tick_rate > 0:
+    if options.tick_rate > 0 and server is None:
         settings.append(f"Game.FixedFrameRate={options.tick_rate:g}")
     if options.draw_every > 1:
         settings.append(f"Graphics.DrawEvery={options.draw_every}")

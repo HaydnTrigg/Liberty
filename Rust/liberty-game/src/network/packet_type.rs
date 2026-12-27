@@ -137,5 +137,6 @@ liberty_platform::open_enum! {
         MissionSaveB = 196677,
         RequestDifficultyScale = 196678,
         RtcDone = 196679,
+        TestCommand = 196680,
     }
 }

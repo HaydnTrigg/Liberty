@@ -7,12 +7,12 @@ use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
 use crate::test::TradeLaneRoute;
+use liberty_game::TestCommand;
 use liberty_game::common::GameObject;
 use liberty_game::common::ObjectId;
 use liberty_game::common::Timing;
 use liberty_game::common::Universe;
 use liberty_game::common::ai::BehaviorType;
-use liberty_game::content::SpacePop;
 
 struct GateFlight {
     gate: Destination,
@@ -58,7 +58,7 @@ impl GateRoute {
         };
         let lane = TestDriver::variable("LIBERTY_TEST_LANE").unwrap_or_default();
         let lane: Vec<&str> = lane.split(',').filter(|ring| !ring.is_empty()).collect();
-        Autopilot::protect_from_launch();
+        Autopilot::protect();
 
         if let [first, .., last] | [first @ last] = lane[..] {
             Self::ride_lane(first, last).await;
@@ -85,10 +85,10 @@ impl GateRoute {
         }
     }
     async fn ride_lane(first: &str, last: &str) {
+        TestDriver::command(TestCommand::NoTradeLaneAttacks);
         loop {
             Self::in_control().await;
             Autopilot::protect();
-            SpacePop::set_tradelane_attacks(false);
             if TestDriver::dock_with(ObjectId::from_nickname(Some(first))) {
                 break;
             }

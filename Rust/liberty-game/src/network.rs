@@ -46,6 +46,8 @@ mod client_set_maneuver_packet;
 mod client_skip_autosave_packet;
 mod client_stub;
 mod client_system_switch_out_complete_packet;
+#[cfg(feature = "testing")]
+mod client_test_command_packet;
 mod collision_group_list_packet;
 mod common_activate_cruise_packet;
 mod common_activate_equipment_packet;
@@ -192,6 +194,8 @@ pub use client_set_maneuver_packet::*;
 pub use client_skip_autosave_packet::*;
 pub use client_stub::*;
 pub use client_system_switch_out_complete_packet::*;
+#[cfg(feature = "testing")]
+pub use client_test_command_packet::*;
 pub use collision_group_list_packet::*;
 pub use common_activate_cruise_packet::*;
 pub use common_activate_equipment_packet::*;

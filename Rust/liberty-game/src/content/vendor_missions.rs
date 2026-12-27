@@ -7,12 +7,12 @@ use crate::common::WeightedVector;
 use crate::content::Attitude;
 use crate::content::BaseFaction;
 use crate::content::BaseVisit;
-use crate::content::ContentModule;
 use crate::content::Difficulty;
 use crate::content::Factions;
 use crate::content::MissionCreateInfo;
 use crate::content::MissionCreateInfoBase;
 use crate::content::MissionCreationResult;
+#[cfg(feature = "testing")]
 use crate::content::MissionKind;
 use crate::content::MissionParameters;
 use crate::content::MissionVendorOffer;
@@ -24,12 +24,14 @@ use crate::content::random_missions::MissionBoard;
 use crate::content::random_missions::MissionDifficulty;
 use crate::server::MissionVendorEmptyReason;
 use crate::server::bases::Gameflow;
+#[cfg(feature = "testing")]
 use liberty_platform::Log;
 use std::rc::Rc;
 
 pub struct VendorMissions;
 
 impl VendorMissions {
+    #[cfg(feature = "testing")]
     const FORCED_MISSION_TRIES: i32 = 2000;
     const NPC_MISSION_TRIES: i32 = 5;
     pub fn create_npc_mission(
@@ -72,7 +74,8 @@ impl VendorMissions {
         created && result == MissionCreationResult::Created
     }
     pub fn load_offers(base: &Rc<BaseInfo>, visit: &Rc<BaseVisit>, player: &Rc<ContentPlayer>) {
-        if let Some((forced_type, forced_seed)) = ContentModule::current().forced_mission.get() {
+        #[cfg(feature = "testing")]
+        if let Some((forced_type, forced_seed)) = crate::TestServer::forced_mission(player.client) {
             VendorMissions::add_forced_offer(base, visit, player, forced_type, forced_seed);
             return;
         }
@@ -97,11 +100,7 @@ impl VendorMissions {
             VendorMissions::add_offer(visit, player, mission);
         }
     }
-    pub fn force_mission(r#type: MissionKind, seed: i32) {
-        ContentModule::current()
-            .forced_mission
-            .set(Some((r#type, seed)));
-    }
+    #[cfg(feature = "testing")]
     fn add_forced_offer(
         base: &Rc<BaseInfo>,
         visit: &Rc<BaseVisit>,
@@ -319,6 +318,7 @@ fn create_parameters(
     result
 }
 
+#[cfg(feature = "testing")]
 fn net_max(first: f32, second: f32) -> f32 {
     if first != second {
         if !first.is_nan() {

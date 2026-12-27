@@ -28,7 +28,7 @@ impl DockingRoute {
             TestDriver::finish(false, Some("the base is not set"));
         }
         let base = base.unwrap_or_default();
-        Autopilot::protect_from_launch();
+        Autopilot::protect();
         RouteSteps::when(|| Self::dock(base)).await;
         TestDriver::finish(true, None);
     }

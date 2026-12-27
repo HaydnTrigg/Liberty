@@ -545,6 +545,19 @@ pub trait ClientStub: Any + IClient + IChatClient {
     }
     fn handle_client_packet(&self, packet: &Rc<dyn Packet>, client: ClientId) {
         let packet_type = packet.packet_base().r#type.get();
+        #[cfg(feature = "testing")]
+        if packet_type == PacketType::TestCommand {
+            let received = cast::<crate::network::ClientTestCommandPacket>(packet);
+            let values = [
+                received.base.first.get(),
+                received.base.second.get(),
+                received.base.third.get(),
+            ];
+            if let Some(command) = crate::TestCommand::from_values(values) {
+                self.game_server().test_command(client, command);
+            }
+            return;
+        }
         if packet_type == PacketType::CommComplete {
             let received = cast::<ClientCommCompletePacket>(packet);
             self.game_server().comm_complete(

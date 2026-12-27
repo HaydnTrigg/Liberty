@@ -2091,6 +2091,23 @@ pub fn server_stub_tc_done<This: ServerStub + ?Sized>(this: &This, scene: u32) {
     }
 }
 
+#[cfg(feature = "testing")]
+pub fn server_stub_test_command<This: ServerStub + ?Sized>(
+    this: &This,
+    _client: ClientId,
+    command: crate::TestCommand,
+) {
+    if let Some(packet) =
+        new_packet::<crate::network::ClientTestCommandPacket, This>(this, PacketType::TestCommand)
+    {
+        let [first, second, third] = command.to_values();
+        packet.base.first.set(first);
+        packet.base.second.set(second);
+        packet.base.third.set(third);
+        push(this, packet);
+    }
+}
+
 pub fn server_stub_pop_up_dialog<This: ServerStub + ?Sized>(
     this: &This,
     _client: ClientId,

@@ -8,12 +8,12 @@ use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
 use glam::Vec3;
+use liberty_game::TestCommand;
 use liberty_game::common::ObjectId;
 use liberty_game::common::Timing;
 use liberty_game::common::Universe;
 use liberty_game::common::UniverseStarSystemSystemObject;
 use liberty_game::common::ai::BehaviorType;
-use liberty_game::content::SpacePop;
 use liberty_platform::clock;
 use liberty_platform::eq_ignore_case;
 
@@ -97,7 +97,7 @@ impl TradeLaneRoute {
             return;
         };
         if strict {
-            SpacePop::set_tradelane_attacks(false);
+            TestDriver::command(TestCommand::NoTradeLaneAttacks);
         }
         PlayerControls::set_throttle(0.0);
         let space_entered = Timing::get_global_time();

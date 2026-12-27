@@ -22,6 +22,7 @@ use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
 use glam::Vec3;
+use liberty_game::TestCommand;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::GameObject;
 use liberty_game::common::Loot;
@@ -34,7 +35,6 @@ use liberty_game::common::SystemId;
 use liberty_game::common::ai::BehaviorType;
 use liberty_game::content::CriticalLoot;
 use liberty_game::content::MissionKind;
-use liberty_game::content::VendorMissions;
 use liberty_game::server::MissionMessageType;
 use liberty_platform::DotNetRandom;
 use liberty_platform::clock;
@@ -78,14 +78,14 @@ impl MissionRunRoute {
         };
         if let Some(kind) = MissionRun::wanted_kind() {
             let seed = TestDriver::seed();
-            VendorMissions::force_mission(kind, seed);
+            TestDriver::command(TestCommand::ForceMission(kind, seed));
             TestDriver::report(&format!(
                 "the job board offers a mission of type {kind}, seed {seed}"
             ));
         }
         let dying = TestDriver::variable("LIBERTY_TEST_DIE").is_some();
         if !dying {
-            Autopilot::protect_from_launch();
+            Autopilot::protect();
         }
         Autopilot::moved();
         let mut run = MissionRun {

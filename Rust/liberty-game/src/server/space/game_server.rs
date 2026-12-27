@@ -529,6 +529,8 @@ impl IServer for GameServer {
         BaseDatabase::update_bases();
         Controllers::update(seconds);
         GameApi::update_timers(seconds);
+        #[cfg(feature = "testing")]
+        crate::TestServer::update();
     }
     fn connect(&self, _address: &str, _password: Option<&str>) {}
     fn disconnect(&self, client: ClientId) {
@@ -1190,8 +1192,6 @@ impl IServer for GameServer {
         if dock_object != ObjectId::none() {
             new_ship.set_launch_invulnerable();
         }
-        #[cfg(feature = "testing")]
-        crate::TestHooks::raise_ship_launched(create.info.base.id.get());
 
         if GameMode::is_single_player() {
             crate::common::GameObject::beam_object(
@@ -1523,6 +1523,10 @@ impl IServer for GameServer {
             base: ControllerMessageBase::new(),
             scene,
         }));
+    }
+    #[cfg(feature = "testing")]
+    fn test_command(&self, client: ClientId, command: crate::TestCommand) {
+        crate::TestServer::run(client, command);
     }
     fn set_weapon_group(&self, client: ClientId, groups: String) {
         let module = ServerModule::current();

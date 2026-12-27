@@ -1393,6 +1393,10 @@ impl PlayerData {
         if player.base_2.get() == BaseId::none() {
             return CheatReason::None;
         }
+        #[cfg(feature = "testing")]
+        if crate::TestServer::trusted(player.client.get()) {
+            return CheatReason::None;
+        }
         if player.equipment_exceeds_class() {
             return CheatReason::Class;
         }

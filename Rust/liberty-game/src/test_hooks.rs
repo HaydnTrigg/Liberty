@@ -7,7 +7,6 @@ pub type ScanHandler = Rc<dyn Fn(ObjectId, bool)>;
 pub type MunitionHitHandler = Rc<dyn Fn(ObjectId, ObjectId, u16)>;
 
 thread_local! {
-    static TEST_HOOKS_SHIP_LAUNCHED: RefCell<Vec<ShipHandler>> = RefCell::new(Vec::new());
     static TEST_HOOKS_SHIP_HAILED: RefCell<Vec<ShipHandler>> = RefCell::new(Vec::new());
     static TEST_HOOKS_SCAN_RESOLVED: RefCell<Vec<ScanHandler>> = RefCell::new(Vec::new());
     static TEST_HOOKS_MUNITION_HIT: RefCell<Vec<MunitionHitHandler>> = RefCell::new(Vec::new());
@@ -16,20 +15,6 @@ thread_local! {
 pub struct TestHooks;
 
 impl TestHooks {
-    pub fn add_ship_launched(handler: ShipHandler) {
-        TEST_HOOKS_SHIP_LAUNCHED.with(|list| list.borrow_mut().push(handler));
-    }
-    pub fn remove_ship_launched(handler: &ShipHandler) {
-        TEST_HOOKS_SHIP_LAUNCHED.with(|list| {
-            let mut list = list.borrow_mut();
-            if let Some(index) = list.iter().rposition(|item| Rc::ptr_eq(item, handler)) {
-                list.remove(index);
-            }
-        });
-    }
-    pub fn ship_launched_handlers() -> Vec<ShipHandler> {
-        TEST_HOOKS_SHIP_LAUNCHED.with(|list| list.borrow().clone())
-    }
     pub fn add_ship_hailed(handler: ShipHandler) {
         TEST_HOOKS_SHIP_HAILED.with(|list| list.borrow_mut().push(handler));
     }
@@ -71,11 +56,6 @@ impl TestHooks {
     }
     pub fn munition_hit_handlers() -> Vec<MunitionHitHandler> {
         TEST_HOOKS_MUNITION_HIT.with(|list| list.borrow().clone())
-    }
-    pub fn raise_ship_launched(ship: ObjectId) {
-        for handler in TestHooks::ship_launched_handlers() {
-            handler(ship);
-        }
     }
     pub fn raise_ship_hailed(ship: ObjectId) {
         for handler in TestHooks::ship_hailed_handlers() {
