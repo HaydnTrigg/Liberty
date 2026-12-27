@@ -53,6 +53,17 @@ def encode_name(name):
     return f"{len(units) // 2:02x}-{name_checksum(units):08x}"
 
 
+def unique_name(prefix, number, taken):
+    """prefix and the number, with a letter after it if needed for a file name no other name in taken has
+    (encode_name's checksum is the same for names whose digits are swapped); its file name goes in taken."""
+    for suffix in ("",) + tuple("abcdefghijklmnopqrstuvwxyz"):
+        name = f"{prefix}{number:04d}{suffix}"
+        if encode_name(name) not in taken:
+            taken.add(encode_name(name))
+            return name
+    raise ValueError(f"no unique name for {prefix}{number:04d}")
+
+
 def text_to_hex(text):
     """PlayerFiles::text_to_hex: each UTF-16 unit in four hex digits."""
     return text.encode("utf-16-be").hex()
@@ -122,8 +133,9 @@ class Server:
         accounts = os.path.join(user_data, "Accts", "MultiPlayer")
         os.makedirs(accounts)
         mask = name_checksum(NAME_KEY.encode("utf-16-le")) & 0xFFFF
+        names = set()
         for index, case in enumerate(cases):
-            account, character = f"libertysuite{index:04d}", f"Suite{index:04d}"
+            account, character = (unique_name(prefix, index, names) for prefix in ("libertysuite", "Suite"))
             folder = os.path.join(accounts, encode_name(account))
             os.makedirs(folder)
             with open(os.path.join(folder, "name"), "wb") as file:
