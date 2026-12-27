@@ -16,6 +16,10 @@ pub struct GateLocks;
 
 impl GateLocks {
     pub fn is_gate_locked(client: ClientId, gate: ObjectId) -> bool {
+        #[cfg(feature = "testing")]
+        if crate::TestServer::gates_open(client) {
+            return false;
+        }
         let locked = GateLocks::find_locked_gate(gate);
         locked.is_some_and(|locked| locked.is_locked(client))
     }
@@ -87,6 +91,10 @@ impl GateLocks {
             .contains(&object_id)
     }
     pub fn get_locked_gates(client: ClientId, gates: &Rc<VectorSet<ObjectId>>) {
+        #[cfg(feature = "testing")]
+        if crate::TestServer::gates_open(client) {
+            return;
+        }
         let locked_gates = ContentModule::current().locked_gates.borrow().clone();
         for locked in &locked_gates {
             let listed = {
