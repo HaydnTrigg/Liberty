@@ -1516,19 +1516,8 @@ impl SystemInfo {
             return ObjectId::none();
         }
         if nickname == PlayerShip::SCRIPT_NICKNAME {
-            let mut player = ContentPlayer::find_by_mission(mission);
-            if player.is_none()
-                && GameApi::single_player()
-                && !ContentModule::current().players.borrow().is_empty()
-            {
-                player = ContentModule::current()
-                    .players
-                    .borrow()
-                    .values()
-                    .next()
-                    .cloned();
-            }
-            let ship = player.and_then(|player| player.ship.borrow().clone());
+            let ship = ContentPlayer::find_by_mission(mission)
+                .and_then(|player| player.ship.borrow().clone());
             return match ship {
                 Some(ship) => ship.controlled_object_base().id.get(),
                 None => ObjectId::none(),

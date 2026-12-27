@@ -141,11 +141,6 @@ impl EncounterGroupBase {
         let base = TriggerGroupBase::new(&module.required_message_router());
         let mission = description.mission();
         let reference = EncounterDescriptionReference::new(description.clone());
-        if !GameApi::single_player() {
-            module
-                .battle_return_time
-                .set(BattleEncounter::RETURN_TIME_MULTIPLAYER);
-        }
         let tasks: Rc<dyn ObjectiveList> = ObjectiveListBase::new_rc();
         Self {
             base,

@@ -125,7 +125,7 @@ impl BattleEncounter {
     pub const SOLAR_SPAWN_RANGE: f32 = 7500.0;
     pub const SHIP_SPAWN_RANGE: f32 = 2500.0;
     pub const STAY_RANGE: f32 = 2000.0;
-    pub const RETURN_TIME_MULTIPLAYER: f32 = 45.0;
+    pub const RETURN_TIME: f32 = 30.0;
     pub const END_DELAY: f32 = 5.0;
     pub const END_FLAGS_TIME: f32 = 120.0;
     pub const RETURN_TIME_INTERVAL: f32 = 5.0;
@@ -389,9 +389,8 @@ impl BattleEncounter {
                     .string_id
                     .get(),
             );
-            let return_time = ContentModule::current().battle_return_time.get();
             objective.set_target_i32_system_id_string_id_vector(
-                FloatConversion::float_to_int(return_time),
+                FloatConversion::float_to_int(Self::RETURN_TIME),
                 system,
                 EncounterObjectiveFields::MARKER_VALUE,
                 self.base.position.get(),
@@ -407,11 +406,8 @@ impl BattleEncounter {
                 self.get_players(),
             );
             self.add_trigger(&near);
-            let timer: Rc<dyn IStateMachineMessageHandler> = TimerTrigger::new(
-                BattleTrigger::GiveUp,
-                self.get_id(),
-                ContentModule::current().battle_return_time.get(),
-            );
+            let timer: Rc<dyn IStateMachineMessageHandler> =
+                TimerTrigger::new(BattleTrigger::GiveUp, self.get_id(), Self::RETURN_TIME);
             self.add_trigger(&timer);
             let update: Rc<dyn StateMachineMessage> = EncounterReturnTimeMessage::new();
             self.send_delayed_message_to_self(
@@ -454,7 +450,7 @@ impl BattleEncounter {
                 && GameSupport::get_time_difference(
                     players_left_time as f64,
                     GameSupport::get_game_time(),
-                ) >= (ContentModule::current().battle_return_time.get() - 1.0) as f64
+                ) >= (Self::RETURN_TIME - 1.0) as f64
             {
                 self.description_reference
                     .as_battle()
@@ -492,7 +488,7 @@ impl BattleEncounter {
                 GameSupport::get_game_time(),
             ));
             self.remove_objective(EncounterObjectiveKind::ReturnToBattle);
-            let seconds_left = ContentModule::current().battle_return_time.get() - elapsed as f32;
+            let seconds_left = Self::RETURN_TIME - elapsed as f32;
             if seconds_left > 0.0 {
                 objective
                     .as_timed_objective()
