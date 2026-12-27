@@ -76,6 +76,8 @@ mod new_game_route;
 mod patrol;
 #[cfg(feature = "testing")]
 #[cfg(feature = "testing")]
+mod ram_route;
+#[cfg(feature = "testing")]
 mod room_check;
 #[cfg(feature = "testing")]
 mod route_steps;
@@ -193,6 +195,8 @@ pub use new_game_route::*;
 #[cfg(feature = "testing")]
 pub use patrol::*;
 #[cfg(feature = "testing")]
+#[cfg(feature = "testing")]
+pub use ram_route::*;
 #[cfg(feature = "testing")]
 pub use room_check::*;
 #[cfg(feature = "testing")]

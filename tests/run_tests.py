@@ -28,6 +28,8 @@ every case runs. The names:
     jumpholes                         every jump hole, gone through (tests/gates.py)
     friendlyfire                      attacks that must turn the neutral hostile (tests/friendlyfire.py)
     contraband                        keeping contraband until killed for it (tests/contraband.py)
+    collisions                        a ship with no pilot sent at a planet, a station, a ship, an asteroid
+                                      (tests/collisions.py)
     story                             the story's first missions, each branch (tests/story.py)
     story:m01a                        Mission 1 in formation (story:m01b and m01c the other branch)
 
@@ -66,6 +68,7 @@ from concurrent.futures import ThreadPoolExecutor
 import bases
 import census
 import client
+import collisions
 import contraband
 import deaths
 import docking
@@ -150,7 +153,7 @@ def main():
         sys.exit(f"no DATA folder in {client.REPOSITORY}")
     cases = selected(tradelanes.cases(options) + missions.cases(options) + trading.cases(options)
                      + wrecks.cases(options)
-                     + deaths.cases(options) + docking.cases(options) + bases.cases(options) + gates.cases(options) + friendlyfire.cases(options) + contraband.cases(options) + story.cases(options), options.selectors)
+                     + deaths.cases(options) + docking.cases(options) + bases.cases(options) + gates.cases(options) + friendlyfire.cases(options) + contraband.cases(options) + collisions.cases(options) + story.cases(options), options.selectors)
     if options.list:
         for case in cases:
             print(case.name)

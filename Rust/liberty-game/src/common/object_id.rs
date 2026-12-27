@@ -3,7 +3,7 @@ use crate::common::NicknameId;
 use std::cmp::Ordering;
 use std::fmt;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
 pub struct ObjectId {
     pub value: u32,
 }
