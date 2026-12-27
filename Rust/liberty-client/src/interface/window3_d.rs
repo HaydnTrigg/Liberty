@@ -362,7 +362,10 @@ pub fn window3_d_on_mouse_enter<This: Window3D + ?Sized>(_this: &This, _mouse: V
 
 pub fn window3_d_on_mouse_leave<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
 
-pub fn window3_d_on_mouse_wheel<This: Window3D + ?Sized>(_this: &This) -> bool {
+pub fn window3_d_on_mouse_wheel<This: Window3D + ?Sized>(this: &This) -> bool {
+    if let Some(parent) = this.window3_d_base().parent() {
+        return parent.on_mouse_wheel();
+    }
     false
 }
 

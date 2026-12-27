@@ -1,7 +1,7 @@
 use crate::ClientCensus;
 use crate::ClientConfig;
 use crate::ConfigOption;
-use crate::common::Blend;
+use crate::common::{Blend, Mouse};
 use crate::common::FrameTiming;
 use crate::common::LibraryTexture;
 use crate::common::Paint;
@@ -677,6 +677,19 @@ pub fn ui_scroll_on_mouse_leave<This: UIScroll + ?Sized>(this: &This, _mouse: Ve
     this.ui_scroll_base().repeat.set(ScrollArrow::None);
 }
 
+pub fn ui_scroll_on_mouse_wheel<This: UIScroll + ?Sized>(this: &This) -> bool {
+
+    let base = this.ui_scroll_base();
+    if !base.enabled.get() {
+        return false;
+    }
+
+    let scroll_position = base.scroll_position.get() - (base.step.get() * Mouse::wheel() as f32);
+    this.set_scroll_value(scroll_position);
+    this.notify();
+
+    true
+}
 pub fn ui_scroll_on_mouse_button<This: UIScroll + ?Sized>(
     this: &This,
     mouse_event: &Rc<WindowEvent>,
@@ -859,6 +872,10 @@ impl Window3D for UIScrollBase {
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         ui_scroll_on_mouse_button(self, mouse_event)
     }
+    fn on_mouse_wheel(&self) -> bool {
+        ui_scroll_on_mouse_wheel(self)
+    }
+
     fn handle_command(
         &self,
         command: WindowCommand,
