@@ -4,6 +4,7 @@ use crate::common::GameObject;
 use crate::common::PhysicsSystem;
 use crate::common::PhysicsSystemCollisionEvent;
 use crate::common::PhysicsSystemRayHit;
+use crate::common::ServerClock;
 use crate::common::SystemId;
 use glam::{Mat3, Quat, Vec3};
 use liberty_engine::mathematics::mat3_from_quat;
@@ -37,7 +38,7 @@ pub struct StarSystemPhysics {
 
 impl StarSystemPhysics {
     pub const MAX_TIME_STEP: f64 = 0.0999;
-    pub const MIN_TIME_STEP: f64 = 0.0051;
+    pub const STEP: f64 = ServerClock::TICK;
     pub fn new(system_id: SystemId) -> Rc<Self> {
         let system = Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -171,17 +172,11 @@ impl StarSystemPhysics {
         if !GameMode::is_single_player() {
             self.unstepped_time
                 .set(self.unstepped_time.get() + delta as f64);
-            if self.unstepped_time.get() > Self::MIN_TIME_STEP {
-                while self.unstepped_time.get() > Self::MAX_TIME_STEP {
-                    world.simulate(Self::MAX_TIME_STEP as f32);
-                    self.unstepped_time
-                        .set(self.unstepped_time.get() - Self::MAX_TIME_STEP);
-                    self.update_moving_objects();
-                }
-                if self.unstepped_time.get() > 1e-5f32 as f64 {
-                    world.simulate(self.unstepped_time.get() as f32);
-                }
-                self.unstepped_time.set(0.0);
+            while self.unstepped_time.get() > Self::STEP / 2.0 {
+                world.simulate(Self::STEP as f32);
+                self.unstepped_time
+                    .set(self.unstepped_time.get() - Self::STEP);
+                self.update_moving_objects();
             }
         } else {
             let mut delta = delta;
