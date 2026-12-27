@@ -20,6 +20,7 @@ impl ServerClock {
         received_at: 0.0,
         synchronized: false,
     };
+    pub const TICK: f64 = 1.0 / 60.0;
     const RESYNCHRONIZE_ERROR: f64 = 1.0;
     const SETTLE_TIME: f64 = 2.0;
 
