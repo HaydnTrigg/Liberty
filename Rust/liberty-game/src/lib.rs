@@ -10,6 +10,8 @@ mod md5_hash;
 mod resource_format;
 #[cfg(feature = "testing")]
 mod test_hooks;
+#[cfg(feature = "testing")]
+mod test_server;
 mod text;
 
 pub use arrays::*;
@@ -19,4 +21,6 @@ pub use md5_hash::*;
 pub use resource_format::*;
 #[cfg(feature = "testing")]
 pub use test_hooks::*;
+#[cfg(feature = "testing")]
+pub use test_server::*;
 pub use text::*;

@@ -520,6 +520,10 @@ impl IServer for RemoteGameServer {
     fn rtc_done(&self, scene: u32) {
         liberty_game::network::server_stub_tc_done(self, scene)
     }
+    #[cfg(feature = "testing")]
+    fn test_command(&self, client: ClientId, command: liberty_game::TestCommand) {
+        liberty_game::network::server_stub_test_command(self, client, command)
+    }
     fn set_weapon_group(&self, client: ClientId, groups: String) {
         liberty_game::network::server_stub_set_weapon_group(self, client, groups)
     }

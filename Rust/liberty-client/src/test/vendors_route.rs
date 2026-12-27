@@ -13,7 +13,7 @@ use crate::test::RoomCheck;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
 use crate::test::TestRoute;
-use liberty_game::GameRandom;
+use liberty_game::TestCommand;
 use liberty_game::common::HotspotBehavior;
 use liberty_game::common::RoomId;
 use liberty_platform::VirtualKey;
@@ -84,7 +84,7 @@ impl VendorsRoute {
         else {
             return RouteSteps::fail("LIBERTY_TEST_ROOMS is not set").await;
         };
-        GameRandom::seed(TestDriver::seed());
+        TestDriver::command(TestCommand::Seed(TestDriver::seed()));
         if !TestDriver::load_save() {
             return;
         }

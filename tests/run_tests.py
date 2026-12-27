@@ -38,10 +38,18 @@ are 800 x 600 windows, muted unless --use-sound; --grid lays them out on the pri
 
 A case is unavailable, not failed, when the game cannot make its mission at its base. Logs and
 results.tsv (written as cases finish) go in build/test-runs/<exe folder>-suite[-<tag>]/.
+
+--server runs the cases in multiplayer: one local dedicated server (LibertyServer.exe) for the run, which
+waits for the machine's one server slot (tests/game_slots.py), with an account for each case whose one
+character is the case's save (its [Player] section: base or place, ship, equipment, cash, reputation), so
+each client logs in with its own account and starts where the single player case does. The server keeps
+the real clock, so the clients do too (--tick-rate is not used) and a case has MULTIPLAYER_TIME_SCALE times
+its time. The cases of SINGLE_PLAYER_ONLY are unavailable in multiplayer, with the reason.
 """
 
 import argparse
 import os
+import shutil
 import sys
 import threading
 import time
@@ -55,11 +63,26 @@ import docking
 import friendlyfire
 import gates
 import missions
+import server
 import story
 import tradelanes
 import trading
 import wrecks
 import window_grid
+
+
+MULTIPLAYER_TIME_SCALE = 4
+MULTIPLAYER_JOBS = 32
+# Cases that need what multiplayer does not have yet: (name prefix, why).
+SINGLE_PLAYER_ONLY = [
+    ("story", "the story runs only in single player"),
+]
+
+
+def single_player_only(case):
+    """Why the case cannot run in multiplayer, or None."""
+    return next((why for prefix, why in SINGLE_PLAYER_ONLY if case.name == prefix or case.name.startswith(prefix + ":")),
+                None)
 
 
 def selected(cases, selectors):
@@ -87,7 +110,8 @@ def main():
     parser.add_argument("--list", action="store_true", help="list the selected tests and stop")
     parser.add_argument("--exe", default=os.path.join("target", "release"),
                         help="the folder the programs are in (cargo build --release --features liberty-host/testing makes it)")
-    parser.add_argument("--jobs", type=int, default=os.cpu_count(), help="clients at once (%(default)s)")
+    parser.add_argument("--jobs", type=int, help=f"clients at once (the thread count, {os.cpu_count()}; with --server "
+                        f"at most MULTIPLAYER_JOBS, {MULTIPLAYER_JOBS})")
     parser.add_argument("--tick-rate", type=float, default=0.0,
                         help="frames per second of game time, at full speed (0: the real clock)")
     parser.add_argument("--draw-every", type=int, default=1, help="draw only every Nth frame (1: every frame)")
@@ -101,6 +125,8 @@ def main():
     parser.add_argument("--use-sound", action="store_true", help="play the clients' sound (muted without)")
     parser.add_argument("--verbose", action="store_true", help="print every report of every client")
     parser.add_argument("--tag", help="appended to the runs folder's name")
+    parser.add_argument("--server", action="store_true", help="run the cases in multiplayer, on one local dedicated "
+                        "server")
     options = parser.parse_args()
 
     if not os.path.isdir(client.DATA):
@@ -118,9 +144,18 @@ def main():
     if not os.path.exists(os.path.join(exe_folder, "Lancer.exe")):
         sys.exit(f"no Lancer.exe in {exe_folder}: run cargo build --release --features liberty-host/testing first (--exe)")
     runs_folder = os.path.join(client.REPOSITORY, "build", "test-runs",
-                               os.path.basename(exe_folder) + "-suite" + (f"-{options.tag}" if options.tag else ""))
+                               os.path.basename(exe_folder) + ("-server" if options.server else "-suite")
+                               + (f"-{options.tag}" if options.tag else ""))
     os.makedirs(runs_folder, exist_ok=True)
-    jobs = max(1, options.jobs)
+    jobs = max(1, options.jobs or (min(os.cpu_count(), MULTIPLAYER_JOBS) if options.server else os.cpu_count()))
+    host = None
+    if options.server:
+        for case in cases:
+            case.timeout = options.timeout or case.timeout * MULTIPLAYER_TIME_SCALE
+        shutil.rmtree(os.path.join(runs_folder, "ServerData"), ignore_errors=True)
+        host = server.Server(exe_folder, runs_folder, jobs, dict(os.environ, LIBERTY_DATA=client.DATA))
+        print("waiting for the server slot", flush=True)
+        host.start([case for case in cases if single_player_only(case) is None])
     windows = window_grid.WindowGrid(jobs) if options.grid else None
     results = []
     lock = threading.Lock()
@@ -137,8 +172,14 @@ def main():
                 print(f"    {case.name}: {report}", flush=True)
 
         try:
-            status, why, seconds, speed = client.run_client(
-                case, exe_folder, os.path.join(runs_folder, case.name.replace(":", "_")), options, windows, say)
+            if host is not None and single_player_only(case) is not None:
+                status, why, seconds, speed = "unavailable", f"multiplayer: {single_player_only(case)}", 0.0, None
+            elif host is not None and not host.running():
+                status, why, seconds, speed = "failed", "the server is not running", 0.0, None
+            else:
+                status, why, seconds, speed = client.run_client(
+                    case, exe_folder, os.path.join(runs_folder, case.name.replace(":", "_")), options, windows, say,
+                    host)
         except Exception as error:  # a case the script cannot run must not stop the others
             status, why, seconds, speed = "failed", f"{type(error).__name__}: {error}", 0.0, None
         if stopping.is_set():
@@ -166,6 +207,9 @@ def main():
         pool.shutdown(wait=False, cancel_futures=True)
         client.stop_clients()
         print("interrupted", flush=True)
+    finally:
+        if host is not None and not host.stop():
+            print("the server did not stop on Ctrl+Break", flush=True)
 
     totals = {"passed": 0, "failed": 0, "unavailable": 0}
     groups = {}

@@ -598,6 +598,11 @@ impl PacketFactory {
             Self::create(ClientRequestCreateShipPacket::new),
         );
         factory.register(PacketType::RtcDone, Self::create(ClientRtcDonePacket::new));
+        #[cfg(feature = "testing")]
+        factory.register(
+            PacketType::TestCommand,
+            Self::create(crate::network::ClientTestCommandPacket::new),
+        );
         factory.register(
             PacketType::AbortMission,
             Self::create(ClientAbortMissionPacket::new),

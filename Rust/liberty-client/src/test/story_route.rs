@@ -355,7 +355,7 @@ impl StoryRoute {
             TestDriver::finish(false, Some(&format!("no story case named \"{name}\"")));
             return;
         };
-        Autopilot::protect_from_launch();
+        Autopilot::protect();
         if story.new_game {
             Intro::choose_menu_button(IntroState::NewGame);
             TestDriver::report("new game");

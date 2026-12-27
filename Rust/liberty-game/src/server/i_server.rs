@@ -157,6 +157,8 @@ pub trait IServer: Any {
     fn set_maneuver(&self, client: ClientId, request: SetManeuverRequest);
     fn abort_mission(&self, client: ClientId);
     fn rtc_done(&self, scene: u32);
+    #[cfg(feature = "testing")]
+    fn test_command(&self, _client: ClientId, _command: crate::TestCommand) {}
     fn set_weapon_group(&self, client: ClientId, groups: String);
     fn set_visited_state(&self, client: ClientId, visits: &[VisitEntry]);
     fn request_best_path(&self, client: ClientId, request: &Rc<BestPath>);

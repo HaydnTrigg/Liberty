@@ -72,6 +72,7 @@ use crate::test::VendorsRoute;
 use crate::test::WreckRunRoute;
 use glam::Vec3;
 use liberty_files::file_systems::FileSystem;
+use liberty_game::TestCommand;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::CharacterId;
 use liberty_game::common::EquippedObject;
@@ -506,6 +507,15 @@ impl TestDriver {
             if Self::reach_idle_menu() {
                 Self::report("main menu");
                 TEST_DRIVER_STARTED.set(true);
+                if Self::account().is_some() {
+                    if !Self::login_server().await {
+                        return;
+                    }
+                    Self::command(TestCommand::Trust);
+                    if route.skips_menu && !Self::load_save() {
+                        return;
+                    }
+                }
                 RouteSteps::start((route.run)()).await;
             }
         } else {
@@ -572,7 +582,9 @@ impl TestDriver {
         TEST_DRIVER_DIED.set(value);
     }
     pub async fn boot_into_save() -> Option<GameState> {
-        let route = TEST_DRIVER_ROUTE.get().filter(|route| route.skips_menu)?;
+        let route = TEST_DRIVER_ROUTE
+            .get()
+            .filter(|route| route.skips_menu && Self::account().is_none())?;
         if !Self::start_save().await {
             Self::finish(
                 false,
@@ -732,7 +744,8 @@ impl TestDriver {
         }
         Self::report("joined");
 
-        *manager.account_name.borrow_mut() = Self::with_role(Self::TEST_ACCOUNT, &Self::role());
+        *manager.account_name.borrow_mut() =
+            Self::account().unwrap_or_else(|| Self::with_role(Self::TEST_ACCOUNT, &Self::role()));
         manager.new_player.set(true);
         if manager.login().await != WaitResult::Received {
             Self::finish(
@@ -753,6 +766,12 @@ impl TestDriver {
             return false;
         }
         true
+    }
+    pub fn account() -> Option<String> {
+        Self::variable("LIBERTY_TEST_ACCOUNT")
+    }
+    pub fn command(command: TestCommand) {
+        ClientMain::server().test_command(Player::client_id(), command);
     }
     pub fn role() -> String {
         TEST_DRIVER_ROLE.with(|cell| cell.borrow().clone())

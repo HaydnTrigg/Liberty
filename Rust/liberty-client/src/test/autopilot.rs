@@ -21,7 +21,7 @@ use crate::test::CombatRoute;
 use crate::test::TestDriver;
 use glam::Vec3;
 use liberty_engine::scene::IInstanceHandler;
-use liberty_game::TestHooks;
+use liberty_game::TestCommand;
 use liberty_game::common::ArchetypeMunitionSeekerType;
 use liberty_game::common::BaseId;
 use liberty_game::common::DirectiveInfo;
@@ -54,12 +54,12 @@ use liberty_game::server::ShipAiDockDirective;
 use liberty_game::server::ShipAiGotoDirective;
 use liberty_game::server::ShipAiOperation;
 use liberty_game::server::ShipAiTrailDirective;
-use liberty_game::server::space::SpaceObjects;
 use std::cell::Cell;
 use std::rc::Rc;
 
 thread_local! {
     static AUTOPILOT_NO_CRUISE: Cell<bool> = const { Cell::new(false) };
+    static AUTOPILOT_PROTECTED: Cell<bool> = const { Cell::new(false) };
     static AUTOPILOT_TARGET_ID: Cell<ObjectId> = Cell::new(ObjectId::none());
     static AUTOPILOT_LAST_ORDER: Cell<u64> = const { Cell::new(0) };
     static AUTOPILOT_IN_GATE: Cell<bool> = const { Cell::new(false) };
@@ -218,13 +218,9 @@ impl Autopilot {
         Player::get_waypoint(index).filter(|waypoint| waypoint.system_id.get() == Player::system())
     }
     pub fn protect() {
-        Self::protect_ship(Self::player_object().get_id());
-    }
-    pub fn protect_from_launch() {
-        TestHooks::add_ship_launched(Rc::new(Self::protect_ship));
-    }
-    fn protect_ship(ship: ObjectId) {
-        SpaceObjects::set_invulnerability(ship, true, true, 0.0);
+        if !AUTOPILOT_PROTECTED.replace(true) {
+            TestDriver::command(TestCommand::Protect);
+        }
     }
     pub fn order(target: ObjectId, command: UserCommand, behavior: BehaviorType) {
         if Self::player_behavior() == behavior && target == Self::target_id() || !Self::can_order()

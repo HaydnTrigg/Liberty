@@ -960,10 +960,12 @@ impl SystemInfo {
         index: i32,
         lane: &Rc<TradeLane>,
     ) {
-        if ContentPlayer::require_by_ship(ship.get_id())
-            .no_trade_lane_attacks
-            .get()
-        {
+        let player = ContentPlayer::require_by_ship(ship.get_id());
+        if player.no_trade_lane_attacks.get() {
+            return;
+        }
+        #[cfg(feature = "testing")]
+        if !crate::TestServer::trade_lane_attacks(player.client) {
             return;
         }
         if !(GameSupport::get_game_time() - lane.attack_time.get() as f64 > 180.0

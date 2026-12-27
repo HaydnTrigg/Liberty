@@ -18,7 +18,6 @@ use crate::content::GenericMission;
 use crate::content::KillableSolar;
 use crate::content::LockedGate;
 use crate::content::LootProperties;
-use crate::content::MissionKind;
 use crate::content::NpcCharacter;
 use crate::content::NpcShip;
 use crate::content::NpcShipArchetype;
@@ -191,7 +190,6 @@ pub struct ContentModule {
     pub solar_formations: RefCell<BTreeMap<u32, Rc<SolarFormation>>>,
     pub voice_lines: RefCell<Vec<VoiceLineLength>>,
     pub tradelane_attacks: Cell<bool>,
-    pub forced_mission: Cell<Option<(MissionKind, i32)>>,
     pub random_pop: Cell<bool>,
     pub hostile_clamp_on: Cell<bool>,
     pub random_pop_solar_detection: Cell<bool>,
@@ -318,7 +316,6 @@ impl ContentModule {
             solar_formations: RefCell::new(BTreeMap::new()),
             voice_lines: RefCell::new(Vec::new()),
             tradelane_attacks: Cell::new(true),
-            forced_mission: Cell::new(None),
             random_pop: Cell::new(true),
             hostile_clamp_on: Cell::new(true),
             random_pop_solar_detection: Cell::new(true),
