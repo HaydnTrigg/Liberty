@@ -1288,11 +1288,14 @@ impl SystemInfo {
             players.push(player.clone());
         }
     }
+    pub fn has_player_in_space(&self) -> bool {
+        self.player_list()
+            .iter()
+            .any(|player| player.ship.borrow().is_some())
+    }
     pub fn despawn_all(&self) {
-        for player in self.player_list() {
-            if player.ship.borrow().is_some() {
-                return;
-            }
+        if self.has_player_in_space() {
+            return;
         }
         let ship_list = self.ships.borrow().clone();
         for ship in ship_list {
