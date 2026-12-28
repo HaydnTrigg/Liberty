@@ -1571,6 +1571,7 @@ impl IServer for GameServer {
         message.to_system.set(waypoints[1].system);
         message.from.set(waypoints[0].position);
         message.to.set(waypoints[1].position);
+        message.jump_holes.set(request.jump_holes.get());
         send(message);
     }
     fn request_player_stats(&self, client: ClientId) {

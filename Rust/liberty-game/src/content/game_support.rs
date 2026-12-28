@@ -174,35 +174,60 @@ impl GameSupport {
         Player::return_best_path(request.client.get(), &answer);
         system.unload();
     }
+    fn route_hops(request: &BestPathMessage) -> Vec<(SystemId, ConnectionType)> {
+        let destination = request.to_system.get();
+        let mut hops = Vec::new();
+        let mut current = request.from_system.get();
+        while current != destination {
+            let gates = SystemPaths::get_path(current, destination, ConnectionType::JumpGate);
+            if gates.len() >= 2 {
+                hops.extend(
+                    gates[1..]
+                        .iter()
+                        .map(|&system| (system, ConnectionType::JumpGate)),
+                );
+                break;
+            }
+            let next = SystemPaths::get_path(current, destination, ConnectionType::Any)
+                .get(1)
+                .copied();
+            match next {
+                Some(next)
+                    if request.jump_holes.get()
+                        && hops.iter().all(|&(system, _)| system != next) =>
+                {
+                    hops.push((next, ConnectionType::Any));
+                    current = next;
+                }
+                _ => break,
+            }
+        }
+        hops
+    }
     fn send_gate_path(request: &Rc<BestPathMessage>) {
         let answer = BestPath::new();
         answer.id.set(request.id.get());
-        let systems = SystemPaths::get_path(
-            request.from_system.get(),
-            request.to_system.get(),
-            ConnectionType::JumpGate,
-        );
+        let hops = Self::route_hops(request);
         let locked_gates = VectorSet::new();
         GateLocks::get_locked_gates(request.client.get(), &locked_gates);
 
-        if systems.len() < 2 {
+        if hops.last().map(|&(system, _)| system) != Some(request.to_system.get()) {
             answer.failed.set(true);
             Player::return_best_path(request.client.get(), &answer);
             return;
         }
 
         let mut failed = false;
-        let mut next_system_index = 1;
+        let mut next_index = 0;
         let mut current_system = request.from_system.get();
         let mut previous_system = current_system;
+        let mut entry_connection = ConnectionType::JumpGate;
         loop {
-            let next_system;
-            if next_system_index < systems.len() {
-                next_system = systems[next_system_index];
-                next_system_index += 1;
-            } else {
-                next_system = request.to_system.get();
-            }
+            let (next_system, exit_connection) = hops
+                .get(next_index)
+                .copied()
+                .unwrap_or((request.to_system.get(), ConnectionType::JumpGate));
+            next_index += 1;
 
             let Some(system) = SystemInfo::get(current_system) else {
                 failed = true;
@@ -214,11 +239,8 @@ impl GameSupport {
             if current_system == request.from_system.get() {
                 start_position = request.from.get();
             } else {
-                let entry_gate = SystemPaths::get_next_jump(
-                    current_system,
-                    previous_system,
-                    ConnectionType::JumpGate,
-                );
+                let entry_gate =
+                    SystemPaths::get_next_jump(current_system, previous_system, entry_connection);
                 SystemPaths::get_jump_position(current_system, entry_gate, &mut start_position);
                 if locked_gates.base.borrow().contains(&entry_gate) {
                     system.unload();
@@ -233,11 +255,8 @@ impl GameSupport {
             if current_system == request.to_system.get() {
                 destination = request.to.get();
             } else {
-                exit_gate = SystemPaths::get_next_jump(
-                    current_system,
-                    next_system,
-                    ConnectionType::JumpGate,
-                );
+                exit_gate =
+                    SystemPaths::get_next_jump(current_system, next_system, exit_connection);
                 SystemPaths::get_jump_position(current_system, exit_gate, &mut destination);
                 ends_at_gate = true;
             }
@@ -294,6 +313,7 @@ impl GameSupport {
             }
             previous_system = current_system;
             current_system = next_system;
+            entry_connection = exit_connection;
 
             if !((answer.waypoints.borrow().len() as i32) < GameSupport::MAX_PATH_POINTS - 1) {
                 break;

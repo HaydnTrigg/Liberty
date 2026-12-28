@@ -1576,6 +1576,7 @@ impl NeuroNetNavMap {
                 self.popup_system_point.get() / self.nav_map_scale.get(),
                 target,
                 self.shown_system().get_id(),
+                false,
             );
             InterfaceSound::play_or_restart(InterfaceSoundId::Waypoint);
             self.close_popup();

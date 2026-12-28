@@ -15,7 +15,7 @@ pub struct CommonRequestBestPathPacket {
 }
 
 impl CommonRequestBestPathPacket {
-    pub const HEADER_SIZE: u32 = 9;
+    pub const HEADER_SIZE: u32 = 10;
     pub const WAYPOINT_SIZE: u32 = 20;
     pub fn new() -> Rc<Self> {
         let packet = Rc::new_cyclic(|this| Self {
@@ -50,6 +50,7 @@ impl Packet for CommonRequestBestPathPacket {
             || !self.write_u_int32(self.path.id.get())
             || !self.write_int32(count as i32)
             || !self.write_bool(self.path.failed.get())
+            || !self.write_bool(self.path.jump_holes.get())
         {
             return PacketResult::WriteFailed;
         }
@@ -73,6 +74,7 @@ impl Packet for CommonRequestBestPathPacket {
             || !read_cell(&self.path.id, |value| self.read_u_int32(value))
             || !self.read_int32(&mut count)
             || !read_cell(&self.path.failed, |value| self.read_bool(value))
+            || !read_cell(&self.path.jump_holes, |value| self.read_bool(value))
         {
             return self.cursor().error.get();
         }

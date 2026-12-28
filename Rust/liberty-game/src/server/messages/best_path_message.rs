@@ -17,6 +17,7 @@ pub struct BestPathMessage {
     pub from: Cell<Vec3>,
     pub to: Cell<Vec3>,
     pub to_system: Cell<SystemId>,
+    pub jump_holes: Cell<bool>,
 }
 
 impl BestPathMessage {
@@ -30,6 +31,7 @@ impl BestPathMessage {
             from: Cell::new(Default::default()),
             to: Cell::new(Default::default()),
             to_system: Cell::new(Default::default()),
+            jump_holes: Cell::new(false),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
