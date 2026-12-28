@@ -29,7 +29,6 @@ use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquipmentValue;
 use liberty_game::common::EquipmentValueType;
 use liberty_game::common::ExplosionProcess;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
@@ -689,9 +688,7 @@ impl ClientGameObject for ClientAsteroidMediumAsteroid {
     }
     fn hit_object(&self, other: &Rc<dyn ClientGameObject>, other_sub_object: u16) {
         if self.mine.get() {
-            if other.get_id() != ObjectId::none()
-                && (GameMode::is_single_player() || other.owner_player() == Player::client_id())
-            {
+            if other.get_id() != ObjectId::none() && other.owner_player() == Player::client_id() {
                 let hit = BadlandsCollisionInfo {
                     mine: self.get_id(),
                     object: other.get_id(),

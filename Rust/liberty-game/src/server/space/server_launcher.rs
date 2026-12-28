@@ -1,6 +1,5 @@
 use crate::common::ClientId;
 use crate::common::Equip;
-use crate::common::GameMode;
 use crate::common::LauncherEquip;
 use crate::common::LauncherEquipBase;
 use crate::common::ProjectileLaunchInfo;
@@ -92,13 +91,11 @@ pub trait ServerLauncher: ServerEquipment {
 
         let launcher = LauncherEquipBase::cast_equip_2(Some(&equipment))
             .expect("Unable to cast the equipment to a launcher.");
-        if !GameMode::is_single_player() {
-            if !launcher.ammo_needs_met() {
-                return false;
-            }
-
-            launcher.consume_fire_resources();
+        if !launcher.ammo_needs_met() {
+            return false;
         }
+
+        launcher.consume_fire_resources();
 
         let client = base.owner.common_simple_object().get_owner_player();
         let ship = base.owner.get_id();

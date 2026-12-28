@@ -22,7 +22,6 @@ use liberty_game::common::EquipType;
 use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquipmentValue;
 use liberty_game::common::EquipmentValueType;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
@@ -644,16 +643,12 @@ impl ClientGameObject for ClientLoot {
         if self.owner_player() == Space::get_client_id() {
             self.required_common_object()
                 .update(delta, UpdateLevel::Full);
-        } else if !GameMode::is_single_player() {
+        } else {
             self.required_common_object()
                 .update(delta, UpdateLevel::Dumb);
         }
     }
     fn apply_damage(&self, damage: &Rc<DamageList>) {
-        if GameMode::is_single_player() {
-            return;
-        }
-
         let loot = self
             .required_common_object()
             .downcast::<Loot>()

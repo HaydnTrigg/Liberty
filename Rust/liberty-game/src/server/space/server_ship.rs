@@ -26,7 +26,6 @@ use crate::common::EquipmentValueType;
 use crate::common::EquippedObject;
 use crate::common::FormationRequestResult;
 use crate::common::GameConstants;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::GameObjectBase;
 use crate::common::GameObjectClass;
@@ -943,9 +942,7 @@ impl SpaceObject for ServerShip {
         item.set_count(units as i32);
         self.jettisoned.borrow_mut().push(item);
         self.common_ship().open_bay();
-        if !GameMode::is_single_player() {
-            cargo.remove_from_stack(units);
-        }
+        cargo.remove_from_stack(units);
         system.jettison_cargo(&self.server_object_rc(), id, units);
     }
     fn tractor_objects(&self, tractor: u16, objects: &[Rc<dyn SpaceObject>], client: ClientId) {
@@ -993,15 +990,13 @@ impl SpaceObject for ServerShip {
         }
 
         let mut changed = false;
-        if !GameMode::is_single_player() || client == ClientId::none() {
-            let ship = self.common_ship();
-            if !same_space_object(ship.get_target().as_ref(), target)
-                || ship.sub_target.get() != sub_object_id
-            {
-                changed = true;
-                ship.set_target(target);
-                ship.set_sub_target(sub_object_id);
-            }
+        let ship = self.common_ship();
+        if !same_space_object(ship.get_target().as_ref(), target)
+            || ship.sub_target.get() != sub_object_id
+        {
+            changed = true;
+            ship.set_target(target);
+            ship.set_sub_target(sub_object_id);
         }
 
         if client != ClientId::none() || changed {
@@ -1031,23 +1026,21 @@ impl SpaceObject for ServerShip {
         }
 
         let mut changed = false;
-        if !GameMode::is_single_player() || client == ClientId::none() {
-            for equipment in equipment_list(
-                &self.common_ship().equipped_object_base().equip_manager,
-                EquipType::Engine,
-                false,
-            ) {
-                let engine = cast_engine(&equipment);
-                if engine.is_cruise_engaged() == activate {
-                    continue;
-                }
-
-                changed = true;
-                if activate && client == ClientId::none() {
-                    self.toggle_thrusters(false, ClientId::none());
-                }
-                engine.engage_cruise(activate, disrupted);
+        for equipment in equipment_list(
+            &self.common_ship().equipped_object_base().equip_manager,
+            EquipType::Engine,
+            false,
+        ) {
+            let engine = cast_engine(&equipment);
+            if engine.is_cruise_engaged() == activate {
+                continue;
             }
+
+            changed = true;
+            if activate && client == ClientId::none() {
+                self.toggle_thrusters(false, ClientId::none());
+            }
+            engine.engage_cruise(activate, disrupted);
         }
 
         if client != ClientId::none() || changed {
@@ -1068,37 +1061,35 @@ impl SpaceObject for ServerShip {
         }
 
         let mut changed = false;
-        if !GameMode::is_single_player() || client == ClientId::none() {
-            let mut cruise = false;
-            for equipment in equipment_list(
-                &self.common_ship().equipped_object_base().equip_manager,
-                EquipType::Engine,
-                false,
-            ) {
-                cruise = cruise || cast_engine(&equipment).is_cruise_engaged();
-            }
-            if !(client == ClientId::none() && activate && cruise) {
-                if client == ClientId::none() && activate {
-                    for equipped_engine in equipment_list(
-                        &self.common_ship().equipped_object_base().equip_manager,
-                        EquipType::Engine,
-                        false,
-                    ) {
-                        if !equipped_engine.is_active() {
-                            self.toggle_item(equipped_engine.get_id(), true, ClientId::none());
-                        }
-                    }
-                }
-
-                for thruster in equipment_list(
+        let mut cruise = false;
+        for equipment in equipment_list(
+            &self.common_ship().equipped_object_base().equip_manager,
+            EquipType::Engine,
+            false,
+        ) {
+            cruise = cruise || cast_engine(&equipment).is_cruise_engaged();
+        }
+        if !(client == ClientId::none() && activate && cruise) {
+            if client == ClientId::none() && activate {
+                for equipped_engine in equipment_list(
                     &self.common_ship().equipped_object_base().equip_manager,
-                    EquipType::Thruster,
+                    EquipType::Engine,
                     false,
                 ) {
-                    if thruster.is_active() != activate {
-                        changed = true;
-                        thruster.activate(activate);
+                    if !equipped_engine.is_active() {
+                        self.toggle_item(equipped_engine.get_id(), true, ClientId::none());
                     }
+                }
+            }
+
+            for thruster in equipment_list(
+                &self.common_ship().equipped_object_base().equip_manager,
+                EquipType::Thruster,
+                false,
+            ) {
+                if thruster.is_active() != activate {
+                    changed = true;
+                    thruster.activate(activate);
                 }
             }
         }
@@ -1318,7 +1309,7 @@ impl ServerObject for ServerShip {
         if self.jump_gate.get() == ObjectId::none() {
             if self.common_simple_object().get_owner_player() == ClientId::none() {
                 self.common_ship().update(delta, UpdateLevel::NoScanner);
-            } else if !GameMode::is_single_player() {
+            } else {
                 self.common_ship().update(delta, UpdateLevel::Dumb);
             }
 
@@ -1327,12 +1318,7 @@ impl ServerObject for ServerShip {
             return true;
         }
 
-        if GameMode::is_single_player() {
-            if self.common_ship().launch_clear.get() {
-                ServerSpace::add_jumped_ship(&self.rc());
-                self.jump_gate.set(ObjectId::none());
-            }
-        } else if !self.common_ship().player.get() {
+        if !self.common_ship().player.get() {
             self.jump_timer.set(self.jump_timer.get() - delta);
             if self.jump_timer.get() <= 0.0 {
                 self.common_ship().enable_collisions(true);

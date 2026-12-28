@@ -4,10 +4,8 @@ use crate::common::BehaviorStateGraph;
 use crate::common::DirectiveInfo;
 use crate::common::DirectiveInfoKind;
 use crate::common::DockCancelReason;
-use crate::common::EquippedObject;
 use crate::common::EquippedObjectBase;
 use crate::common::EvaluateResult;
-use crate::common::GameMode;
 use crate::common::ObjectId;
 use crate::common::ObjectType;
 use crate::common::Ship;
@@ -529,21 +527,10 @@ impl BehaviorManager {
                 } else if self.current_behavior.get() == BehaviorType::Formation {
                     follower = true;
                     let leader = self.pilot.formation.get_formation_leader();
-                    if let Some(leader) = leader {
-                        if GameMode::is_single_player() {
-                            let ship =
-                                Ship::cast_game_object_2(leader.get_common_object().as_ref());
-                            if let Some(ship) = ship {
-                                let leader_manager = ship.get_behavior_interface();
-                                if let Some(leader_manager) = leader_manager
-                                    && leader_manager.current_behavior.get() == BehaviorType::Dock
-                                {
-                                    dock_target = leader_manager.dock().get_dock_target();
-                                }
-                            }
-                        } else if leader.get_behavior_id() == BehaviorType::Dock {
-                            leader.get_target(&mut dock_target);
-                        }
+                    if let Some(leader) = leader
+                        && leader.get_behavior_id() == BehaviorType::Dock
+                    {
+                        leader.get_target(&mut dock_target);
                     }
                 }
                 if let Some(dock_target) = dock_target {

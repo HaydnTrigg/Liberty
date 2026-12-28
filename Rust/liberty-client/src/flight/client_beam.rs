@@ -31,7 +31,6 @@ use liberty_game::common::EquipType;
 use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquipmentValue;
 use liberty_game::common::EquipmentValueType;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GameObjectClass;
 use liberty_game::common::ICommonObjectLink;
@@ -749,9 +748,7 @@ impl ClientGameObject for ClientBeam {
             .required_common_object()
             .as_projectile()
             .expect("Specified cast is not valid.");
-        if GameMode::is_single_player()
-            || projectile.projectile_base().owner.get() == Player::ship_id()
-        {
+        if projectile.projectile_base().owner.get() == Player::ship_id() {
             ClientMunitionBase::report_hit(&projectile, other, other_sub_object);
         }
     }

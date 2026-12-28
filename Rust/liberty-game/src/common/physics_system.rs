@@ -15,12 +15,14 @@ use crate::common::Loot;
 use crate::common::Mine;
 use crate::common::ObjectId;
 use crate::common::ObjectTypeSet;
+use crate::common::PerSide;
 use crate::common::PhysicsArchetype;
 use crate::common::PhysicsArchetypePart;
 use crate::common::RemoteMotion;
 use crate::common::RemotePhysicsController;
 use crate::common::RemoteTiming;
 use crate::common::Ship;
+use crate::common::Side;
 use crate::common::SimpleObject;
 use crate::common::Solar;
 use crate::common::StarSystemPhysics;
@@ -97,12 +99,12 @@ thread_local! {
     static PHYSICS_SYSTEM_RANGE_MANAGER_LOOK_AHEAD_MIN_SECONDS_WORLD: Cell<f32> = Cell::new(PhysicsSystem::RANGE_MANAGER_LOOK_AHEAD_MIN_STEPS / 16.0);
     static PHYSICS_SYSTEM_RANGE_MANAGER_LOOK_AHEAD_TIME_INTRA: Cell<f32> = const { Cell::new(0.5) };
     static PHYSICS_SYSTEM_RANGE_MANAGER_LOOK_AHEAD_TIME_WORLD: Cell<f32> = const { Cell::new(1.0) };
-    static PHYSICS_SYSTEM_COLLISION_FILTER: RefCell<Option<CollisionFilter>> = RefCell::new(Default::default());
+    static PHYSICS_SYSTEM_COLLISION_FILTER: PerSide<RefCell<Option<CollisionFilter>>> = Default::default();
     static PHYSICS_SYSTEM_ASTEROID_GROUP: Cell<CollisionGroup> = const { Cell::new(CollisionGroup::new(0x40000001)) };
     static PHYSICS_SYSTEM_DYNAMIC_ASTEROID_GROUP: Cell<CollisionGroup> = const { Cell::new(CollisionGroup::new(0x40000002)) };
     static PHYSICS_SYSTEM_PROFILE: RefCell<Rc<PhysicsSystemUpdateProfile>> = RefCell::new(PhysicsSystem::initial_profile());
-    static PHYSICS_SYSTEM_SYSTEMS: RefCell<IndexMap<SystemId, Rc<StarSystemPhysics>>> = RefCell::new(Default::default());
-    static PHYSICS_SYSTEM_INTRUDERS: RefCell<Vec<PhysicsIntruder>> = RefCell::new(vec![PhysicsIntruder::default(); 16]);
+    static PHYSICS_SYSTEM_SYSTEMS: PerSide<RefCell<IndexMap<SystemId, Rc<StarSystemPhysics>>>> = Default::default();
+    static PHYSICS_SYSTEM_INTRUDERS: PerSide<RefCell<Vec<PhysicsIntruder>>> = std::array::from_fn(|_| RefCell::new(vec![PhysicsIntruder::default(); 16]));
 }
 
 pub struct PhysicsSystem;
@@ -308,7 +310,7 @@ impl PhysicsSystem {
         PHYSICS_SYSTEM_RANGE_MANAGER_LOOK_AHEAD_TIME_WORLD.with(|cell| cell.set(value));
     }
     pub fn with_collision_filter<R>(f: impl FnOnce(&RefCell<Option<CollisionFilter>>) -> R) -> R {
-        PHYSICS_SYSTEM_COLLISION_FILTER.with(f)
+        PHYSICS_SYSTEM_COLLISION_FILTER.with(|sides| f(Side::pick(sides)))
     }
     pub fn asteroid_group() -> CollisionGroup {
         PHYSICS_SYSTEM_ASTEROID_GROUP.with(Cell::get)
@@ -331,10 +333,10 @@ impl PhysicsSystem {
     pub fn with_systems<R>(
         f: impl FnOnce(&RefCell<IndexMap<SystemId, Rc<StarSystemPhysics>>>) -> R,
     ) -> R {
-        PHYSICS_SYSTEM_SYSTEMS.with(f)
+        PHYSICS_SYSTEM_SYSTEMS.with(|sides| f(Side::pick(sides)))
     }
     fn with_intruders<R>(f: impl FnOnce(&RefCell<Vec<PhysicsIntruder>>) -> R) -> R {
-        PHYSICS_SYSTEM_INTRUDERS.with(f)
+        PHYSICS_SYSTEM_INTRUDERS.with(|sides| f(Side::pick(sides)))
     }
     pub fn game_object_of_user(user: &Rc<dyn IPhysicsObjectUser>) -> Option<Rc<dyn GameObject>> {
         let any: Rc<dyn Any> = user.clone();
@@ -545,13 +547,11 @@ impl PhysicsSystem {
         object.required_physical().rotation_speed_core_space()
     }
     pub fn get_velocity(object: &Rc<dyn GameObject>) -> Vec3 {
-        if !GameMode::is_single_player() {
-            let controller = object.game_object_base().controller.borrow().clone();
-            if let Some(controller) = controller {
-                let any: Rc<dyn Any> = controller;
-                if let Ok(remote) = any.downcast::<RemotePhysicsController>() {
-                    return remote.predicted.get().velocity;
-                }
+        let controller = object.game_object_base().controller.borrow().clone();
+        if let Some(controller) = controller {
+            let any: Rc<dyn Any> = controller;
+            if let Ok(remote) = any.downcast::<RemotePhysicsController>() {
+                return remote.predicted.get().velocity;
             }
         }
 

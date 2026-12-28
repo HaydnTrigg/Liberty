@@ -606,66 +606,21 @@ impl HudContactList {
         let range_squared = range * range;
 
         if HudTarget::required().get_mode(false) == TargetWindowMode::Formation {
-            if GameMode::is_single_player() {
-                let leader = ship.formation_leader.get();
-                if let Some(leader) = leader
-                    && let Some(leader_ship) =
-                        Ship::cast_game_object_2(leader.get_common_object().as_ref())
-                {
-                    let leader_object = ObjectDatabase::find_object_kind(
-                        Some(&leader.read_only_space_object_rc()),
-                        ObjectKind::Ship,
-                    );
-                    self.add_ship(
-                        &leader_ship.simple_object_rc(),
-                        leader_object
-                            .map(|object| object.space_object_rc())
-                            .as_ref(),
-                    );
-                    let count = leader_ship.formation_followers.borrow().len();
-                    for follower_index in 0..count {
-                        let watcher =
-                            leader_ship.formation_followers.borrow()[follower_index].clone();
-                        let Some(follower) = watcher.get() else {
-                            continue;
-                        };
-                        let Some(object) = ObjectDatabase::find_object_kind(
-                            Some(&follower.read_only_space_object_rc()),
-                            ObjectKind::Ship,
-                        ) else {
-                            continue;
-                        };
-                        if let Some(follower_ship) =
-                            Ship::cast_game_object_2(object.common_object().as_ref())
-                        {
-                            self.add_ship(
-                                &follower_ship.simple_object_rc(),
-                                Some(&object.space_object_rc()),
-                            );
-                        }
+            let count = Player::get_formation_count();
+            if ship.formation_leader.get().is_some()
+                || (count != 0 && Player::get_formation_ship(0) == ship.get_id())
+            {
+                for formation_index in 0..count {
+                    let id = Player::get_formation_ship(formation_index);
+                    if id == ObjectId::none() {
+                        continue;
                     }
-                }
-            } else {
-                let count = Player::get_formation_count();
-                if ship.formation_leader.get().is_some()
-                    || (count != 0 && Player::get_formation_ship(0) == ship.get_id())
-                {
-                    for formation_index in 0..count {
-                        let id = Player::get_formation_ship(formation_index);
-                        if id == ObjectId::none() {
-                            continue;
-                        }
-                        let Some(object) = ObjectDatabase::find_by_id(id, ObjectKind::Ship) else {
-                            continue;
-                        };
-                        if let Some(member) =
-                            Ship::cast_game_object_2(object.common_object().as_ref())
-                        {
-                            self.add_ship(
-                                &member.simple_object_rc(),
-                                Some(&object.space_object_rc()),
-                            );
-                        }
+                    let Some(object) = ObjectDatabase::find_by_id(id, ObjectKind::Ship) else {
+                        continue;
+                    };
+                    if let Some(member) = Ship::cast_game_object_2(object.common_object().as_ref())
+                    {
+                        self.add_ship(&member.simple_object_rc(), Some(&object.space_object_rc()));
                     }
                 }
             }

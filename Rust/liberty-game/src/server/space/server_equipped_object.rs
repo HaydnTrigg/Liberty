@@ -1972,9 +1972,7 @@ pub fn server_equipped_object_fire_weapons<This: ServerEquippedObject + ?Sized>(
 
     if !fired.is_empty() {
         let mut position = ServerEquippedObjectBase::require_target(target);
-        if !GameMode::is_single_player()
-            && let Some(gun_target) = &gun_target
-        {
+        if let Some(gun_target) = &gun_target {
             let transform = gun_target.get_transform();
             position = transform
                 .inverse()
@@ -2008,23 +2006,20 @@ pub fn server_equipped_object_tractor_single<This: ServerEquippedObject + ?Sized
         client = ClientId::none();
     }
 
-    if !GameMode::is_single_player() || client == ClientId::none() {
-        let beam = TractorEquip::cast(
-            this.common_equipped_object()
-                .equipped_object_base()
-                .equip_manager
-                .find_by_id(tractor)
-                .as_ref(),
-        );
-        match beam {
-            None => result = ObjectResult::NotFound,
-            Some(beam) => {
-                if beam.add_target(
-                    Loot::cast_game_object(object.get_common_object().as_ref()).as_ref(),
-                ) != TractorFailureCode::Ok
-                {
-                    result = ObjectResult::Failed;
-                }
+    let beam = TractorEquip::cast(
+        this.common_equipped_object()
+            .equipped_object_base()
+            .equip_manager
+            .find_by_id(tractor)
+            .as_ref(),
+    );
+    match beam {
+        None => result = ObjectResult::NotFound,
+        Some(beam) => {
+            if beam.add_target(Loot::cast_game_object(object.get_common_object().as_ref()).as_ref())
+                != TractorFailureCode::Ok
+            {
+                result = ObjectResult::Failed;
             }
         }
     }
@@ -2058,29 +2053,27 @@ pub fn server_equipped_object_tractor_objects<This: ServerEquippedObject + ?Size
         client = ClientId::none();
     }
 
-    if !GameMode::is_single_player() || client == ClientId::none() {
-        let beam = TractorEquip::cast(
-            this.common_equipped_object()
-                .equipped_object_base()
-                .equip_manager
-                .find_by_id(tractor)
-                .as_ref(),
-        );
-        match beam {
-            None => result = ObjectResult::NotFound,
-            Some(beam) => {
-                let mut count = 0;
-                for object in objects {
-                    if beam.add_target(
-                        Loot::cast_game_object(object.get_common_object().as_ref()).as_ref(),
-                    ) == TractorFailureCode::Ok
-                    {
-                        count += 1;
-                    }
+    let beam = TractorEquip::cast(
+        this.common_equipped_object()
+            .equipped_object_base()
+            .equip_manager
+            .find_by_id(tractor)
+            .as_ref(),
+    );
+    match beam {
+        None => result = ObjectResult::NotFound,
+        Some(beam) => {
+            let mut count = 0;
+            for object in objects {
+                if beam.add_target(
+                    Loot::cast_game_object(object.get_common_object().as_ref()).as_ref(),
+                ) == TractorFailureCode::Ok
+                {
+                    count += 1;
                 }
-                if count == 0 {
-                    result = ObjectResult::Invalid;
-                }
+            }
+            if count == 0 {
+                result = ObjectResult::Invalid;
             }
         }
     }
@@ -2117,26 +2110,24 @@ pub fn server_equipped_object_set_gun_target<This: ServerEquippedObject + ?Sized
     }
 
     let mut set = false;
-    if !GameMode::is_single_player() || client == ClientId::none() {
-        let equipment = this
-            .common_equipped_object()
-            .equipped_object_base()
-            .equip_manager
-            .find_by_id(gun);
-        match equipment {
-            Some(equipment) if !equipment.is_destroyed() => {
-                match GunEquip::cast_equip_3(Some(&equipment)) {
-                    None => result = ObjectResult::Invalid,
-                    Some(gun_equipment) => {
-                        let simple = target.and_then(|target| {
-                            SimpleObjectBase::cast(target.get_common_object().as_ref())
-                        });
-                        set = gun_equipment.set_target(simple.as_ref(), sub_object_id);
-                    }
+    let equipment = this
+        .common_equipped_object()
+        .equipped_object_base()
+        .equip_manager
+        .find_by_id(gun);
+    match equipment {
+        Some(equipment) if !equipment.is_destroyed() => {
+            match GunEquip::cast_equip_3(Some(&equipment)) {
+                None => result = ObjectResult::Invalid,
+                Some(gun_equipment) => {
+                    let simple = target.and_then(|target| {
+                        SimpleObjectBase::cast(target.get_common_object().as_ref())
+                    });
+                    set = gun_equipment.set_target(simple.as_ref(), sub_object_id);
                 }
             }
-            _ => result = ObjectResult::NotFound,
         }
+        _ => result = ObjectResult::NotFound,
     }
 
     if client != ClientId::none() || (set && result == ObjectResult::Ok) {
@@ -2164,28 +2155,24 @@ pub fn server_equipped_object_toggle_item<This: ServerEquippedObject + ?Sized>(
     }
 
     let mut changed = false;
-    if !GameMode::is_single_player() || client == ClientId::none() {
-        let equipment = this
-            .common_equipped_object()
-            .equipped_object_base()
-            .equip_manager
-            .find_by_id(id);
-        match equipment {
-            Some(equipment) if !equipment.is_destroyed() => {
-                if !activate
-                    && equipment.get_type() == EquipType::Engine
-                    && ServerEquippedObjectBase::is_thrusting(&cast_ship(
-                        this.common_simple_object(),
-                    ))
-                {
-                    result = ObjectResult::Failed;
-                } else if equipment.is_active() != activate {
-                    equipment.activate(activate);
-                    changed = true;
-                }
+    let equipment = this
+        .common_equipped_object()
+        .equipped_object_base()
+        .equip_manager
+        .find_by_id(id);
+    match equipment {
+        Some(equipment) if !equipment.is_destroyed() => {
+            if !activate
+                && equipment.get_type() == EquipType::Engine
+                && ServerEquippedObjectBase::is_thrusting(&cast_ship(this.common_simple_object()))
+            {
+                result = ObjectResult::Failed;
+            } else if equipment.is_active() != activate {
+                equipment.activate(activate);
+                changed = true;
             }
-            _ => result = ObjectResult::NotFound,
         }
+        _ => result = ObjectResult::NotFound,
     }
 
     if client != ClientId::none() || (changed && result == ObjectResult::Ok) {
@@ -2247,12 +2234,8 @@ pub fn server_equipped_object_kill<This: ServerEquippedObject + ?Sized>(this: &T
         docking_index += 1;
     }
 
-    if !GameMode::is_single_player()
-        || this.common_simple_object().get_owner_player() == ClientId::none()
-    {
-        this.common_equipped_object()
-            .disconnect_object(Some(&this.space_object_rc()));
-    }
+    this.common_equipped_object()
+        .disconnect_object(Some(&this.space_object_rc()));
 
     server_object_kill(this);
 }
@@ -2669,14 +2652,23 @@ pub fn server_equipped_object_apply_damage_list<This: ServerEquippedObject + ?Si
             }
         }
 
-        if !GameMode::is_single_player() {
-            let equipped_object = this.common_equipped_object();
-            equipped_object.destroy_sub_objects(damage, false);
-            equipped_object
-                .equipped_object_base()
-                .equip_manager
-                .clean_up();
+        let equipped_object = this.common_equipped_object();
+        equipped_object.destroy_sub_objects(damage, false);
+        let groups = &equipped_object
+            .equipped_object_base()
+            .collision_group_manager;
+        for entry in damage.damage_entries.borrow().iter() {
+            if let Some(debris) = groups
+                .find_by_id(entry.sub_object_id)
+                .and_then(|group| group.take_debris_object())
+            {
+                debris.release();
+            }
         }
+        equipped_object
+            .equipped_object_base()
+            .equip_manager
+            .clean_up();
 
         this.required_system()
             .damage_applied(&this.server_object_rc(), damage);

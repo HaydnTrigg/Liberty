@@ -113,6 +113,7 @@ use crate::network::ServerSetCashPacket;
 use crate::network::ServerSetCollisionGroupsPacket;
 use crate::network::ServerSetEquipmentPacket;
 use crate::network::ServerSetHullStatusPacket;
+use crate::network::ServerSetManeuversPacket;
 use crate::network::ServerSetMusicPacket;
 use crate::network::ServerSetRemoveItemPacket;
 use crate::network::ServerSetReputationPacket;
@@ -335,6 +336,10 @@ impl PacketFactory {
             Self::create(ServerMissionSaveAPacket::new),
         );
         factory.register(PacketType::ServerTime, Self::create(ServerTimePacket::new));
+        factory.register(
+            PacketType::SetManeuvers,
+            Self::create(ServerSetManeuversPacket::new),
+        );
         factory.register(
             PacketType::GameflowUpdateMissionComputer,
             Self::create(ServerGameflowUpdateMissionComputerPacket::new),

@@ -58,7 +58,6 @@ use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::EquippedObjectBase;
 use liberty_game::common::Fuse;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GunEquip;
 use liberty_game::common::INotify;
@@ -444,39 +443,37 @@ pub fn client_equipped_object_apply_damage<This: ClientEquippedObject + ?Sized>(
 ) {
     let common_object = this.common_equipped_object();
     let equip_manager = common_object.equipped_object_base().equip_manager.clone();
-    if !GameMode::is_single_player() {
-        let entries = damage.damage_entries.borrow().clone();
-        for entry in entries {
-            if entry.sub_object_id == SubObjectIds::ROOT {
-                common_object.set_hit_points(entry.health);
-            } else if entry.sub_object_id == SubObjectIds::POWER {
-                common_object.equipped_object_base().power.set(entry.health);
-            } else if SubObjectIds::is_equipment_id(entry.sub_object_id) {
-                if let Some(equipment) = equip_manager.find_by_id(entry.sub_object_id) {
-                    if damage.cause.get() == DamageCause::ShieldBattery {
-                        equipment
-                            .downcast::<ShieldEquip>()
-                            .expect("Specified cast is not valid.")
-                            .shield_battery_boost(entry.health);
-                    } else if equipment.get_type() == EquipType::Cargo
-                        && equipment
-                            .downcast::<CargoEquip>()
-                            .expect("Specified cast is not valid.")
-                            .get_count()
-                            > 1
-                        && entry.health == 0.0
-                    {
-                        equipment
-                            .downcast::<CargoEquip>()
-                            .expect("Specified cast is not valid.")
-                            .remove_from_stack(1);
-                    } else {
-                        equipment.set_hit_points(entry.health);
-                    }
+    let entries = damage.damage_entries.borrow().clone();
+    for entry in entries {
+        if entry.sub_object_id == SubObjectIds::ROOT {
+            common_object.set_hit_points(entry.health);
+        } else if entry.sub_object_id == SubObjectIds::POWER {
+            common_object.equipped_object_base().power.set(entry.health);
+        } else if SubObjectIds::is_equipment_id(entry.sub_object_id) {
+            if let Some(equipment) = equip_manager.find_by_id(entry.sub_object_id) {
+                if damage.cause.get() == DamageCause::ShieldBattery {
+                    equipment
+                        .downcast::<ShieldEquip>()
+                        .expect("Specified cast is not valid.")
+                        .shield_battery_boost(entry.health);
+                } else if equipment.get_type() == EquipType::Cargo
+                    && equipment
+                        .downcast::<CargoEquip>()
+                        .expect("Specified cast is not valid.")
+                        .get_count()
+                        > 1
+                    && entry.health == 0.0
+                {
+                    equipment
+                        .downcast::<CargoEquip>()
+                        .expect("Specified cast is not valid.")
+                        .remove_from_stack(1);
+                } else {
+                    equipment.set_hit_points(entry.health);
                 }
-            } else {
-                common_object.set_sub_object_hit_points(entry.sub_object_id, entry.health);
             }
+        } else {
+            common_object.set_sub_object_hit_points(entry.sub_object_id, entry.health);
         }
     }
 
@@ -901,25 +898,23 @@ pub fn client_equipped_object_fire_weapons<This: ClientEquippedObject + ?Sized>(
                 continue;
             };
 
-            if !GameMode::is_single_player() {
-                launcher
-                    .client_equip_base()
-                    .owner
-                    .require_client_equipped_object()
-                    .apply_remote_gun_target(gun_equipment.get_id());
-                if !transformed
-                    && let Some(gun) = GunEquip::cast_equip_3(Some(&gun_equipment))
-                    && gun.munition_archetype().seeker.get() == ArchetypeMunitionSeekerType::None
-                {
-                    let mut gun_target = None;
-                    let mut gun_sub_target = 0;
-                    gun.get_target(&mut gun_target, &mut gun_sub_target);
-                    if let Some(gun_target) = gun_target {
-                        let transform = gun_target.get_transform();
-                        position = transform.transform_point3(point);
-                    }
-                    transformed = true;
+            launcher
+                .client_equip_base()
+                .owner
+                .require_client_equipped_object()
+                .apply_remote_gun_target(gun_equipment.get_id());
+            if !transformed
+                && let Some(gun) = GunEquip::cast_equip_3(Some(&gun_equipment))
+                && gun.munition_archetype().seeker.get() == ArchetypeMunitionSeekerType::None
+            {
+                let mut gun_target = None;
+                let mut gun_sub_target = 0;
+                gun.get_target(&mut gun_target, &mut gun_sub_target);
+                if let Some(gun_target) = gun_target {
+                    let transform = gun_target.get_transform();
+                    position = transform.transform_point3(point);
                 }
+                transformed = true;
             }
             launcher.fired(if transformed { position } else { point });
 
@@ -963,9 +958,6 @@ pub fn client_equipped_object_tractor_single<This: ClientEquippedObject + ?Sized
     client: ClientId,
 ) -> ObjectResult {
     let local = ClientEquippedObjectBase::is_local(client);
-    if GameMode::is_single_player() && !local {
-        return ObjectResult::Failed;
-    }
     let Some(object) = object else {
         return ObjectResult::Invalid;
     };
@@ -1004,10 +996,6 @@ pub fn client_equipped_object_tractor_objects<This: ClientEquippedObject + ?Size
     client: ClientId,
 ) {
     let local = ClientEquippedObjectBase::is_local(client);
-    if GameMode::is_single_player() && !local {
-        return;
-    }
-
     let Some(equipment) = this
         .common_equipped_object()
         .equipped_object_base()
@@ -1051,12 +1039,11 @@ pub fn client_equipped_object_set_gun_target<This: ClientEquippedObject + ?Sized
 ) {
     let local = ClientEquippedObjectBase::is_local(client);
     let mut set = false;
-    if (!GameMode::is_single_player() || local)
-        && let Some(equipment) = this
-            .common_equipped_object()
-            .equipped_object_base()
-            .equip_manager
-            .find_by_id(gun)
+    if let Some(equipment) = this
+        .common_equipped_object()
+        .equipped_object_base()
+        .equip_manager
+        .find_by_id(gun)
         && !equipment.is_destroyed()
         && let Some(gun_equipment) = GunEquip::cast_equip_3(Some(&equipment))
     {
@@ -1084,10 +1071,6 @@ pub fn client_equipped_object_toggle_item<This: ClientEquippedObject + ?Sized>(
     client: ClientId,
 ) {
     let local = ClientEquippedObjectBase::is_local(client);
-    if GameMode::is_single_player() && !local {
-        return;
-    }
-
     let Some(equipment) = this
         .common_equipped_object()
         .equipped_object_base()

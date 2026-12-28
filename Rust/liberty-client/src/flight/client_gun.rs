@@ -25,7 +25,6 @@ use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::AttachedEquip;
 use liberty_game::common::ClientId;
 use liberty_game::common::Equip;
-use liberty_game::common::GameMode;
 use liberty_game::common::GunEquip;
 use liberty_game::common::INotify;
 use liberty_game::common::NicknameId;
@@ -204,9 +203,7 @@ impl ClientLauncher for ClientGun {
     fn fired(&self, target: Vec3) {
         if self.client_equip_base().equipment.borrow().is_some() {
             self.fire_effects();
-            if !GameMode::is_single_player() {
-                self.required_launcher().consume_fire_resources();
-            }
+            self.required_launcher().consume_fire_resources();
             let owner = &self.client_equip_base().owner;
             CurrentSystem::on_player_fired(owner.get_id());
             if owner.owner_player() != ClientId::none() {

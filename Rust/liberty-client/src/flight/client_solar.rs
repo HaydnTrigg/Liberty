@@ -50,7 +50,6 @@ use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquipmentValue;
 use liberty_game::common::EquipmentValueType;
 use liberty_game::common::EquippedObject;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
@@ -133,9 +132,7 @@ impl ClientSolar {
         if solar.simple_object_base().r#type.get() == ObjectType::TradelaneRing {
             TradeLane::activate_ring(&self.rc(), ObjectId::new(dock_point_or_ship), activate);
         }
-        if !GameMode::is_single_player() {
-            solar.activate(activate, dock_point_or_ship);
-        }
+        solar.activate(activate, dock_point_or_ship);
     }
     fn find_zone(&self) {
         let base = self.client_game_object_base();
@@ -939,9 +936,7 @@ impl ClientGameObject for ClientSolar {
         result
     }
     fn update(&self, delta: f32) {
-        if !GameMode::is_single_player() {
-            GameObject::update(&*self.common_solar(), delta, UpdateLevel::Dumb);
-        }
+        GameObject::update(&*self.common_solar(), delta, UpdateLevel::Dumb);
         crate::flight::client_equipped_object_update(self, delta);
         let jump_gate_effect = self.jump_gate_effect.borrow().clone();
         if let Some(jump_gate_effect) = jump_gate_effect {

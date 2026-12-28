@@ -2,7 +2,6 @@ use crate::common::ArchetypeMunitionSeekerType;
 use crate::common::ClientId;
 use crate::common::Equip;
 use crate::common::FireResult;
-use crate::common::GameMode;
 use crate::common::GunEquip;
 use crate::common::INotify;
 use crate::common::LauncherEquip;
@@ -122,7 +121,7 @@ impl ServerLauncher for ServerGun {
 
         if gun.munition_archetype().seeker.get() != ArchetypeMunitionSeekerType::None {
             self.launch_munitions(target);
-        } else if !GameMode::is_single_player() {
+        } else {
             self.launch_projectiles(target);
         }
         true
@@ -147,13 +146,11 @@ impl ServerLauncher for ServerGun {
         if let Some(system) = system
             && fired
         {
-            if !GameMode::is_single_player() {
-                let mut object: Option<Rc<dyn SimpleObject>> = None;
-                let mut part = SubObjectIds::NONE;
-                self.gun_equipment().get_target(&mut object, &mut part);
-                if let Some(object) = object {
-                    target = object.get_transform().inverse().transform_point3(target);
-                }
+            let mut object: Option<Rc<dyn SimpleObject>> = None;
+            let mut part = SubObjectIds::NONE;
+            self.gun_equipment().get_target(&mut object, &mut part);
+            if let Some(object) = object {
+                target = object.get_transform().inverse().transform_point3(target);
             }
 
             let guns = vec![self.required_equipment().get_id()];

@@ -91,10 +91,6 @@ impl Observer {
             .expect("The object is no longer shared.")
     }
     pub fn update(&self, delta: f64) {
-        if GameMode::is_single_player() {
-            return;
-        }
-
         let module = ServerModule::current();
         let ship = ServerSpace::find_game_object(module.players.get(self.client).ship.get());
         if let Some(ship) = ship {
@@ -129,87 +125,8 @@ impl Observer {
                 return;
             }
 
-            self.send_time();
-            if let Some(loot) = common_as::<Loot>(&object) {
-                let item = CreateLootItem::new();
-                StarSystem::fill_loot_info(&item, &loot);
-                item.flagged.set(object.has_flag(self.client));
-
-                let packet = CreateLootPacket::new();
-                packet.owner_id.set(loot.owner.get());
-                packet.kind.set(LootKind::Existing);
-                *packet.items.borrow_mut() = vec![item];
-                packet.count.set(1);
-                module.client().send_create_loot(self.client, &packet);
-            } else if let Some(common_ship) = common_as::<Ship>(&object) {
-                let creation = ShipCreateInfo::new();
-                StarSystem::fill_ship_info(&creation, &common_ship);
-                creation
-                    .player_vibe
-                    .set(module.players.get(self.client).get_reputation());
-                creation.base.flagged.set(object.has_flag(self.client));
-                module.client().send_create_ship(self.client, &creation);
-
-                let target = common_ship.get_target();
-                if let Some(target) = target {
-                    Self::send_target(
-                        self.client,
-                        common_ship.get_id(),
-                        &target,
-                        common_ship.sub_target.get(),
-                    );
-                }
-
-                let mut walk = common_ship
-                    .equipped_object_base()
-                    .equip_manager
-                    .equipment(EquipType::Gun, false);
-                while walk.move_next() {
-                    let gun = (walk.current() as Rc<dyn Any>)
-                        .downcast::<GunEquip>()
-                        .expect("The equipment is a gun.");
-                    let mut gun_target: Option<Rc<dyn SimpleObject>> = None;
-                    let mut gun_sub_target = SubObjectIds::NONE;
-                    gun.get_target(&mut gun_target, &mut gun_sub_target);
-                    if let Some(gun_target) = gun_target {
-                        Self::send_target_slot_target(
-                            self.client,
-                            creation.base.id.get(),
-                            gun.get_id(),
-                            &gun_target,
-                            gun_sub_target,
-                        );
-                    }
-                }
-            } else if let Some(counter_measure) = common_as::<CounterMeasure>(&object) {
-                let packet = CreateMinePacket::new();
-                StarSystem::fill_projectile_info(&packet, &(counter_measure as Rc<dyn Projectile>));
-                module
-                    .client()
-                    .send_create_counter_measure(self.client, &packet);
-            } else if let Some(mine) = common_as::<Mine>(&object) {
-                let packet = CreateMinePacket::new();
-                StarSystem::fill_projectile_info(&packet, &(mine as Rc<dyn Projectile>));
-                module.client().send_create_mine(self.client, &packet);
-            } else if let Some(guided) = common_as::<Guided>(&object) {
-                let packet = CreateGuidedPacket::new();
-                StarSystem::fill_guided_info(&packet, &guided);
-                module.client().send_create_guided(self.client, &packet);
-
-                let target = guided.get_target();
-                if let Some(target) = target {
-                    Self::send_target(
-                        self.client,
-                        guided.get_id(),
-                        &target,
-                        guided.sub_target.get(),
-                    );
-                }
-            }
-
-            remote.created.set(true);
+            self.create_remote(remote);
             known.push(remote.clone());
-            remote.simulation.reset(Self::motion(&object));
         }
 
         let mut sync: Vec<Rc<RemoteObject>> = Vec::new();
@@ -306,11 +223,91 @@ impl Observer {
             self.damaged.borrow_mut().remove(&object.get_id());
         }
     }
-    pub fn update_object(&self, update: &Rc<SimpleObjectUpdateInfo>) {
-        if GameMode::is_single_player() {
-            return;
+    fn create_remote(&self, remote: &Rc<RemoteObject>) {
+        let module = ServerModule::current();
+        let object = remote.object.clone();
+        self.send_time();
+        if let Some(loot) = common_as::<Loot>(&object) {
+            let item = CreateLootItem::new();
+            StarSystem::fill_loot_info(&item, &loot);
+            item.flagged.set(object.has_flag(self.client));
+
+            let packet = CreateLootPacket::new();
+            packet.owner_id.set(loot.owner.get());
+            packet.kind.set(LootKind::Existing);
+            *packet.items.borrow_mut() = vec![item];
+            packet.count.set(1);
+            module.client().send_create_loot(self.client, &packet);
+        } else if let Some(common_ship) = common_as::<Ship>(&object) {
+            let creation = ShipCreateInfo::new();
+            StarSystem::fill_ship_info(&creation, &common_ship);
+            creation
+                .player_vibe
+                .set(module.players.get(self.client).get_reputation());
+            creation.base.flagged.set(object.has_flag(self.client));
+            module.client().send_create_ship(self.client, &creation);
+
+            let target = common_ship.get_target();
+            if let Some(target) = target {
+                Self::send_target(
+                    self.client,
+                    common_ship.get_id(),
+                    &target,
+                    common_ship.sub_target.get(),
+                );
+            }
+
+            let mut walk = common_ship
+                .equipped_object_base()
+                .equip_manager
+                .equipment(EquipType::Gun, false);
+            while walk.move_next() {
+                let gun = (walk.current() as Rc<dyn Any>)
+                    .downcast::<GunEquip>()
+                    .expect("The equipment is a gun.");
+                let mut gun_target: Option<Rc<dyn SimpleObject>> = None;
+                let mut gun_sub_target = SubObjectIds::NONE;
+                gun.get_target(&mut gun_target, &mut gun_sub_target);
+                if let Some(gun_target) = gun_target {
+                    Self::send_target_slot_target(
+                        self.client,
+                        creation.base.id.get(),
+                        gun.get_id(),
+                        &gun_target,
+                        gun_sub_target,
+                    );
+                }
+            }
+        } else if let Some(counter_measure) = common_as::<CounterMeasure>(&object) {
+            let packet = CreateMinePacket::new();
+            StarSystem::fill_projectile_info(&packet, &(counter_measure as Rc<dyn Projectile>));
+            module
+                .client()
+                .send_create_counter_measure(self.client, &packet);
+        } else if let Some(mine) = common_as::<Mine>(&object) {
+            let packet = CreateMinePacket::new();
+            StarSystem::fill_projectile_info(&packet, &(mine as Rc<dyn Projectile>));
+            module.client().send_create_mine(self.client, &packet);
+        } else if let Some(guided) = common_as::<Guided>(&object) {
+            let packet = CreateGuidedPacket::new();
+            StarSystem::fill_guided_info(&packet, &guided);
+            module.client().send_create_guided(self.client, &packet);
+
+            let target = guided.get_target();
+            if let Some(target) = target {
+                Self::send_target(
+                    self.client,
+                    guided.get_id(),
+                    &target,
+                    guided.sub_target.get(),
+                );
+            }
         }
 
+        remote.created.set(true);
+        remote.simulation.reset(Self::motion(&object));
+    }
+    pub fn update_object(&self, update: &Rc<SimpleObjectUpdateInfo>) {
         let remotes = self.remotes.borrow().clone();
         for remote in &remotes {
             if remote.object.get_id() == update.object_id.get() {
@@ -322,7 +319,7 @@ impl Observer {
             }
         }
     }
-    pub fn create_ship(&self, creation: &Rc<ShipCreateInfo>, object: &Rc<dyn ServerObject>) {
+    pub fn create_ship(&self, object: &Rc<dyn ServerObject>) {
         if object.common_simple_object().get_owner_player() == self.client || self.leaving.get() {
             return;
         }
@@ -335,13 +332,9 @@ impl Observer {
             return;
         }
 
-        self.add_object(object.clone());
-        if GameMode::is_single_player() {
-            let module = ServerModule::current();
-            creation
-                .player_vibe
-                .set(module.players.get(self.client).get_reputation());
-            module.client().send_create_ship(self.client, creation);
+        let remote = self.add_object(object.clone());
+        if self.in_range(Some(object)) {
+            self.create_remote(&remote);
         }
     }
     pub fn create_solar(
@@ -423,7 +416,7 @@ impl Observer {
             ServerModule::current()
                 .client()
                 .send_damage_object(self.client, id, damage);
-        } else if !GameMode::is_single_player() && solar.is_some() {
+        } else if solar.is_some() {
             if !state.damage_entries.borrow().is_empty() {
                 ServerModule::current()
                     .client()
@@ -458,7 +451,7 @@ impl Observer {
         }
 
         let remote = self.add_object(object.clone());
-        if GameMode::is_single_player() || self.in_range(Some(object)) {
+        if self.in_range(Some(object)) {
             remote.created.set(true);
             self.send_time();
             ServerModule::current()
@@ -471,19 +464,20 @@ impl Observer {
             return;
         }
 
-        for object in objects {
-            if object.is_dead() {
-                Log::error(&format!(
-                    "Loot({}) 'dead' before creation packet sent.",
-                    object.get_id()
-                ));
-                return;
-            }
-
-            self.add_object(object.clone());
+        if let Some(object) = objects.iter().find(|object| object.is_dead()) {
+            Log::error(&format!(
+                "Loot({}) 'dead' before creation packet sent.",
+                object.get_id()
+            ));
+            return;
         }
 
-        if GameMode::is_single_player() {
+        let in_range = self.in_range(objects.first());
+        for object in objects {
+            self.add_object(object.clone()).created.set(in_range);
+        }
+        if in_range {
+            self.send_time();
             ServerModule::current()
                 .client()
                 .send_create_loot(self.client, packet);
@@ -495,7 +489,7 @@ impl Observer {
         }
 
         let remote = self.add_object(objects[0].clone());
-        if GameMode::is_single_player() || self.in_range(Some(&objects[0])) {
+        if self.in_range(Some(&objects[0])) {
             remote.created.set(true);
             self.send_time();
             ServerModule::current()
@@ -517,7 +511,7 @@ impl Observer {
         }
 
         let remote = self.add_object(object.clone());
-        if GameMode::is_single_player() || self.in_range(Some(object)) {
+        if self.in_range(Some(object)) {
             remote.created.set(true);
             self.send_time();
             ServerModule::current()
@@ -600,11 +594,7 @@ impl Observer {
     pub fn add_object(&self, object: Rc<dyn ServerObject>) -> Rc<RemoteObject> {
         let remote = RemoteObject::new_object(object);
         self.remotes.borrow_mut().push(remote.clone());
-        remote.created.set(GameMode::is_single_player());
-
-        if !GameMode::is_single_player() {
-            remote.simulation.reset(Self::motion(&remote.object));
-        }
+        remote.simulation.reset(Self::motion(&remote.object));
         remote
     }
     fn motion(object: &Rc<dyn ServerObject>) -> RemoteMotion {
@@ -618,7 +608,7 @@ impl Observer {
     }
     fn send_time(&self) {
         let now = Timing::get_global_time();
-        if !GameMode::is_single_player() && self.sent_time.get() != now {
+        if self.sent_time.get() != now {
             self.sent_time.set(now);
             ServerModule::current()
                 .client()
@@ -664,19 +654,12 @@ impl Observer {
         object.get_position().distance_squared(self.position.get()) <= (range * scale).powi(2)
     }
     pub fn knows(&self, id: ObjectId) -> bool {
-        if GameMode::is_single_player() {
-            return true;
-        }
         self.knows_object(ServerSpace::find_game_object(id).as_ref())
     }
     pub fn knows_object(&self, object: Option<&Rc<dyn ServerObject>>) -> bool {
         let Some(object) = object else {
             return true;
         };
-        if GameMode::is_single_player() {
-            return true;
-        }
-
         if object.common_simple_object().get_owner_player() == self.client {
             return true;
         }

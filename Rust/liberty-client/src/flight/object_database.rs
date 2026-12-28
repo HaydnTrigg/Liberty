@@ -13,7 +13,6 @@ use glam::Quat;
 use liberty_engine::scene::IInstanceHandler;
 use liberty_game::common::Beam;
 use liberty_game::common::EquippedObject;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GeometrySphere;
 use liberty_game::common::NetworkQuality;
@@ -332,10 +331,6 @@ impl ObjectDatabase {
         }
     }
     pub fn update_remote(delta: f32) {
-        if GameMode::is_single_player() {
-            return;
-        }
-
         let mut object = Self::first(ObjectKind::Ship);
         while let Some(current) = object {
             let ship = current.as_client::<ClientShip>();
@@ -352,19 +347,19 @@ impl ObjectDatabase {
                     angular_velocity: ship.get_angular_velocity(),
                 };
                 let camera = EngineCameraBase::current().expect("There is no current camera.");
+                let state = ship.equipped_object_base().own_behavior.get();
                 if remote.simulation.check_for_sync(
                     camera.position(),
                     motion.position,
                     motion.orientation,
                     NetworkQuality::High,
-                ) {
+                ) || state != remote.state.replace(state)
+                {
                     let update = ObjectUpdateInfo::new();
                     update.object_id.set(ship.get_id());
                     update.motion.set(motion);
                     update.throttle.set(ship.get_throttle());
-                    update
-                        .state
-                        .set(ship.equipped_object_base().own_behavior.get());
+                    update.state.set(state);
                     ClientMain::server().update_object(&update, Player::client_id());
                     remote.simulation.remote_update(motion);
                 }

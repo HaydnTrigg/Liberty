@@ -12,6 +12,7 @@ use liberty_game::common::ObjectId;
 use liberty_game::common::OfferResponseType;
 use liberty_game::common::RoomId;
 use liberty_game::common::RunPermission;
+use liberty_game::common::Side;
 use liberty_game::common::StringId;
 use liberty_game::common::SystemId;
 use liberty_game::network::Packet;
@@ -131,7 +132,7 @@ impl IServer for LocalServerStub {
         *module.client.game_startup_client.borrow_mut() = startup.client.borrow().clone();
         *module.client.game_startup_chat_client.borrow_mut() = startup.chat_client.borrow().clone();
 
-        let server_module = ServerModule::load();
+        let server_module = Side::Server.run(ServerModule::load);
         *module.server_module.borrow_mut() = Some(server_module.clone());
         let server: Rc<dyn IServer> = server_module.server.clone();
         *module.server.borrow_mut() = Some(server.clone());
@@ -141,7 +142,7 @@ impl IServer for LocalServerStub {
         *local.client.borrow_mut() = Some(module.client.clone());
         *local.chat_client.borrow_mut() = Some(module.client.clone());
 
-        if !server.startup(&local) {
+        if !Side::Server.run(|| server.startup(&local)) {
             return false;
         }
 
@@ -162,7 +163,7 @@ impl IServer for LocalServerStub {
 
         let server = module.server.borrow().clone();
         if let Some(server) = server {
-            server.shutdown();
+            Side::Server.run(|| server.shutdown());
             *module.server.borrow_mut() = None;
         }
 
@@ -171,7 +172,7 @@ impl IServer for LocalServerStub {
 
         let server_module = module.server_module.borrow_mut().take();
         if let Some(server_module) = server_module {
-            server_module.free();
+            Side::Server.run(|| server_module.free());
         }
 
         *module.queue.borrow_mut() = None;
@@ -199,12 +200,12 @@ impl IServer for LocalServerStub {
 
         RunPermission::wait_for_client();
 
-        module.client.dispatch_messages();
+        Side::Server.run(|| module.client.dispatch_messages());
     }
     fn elapse_time(&self, seconds: f32) {
         let server = RpcLocalModule::current().server.borrow().clone();
         if let Some(server) = server {
-            server.elapse_time(seconds);
+            Side::Server.run(|| server.elapse_time(seconds));
         }
     }
     fn connect(&self, address: &str, password: Option<&str>) {
@@ -216,14 +217,14 @@ impl IServer for LocalServerStub {
 
         let server = module.server.borrow().clone();
         if let Some(server) = server {
-            server.connect(address, password);
+            Side::Server.run(|| server.connect(address, password));
         }
     }
     fn disconnect(&self, client: ClientId) {
         let module = RpcLocalModule::current();
         let server = module.server.borrow().clone();
         if let Some(server) = server {
-            server.disconnect(client);
+            Side::Server.run(|| server.disconnect(client));
         }
 
         module.client.connected.set(false);

@@ -4,11 +4,13 @@ use crate::common::EngineObject;
 use crate::common::EngineObjectBase;
 use crate::common::LinkedSpaceObject;
 use crate::common::ObjectId;
+use crate::common::PerSide;
 use crate::common::PhysicsArchetypePart;
 use crate::common::PhysicsSystemCollisionStateManager;
 use crate::common::PhysicsSystemCreateParameters;
 use crate::common::PhysicsSystemObjectController;
 use crate::common::PhysicsSystemPhantom;
+use crate::common::Side;
 use crate::common::SystemId;
 use crate::common::UpdateLevel;
 use glam::{Affine3, Mat3, Vec3};
@@ -25,17 +27,17 @@ use std::rc::Weak;
 
 thread_local! {
     static GAME_OBJECT_MADE: Cell<i64> = Cell::new(Default::default());
-    static GAME_OBJECT_OBJECT_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_SHIP_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_BEAM_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_GUIDED_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_LOOT_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_MINE_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_COUNTERMEASURE_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_SOLAR_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_ASTEROID_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_DYNAMIC_ASTEROID_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static GAME_OBJECT_EQUIPMENT_LIST: RefCell<LinkedList<Rc<dyn GameObject>>> = RefCell::new(Default::default());
+    static GAME_OBJECT_OBJECT_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_SHIP_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_BEAM_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_GUIDED_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_LOOT_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_MINE_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_COUNTERMEASURE_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_SOLAR_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_ASTEROID_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_DYNAMIC_ASTEROID_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
+    static GAME_OBJECT_EQUIPMENT_LIST: PerSide<RefCell<LinkedList<Rc<dyn GameObject>>>> = Default::default();
     static GAME_OBJECT_CREATION_ORDER_INSTANCE: Rc<GameObjectCreationOrder> = GameObjectCreationOrder::initial_instance();
 }
 
@@ -71,45 +73,45 @@ impl GameObjectBase {
     pub const ANIM_GOLEM: i32 = 1;
     pub const ANIM_ATTACHED: i32 = 2;
     pub fn with_object_list<R>(f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R) -> R {
-        GAME_OBJECT_OBJECT_LIST.with(f)
+        GAME_OBJECT_OBJECT_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_ship_list<R>(f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R) -> R {
-        GAME_OBJECT_SHIP_LIST.with(f)
+        GAME_OBJECT_SHIP_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_beam_list<R>(f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R) -> R {
-        GAME_OBJECT_BEAM_LIST.with(f)
+        GAME_OBJECT_BEAM_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_guided_list<R>(f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R) -> R {
-        GAME_OBJECT_GUIDED_LIST.with(f)
+        GAME_OBJECT_GUIDED_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_loot_list<R>(f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R) -> R {
-        GAME_OBJECT_LOOT_LIST.with(f)
+        GAME_OBJECT_LOOT_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_mine_list<R>(f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R) -> R {
-        GAME_OBJECT_MINE_LIST.with(f)
+        GAME_OBJECT_MINE_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_countermeasure_list<R>(
         f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R,
     ) -> R {
-        GAME_OBJECT_COUNTERMEASURE_LIST.with(f)
+        GAME_OBJECT_COUNTERMEASURE_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_solar_list<R>(f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R) -> R {
-        GAME_OBJECT_SOLAR_LIST.with(f)
+        GAME_OBJECT_SOLAR_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_asteroid_list<R>(
         f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R,
     ) -> R {
-        GAME_OBJECT_ASTEROID_LIST.with(f)
+        GAME_OBJECT_ASTEROID_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_dynamic_asteroid_list<R>(
         f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R,
     ) -> R {
-        GAME_OBJECT_DYNAMIC_ASTEROID_LIST.with(f)
+        GAME_OBJECT_DYNAMIC_ASTEROID_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_equipment_list<R>(
         f: impl FnOnce(&RefCell<LinkedList<Rc<dyn GameObject>>>) -> R,
     ) -> R {
-        GAME_OBJECT_EQUIPMENT_LIST.with(f)
+        GAME_OBJECT_EQUIPMENT_LIST.with(|sides| f(Side::pick(sides)))
     }
     pub fn new(object_class: GameObjectClass) -> Self {
         let creation_order = Self::made().wrapping_add(1);

@@ -51,7 +51,6 @@ use liberty_game::common::DamageList;
 use liberty_game::common::EquipType;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::GameConstants;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::IdString;
 use liberty_game::common::LoadingProgress;
@@ -462,9 +461,7 @@ impl CurrentSystem {
 
         LoadingProgress::refresh();
         AsteroidFields::destroy_all();
-        if !GameMode::is_single_player() {
-            CommonAsteroids::unload(Self::get_id());
-        }
+        CommonAsteroids::unload(Self::get_id());
 
         LoadingProgress::refresh();
         TradeLane::release_all();
@@ -517,8 +514,7 @@ impl CurrentSystem {
         }
 
         if AsteroidFields::get_count() > 0 {
-            if !GameMode::is_single_player() && ClientConfig::is_option_on(ConfigOption::Asteroids)
-            {
+            if ClientConfig::is_option_on(ConfigOption::Asteroids) {
                 CommonAsteroids::update(&ObjectDatabase::instance(), delta);
             }
             AsteroidFields::update(camera.as_ref().expect("There is no current camera."), delta);
@@ -887,10 +883,6 @@ impl CurrentSystem {
         object_a: Option<&Rc<dyn GameObject>>,
         object_b: Option<&Rc<dyn GameObject>>,
     ) -> bool {
-        if GameMode::is_single_player() {
-            return true;
-        }
-
         if Beam::cast_game_object_3(object_a).is_some()
             || Beam::cast_game_object_3(object_b).is_some()
         {

@@ -139,6 +139,7 @@ use crate::network::ServerSetCashPacket;
 use crate::network::ServerSetCollisionGroupsPacket;
 use crate::network::ServerSetEquipmentPacket;
 use crate::network::ServerSetHullStatusPacket;
+use crate::network::ServerSetManeuversPacket;
 use crate::network::ServerSetMusicPacket;
 use crate::network::ServerSetRemoveItemPacket;
 use crate::network::ServerSetReputationPacket;
@@ -644,6 +645,14 @@ pub trait ServerStub: Any + IServer + IChatServer {
             PacketType::ServerTime => {
                 let time = cast::<ServerTimePacket>(packet).time.get();
                 self.game_client().send_server_time(player, time);
+            }
+            PacketType::SetManeuvers => {
+                let received = cast::<ServerSetManeuversPacket>(packet);
+                self.game_client().send_set_maneuvers(
+                    player,
+                    received.locked.get(),
+                    &received.disabled.borrow(),
+                );
             }
             PacketType::SetHullStatus => {
                 let value = cast::<ServerSetHullStatusPacket>(packet).base.value.get();

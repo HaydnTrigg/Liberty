@@ -15,6 +15,8 @@ use crate::common::IniReaderExtensionsTrait;
 use crate::common::NicknameId;
 use crate::common::ObjectId;
 use crate::common::ObjectTypeSet;
+use crate::common::PerSide;
+use crate::common::Side;
 use crate::common::SimpleObject;
 use crate::common::SpaceObjectDatabase;
 use crate::common::SpaceObjectDatabaseIterator;
@@ -36,9 +38,9 @@ use std::rc::Rc;
 use std::rc::Weak;
 
 thread_local! {
-    static COMMON_ASTEROIDS_ASTEROID_SYSTEMS: RefCell<IndexMap<SystemId, Rc<CommonAsteroidsAsteroidSystem>>> = RefCell::new(Default::default());
+    static COMMON_ASTEROIDS_ASTEROID_SYSTEMS: PerSide<RefCell<IndexMap<SystemId, Rc<CommonAsteroidsAsteroidSystem>>>> = Default::default();
     static COMMON_ASTEROIDS_CUBE_RANDOM: RefCell<Rc<CommonAsteroidsCubeRandom>> = RefCell::new(CommonAsteroids::initial_cube_random());
-    static COMMON_ASTEROIDS_ASTEROID_FIELD_EXPIRED: RefCell<Vec<u32>> = RefCell::new(Default::default());
+    static COMMON_ASTEROIDS_ASTEROID_FIELD_EXPIRED: PerSide<RefCell<Vec<u32>>> = Default::default();
 }
 
 pub struct CommonAsteroids;
@@ -47,7 +49,7 @@ impl CommonAsteroids {
     pub fn with_asteroid_systems<R>(
         f: impl FnOnce(&RefCell<IndexMap<SystemId, Rc<CommonAsteroidsAsteroidSystem>>>) -> R,
     ) -> R {
-        COMMON_ASTEROIDS_ASTEROID_SYSTEMS.with(f)
+        COMMON_ASTEROIDS_ASTEROID_SYSTEMS.with(|sides| f(Side::pick(sides)))
     }
     fn initial_cube_random() -> Rc<CommonAsteroidsCubeRandom> {
         CommonAsteroidsCubeRandom::new()
@@ -607,7 +609,7 @@ pub struct CommonAsteroidsAsteroidField {
 
 impl CommonAsteroidsAsteroidField {
     fn with_expired<R>(f: impl FnOnce(&RefCell<Vec<u32>>) -> R) -> R {
-        COMMON_ASTEROIDS_ASTEROID_FIELD_EXPIRED.with(f)
+        COMMON_ASTEROIDS_ASTEROID_FIELD_EXPIRED.with(|sides| f(Side::pick(sides)))
     }
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {

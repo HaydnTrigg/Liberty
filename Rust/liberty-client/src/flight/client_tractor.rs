@@ -19,7 +19,6 @@ use crate::flight::same_client_object;
 use crate::screens::Messaging;
 use glam::Affine3;
 use liberty_game::common::Equip;
-use liberty_game::common::GameMode;
 use liberty_game::common::INotify;
 use liberty_game::common::NicknameId;
 use liberty_game::common::ObjectId;
@@ -117,11 +116,7 @@ impl ClientTractor {
             if units_left > 0 {
                 return;
             }
-            if same_client_object(Some(&self.base.owner), Space::get_player().as_ref())
-                || !GameMode::is_single_player()
-            {
-                equipment.remove_target(item);
-            }
+            equipment.remove_target(item);
         }
     }
     pub fn start_beam(&self) {

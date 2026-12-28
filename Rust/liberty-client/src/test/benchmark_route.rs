@@ -19,6 +19,7 @@ use liberty_game::common::NicknameId;
 use liberty_game::common::ObjectId;
 use liberty_game::common::Reputation;
 use liberty_game::common::ReputationGroupId;
+use liberty_game::common::Side;
 use liberty_game::common::StringId;
 use liberty_game::common::SystemId;
 use liberty_game::common::WeightedVector;
@@ -775,10 +776,10 @@ impl BenchmarkRoute {
         }));
 
         RouteSteps::when(TestDriver::in_control_in_space).await;
-        let Some(mut benchmark) = Self::begin(most_npcs, target) else {
+        let Some(mut benchmark) = Side::Server.run(|| Self::begin(most_npcs, target)) else {
             return;
         };
-        benchmark.tick();
+        Side::Server.run(|| benchmark.tick());
         benchmark.spawned = 0;
         benchmark.replacements = 0;
         let mut second_start = clock::timestamp();
@@ -793,10 +794,10 @@ impl BenchmarkRoute {
             spawn_time += elapsed;
             let spawn_start = clock::timestamp();
             if spawn_seconds <= 0.0 {
-                benchmark.tick();
+                Side::Server.run(|| benchmark.tick());
             }
             while spawn_seconds > 0.0 && spawn_time >= spawn_seconds {
-                benchmark.tick();
+                Side::Server.run(|| benchmark.tick());
                 spawn_time -= spawn_seconds;
             }
             spawning += clock::timestamp() - spawn_start;
@@ -816,7 +817,7 @@ impl BenchmarkRoute {
             let recent_frames: i32 = recent.iter().map(|&(_, frames)| frames).sum();
             let average = recent_total / recent.len() as f64;
             let average_frame = recent_total / recent_frames.max(1) as f64;
-            benchmark.prune();
+            Side::Server.run(|| benchmark.prune());
             let ships = benchmark.living.len() + 1;
             most_ships = most_ships.max(ships);
             second += 1;
@@ -830,7 +831,7 @@ impl BenchmarkRoute {
                 std::mem::take(&mut benchmark.destroyed),
                 std::mem::take(&mut benchmark.spawned),
                 std::mem::take(&mut benchmark.replacements),
-                benchmark.status()
+                Side::Server.run(|| benchmark.status())
             ));
             TestDriver::show_in_title(Some(&format!(
                 "{ships} ships - {average:.0} ms - {:.2} ms/ship/s",

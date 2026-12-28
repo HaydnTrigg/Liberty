@@ -43,6 +43,7 @@ use liberty_game::common::RoomId;
 use liberty_game::common::ScriptBehavior;
 use liberty_game::common::StringId;
 use liberty_game::common::SystemId;
+use liberty_game::common::ai::BehaviorType;
 use liberty_game::network::Packet;
 use liberty_game::server::ActivateCruiseRequest;
 use liberty_game::server::ActivateEquipmentRequest;
@@ -705,6 +706,9 @@ impl IClient for RemoteClient {
 
     fn send_server_time(&self, client: ClientId, time: f64) {
         network::client_stub_send_server_time(self, client, time)
+    }
+    fn send_set_maneuvers(&self, client: ClientId, locked: bool, disabled: &[BehaviorType]) {
+        network::client_stub_send_set_maneuvers(self, client, locked, disabled)
     }
 
     fn send_update_object(&self, client: ClientId, update: &Rc<SimpleObjectUpdateInfo>) {

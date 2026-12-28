@@ -92,7 +92,6 @@ use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::EquippedObjectBase;
 use liberty_game::common::FormattedStringIds;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::Hierarchy;
 use liberty_game::common::Loot;
@@ -1210,30 +1209,24 @@ impl Window3D for HudTarget {
                 if let Some(behavior) = own.get_behavior_interface() {
                     formation = behavior.current_behavior.get() == BehaviorType::Formation;
                 }
-                if GameMode::is_single_player() {
-                    if !formation && !own.formation_followers.borrow().is_empty() {
-                        formation = true;
-                    }
-                } else {
-                    let count = Player::get_formation_count();
-                    let leader = count != 0 && Player::get_formation_ship(0) == own.get_id();
-                    if own.formation_leader.get().is_some() || leader {
-                        let mut members = 0;
-                        let mut own_listed = false;
-                        for ship_index in 0..count {
-                            let id = Player::get_formation_ship(ship_index);
-                            if id != ObjectId::none()
-                                && ObjectDatabase::find_by_id(id, ObjectKind::Ship).is_some()
-                            {
-                                if id == player.get_id() {
-                                    own_listed = true;
-                                }
-                                members += 1;
+                let count = Player::get_formation_count();
+                let leader = count != 0 && Player::get_formation_ship(0) == own.get_id();
+                if own.formation_leader.get().is_some() || leader {
+                    let mut members = 0;
+                    let mut own_listed = false;
+                    for ship_index in 0..count {
+                        let id = Player::get_formation_ship(ship_index);
+                        if id != ObjectId::none()
+                            && ObjectDatabase::find_by_id(id, ObjectKind::Ship).is_some()
+                        {
+                            if id == player.get_id() {
+                                own_listed = true;
                             }
+                            members += 1;
                         }
-                        if members > 1 && own_listed {
-                            formation = true;
-                        }
+                    }
+                    if members > 1 && own_listed {
+                        formation = true;
                     }
                 }
             }

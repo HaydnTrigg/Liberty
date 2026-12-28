@@ -39,7 +39,6 @@ use liberty_game::common::ArchetypeProjectile;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::Equip;
 use liberty_game::common::FireResult;
-use liberty_game::common::GameMode;
 use liberty_game::common::INotify;
 use liberty_game::common::IdString;
 use liberty_game::common::LauncherEquip;
@@ -406,7 +405,7 @@ pub fn client_launcher_notify<This: ClientLauncher + ?Sized>(
 }
 
 pub fn client_launcher_update<This: ClientLauncher + ?Sized>(this: &This, delta_time: f32) -> bool {
-    if !GameMode::is_single_player() && this.client_equip_base().equipment.borrow().is_some() {
+    if this.client_equip_base().equipment.borrow().is_some() {
         let sparks = &this.client_launcher_base().sparks;
         let owner = &this.client_equip_base().owner;
         let launcher = this.required_launcher();
@@ -495,9 +494,7 @@ pub fn client_launcher_fire<This: ClientLauncher + ?Sized>(this: &This, target: 
 pub fn client_launcher_fired<This: ClientLauncher + ?Sized>(this: &This, _target: Vec3) {
     if this.client_equip_base().equipment.borrow().is_some() {
         this.fire_effects();
-        if !GameMode::is_single_player() {
-            this.required_launcher().consume_fire_resources();
-        }
+        this.required_launcher().consume_fire_resources();
         CurrentSystem::on_player_fired(this.client_equip_base().owner.get_id());
     }
 }

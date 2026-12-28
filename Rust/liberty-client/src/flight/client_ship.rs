@@ -80,7 +80,6 @@ use liberty_game::common::EquippedObject;
 use liberty_game::common::EquippedObjectBase;
 use liberty_game::common::FormationRequestResult;
 use liberty_game::common::GameConstants;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
@@ -433,15 +432,6 @@ impl ClientShip {
                 }
                 if !self.is_player_ship() {
                     self.set_vanished(true);
-                    if GameMode::is_single_player() {
-                        let common_ship = self.common_ship();
-                        common_ship.launch_clear.set(true);
-                        common_ship.add_reference();
-                        if common_ship.release() != 1 {
-                            common_ship.set_owner_player(ClientId::none());
-                            Self::set_control_exclusion(&common_ship, ControlExclusion::none());
-                        }
-                    }
                 }
             }
             JumpState::InTunnel => {
@@ -1404,10 +1394,6 @@ impl SpaceObject for ClientShip {
             }
         }
 
-        if GameMode::is_single_player() && !local {
-            return;
-        }
-
         if !same_client_object(ship.get_target().as_ref(), target)
             || ship.sub_target.get() != sub_object_id
         {
@@ -1430,10 +1416,6 @@ impl SpaceObject for ClientShip {
     }
     fn toggle_cruise(&self, activate: bool, disrupted: bool, client: ClientId) {
         let local = client == ClientId::local() || client == Space::get_client_id();
-        if GameMode::is_single_player() && !local {
-            return;
-        }
-
         let mut has_engine = false;
         let mut changed = false;
         for engine in self
@@ -1471,10 +1453,6 @@ impl SpaceObject for ClientShip {
     }
     fn toggle_thrusters(&self, activate: bool, client: ClientId) {
         let local = client == ClientId::local() || client == Space::get_client_id();
-        if GameMode::is_single_player() && !local {
-            return;
-        }
-
         let equip_manager = self
             .common_ship()
             .equipped_object_base()
@@ -1656,10 +1634,8 @@ impl LinkedSpaceObject for ClientShip {
             .common_object()
             .is_some()
         {
-            if !GameMode::is_single_player() || self.owner_player() == Space::get_client_id() {
-                self.common_ship()
-                    .disconnect(Some(&ObjectDatabase::instance()));
-            }
+            self.common_ship()
+                .disconnect(Some(&ObjectDatabase::instance()));
             self.common_ship().disconnect_default();
         }
 
@@ -1838,7 +1814,7 @@ impl ClientGameObject for ClientShip {
 
         if self.owner_player() == Space::get_client_id() {
             GameObject::update(&*common_ship, delta, UpdateLevel::Full);
-        } else if !GameMode::is_single_player() {
+        } else {
             GameObject::update(&*common_ship, delta, UpdateLevel::Dumb);
         }
         crate::flight::client_equipped_object_update(self, delta);
@@ -2194,6 +2170,7 @@ impl INotify for ClientShip {
 pub struct ClientShipRemoteSync {
     pub this: Weak<Self>,
     pub simulation: Rc<RemotePhysicsSimulationState>,
+    pub state: Cell<BehaviorType>,
 }
 
 impl ClientShipRemoteSync {
@@ -2201,6 +2178,7 @@ impl ClientShipRemoteSync {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             simulation: RemotePhysicsSimulationState::new(),
+            state: Cell::new(BehaviorType::None),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
