@@ -682,9 +682,6 @@ impl ClientGameObject for ClientBeam {
     fn client_game_object_rc(&self) -> Rc<dyn ClientGameObject> {
         self.rc()
     }
-    fn find_common_object(&self, _id: ObjectId) -> bool {
-        false
-    }
     fn make_common_object(&self, archetype: &Rc<dyn ArchetypeRoot>) {
         self.create_common_object(GameObjectClass::Beam, archetype);
         self.required_common_object().open(archetype.clone());

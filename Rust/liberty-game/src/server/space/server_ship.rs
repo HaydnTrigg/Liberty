@@ -1282,11 +1282,6 @@ impl ServerObject for ServerShip {
         }
         ship.open(archetype.clone());
     }
-    fn link_common_object(&self, id: ObjectId) {
-        self.linked_space_object_base()
-            .link
-            .set_common_object(GameObjectBase::find(id, GameObjectClass::Ship));
-    }
     fn object_destroyed(&self, r#type: DestroyType, killer: ObjectId) -> bool {
         crate::server::space::server_equipped_object_object_destroyed(self, r#type, killer)
     }

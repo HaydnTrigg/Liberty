@@ -689,7 +689,6 @@ impl ServerObject for ServerMine {
         }
         simple.open(archetype.clone());
     }
-    fn link_common_object(&self, _id: ObjectId) {}
     fn object_destroyed(&self, r#type: DestroyType, killer: ObjectId) -> bool {
         crate::server::space::server_object_object_destroyed(self, r#type, killer);
 
