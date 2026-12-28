@@ -9,6 +9,7 @@ pub struct BestPath {
     pub this: Weak<Self>,
     pub id: Cell<u32>,
     pub failed: Cell<bool>,
+    pub jump_holes: Cell<bool>,
     pub waypoints: RefCell<Vec<BestPathWaypoint>>,
 }
 
@@ -18,6 +19,7 @@ impl BestPath {
             this: this.clone(),
             id: Cell::new(0),
             failed: Cell::new(false),
+            jump_holes: Cell::new(false),
             waypoints: RefCell::new(Default::default()),
         })
     }
@@ -29,6 +31,7 @@ impl BestPath {
     pub fn copy_from(&self, other: &Rc<BestPath>) {
         self.id.set(other.id.get());
         self.failed.set(other.failed.get());
+        self.jump_holes.set(other.jump_holes.get());
         self.waypoints.borrow_mut().clear();
         let waypoints = other.waypoints.borrow().clone();
         self.waypoints.borrow_mut().extend(waypoints);

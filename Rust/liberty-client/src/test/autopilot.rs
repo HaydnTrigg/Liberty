@@ -45,9 +45,6 @@ use liberty_game::common::SystemId;
 use liberty_game::common::Universe;
 use liberty_game::common::ai::BehaviorManager;
 use liberty_game::common::ai::BehaviorType;
-use liberty_game::content::ContentModule;
-use liberty_game::content::systems::SystemPaths;
-use liberty_game::server::ConnectionType;
 use liberty_game::server::GotoType;
 use liberty_game::server::ObjectiveKind;
 use liberty_game::server::ShipAiDirectivePriority;
@@ -293,29 +290,12 @@ impl Autopilot {
             Self::set_routed(false);
             PlayerControls::set_throttle(0.0);
         }
-        let current = Player::system();
-        if current != system
-            && ContentModule::is_loaded()
-            && SystemPaths::get_path(current, system, ConnectionType::JumpGate).len() < 2
-        {
-            let hole = SystemPaths::get_next_jump(current, system, ConnectionType::Any);
-            let mut place = Vec3::default();
-            SystemPaths::get_jump_position(current, hole, &mut place);
-            if Self::fly_to(hole, place, current) {
-                Self::dock_at(
-                    hole,
-                    ObjectDatabase::find_by_id(hole, ObjectKind::Solar).as_ref(),
-                );
-                Self::set_in_gate(Self::player_behavior() == BehaviorType::Dock);
-            }
-            return false;
-        }
         let position = Self::player_object().get_position();
         if !Self::routed() {
             Self::set_routed(true);
             AUTOPILOT_ROUTE_ASKED.set(Self::game_now());
             Player::clear_waypoints();
-            Player::request_best_path(position, destination, object, system);
+            Player::request_best_path(position, destination, object, system, true);
             return false;
         }
 

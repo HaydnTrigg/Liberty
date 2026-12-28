@@ -347,10 +347,17 @@ impl Player {
         waypoint.number.set(number + 1);
         waypoint.system_id.set(system);
     }
-    pub fn request_best_path(from: Vec3, destination: Vec3, object: ObjectId, system: SystemId) {
+    pub fn request_best_path(
+        from: Vec3,
+        destination: Vec3,
+        object: ObjectId,
+        system: SystemId,
+        jump_holes: bool,
+    ) {
         Self::set_best_path_object(object);
         let request = BestPath::new();
         request.id.set(Self::reputation() as u32);
+        request.jump_holes.set(jump_holes);
         request.waypoints.borrow_mut().push(BestPathWaypoint {
             position: from,
             object: ObjectId::none(),
