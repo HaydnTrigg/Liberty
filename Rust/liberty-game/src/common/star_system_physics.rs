@@ -1,5 +1,4 @@
 use crate::common::Beam;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::PhysicsSystem;
 use crate::common::PhysicsSystemCollisionEvent;
@@ -37,7 +36,6 @@ pub struct StarSystemPhysics {
 }
 
 impl StarSystemPhysics {
-    pub const MAX_TIME_STEP: f64 = 0.0999;
     pub const STEP: f64 = ServerClock::TICK;
     pub fn new(system_id: SystemId) -> Rc<Self> {
         let system = Rc::new_cyclic(|this| Self {
@@ -169,21 +167,13 @@ impl StarSystemPhysics {
     pub fn update(&self, delta: f32) {
         self.collisions.borrow_mut().clear();
         let world = self.world();
-        if !GameMode::is_single_player() {
+        self.unstepped_time
+            .set(self.unstepped_time.get() + delta as f64);
+        while self.unstepped_time.get() > Self::STEP / 2.0 {
+            world.simulate(Self::STEP as f32);
             self.unstepped_time
-                .set(self.unstepped_time.get() + delta as f64);
-            while self.unstepped_time.get() > Self::STEP / 2.0 {
-                world.simulate(Self::STEP as f32);
-                self.unstepped_time
-                    .set(self.unstepped_time.get() - Self::STEP);
-                self.update_moving_objects();
-            }
-        } else {
-            let mut delta = delta;
-            if delta as f64 > Self::MAX_TIME_STEP {
-                delta = Self::MAX_TIME_STEP as f32;
-            }
-            world.simulate(delta);
+                .set(self.unstepped_time.get() - Self::STEP);
+            self.update_moving_objects();
         }
 
         self.update_moving_objects();

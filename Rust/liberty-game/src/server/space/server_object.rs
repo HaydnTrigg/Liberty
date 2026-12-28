@@ -9,7 +9,6 @@ use crate::common::DamageEntrySubObjectFate;
 use crate::common::DamageList;
 use crate::common::DockCancelReason;
 use crate::common::EquippedObjectBase;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::IRequestCallback;
 use crate::common::LinkedSpaceObject;
@@ -294,12 +293,8 @@ pub fn server_object_object_destroyed<This: ServerObject + ?Sized>(
 pub fn server_object_kill<This: ServerObject + ?Sized>(this: &This) {
     this.server_object_base().dead.set(true);
 
-    if !GameMode::is_single_player()
-        || this.common_simple_object().get_owner_player() == ClientId::none()
-    {
-        let database = space_object_database(this.server_object_base());
-        this.common_simple_object().disconnect(database.as_ref());
-    }
+    let database = space_object_database(this.server_object_base());
+    this.common_simple_object().disconnect(database.as_ref());
 }
 
 pub fn server_object_is_dead<This: ServerObject + ?Sized>(this: &This) -> bool {
@@ -316,9 +311,7 @@ pub fn server_object_connect<This: ServerObject + ?Sized>(
         this.common_simple_object().remake_physical(parameters, 0.0);
     }
 
-    if !GameMode::is_single_player()
-        && this.common_simple_object().get_owner_player() != ClientId::none()
-    {
+    if this.common_simple_object().get_owner_player() != ClientId::none() {
         let simple = this.common_simple_object();
         PhysicsSystem::begin_remote_control(
             &simple,
@@ -332,12 +325,8 @@ pub fn server_object_connect<This: ServerObject + ?Sized>(
         );
     }
 
-    if !GameMode::is_single_player()
-        || this.common_simple_object().get_owner_player() == ClientId::none()
-    {
-        this.common_simple_object()
-            .connect(system.map(|system| system as Rc<dyn SpaceObjectDatabase>));
-    }
+    this.common_simple_object()
+        .connect(system.map(|system| system as Rc<dyn SpaceObjectDatabase>));
 }
 
 pub fn server_object_disconnect<This: ServerObject + ?Sized>(
@@ -347,9 +336,7 @@ pub fn server_object_disconnect<This: ServerObject + ?Sized>(
     let object = this.common_simple_object();
     this.required_system().remove_object(object.get_id());
 
-    if !GameMode::is_single_player()
-        && this.common_simple_object().get_owner_player() != ClientId::none()
-    {
+    if this.common_simple_object().get_owner_player() != ClientId::none() {
         PhysicsSystem::end_remote_control(&this.common_simple_object());
     }
 
@@ -376,12 +363,8 @@ pub fn server_object_disconnect<This: ServerObject + ?Sized>(
 
     object.unmake_physical();
 
-    if !GameMode::is_single_player()
-        || this.common_simple_object().get_owner_player() == ClientId::none()
-    {
-        let database = space_object_database(this.server_object_base());
-        this.common_simple_object().disconnect(database.as_ref());
-    }
+    let database = space_object_database(this.server_object_base());
+    this.common_simple_object().disconnect(database.as_ref());
 
     *this.server_object_base().star_system.borrow_mut() = None;
 }

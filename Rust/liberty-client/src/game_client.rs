@@ -84,7 +84,6 @@ use liberty_game::common::GuidedCreateParameters;
 use liberty_game::common::ICommonObjectLink;
 use liberty_game::common::IdString;
 use liberty_game::common::ItemRemoval;
-use liberty_game::common::LinkedSpaceObject;
 use liberty_game::common::Loadout;
 use liberty_game::common::Loot;
 use liberty_game::common::LootCreateParameters;
@@ -366,13 +365,11 @@ impl IClient for GameClient {
             return;
         };
 
-        if !GameMode::is_single_player() {
-            object.set_remote_gun_target(
-                request.slot.get(),
-                request.target.get(),
-                request.sub_object_id.get(),
-            );
-        }
+        object.set_remote_gun_target(
+            request.slot.get(),
+            request.target.get(),
+            request.sub_object_id.get(),
+        );
 
         let target = ObjectDatabase::find_by_id(request.target.get(), ObjectKind::Any)
             .map(|target| target as Rc<dyn SpaceObject>);
@@ -586,58 +583,47 @@ impl IClient for GameClient {
         let object: Rc<dyn ClientGameObject> = solar.clone();
         let equipment = Self::equipment_of(&(creation.clone() as Rc<dyn EquippedObjectCreateInfo>));
 
-        if GameMode::is_single_player() {
-            if !solar.find_common_object(info.id.get()) {
-                Log::warning(&format!(
-                    "SendCreateSolar: object {} not found.",
-                    info.id.get()
-                ));
-                solar.delete();
-                return;
-            }
-        } else {
-            let archetype = require(Archetype::get_solar(info.archetype_id.get()));
-            archetype.load();
-            solar.make_common_object(&(archetype.clone() as Rc<dyn ArchetypeRoot>));
-            archetype.release();
+        let archetype = require(Archetype::get_solar(info.archetype_id.get()));
+        archetype.load();
+        solar.make_common_object(&(archetype.clone() as Rc<dyn ArchetypeRoot>));
+        archetype.release();
 
-            let parameters = SolarCreateParameters::new();
-            let equipped = &parameters.base;
-            let simple = &equipped.base;
-            simple.id.set(info.id.get());
-            *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
-            simple.hit_points.set(info.hit_points.get() as f32);
-            simple.position.set(info.position.get());
-            simple
-                .orientation
-                .set(mat3_from_quat(info.orientation.get()));
-            equipped.base_2.set(info.base_2.get());
-            equipped.vibe.set(info.vibe.get());
-            equipped.voice_id.set(info.voice_id.get());
-            *equipped.costume.borrow_mut() = info.costume.borrow().clone();
-            equipped.equipment.copy_from(&equipment);
-            *equipped.collision_groups.borrow_mut() = info.collision_groups.borrow().clone();
-            simple.owner_player.set(ClientId::none());
-            parameters.dock_base.set(info.base_2.get());
-            parameters.dynamic.set(true);
-            let mut nickname = parameters.nickname.get();
-            nickname.id = info.id.get().value;
-            parameters.nickname.set(nickname);
-            solar
-                .common_solar()
-                .initialize_create_parameters_2(&parameters);
-            if let Some(state) = info.shield.get()
-                && let Some(shield) = ShieldEquip::cast_equip_2(
-                    solar
-                        .common_solar()
-                        .equipped_object_base()
-                        .equip_manager
-                        .find_first(EquipType::Shield)
-                        .as_ref(),
-                )
-            {
-                shield.set_state(state);
-            }
+        let parameters = SolarCreateParameters::new();
+        let equipped = &parameters.base;
+        let simple = &equipped.base;
+        simple.id.set(info.id.get());
+        *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
+        simple.hit_points.set(info.hit_points.get() as f32);
+        simple.position.set(info.position.get());
+        simple
+            .orientation
+            .set(mat3_from_quat(info.orientation.get()));
+        equipped.base_2.set(info.base_2.get());
+        equipped.vibe.set(info.vibe.get());
+        equipped.voice_id.set(info.voice_id.get());
+        *equipped.costume.borrow_mut() = info.costume.borrow().clone();
+        equipped.equipment.copy_from(&equipment);
+        *equipped.collision_groups.borrow_mut() = info.collision_groups.borrow().clone();
+        simple.owner_player.set(ClientId::none());
+        parameters.dock_base.set(info.base_2.get());
+        parameters.dynamic.set(true);
+        let mut nickname = parameters.nickname.get();
+        nickname.id = info.id.get().value;
+        parameters.nickname.set(nickname);
+        solar
+            .common_solar()
+            .initialize_create_parameters_2(&parameters);
+        if let Some(state) = info.shield.get()
+            && let Some(shield) = ShieldEquip::cast_equip_2(
+                solar
+                    .common_solar()
+                    .equipped_object_base()
+                    .equip_manager
+                    .find_first(EquipType::Shield)
+                    .as_ref(),
+            )
+        {
+            shield.set_state(state);
         }
 
         let common_solar = solar.common_solar();
@@ -657,11 +643,7 @@ impl IClient for GameClient {
         ObjectDatabase::add(&object);
         common_solar.enable_collisions(true);
 
-        let player = Space::get_player();
-        if GameMode::is_single_player() {
-            return;
-        }
-        let Some(player) = player else {
+        let Some(player) = Space::get_player() else {
             return;
         };
 
@@ -698,74 +680,59 @@ impl IClient for GameClient {
         let object: Rc<dyn ClientGameObject> = ship.clone();
         let equipment = Self::equipment_of(&(creation.clone() as Rc<dyn EquippedObjectCreateInfo>));
 
-        if GameMode::is_single_player() {
-            if !ship.find_common_object(info.id.get()) {
-                Log::warning(&format!(
-                    "SendCreateShip: object {} not found.",
-                    info.id.get()
-                ));
-                ship.delete();
-                return;
-            }
+        let archetype = require(Archetype::get_ship(info.archetype_id.get()));
+        archetype.load();
+        ship.make_common_object(&(archetype.clone() as Rc<dyn ArchetypeRoot>));
+        archetype.release();
 
-            if info.flagged.get() {
-                ship.set_listed(true);
-            }
-        } else {
-            let archetype = require(Archetype::get_ship(info.archetype_id.get()));
-            archetype.load();
-            ship.make_common_object(&(archetype.clone() as Rc<dyn ArchetypeRoot>));
-            archetype.release();
+        let parameters = ShipCreateParameters::new();
+        let equipped = &parameters.base;
+        let simple = &equipped.base;
+        simple.id.set(info.id.get());
+        *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
+        simple.hit_points.set(info.hit_points.get() as f32);
+        simple.position.set(info.position.get());
+        simple
+            .orientation
+            .set(mat3_from_quat(info.orientation.get()));
+        equipped.base_2.set(info.base_2.get());
+        equipped.vibe.set(info.vibe.get());
+        equipped.voice_id.set(info.voice_id.get());
+        *equipped.costume.borrow_mut() = info.costume.borrow().clone();
+        equipped.equipment.copy_from(&equipment);
+        *equipped.collision_groups.borrow_mut() = info.collision_groups.borrow().clone();
+        simple.owner_player.set(creation.owner_player.get());
+        simple.velocity.set(creation.velocity.get());
+        simple.angular_velocity.set(creation.angular_velocity.get());
+        parameters.rank.set(creation.rank.get());
+        parameters
+            .using_tradelane
+            .set(creation.using_tradelane.get());
 
-            let parameters = ShipCreateParameters::new();
-            let equipped = &parameters.base;
-            let simple = &equipped.base;
-            simple.id.set(info.id.get());
-            *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
-            simple.hit_points.set(info.hit_points.get() as f32);
-            simple.position.set(info.position.get());
-            simple
-                .orientation
-                .set(mat3_from_quat(info.orientation.get()));
-            equipped.base_2.set(info.base_2.get());
-            equipped.vibe.set(info.vibe.get());
-            equipped.voice_id.set(info.voice_id.get());
-            *equipped.costume.borrow_mut() = info.costume.borrow().clone();
-            equipped.equipment.copy_from(&equipment);
-            *equipped.collision_groups.borrow_mut() = info.collision_groups.borrow().clone();
-            simple.owner_player.set(creation.owner_player.get());
-            simple.velocity.set(creation.velocity.get());
-            simple.angular_velocity.set(creation.angular_velocity.get());
-            parameters.rank.set(creation.rank.get());
-            parameters
-                .using_tradelane
-                .set(creation.using_tradelane.get());
-
-            let created_ship = ship.common_ship();
-            created_ship.initialize_create_parameters_2(&parameters);
-            if let Some(state) = info.shield.get()
-                && let Some(shield) = ShieldEquip::cast_equip_2(
-                    created_ship
-                        .equipped_object_base()
-                        .equip_manager
-                        .find_first(EquipType::Shield)
-                        .as_ref(),
-                )
-            {
-                shield.set_state(state);
-            }
-            created_ship.player_group_id.set(creation.group_id.get());
-            PhysicsSystem::begin_remote_control(
-                &(created_ship as Rc<dyn SimpleObject>),
-                RemoteMotion {
-                    position: info.position.get(),
-                    orientation: info.orientation.get(),
-                    velocity: creation.velocity.get(),
-                    angular_velocity: Vec3::ZERO,
-                },
-                RemoteTiming::Delayed,
-            );
+        let created_ship = ship.common_ship();
+        created_ship.initialize_create_parameters_2(&parameters);
+        if let Some(state) = info.shield.get()
+            && let Some(shield) = ShieldEquip::cast_equip_2(
+                created_ship
+                    .equipped_object_base()
+                    .equip_manager
+                    .find_first(EquipType::Shield)
+                    .as_ref(),
+            )
+        {
+            shield.set_state(state);
         }
+        created_ship.player_group_id.set(creation.group_id.get());
+        PhysicsSystem::begin_remote_control(
+            &(created_ship as Rc<dyn SimpleObject>),
+            RemoteMotion {
+                position: info.position.get(),
+                orientation: info.orientation.get(),
+                velocity: creation.velocity.get(),
+                angular_velocity: Vec3::ZERO,
+            },
+            RemoteTiming::Delayed,
+        );
 
         let common_ship = ship.common_ship();
         common_ship.get_archetype().required_client_object().load();
@@ -804,52 +771,44 @@ impl IClient for GameClient {
         for item in &items[..packet.count.get() as usize] {
             let loot = ClientLoot::new();
             let object: Rc<dyn ClientGameObject> = loot.clone();
-            if GameMode::is_single_player() {
-                if !loot.find_common_object(item.id.get()) {
-                    Log::warning("SendCreateLoot: object not found.");
-                    loot.delete();
-                    continue;
-                }
-            } else {
-                Self::make_equipment_object(&object, item.archetype_id.get());
+            Self::make_equipment_object(&object, item.archetype_id.get());
 
-                let parameters = LootCreateParameters::new();
-                let simple = &parameters.base;
-                simple.id.set(item.id.get());
-                *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
-                simple.owner_player.set(ClientId::none());
-                simple.hit_points.set(item.hit_points.get());
-                simple.position.set(item.position.get());
-                simple
-                    .orientation
-                    .set(mat3_from_quat(item.orientation.get()));
-                simple.velocity.set(item.velocity.get());
-                parameters.owner.set(packet.owner_id.get());
-                parameters.ids_name.set(item.name.get());
-                *parameters.contents.borrow_mut() =
-                    Archetype::get_equipment(item.contents_archetype_id.get());
-                parameters.units.set(item.units.get());
-                parameters
-                    .contents_hit_points
-                    .set(item.contents_hit_points.get());
-                parameters.can_ai_tractor.set(true);
-                parameters.temporary.set(item.temporary.get());
+            let parameters = LootCreateParameters::new();
+            let simple = &parameters.base;
+            simple.id.set(item.id.get());
+            *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
+            simple.owner_player.set(ClientId::none());
+            simple.hit_points.set(item.hit_points.get());
+            simple.position.set(item.position.get());
+            simple
+                .orientation
+                .set(mat3_from_quat(item.orientation.get()));
+            simple.velocity.set(item.velocity.get());
+            parameters.owner.set(packet.owner_id.get());
+            parameters.ids_name.set(item.name.get());
+            *parameters.contents.borrow_mut() =
+                Archetype::get_equipment(item.contents_archetype_id.get());
+            parameters.units.set(item.units.get());
+            parameters
+                .contents_hit_points
+                .set(item.contents_hit_points.get());
+            parameters.can_ai_tractor.set(true);
+            parameters.temporary.set(item.temporary.get());
 
-                let common_loot = require(Loot::cast_i_common_object_link(Some(&Self::link_of(
-                    &object,
-                ))));
-                common_loot.initialize_create_parameters(&parameters);
-                PhysicsSystem::begin_remote_control(
-                    &(common_loot as Rc<dyn SimpleObject>),
-                    RemoteMotion {
-                        position: item.position.get(),
-                        orientation: item.orientation.get(),
-                        velocity: item.velocity.get(),
-                        angular_velocity: Vec3::ZERO,
-                    },
-                    RemoteTiming::Delayed,
-                );
-            }
+            let common_loot = require(Loot::cast_i_common_object_link(Some(&Self::link_of(
+                &object,
+            ))));
+            common_loot.initialize_create_parameters(&parameters);
+            PhysicsSystem::begin_remote_control(
+                &(common_loot as Rc<dyn SimpleObject>),
+                RemoteMotion {
+                    position: item.position.get(),
+                    orientation: item.orientation.get(),
+                    velocity: item.velocity.get(),
+                    angular_velocity: Vec3::ZERO,
+                },
+                RemoteTiming::Delayed,
+            );
 
             require(Loot::cast_i_common_object_link(Some(&Self::link_of(
                 &object,
@@ -877,62 +836,51 @@ impl IClient for GameClient {
 
         let mine = ClientMine::new();
         let object: Rc<dyn ClientGameObject> = mine.clone();
-        let mut found = true;
-        if GameMode::is_single_player() {
-            if !mine.find_common_object(packet.id.get()) {
-                mine.delete();
-                found = false;
-            }
-        } else {
-            Self::make_equipment_object(&object, packet.archetype_id.get());
+        Self::make_equipment_object(&object, packet.archetype_id.get());
 
-            let parameters = ProjectileCreateParametersBase::new_rc();
-            let simple = &parameters.base;
-            simple.id.set(packet.id.get());
-            *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
-            simple.position.set(packet.position.get());
-            simple
-                .orientation
-                .set(mat3_from_quat(packet.orientation.get()));
-            simple.velocity.set(packet.velocity.get());
-            simple.angular_velocity.set(packet.angular_velocity.get());
-            parameters.owner.set(packet.owner_id.get());
+        let parameters = ProjectileCreateParametersBase::new_rc();
+        let simple = &parameters.base;
+        simple.id.set(packet.id.get());
+        *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
+        simple.position.set(packet.position.get());
+        simple
+            .orientation
+            .set(mat3_from_quat(packet.orientation.get()));
+        simple.velocity.set(packet.velocity.get());
+        simple.angular_velocity.set(packet.angular_velocity.get());
+        parameters.owner.set(packet.owner_id.get());
 
-            let created = require(Mine::cast_i_common_object_link_2(Some(&Self::link_of(
-                &object,
-            ))));
-            created
-                .initialize_create_parameters(&(parameters as Rc<dyn ProjectileCreateParameters>));
-            let simple: Rc<dyn SimpleObject> = created;
-            PhysicsSystem::begin_remote_control(
-                &simple,
-                RemoteMotion {
-                    position: packet.position.get(),
-                    orientation: packet.orientation.get(),
-                    velocity: packet.velocity.get(),
-                    angular_velocity: Vec3::ZERO,
-                },
-                RemoteTiming::Delayed,
-            );
-        }
+        let created = require(Mine::cast_i_common_object_link_2(Some(&Self::link_of(
+            &object,
+        ))));
+        created.initialize_create_parameters(&(parameters as Rc<dyn ProjectileCreateParameters>));
+        let simple: Rc<dyn SimpleObject> = created;
+        PhysicsSystem::begin_remote_control(
+            &simple,
+            RemoteMotion {
+                position: packet.position.get(),
+                orientation: packet.orientation.get(),
+                velocity: packet.velocity.get(),
+                angular_velocity: Vec3::ZERO,
+            },
+            RemoteTiming::Delayed,
+        );
 
-        if found {
-            let common = require(Mine::cast_i_common_object_link_2(Some(&Self::link_of(
-                &object,
-            ))));
-            common.get_archetype().required_client_object().load();
-            MaterialHookups::hook_up_instance(
-                common
-                    .game_object_base()
-                    .base
-                    .instance
-                    .borrow()
-                    .clone()
-                    .as_ref(),
-            );
-            mine.on_created();
-            ObjectDatabase::add(&object);
-        }
+        let common = require(Mine::cast_i_common_object_link_2(Some(&Self::link_of(
+            &object,
+        ))));
+        common.get_archetype().required_client_object().load();
+        MaterialHookups::hook_up_instance(
+            common
+                .game_object_base()
+                .base
+                .instance
+                .borrow()
+                .clone()
+                .as_ref(),
+        );
+        mine.on_created();
+        ObjectDatabase::add(&object);
 
         Self::show_launch(
             packet.owner_id.get(),
@@ -948,65 +896,55 @@ impl IClient for GameClient {
 
         let guided = ClientGuided::new();
         let object: Rc<dyn ClientGameObject> = guided.clone();
-        let mut found = true;
-        if GameMode::is_single_player() {
-            if !guided.find_common_object(packet.id.get()) {
-                guided.delete();
-                found = false;
-            }
-        } else {
-            Self::make_equipment_object(&object, packet.archetype_id.get());
+        Self::make_equipment_object(&object, packet.archetype_id.get());
 
-            let parameters = GuidedCreateParameters::new();
-            let simple = &parameters.base.base;
-            simple.id.set(packet.id.get());
-            *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
-            simple.position.set(packet.position.get());
-            simple
-                .orientation
-                .set(mat3_from_quat(packet.orientation.get()));
-            simple.velocity.set(Vec3::new(0.0, 0.0, 0.0));
-            simple.angular_velocity.set(Vec3::new(0.0, 0.0, 0.0));
-            parameters.base.owner.set(packet.owner_id.get());
-            *parameters.target.borrow_mut() =
-                ObjectDatabase::find_by_id(packet.target_id.get(), ObjectKind::Any)
-                    .map(|target| target as Rc<dyn SpaceObject>);
-            parameters.sub_target.set(packet.target_sub_object.get());
+        let parameters = GuidedCreateParameters::new();
+        let simple = &parameters.base.base;
+        simple.id.set(packet.id.get());
+        *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
+        simple.position.set(packet.position.get());
+        simple
+            .orientation
+            .set(mat3_from_quat(packet.orientation.get()));
+        simple.velocity.set(Vec3::new(0.0, 0.0, 0.0));
+        simple.angular_velocity.set(Vec3::new(0.0, 0.0, 0.0));
+        parameters.base.owner.set(packet.owner_id.get());
+        *parameters.target.borrow_mut() =
+            ObjectDatabase::find_by_id(packet.target_id.get(), ObjectKind::Any)
+                .map(|target| target as Rc<dyn SpaceObject>);
+        parameters.sub_target.set(packet.target_sub_object.get());
 
-            let created = require(Guided::cast_i_common_object_link_3(Some(&Self::link_of(
-                &object,
-            ))));
-            created.initialize_create_parameters_2(&parameters);
-            let simple: Rc<dyn SimpleObject> = created;
-            PhysicsSystem::begin_remote_control(
-                &simple,
-                RemoteMotion {
-                    position: packet.position.get(),
-                    orientation: packet.orientation.get(),
-                    velocity: Vec3::ZERO,
-                    angular_velocity: Vec3::ZERO,
-                },
-                RemoteTiming::Delayed,
-            );
-        }
+        let created = require(Guided::cast_i_common_object_link_3(Some(&Self::link_of(
+            &object,
+        ))));
+        created.initialize_create_parameters_2(&parameters);
+        let simple: Rc<dyn SimpleObject> = created;
+        PhysicsSystem::begin_remote_control(
+            &simple,
+            RemoteMotion {
+                position: packet.position.get(),
+                orientation: packet.orientation.get(),
+                velocity: Vec3::ZERO,
+                angular_velocity: Vec3::ZERO,
+            },
+            RemoteTiming::Delayed,
+        );
 
-        if found {
-            let common = require(Guided::cast_i_common_object_link_3(Some(&Self::link_of(
-                &object,
-            ))));
-            common.get_archetype().required_client_object().load();
-            MaterialHookups::hook_up_instance(
-                common
-                    .game_object_base()
-                    .base
-                    .instance
-                    .borrow()
-                    .clone()
-                    .as_ref(),
-            );
-            guided.on_created();
-            ObjectDatabase::add(&object);
-        }
+        let common = require(Guided::cast_i_common_object_link_3(Some(&Self::link_of(
+            &object,
+        ))));
+        common.get_archetype().required_client_object().load();
+        MaterialHookups::hook_up_instance(
+            common
+                .game_object_base()
+                .base
+                .instance
+                .borrow()
+                .clone()
+                .as_ref(),
+        );
+        guided.on_created();
+        ObjectDatabase::add(&object);
 
         Self::show_launch(
             packet.owner_id.get(),
@@ -1022,62 +960,51 @@ impl IClient for GameClient {
 
         let counter_measure = ClientCounterMeasure::new();
         let object: Rc<dyn ClientGameObject> = counter_measure.clone();
-        let mut found = true;
-        if GameMode::is_single_player() {
-            if !counter_measure.find_common_object(packet.id.get()) {
-                counter_measure.delete();
-                found = false;
-            }
-        } else {
-            Self::make_equipment_object(&object, packet.archetype_id.get());
+        Self::make_equipment_object(&object, packet.archetype_id.get());
 
-            let parameters = ProjectileCreateParametersBase::new_rc();
-            let simple = &parameters.base;
-            simple.id.set(packet.id.get());
-            *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
-            simple.position.set(packet.position.get());
-            simple
-                .orientation
-                .set(mat3_from_quat(packet.orientation.get()));
-            simple.velocity.set(packet.velocity.get());
-            simple.angular_velocity.set(packet.angular_velocity.get());
-            parameters.owner.set(packet.owner_id.get());
+        let parameters = ProjectileCreateParametersBase::new_rc();
+        let simple = &parameters.base;
+        simple.id.set(packet.id.get());
+        *simple.object_database.borrow_mut() = Some(ObjectDatabase::instance());
+        simple.position.set(packet.position.get());
+        simple
+            .orientation
+            .set(mat3_from_quat(packet.orientation.get()));
+        simple.velocity.set(packet.velocity.get());
+        simple.angular_velocity.set(packet.angular_velocity.get());
+        parameters.owner.set(packet.owner_id.get());
 
-            let created = require(CounterMeasure::cast_i_common_object_link_2(Some(
-                &Self::link_of(&object),
-            )));
-            created
-                .initialize_create_parameters(&(parameters as Rc<dyn ProjectileCreateParameters>));
-            let simple: Rc<dyn SimpleObject> = created;
-            PhysicsSystem::begin_remote_control(
-                &simple,
-                RemoteMotion {
-                    position: packet.position.get(),
-                    orientation: packet.orientation.get(),
-                    velocity: packet.velocity.get(),
-                    angular_velocity: Vec3::ZERO,
-                },
-                RemoteTiming::Delayed,
-            );
-        }
+        let created = require(CounterMeasure::cast_i_common_object_link_2(Some(
+            &Self::link_of(&object),
+        )));
+        created.initialize_create_parameters(&(parameters as Rc<dyn ProjectileCreateParameters>));
+        let simple: Rc<dyn SimpleObject> = created;
+        PhysicsSystem::begin_remote_control(
+            &simple,
+            RemoteMotion {
+                position: packet.position.get(),
+                orientation: packet.orientation.get(),
+                velocity: packet.velocity.get(),
+                angular_velocity: Vec3::ZERO,
+            },
+            RemoteTiming::Delayed,
+        );
 
-        if found {
-            let common = require(CounterMeasure::cast_i_common_object_link_2(Some(
-                &Self::link_of(&object),
-            )));
-            common.get_archetype().required_client_object().load();
-            MaterialHookups::hook_up_instance(
-                common
-                    .game_object_base()
-                    .base
-                    .instance
-                    .borrow()
-                    .clone()
-                    .as_ref(),
-            );
-            counter_measure.on_created();
-            ObjectDatabase::add(&object);
-        }
+        let common = require(CounterMeasure::cast_i_common_object_link_2(Some(
+            &Self::link_of(&object),
+        )));
+        common.get_archetype().required_client_object().load();
+        MaterialHookups::hook_up_instance(
+            common
+                .game_object_base()
+                .base
+                .instance
+                .borrow()
+                .clone()
+                .as_ref(),
+        );
+        counter_measure.on_created();
+        ObjectDatabase::add(&object);
 
         Self::show_launch(
             packet.owner_id.get(),
@@ -1100,6 +1027,13 @@ impl IClient for GameClient {
     }
     fn send_server_time(&self, _client: ClientId, time: f64) {
         ServerClock::receive(time);
+    }
+    fn send_set_maneuvers(&self, _client: ClientId, locked: bool, disabled: &[BehaviorType]) {
+        let ship = Space::get_player().and_then(|player| Self::ship_of(&player));
+        if let Some(manager) = ship.and_then(|ship| ship.get_behavior_interface()) {
+            manager.lock_maneuvers(locked);
+            *manager.disabled_maneuvers.borrow_mut() = disabled.iter().copied().collect();
+        }
     }
     fn send_update_object(&self, _client: ClientId, update: &Rc<SimpleObjectUpdateInfo>) {
         let Some(object) = ObjectDatabase::find_by_id(update.object_id.get(), ObjectKind::Any)
@@ -1136,7 +1070,7 @@ impl IClient for GameClient {
         }
 
         object.destroy(packet.destruction.get());
-        if !GameMode::is_single_player() && packet.destruction.get() == DestroyType::Vanish {
+        if packet.destruction.get() == DestroyType::Vanish {
             ObjectDatabase::remove(&object);
             object.delete();
         }
@@ -1231,9 +1165,7 @@ impl IClient for GameClient {
             }
         }
 
-        if !GameMode::is_single_player() {
-            PhysicsSystem::end_remote_control(&require(Self::simple_of(&object)));
-        }
+        PhysicsSystem::end_remote_control(&require(Self::simple_of(&object)));
         Self::client_ship(&object).land(target.as_ref(), packet.base_2.get());
     }
     fn send_launch(&self, _client: ClientId, packet: &Rc<LaunchPacket>) {
@@ -1245,13 +1177,11 @@ impl IClient for GameClient {
             return;
         };
 
-        if packet.dock_object.get() == ObjectId::none() || !GameMode::is_single_player() {
-            require(ship.common_object()).beam_object(
-                packet.position.get(),
-                mat3_from_quat(packet.orientation.get()),
-                false,
-            );
-        }
+        require(ship.common_object()).beam_object(
+            packet.position.get(),
+            mat3_from_quat(packet.orientation.get()),
+            false,
+        );
         if packet.dock_object.get() != ObjectId::none() {
             let from = ObjectDatabase::find_by_id(packet.dock_object.get(), ObjectKind::Any);
             Self::client_ship(&ship).launch(from.as_ref(), packet.dock_index.get());
@@ -1349,28 +1279,24 @@ impl IClient for GameClient {
             }
         }
 
-        if !GameMode::is_single_player() {
-            let loot = ObjectDatabase::find_by_id(packet.loot.get(), ObjectKind::Loot);
-            if let Some(loot) =
-                loot.and_then(|loot| Loot::cast_i_common_object_link(Some(&Self::link_of(&loot))))
-            {
-                loot.units
-                    .set(loot.units.get().wrapping_sub(packet.count.get() as u32));
-            }
+        let loot = ObjectDatabase::find_by_id(packet.loot.get(), ObjectKind::Loot);
+        if let Some(loot) =
+            loot.and_then(|loot| Loot::cast_i_common_object_link(Some(&Self::link_of(&loot))))
+        {
+            loot.units
+                .set(loot.units.get().wrapping_sub(packet.count.get() as u32));
         }
     }
     fn send_use_item(&self, _client: ClientId, packet: &Rc<UseItemPacket>) {
-        if !GameMode::is_single_player() {
-            let equipped_object = ObjectDatabase::find_by_id(packet.ship.get(), ObjectKind::Any)
-                .and_then(|object| Self::equipped_of(&object));
-            if let Some(equipped_object) = equipped_object {
-                let equip = equipped_object
-                    .equipped_object_base()
-                    .equip_manager
-                    .find_by_id(packet.id.get());
-                if let Some(cargo) = CargoEquip::cast(equip.as_ref()) {
-                    cargo.remove_from_stack(packet.count.get() as u32);
-                }
+        let equipped_object = ObjectDatabase::find_by_id(packet.ship.get(), ObjectKind::Any)
+            .and_then(|object| Self::equipped_of(&object));
+        if let Some(equipped_object) = equipped_object {
+            let equip = equipped_object
+                .equipped_object_base()
+                .equip_manager
+                .find_by_id(packet.id.get());
+            if let Some(cargo) = CargoEquip::cast(equip.as_ref()) {
+                cargo.remove_from_stack(packet.count.get() as u32);
             }
         }
 
@@ -1558,23 +1484,21 @@ impl IClient for GameClient {
         object: ObjectId,
         item: &Rc<EquipmentItem>,
     ) {
-        if !GameMode::is_single_player() {
-            let equipped_object = ObjectDatabase::find_by_id(object, ObjectKind::Any)
-                .and_then(|object| Self::equipped_of(&object));
-            if let Some(equipped_object) = equipped_object {
-                let equipment = equipped_object
-                    .equipped_object_base()
-                    .equip_manager
-                    .find_by_id(item.get_id());
-                if equipment.is_none() {
-                    equipped_object.add_item(item);
-                } else if let Some(cargo) = CargoEquip::cast(equipment.as_ref()) {
-                    cargo.set_count(item.get_count() as u32);
-                    cargo.set_hit_points(
-                        item.get_status()
-                            * cargo.get_archetype().archetype_root_base().hit_points.get(),
-                    );
-                }
+        let equipped_object = ObjectDatabase::find_by_id(object, ObjectKind::Any)
+            .and_then(|object| Self::equipped_of(&object));
+        if let Some(equipped_object) = equipped_object {
+            let equipment = equipped_object
+                .equipped_object_base()
+                .equip_manager
+                .find_by_id(item.get_id());
+            if equipment.is_none() {
+                equipped_object.add_item(item);
+            } else if let Some(cargo) = CargoEquip::cast(equipment.as_ref()) {
+                cargo.set_count(item.get_count() as u32);
+                cargo.set_hit_points(
+                    item.get_status()
+                        * cargo.get_archetype().archetype_root_base().hit_points.get(),
+                );
             }
         }
 
@@ -1929,10 +1853,6 @@ impl IClient for GameClient {
         Chat::set_member_system(player, system);
     }
     fn send_formation_members(&self, _client: ClientId, members: &mut Vec<ObjectId>) {
-        if GameMode::is_single_player() {
-            return;
-        }
-
         Player::clear_formation();
         for ship in members.iter() {
             Player::add_formation_ship(*ship);

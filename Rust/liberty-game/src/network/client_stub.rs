@@ -145,6 +145,7 @@ use crate::network::ServerSetCashPacket;
 use crate::network::ServerSetCollisionGroupsPacket;
 use crate::network::ServerSetEquipmentPacket;
 use crate::network::ServerSetHullStatusPacket;
+use crate::network::ServerSetManeuversPacket;
 use crate::network::ServerSetMusicPacket;
 use crate::network::ServerSetRemoveItemPacket;
 use crate::network::ServerSetReputationPacket;
@@ -1047,6 +1048,21 @@ pub fn client_stub_send_server_time<This: ClientStub + ?Sized>(
 ) {
     if let Some(packet) = new_packet::<ServerTimePacket, This>(this, PacketType::ServerTime) {
         packet.time.set(time);
+        send(this, client, packet);
+    }
+}
+
+pub fn client_stub_send_set_maneuvers<This: ClientStub + ?Sized>(
+    this: &This,
+    client: ClientId,
+    locked: bool,
+    disabled: &[BehaviorType],
+) {
+    if let Some(packet) =
+        new_packet::<ServerSetManeuversPacket, This>(this, PacketType::SetManeuvers)
+    {
+        packet.locked.set(locked);
+        *packet.disabled.borrow_mut() = disabled.to_vec();
         send(this, client, packet);
     }
 }

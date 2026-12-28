@@ -1145,9 +1145,7 @@ impl SpaceSpaceEnvironment {
         let object: Rc<dyn ClientGameObject> = ship.clone();
         ObjectDatabase::add(&object);
         *ship.remote.borrow_mut() = Some(ClientShipRemoteSync::new());
-        if !GameMode::is_single_player() {
-            common_ship.enable_collisions(true);
-        }
+        common_ship.enable_collisions(true);
 
         self.player_ship_id.set(Player::ship_id());
         let player: Rc<dyn SpaceObject> = ship;

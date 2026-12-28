@@ -3,7 +3,6 @@ use crate::flight::ClientGameObjectBase;
 use crate::flight::ObjectKind;
 use crate::screens::NeuroNet;
 use liberty_game::common::DamageList;
-use liberty_game::common::GameMode;
 use liberty_game::common::ICommonObjectLink;
 use liberty_game::common::ObjectType;
 use liberty_game::common::SimpleObject;
@@ -51,10 +50,6 @@ pub fn client_simple_apply_damage<This: ClientSimple + ?Sized>(
     this: &This,
     damage: &Rc<DamageList>,
 ) {
-    if GameMode::is_single_player() {
-        return;
-    }
-
     let entries = damage.damage_entries.borrow().clone();
     for entry in entries {
         if entry.sub_object_id == SubObjectIds::ROOT {

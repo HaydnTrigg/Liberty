@@ -26,7 +26,7 @@ use liberty_network::Protocol;
 use std::cell::RefCell;
 
 thread_local! {
-    static LIST_SERVER_LOCAL_SERVER_DLL: RefCell<String> = RefCell::new("Server.dll".to_string());
+    static LIST_SERVER_LOCAL_SERVER_DLL: RefCell<String> = RefCell::new("rpclocal.dll".to_string());
 }
 
 pub struct ListServer;

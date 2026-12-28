@@ -5,7 +5,6 @@ use crate::rpc_local::RpcLocalModule;
 use liberty_game::server::Controllers;
 use liberty_game::server::IChatServer;
 use liberty_game::server::IServer;
-use liberty_game::server::ServerModule;
 use liberty_platform::Log;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -43,13 +42,6 @@ impl ServerConnect {
             Self::set_chat_server(Some(server));
             Self::with_unload_module(|cell| {
                 *cell.borrow_mut() = Some(Rc::new(RemoteServerModule::unload))
-            });
-        } else if Controllers::is_module(dll, "Server") {
-            let module = ServerModule::load();
-            Self::set_server(Some(module.server.clone()));
-            Self::set_chat_server(Some(module.server.clone()));
-            Self::with_unload_module(|cell| {
-                *cell.borrow_mut() = Some(Rc::new(move || module.free()))
             });
         } else {
             Log::error(&format!(

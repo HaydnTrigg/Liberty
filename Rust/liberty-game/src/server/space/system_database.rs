@@ -1,5 +1,4 @@
 use crate::common::AnimationDatabase;
-use crate::common::GameMode;
 use crate::common::SystemId;
 use crate::common::Universe;
 use crate::server::ServerModule;
@@ -49,9 +48,7 @@ impl SystemDatabase {
         module.global_non_solar_map.borrow_mut().clear();
     }
     pub fn update(delta: f32) {
-        if !GameMode::is_single_player() {
-            AnimationDatabase::update(delta);
-        }
+        AnimationDatabase::update(delta);
 
         let module = ServerModule::current();
         let mut updated: IndexSet<SystemId> = IndexSet::new();

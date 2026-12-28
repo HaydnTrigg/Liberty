@@ -15,7 +15,6 @@ use crate::common::EquipmentItemVector;
 use crate::common::EquipmentValue;
 use crate::common::EquipmentValueType;
 use crate::common::EquippedObjectBase;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::GameObjectBase;
 use crate::common::GameObjectClass;
@@ -671,9 +670,8 @@ impl SpaceObject for ServerGuided {
         }
 
         let mut changed = false;
-        if (!GameMode::is_single_player() || client == ClientId::none())
-            && (!same_space_object(guided.get_target().as_ref(), target)
-                || guided.sub_target.get() != sub_object_id)
+        if !same_space_object(guided.get_target().as_ref(), target)
+            || guided.sub_target.get() != sub_object_id
         {
             changed = true;
             guided.target.copy_from(target);

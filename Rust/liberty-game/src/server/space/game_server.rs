@@ -1203,15 +1203,6 @@ impl IServer for GameServer {
             new_ship.set_launch_invulnerable();
         }
 
-        if GameMode::is_single_player() {
-            crate::common::GameObject::beam_object(
-                &*new_ship.common_ship(),
-                create.info.base.position.get(),
-                mat3_from_quat(create.info.base.orientation.get()),
-                false,
-            );
-        }
-
         player.ship.set(create.info.base.id.get());
         #[cfg(feature = "testing")]
         crate::TestServer::protect();
@@ -1247,10 +1238,6 @@ impl IServer for GameServer {
         }
     }
     fn update_object(&self, update: &Rc<ObjectUpdateInfo>, client: ClientId) {
-        if GameMode::is_single_player() {
-            return;
-        }
-
         let system = ServerSpace::find_object_system(update.object_id.get());
         let module = ServerModule::current();
         if let Some(system) = system
@@ -1275,8 +1262,7 @@ impl IServer for GameServer {
         if !player.ship.get().is_valid() || player.get_relative_health() as f64 <= 0.0001 {
             return;
         }
-        if !GameMode::is_single_player()
-            && collision.attacker.get() != player.ship.get()
+        if collision.attacker.get() != player.ship.get()
             && collision.target.get() != player.ship.get()
         {
             return;
@@ -1288,10 +1274,9 @@ impl IServer for GameServer {
         }
     }
     fn badlands_collision(&self, collision: BadlandsCollisionInfo, client: ClientId) {
-        if !GameMode::is_single_player()
-            && !ServerModule::current()
-                .players
-                .is_logged_in_ship_owner(client, collision.object)
+        if !ServerModule::current()
+            .players
+            .is_logged_in_ship_owner(client, collision.object)
         {
             return;
         }
@@ -1302,10 +1287,9 @@ impl IServer for GameServer {
         }
     }
     fn object_collision(&self, collision: ObjectCollisionInfo, client: ClientId) {
-        if !GameMode::is_single_player()
-            && !ServerModule::current()
-                .players
-                .is_logged_in_ship_owner(client, collision.target)
+        if !ServerModule::current()
+            .players
+            .is_logged_in_ship_owner(client, collision.target)
         {
             return;
         }
@@ -1494,11 +1478,13 @@ impl IServer for GameServer {
         send(message);
     }
     fn set_maneuver(&self, client: ClientId, request: SetManeuverRequest) {
-        if !ServerModule::current()
-            .players
-            .is_logged_in_ship_owner(client, request.target)
-        {
+        let Some(own) = Self::own_ship(client, request.target) else {
             return;
+        };
+        if let Some(own) = StarSystem::as_equipped_object(Some(&own)) {
+            own.equipped_object_base()
+                .own_behavior
+                .set(request.maneuver);
         }
 
         let object = ServerSpace::find_game_object(request.ship);

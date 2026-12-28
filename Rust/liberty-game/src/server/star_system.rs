@@ -24,7 +24,6 @@ use crate::common::EquipmentItem;
 use crate::common::EquippedObject;
 use crate::common::GameMode;
 use crate::common::GameObject;
-use crate::common::GameObjectClass;
 use crate::common::GeometrySphere;
 use crate::common::GoodList;
 use crate::common::Guided;
@@ -88,7 +87,6 @@ use crate::server::CreateLootItem;
 use crate::server::CreateLootPacket;
 use crate::server::CreateMinePacket;
 use crate::server::DestroyType;
-use crate::server::EquippedObjectCreateInfo;
 use crate::server::ExplodeAsteroidMinePacket;
 use crate::server::FireWeaponRequest;
 use crate::server::GoTradelaneRequest;
@@ -242,21 +240,16 @@ impl StarSystem {
         let id = self.get_id();
         PhysicsSystem::startup(id);
 
-        if GameMode::is_single_player() {
-            self.create_solars();
-            AsteroidFields::attach(id);
-        } else {
-            let mut file = String::new();
-            Universe::get_filename(&mut file, &self.system().get_file());
-            CommonAsteroids::load(id);
-            AsteroidFields::load(id, Some(&file));
+        let mut file = String::new();
+        Universe::get_filename(&mut file, &self.system().get_file());
+        CommonAsteroids::load(id);
+        AsteroidFields::load(id, Some(&file));
 
-            let mut ini = IniReader::new();
-            if ini.open(&file) {
-                while ini.read_header() {
-                    if ini.is_header("Object") {
-                        self.read_solar(&mut ini);
-                    }
+        let mut ini = IniReader::new();
+        if ini.open(&file) {
+            while ini.read_header() {
+                if ini.is_header("Object") {
+                    self.read_solar(&mut ini);
                 }
             }
         }
@@ -304,25 +297,6 @@ impl StarSystem {
 
         self.free_all();
     }
-    pub fn create_solars(&self) {
-        let mut count = 0;
-        for object in crate::common::GameObjectBase::class_list(GameObjectClass::Solar) {
-            let solar = ServerSolar::new();
-            solar.attach_common_object(
-                (object as Rc<dyn Any>)
-                    .downcast::<Solar>()
-                    .expect("The object is a solar."),
-            );
-            solar.connect(Some(self.rc()), None);
-            solar.initialize_equipment();
-            self.solars.borrow().clone().add_object(solar);
-            count += 1;
-        }
-
-        if count == 0 {
-            Log::warning("failed to find any solar objects");
-        }
-    }
     pub fn free_all(&self) {
         self.observers.borrow_mut().clear();
 
@@ -368,151 +342,102 @@ impl StarSystem {
 
         if !GameMode::is_single_player() {
             module.players.send_system_id(client, self.get_id());
-            let vibe = module.players.get(client).get_reputation();
+        }
+        let vibe = module.players.get(client).get_reputation();
 
-            let solars = self.solars.borrow().clone();
-            let mut list_index = 0;
-            while list_index < solars.count() {
-                let object = solars.get(list_index);
-                list_index += 1;
-                let solar = Self::common_solar(&object);
-                if let Some(solar) = solar.as_ref().filter(|solar| solar.dynamic.get()) {
-                    let creation = SolarCreateInfo::new();
-                    Self::fill_solar_info(&creation, solar);
-                    creation.base.flagged.set(object.has_flag(client));
-                    module.client().send_create_solar(client, &creation);
-                } else {
-                    let damage = DamageList::new();
-                    damage.cause.set(DamageCause::State);
-                    object.limit_damage(&damage, 1.0);
-                    if !damage.damage_entries.borrow().is_empty() {
-                        module
-                            .client()
-                            .send_damage_object(client, object.get_id(), &damage);
-                    }
+        let solars = self.solars.borrow().clone();
+        let mut list_index = 0;
+        while list_index < solars.count() {
+            let object = solars.get(list_index);
+            list_index += 1;
+            let solar = Self::common_solar(&object);
+            if let Some(solar) = solar.as_ref().filter(|solar| solar.dynamic.get()) {
+                let creation = SolarCreateInfo::new();
+                Self::fill_solar_info(&creation, solar);
+                creation.base.flagged.set(object.has_flag(client));
+                module.client().send_create_solar(client, &creation);
+            } else {
+                let damage = DamageList::new();
+                damage.cause.set(DamageCause::State);
+                object.limit_damage(&damage, 1.0);
+                if !damage.damage_entries.borrow().is_empty() {
+                    module
+                        .client()
+                        .send_damage_object(client, object.get_id(), &damage);
                 }
+            }
 
-                let Some(solar) = solar else {
+            let Some(solar) = solar else {
+                continue;
+            };
+
+            let reputation = SetReputationPacket::new();
+            reputation.vibe.set(solar.equipped_object_base().vibe.get());
+            let mut attitude = reputation.attitude.get();
+            ReputationVibe::attitude_towards(reputation.vibe.get(), vibe, &mut attitude);
+            reputation.attitude.set(attitude);
+            let mut affiliation = reputation.affiliation.get();
+            ReputationVibe::get_affiliation(reputation.vibe.get(), &mut affiliation, false);
+            reputation.affiliation.set(affiliation);
+            module.client().send_set_reputation(client, &reputation);
+
+            let mut walk = solar
+                .equipped_object_base()
+                .equip_manager
+                .equipment(EquipType::Gun, false);
+            while walk.move_next() {
+                let equipment = walk.current();
+                if !equipment.is_functioning() {
                     continue;
-                };
-
-                let reputation = SetReputationPacket::new();
-                reputation.vibe.set(solar.equipped_object_base().vibe.get());
-                let mut attitude = reputation.attitude.get();
-                ReputationVibe::attitude_towards(reputation.vibe.get(), vibe, &mut attitude);
-                reputation.attitude.set(attitude);
-                let mut affiliation = reputation.affiliation.get();
-                ReputationVibe::get_affiliation(reputation.vibe.get(), &mut affiliation, false);
-                reputation.affiliation.set(affiliation);
-                module.client().send_set_reputation(client, &reputation);
-
-                let mut walk = solar
-                    .equipped_object_base()
-                    .equip_manager
-                    .equipment(EquipType::Gun, false);
-                while walk.move_next() {
-                    let equipment = walk.current();
-                    if !equipment.is_functioning() {
-                        continue;
-                    }
-
-                    let mut target: Option<Rc<dyn SimpleObject>> = None;
-                    let mut sub_object = SubObjectIds::NONE;
-                    (equipment.clone() as Rc<dyn Any>)
-                        .downcast::<GunEquip>()
-                        .expect("The equipment is a gun.")
-                        .get_target(&mut target, &mut sub_object);
-                    if let Some(target) = target {
-                        let request = SetTargetRequest::new();
-                        request.ship.set(solar.get_id());
-                        request.slot.set(equipment.get_id());
-                        request.target.set(target.get_id());
-                        request.sub_object_id.set(sub_object);
-                        module.client().send_set_target(client, &request);
-                    }
                 }
 
-                let mut active: Vec<bool> = Vec::new();
-                if solar.get_activate_state(&mut active) {
-                    for index in 0..active.len() as u32 {
-                        if active[index as usize] {
-                            let packet = ActivateObjectPacket::new();
-                            packet.id.set(solar.get_id());
-                            packet.active.set(true);
-                            packet.dock_point_or_ship.set(index);
-                            module.client().send_activate_object(client, &packet);
-                        }
+                let mut target: Option<Rc<dyn SimpleObject>> = None;
+                let mut sub_object = SubObjectIds::NONE;
+                (equipment.clone() as Rc<dyn Any>)
+                    .downcast::<GunEquip>()
+                    .expect("The equipment is a gun.")
+                    .get_target(&mut target, &mut sub_object);
+                if let Some(target) = target {
+                    let request = SetTargetRequest::new();
+                    request.ship.set(solar.get_id());
+                    request.slot.set(equipment.get_id());
+                    request.target.set(target.get_id());
+                    request.sub_object_id.set(sub_object);
+                    module.client().send_set_target(client, &request);
+                }
+            }
+
+            let mut active: Vec<bool> = Vec::new();
+            if solar.get_activate_state(&mut active) {
+                for index in 0..active.len() as u32 {
+                    if active[index as usize] {
+                        let packet = ActivateObjectPacket::new();
+                        packet.id.set(solar.get_id());
+                        packet.active.set(true);
+                        packet.dock_point_or_ship.set(index);
+                        module.client().send_activate_object(client, &packet);
                     }
                 }
             }
         }
 
         let ships = self.ships.borrow().clone();
-        if GameMode::is_single_player() {
-            let creation = ShipCreateInfo::new();
-            let mut list_index = 0;
-            while list_index < ships.count() {
-                let listed = ships.get(list_index);
-                list_index += 1;
-                creation.clear();
-                Self::fill_ship_info(
-                    &creation,
-                    &Self::require_ship(&listed.common_simple_object()),
-                );
-                creation.base.flagged.set(listed.has_flag(client));
-                observer.create_ship(&creation, &listed);
-            }
-        } else {
-            let mut list_index = 0;
-            while list_index < ships.count() {
-                let listed = ships.get(list_index);
-                list_index += 1;
-                if !listed.is_dead() {
-                    observer.add_object(listed);
-                }
+        let mut list_index = 0;
+        while list_index < ships.count() {
+            let listed = ships.get(list_index);
+            list_index += 1;
+            if !listed.is_dead() {
+                observer.add_object(listed);
             }
         }
 
         let loot = self.loot.borrow().clone();
-        let count = loot.count_of_type(ObjectTypeSet::all());
-        if count == 0 {
-            return;
-        }
-
-        if GameMode::is_single_player() {
-            let items: Vec<Rc<CreateLootItem>> =
-                Arrays::new_make(count as i32, &mut CreateLootItem::new);
-            let mut objects: Vec<Rc<dyn ServerObject>> = Vec::new();
-            let mut loot_index: u32 = 0;
-            let mut list_index = 0;
-            while list_index < loot.count() {
-                let listed = loot.get(list_index);
-                list_index += 1;
-                Self::fill_loot_info(
-                    &items[loot_index as usize],
-                    &Self::require_loot(&listed.common_simple_object()),
-                );
-                items[loot_index as usize]
-                    .flagged
-                    .set(listed.has_flag(client));
-                objects.push(listed);
-                loot_index += 1;
-            }
-
-            let packet = CreateLootPacket::new();
-            packet.owner_id.set(ObjectId::none());
-            packet.kind.set(LootKind::Existing);
-            *packet.items.borrow_mut() = items;
-            packet.count.set(count as u8);
-            observer.create_loot(&packet, &objects);
-        } else {
-            let mut list_index = 0;
-            while list_index < loot.count() {
-                let listed = loot.get(list_index);
-                list_index += 1;
-                if !listed.is_dead() {
-                    observer.add_object(listed);
-                }
+        let mut list_index = 0;
+        while list_index < loot.count() {
+            let listed = loot.get(list_index);
+            list_index += 1;
+            if !listed.is_dead() {
+                observer.add_object(listed);
             }
         }
     }
@@ -997,82 +922,76 @@ impl StarSystem {
     pub fn create_ship(&self, new_ship: &Rc<NewShipInfo>) -> Rc<ServerShip> {
         let ship = ServerShip::new();
         let creation = ShipCreateInfo::duplicate(&new_ship.info);
-        let cship: Rc<Ship>;
 
         let module = ServerModule::current();
-        if creation.owner_player.get() != ClientId::none() && GameMode::is_single_player() {
-            ship.link_common_object(new_ship.info.base.id.get());
-            cship = ship.common_ship();
-        } else {
-            let archetype: Rc<dyn ArchetypeRoot> =
-                Archetype::require_ship(creation.base.archetype_id.get());
-            archetype.load();
-            ship.create_common_object(&archetype);
-            archetype.release();
-            cship = ship.common_ship();
+        let archetype: Rc<dyn ArchetypeRoot> =
+            Archetype::require_ship(creation.base.archetype_id.get());
+        archetype.load();
+        ship.create_common_object(&archetype);
+        archetype.release();
+        let cship = ship.common_ship();
 
-            let parameters = ShipCreateParameters::new();
-            parameters.base.base.id.set(creation.base.id.get());
-            *parameters.base.base.object_database.borrow_mut() = Some(self.rc());
+        let parameters = ShipCreateParameters::new();
+        parameters.base.base.id.set(creation.base.id.get());
+        *parameters.base.base.object_database.borrow_mut() = Some(self.rc());
+        parameters
+            .base
+            .base
+            .owner_player
+            .set(creation.owner_player.get());
+        parameters
+            .base
+            .base
+            .hit_points
+            .set(creation.base.hit_points.get() as f32);
+        parameters
+            .base
+            .base
+            .position
+            .set(creation.base.position.get());
+        parameters
+            .base
+            .base
+            .orientation
+            .set(mat3_from_quat(creation.base.orientation.get()));
+        parameters.base.base.velocity.set(creation.velocity.get());
+        parameters
+            .base
+            .base
+            .angular_velocity
+            .set(creation.angular_velocity.get());
+        parameters
+            .using_tradelane
+            .set(creation.using_tradelane.get());
+        parameters.base.vibe.set(creation.base.vibe.get());
+        parameters.rank.set(creation.rank.get());
+        parameters.base.voice_id.set(creation.base.voice_id.get());
+        *parameters.base.costume.borrow_mut() = creation.base.costume.borrow().clone();
+        if creation.base.loadout.get() != 0 {
             parameters
                 .base
-                .base
-                .owner_player
-                .set(creation.owner_player.get());
-            parameters
-                .base
-                .base
-                .hit_points
-                .set(creation.base.hit_points.get() as f32);
-            parameters
-                .base
-                .base
-                .position
-                .set(creation.base.position.get());
-            parameters
-                .base
-                .base
-                .orientation
-                .set(mat3_from_quat(creation.base.orientation.get()));
-            parameters.base.base.velocity.set(creation.velocity.get());
-            parameters
-                .base
-                .base
-                .angular_velocity
-                .set(creation.angular_velocity.get());
-            parameters
-                .using_tradelane
-                .set(creation.using_tradelane.get());
-            parameters.base.vibe.set(creation.base.vibe.get());
-            parameters.rank.set(creation.rank.get());
-            parameters.base.voice_id.set(creation.base.voice_id.get());
-            *parameters.base.costume.borrow_mut() = creation.base.costume.borrow().clone();
-            if creation.base.loadout.get() != 0 {
-                parameters
-                    .base
-                    .equipment
-                    .copy_from(&Self::require_loadout(creation.base.loadout.get()).equipment);
-            }
-            parameters.base.equipment.append(&creation.base.equipment);
-            parameters.base.collision_groups.borrow_mut().clear();
-            parameters
-                .base
-                .collision_groups
-                .borrow_mut()
-                .extend(creation.base.collision_groups.borrow().iter().cloned());
-            parameters.base.base_2.set(creation.base.base_2.get());
-            cship.initialize_create_parameters_2(&parameters);
+                .equipment
+                .copy_from(&Self::require_loadout(creation.base.loadout.get()).equipment);
+        }
+        parameters.base.equipment.append(&creation.base.equipment);
+        parameters.base.collision_groups.borrow_mut().clear();
+        parameters
+            .base
+            .collision_groups
+            .borrow_mut()
+            .extend(creation.base.collision_groups.borrow().iter().cloned());
+        parameters.base.base_2.set(creation.base.base_2.get());
+        cship.initialize_create_parameters_2(&parameters);
 
-            if creation.owner_player.get() != ClientId::none() {
-                let group = module
-                    .players
-                    .get(creation.owner_player.get())
-                    .group
-                    .borrow()
-                    .clone();
-                if let Some(group) = group {
-                    cship.player_group_id.set(group.get_id());
-                }
+        if creation.owner_player.get() != ClientId::none() {
+            let group = module
+                .players
+                .get(creation.owner_player.get())
+                .group
+                .borrow()
+                .clone();
+            if let Some(group) = group {
+                cship.player_group_id.set(group.get_id());
             }
         }
 
@@ -1084,17 +1003,12 @@ impl StarSystem {
         ship.initialize_equipment_ids(&new_ship.equipment_id_maker);
         self.ships.borrow().clone().add_object(ship.clone());
 
-        if !GameMode::is_single_player() || creation.owner_player.get() != ClientId::none() {
-            cship.enable_collisions(true);
-        }
+        cship.enable_collisions(true);
 
         let object: Rc<dyn ServerObject> = ship.clone();
         let observers = self.observers.borrow().clone();
         for observer in &observers {
-            if observer.client != creation.owner_player.get() {
-                creation.base.flagged.set(ship.has_flag(observer.client));
-                observer.create_ship(&creation, &object);
-            }
+            observer.create_ship(&object);
         }
         ship
     }
@@ -1291,6 +1205,10 @@ impl StarSystem {
             }
 
             PhysicsSystem::update_remote_control(&simple, update_info.motion.get());
+            if let Some(ship) = Self::common_ship(&listed) {
+                ship.set_throttle(update_info.throttle.get());
+                ship.base.own_behavior.set(update_info.state.get());
+            }
 
             let update = SimpleObjectUpdateInfo::new();
             update.state.set(update_info.state.get());
@@ -1366,7 +1284,7 @@ impl StarSystem {
     pub fn update(&self, mut delta: f32) {
         let total = delta as f64;
         let mut elapsed = 0.0f64;
-        if !GameMode::is_single_player() && delta > Self::MAX_STEP {
+        if delta > Self::MAX_STEP {
             delta = Self::MAX_STEP;
         }
 
@@ -1493,7 +1411,7 @@ impl StarSystem {
                 self.pending_docks.borrow_mut().clear();
             }
 
-            if !GameMode::is_single_player() && self.started.get() {
+            if self.started.get() {
                 let bullets = self.bullets.borrow().clone();
                 let mut list_index = 0;
                 while list_index < bullets.count() {
@@ -1680,18 +1598,12 @@ impl StarSystem {
             ObjectType::JumpGate | ObjectType::JumpHole
         );
         if object.common_simple_object().get_owner_player() == ClientId::none() {
-            if GameMode::is_single_player() {
-                Self::require_ship(&object.common_simple_object())
-                    .launch_clear
-                    .set(false);
+            Self::require_ship(&object.common_simple_object()).enable_collisions(false);
+            ship.jump_timer.set(if gate_or_hole {
+                Self::require_common::<Solar>(&gate.common_simple_object()).get_jump_out_time()
             } else {
-                Self::require_ship(&object.common_simple_object()).enable_collisions(false);
-                ship.jump_timer.set(if gate_or_hole {
-                    Self::require_common::<Solar>(&gate.common_simple_object()).get_jump_out_time()
-                } else {
-                    Self::NO_JUMP_TIME
-                });
-            }
+                Self::NO_JUMP_TIME
+            });
         } else if gate_or_hole {
             let invulnerability = Invulnerability {
                 id: InvincibilityReason::Docking,
@@ -1851,16 +1763,9 @@ impl StarSystem {
         ship.connect(Some(self.rc()), Some(parameters));
         self.ships.borrow().clone().add_object(ship.clone());
 
-        let creation = ShipCreateInfo::new();
-        let cship = Self::common_ship(ship);
-        if let Some(cship) = &cship {
-            Self::fill_ship_info(&creation, cship);
-        }
-
         let observers = self.observers.borrow().clone();
         for observer in &observers {
-            creation.base.flagged.set(ship.has_flag(observer.client));
-            observer.create_ship(&creation, ship);
+            observer.create_ship(ship);
         }
     }
     pub fn queue_dock(
@@ -2686,19 +2591,15 @@ impl StarSystem {
             return;
         }
 
-        if ship.common_simple_object().get_owner_player() == ClientId::none()
-            || !GameMode::is_single_player()
-        {
-            let beam = TractorEquip::cast(
-                Self::require_ship(&ship.common_simple_object())
-                    .equipped_object_base()
-                    .equip_manager
-                    .find_by_id(tractor)
-                    .as_ref(),
-            );
-            if let Some(beam) = beam {
-                beam.remove_target(object.get_id());
-            }
+        let beam = TractorEquip::cast(
+            Self::require_ship(&ship.common_simple_object())
+                .equipped_object_base()
+                .equip_manager
+                .find_by_id(tractor)
+                .as_ref(),
+        );
+        if let Some(beam) = beam {
+            beam.remove_target(object.get_id());
         }
         object.object_destroyed(DestroyType::Tractored, ship.get_id());
         cloot.units.set(0);

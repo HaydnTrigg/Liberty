@@ -6,6 +6,7 @@ use crate::common::ObjectId;
 use crate::common::ReputationGroupId;
 use crate::common::StringId;
 use crate::common::SystemId;
+use crate::common::ai::BehaviorType;
 use crate::network::PacketEquipItem;
 use crate::network::PacketEquipList;
 use crate::network::PlayerListAction;
@@ -27,6 +28,7 @@ use crate::network::ServerSetAddItemPacket;
 use crate::network::ServerSetCollisionGroupsPacket;
 use crate::network::ServerSetEquipmentPacket;
 use crate::network::ServerSetHullStatusPacket;
+use crate::network::ServerSetManeuversPacket;
 use crate::network::ServerSetMusicPacket;
 use crate::network::ServerSetRemoveItemPacket;
 use crate::network::ServerSetReputationPacket;
@@ -314,6 +316,18 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || ServerSetHullStatusPacket::new(),
+        ),
+        case(
+            "ServerSetManeuversPacket",
+            |generator| {
+                let packet = ServerSetManeuversPacket::new();
+                packet.locked.set(generator.bool());
+                *packet.disabled.borrow_mut() = (0..generator.count(4))
+                    .map(|_| BehaviorType(generator.i32()))
+                    .collect();
+                packet
+            },
+            || ServerSetManeuversPacket::new(),
         ),
         case(
             "ServerTimePacket",

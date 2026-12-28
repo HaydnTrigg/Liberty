@@ -3,6 +3,8 @@ use crate::common::GameObjectBase;
 use crate::common::GameObjectCreationOrder;
 use crate::common::GameObjectSlotTrait;
 use crate::common::Hierarchy;
+use crate::common::PerSide;
+use crate::common::Side;
 use glam::{Quat, Vec3};
 use indexmap::IndexSet;
 use liberty_engine::components::EngineHost;
@@ -20,33 +22,33 @@ pub type AnimatedScript = (Rc<ScriptInstance>, Rc<AnimationDatabaseAnimatedTarge
 pub type InstanceOrder = Rc<dyn Fn(&Rc<EngineInstance>, &Rc<EngineInstance>) -> i32>;
 
 thread_local! {
-    static ANIMATION_DATABASE_SCRIPTS: RefCell<BTreeMap<i32, AnimatedScript>> = RefCell::new(Default::default());
-    static ANIMATION_DATABASE_CHANNELS: RefCell<Vec<Rc<AnimationDatabaseAnimatedChannel>>> = RefCell::new(Default::default());
-    static ANIMATION_DATABASE_ROOTS: RefCell<Vec<Rc<EngineInstance>>> = RefCell::new(Default::default());
-    static ANIMATION_DATABASE_ROOT_SET: RefCell<IndexSet<usize>> = RefCell::new(Default::default());
+    static ANIMATION_DATABASE_SCRIPTS: PerSide<RefCell<BTreeMap<i32, AnimatedScript>>> = Default::default();
+    static ANIMATION_DATABASE_CHANNELS: PerSide<RefCell<Vec<Rc<AnimationDatabaseAnimatedChannel>>>> = Default::default();
+    static ANIMATION_DATABASE_ROOTS: PerSide<RefCell<Vec<Rc<EngineInstance>>>> = Default::default();
+    static ANIMATION_DATABASE_ROOT_SET: PerSide<RefCell<IndexSet<usize>>> = Default::default();
     static ANIMATION_DATABASE_BY_ID: RefCell<InstanceOrder> = RefCell::new(AnimationDatabase::initial_by_id());
-    static ANIMATION_DATABASE_MOVED: RefCell<Vec<Rc<AnimationDatabaseAnimatedTarget>>> = RefCell::new(Default::default());
-    static ANIMATION_DATABASE_OBJECTS: RefCell<Vec<Rc<dyn GameObject>>> = RefCell::new(Default::default());
-    static ANIMATION_DATABASE_OBJECT_SET: RefCell<IndexSet<usize>> = RefCell::new(Default::default());
-    static ANIMATION_DATABASE_DONE: RefCell<Vec<i32>> = RefCell::new(Default::default());
+    static ANIMATION_DATABASE_MOVED: PerSide<RefCell<Vec<Rc<AnimationDatabaseAnimatedTarget>>>> = Default::default();
+    static ANIMATION_DATABASE_OBJECTS: PerSide<RefCell<Vec<Rc<dyn GameObject>>>> = Default::default();
+    static ANIMATION_DATABASE_OBJECT_SET: PerSide<RefCell<IndexSet<usize>>> = Default::default();
+    static ANIMATION_DATABASE_DONE: PerSide<RefCell<Vec<i32>>> = Default::default();
 }
 
 pub struct AnimationDatabase;
 
 impl AnimationDatabase {
     pub fn with_scripts<R>(f: impl FnOnce(&RefCell<BTreeMap<i32, AnimatedScript>>) -> R) -> R {
-        ANIMATION_DATABASE_SCRIPTS.with(f)
+        ANIMATION_DATABASE_SCRIPTS.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_channels<R>(
         f: impl FnOnce(&RefCell<Vec<Rc<AnimationDatabaseAnimatedChannel>>>) -> R,
     ) -> R {
-        ANIMATION_DATABASE_CHANNELS.with(f)
+        ANIMATION_DATABASE_CHANNELS.with(|sides| f(Side::pick(sides)))
     }
     fn with_roots<R>(f: impl FnOnce(&RefCell<Vec<Rc<EngineInstance>>>) -> R) -> R {
-        ANIMATION_DATABASE_ROOTS.with(f)
+        ANIMATION_DATABASE_ROOTS.with(|sides| f(Side::pick(sides)))
     }
     fn with_root_set<R>(f: impl FnOnce(&RefCell<IndexSet<usize>>) -> R) -> R {
-        ANIMATION_DATABASE_ROOT_SET.with(f)
+        ANIMATION_DATABASE_ROOT_SET.with(|sides| f(Side::pick(sides)))
     }
     fn initial_by_id() -> InstanceOrder {
         Rc::new(|left: &Rc<EngineInstance>, right: &Rc<EngineInstance>| {
@@ -77,16 +79,16 @@ impl AnimationDatabase {
         ANIMATION_DATABASE_BY_ID.with(f)
     }
     fn with_moved<R>(f: impl FnOnce(&RefCell<Vec<Rc<AnimationDatabaseAnimatedTarget>>>) -> R) -> R {
-        ANIMATION_DATABASE_MOVED.with(f)
+        ANIMATION_DATABASE_MOVED.with(|sides| f(Side::pick(sides)))
     }
     fn with_objects<R>(f: impl FnOnce(&RefCell<Vec<Rc<dyn GameObject>>>) -> R) -> R {
-        ANIMATION_DATABASE_OBJECTS.with(f)
+        ANIMATION_DATABASE_OBJECTS.with(|sides| f(Side::pick(sides)))
     }
     fn with_object_set<R>(f: impl FnOnce(&RefCell<IndexSet<usize>>) -> R) -> R {
-        ANIMATION_DATABASE_OBJECT_SET.with(f)
+        ANIMATION_DATABASE_OBJECT_SET.with(|sides| f(Side::pick(sides)))
     }
     fn with_done<R>(f: impl FnOnce(&RefCell<Vec<i32>>) -> R) -> R {
-        ANIMATION_DATABASE_DONE.with(f)
+        ANIMATION_DATABASE_DONE.with(|sides| f(Side::pick(sides)))
     }
     pub fn add(channel: Rc<dyn AnimationDatabaseManualChannel>) {
         let base = channel.animation_database_manual_channel_base();

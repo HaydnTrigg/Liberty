@@ -64,7 +64,6 @@ use liberty_game::common::ClientId;
 use liberty_game::common::Collision;
 use liberty_game::common::DamageList;
 use liberty_game::common::DockCancelReason;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
@@ -812,9 +811,7 @@ pub fn client_game_object_hit_object<This: ClientGameObject + ?Sized>(
     other: &Rc<dyn ClientGameObject>,
     other_sub_object: u16,
 ) {
-    if other.get_id() == ObjectId::none()
-        || (!GameMode::is_single_player() && other.owner_player() != Player::client_id())
-    {
+    if other.get_id() == ObjectId::none() || other.owner_player() != Player::client_id() {
         return;
     }
 

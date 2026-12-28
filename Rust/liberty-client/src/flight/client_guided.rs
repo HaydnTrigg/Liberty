@@ -29,7 +29,6 @@ use liberty_game::common::EquipType;
 use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquipmentValue;
 use liberty_game::common::EquipmentValueType;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
@@ -545,10 +544,8 @@ impl SpaceObject for ClientGuided {
             || guided.sub_target.get() != sub_object_id
         {
             let is_own_request = client == ClientId::local() || client == Space::get_client_id();
-            if !GameMode::is_single_player() || is_own_request {
-                guided.set_target(target);
-                guided.set_sub_target(sub_object_id);
-            }
+            guided.set_target(target);
+            guided.set_sub_target(sub_object_id);
             if is_own_request {
                 let packet = SetTargetRequest::new();
                 packet.ship.set(self.get_id());
@@ -688,7 +685,7 @@ impl ClientGameObject for ClientGuided {
         }
     }
     fn hit_object(&self, other: &Rc<dyn ClientGameObject>, other_sub_object: u16) {
-        if GameMode::is_single_player() || other.owner_player() == Player::client_id() {
+        if other.owner_player() == Player::client_id() {
             let projectile = self
                 .required_common_object()
                 .as_projectile()

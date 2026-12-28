@@ -3,6 +3,7 @@ use crate::common::AttackWeapons;
 use crate::common::ClientId;
 use crate::common::DirectiveInfo;
 use crate::common::DirectiveInfoKind;
+use crate::common::EquippedObjectBase;
 use crate::common::GoodId;
 use crate::common::ICopyFrom;
 use crate::common::LootPreference;
@@ -252,14 +253,13 @@ impl ShipAi {
         object.get_formation_leader(&mut old_leader);
         let new_leader = ServerSpace::get_live_object(leader);
 
-        if !GameApi::single_player() {
-            if same_space_object(new_leader.as_ref(), old_leader.as_ref()) {
-                return;
-            }
+        let same = same_space_object(new_leader.as_ref(), old_leader.as_ref());
+        if same && !GameApi::single_player() {
+            return;
+        }
 
-            if let Some(old_leader) = &old_leader {
-                Self::send_formation(old_leader, Some(&object));
-            }
+        if !same && let Some(old_leader) = &old_leader {
+            Self::send_formation(old_leader, Some(&object));
         }
 
         if let Some(old_leader) = &old_leader
@@ -276,9 +276,7 @@ impl ShipAi {
             new_leader.add_formation_follower(Some(&object));
         }
 
-        if !GameApi::single_player()
-            && let Some(new_leader) = &new_leader
-        {
+        if !same && let Some(new_leader) = &new_leader {
             Self::send_formation(new_leader, None);
         }
     }
@@ -295,6 +293,12 @@ impl ShipAi {
         let Some(object) = ServerSpace::get_live_object(ship) else {
             return BehaviorType::None;
         };
+        if object.is_player() {
+            return EquippedObjectBase::cast_game_object(object.get_common_object().as_ref())
+                .map_or(BehaviorType::None, |ship| {
+                    ship.equipped_object_base().own_behavior.get()
+                });
+        }
         let Some(manager) = BehaviorManager::get_or_create(Some(&object)) else {
             return BehaviorType::None;
         };
@@ -331,6 +335,7 @@ impl ShipAi {
             return false;
         };
         manager.enable_maneuver(maneuver, enable);
+        Self::send_maneuvers(&object, &manager);
         true
     }
     pub fn lock_maneuvers(ship: ObjectId, lock: bool) -> bool {
@@ -341,7 +346,23 @@ impl ShipAi {
             return false;
         };
         manager.lock_maneuvers(lock);
+        Self::send_maneuvers(&object, &manager);
         true
+    }
+    fn send_maneuvers(object: &Rc<dyn SpaceObject>, manager: &Rc<BehaviorManager>) {
+        if let Some(ship) = Self::player_ship(object) {
+            let disabled: Vec<BehaviorType> = manager
+                .disabled_maneuvers
+                .borrow()
+                .iter()
+                .copied()
+                .collect();
+            ServerModule::current().client().send_set_maneuvers(
+                ship.get_owner_player(),
+                manager.maneuvers_locked.get(),
+                &disabled,
+            );
+        }
     }
     pub fn get_scan_response(
         scanner: ObjectId,

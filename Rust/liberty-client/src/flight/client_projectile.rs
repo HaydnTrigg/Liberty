@@ -11,7 +11,6 @@ use crate::flight::EffectInstance;
 use crate::flight::ObjectKind;
 use crate::flight::Space;
 use glam::{Affine3, Vec3};
-use liberty_game::common::GameMode;
 use liberty_game::common::UpdateLevel;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -59,7 +58,7 @@ pub trait ClientProjectile: ClientSimple {
         if self.owner_player() == Space::get_client_id() {
             self.required_common_object()
                 .update(delta_time, UpdateLevel::Full);
-        } else if !GameMode::is_single_player() {
+        } else {
             self.required_common_object()
                 .update(delta_time, UpdateLevel::Dumb);
         }
