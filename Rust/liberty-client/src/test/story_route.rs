@@ -46,6 +46,7 @@ use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::GameObject;
+use liberty_game::common::GameObjectClass;
 use liberty_game::common::Loot;
 use liberty_game::common::NicknameId;
 use liberty_game::common::ObjectId;
@@ -53,7 +54,6 @@ use liberty_game::common::ObjectType;
 use liberty_game::common::PhysicsSystem;
 use liberty_game::common::PhysicsSystemRayHit;
 use liberty_game::common::RoomId;
-use liberty_game::common::Ship;
 use liberty_game::common::SimpleObject;
 use liberty_game::common::Solar;
 use liberty_game::common::StringId;
@@ -1759,7 +1759,11 @@ impl StoryRun {
     }
     fn clear_line(from: Vec3, to: Vec3, goal: Option<&Rc<dyn GameObject>>) -> bool {
         Self::struck(from, to).iter().all(|(object, _)| {
-            CollisionLog::same(goal, object) || Ship::cast_game_object_2(Some(object)).is_some()
+            CollisionLog::same(goal, object)
+                || matches!(
+                    object.game_object_base().object_class,
+                    GameObjectClass::Ship | GameObjectClass::Object
+                )
         })
     }
     fn clear(from: Vec3, to: Vec3, goal: Option<&Rc<dyn ClientGameObject>>) -> bool {
