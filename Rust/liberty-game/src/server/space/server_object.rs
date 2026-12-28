@@ -125,7 +125,6 @@ pub trait ServerObject: LinkedSpaceObject {
     fn server_object_base(&self) -> &ServerObjectBase;
     fn server_object_rc(&self) -> Rc<dyn ServerObject>;
     fn create_common_object(&self, archetype: &Rc<dyn ArchetypeRoot>);
-    fn link_common_object(&self, id: ObjectId);
     fn is_applying_damage(&self) -> bool {
         server_object_is_applying_damage(self)
     }

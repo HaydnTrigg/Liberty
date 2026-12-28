@@ -778,11 +778,6 @@ impl ServerObject for ServerGuided {
         }
         simple.open(archetype.clone());
     }
-    fn link_common_object(&self, id: ObjectId) {
-        self.linked_space_object_base()
-            .link
-            .set_common_object(GameObjectBase::find(id, GameObjectClass::Guided));
-    }
     fn object_destroyed(&self, r#type: DestroyType, killer: ObjectId) -> bool {
         crate::server::space::server_object_object_destroyed(self, r#type, killer);
 

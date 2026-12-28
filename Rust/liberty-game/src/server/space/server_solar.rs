@@ -77,12 +77,6 @@ impl ServerSolar {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn attach_common_object(&self, solar: Rc<Solar>) {
-        self.linked_space_object_base()
-            .link
-            .set_common_object(Some(solar.clone() as Rc<dyn GameObject>));
-        solar.add_reference();
-    }
     pub fn get_arrival_point(&self, position: &mut Vec3, orientation: &mut Mat3) {
         let r#type = self.get_object_type();
         if r#type == ObjectType::JumpGate || r#type == ObjectType::JumpHole {
@@ -657,7 +651,6 @@ impl ServerObject for ServerSolar {
         }
         simple.open(archetype.clone());
     }
-    fn link_common_object(&self, _id: ObjectId) {}
     fn object_destroyed(&self, r#type: DestroyType, killer: ObjectId) -> bool {
         if !crate::server::space::server_equipped_object_object_destroyed(self, r#type, killer) {
             return false;

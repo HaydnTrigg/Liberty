@@ -21,7 +21,6 @@ use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquipmentValue;
 use liberty_game::common::EquipmentValueType;
 use liberty_game::common::GameObject;
-use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
 use liberty_game::common::ICommonObjectLink;
 use liberty_game::common::IRequestCallback;
@@ -588,10 +587,6 @@ impl ClientGameObject for ClientMine {
     }
     fn client_game_object_rc(&self) -> Rc<dyn ClientGameObject> {
         self.rc()
-    }
-    fn find_common_object(&self, id: ObjectId) -> bool {
-        ICommonObjectLink::set_common_object(self, GameObjectBase::find(id, GameObjectClass::Mine));
-        ICommonObjectLink::get_common_object(self).is_some()
     }
     fn make_common_object(&self, archetype: &Rc<dyn ArchetypeRoot>) {
         self.create_common_object(GameObjectClass::Mine, archetype);

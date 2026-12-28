@@ -132,16 +132,6 @@ impl AsteroidFields {
             asteroid_system.update();
         }
     }
-    pub fn attach(system: SystemId) {
-        let Some(common_system) = crate::common::CommonAsteroids::find(system) else {
-            return;
-        };
-
-        common_system.add_reference();
-        let asteroid_system = Self::add_asteroid_system(system);
-        asteroid_system.follow(common_system.clone());
-        common_system.release();
-    }
 }
 
 pub struct AsteroidFieldsAsteroid {
@@ -150,6 +140,10 @@ pub struct AsteroidFieldsAsteroid {
 }
 
 impl AsteroidFieldsAsteroid {
+    pub fn link_common_object(&self, id: ObjectId) {
+        self.link()
+            .set_common_object(GameObjectBase::find(id, GameObjectClass::Asteroid));
+    }
     pub fn new() -> Rc<Self> {
         crate::server::space::link_owner(Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -677,10 +671,6 @@ impl ServerObject for AsteroidFieldsAsteroid {
         self.rc()
     }
     fn create_common_object(&self, _archetype: &Rc<dyn ArchetypeRoot>) {}
-    fn link_common_object(&self, id: ObjectId) {
-        self.link()
-            .set_common_object(GameObjectBase::find(id, GameObjectClass::Asteroid));
-    }
     fn process_damage_hit(&self, _hit: DamageHit, _damage: &Rc<DamageList>) {}
     fn process_munition_impact(&self, _impact: &Rc<MunitionImpact>, _damage: &Rc<DamageList>) {}
     fn process_explosion_damage(
@@ -720,6 +710,10 @@ pub struct AsteroidFieldsAsteroidMine {
 }
 
 impl AsteroidFieldsAsteroidMine {
+    pub fn link_common_object(&self, id: ObjectId) {
+        self.link()
+            .set_common_object(GameObjectBase::find(id, GameObjectClass::Asteroid));
+    }
     pub fn new() -> Rc<Self> {
         crate::server::space::link_owner(Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -1279,10 +1273,6 @@ impl ServerObject for AsteroidFieldsAsteroidMine {
         self.rc()
     }
     fn create_common_object(&self, _archetype: &Rc<dyn ArchetypeRoot>) {}
-    fn link_common_object(&self, id: ObjectId) {
-        self.link()
-            .set_common_object(GameObjectBase::find(id, GameObjectClass::Asteroid));
-    }
     fn update(&self, delta: f32) -> bool {
         if self.time_since_explosion.get() < self.recharge_time.get() {
             self.time_since_explosion

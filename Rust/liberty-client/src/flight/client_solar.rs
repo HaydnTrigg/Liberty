@@ -51,7 +51,6 @@ use liberty_game::common::EquipmentValue;
 use liberty_game::common::EquipmentValueType;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::GameObject;
-use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
 use liberty_game::common::ICommonObjectLink;
 use liberty_game::common::INotify;
@@ -805,18 +804,6 @@ impl ClientGameObject for ClientSolar {
     }
     fn client_game_object_rc(&self) -> Rc<dyn ClientGameObject> {
         self.rc()
-    }
-    fn find_common_object(&self, id: ObjectId) -> bool {
-        self.linked_space_object_base()
-            .link
-            .set_common_object(GameObjectBase::find(id, GameObjectClass::Solar));
-        if let Some(solar) = Self::get_common_solar(Some(&self.rc())) {
-            solar.connect_i_notify(Some(self.rc()));
-        }
-        self.linked_space_object_base()
-            .link
-            .common_object()
-            .is_some()
     }
     fn make_common_object(&self, archetype: &Rc<dyn ArchetypeRoot>) {
         self.create_common_object(GameObjectClass::Solar, archetype);

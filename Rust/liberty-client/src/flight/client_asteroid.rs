@@ -102,7 +102,7 @@ impl ClientAsteroidAsteroidCube {
                 self.asteroids
                     .borrow_mut()
                     .insert(marker.id.get(), asteroid.clone());
-                asteroid.find_common_object(marker.object_id.get());
+                asteroid.link_common_object(marker.object_id.get());
                 asteroid.on_created();
                 asteroid.mine.set(marker.instant_kill.get());
                 ObjectDatabase::add(&asteroid.client_game_object_rc());
@@ -125,6 +125,12 @@ pub struct ClientAsteroidMediumAsteroid {
 }
 
 impl ClientAsteroidMediumAsteroid {
+    fn link_common_object(&self, id: ObjectId) {
+        ICommonObjectLink::set_common_object(
+            self,
+            GameObjectBase::find(id, GameObjectClass::Asteroid),
+        );
+    }
     pub fn new() -> Rc<Self> {
         link_owner(Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -654,16 +660,6 @@ impl ClientGameObject for ClientAsteroidMediumAsteroid {
     }
     fn client_game_object_rc(&self) -> Rc<dyn ClientGameObject> {
         self.rc()
-    }
-    fn find_common_object(&self, id: ObjectId) -> bool {
-        ICommonObjectLink::set_common_object(
-            self,
-            GameObjectBase::find(id, GameObjectClass::Asteroid),
-        );
-        self.linked_space_object_base()
-            .link
-            .common_object()
-            .is_some()
     }
     fn hit_by_object(
         &self,
@@ -1353,9 +1349,6 @@ impl ClientGameObject for ClientAsteroidDynamicAsteroid {
     }
     fn client_game_object_rc(&self) -> Rc<dyn ClientGameObject> {
         self.rc()
-    }
-    fn find_common_object(&self, _id: ObjectId) -> bool {
-        false
     }
     fn make_common_object(&self, archetype: &Rc<dyn ArchetypeRoot>) {
         self.create_common_object(GameObjectClass::DynamicAsteroid, archetype);

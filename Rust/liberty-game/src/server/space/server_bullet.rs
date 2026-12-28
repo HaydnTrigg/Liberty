@@ -600,7 +600,6 @@ impl ServerObject for ServerBullet {
         }
         simple.open(archetype.clone());
     }
-    fn link_common_object(&self, _id: ObjectId) {}
     fn update(&self, delta: f32) -> bool {
         if !crate::server::space::server_object_update(self, delta) {
             return false;

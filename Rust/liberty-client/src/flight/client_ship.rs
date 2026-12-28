@@ -81,7 +81,6 @@ use liberty_game::common::EquippedObjectBase;
 use liberty_game::common::FormationRequestResult;
 use liberty_game::common::GameConstants;
 use liberty_game::common::GameObject;
-use liberty_game::common::GameObjectBase;
 use liberty_game::common::GameObjectClass;
 use liberty_game::common::Hierarchy;
 use liberty_game::common::ICommonObjectLink;
@@ -1658,18 +1657,6 @@ impl ClientGameObject for ClientShip {
     }
     fn client_game_object_rc(&self) -> Rc<dyn ClientGameObject> {
         self.rc()
-    }
-    fn find_common_object(&self, id: ObjectId) -> bool {
-        self.linked_space_object_base()
-            .link
-            .set_common_object(GameObjectBase::find(id, GameObjectClass::Ship));
-        if let Some(ship) = self.get_common_ship() {
-            ship.connect_i_notify(Some(self.rc()));
-        }
-        self.linked_space_object_base()
-            .link
-            .common_object()
-            .is_some()
     }
     fn make_common_object(&self, archetype: &Rc<dyn ArchetypeRoot>) {
         self.create_common_object(GameObjectClass::Ship, archetype);

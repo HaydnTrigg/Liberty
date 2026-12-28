@@ -745,7 +745,6 @@ impl ServerObject for ServerLoot {
             instance.update_joints();
         }
     }
-    fn link_common_object(&self, _id: ObjectId) {}
     fn object_destroyed(&self, r#type: DestroyType, killer: ObjectId) -> bool {
         let message = ObjectDestroyedMessage::new();
         message.object.set(self.get_id());

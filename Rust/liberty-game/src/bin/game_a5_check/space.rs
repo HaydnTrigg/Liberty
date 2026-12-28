@@ -4,9 +4,9 @@ use liberty_files::ini::IniReader;
 use liberty_game::GameRandom;
 use liberty_game::common::{
     ArchetypeExplosion, ArchetypeFuseIgnition, ArchetypeFuseIgnitionList, ClientId, DamageCause,
-    DamageEntrySubObjectFate, DamageList, ExplosionProcess, Fuse, FuseAction, GameObjectBase,
-    GameObjectClass, IdString, ObjectId, ObjectTypeSet, SimpleObject, Solar, SpaceObject, StringId,
-    SystemId,
+    DamageEntrySubObjectFate, DamageList, ExplosionProcess, Fuse, FuseAction, GameObject,
+    GameObjectBase, GameObjectClass, IdString, LinkedSpaceObject, ObjectId, ObjectTypeSet,
+    SimpleObject, Solar, SpaceObject, StringId, SystemId,
 };
 use liberty_game::server::InvincibilityReason;
 use liberty_game::server::ServerModule;
@@ -700,7 +700,11 @@ fn object_list(out: &mut Out) {
                 .downcast::<Solar>()
                 .expect("The allocated object is a solar.");
             solar.simple_object_base().id.set(ObjectId::new(*id));
-            object.attach_common_object(solar);
+            object
+                .linked_space_object_base()
+                .link
+                .set_common_object(Some(solar.clone() as Rc<dyn GameObject>));
+            solar.add_reference();
             object
         })
         .collect();

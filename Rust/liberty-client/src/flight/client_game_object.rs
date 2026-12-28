@@ -187,7 +187,6 @@ pub trait ClientGameObject: LinkedSpaceObject {
     fn is_vanished(&self) -> bool {
         client_game_object_is_vanished(self)
     }
-    fn find_common_object(&self, id: ObjectId) -> bool;
     fn get_zone(&self, immersion: &mut f32) -> Option<Rc<NebulaeNebula>> {
         client_game_object_get_zone(self, immersion)
     }
