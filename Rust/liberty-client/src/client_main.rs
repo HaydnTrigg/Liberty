@@ -69,7 +69,6 @@ use liberty_game::common::CharacterId;
 use liberty_game::common::DataConfig;
 use liberty_game::common::DataConfigProgressCallback;
 use liberty_game::common::DataConfigProgressCallbackBase;
-use liberty_game::common::GameMode;
 use liberty_game::common::IdMaker;
 use liberty_game::common::LoadingProgress;
 use liberty_game::common::NicknameId;
@@ -81,6 +80,7 @@ use liberty_game::common::StringId;
 use liberty_game::common::Timing;
 use liberty_game::server::IChatServer;
 use liberty_game::server::IServer;
+use liberty_game::server::Pause;
 use liberty_game::server::SessionSettings;
 use liberty_graphics::RenderPipelineRef;
 use liberty_platform::Cursor;
@@ -375,7 +375,7 @@ impl ClientMain {
                 Self::set_application_active(w_param == 1);
                 let config = ClientConfig::current();
                 Self::set_application_running(
-                    !GameMode::is_single_player()
+                    ClientMain::session().pause == Pause::Never
                         || (config.run_inactive.get()
                             && config.display.window_mode.get().is_windowed())
                         || Self::application_active(),

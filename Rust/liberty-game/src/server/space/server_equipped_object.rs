@@ -67,7 +67,9 @@ use crate::common::ai::DyingEvent;
 use crate::server::BurnFusePacket;
 use crate::server::ControllerMessage;
 use crate::server::Controllers;
+use crate::server::Death;
 use crate::server::DestroyType;
+use crate::server::GameApi;
 use crate::server::GroupMessageType;
 use crate::server::ServerChat;
 use crate::server::ServerModule;
@@ -2401,7 +2403,7 @@ pub fn server_equipped_object_object_destroyed<This: ServerEquippedObject + ?Siz
 
     if r#type == DestroyType::Fuse {
         this.explode();
-        if GameMode::is_single_player()
+        if GameApi::session().death == Death::ReloadCheckpoint
             || this.common_simple_object().get_owner_player() == ClientId::none()
         {
             this.drop_loot(&destroyed.loot);

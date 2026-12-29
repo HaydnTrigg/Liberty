@@ -1,6 +1,7 @@
+use crate::ClientMain;
 use crate::common::PerformanceMetrics;
 use crate::common::Sound;
-use liberty_game::common::GameMode;
+use liberty_game::server::Pause;
 use liberty_platform::FloatConversion;
 use liberty_platform::FrameClock;
 use liberty_platform::Settings;
@@ -99,14 +100,14 @@ impl FrameTiming {
     }
     pub fn suspend(suspend: bool) {
         if suspend {
-            if Self::suspend_count() == 0 && GameMode::is_single_player() {
+            if Self::suspend_count() == 0 && ClientMain::session().pause == Pause::Solo {
                 Sound::pause_all();
             }
 
             Self::set_suspend_count(Self::suspend_count().wrapping_add(1));
         } else {
             Self::set_suspend_count(Self::suspend_count().wrapping_sub(1));
-            if Self::suspend_count() == 0 && GameMode::is_single_player() {
+            if Self::suspend_count() == 0 && ClientMain::session().pause == Pause::Solo {
                 Sound::resume_all();
             }
         }
@@ -115,7 +116,7 @@ impl FrameTiming {
         Self::suspend_count() > 0
     }
     pub fn is_game_suspended() -> bool {
-        if GameMode::is_single_player() {
+        if ClientMain::session().pause == Pause::Solo {
             return Self::suspend_count() > 0;
         }
 
