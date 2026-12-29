@@ -175,8 +175,6 @@ impl StarSystemPhysics {
                 .set(self.unstepped_time.get() - Self::STEP);
             self.update_moving_objects();
         }
-
-        self.update_moving_objects();
     }
     pub fn generate_collisions(&self, beam: Rc<Beam>, direction: Vec3, length: f32) {
         let mut length = length;
