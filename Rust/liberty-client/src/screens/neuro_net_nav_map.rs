@@ -111,7 +111,6 @@ use liberty_game::common::BaseId;
 use liberty_game::common::FormattedArgumentType;
 use liberty_game::common::FormattedStringIds;
 use liberty_game::common::FormattedText;
-use liberty_game::common::GameMode;
 use liberty_game::common::GeometrySphere;
 use liberty_game::common::NicknameId;
 use liberty_game::common::ObjectId;
@@ -137,6 +136,7 @@ use liberty_game::common::ZoneShape;
 use liberty_game::content::MissionKind;
 use liberty_game::server::GroupPosition;
 use liberty_game::server::ObjectiveKind;
+use liberty_game::server::SessionSettings;
 use liberty_graphics::BlendFactor;
 use liberty_graphics::PipelineTexture;
 use liberty_graphics::PipelineVertexBuffer;
@@ -699,7 +699,7 @@ impl NeuroNetNavMap {
         Self::set_best_path_failed(false);
         Self::set_objectives_changed(false);
 
-        if !GameMode::is_single_player() {
+        if SessionSettings::current().max_players > 1 {
             ClientMain::server().request_group_positions(Player::client_id());
         }
         window
@@ -2340,7 +2340,7 @@ impl NeuroNetNavMap {
         None
     }
     fn find_group_member(&self, point: Vec3) -> i32 {
-        if GameMode::is_single_player() {
+        if SessionSettings::current().max_players == 1 {
             return -1;
         }
         let reach = Self::zoomed_reach(self.marker_radius, self.zoom.get()) * 1.05;
@@ -2929,7 +2929,7 @@ impl NeuroNetNavMap {
         first.title.format(&mut text, NeuroNet::BUFFER_SIZE);
         text.push_str("\n\n");
         text.push_str(&ResourceStrings::load(
-            if GameMode::is_single_player() {
+            if SessionSettings::current().max_players == 1 {
                 Self::IDS_ABORT_SINGLE
             } else {
                 Self::IDS_ABORT_MULTI
@@ -4046,7 +4046,7 @@ impl NeuroNetNavMap {
         true
     }
     fn draw_group(&self) {
-        if self.is_view_universe() || GameMode::is_single_player() {
+        if self.is_view_universe() || SessionSettings::current().max_players == 1 {
             return;
         }
         let positions = Self::with_static_group_positions(|positions| positions.borrow().clone());
@@ -5048,7 +5048,7 @@ impl Window3D for NeuroNetNavMap {
         if self.group_request_time.get() > 30.0 {
             self.group_request_time
                 .set(self.group_request_time.get() - 30.0);
-            if !GameMode::is_single_player() {
+            if SessionSettings::current().max_players > 1 {
                 Self::request_group_positions();
             }
         }

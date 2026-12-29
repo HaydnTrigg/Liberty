@@ -75,7 +75,6 @@ use liberty_files::ini::Numbers;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
 use liberty_game::common::ClientId;
-use liberty_game::common::GameMode;
 use liberty_game::common::NetworkQuality;
 use liberty_game::common::OrientationMatrices;
 use liberty_game::common::ParagraphNode;
@@ -83,6 +82,7 @@ use liberty_game::common::RenderDisplayList;
 use liberty_game::common::RenderDisplayListBase;
 use liberty_game::common::StringId;
 use liberty_game::common::Timing;
+use liberty_game::server::SessionSettings;
 use liberty_graphics::AntiAliasing;
 use liberty_platform::FloatConversion;
 use liberty_platform::Keyboard;
@@ -2361,7 +2361,7 @@ impl NeuroNetPreferences {
         let option = Self::get_page_option(&self.rc(), row);
         let unused = match option.ids.get() {
             Self::IDS_OPTION_RESOLUTION => !self.chosen_window_mode.get().uses_resolution(),
-            Self::IDS_OPTION_DIFFICULTY => !GameMode::is_single_player(),
+            Self::IDS_OPTION_DIFFICULTY => !SessionSettings::current().difficulty,
             _ => false,
         };
         self.controls().set_option_row_grayed(

@@ -85,10 +85,10 @@ use crate::content::space::NpcGroups;
 use crate::content::space::RoutePlanning;
 use crate::content::systems::SystemInfo;
 use crate::server::AttackTarget;
-use crate::server::GameApi;
 use crate::server::ObjectiveKind;
 use crate::server::ObjectiveState;
 use crate::server::Reputations;
+use crate::server::SessionSettings;
 use crate::server::ShipAi;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::ShipAiOperation;
@@ -864,7 +864,7 @@ pub fn encounter_group_update_player<This: EncounterGroup + ?Sized>(this: &This,
         }
     }
     let mut mission_changed = false;
-    if !GameApi::single_player() {
+    if SessionSettings::current().max_players > 1 {
         mission.update_players_left_objective(&player, &mut mission_changed);
     }
     if changed || path_changed || mission_changed {

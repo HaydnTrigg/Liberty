@@ -395,20 +395,9 @@ impl MissionCreator for DestroyMissionCreator {
         BaseInfo::require(info.base.offer_base.get()).find_dock_object(&mut position);
         let system = ContentPlayer::require(info.base.player.get()).required_system();
         MissionBoard::load_pending_system(system.get_id());
-        let mut range = Self::BASE_RANGE;
-        if !GameApi::single_player() {
-            let others = (ContentPlayer::require(info.base.player.get())
-                .required_system()
-                .get_players()
-                .base
-                .borrow()
-                .len() as i32)
-                .wrapping_sub(1);
-            range = others as f32 * Self::RANGE_PER_PLAYER + Self::BASE_RANGE;
-            if range > Self::MAX_RANGE {
-                range = Self::MAX_RANGE;
-            }
-        }
+        let others = system.get_players().base.borrow().len().saturating_sub(1);
+        let range =
+            (others as f32 * Self::RANGE_PER_PLAYER + Self::BASE_RANGE).min(Self::MAX_RANGE);
         let zone = self.find_objective_zone(info.base.player.get(), &system, position, range);
         if zone != 0 {
             ContentModule::current().objective_zones.add_unique(&zone);

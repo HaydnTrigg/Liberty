@@ -1,5 +1,4 @@
 use crate::common::ArchetypeId;
-use crate::common::GameMode;
 use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketResult;
@@ -62,7 +61,6 @@ impl Packet for CommonPlayerTradePacket {
             return PacketResult::WriteFailed;
         }
 
-        let is_server = GameMode::is_multiplayer_server();
         let mut done = true;
         match self.event.get() {
             PlayerTradeEvent::Initiate
@@ -74,21 +72,21 @@ impl Packet for CommonPlayerTradePacket {
                 done = self.write_s_byte(self.reason.get().0 as i8);
             }
             PlayerTradeEvent::SetMoney => {
-                done = self.write_u_int32(self.money.get())
-                    && (!is_server || self.write_u_int32(self.target.get()));
+                done =
+                    self.write_u_int32(self.money.get()) && self.write_u_int32(self.target.get());
             }
             PlayerTradeEvent::AddEquipment => {
                 done = self.write_id(&self.archetype_id.get())
                     && self.write_u_int32(self.count.get())
                     && self.write_single(self.status.get())
                     && self.write_u_int16(self.id.get())
-                    && (!is_server || self.write_u_int32(self.target.get()));
+                    && self.write_u_int32(self.target.get());
             }
             PlayerTradeEvent::RemoveEquipment => {
                 done = self.write_id(&self.archetype_id.get())
                     && self.write_u_int32(self.count.get())
                     && self.write_u_int16(self.id.get())
-                    && (!is_server || self.write_u_int32(self.target.get()));
+                    && self.write_u_int32(self.target.get());
             }
             PlayerTradeEvent::Accept => {
                 done = self.write_bool(self.accept.get());
@@ -109,7 +107,6 @@ impl Packet for CommonPlayerTradePacket {
         }
         self.event.set(PlayerTradeEvent(event_byte));
 
-        let is_client = !GameMode::is_multiplayer_server();
         let mut done = true;
         match self.event.get() {
             PlayerTradeEvent::Initiate
@@ -124,20 +121,20 @@ impl Packet for CommonPlayerTradePacket {
             }
             PlayerTradeEvent::SetMoney => {
                 done = read_cell(&self.money, |value| self.read_u_int32(value))
-                    && (!is_client || read_cell(&self.target, |value| self.read_u_int32(value)));
+                    && read_cell(&self.target, |value| self.read_u_int32(value));
             }
             PlayerTradeEvent::AddEquipment => {
                 done = read_cell(&self.archetype_id, |value| self.read_id(value))
                     && read_cell(&self.count, |value| self.read_u_int32(value))
                     && read_cell(&self.status, |value| self.read_single(value))
                     && read_cell(&self.id, |value| self.read_u_int16(value))
-                    && (!is_client || read_cell(&self.target, |value| self.read_u_int32(value)));
+                    && read_cell(&self.target, |value| self.read_u_int32(value));
             }
             PlayerTradeEvent::RemoveEquipment => {
                 done = read_cell(&self.archetype_id, |value| self.read_id(value))
                     && read_cell(&self.count, |value| self.read_u_int32(value))
                     && read_cell(&self.id, |value| self.read_u_int16(value))
-                    && (!is_client || read_cell(&self.target, |value| self.read_u_int32(value)));
+                    && read_cell(&self.target, |value| self.read_u_int32(value));
             }
             PlayerTradeEvent::Accept => {
                 done = read_cell(&self.accept, |value| self.read_bool(value));

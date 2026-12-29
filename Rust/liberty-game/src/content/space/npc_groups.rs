@@ -15,7 +15,7 @@ use crate::content::docking::GateLocks;
 use crate::content::players::ContentPlayer;
 use crate::content::space::SpaceSupport;
 use crate::content::systems::SystemInfo;
-use crate::server::GameApi;
+use crate::server::SessionSettings;
 use crate::server::ShipAi;
 use crate::server::ShipAiOperation;
 use crate::server::ShipAiSetPersonalityParameters;
@@ -94,8 +94,8 @@ impl NpcGroups {
         let leader_lead = leader.get_leader();
         let player = ContentPlayer::find_by_ship(ship_id);
         let leader_player = ContentPlayer::find_by_ship(leader_id);
-        let multiplayer =
-            !GameApi::single_player() && (player.is_some() || leader_player.is_some());
+        let multiplayer = SessionSettings::current().max_players > 1
+            && (player.is_some() || leader_player.is_some());
         let multiplayer_formation =
             Formation::find(NicknameId::create(Some("multiplayer_freighter")));
         let formation = Formation::find(NicknameId::create(Some("freighter_basic")));

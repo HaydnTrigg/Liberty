@@ -7,7 +7,7 @@ use crate::content::VectorSet;
 use crate::content::players::ContentPlayer;
 use crate::content::space::NpcGroups;
 use crate::content::systems::SystemInfo;
-use crate::server::GameApi;
+use crate::server::SessionSettings;
 use crate::server::space::SpaceObjects;
 use liberty_files::ini::IniReader;
 use std::rc::Rc;
@@ -129,7 +129,7 @@ impl GateLocks {
             while index < module.locked_gates.borrow().len() {
                 let locked = module.locked_gates.borrow()[index].clone();
                 remove_client(&locked.clients, client);
-                if GameApi::single_player() {
+                if SessionSettings::current().story {
                     remove_client(&locked.clients, ClientId::all());
                 }
                 if locked.clients.base.borrow().is_empty() {
@@ -140,7 +140,7 @@ impl GateLocks {
             }
         } else if let Some(locked) = GateLocks::find_locked_gate(gate) {
             remove_client(&locked.clients, client);
-            if GameApi::single_player() {
+            if SessionSettings::current().story {
                 remove_client(&locked.clients, ClientId::all());
             }
             if locked.clients.base.borrow().is_empty() {

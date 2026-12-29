@@ -116,6 +116,7 @@ use crate::server::ShipAiOperation;
 use crate::server::ShipAiSetPersonalityParameters;
 use crate::server::StateGraphs;
 use crate::server::StateGraphsGraphType;
+use crate::server::SystemLifetime;
 use crate::server::messages::AbortMissionMessage;
 use crate::server::messages::BaseExitMessage;
 use crate::server::messages::CharacterLoadedMessage;
@@ -736,7 +737,7 @@ pub trait Mission: ContentObject {
     }
     fn on_launch(&self, message: &Rc<PlayerLaunchedMessage>) {
         if message.client.get() != self.mission_base().owner_client.get()
-            || !GameApi::single_player()
+            || SessionSettings::current().system_lifetime == SystemLifetime::Persistent
         {
             return;
         }
@@ -764,8 +765,7 @@ pub trait Mission: ContentObject {
         }
         self.remove_owned_ship(object);
         self.remove_from_groups(object);
-        if GameApi::single_player()
-            && ContentPlayer::find(mission.owner_client.get()).is_some()
+        if ContentPlayer::find(mission.owner_client.get()).is_some()
             && let Some(system) = self.required_owner_player().get_system()
         {
             system.remove_solar(object);
@@ -3159,7 +3159,9 @@ pub fn mission_on_message<This: Mission + ?Sized>(
             ini.set_position(state);
         }
     } else if let Some(launch) = message_as::<PlayerLaunchMessage>(message) {
-        if GameApi::single_player() && launch.client.get() == mission.owner_client.get() {
+        if SessionSettings::current().system_lifetime == SystemLifetime::UnloadWhenEmpty
+            && launch.client.get() == mission.owner_client.get()
+        {
             let names = mission.stored_solars.borrow().clone();
             for name in names {
                 this.spawn_solar_nickname_transform(&name, None);
@@ -3192,7 +3194,9 @@ pub fn mission_on_message<This: Mission + ?Sized>(
             this.fail();
         }
     } else if let Some(destroyed) = message_as::<ShipDestroyedMessage>(message) {
-        if GameApi::single_player() && destroyed.client.get() == mission.owner_client.get() {
+        if SessionSettings::current().system_lifetime == SystemLifetime::UnloadWhenEmpty
+            && destroyed.client.get() == mission.owner_client.get()
+        {
             this.store_objects();
         }
     } else if let Some(enter) = message_as::<SystemEnterMessage>(message) {
@@ -3334,7 +3338,11 @@ pub fn mission_get_player<This: Mission + ?Sized>(
     let record = ContentPlayer::find(id);
     match record {
         None => return None,
-        Some(record) if !GameApi::single_player() && record.get_system().is_none() => return None,
+        Some(record)
+            if SessionSettings::current().max_players > 1 && record.get_system().is_none() =>
+        {
+            return None;
+        }
         _ => {}
     }
     let player = MissionPlayer::new(id, Some(this.mission_rc()));

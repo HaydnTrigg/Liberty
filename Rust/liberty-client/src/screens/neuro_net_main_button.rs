@@ -46,7 +46,6 @@ use crate::screens::current;
 use crate::screens::element;
 use crate::screens::same_object;
 use glam::{Affine3, Mat3, Vec2, Vec3};
-use liberty_game::common::GameMode;
 use liberty_game::common::StringId;
 use liberty_game::server::Pause;
 use liberty_game::server::SessionSettings;
@@ -518,8 +517,8 @@ impl Window3D for NeuroNetMainButton {
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
         let zero = Vec3::new(0.0, 0.0, 0.0);
-        let single_player = GameMode::is_single_player();
-        let (model, x) = if single_player {
+        let solo = SessionSettings::current().max_players == 1;
+        let (model, x) = if solo {
             ("Interface\\HUD\\HUD_nnbox5.cmp", 0.403)
         } else {
             ("Interface\\HUD\\HUD_nnbox7.cmp", 0.362)
@@ -596,7 +595,7 @@ impl Window3D for NeuroNetMainButton {
                 event: UserCommand::Help,
             },
         );
-        if !single_player {
+        if !solo {
             self.create_pair(
                 Self::CHAT_SLOT,
                 MainButtonPair {
