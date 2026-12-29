@@ -228,8 +228,26 @@ pub trait Window3D: Any {
     fn on_mouse_leave(&self, mouse: Vec3) {
         window3_d_on_mouse_leave(self, mouse)
     }
-    fn on_mouse_wheel(&self) -> bool {
-        window3_d_on_mouse_wheel(self)
+    fn on_mouse_wheel(&self, source: Option<&Window3DBase>, child_call: bool) -> bool {
+
+        let children = self.window3_d_base().children();
+        for child in children {
+            if source.is_some() && std::ptr::eq(&source.unwrap(), &child.window3_d_base()) {
+                continue;
+            }
+            if child.on_mouse_wheel(None, true)
+            {
+                return true;
+            }
+        }
+        if child_call {
+            return false;
+        }
+
+        if let Some(parent) = self.window3_d_base().parent() {
+            return parent.on_mouse_wheel(Some(self.window3_d_base()), false);
+        }
+        false
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         window3_d_on_mouse_button(self, mouse_event)
@@ -361,13 +379,6 @@ pub fn window3_d_on_mouse_over<This: Window3D + ?Sized>(_this: &This, _mouse: Ve
 pub fn window3_d_on_mouse_enter<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
 
 pub fn window3_d_on_mouse_leave<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
-
-pub fn window3_d_on_mouse_wheel<This: Window3D + ?Sized>(this: &This) -> bool {
-    if let Some(parent) = this.window3_d_base().parent() {
-        return parent.on_mouse_wheel();
-    }
-    false
-}
 
 pub fn window3_d_on_mouse_button<This: Window3D + ?Sized>(
     this: &This,

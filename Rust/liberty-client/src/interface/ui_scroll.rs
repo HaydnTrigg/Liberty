@@ -871,7 +871,7 @@ impl Window3D for UIScrollBase {
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         ui_scroll_on_mouse_button(self, mouse_event)
     }
-    fn on_mouse_wheel(&self) -> bool {
+    fn on_mouse_wheel(&self, _source: Option<&Window3DBase>, _child_call: bool) -> bool {
         ui_scroll_on_mouse_wheel(self)
     }
 
