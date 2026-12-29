@@ -5,8 +5,8 @@ use crate::content::StoryState;
 use crate::content::StoryStates;
 use crate::content::players::ContentPlayer;
 use crate::content::random_missions::RankDifficulty;
-use crate::server::GameApi;
 use crate::server::RankSource;
+use crate::server::SessionSettings;
 use liberty_files::ini::IniReader;
 use liberty_platform::ListSort;
 use std::f32::consts::PI;
@@ -49,7 +49,7 @@ impl MissionDifficulty {
             .clear();
     }
     pub fn for_player(player: &Rc<ContentPlayer>, low: f32, high: f32) -> f32 {
-        if GameApi::session().rank_source == RankSource::Worth {
+        if SessionSettings::current().rank_source == RankSource::Worth {
             let mut difficulty = high;
             if GameRandom::next(3) != 0 {
                 difficulty =

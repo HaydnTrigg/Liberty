@@ -39,6 +39,7 @@ use liberty_game::server::LoginResponseCode;
 use liberty_game::server::LoginResponsePacket;
 use liberty_game::server::NewCharacterRequest;
 use liberty_game::server::Saves;
+use liberty_game::server::SessionSettings;
 use liberty_network::AddressFamily;
 use liberty_network::ConnectResult;
 use liberty_network::Guid;
@@ -335,7 +336,7 @@ impl LoginManager {
         if ListServer::location() == ServerLocation::Remote && !Self::is_test_running() {
             self.save_login();
         }
-        if ClientMain::session().difficulty && ClientMain::has_server() {
+        if SessionSettings::current().difficulty && ClientMain::has_server() {
             if ClientMain::zero_difficulty_scale() {
                 ClientMain::server().request_difficulty_scale(0.0, Player::client_id());
             } else {
@@ -351,7 +352,7 @@ impl LoginManager {
     }
     pub fn on_login_response(&self, response: &Rc<LoginResponsePacket>) {
         self.login_response.set(response.result.get());
-        ClientMain::set_session(response.session.get());
+        SessionSettings::set_current(response.session.get());
         self.login_answered.set(true);
     }
     pub async fn request_characters(&self) -> WaitResult {
@@ -471,7 +472,7 @@ impl LoginManager {
         let characters = self.characters.borrow().clone();
         for character in &characters {
             let same_name = AsciiLowerCaseComparer::equals(&character.name.borrow(), &wanted);
-            if ClientMain::session().saves == Saves::Accounts {
+            if SessionSettings::current().saves == Saves::Accounts {
                 if same_name {
                     found = Some(character.clone());
                     break;

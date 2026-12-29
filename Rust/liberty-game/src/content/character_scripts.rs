@@ -25,8 +25,8 @@ use crate::content::random_missions::DestroyMissionInfo;
 use crate::content::random_missions::MissionDifficulty;
 use crate::content::random_missions::RandomMissionInfo;
 use crate::server::BarLines;
-use crate::server::GameApi;
 use crate::server::Reputations;
+use crate::server::SessionSettings;
 use crate::server::bases::Gameflow;
 use crate::server::players::Player;
 use liberty_platform::eq_ignore_case;
@@ -114,7 +114,7 @@ impl CharacterScripts {
             );
 
             let news = CharacterScripts::random_percent() < 25;
-            if GameApi::session().bar_lines == BarLines::SinglePlayer && news {
+            if SessionSettings::current().bar_lines == BarLines::SinglePlayer && news {
                 CharacterScripts::add_script(
                     behavior,
                     ScriptSegment::D01aN,
@@ -186,7 +186,7 @@ impl CharacterScripts {
             );
 
             let news = CharacterScripts::random_percent() < 25;
-            if GameApi::session().bar_lines == BarLines::SinglePlayer && news {
+            if SessionSettings::current().bar_lines == BarLines::SinglePlayer && news {
                 CharacterScripts::add_script(
                     behavior,
                     ScriptSegment::D01aN,
@@ -331,7 +331,7 @@ impl CharacterScripts {
         if character.talk_count.get() != 0 {
             CharacterScripts::add_script(
                 behavior,
-                if GameApi::session().bar_lines == BarLines::SinglePlayer {
+                if SessionSettings::current().bar_lines == BarLines::SinglePlayer {
                     ScriptSegment::D01fG
                 } else {
                     ScriptSegment::D01fGm
@@ -347,7 +347,7 @@ impl CharacterScripts {
                 posture,
                 SequenceScriptType::Next,
             );
-        } else if GameApi::session().bar_lines == BarLines::Multiplayer {
+        } else if SessionSettings::current().bar_lines == BarLines::Multiplayer {
             CharacterScripts::add_script(
                 behavior,
                 ScriptSegment::D01kGm,
@@ -443,7 +443,7 @@ impl CharacterScripts {
                 SequenceScriptType::Next,
             );
             return false;
-        } else if GameApi::session().bar_lines == BarLines::SinglePlayer {
+        } else if SessionSettings::current().bar_lines == BarLines::SinglePlayer {
             if mission_state == VisitedMissionState::Succeeded {
                 CharacterScripts::add_script(
                     behavior,
@@ -563,7 +563,7 @@ impl CharacterScripts {
         );
         CharacterScripts::add_script(
             behavior,
-            if GameApi::session().bar_lines == BarLines::SinglePlayer {
+            if SessionSettings::current().bar_lines == BarLines::SinglePlayer {
                 ScriptSegment::F10bR
             } else {
                 ScriptSegment::F10bRm
@@ -675,7 +675,7 @@ impl CharacterScripts {
         );
         CharacterScripts::add_script(
             behavior,
-            if GameApi::session().bar_lines == BarLines::SinglePlayer {
+            if SessionSettings::current().bar_lines == BarLines::SinglePlayer {
                 ScriptSegment::F10bR
             } else {
                 ScriptSegment::F10bRm
@@ -985,7 +985,7 @@ impl CharacterScripts {
             .downcast::<DestroyMissionInfo>()
             .unwrap_or_else(|_| panic!("Specified cast is not valid."));
 
-        if GameApi::session().bar_lines == BarLines::Multiplayer {
+        if SessionSettings::current().bar_lines == BarLines::Multiplayer {
             CharacterScripts::add_script(
                 behavior,
                 ScriptSegment::F06aP,
@@ -1063,7 +1063,7 @@ impl CharacterScripts {
         );
         CharacterScripts::add_script(
             behavior,
-            if GameApi::session().bar_lines == BarLines::SinglePlayer {
+            if SessionSettings::current().bar_lines == BarLines::SinglePlayer {
                 ScriptSegment::F10bR
             } else {
                 ScriptSegment::F10bRm

@@ -114,6 +114,7 @@ use liberty_game::common::Watcher;
 use liberty_game::common::ai::BehaviorManager;
 use liberty_game::server::InterfaceState;
 use liberty_game::server::InvincibilityReason;
+use liberty_game::server::SessionSettings;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -1007,7 +1008,7 @@ impl SpaceSpaceEnvironment {
             Self::note_no_answer();
         }
         self.state.set(GameState::None);
-        if ClientMain::session().max_players > 1 {
+        if SessionSettings::current().max_players > 1 {
             Chat::show_message_window(true);
         }
         LoadingProgress::refresh();

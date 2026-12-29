@@ -16,6 +16,7 @@ use crate::screens::Player;
 use liberty_game::common::LoadingProgress;
 use liberty_game::common::RoomId;
 use liberty_game::server::Saves;
+use liberty_game::server::SessionSettings;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -67,7 +68,7 @@ impl Gameflow {
 
             let base = Player::get_base();
             let mut location = Player::location();
-            if ClientMain::session().saves == Saves::Accounts && location != RoomId::none() {
+            if SessionSettings::current().saves == Saves::Accounts && location != RoomId::none() {
                 Log::error(&format!(
                     "Invalid non-empty location {location} in multiplayer"
                 ));
@@ -80,7 +81,7 @@ impl Gameflow {
             LoadingProgress::refresh();
             self.entered.set(true);
 
-            if ClientMain::session().max_players > 1 && !ClientMain::return_to_intro() {
+            if SessionSettings::current().max_players > 1 && !ClientMain::return_to_intro() {
                 Chat::show_message_window(true);
             }
             LoadingProgress::refresh();

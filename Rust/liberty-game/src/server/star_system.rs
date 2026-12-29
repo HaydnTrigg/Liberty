@@ -99,6 +99,7 @@ use crate::server::NewSolarInfo;
 use crate::server::ObjectCollisionInfo;
 use crate::server::ObjectUpdateInfo;
 use crate::server::ServerModule;
+use crate::server::SessionSettings;
 use crate::server::SetReputationPacket;
 use crate::server::SetTargetRequest;
 use crate::server::ShipCreateInfo;
@@ -494,7 +495,7 @@ impl StarSystem {
         self.shutdown_if_empty();
     }
     fn shutdown_if_empty(&self) {
-        if ServerModule::current().session.get().system_lifetime == SystemLifetime::UnloadWhenEmpty
+        if SessionSettings::current().system_lifetime == SystemLifetime::UnloadWhenEmpty
             && self.observers.borrow().is_empty()
         {
             self.shutdown();
@@ -1061,7 +1062,6 @@ impl StarSystem {
             }
         }
 
-        let module = ServerModule::current();
         if event.explosion.hull_damage.get() > 0.0 || event.explosion.energy_damage.get() > 0.0 {
             let mut damaged: IndexSet<ObjectId> = IndexSet::new();
             for collision in &objects {
@@ -1077,7 +1077,7 @@ impl StarSystem {
                 let Some(object) = self.find(id).filter(|object| !object.is_dead()) else {
                     continue;
                 };
-                if !module.session.get().pvp
+                if !SessionSettings::current().pvp
                     && attacker
                         .as_ref()
                         .is_some_and(|attacker| attacker.is_player())
@@ -1830,7 +1830,7 @@ impl StarSystem {
         );
         let target = self.find(collision.target.get());
         let attacker = self.find(collision.attacker.get());
-        if !ServerModule::current().session.get().pvp
+        if !SessionSettings::current().pvp
             && attacker
                 .as_ref()
                 .is_some_and(|attacker| attacker.is_player())
@@ -1897,7 +1897,7 @@ impl StarSystem {
         object: Option<&Rc<dyn ServerObject>>,
     ) {
         let other = self.find(collision.attacker);
-        if !ServerModule::current().session.get().pvp
+        if !SessionSettings::current().pvp
             && other.as_ref().is_some_and(|other| other.is_player())
             && object.is_none_or(|object| object.is_player())
         {

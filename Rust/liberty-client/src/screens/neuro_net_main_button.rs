@@ -49,6 +49,7 @@ use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_game::common::GameMode;
 use liberty_game::common::StringId;
 use liberty_game::server::Pause;
+use liberty_game::server::SessionSettings;
 use liberty_game::server::TradeResult;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -639,7 +640,7 @@ impl Window3D for NeuroNetMainButton {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
-        if ClientMain::session().pause == Pause::Never
+        if SessionSettings::current().pause == Pause::Never
             && self.story_pending.get()
             && self.current_window.borrow().is_none()
             && !FrameTiming::is_suspended()

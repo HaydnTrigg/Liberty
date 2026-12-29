@@ -121,7 +121,6 @@ thread_local! {
     static CLIENT_MAIN_CLIENT_VERSION: Cell<u32> = Cell::new(Default::default());
     static CLIENT_MAIN_ZERO_DIFFICULTY_SCALE: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_MUTED: Cell<bool> = Cell::new(Default::default());
-    static CLIENT_MAIN_SESSION: Cell<SessionSettings> = const { Cell::new(SessionSettings::SINGLE_PLAYER) };
     static CLIENT_MAIN_MOVIES: Cell<Option<bool>> = const { Cell::new(None) };
     static CLIENT_MAIN_SERVER_CONNECTED: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_SERVER_CONNECTION_LOST: Cell<bool> = Cell::new(Default::default());
@@ -217,12 +216,6 @@ impl ClientMain {
     }
     pub fn set_zero_difficulty_scale(value: bool) {
         CLIENT_MAIN_ZERO_DIFFICULTY_SCALE.with(|cell| cell.set(value));
-    }
-    pub fn session() -> SessionSettings {
-        CLIENT_MAIN_SESSION.with(Cell::get)
-    }
-    pub fn set_session(value: SessionSettings) {
-        CLIENT_MAIN_SESSION.with(|cell| cell.set(value));
     }
     pub fn muted() -> bool {
         CLIENT_MAIN_MUTED.with(Cell::get)
@@ -375,7 +368,7 @@ impl ClientMain {
                 Self::set_application_active(w_param == 1);
                 let config = ClientConfig::current();
                 Self::set_application_running(
-                    ClientMain::session().pause == Pause::Never
+                    SessionSettings::current().pause == Pause::Never
                         || (config.run_inactive.get()
                             && config.display.window_mode.get().is_windowed())
                         || Self::application_active(),

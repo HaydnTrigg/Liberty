@@ -61,6 +61,7 @@ use liberty_game::common::TextStyle;
 use liberty_game::common::VisitState;
 use liberty_game::server::PlayerStats;
 use liberty_game::server::RankSource;
+use liberty_game::server::SessionSettings;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -165,7 +166,7 @@ impl NeuroNetPlayerInfo {
         });
     }
     fn is_statistic_shown(line_index: i32) -> bool {
-        ClientMain::session().rank_source == RankSource::Story
+        SessionSettings::current().rank_source == RankSource::Story
             || (line_index != Self::STATISTIC_WORTH
                 && line_index != Self::STATISTIC_MONEY_TO_NEXT_RANK)
     }
@@ -801,7 +802,7 @@ impl NeuroNetPlayerInfoControlSet {
                 },
                 false,
             );
-            if ClientMain::session().rank_source == RankSource::Worth
+            if SessionSettings::current().rank_source == RankSource::Worth
                 && (line == NeuroNetPlayerInfo::STATISTIC_WORTH
                     || line == NeuroNetPlayerInfo::STATISTIC_MONEY_TO_NEXT_RANK)
             {

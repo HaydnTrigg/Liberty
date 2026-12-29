@@ -59,6 +59,7 @@ use liberty_game::common::Universe;
 use liberty_game::server::ChatId;
 use liberty_game::server::GroupMessage;
 use liberty_game::server::GroupMessageType;
+use liberty_game::server::SessionSettings;
 use liberty_graphics::PipelineTexture;
 use liberty_graphics::TextureAddress;
 use liberty_graphics::TextureFilter;
@@ -1162,7 +1163,7 @@ impl EventIHandler for ChatChatHandler {
     }
     fn handle(&self, event: UserCommand) -> bool {
         if event == UserCommand::Chat
-            && ClientMain::session().max_players > 1
+            && SessionSettings::current().max_players > 1
             && Chat::message_window_shown()
         {
             Chat::set_input_open(true);
