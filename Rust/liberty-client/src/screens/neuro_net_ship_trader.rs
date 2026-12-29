@@ -1,3 +1,4 @@
+use crate::ClientMain;
 use crate::bases::LocationController;
 use crate::bases::LocationMarket;
 use crate::bases::LocationMarketGood;
@@ -54,13 +55,13 @@ use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::ArchetypeShip;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::FormattedStringIds;
-use liberty_game::common::GameMode;
 use liberty_game::common::GoodId;
 use liberty_game::common::GoodInfo;
 use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
 use liberty_game::common::StringId;
 use liberty_game::common::TextStyle;
+use liberty_game::server::RankSource;
 use liberty_platform::FloatConversion;
 use liberty_platform::VirtualKey;
 use std::cell::Cell;
@@ -287,7 +288,7 @@ impl NeuroNetShipTrader {
                 .required_level
                 .set(FloatConversion::float_to_int(required_level));
             if (0..999).contains(&level) && (level as f32) < required_level {
-                if GameMode::is_single_player() {
+                if ClientMain::session().rank_source == RankSource::Story {
                     package
                         .state
                         .set(NeuroNetShipTraderPackageState::PackageLevelTooLow);
@@ -416,7 +417,7 @@ impl Window3D for NeuroNetShipTrader {
         self.move_to(self.window3_d_base().transform.get().translation);
         self.base_feeling
             .set(NeuroNetInventoryBase::get_base_feeling());
-        if GameMode::is_single_player() {
+        if ClientMain::session().rank_source == RankSource::Story {
             Player::request_rank_level();
         }
         self.update_packages();

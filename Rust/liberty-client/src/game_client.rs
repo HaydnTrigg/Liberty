@@ -160,6 +160,7 @@ use liberty_game::server::MissionLogData;
 use liberty_game::server::MissionVendorEmptyReason;
 use liberty_game::server::NewCharacterRequest;
 use liberty_game::server::PlayerStats;
+use liberty_game::server::RankSource;
 use liberty_game::server::RequestSpaceScriptPacket;
 use liberty_game::server::SetCameraPacket;
 use liberty_game::server::SetDirectivePacket;
@@ -1844,7 +1845,7 @@ impl IClient for GameClient {
         if client == player {
             ReputationVibe::set_rank(Player::reputation(), rank);
         }
-        if GameMode::is_single_player() {
+        if ClientMain::session().rank_source == RankSource::Story {
             NeuroNetStoryStar::set_new_rank(rank);
         }
     }
