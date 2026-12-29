@@ -5,7 +5,6 @@ use crate::common::CatmullRomSplineSegment;
 use crate::common::ClientId;
 use crate::common::DockCancelReason;
 use crate::common::EvaluateResult;
-use crate::common::GameMode;
 use crate::common::IRequestCallback;
 use crate::common::MotionEstimateThrustEquipType;
 use crate::common::ObjectId;
@@ -643,11 +642,7 @@ impl DockBehavior {
                     }
                     DockStep::Retry => {
                         self.retry_timer.set(self.retry_timer.get() + delta_time);
-                        let delay = if !GameMode::is_single_player() && owner.is_player() {
-                            10.0
-                        } else {
-                            3.0
-                        };
+                        let delay = if owner.is_player() { 10.0 } else { 3.0 };
                         if delay < self.retry_timer.get() {
                             self.deactivate();
                             self.activate();

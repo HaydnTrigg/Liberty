@@ -104,9 +104,7 @@ pub trait SimpleObject: GameObject + IWatchable {
             return;
         };
         let mut position = self.get_position();
-        if crate::common::GameMode::is_multiplayer_server()
-            && base.owner_player.get() != ClientId::none()
-        {
+        if base.owner_player.get() != ClientId::none() {
             let controller = self.game_object_base().controller.borrow().clone();
             let remote = controller.and_then(|controller| {
                 let any: Rc<dyn Any> = controller;

@@ -1507,13 +1507,11 @@ impl IServer for GameServer {
             behavior.receive(&(event as Rc<dyn crate::common::BehaviorEvent>));
         }
 
-        if GameMode::is_single_player() {
-            let maneuver = ManeuverMessage::new();
-            maneuver.ship.set(request.ship);
-            maneuver.maneuver.set(request.maneuver);
-            maneuver.client.set(client);
-            send(maneuver);
-        }
+        let maneuver = ManeuverMessage::new();
+        maneuver.ship.set(request.ship);
+        maneuver.maneuver.set(request.maneuver);
+        maneuver.client.set(client);
+        send(maneuver);
     }
     fn abort_mission(&self, client: ClientId) {
         let message = AbortMissionMessage::new();

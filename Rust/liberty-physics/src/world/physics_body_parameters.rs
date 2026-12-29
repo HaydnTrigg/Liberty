@@ -10,5 +10,4 @@ pub struct PhysicsBodyParameters {
     pub group: CollisionGroup,
     pub has_inertia: bool,
     pub inertia: Vec3,
-    pub mass_center_at_origin: bool,
 }

@@ -2,7 +2,6 @@ use crate::common::BaseWatcher;
 use crate::common::ControlExclusion;
 use crate::common::DockCancelReason;
 use crate::common::EquippedObject;
-use crate::common::GameMode;
 use crate::common::LaneState;
 use crate::common::ObjectAction;
 use crate::common::ObjectActionBase;
@@ -418,7 +417,7 @@ impl IPhysicsControllerUser for LaneAction {
                     self.ship_transform.set(transform);
                 }
             }
-            if !GameMode::is_single_player() && leader_is_other {
+            if leader_is_other {
                 let leader = leader.expect("The leader is set.");
                 let mut in_lane = true;
                 leader.is_using_tradelane(&mut in_lane);

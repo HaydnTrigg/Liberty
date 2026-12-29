@@ -35,11 +35,7 @@ impl PhysicsBody {
         orientation: &Quat,
         user: Option<&Rc<dyn IPhysicsObjectUser>>,
     ) -> Rc<PhysicsBody> {
-        let mut object_template = RealObjectTemplate::new_parameters(parameters);
-        if parameters.mass_center_at_origin {
-            object_template.mass_center_override = Some(Affine3::IDENTITY);
-        }
-
+        let object_template = RealObjectTemplate::new_parameters(parameters);
         let surface_manager: Rc<dyn SurfaceManager> = shape.surface_manager.clone();
         let polygon =
             world.create_polygon(&surface_manager, &object_template, position, orientation);

@@ -73,6 +73,7 @@ use crate::server::GroupMessageType;
 use crate::server::ServerChat;
 use crate::server::ServerModule;
 use crate::server::SessionSettings;
+use crate::server::SystemLifetime;
 use crate::server::TractorRequest;
 use crate::server::messages::DamageMessage;
 use crate::server::messages::DeathFuseMessage;
@@ -1151,7 +1152,7 @@ pub trait ServerEquippedObject: ServerObject {
         }
 
         let mut fate = DamageEntrySubObjectFate::Debris;
-        if !GameMode::is_single_player()
+        if SessionSettings::current().system_lifetime == SystemLifetime::Persistent
             && self
                 .common_equipped_object()
                 .equipped_object_base()

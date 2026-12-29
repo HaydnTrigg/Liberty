@@ -3,7 +3,6 @@ use crate::common::Beam;
 use crate::common::CounterMeasure;
 use crate::common::DynamicAsteroid;
 use crate::common::EquipmentObject;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::GameObjectBase;
 use crate::common::GameObjectClass;
@@ -991,7 +990,6 @@ impl PhysicsSystem {
 
         let mut body = PhysicsSystem::body_parameters(parameters, true);
         body.unmovable = parameters.unmovable.get();
-        body.mass_center_at_origin = !GameMode::is_single_player();
 
         let system_physics =
             Self::with_systems(|systems| systems.borrow().get(&parameters.system.get()).cloned());
