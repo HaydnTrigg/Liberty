@@ -1,8 +1,9 @@
 use crate::Text;
-use crate::common::GameMode;
 use crate::common::GamePaths;
 use crate::common::StringId;
 use crate::common::TextConversions;
+use crate::server::GameApi;
+use crate::server::Saves;
 use crate::server::players::ListKind;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::Numbers;
@@ -135,7 +136,7 @@ impl PlayerFiles {
         GamePaths::get_user_data_path(&mut user_data);
         Self::make_path(
             Some(&user_data),
-            Some(if GameMode::is_multiplayer_server() {
+            Some(if GameApi::session().saves == Saves::Accounts {
                 Self::ACCOUNTS_FOLDER_MULTIPLAYER
             } else {
                 Self::ACCOUNTS_FOLDER
@@ -171,7 +172,7 @@ impl PlayerFiles {
     }
     pub fn get_account_path(account: &str) -> String {
         let accounts = Self::get_accounts_path();
-        if GameMode::is_multiplayer_server() {
+        if GameApi::session().saves == Saves::Accounts {
             Self::make_path(Some(&accounts), Some(&Self::encode_name(account)), None)
         } else {
             Self::make_path(Some(&accounts), Some(account), None)

@@ -23,7 +23,6 @@ use crate::common::FormattedArgumentType;
 use crate::common::FormattedText;
 use crate::common::FormattedTextArgument;
 use crate::common::FormattedTextNavigationMarker;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::GoodId;
 use crate::common::GoodList;
@@ -71,7 +70,9 @@ use crate::server::ChatId;
 use crate::server::ControllerMessage;
 use crate::server::ControllerMessageBase;
 use crate::server::Controllers;
+use crate::server::Death;
 use crate::server::DestroyType;
+use crate::server::GameApi;
 use crate::server::IChatServer;
 use crate::server::IServer;
 use crate::server::InterfaceState;
@@ -81,7 +82,9 @@ use crate::server::MissionLogChange;
 use crate::server::MissionLogData;
 use crate::server::NewCharacterRequest;
 use crate::server::PlayerGroup;
+use crate::server::RankSource;
 use crate::server::Reputations;
+use crate::server::Saves;
 use crate::server::ServerModule;
 use crate::server::ServerReport;
 use crate::server::StarSystem;
@@ -688,7 +691,7 @@ impl PlayerData {
         description: Option<&str>,
         string_id: StringId,
     ) -> bool {
-        if !GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Accounts {
             if self.cheat_reported.get() {
                 return false;
             }
@@ -700,7 +703,7 @@ impl PlayerData {
                 return false;
             }
         }
-        if !GameMode::is_single_player() && self.relative_health.get() <= 0.0 {
+        if GameApi::session().death == Death::RespawnAtBase && self.relative_health.get() <= 0.0 {
             self.reload_ship_data();
         }
         self.flush_visits();
@@ -709,13 +712,13 @@ impl PlayerData {
         let path = PlayerFiles::make_path(
             Some(&PlayerFiles::get_account_path(&account_name)),
             file,
-            if GameMode::is_multiplayer_server() {
+            if GameApi::session().saves == Saves::Accounts {
                 None
             } else {
                 Some(PlayerFiles::FILE_EXTENSION)
             },
         );
-        let target = if GameMode::is_single_player() {
+        let target = if GameApi::session().saves == Saves::Slots {
             path.clone()
         } else {
             temporary_path.clone()
@@ -769,7 +772,7 @@ impl PlayerData {
             Some("name"),
             Some(&PlayerFiles::text_to_hex(name.as_deref().unwrap_or(""))),
         );
-        if GameMode::is_single_player() {
+        if GameApi::session().rank_source == RankSource::Story {
             vibe_rank = self.rank.get() as u32;
         }
         writer.write_uint(Some("rank"), vibe_rank);
@@ -812,7 +815,7 @@ impl PlayerData {
         if let Some(base_info) = base_info {
             writer.write_string(Some("base"), base_info.get_nickname().as_deref());
             writer.write_line(None);
-            if !GameMode::is_single_player() {
+            if GameApi::session().death == Death::RespawnAtBase {
                 let character_file = self.character_file.borrow().clone();
                 let data = self.get_or_add_character(&character_file);
                 data.base_hull_status.set(self.relative_health.get());
@@ -826,28 +829,20 @@ impl PlayerData {
             }
         } else if ServerSpace::find_live_object(self.ship.get(), &mut live_object, &mut None) {
             let object = live_object.clone().expect("The object was not found.");
-            if !GameMode::is_single_player() {
-                let ship_object = ReadOnlySpaceObject::get_common_object(&*object)
-                    .and_then(|common| (common as Rc<dyn Any>).downcast::<Ship>().ok());
-                let controller = ship_object
-                    .and_then(|ship_object| {
-                        ship_object.game_object_base().controller.borrow().clone()
-                    })
-                    .and_then(|controller| {
-                        (controller as Rc<dyn Any>)
-                            .downcast::<RemotePhysicsController>()
-                            .ok()
-                    });
-                if let Some(controller) = controller {
-                    ship_position = if controller.get_sample_count() != 0 {
-                        controller.get_latest_update()
-                    } else {
-                        object.get_position()
-                    };
-                }
-            } else {
-                ship_position = object.get_position();
-            }
+            let ship_object = ReadOnlySpaceObject::get_common_object(&*object)
+                .and_then(|common| (common as Rc<dyn Any>).downcast::<Ship>().ok());
+            ship_position = ship_object
+                .and_then(|ship_object| ship_object.game_object_base().controller.borrow().clone())
+                .and_then(|controller| {
+                    (controller as Rc<dyn Any>)
+                        .downcast::<RemotePhysicsController>()
+                        .ok()
+                })
+                .filter(|controller| controller.get_sample_count() != 0)
+                .map_or_else(
+                    || object.get_position(),
+                    |controller| controller.get_latest_update(),
+                );
             writer.write_string(
                 Some("pos"),
                 Some(&format!(
@@ -901,11 +896,11 @@ impl PlayerData {
             &self.equipment_description_list,
             Some("cargo"),
             Some("equip"),
-            GameMode::is_single_player(),
+            GameApi::session().saves == Saves::Slots,
         );
         writer.write_line(None);
         let last_base_object = Universe::get_base(self.last_base.get());
-        if !GameMode::is_single_player()
+        if GameApi::session().death == Death::RespawnAtBase
             && let Some(last_base_object) = last_base_object
         {
             let character_file = self.character_file.borrow().clone();
@@ -958,7 +953,7 @@ impl PlayerData {
         });
         Controllers::send_to_all(&(message.clone() as Rc<dyn ControllerMessage>));
         writer.write_text(&message.file.borrow());
-        if GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Slots {
             GameServer::save_game_time(&save);
         }
         if writer.failed() {
@@ -968,7 +963,7 @@ impl PlayerData {
             return false;
         }
         writer.close();
-        if !GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Accounts {
             PlayerFiles::delete_file(&path);
             let _ = FileSystem::move_file(&temporary_path, &path);
             let character_file = self.character_file.borrow().clone();
@@ -1034,7 +1029,7 @@ impl PlayerData {
         true
     }
     pub fn save(&self) {
-        if GameMode::is_multiplayer_server() {
+        if GameApi::session().saves == Saves::Accounts {
             if !self.has_character() || self.system.get() == SystemId::none() {
                 return;
             }
@@ -1129,16 +1124,11 @@ impl PlayerData {
         self.skip_autosave.set(true);
     }
     pub fn send_null_packet(&self) {
-        if !GameMode::is_single_player() {
-            ServerModule::current()
-                .client()
-                .send_packet(self.client.get(), None);
-        }
+        ServerModule::current()
+            .client()
+            .send_packet(self.client.get(), None);
     }
     pub fn check_position(&self, position: Vec3) -> bool {
-        if GameMode::is_single_player() {
-            return true;
-        }
         let mut object: Option<Rc<dyn ServerObject>> = None;
         let mut system: Option<Rc<StarSystem>> = None;
         ServerSpace::find_live_object(self.ship.get(), &mut object, &mut system);
@@ -1519,7 +1509,7 @@ impl PlayerData {
         BaseDatabase::get().get_base(base)
     }
     pub fn has_character(&self) -> bool {
-        if GameMode::is_multiplayer_server() {
+        if GameApi::session().saves == Saves::Accounts {
             return self.character_file.borrow().is_valid();
         }
         true
@@ -1628,7 +1618,7 @@ impl PlayerData {
                     }
                 }
             }
-            if GameMode::is_single_player() {
+            if GameApi::session().saves == Saves::Slots {
                 if !restart
                     && ServerModule::current()
                         .players
@@ -1678,7 +1668,7 @@ impl PlayerData {
         let name = PlayerFiles::make_path(
             None,
             file,
-            if GameMode::is_multiplayer_server() {
+            if GameApi::session().saves == Saves::Accounts {
                 None
             } else {
                 Some(PlayerFiles::FILE_EXTENSION)
@@ -1699,7 +1689,7 @@ impl PlayerData {
         self.characters.borrow_mut().remove(&id);
     }
     pub fn get_character_list(&self, packet: &Rc<CharacterListPacket>) {
-        if GameMode::is_multiplayer_server() && self.has_character() {
+        if GameApi::session().saves == Saves::Accounts && self.has_character() {
             self.save();
             ServerModule::current().players.cleanup(self.client.get());
         }
@@ -1819,7 +1809,7 @@ impl PlayerData {
             .delete_character_from_id(&mut file_name);
         PlayerFiles::delete_file(&path);
         self.characters.borrow_mut().remove(id);
-        if !GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Accounts {
             ServerReport::log(&format!(
                 "Delete character on account {} (\"{}\")\n",
                 self.account_name.borrow(),
@@ -1828,7 +1818,7 @@ impl PlayerData {
         }
     }
     pub fn deselect_character(&self, client_id: ClientId) {
-        if GameMode::is_single_player() || !self.character_file.borrow().is_valid() {
+        if GameApi::session().saves == Saves::Slots || !self.character_file.borrow().is_valid() {
             return;
         }
         let player = ServerModule::current().players.get(client_id);
@@ -1862,7 +1852,7 @@ impl PlayerData {
         if self.played_by_other_client(&id) {
             return false;
         }
-        if !GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Accounts {
             let mut group_id = players.get_group_id(client_id);
             if self.character_file.borrow().is_valid() {
                 players.cleanup(client_id);
@@ -1952,7 +1942,7 @@ impl PlayerData {
         .unwrap_or_default();
         let mut ini = IniReader::new();
         ini.open_text(&text);
-        if GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Slots {
             let mut game_ini = IniReader::new();
             game_ini.open_text(&text);
             GameServer::load_game_time(game_ini);
@@ -2060,7 +2050,7 @@ impl PlayerData {
         if let Some(writer) = SaveGameWriter::open(&path) {
             let template_path = FileSystem::join(
                 &exe_folder(),
-                if GameMode::is_single_player() {
+                if GameApi::session().saves == Saves::Slots {
                     "NewCharacter.fl"
                 } else {
                     "MPNewCharacter.fl"
@@ -2164,7 +2154,7 @@ impl PlayerData {
         }
         if created {
             self.reload_character(Some(&file_name));
-            if !GameMode::is_single_player() {
+            if GameApi::session().saves == Saves::Accounts {
                 ServerReport::log(&format!(
                     "Create character on account {} (\"{}\")\n",
                     self.account_name.borrow(),
@@ -2175,7 +2165,7 @@ impl PlayerData {
         created
     }
     pub fn reload_ship_data(&self) {
-        if !GameMode::is_multiplayer_server() {
+        if GameApi::session().saves == Saves::Slots {
             Log::error("ReloadShipData is not valid in single player");
         }
         self.base_2.set(self.last_base.get());

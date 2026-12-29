@@ -51,6 +51,7 @@ use crate::server::ControllerMessage;
 use crate::server::ControllersCreateParameters;
 use crate::server::GameApi;
 use crate::server::MissionMessageType;
+use crate::server::Saves;
 use crate::server::messages::GroupMemberRemovedMessage;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::messages::ObjectDestroyedMessage;
@@ -255,7 +256,7 @@ impl DestroyMission {
             }
         } else if let Some(save) = message_as::<WriteSaveMessage>(&controller) {
             let first_running = self.running_machines.base.borrow().first().copied();
-            if GameApi::single_player()
+            if GameApi::session().saves == Saves::Slots
                 && save.client == self.required_owner_player().client
                 && first_running.is_none_or(|machine| Self::find_encounter(machine).is_running())
             {
