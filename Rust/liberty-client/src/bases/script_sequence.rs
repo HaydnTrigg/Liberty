@@ -32,13 +32,13 @@ use liberty_game::common::BehaviorOfferKind;
 use liberty_game::common::Csys;
 use liberty_game::common::FormattedText;
 use liberty_game::common::GameConstants;
-use liberty_game::common::GameMode;
 use liberty_game::common::LoadingProgress;
 use liberty_game::common::OfferResponseType;
 use liberty_game::common::RoomId;
 use liberty_game::common::SequenceScriptType;
 use liberty_game::common::ThornScripts;
 use liberty_game::common::VisitState;
+use liberty_game::server::SessionSettings;
 use liberty_platform::Log;
 use liberty_platform::eq_ignore_case;
 use liberty_rendering::characters::DeformableObject;
@@ -252,8 +252,8 @@ impl ScriptSequence {
         Mouse::set_is_enabled(!shown);
     }
     fn on_offer_answered(&self, result: OfferAnswer) {
-        let group_mission =
-            !GameMode::is_single_player() && self.offer_kind.get() == BehaviorOfferKind::Mission;
+        let group_mission = SessionSettings::current().max_players > 1
+            && self.offer_kind.get() == BehaviorOfferKind::Mission;
 
         if result == OfferAnswer::Accepted {
             if !self.offer_dialog_answered.get() {
@@ -762,7 +762,7 @@ impl ScriptSequence {
             SequenceScriptType::Offer if self.offer_dialog_answered.get() => {
                 if !self.offer_accepted.get() {
                     self.find_next(&Self::NEXT_INDEX_DECLINED, 2)
-                } else if GameMode::is_single_player()
+                } else if SessionSettings::current().max_players == 1
                     || self.offer_kind.get() != BehaviorOfferKind::Mission
                 {
                     self.find_next(&Self::NEXT_INDEX_ACCEPTED, 3)

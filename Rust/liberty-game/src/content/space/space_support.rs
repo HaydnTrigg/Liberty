@@ -71,6 +71,7 @@ use crate::server::DestroyType;
 use crate::server::DockHostResponse;
 use crate::server::GameApi;
 use crate::server::Reputations;
+use crate::server::SessionSettings;
 use crate::server::messages::CommCompleteMessage;
 use crate::server::messages::DamageMessage;
 use crate::server::messages::DeathFuseMessage;
@@ -318,7 +319,7 @@ impl SpaceSupport {
         }
     }
     pub fn update_attitudes() {
-        let multiplayer = !GameApi::single_player();
+        let multiplayer = !SessionSettings::current().story;
         for system in SystemInfo::get_all().values() {
             let players = system.get_players().base.borrow().clone();
             for player in players {
@@ -1431,7 +1432,11 @@ impl ContentObject for SpaceSupport {
             Player::get_ship_id(request.client.get(), &mut ship);
             let classes = VectorSet::<u32>::new();
             if ShipClasses::get(ship, &classes) {
-                let mut terminal = if GameApi::single_player() { 0 } else { -1 };
+                let mut terminal = if SessionSettings::current().max_players == 1 {
+                    0
+                } else {
+                    -1
+                };
                 if DockPoints::pick_dock_point(&classes, request.object.get(), None, &mut terminal)
                     == DockHostResponse::ProceedDock
                 {

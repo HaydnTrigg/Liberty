@@ -12,6 +12,7 @@ use crate::content::VectorSet;
 use crate::content::random_missions::VignetteShipChoice;
 use crate::content::systems::SystemInfo;
 use crate::server::GameApi;
+use crate::server::SessionSettings;
 use crate::server::space::StarSystems;
 use crate::server::space::Zones;
 use glam::Vec3;
@@ -113,7 +114,7 @@ impl VignetteTables {
         for (rank, &size) in sizes.iter().enumerate().skip(1) {
             if size >= 1 {
                 let ships = VignetteShipChoice::new_rank_count(rank as i32, size);
-                let weight = if GameApi::single_player() {
+                let weight = if SessionSettings::current().max_players == 1 {
                     Self::single_player_size_weights()[size as usize]
                 } else {
                     Self::multiplayer_size_weights()[size as usize]

@@ -1150,18 +1150,16 @@ impl IServer for GameServer {
         launch.position.set(create.info.base.position.get());
         module.client().send_launch(client, &launch);
 
-        if !GameMode::is_single_player() {
-            module
-                .client()
-                .send_ship_group(client, ship, create.info.group_id.get());
+        module
+            .client()
+            .send_ship_group(client, ship, create.info.group_id.get());
 
-            let mut affiliation = ReputationGroupId::none();
-            let reputation = player.reputation_id.get();
-            ReputationVibe::get_affiliation(reputation, &mut affiliation, false);
-            module
-                .client()
-                .send_ship_affiliation(client, ship, affiliation);
-        }
+        let mut affiliation = ReputationGroupId::none();
+        let reputation = player.reputation_id.get();
+        ReputationVibe::get_affiliation(reputation, &mut affiliation, false);
+        module
+            .client()
+            .send_ship_affiliation(client, ship, affiliation);
 
         create.info.velocity.set(Vec3::new(0.0, 0.0, 0.0));
         create.info.base.id.set(ship);

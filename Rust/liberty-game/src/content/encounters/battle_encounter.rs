@@ -89,11 +89,12 @@ use crate::content::meta_behaviors::MetaBehaviorType;
 use crate::content::players::ContentPlayer;
 use crate::content::space::NpcGroups;
 use crate::server::DestroyType;
-use crate::server::GameApi;
 use crate::server::MissionMessageType;
+use crate::server::SessionSettings;
 use crate::server::ShipAi;
 use crate::server::ShipAiOperation;
 use crate::server::ShipAiSetZoneBehaviorParameters;
+use crate::server::SystemLifetime;
 use crate::server::ZoneMode;
 use crate::server::messages::CharacterLoadedMessage;
 use crate::server::messages::DockedMessage;
@@ -263,7 +264,7 @@ impl BattleEncounter {
             return true;
         }
         if let Some(docked) = StateMachineEvents::get_controller_message::<DockedMessage>(event) {
-            if GameApi::single_player()
+            if SessionSettings::current().system_lifetime == SystemLifetime::UnloadWhenEmpty
                 && self.base.engaged.get()
                 && let Some(player) = ContentPlayer::find_by_ship(docked.ship.get())
             {
@@ -355,11 +356,13 @@ impl BattleEncounter {
                         &self.group(),
                         Some(player),
                     );
-                self.base.failure_reason.set(if GameApi::single_player() {
-                    MissionFailureReason::PlayerDied
-                } else {
-                    MissionFailureReason::GroupLivesExhausted
-                });
+                self.base
+                    .failure_reason
+                    .set(if SessionSettings::current().max_players == 1 {
+                        MissionFailureReason::PlayerDied
+                    } else {
+                        MissionFailureReason::GroupLivesExhausted
+                    });
                 self.set_state_encounter_state(EncounterState::Failed);
             }
             return true;
@@ -460,11 +463,13 @@ impl BattleEncounter {
                         &self.group(),
                         self.get_trigger_player(&give_up).as_ref(),
                     );
-                self.base.failure_reason.set(if GameApi::single_player() {
-                    MissionFailureReason::RanFromBattle
-                } else {
-                    MissionFailureReason::GroupRanFromBattle
-                });
+                self.base
+                    .failure_reason
+                    .set(if SessionSettings::current().max_players == 1 {
+                        MissionFailureReason::RanFromBattle
+                    } else {
+                        MissionFailureReason::GroupRanFromBattle
+                    });
                 self.set_state_encounter_state(EncounterState::Failed);
                 self.players_left_time.set(-1.0);
             }

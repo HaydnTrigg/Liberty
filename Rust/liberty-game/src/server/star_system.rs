@@ -22,7 +22,6 @@ use crate::common::Equip;
 use crate::common::EquipType;
 use crate::common::EquipmentItem;
 use crate::common::EquippedObject;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::GeometrySphere;
 use crate::common::GoodList;
@@ -341,9 +340,7 @@ impl StarSystem {
         let observer = Observer::new(client, module.players.get(client).network_quality.get());
         self.observers.borrow_mut().push(observer.clone());
 
-        if !GameMode::is_single_player() {
-            module.players.send_system_id(client, self.get_id());
-        }
+        module.players.send_system_id(client, self.get_id());
         let vibe = module.players.get(client).get_reputation();
 
         let solars = self.solars.borrow().clone();

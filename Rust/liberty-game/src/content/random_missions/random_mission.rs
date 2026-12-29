@@ -59,6 +59,8 @@ use crate::server::GameApi;
 use crate::server::MissionMessageType;
 use crate::server::ObjectiveKind;
 use crate::server::ObjectiveState;
+use crate::server::SessionSettings;
+use crate::server::SystemLifetime;
 use crate::server::messages::AbortMissionMessage;
 use crate::server::messages::CharacterLoadedMessage;
 use crate::server::messages::GroupMemberAddedMessage;
@@ -594,7 +596,7 @@ pub fn random_mission_efresh_player_objectives<This: RandomMission + ?Sized>(
     let mut players_left_changed = false;
     this.update_route_objectives(&player, &mut route_changed);
     this.update_position_objective(&player, &mut position_changed);
-    if !GameApi::single_player() {
+    if SessionSettings::current().max_players > 1 {
         this.update_players_left_objective(&player, &mut players_left_changed);
     }
     if position_changed || route_changed || players_left_changed {
@@ -823,7 +825,8 @@ pub fn random_mission_handle_event<This: RandomMission + ?Sized>(
         }
         return true;
     } else if let Some(heartbeat) = message_as::<HeartbeatMessage>(&message) {
-        if (!GameApi::single_player() || this.required_owner_player().ship.borrow().is_some())
+        if (SessionSettings::current().system_lifetime == SystemLifetime::Persistent
+            || this.required_owner_player().ship.borrow().is_some())
             && base.elapsed.get() != -1.0
         {
             if base.elapsed.get() >= time_limit() {
@@ -845,7 +848,7 @@ pub fn random_mission_handle_event<This: RandomMission + ?Sized>(
             .borrow()
             .contains_key(&destroyed.owner_player.get());
         if contains && this.decrement_players_left() <= 0 {
-            this.mission_failed(if GameApi::single_player() {
+            this.mission_failed(if SessionSettings::current().max_players == 1 {
                 MissionFailureReason::PlayerDied
             } else {
                 MissionFailureReason::GroupLivesExhausted

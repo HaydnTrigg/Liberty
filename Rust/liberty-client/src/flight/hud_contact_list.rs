@@ -76,7 +76,6 @@ use liberty_game::common::EquippedObject;
 use liberty_game::common::EquippedObjectBase;
 use liberty_game::common::FormattedStringIds;
 use liberty_game::common::FormattedText;
-use liberty_game::common::GameMode;
 use liberty_game::common::GeometrySphere;
 use liberty_game::common::ObjectId;
 use liberty_game::common::ObjectType;
@@ -95,6 +94,7 @@ use liberty_game::common::StringId;
 use liberty_game::common::SubObjectIds;
 use liberty_game::common::SystemId;
 use liberty_game::common::Universe;
+use liberty_game::server::SessionSettings;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::OnceCell;
@@ -1206,7 +1206,7 @@ impl Window3D for HudContactList {
         self.all_button
             .get()
             .unwrap()
-            .set_shown(!GameMode::is_single_player());
+            .set_shown(SessionSettings::current().max_players > 1);
 
         let _ = self.scroll.set(self.create_scroll(
             Some("ContactListScroll"),

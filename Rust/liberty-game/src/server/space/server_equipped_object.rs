@@ -35,7 +35,6 @@ use crate::common::ExternalEquip;
 use crate::common::ExternalEquipBase;
 use crate::common::Fuse;
 use crate::common::GameConstants;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::GunEquip;
 use crate::common::Hierarchy;
@@ -2374,7 +2373,10 @@ pub fn server_equipped_object_object_destroyed<This: ServerEquippedObject + ?Siz
                     return false;
                 }
             }
-        } else if !GameMode::is_single_player() && r#type == DestroyType::Fuse && this.is_player() {
+        } else if SessionSettings::current().max_players > 1
+            && r#type == DestroyType::Fuse
+            && this.is_player()
+        {
             ServerChat::send_group_message_to_all(
                 GroupMessageType::MemberDied,
                 this.get_owner_player(),
