@@ -6,6 +6,15 @@ pub struct StreamRanges {
     pub margin: f32,
 }
 
+impl StreamRanges {
+    pub const UNLIMITED: StreamRanges = StreamRanges {
+        object: f32::INFINITY,
+        player: f32::INFINITY,
+        group: f32::INFINITY,
+        margin: 0.1,
+    };
+}
+
 impl Default for StreamRanges {
     fn default() -> Self {
         Self {

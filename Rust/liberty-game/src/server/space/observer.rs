@@ -7,7 +7,6 @@ use crate::common::Equip;
 use crate::common::EquipType;
 use crate::common::EquipmentItemVector;
 use crate::common::EquippedObject;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::Guided;
 use crate::common::GunEquip;
@@ -630,10 +629,6 @@ impl Observer {
         let Some(object) = object else {
             return true;
         };
-        if GameMode::is_single_player() {
-            return true;
-        }
-
         let owner = object.common_simple_object().get_owner_player();
         if owner == self.client {
             return true;
