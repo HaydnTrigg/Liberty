@@ -8,6 +8,7 @@ use liberty_client::remote_server::RemoteServerModule;
 use liberty_game::common::BaseId;
 use liberty_game::network::PacketType;
 use liberty_game::server::ServerStartupInfo;
+use liberty_game::server::SessionSettings;
 use std::cell::RefCell;
 use std::fmt::Write;
 use std::rc::Rc;
@@ -29,7 +30,10 @@ pub fn connect(out: &Rc<RefCell<String>>) {
     let startup = ServerStartupInfo::new();
     *startup.client.borrow_mut() = Some(GameClient::instance());
     *startup.chat_client.borrow_mut() = Some(GameClient::instance());
-    startup.max_players.set(1);
+    startup.session.set(SessionSettings {
+        max_players: 1,
+        ..SessionSettings::DEDICATED_SERVER
+    });
     assert!(ClientMain::server().startup(&startup), "the server starts");
 }
 

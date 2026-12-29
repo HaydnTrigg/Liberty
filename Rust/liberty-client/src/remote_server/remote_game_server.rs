@@ -263,7 +263,7 @@ impl IServer for RemoteGameServer {
             return false;
         };
 
-        let started = client.startup(startup.max_players.get() as u32, startup.port.get() as u32);
+        let started = client.startup(startup.session.get().max_players, startup.port.get() as u32);
         if started {
             let factory = PacketFactory::get_or_create(
                 &mut RemoteServerModule::current().packet_factory.borrow_mut(),

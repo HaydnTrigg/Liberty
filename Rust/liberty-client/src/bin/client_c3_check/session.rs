@@ -11,7 +11,7 @@ use liberty_engine::scene::SceneEngine;
 use liberty_files::DataFolder;
 use liberty_game::common::{BaseDataList, DataConfig, GameMode, NewCharacterOptions, Timing};
 use liberty_game::network::PacketType;
-use liberty_game::server::{NewCharacterRequest, ServerStartupInfo};
+use liberty_game::server::{NewCharacterRequest, ServerStartupInfo, SessionSettings};
 
 type Lines = Rc<RefCell<String>>;
 
@@ -145,7 +145,10 @@ async fn play(server: Rc<ServerInfo>, lines: Lines) -> bool {
     let startup = ServerStartupInfo::new();
     *startup.client.borrow_mut() = Some(GameClient::instance());
     *startup.chat_client.borrow_mut() = Some(GameClient::instance());
-    startup.max_players.set(1);
+    startup.session.set(SessionSettings {
+        max_players: 1,
+        ..SessionSettings::DEDICATED_SERVER
+    });
     if !ClientMain::server().startup(&startup) {
         return false;
     }

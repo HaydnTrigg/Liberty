@@ -292,7 +292,7 @@ impl SpacePop {
             }
         }
         let mut most = density as i32;
-        if GameApi::system_lifetime() == SystemLifetime::Persistent {
+        if GameApi::session().system_lifetime == SystemLifetime::Persistent {
             most -= NpcGroups::count_ships_in_view(system, place, NpcRanges::DENSITY, 0.0, &[]);
         }
         let mut zone_shares = Vec::new();

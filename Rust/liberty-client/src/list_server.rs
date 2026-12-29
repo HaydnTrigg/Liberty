@@ -18,7 +18,7 @@ use liberty_game::common::StringId;
 use liberty_game::common::TextConversions;
 use liberty_game::server::LoginResponseCode;
 use liberty_game::server::ServerStartupInfo;
-use liberty_game::server::SystemLifetime;
+use liberty_game::server::SessionSettings;
 use liberty_network::ConnectResult;
 use liberty_network::Guid;
 use liberty_network::NetworkAddress;
@@ -39,7 +39,6 @@ impl ListServer {
     const ERROR_BANNED: StringId = StringId(1858);
     const ERROR_ACCOUNT_LOCKED: StringId = StringId(1859);
     const ERROR_ACCOUNT_IN_USE: StringId = StringId(1875);
-    pub const STARTUP_MAX_PLAYERS: i32 = 1;
     const LOCAL_SERVER_DLL_SIZE: u32 = 32;
     pub fn with_local_server_dll<R>(f: impl FnOnce(&RefCell<String>) -> R) -> R {
         LIST_SERVER_LOCAL_SERVER_DLL.with(f)
@@ -66,11 +65,9 @@ impl ListServer {
         let startup = ServerStartupInfo::new();
         *startup.client.borrow_mut() = Some(GameClient::instance());
         *startup.chat_client.borrow_mut() = Some(GameClient::instance());
-        startup.max_players.set(Self::STARTUP_MAX_PLAYERS);
+        startup.session.set(SessionSettings::SINGLE_PLAYER);
         startup.allow_new_players.set(true);
-        startup.allow_pvp.set(true);
         startup.multiple_characters.set(true);
-        startup.system_lifetime.set(SystemLifetime::UnloadWhenEmpty);
         *startup.ini_path.borrow_mut() = ini_file.to_string();
         startup.port.set(Protocol::DEFAULT_PORT);
         ClientMain::server().startup(&startup)

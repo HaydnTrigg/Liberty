@@ -494,7 +494,7 @@ impl StarSystem {
         self.shutdown_if_empty();
     }
     fn shutdown_if_empty(&self) {
-        if ServerModule::current().system_lifetime.get() == SystemLifetime::UnloadWhenEmpty
+        if ServerModule::current().session.get().system_lifetime == SystemLifetime::UnloadWhenEmpty
             && self.observers.borrow().is_empty()
         {
             self.shutdown();
@@ -1077,7 +1077,7 @@ impl StarSystem {
                 let Some(object) = self.find(id).filter(|object| !object.is_dead()) else {
                     continue;
                 };
-                if !module.allow_pvp.get()
+                if !module.session.get().pvp
                     && attacker
                         .as_ref()
                         .is_some_and(|attacker| attacker.is_player())
@@ -1830,7 +1830,7 @@ impl StarSystem {
         );
         let target = self.find(collision.target.get());
         let attacker = self.find(collision.attacker.get());
-        if !ServerModule::current().allow_pvp.get()
+        if !ServerModule::current().session.get().pvp
             && attacker
                 .as_ref()
                 .is_some_and(|attacker| attacker.is_player())
@@ -1897,7 +1897,7 @@ impl StarSystem {
         object: Option<&Rc<dyn ServerObject>>,
     ) {
         let other = self.find(collision.attacker);
-        if !ServerModule::current().allow_pvp.get()
+        if !ServerModule::current().session.get().pvp
             && other.as_ref().is_some_and(|other| other.is_player())
             && object.is_none_or(|object| object.is_player())
         {

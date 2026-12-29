@@ -7,6 +7,7 @@ use liberty_client::{ClientMain, GameClient, LoginManager, Modal, ServerInfo, Wa
 use liberty_game::common::{GameMode, Timing};
 use liberty_game::network::PacketType;
 use liberty_game::server::ServerStartupInfo;
+use liberty_game::server::SessionSettings;
 
 use crate::network_probe::sleep;
 use crate::page::report;
@@ -78,7 +79,10 @@ pub async fn run(server: &str, list: Option<&str>) -> bool {
     let startup = ServerStartupInfo::new();
     *startup.client.borrow_mut() = Some(GameClient::instance());
     *startup.chat_client.borrow_mut() = Some(GameClient::instance());
-    startup.max_players.set(1);
+    startup.session.set(SessionSettings {
+        max_players: 1,
+        ..SessionSettings::DEDICATED_SERVER
+    });
     if !ClientMain::server().startup(&startup) {
         report("client: the remote server module did not start");
         return false;

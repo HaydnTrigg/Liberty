@@ -28,6 +28,7 @@ use crate::server::MissionMessageType;
 use crate::server::MissionObjectiveText;
 use crate::server::ObjectiveState;
 use crate::server::RequestSpaceScriptPacket;
+use crate::server::SessionSettings;
 use crate::server::SetCameraPacket;
 use crate::server::SetDirectivePacket;
 use crate::server::SetMissionMessagePacket;
@@ -195,6 +196,11 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
                     .result
                     .set(LoginResponseCode::from_bits(generator.pick(7) as u32));
+                packet.session.set(if generator.pick(2) == 0 {
+                    SessionSettings::SINGLE_PLAYER
+                } else {
+                    SessionSettings::DEDICATED_SERVER
+                });
                 packet
             },
             || LoginResponsePacket::new(),
