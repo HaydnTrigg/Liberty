@@ -80,6 +80,7 @@ use liberty_game::common::StringId;
 use liberty_game::common::Timing;
 use liberty_game::server::IChatServer;
 use liberty_game::server::IServer;
+use liberty_game::server::SessionSettings;
 use liberty_graphics::RenderPipelineRef;
 use liberty_platform::Cursor;
 use liberty_platform::DialogResult;
@@ -119,6 +120,7 @@ thread_local! {
     static CLIENT_MAIN_CLIENT_VERSION: Cell<u32> = Cell::new(Default::default());
     static CLIENT_MAIN_ZERO_DIFFICULTY_SCALE: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_MUTED: Cell<bool> = Cell::new(Default::default());
+    static CLIENT_MAIN_SESSION: Cell<SessionSettings> = const { Cell::new(SessionSettings::SINGLE_PLAYER) };
     static CLIENT_MAIN_MOVIES: Cell<Option<bool>> = const { Cell::new(None) };
     static CLIENT_MAIN_SERVER_CONNECTED: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_SERVER_CONNECTION_LOST: Cell<bool> = Cell::new(Default::default());
@@ -214,6 +216,12 @@ impl ClientMain {
     }
     pub fn set_zero_difficulty_scale(value: bool) {
         CLIENT_MAIN_ZERO_DIFFICULTY_SCALE.with(|cell| cell.set(value));
+    }
+    pub fn session() -> SessionSettings {
+        CLIENT_MAIN_SESSION.with(Cell::get)
+    }
+    pub fn set_session(value: SessionSettings) {
+        CLIENT_MAIN_SESSION.with(|cell| cell.set(value));
     }
     pub fn muted() -> bool {
         CLIENT_MAIN_MUTED.with(Cell::get)

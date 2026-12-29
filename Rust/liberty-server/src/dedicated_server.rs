@@ -13,7 +13,7 @@ use liberty_game::GameRandom;
 use liberty_game::common::{GameMode, ServerClock, Timing};
 use liberty_game::network::ClientStub;
 use liberty_game::server::{
-    IChatClient, IClient, IServer, ServerCensus, ServerModule, ServerStartupInfo, SystemLifetime,
+    IChatClient, IClient, IServer, ServerCensus, ServerModule, ServerStartupInfo, SessionSettings,
 };
 use liberty_network::{NetworkAddress, Protocol};
 use liberty_platform::{
@@ -377,12 +377,14 @@ impl DedicatedServer {
         *info.client.borrow_mut() = Some(client);
         *info.chat_client.borrow_mut() = Some(chat_client);
         *info.ini_path.borrow_mut() = ini_path.to_string();
-        info.max_players.set(config.max_players);
+        info.session.set(SessionSettings {
+            max_players: config.max_players as u32,
+            pvp: config.allow_pvp,
+            ..SessionSettings::DEDICATED_SERVER
+        });
         info.port.set(self.port);
-        info.allow_pvp.set(config.allow_pvp);
         info.allow_new_players.set(config.allow_new_players);
         info.multiple_characters.set(config.multiple_characters);
-        info.system_lifetime.set(SystemLifetime::Persistent);
         info.max_network_quality.set(config.max_network_quality);
         info.stream_ranges.set(config.stream_ranges);
         info

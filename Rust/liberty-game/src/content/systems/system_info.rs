@@ -1293,7 +1293,7 @@ impl SystemInfo {
         self.player_changed();
     }
     pub fn player_changed(&self) {
-        if GameApi::system_lifetime() == SystemLifetime::UnloadWhenEmpty {
+        if GameApi::session().system_lifetime == SystemLifetime::UnloadWhenEmpty {
             self.despawn_all();
         }
     }

@@ -9,9 +9,9 @@ use crate::server::ControllerTimer;
 use crate::server::IChatClient;
 use crate::server::IClient;
 use crate::server::Reputations;
+use crate::server::SessionSettings;
 use crate::server::StarSystem;
 use crate::server::StreamRanges;
-use crate::server::SystemLifetime;
 use crate::server::bases::BaseDatabase;
 use crate::server::bases::BasePosition;
 use crate::server::bases::IdAllocator;
@@ -59,8 +59,7 @@ pub struct ServerModule {
     pub client: RefCell<Option<Rc<dyn IClient>>>,
     pub chat_client: RefCell<Option<Rc<dyn IChatClient>>>,
     pub initial_world: RefCell<String>,
-    pub allow_pvp: Cell<bool>,
-    pub system_lifetime: Cell<SystemLifetime>,
+    pub session: Cell<SessionSettings>,
     pub max_network_quality: Cell<NetworkQuality>,
     pub stream_ranges: Cell<StreamRanges>,
     pub players: Rc<PlayerDatabase>,
@@ -113,8 +112,7 @@ impl ServerModule {
             client: RefCell::new(None),
             chat_client: RefCell::new(None),
             initial_world: RefCell::new(String::new()),
-            allow_pvp: Cell::new(true),
-            system_lifetime: Cell::new(SystemLifetime::default()),
+            session: Cell::new(SessionSettings::default()),
             max_network_quality: Cell::new(NetworkQuality::High),
             stream_ranges: Cell::new(StreamRanges::default()),
             players: PlayerDatabase::new(),

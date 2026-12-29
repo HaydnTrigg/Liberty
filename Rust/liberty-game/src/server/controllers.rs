@@ -1,9 +1,9 @@
 use crate::GameRandom;
 use crate::LinkedListNode;
-use crate::common::GameMode;
 use crate::common::IdMaker;
 use crate::common::LoadingProgress;
 use crate::common::NicknameId;
+use crate::content::StoryLauncher;
 use crate::server::ControllerEntry;
 use crate::server::ControllerMessage;
 use crate::server::ControllerMessageBase;
@@ -203,12 +203,11 @@ impl Controllers {
             return;
         }
 
+        let story = ServerModule::current().session.get().story;
         while ini.read_header() {
             LoadingProgress::refresh();
 
-            if !(ini.is_header("Initial SP DLLs") && GameMode::is_single_player())
-                && !(ini.is_header("Initial MP DLLs") && !GameMode::is_single_player())
-            {
+            if !ini.is_header("Initial DLLs") {
                 continue;
             }
 
@@ -218,6 +217,9 @@ impl Controllers {
                 } else if ini.is_value("DLL") {
                     let dll = ini.get_string(0);
                     let name = ini.get_string(1);
+                    if !story && eq_ignore_case(&name, StoryLauncher::NAME) {
+                        continue;
+                    }
                     let order = ini.get_string(2);
 
                     let mut priority = ControllersPriority::PriorityNormal;

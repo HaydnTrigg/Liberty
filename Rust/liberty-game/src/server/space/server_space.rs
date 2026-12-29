@@ -13,7 +13,6 @@ use crate::server::ControllerMessage;
 use crate::server::Controllers;
 use crate::server::ServerModule;
 use crate::server::StarSystem;
-use crate::server::SystemLifetime;
 use crate::server::messages::FreeTerminalMessage;
 use crate::server::messages::ObjectDestroyedMessage;
 use crate::server::messages::PhantomEnterMessage;
@@ -60,10 +59,7 @@ impl ServerSpace {
         }
         object
     }
-    pub fn startup(allow_pvp: bool, system_lifetime: SystemLifetime) {
-        let module = ServerModule::current();
-        module.allow_pvp.set(allow_pvp);
-        module.system_lifetime.set(system_lifetime);
+    pub fn startup() {
         crate::server::space::SystemDatabase::startup();
         crate::server::space::ServerFuseDatabase::load();
     }

@@ -449,8 +449,10 @@ impl IServer for GameServer {
         if NicknameId::create(Some(Self::GAME_NAME)) == 0 {
             return false;
         }
+        let session = startup.session.get();
+        module.session.set(session);
         module.players.initialize(
-            startup.max_players.get() as u32,
+            session.max_players,
             startup.allow_new_players.get(),
             startup.multiple_characters.get(),
         );
@@ -484,14 +486,14 @@ impl IServer for GameServer {
             BaseDatabase::startup_bases();
 
             LoadingProgress::refresh();
-            ServerSpace::startup(startup.allow_pvp.get(), startup.system_lifetime.get());
+            ServerSpace::startup();
 
             LoadingProgress::refresh();
         }
 
         let started = module
             .client()
-            .startup(startup.max_players.get() as u32, startup.port.get() as u32);
+            .startup(session.max_players, startup.port.get() as u32);
 
         LoadingProgress::refresh();
         result && started
@@ -579,6 +581,7 @@ impl IServer for GameServer {
         }
 
         let response = LoginResponsePacket::new();
+        response.session.set(module.session.get());
         response.result.set(module.players.login(request, client));
         if response.result.get() == LoginResponseCode::Accepted {
             module.players.get(client).network_quality.set(

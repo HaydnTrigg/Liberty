@@ -350,6 +350,7 @@ impl LoginManager {
     }
     pub fn on_login_response(&self, response: &Rc<LoginResponsePacket>) {
         self.login_response.set(response.result.get());
+        ClientMain::set_session(response.session.get());
         self.login_answered.set(true);
     }
     pub async fn request_characters(&self) -> WaitResult {
