@@ -18,6 +18,7 @@ use crate::server::ControllerMessage;
 use crate::server::Controllers;
 use crate::server::ControllersCreateParameters;
 use crate::server::GameApi;
+use crate::server::Saves;
 use crate::server::messages::BaseEnterMessage;
 use crate::server::messages::CharacterLoadedMessage;
 use crate::server::messages::WriteSaveMessage;
@@ -103,7 +104,9 @@ impl Mission for Mission01a {
                 self.update_result();
             }
         } else if let Some(save) = message_as::<WriteSaveMessage>(message) {
-            if save.client == self.required_owner_player().client && GameApi::single_player() {
+            if save.client == self.required_owner_player().client
+                && GameApi::session().saves == Saves::Slots
+            {
                 mission_base_on_message(self, message);
                 if self.docked.get() {
                     let mut file = save.file.borrow_mut();

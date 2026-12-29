@@ -2,7 +2,6 @@ use crate::Arrays;
 use crate::GameRandom;
 use crate::Text;
 use crate::common::ClientId;
-use crate::common::GameMode;
 use crate::common::GamePaths;
 use crate::common::ObjectId;
 use crate::common::PlayerAccount;
@@ -10,10 +9,12 @@ use crate::common::SystemId;
 use crate::server::ControllerMessage;
 use crate::server::Controllers;
 use crate::server::FixedField;
+use crate::server::GameApi;
 use crate::server::IServer;
 use crate::server::LoginRequest;
 use crate::server::LoginResponseCode;
 use crate::server::NewCharacterRequest;
+use crate::server::Saves;
 use crate::server::ServerModule;
 use crate::server::ServerReport;
 use crate::server::TradeResult;
@@ -192,7 +193,7 @@ impl PlayerDatabase {
         self.max_players.set(max_players);
         *self.slots.borrow_mut() = Arrays::new_make(max_players as i32, &mut || PlayerData::new());
         let accounts_path = PlayerFiles::get_accounts_path();
-        if !GameMode::is_multiplayer_server() {
+        if GameApi::session().saves == Saves::Slots {
             return;
         }
         GamePaths::create_directory(&accounts_path);
@@ -284,7 +285,7 @@ impl PlayerDatabase {
         Self::load_cheat_message();
     }
     pub fn build_local_user_directory(&self) {
-        if GameMode::is_multiplayer_server() {
+        if GameApi::session().saves == Saves::Accounts {
             GamePaths::create_directory(&PlayerFiles::get_accounts_path());
         }
     }
@@ -310,7 +311,7 @@ impl PlayerDatabase {
             self.delete_account(name);
             return false;
         }
-        if !GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Accounts {
             ServerReport::log(&format!("Create account {} \"{}\"\n", name, directory));
         }
         let created = Account::new();
@@ -335,7 +336,7 @@ impl PlayerDatabase {
             ));
         }
         let _ = FileSystem::delete_directory(&directory, false);
-        if !GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Accounts {
             ServerReport::log(&format!("Delete account {} \"{}\"\n", name, directory));
         }
         if let Some(account) = account {
@@ -419,7 +420,7 @@ impl PlayerDatabase {
         {
             return LoginResponseCode::NoPlayer;
         }
-        if !GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Accounts {
             let name = PlayerFiles::read_account_name_file(&PlayerFiles::make_path(
                 Some(&directory),
                 Some("name"),
@@ -435,7 +436,7 @@ impl PlayerDatabase {
     fn create_requested_account(&self, request: &Rc<LoginRequest>) -> bool {
         let account = request.account.borrow().clone();
         let directory = PlayerFiles::get_account_path(&account);
-        if GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Slots {
             if !FileSystem::exists(&directory) {
                 GamePaths::create_directory(&directory);
             }
@@ -494,7 +495,7 @@ impl PlayerDatabase {
     }
     pub fn logout(&self, client: ClientId) {
         let player = self.get(client);
-        if !GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Accounts {
             player.save();
         }
         self.cleanup(client);
@@ -517,7 +518,7 @@ impl PlayerDatabase {
         let mut account_name = player.account_name.borrow().clone();
         let account = self.find_account_from_name(&mut account_name);
         if let Some(account) = account
-            && !GameMode::is_single_player()
+            && GameApi::session().saves == Saves::Accounts
         {
             ServerReport::log(&format!(
                 "Logout on account {} (\"{}\")\n",
@@ -579,7 +580,7 @@ impl PlayerDatabase {
         }
     }
     pub fn load_cheat_message() {
-        if GameMode::is_single_player() {
+        if GameApi::session().saves == Saves::Slots {
             return;
         }
         let path = FileSystem::join(&exe_folder(), "CheatMessage.txt");

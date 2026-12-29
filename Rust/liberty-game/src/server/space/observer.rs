@@ -34,6 +34,7 @@ use crate::server::DestroyObjectPacket;
 use crate::server::DestroyType;
 use crate::server::ExplodeAsteroidMinePacket;
 use crate::server::LandPacket;
+use crate::server::Saves;
 use crate::server::ServerModule;
 use crate::server::SetTargetRequest;
 use crate::server::ShipCreateInfo;
@@ -572,7 +573,7 @@ impl Observer {
         let module = ServerModule::current();
         let own = ship == module.players.get(self.client).ship.get();
         if created || own {
-            if !GameMode::is_single_player() && own {
+            if module.session.get().saves == Saves::Accounts && own {
                 module.players.get(self.client).save();
             }
             module.client().send_land(self.client, &packet);

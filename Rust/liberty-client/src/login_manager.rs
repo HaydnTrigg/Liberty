@@ -37,6 +37,7 @@ use liberty_game::server::LoginRequest;
 use liberty_game::server::LoginResponseCode;
 use liberty_game::server::LoginResponsePacket;
 use liberty_game::server::NewCharacterRequest;
+use liberty_game::server::Saves;
 use liberty_network::AddressFamily;
 use liberty_network::ConnectResult;
 use liberty_network::Guid;
@@ -470,7 +471,7 @@ impl LoginManager {
         let characters = self.characters.borrow().clone();
         for character in &characters {
             let same_name = AsciiLowerCaseComparer::equals(&character.name.borrow(), &wanted);
-            if !GameMode::is_single_player() {
+            if ClientMain::session().saves == Saves::Accounts {
                 if same_name {
                     found = Some(character.clone());
                     break;

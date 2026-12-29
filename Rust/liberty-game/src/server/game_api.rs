@@ -24,6 +24,7 @@ use crate::content::ContentModule;
 use crate::server::ControllerMessage;
 use crate::server::ControllerTimer;
 use crate::server::Controllers;
+use crate::server::Saves;
 use crate::server::ServerModule;
 use crate::server::SessionSettings;
 use crate::server::messages::TimerExpiredMessage;
@@ -350,7 +351,7 @@ impl GameApi {
     }
     pub fn save(client: ClientId, description: StringId) {
         let module = ServerModule::current();
-        if GameMode::is_single_player() && module.players.is_logged_in(client) {
+        if module.session.get().saves == Saves::Slots && module.players.is_logged_in(client) {
             if description == FormattedStringIds::IDS_SPACE {
                 module.players.get(client).save();
             } else {

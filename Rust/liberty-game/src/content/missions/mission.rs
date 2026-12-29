@@ -108,6 +108,7 @@ use crate::server::GameApi;
 use crate::server::ObjectiveKind;
 use crate::server::ObjectiveState;
 use crate::server::Reputations;
+use crate::server::Saves;
 use crate::server::ShipAi;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::ShipAiOperation;
@@ -3135,7 +3136,7 @@ pub fn mission_on_message<This: Mission + ?Sized>(
     } else if let Some(save_data) = message_as::<WriteSaveMessage>(message) {
         if ContentPlayer::find(mission.owner_client.get()).is_some()
             && save_data.client == mission.owner_client.get()
-            && GameApi::single_player()
+            && GameApi::session().saves == Saves::Slots
             && !mission.at_save_point.get()
         {
             if this.required_owner_player().ship.borrow().is_some() {

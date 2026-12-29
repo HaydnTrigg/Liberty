@@ -90,6 +90,7 @@ use crate::server::NewShipInfo;
 use crate::server::ObjectCollisionInfo;
 use crate::server::ObjectUpdateInfo;
 use crate::server::ReputationRelation;
+use crate::server::Saves;
 use crate::server::ServerChat;
 use crate::server::ServerModule;
 use crate::server::ServerStartupInfo;
@@ -478,7 +479,7 @@ impl IServer for GameServer {
             Controllers::load(&ini_path);
 
             LoadingProgress::refresh();
-            if !GameMode::is_single_player() {
+            if module.session.get().saves == Saves::Accounts {
                 Self::load_initial_world();
             }
 
@@ -574,7 +575,7 @@ impl IServer for GameServer {
     }
     fn login(&self, request: &Rc<LoginRequest>, client: ClientId) {
         let module = ServerModule::current();
-        if !GameMode::is_single_player()
+        if module.session.get().saves == Saves::Accounts
             && module.players.get(client).client.get() != ClientId::none()
         {
             return;
@@ -852,7 +853,7 @@ impl IServer for GameServer {
         message.base.base.client.set(client);
         send(message);
 
-        if !GameMode::is_single_player() {
+        if module.session.get().saves == Saves::Accounts {
             player.update_worth();
             player.store_landing_equipment();
         }
@@ -1370,7 +1371,7 @@ impl IServer for GameServer {
     }
     fn save_game(&self, id: CharacterId, description: Option<&str>, client: ClientId) {
         let module = ServerModule::current();
-        if GameMode::is_single_player()
+        if module.session.get().saves == Saves::Slots
             && module.players.is_logged_in(client)
             && !module.players.get(client).ship.get().is_valid()
         {
@@ -1382,7 +1383,7 @@ impl IServer for GameServer {
     }
     fn mission_save_b(&self, client: ClientId, save_string_id: StringId) {
         let module = ServerModule::current();
-        if GameMode::is_single_player() && module.players.is_logged_in(client) {
+        if module.session.get().saves == Saves::Slots && module.players.is_logged_in(client) {
             module.players.get(client).save_string_id(save_string_id);
         }
     }
@@ -1929,7 +1930,7 @@ impl IServer for GameServer {
     }
     fn request_difficulty_scale(&self, scale: f32, client: ClientId) {
         let module = ServerModule::current();
-        if GameMode::is_single_player() && module.players.is_logged_in(client) {
+        if module.session.get().difficulty && module.players.is_logged_in(client) {
             module.players.get(client).set_difficulty_scale(scale);
         }
     }

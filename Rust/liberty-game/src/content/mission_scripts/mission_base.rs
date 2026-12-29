@@ -87,6 +87,7 @@ use crate::server::GameApi;
 use crate::server::MissionMessageType;
 use crate::server::ObjectiveState;
 use crate::server::Reputations;
+use crate::server::Saves;
 use crate::server::ShipAi;
 use crate::server::ShipAiDirectivePriority;
 use crate::server::ShipAiOperation;
@@ -1466,7 +1467,9 @@ pub fn mission_base_on_message<This: MissionBase + ?Sized>(
         this.on_system_enter(&enter);
         this.show_reputation_offer(&enter);
     } else if let Some(save_data) = message_as::<WriteSaveMessage>(message) {
-        if save_data.client == mission.owner_client.get() && GameApi::single_player() {
+        if save_data.client == mission.owner_client.get()
+            && GameApi::session().saves == Saves::Slots
+        {
             let mut file = take_text(&save_data.file);
             write_line(&mut file, "");
             write_line(&mut file, "[MissionState]");
