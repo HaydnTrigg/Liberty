@@ -89,6 +89,7 @@ use crate::server::NewCharacterRequest;
 use crate::server::NewShipInfo;
 use crate::server::ObjectCollisionInfo;
 use crate::server::ObjectUpdateInfo;
+use crate::server::RankSource;
 use crate::server::ReputationRelation;
 use crate::server::Saves;
 use crate::server::ServerChat;
@@ -1633,7 +1634,7 @@ impl IServer for GameServer {
     fn request_rank_level(&self, client: ClientId) {
         let module = ServerModule::current();
         if module.players.is_logged_in(client) {
-            let level = if GameMode::is_single_player() {
+            let level = if module.session.get().rank_source == RankSource::Story {
                 module.players.get(client).get_rank()
             } else {
                 -1
