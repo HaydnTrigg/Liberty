@@ -296,13 +296,12 @@ impl GameServer {
         }
     }
     pub fn may_outfit(client: ClientId) -> bool {
-        GameMode::is_single_player()
-            || ServerModule::current()
-                .players
-                .get(client)
-                .entered_base
-                .get()
-                != BaseId::none()
+        ServerModule::current()
+            .players
+            .get(client)
+            .entered_base
+            .get()
+            != BaseId::none()
     }
     fn projectile_owner(object: &Rc<dyn ServerObject>) -> Option<ObjectId> {
         let common: Rc<dyn Any> = ReadOnlySpaceObject::get_common_object(object.as_ref())?;
