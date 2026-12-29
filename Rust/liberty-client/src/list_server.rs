@@ -20,6 +20,7 @@ use liberty_game::common::TextConversions;
 use liberty_game::server::LoginResponseCode;
 use liberty_game::server::ServerStartupInfo;
 use liberty_game::server::SessionSettings;
+use liberty_game::server::StreamRanges;
 use liberty_network::ConnectResult;
 use liberty_network::Guid;
 use liberty_network::NetworkAddress;
@@ -76,6 +77,7 @@ impl ListServer {
         *startup.client.borrow_mut() = Some(GameClient::instance());
         *startup.chat_client.borrow_mut() = Some(GameClient::instance());
         startup.session.set(Self::location().expected_session());
+        startup.stream_ranges.set(StreamRanges::UNLIMITED);
         startup.allow_new_players.set(true);
         startup.multiple_characters.set(true);
         *startup.ini_path.borrow_mut() = ini_file.to_string();
