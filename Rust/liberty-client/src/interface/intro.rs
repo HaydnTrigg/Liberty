@@ -2,6 +2,7 @@ use crate::ClientConfig;
 use crate::ClientMain;
 use crate::ListServer;
 use crate::LoginManager;
+use crate::ServerLocation;
 use crate::bases::GameEnvironment;
 use crate::common::FrameTiming;
 use crate::common::OpenGl;
@@ -43,7 +44,6 @@ use liberty_game::GameRandom;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
 use liberty_game::common::CharacterId;
-use liberty_game::common::GameMode;
 use liberty_game::common::ImageNode;
 use liberty_game::common::JustifyNode;
 use liberty_game::common::RdlEntry;
@@ -380,7 +380,7 @@ impl Intro {
         ListServer::disconnect();
         Player::clear_group_mission();
         LoginManager::instance().reset();
-        GameMode::set_multiplayer(true);
+        ListServer::set_location(ServerLocation::Remote);
         Self::get_intro_focus().multiplayer.set(true);
         Chat::create_message_window();
     }

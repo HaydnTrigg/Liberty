@@ -2,6 +2,7 @@ use crate::ClientMain;
 use crate::GameClient;
 use crate::LoginManager;
 use crate::Product;
+use crate::ServerLocation;
 use crate::WaitResult;
 use crate::interface::Intro;
 use crate::network::ServerConnect;
@@ -18,15 +19,16 @@ use liberty_game::common::StringId;
 use liberty_game::common::TextConversions;
 use liberty_game::server::LoginResponseCode;
 use liberty_game::server::ServerStartupInfo;
-use liberty_game::server::SessionSettings;
 use liberty_network::ConnectResult;
 use liberty_network::Guid;
 use liberty_network::NetworkAddress;
 use liberty_network::Protocol;
+use std::cell::Cell;
 use std::cell::RefCell;
 
 thread_local! {
     static LIST_SERVER_LOCAL_SERVER_DLL: RefCell<String> = RefCell::new("rpclocal.dll".to_string());
+    static LIST_SERVER_LOCATION: Cell<ServerLocation> = const { Cell::new(ServerLocation::Local) };
 }
 
 pub struct ListServer;
@@ -43,17 +45,24 @@ impl ListServer {
     pub fn with_local_server_dll<R>(f: impl FnOnce(&RefCell<String>) -> R) -> R {
         LIST_SERVER_LOCAL_SERVER_DLL.with(f)
     }
+    pub fn location() -> ServerLocation {
+        LIST_SERVER_LOCATION.with(Cell::get)
+    }
+    pub fn set_location(location: ServerLocation) {
+        LIST_SERVER_LOCATION.with(|cell| cell.set(location));
+        GameMode::set_multiplayer(location == ServerLocation::Remote);
+        ClientMain::set_session(location.expected_session());
+    }
     pub fn connect(ini_file: &str) -> bool {
         LoadingProgress::refresh();
         Self::disconnect();
         LoadingProgress::refresh();
-        if GameMode::is_single_player() {
-            let dll = Self::with_local_server_dll(|cell| cell.borrow().clone());
-            ServerConnect::connect(Some(&dll));
-            GameMode::set_multiplayer(false);
-        } else {
-            ServerConnect::connect(Some("RemoteServer.dll"));
-            GameMode::set_multiplayer(true);
+        match Self::location() {
+            ServerLocation::Local => {
+                let dll = Self::with_local_server_dll(|cell| cell.borrow().clone());
+                ServerConnect::connect(Some(&dll));
+            }
+            ServerLocation::Remote => ServerConnect::connect(Some("RemoteServer.dll")),
         }
         LoadingProgress::refresh();
         ClientMain::set_server(ServerConnect::server());
@@ -65,7 +74,7 @@ impl ListServer {
         let startup = ServerStartupInfo::new();
         *startup.client.borrow_mut() = Some(GameClient::instance());
         *startup.chat_client.borrow_mut() = Some(GameClient::instance());
-        startup.session.set(SessionSettings::SINGLE_PLAYER);
+        startup.session.set(Self::location().expected_session());
         startup.allow_new_players.set(true);
         startup.multiple_characters.set(true);
         *startup.ini_path.borrow_mut() = ini_file.to_string();
@@ -173,7 +182,7 @@ impl ListServer {
 
         let manager = LoginManager::instance();
         let mut result;
-        if GameMode::is_single_player() {
+        if Self::location() == ServerLocation::Local {
             manager.new_player.set(false);
             result = manager.login().await;
             if result != WaitResult::Received

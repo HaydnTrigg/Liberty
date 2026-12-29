@@ -5,6 +5,7 @@ use crate::ModalDialog;
 use crate::PerformanceOptions;
 use crate::PerformanceOptionsEnumOptionType;
 use crate::ServerInfo;
+use crate::ServerLocation;
 use crate::WaitResult;
 use crate::common::DisplayManager;
 use crate::common::FrameTiming;
@@ -218,7 +219,7 @@ impl LoginManager {
         }
         self.client_id_received.set(false);
 
-        let address = if GameMode::is_single_player() {
+        let address = if ListServer::location() == ServerLocation::Local {
             Log::notice("Starting single player game.");
             self.set_local_server();
             "localpass".to_string()
@@ -331,11 +332,10 @@ impl LoginManager {
             return WaitResult::None;
         }
 
-        if !GameMode::is_single_player() {
-            if !Self::is_test_running() {
-                self.save_login();
-            }
-        } else if ClientMain::has_server() {
+        if ListServer::location() == ServerLocation::Remote && !Self::is_test_running() {
+            self.save_login();
+        }
+        if ClientMain::session().difficulty && ClientMain::has_server() {
             if ClientMain::zero_difficulty_scale() {
                 ClientMain::server().request_difficulty_scale(0.0, Player::client_id());
             } else {
@@ -939,7 +939,7 @@ impl LoginManager {
         Self::set_connect_error(ConnectResult::Ok);
         let start = Timing::read();
 
-        let blocking = if GameMode::is_single_player() {
+        let blocking = if ListServer::location() == ServerLocation::Local {
             None
         } else {
             Some(ModalDialog::open(
@@ -954,7 +954,7 @@ impl LoginManager {
         {
             ClientMain::server().update();
             if Timing::read() - start
-                > (if GameMode::is_single_player() {
+                > (if ListServer::location() == ServerLocation::Local {
                     timeout
                 } else {
                     notice_time
@@ -962,13 +962,13 @@ impl LoginManager {
             {
                 break;
             }
-            if !GameMode::is_single_player() && !answered() {
+            if ListServer::location() == ServerLocation::Remote && !answered() {
                 Modal::next_frame().await;
             }
         }
         drop(blocking);
 
-        if !GameMode::is_single_player()
+        if ListServer::location() == ServerLocation::Remote
             && !answered()
             && !ClientMain::server_connection_lost()
             && Self::connect_error() == ConnectResult::Ok
@@ -1016,7 +1016,7 @@ impl LoginManager {
                 _ => WaitResult::ConnectFailed,
             };
         } else if result == WaitResult::Cancelled
-            && !GameMode::is_single_player()
+            && ListServer::location() == ServerLocation::Remote
             && !Intro::in_server_select()
         {
             ListServer::disconnect();

@@ -1,4 +1,6 @@
 use crate::ClientMain;
+use crate::ListServer;
+use crate::ServerLocation;
 use crate::common::Blend;
 use crate::common::ModelLoader;
 use crate::common::Paint;
@@ -37,7 +39,6 @@ use liberty_game::common::BaseId;
 use liberty_game::common::BinaryRdlReader;
 use liberty_game::common::BinaryRdlWriter;
 use liberty_game::common::ClientId;
-use liberty_game::common::GameMode;
 use liberty_game::common::ObjectId;
 use liberty_game::common::ParagraphNode;
 use liberty_game::common::RdlEntry;
@@ -285,7 +286,7 @@ impl Chat {
         CHAT_MESSAGE_OF_THE_DAY_VERSION.with(|version| version.set(version.get() + 1));
     }
     pub fn reset() {
-        if GameMode::is_single_player() {
+        if ListServer::location() == ServerLocation::Local {
             return;
         }
         if let Some(control) = Self::group_control() {
@@ -1161,7 +1162,7 @@ impl EventIHandler for ChatChatHandler {
     }
     fn handle(&self, event: UserCommand) -> bool {
         if event == UserCommand::Chat
-            && !GameMode::is_single_player()
+            && ClientMain::session().max_players > 1
             && Chat::message_window_shown()
         {
             Chat::set_input_open(true);

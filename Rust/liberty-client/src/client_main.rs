@@ -7,6 +7,7 @@ use crate::LoginManager;
 use crate::Modal;
 use crate::PerformanceOptions;
 use crate::Product;
+use crate::ServerLocation;
 use crate::WaitResult;
 use crate::bases::CharacterScripts;
 use crate::bases::GameEnvironment;
@@ -279,7 +280,7 @@ impl ClientMain {
         let named = !manager.account_name.borrow().is_empty()
             && !manager.character_name.borrow().is_empty();
         if !named
-            || !(GameMode::is_single_player()
+            || !(ListServer::location() == ServerLocation::Local
                 || LoginManager::is_server_valid(Some(&manager.server)))
         {
             return GameState::Intro;
@@ -504,7 +505,7 @@ impl ClientMain {
         drop(server);
 
         if !Self::return_to_intro()
-            && !GameMode::is_single_player()
+            && ListServer::location() == ServerLocation::Remote
             && Self::server_connection_lost()
         {
             if Self::server_connected() {
@@ -531,7 +532,7 @@ impl ClientMain {
             std::ptr::addr_eq(Rc::as_ptr(environment), Rc::as_ptr(&Intro::get()))
         });
         if server_changed && !Self::has_server() && !in_intro_focus {
-            if !GameMode::is_single_player() {
+            if ListServer::location() == ServerLocation::Remote {
                 Intro::set_return_mode(IntroReturnMode::ServerList);
             }
             Self::set_return_to_intro(true);
