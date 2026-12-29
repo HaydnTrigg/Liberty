@@ -62,7 +62,6 @@ use liberty_game::common::CharacterId;
 use liberty_game::common::FormattedArgumentType;
 use liberty_game::common::FormattedStringIds;
 use liberty_game::common::FormattedText;
-use liberty_game::common::GameMode;
 use liberty_game::common::GoodId;
 use liberty_game::common::GoodList;
 use liberty_game::common::Reputation;
@@ -73,10 +72,13 @@ use liberty_game::common::SystemId;
 use liberty_game::common::TextStyle;
 use liberty_game::common::Universe;
 use liberty_game::content::mission_scripts::MissionBaseBase;
+use liberty_game::server::Death;
 use liberty_game::server::MissionLogChange;
 use liberty_game::server::MissionLogData;
 use liberty_game::server::MissionMessageType;
 use liberty_game::server::ObjectiveState;
+use liberty_game::server::Pause;
+use liberty_game::server::Saves;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -352,7 +354,7 @@ impl NeuroNetStoryStar {
         list.delete();
     }
     fn reload(&self) {
-        if !GameMode::is_single_player() {
+        if ClientMain::session().death == Death::RespawnAtBase {
             Intro::set_return_mode(IntroReturnMode::Respawn);
             KeyMap::send_event(UserCommand::ExitGame, false);
             return;
@@ -476,7 +478,7 @@ impl NeuroNetStoryStar {
             return;
         }
 
-        if !GameMode::is_single_player() && WindowManager::has_capture() {
+        if ClientMain::session().pause == Pause::Never && WindowManager::has_capture() {
             NeuroNetMainButton::required().story_pending.set(true);
             Mouse::set_is_enabled(true);
             return;
@@ -955,12 +957,12 @@ impl NeuroNetStoryStar {
             return;
         }
 
-        if GameMode::is_single_player() {
+        if ClientMain::session().saves == Saves::Slots {
             Self::send_log_entry(Some(&text));
         }
     }
     pub fn cut_mission_log() {
-        if GameMode::is_single_player() {
+        if ClientMain::session().saves == Saves::Slots {
             Self::send_log_entry(None);
         }
 
@@ -972,7 +974,7 @@ impl NeuroNetStoryStar {
         });
         Self::change_mission_log(|mission_log| *mission_log = log.clone());
 
-        if GameMode::is_single_player() {
+        if ClientMain::session().saves == Saves::Slots {
             for entry in log.iter().rev() {
                 Self::send_log_entry(Some(entry));
             }
@@ -1064,8 +1066,9 @@ impl Window3D for NeuroNetStoryStar {
             self.suspended.set(true);
         }
 
-        let single_player = GameMode::is_single_player();
-        let title = if single_player {
+        let story = ClientMain::session().story;
+        let reload = ClientMain::session().death == Death::ReloadCheckpoint;
+        let title = if story {
             Self::IDS_TITLE_SINGLE_PLAYER
         } else {
             Self::IDS_TITLE
@@ -1084,7 +1087,7 @@ impl Window3D for NeuroNetStoryStar {
             },
             true,
         );
-        let height = if died && !single_player { 0.309 } else { 0.368 };
+        let height = if died && !reload { 0.309 } else { 0.368 };
         self.set_text_view(self.create_rich_text(
             Some("StoryStarHistoryText"),
             0.77,
@@ -1099,7 +1102,7 @@ impl Window3D for NeuroNetStoryStar {
         if died {
             NeuroNet::set_interface_moving(true);
             let button_size = Vec3::new(0.133, 0.026, 0.0);
-            if single_player {
+            if reload {
                 let reload_button = self.create_button(
                     Some("LoadAutosaveButton"),
                     WireButtonSpec {
@@ -1140,7 +1143,7 @@ impl Window3D for NeuroNetStoryStar {
                 },
             );
             *self.quit_button.borrow_mut() = Some(quit_button);
-            if !single_player {
+            if !reload {
                 let respawn_button = self.create_button(
                     Some("RespawnButtonButton"),
                     WireButtonSpec {
@@ -1182,7 +1185,7 @@ impl Window3D for NeuroNetStoryStar {
                 *self.new_server_button.borrow_mut() = Some(new_server_button);
             }
 
-            if single_player {
+            if reload {
                 self.create_text(
                     Some("LoadAutosaveText"),
                     TextSpec {
@@ -1226,7 +1229,7 @@ impl Window3D for NeuroNetStoryStar {
                 },
                 true,
             );
-            if !single_player {
+            if !reload {
                 self.create_text(
                     Some("RespawnTextText"),
                     TextSpec {
@@ -1270,14 +1273,14 @@ impl Window3D for NeuroNetStoryStar {
                     true,
                 );
             }
-        } else if single_player {
+        } else if story {
             let tabs = NeuroNetStoryStarViewTabs::new(&self.rc());
             *self.tabs.borrow_mut() = Some(tabs);
         }
 
         if Player::with_mission_objectives_by_id(|objectives| objectives.borrow().is_empty())
             && !NeuroNetMainButton::required().story_pending.get()
-            && GameMode::is_single_player()
+            && ClientMain::session().story
         {
             self.showing_missions.set(false);
             self.select(false);
