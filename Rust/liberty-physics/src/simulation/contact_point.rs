@@ -263,9 +263,6 @@ impl ContactPoint {
         info: &LongTermImpactSolver,
         contact_difference: &mut Vec3,
     ) {
-        let second_edge_parameter: f32;
-        let first_edge_parameter: f32;
-
         let mut first_edge_start = Vec3::default();
         CompactLedgeSolver::get_world_coordinates(
             first_edge,
@@ -298,24 +295,26 @@ impl ContactPoint {
 
         let squared_normal_length = common_normal.length_squared();
 
+        let first_edge_plane_normal = first_edge_direction.cross(common_normal);
+        let second_edge_plane_normal = second_edge_direction.cross(common_normal);
+
+        let mut start_offset = first_edge_plane_normal.dot(second_edge_start);
+        let mut end_offset = first_edge_plane_normal.dot(second_edge_end);
+        let mut inverse_offset_difference = 1.0 / (start_offset - end_offset);
+        let mut plane_offset = first_edge_plane_normal.dot(first_edge_start);
+        let second_edge_parameter = (start_offset - plane_offset) * inverse_offset_difference;
+
+        start_offset = second_edge_plane_normal.dot(first_edge_start);
+        end_offset = second_edge_plane_normal.dot(first_edge_end);
+        inverse_offset_difference = 1.0 / (start_offset - end_offset);
+        plane_offset = second_edge_plane_normal.dot(second_edge_start);
+        let first_edge_parameter = (start_offset - plane_offset) * inverse_offset_difference;
+
         if squared_normal_length
             > (NumericLimits::DOUBLE_RESOLUTION * NumericLimits::DOUBLE_RESOLUTION)
+            && first_edge_parameter.is_finite()
+            && second_edge_parameter.is_finite()
         {
-            let first_edge_plane_normal = first_edge_direction.cross(common_normal);
-            let second_edge_plane_normal = second_edge_direction.cross(common_normal);
-
-            let mut start_offset = first_edge_plane_normal.dot(second_edge_start);
-            let mut end_offset = first_edge_plane_normal.dot(second_edge_end);
-            let mut inverse_offset_difference = 1.0 / (start_offset - end_offset);
-            let mut plane_offset = first_edge_plane_normal.dot(first_edge_start);
-            second_edge_parameter = (start_offset - plane_offset) * inverse_offset_difference;
-
-            start_offset = second_edge_plane_normal.dot(first_edge_start);
-            end_offset = second_edge_plane_normal.dot(first_edge_end);
-            inverse_offset_difference = 1.0 / (start_offset - end_offset);
-            plane_offset = second_edge_plane_normal.dot(second_edge_start);
-            first_edge_parameter = (start_offset - plane_offset) * inverse_offset_difference;
-
             let first_closest_point = first_edge_start.lerp(first_edge_end, first_edge_parameter);
             let second_closest_point =
                 second_edge_start.lerp(second_edge_end, second_edge_parameter);
