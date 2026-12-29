@@ -79,6 +79,7 @@ use liberty_game::server::MissionMessageType;
 use liberty_game::server::ObjectiveState;
 use liberty_game::server::Pause;
 use liberty_game::server::Saves;
+use liberty_game::server::SessionSettings;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -354,7 +355,7 @@ impl NeuroNetStoryStar {
         list.delete();
     }
     fn reload(&self) {
-        if ClientMain::session().death == Death::RespawnAtBase {
+        if SessionSettings::current().death == Death::RespawnAtBase {
             Intro::set_return_mode(IntroReturnMode::Respawn);
             KeyMap::send_event(UserCommand::ExitGame, false);
             return;
@@ -478,7 +479,7 @@ impl NeuroNetStoryStar {
             return;
         }
 
-        if ClientMain::session().pause == Pause::Never && WindowManager::has_capture() {
+        if SessionSettings::current().pause == Pause::Never && WindowManager::has_capture() {
             NeuroNetMainButton::required().story_pending.set(true);
             Mouse::set_is_enabled(true);
             return;
@@ -957,12 +958,12 @@ impl NeuroNetStoryStar {
             return;
         }
 
-        if ClientMain::session().saves == Saves::Slots {
+        if SessionSettings::current().saves == Saves::Slots {
             Self::send_log_entry(Some(&text));
         }
     }
     pub fn cut_mission_log() {
-        if ClientMain::session().saves == Saves::Slots {
+        if SessionSettings::current().saves == Saves::Slots {
             Self::send_log_entry(None);
         }
 
@@ -974,7 +975,7 @@ impl NeuroNetStoryStar {
         });
         Self::change_mission_log(|mission_log| *mission_log = log.clone());
 
-        if ClientMain::session().saves == Saves::Slots {
+        if SessionSettings::current().saves == Saves::Slots {
             for entry in log.iter().rev() {
                 Self::send_log_entry(Some(entry));
             }
@@ -1066,8 +1067,8 @@ impl Window3D for NeuroNetStoryStar {
             self.suspended.set(true);
         }
 
-        let story = ClientMain::session().story;
-        let reload = ClientMain::session().death == Death::ReloadCheckpoint;
+        let story = SessionSettings::current().story;
+        let reload = SessionSettings::current().death == Death::ReloadCheckpoint;
         let title = if story {
             Self::IDS_TITLE_SINGLE_PLAYER
         } else {
@@ -1280,7 +1281,7 @@ impl Window3D for NeuroNetStoryStar {
 
         if Player::with_mission_objectives_by_id(|objectives| objectives.borrow().is_empty())
             && !NeuroNetMainButton::required().story_pending.get()
-            && ClientMain::session().story
+            && SessionSettings::current().story
         {
             self.showing_missions.set(false);
             self.select(false);

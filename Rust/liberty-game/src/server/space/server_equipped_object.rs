@@ -69,10 +69,10 @@ use crate::server::ControllerMessage;
 use crate::server::Controllers;
 use crate::server::Death;
 use crate::server::DestroyType;
-use crate::server::GameApi;
 use crate::server::GroupMessageType;
 use crate::server::ServerChat;
 use crate::server::ServerModule;
+use crate::server::SessionSettings;
 use crate::server::TractorRequest;
 use crate::server::messages::DamageMessage;
 use crate::server::messages::DeathFuseMessage;
@@ -2403,7 +2403,7 @@ pub fn server_equipped_object_object_destroyed<This: ServerEquippedObject + ?Siz
 
     if r#type == DestroyType::Fuse {
         this.explode();
-        if GameApi::session().death == Death::ReloadCheckpoint
+        if SessionSettings::current().death == Death::ReloadCheckpoint
             || this.common_simple_object().get_owner_player() == ClientId::none()
         {
             this.drop_loot(&destroyed.loot);

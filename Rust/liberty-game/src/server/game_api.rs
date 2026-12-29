@@ -78,9 +78,6 @@ impl GameApi {
     pub fn single_player() -> bool {
         GameMode::is_single_player()
     }
-    pub fn session() -> SessionSettings {
-        ServerModule::current().session.get()
-    }
     pub fn get_ship_name_id(archetype_id: ArchetypeId, name: &mut StringId) {
         if !archetype_id.is_valid() {
             return;
@@ -351,7 +348,7 @@ impl GameApi {
     }
     pub fn save(client: ClientId, description: StringId) {
         let module = ServerModule::current();
-        if module.session.get().saves == Saves::Slots && module.players.is_logged_in(client) {
+        if SessionSettings::current().saves == Saves::Slots && module.players.is_logged_in(client) {
             if description == FormattedStringIds::IDS_SPACE {
                 module.players.get(client).save();
             } else {

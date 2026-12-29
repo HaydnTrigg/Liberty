@@ -1,4 +1,3 @@
-use crate::ClientMain;
 use crate::bases::LocationController;
 use crate::bases::NavBar;
 use crate::bases::ScriptSequenceController;
@@ -50,6 +49,7 @@ use liberty_game::common::BaseId;
 use liberty_game::common::StringId;
 use liberty_game::server::Pause;
 use liberty_game::server::Saves;
+use liberty_game::server::SessionSettings;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -231,7 +231,7 @@ impl Window3D for NeuroNetPause {
         Rollover::hide_window();
         Mouse::set_cursor(Some("arrow"), false);
         let mut actions = self.button_actions.get();
-        let chosen: &[PauseAction] = if ClientMain::session().saves == Saves::Accounts {
+        let chosen: &[PauseAction] = if SessionSettings::current().saves == Saves::Accounts {
             &[
                 PauseAction::SelectCharacter,
                 PauseAction::LeaveServer,
@@ -258,7 +258,7 @@ impl Window3D for NeuroNetPause {
         *self.controls.borrow_mut() = Some(controls.clone());
         controls
             .title
-            .replace_text_ids(if ClientMain::session().pause == Pause::Solo {
+            .replace_text_ids(if SessionSettings::current().pause == Pause::Solo {
                 Self::IDS_GAME_PAUSED
             } else {
                 Self::IDS_GAME_MENU

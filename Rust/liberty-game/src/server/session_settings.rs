@@ -1,3 +1,5 @@
+use crate::common::PerSide;
+use crate::common::Side;
 use crate::network::Packet;
 use crate::server::BarLines;
 use crate::server::Death;
@@ -5,6 +7,11 @@ use crate::server::Pause;
 use crate::server::RankSource;
 use crate::server::Saves;
 use crate::server::SystemLifetime;
+use std::cell::Cell;
+
+thread_local! {
+    static SESSION_SETTINGS_CURRENT: PerSide<Cell<SessionSettings>> = const { [Cell::new(SessionSettings::SINGLE_PLAYER), Cell::new(SessionSettings::DEDICATED_SERVER)] };
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SessionSettings {
@@ -45,6 +52,12 @@ impl SessionSettings {
         difficulty: false,
         system_lifetime: SystemLifetime::Persistent,
     };
+    pub fn current() -> SessionSettings {
+        SESSION_SETTINGS_CURRENT.with(|sides| Side::pick(sides).get())
+    }
+    pub fn set_current(settings: SessionSettings) {
+        SESSION_SETTINGS_CURRENT.with(|sides| Side::pick(sides).set(settings));
+    }
     pub fn transfer(&mut self, packet: &impl Packet) {
         packet.transfer_bool(&mut self.story);
         packet.transfer_u32(&mut self.max_players);

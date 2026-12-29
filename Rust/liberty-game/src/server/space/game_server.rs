@@ -95,6 +95,7 @@ use crate::server::Saves;
 use crate::server::ServerChat;
 use crate::server::ServerModule;
 use crate::server::ServerStartupInfo;
+use crate::server::SessionSettings;
 use crate::server::SetManeuverRequest;
 use crate::server::SetReputationPacket;
 use crate::server::SetTargetRequest;
@@ -451,7 +452,7 @@ impl IServer for GameServer {
             return false;
         }
         let session = startup.session.get();
-        module.session.set(session);
+        SessionSettings::set_current(session);
         module.players.initialize(
             session.max_players,
             startup.allow_new_players.get(),
@@ -479,7 +480,7 @@ impl IServer for GameServer {
             Controllers::load(&ini_path);
 
             LoadingProgress::refresh();
-            if module.session.get().saves == Saves::Accounts {
+            if SessionSettings::current().saves == Saves::Accounts {
                 Self::load_initial_world();
             }
 
@@ -575,14 +576,14 @@ impl IServer for GameServer {
     }
     fn login(&self, request: &Rc<LoginRequest>, client: ClientId) {
         let module = ServerModule::current();
-        if module.session.get().saves == Saves::Accounts
+        if SessionSettings::current().saves == Saves::Accounts
             && module.players.get(client).client.get() != ClientId::none()
         {
             return;
         }
 
         let response = LoginResponsePacket::new();
-        response.session.set(module.session.get());
+        response.session.set(SessionSettings::current());
         response.result.set(module.players.login(request, client));
         if response.result.get() == LoginResponseCode::Accepted {
             module.players.get(client).network_quality.set(
@@ -853,7 +854,7 @@ impl IServer for GameServer {
         message.base.base.client.set(client);
         send(message);
 
-        if module.session.get().saves == Saves::Accounts {
+        if SessionSettings::current().saves == Saves::Accounts {
             player.update_worth();
             player.store_landing_equipment();
         }
@@ -1371,7 +1372,7 @@ impl IServer for GameServer {
     }
     fn save_game(&self, id: CharacterId, description: Option<&str>, client: ClientId) {
         let module = ServerModule::current();
-        if module.session.get().saves == Saves::Slots
+        if SessionSettings::current().saves == Saves::Slots
             && module.players.is_logged_in(client)
             && !module.players.get(client).ship.get().is_valid()
         {
@@ -1383,7 +1384,7 @@ impl IServer for GameServer {
     }
     fn mission_save_b(&self, client: ClientId, save_string_id: StringId) {
         let module = ServerModule::current();
-        if module.session.get().saves == Saves::Slots && module.players.is_logged_in(client) {
+        if SessionSettings::current().saves == Saves::Slots && module.players.is_logged_in(client) {
             module.players.get(client).save_string_id(save_string_id);
         }
     }
@@ -1633,7 +1634,7 @@ impl IServer for GameServer {
     fn request_rank_level(&self, client: ClientId) {
         let module = ServerModule::current();
         if module.players.is_logged_in(client) {
-            let level = if module.session.get().rank_source == RankSource::Story {
+            let level = if SessionSettings::current().rank_source == RankSource::Story {
                 module.players.get(client).get_rank()
             } else {
                 -1
@@ -1930,7 +1931,7 @@ impl IServer for GameServer {
     }
     fn request_difficulty_scale(&self, scale: f32, client: ClientId) {
         let module = ServerModule::current();
-        if module.session.get().difficulty && module.players.is_logged_in(client) {
+        if SessionSettings::current().difficulty && module.players.is_logged_in(client) {
             module.players.get(client).set_difficulty_scale(scale);
         }
     }

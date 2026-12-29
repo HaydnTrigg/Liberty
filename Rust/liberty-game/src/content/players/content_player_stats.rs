@@ -8,6 +8,7 @@ use crate::content::VectorSet;
 use crate::content::players::ToughnessPoint;
 use crate::server::GameApi;
 use crate::server::RankSource;
+use crate::server::SessionSettings;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
@@ -146,7 +147,7 @@ impl ContentPlayerStats {
             break;
         }
 
-        if GameApi::session().rank_source == RankSource::Worth {
+        if SessionSettings::current().rank_source == RankSource::Worth {
             while worth < ContentPlayerStats::MAX_WORTH {
                 worth = worth.wrapping_add(if 1 < worth / 8 { worth / 8 } else { 1 });
                 let mut toughness_scale = module.toughness_scale.borrow_mut();

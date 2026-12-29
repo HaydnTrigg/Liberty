@@ -73,6 +73,7 @@ use liberty_game::common::RoomId;
 use liberty_game::common::StringId;
 use liberty_game::common::equipment_archetype_as;
 use liberty_game::server::RankSource;
+use liberty_game::server::SessionSettings;
 use liberty_platform::FloatConversion;
 use liberty_platform::eq_ignore_case;
 use std::cell::Cell;
@@ -149,7 +150,7 @@ impl NeuroNetDealer {
             hull_price: Cell::new(0),
             trade_in_value: Cell::new(0),
         });
-        if ClientMain::session().rank_source == RankSource::Story {
+        if SessionSettings::current().rank_source == RankSource::Story {
             Player::request_rank_level();
         } else {
             ClientMain::server().request_player_stats(Player::client_id());
@@ -395,7 +396,7 @@ impl NeuroNetDealer {
         }
         if (0..999).contains(&level)
             && (level as f32) < required_level
-            && ClientMain::session().rank_source == RankSource::Story
+            && SessionSettings::current().rank_source == RankSource::Story
         {
             return false;
         }
@@ -920,7 +921,7 @@ impl Window3D for NeuroNetDealer {
                         required_level = market.get_required_level(good);
                         let level = Player::rank_level() as i32;
                         let required_reputation = market.get_required_reputation(good);
-                        if ClientMain::session().rank_source == RankSource::Story
+                        if SessionSettings::current().rank_source == RankSource::Story
                             && (0..999).contains(&level)
                             && (level as f32) < required_level
                         {

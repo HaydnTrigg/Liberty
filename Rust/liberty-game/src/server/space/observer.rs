@@ -36,6 +36,7 @@ use crate::server::ExplodeAsteroidMinePacket;
 use crate::server::LandPacket;
 use crate::server::Saves;
 use crate::server::ServerModule;
+use crate::server::SessionSettings;
 use crate::server::SetTargetRequest;
 use crate::server::ShipCreateInfo;
 use crate::server::SimpleObjectUpdateInfo;
@@ -573,7 +574,7 @@ impl Observer {
         let module = ServerModule::current();
         let own = ship == module.players.get(self.client).ship.get();
         if created || own {
-            if module.session.get().saves == Saves::Accounts && own {
+            if SessionSettings::current().saves == Saves::Accounts && own {
                 module.players.get(self.client).save();
             }
             module.client().send_land(self.client, &packet);

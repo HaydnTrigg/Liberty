@@ -9,6 +9,7 @@ use crate::server::ControllerMessage;
 use crate::server::ControllerMessageBase;
 use crate::server::PriorityName;
 use crate::server::ServerModule;
+use crate::server::SessionSettings;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::players::file_name;
 use liberty_files::ini::IniReader;
@@ -203,7 +204,7 @@ impl Controllers {
             return;
         }
 
-        let story = ServerModule::current().session.get().story;
+        let story = SessionSettings::current().story;
         while ini.read_header() {
             LoadingProgress::refresh();
 

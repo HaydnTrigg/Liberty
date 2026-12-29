@@ -112,6 +112,7 @@ impl DedicatedServer {
             );
         }
         GameMode::set_multiplayer_server(true);
+        SessionSettings::set_current(SessionSettings::DEDICATED_SERVER);
 
         let mut server = DedicatedServer::new();
         if server.parse_command_line(arguments) {

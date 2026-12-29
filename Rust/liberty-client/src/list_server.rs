@@ -19,6 +19,7 @@ use liberty_game::common::StringId;
 use liberty_game::common::TextConversions;
 use liberty_game::server::LoginResponseCode;
 use liberty_game::server::ServerStartupInfo;
+use liberty_game::server::SessionSettings;
 use liberty_network::ConnectResult;
 use liberty_network::Guid;
 use liberty_network::NetworkAddress;
@@ -51,7 +52,7 @@ impl ListServer {
     pub fn set_location(location: ServerLocation) {
         LIST_SERVER_LOCATION.with(|cell| cell.set(location));
         GameMode::set_multiplayer(location == ServerLocation::Remote);
-        ClientMain::set_session(location.expected_session());
+        SessionSettings::set_current(location.expected_session());
     }
     pub fn connect(ini_file: &str) -> bool {
         LoadingProgress::refresh();

@@ -34,13 +34,13 @@ use crate::server::BestPathWaypoint;
 use crate::server::ConnectionType;
 use crate::server::ControllerMessage;
 use crate::server::Controllers;
-use crate::server::GameApi;
 use crate::server::PlayerStats;
 use crate::server::RankSource;
 use crate::server::ReputationRelation;
 use crate::server::Reputations;
 use crate::server::ReputationsEnumerator;
 use crate::server::ReputationsEnumeratorBase;
+use crate::server::SessionSettings;
 use crate::server::ShipTypeKills;
 use crate::server::messages::BaseEnterMessage;
 use crate::server::messages::BaseExitMessage;
@@ -358,7 +358,7 @@ impl GameSupport {
         stats.systems_visited.set(player.get_systems_visited());
         stats.time_played.set(player.get_time_played() as f32);
 
-        if GameApi::session().rank_source == RankSource::Story {
+        if SessionSettings::current().rank_source == RankSource::Story {
             let mut rank = stats.rank.get();
             Player::get_rank(client, &mut rank);
             stats.rank.set(rank);

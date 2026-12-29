@@ -24,8 +24,8 @@ use crate::content::space::SpawnZoneKind;
 use crate::content::systems::SystemInfo;
 use crate::server::ControllerMessage;
 use crate::server::Controllers;
-use crate::server::GameApi;
 use crate::server::Reputations;
+use crate::server::SessionSettings;
 use crate::server::SystemLifetime;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::messages::PlayerLaunchedMessage;
@@ -292,7 +292,7 @@ impl SpacePop {
             }
         }
         let mut most = density as i32;
-        if GameApi::session().system_lifetime == SystemLifetime::Persistent {
+        if SessionSettings::current().system_lifetime == SystemLifetime::Persistent {
             most -= NpcGroups::count_ships_in_view(system, place, NpcRanges::DENSITY, 0.0, &[]);
         }
         let mut zone_shares = Vec::new();
