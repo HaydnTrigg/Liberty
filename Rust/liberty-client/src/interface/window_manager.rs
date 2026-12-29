@@ -1073,7 +1073,9 @@ impl WindowManagerWindowEvents {
     }
     pub fn wheel(&self) -> bool {
         let window = WindowManager::capture().or_else(WindowManager::find_window);
-        window.is_some_and(|window| WindowManager::anchored(&window, || window.on_mouse_wheel(None, false)))
+        window.is_some_and(|window| {
+            WindowManager::anchored(&window, || window.on_mouse_wheel(None, false))
+        })
     }
     pub fn character(&self) -> bool {
         if let Some(focus) = WindowManager::with_focus_window(|focus| focus.borrow().clone()) {
