@@ -4,7 +4,6 @@ use crate::common::ControlExclusion;
 use crate::common::DirectiveInfo;
 use crate::common::DirectiveInfoKind;
 use crate::common::EquippedObject;
-use crate::common::GameMode;
 use crate::common::Hierarchy;
 use crate::common::LaunchTimes;
 use crate::common::ObjectAction;
@@ -19,6 +18,7 @@ use crate::common::Watcher;
 use crate::common::ai::BehaviorManager;
 use crate::common::ai::BehaviorType;
 use crate::common::object_action_destruct;
+use crate::server::SessionSettings;
 use crate::server::ShipAiIDirectiveCallback;
 use crate::server::ShipAiLaunchDirective;
 use crate::server::ShipAiOperation;
@@ -190,7 +190,7 @@ impl ObjectAction for Launch {
             }
             if self.done.get() {
                 let object = self.required_ship().required_common_object();
-                if !GameMode::is_single_player() && self.required_ship().is_player() {
+                if SessionSettings::current().max_players > 1 && self.required_ship().is_player() {
                     let mut turned = self.required_ship().get_orientation();
                     turned *= Mat3::from_rotation_y(GameRandom::next_single_minimum_limit(
                         -PI / 8.0,

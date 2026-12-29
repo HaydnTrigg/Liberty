@@ -91,7 +91,6 @@ use liberty_game::common::ClientId;
 use liberty_game::common::ControlExclusion;
 use liberty_game::common::EquipmentItemVector;
 use liberty_game::common::EquippedObject;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GameObjectBase;
 use liberty_game::common::GeometrySphere;
@@ -1313,7 +1312,7 @@ impl EventIHandler for SpaceSpaceEnvironment {
                 true
             }
             UserCommand::Cancel => {
-                if GameMode::is_single_player() && self.ship_docking.get() {
+                if self.ship_docking.get() {
                     let Some(behavior) = self
                         .player_ship()
                         .and_then(|ship| ship.get_behavior_interface())

@@ -30,7 +30,6 @@ use crate::server::DirectiveKind;
 use crate::server::FieldTargeting;
 use crate::server::FireStyle;
 use crate::server::FormationExitMode;
-use crate::server::GameApi;
 use crate::server::GotoType;
 use crate::server::ServerModule;
 use crate::server::SetDirectivePacket;
@@ -254,9 +253,6 @@ impl ShipAi {
         let new_leader = ServerSpace::get_live_object(leader);
 
         let same = same_space_object(new_leader.as_ref(), old_leader.as_ref());
-        if same && !GameApi::single_player() {
-            return;
-        }
 
         if !same && let Some(old_leader) = &old_leader {
             Self::send_formation(old_leader, Some(&object));

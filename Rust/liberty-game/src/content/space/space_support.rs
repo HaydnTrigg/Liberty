@@ -1357,8 +1357,7 @@ impl ContentObject for SpaceSupport {
             let system = SystemInfo::require(request.base.system.get());
             Self::leave_leader(system.find_ship(request.base.ship.get()).as_ref());
             NpcGroups::update_formation(&system.require_ship(request.base.ship.get()));
-            if GameApi::single_player()
-                && let Some(player) = ContentPlayer::find_by_ship(request.base.ship.get())
+            if let Some(player) = ContentPlayer::find_by_ship(request.base.ship.get())
                 && player.maneuver.get() == BehaviorType::Formation
             {
                 player.set_maneuver(BehaviorType::Null);

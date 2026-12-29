@@ -9,7 +9,6 @@ use crate::screens::Player;
 use liberty_game::common::BaseId;
 use liberty_game::common::DockCancelReason;
 use liberty_game::common::EquippedObject;
-use liberty_game::common::GameMode;
 use liberty_game::common::ObjectId;
 use liberty_game::common::ReadOnlySpaceObject;
 use liberty_game::common::SpaceObject;
@@ -84,7 +83,6 @@ impl DockAssist {
             return;
         };
         if !Self::enabled()
-            || !GameMode::is_single_player()
             || ship.landing.get()
             || Self::station() != ObjectId::none() && station.get_id() != Self::station()
         {

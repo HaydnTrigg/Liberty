@@ -355,7 +355,6 @@ impl Replay {
             group: self.group_of(Some(&Replay::group_text_at(bytes, 24))),
             has_inertia: TraceReader::int_at(bytes, 36) != 0,
             inertia: TraceReader::vector_at(bytes, 40),
-            mass_center_at_origin: TraceReader::int_at(bytes, 52) != 0,
         }
     }
 

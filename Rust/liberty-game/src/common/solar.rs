@@ -20,7 +20,6 @@ use crate::common::EquippedObject;
 use crate::common::EquippedObjectBase;
 use crate::common::EquippedObjectCreateParameters;
 use crate::common::EquippedObjectCreateParametersBase;
-use crate::common::GameMode;
 use crate::common::GameObject;
 use crate::common::GameObjectBase;
 use crate::common::GameObjectClass;
@@ -54,6 +53,8 @@ use crate::common::WatchableState;
 use crate::common::equipment_archetype_as;
 use crate::common::notifications::Notification;
 use crate::common::notifications::SystemGateNotification;
+use crate::server::SessionSettings;
+use crate::server::SystemLifetime;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::scene::BoundingSphere;
 use liberty_engine::scene::EngineInstance;
@@ -439,7 +440,9 @@ impl Solar {
         self.nickname.set(parameters.nickname.get().id);
         self.destructible.set(parameters.destructible.get());
         self.dynamic.set(parameters.dynamic.get());
-        if !GameMode::is_single_player() && !self.dynamic.get() {
+        if SessionSettings::current().system_lifetime == SystemLifetime::Persistent
+            && !self.dynamic.get()
+        {
             self.base.recovers.set(true);
         }
         self.jump_system.set(parameters.destination_system.get());

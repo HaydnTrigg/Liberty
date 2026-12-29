@@ -1,6 +1,5 @@
 use crate::common::BaseWatcher;
 use crate::common::BehaviorEvent;
-use crate::common::GameMode;
 use crate::common::ObjectId;
 use crate::common::ObjectResult;
 use crate::common::ObjectType;
@@ -99,18 +98,16 @@ impl BaseFollowerBehaviorBase {
         let Some(leader) = leader else {
             return false;
         };
-        if !GameMode::is_single_player() {
-            let ship = Ship::cast_game_object_2(follower.get_common_object().as_ref());
-            let leader_ship = Ship::cast_game_object_2(leader.get_common_object().as_ref());
-            if let (Some(ship), Some(leader_ship)) = (ship, leader_ship)
-                && ship.player.get()
-                && leader_ship.player.get()
-                && (ship.player_group_id.get() == 0
-                    || leader_ship.player_group_id.get() == 0
-                    || ship.player_group_id.get() != leader_ship.player_group_id.get())
-            {
-                return false;
-            }
+        let ship = Ship::cast_game_object_2(follower.get_common_object().as_ref());
+        let leader_ship = Ship::cast_game_object_2(leader.get_common_object().as_ref());
+        if let (Some(ship), Some(leader_ship)) = (ship, leader_ship)
+            && ship.player.get()
+            && leader_ship.player.get()
+            && (ship.player_group_id.get() == 0
+                || leader_ship.player_group_id.get() == 0
+                || ship.player_group_id.get() != leader_ship.player_group_id.get())
+        {
+            return false;
         }
         let mut r#type = ObjectType::None;
         if leader.query_object_type(&mut r#type) != ObjectResult::Ok
