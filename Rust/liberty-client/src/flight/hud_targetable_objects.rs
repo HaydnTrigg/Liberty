@@ -1,6 +1,8 @@
 use crate::ClientConfig;
 use crate::ClientMain;
 use crate::ConfigOption;
+use crate::ListServer;
+use crate::ServerLocation;
 use crate::common::Blend;
 use crate::common::DisplayManager;
 use crate::common::EngineCamera;
@@ -84,7 +86,6 @@ use liberty_game::common::ClientId;
 use liberty_game::common::EquipType;
 use liberty_game::common::EquippedObject;
 use liberty_game::common::EquippedObjectBase;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::HardpointType;
 use liberty_game::common::Loot;
@@ -2349,7 +2350,7 @@ impl HudTargetableObjects {
             .set_shown(HudWarnings::in_radiation() && !self.radiation_off.get());
     }
     pub fn update_lag_indicator(&self) {
-        if GameMode::is_single_player() {
+        if ListServer::location() == ServerLocation::Local {
             return;
         }
         self.lag_time

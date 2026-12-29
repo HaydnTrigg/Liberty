@@ -3,6 +3,7 @@ use crate::GameState;
 use crate::ListServer;
 use crate::LoginManager;
 use crate::ModalFuture;
+use crate::ServerLocation;
 use crate::WaitResult;
 use crate::bases::BaseCameraImpl;
 use crate::bases::BaseSupport;
@@ -36,7 +37,6 @@ use crate::screens::Player;
 use liberty_engine::cameras::IRenderCamera;
 use liberty_game::common::BaseId;
 use liberty_game::common::CharacterId;
-use liberty_game::common::GameMode;
 use liberty_game::common::LoadingProgress;
 use liberty_game::common::PlayerAccount;
 use liberty_game::common::RoomId;
@@ -223,7 +223,7 @@ impl IntroFocus {
         result
     }
     pub async fn start_single_player(&self) -> bool {
-        GameMode::set_multiplayer(false);
+        ListServer::set_location(ServerLocation::Local);
         self.multiplayer.set(false);
         Chat::destroy_message_window();
         let login_manager = LoginManager::instance();
@@ -355,14 +355,16 @@ impl IntroFocus {
         LoadingProgress::refresh();
         if selected {
             self.state.set(IntroState::Game);
-        } else if !GameMode::is_single_player() && LoginManager::instance().character_refused() {
+        } else if ListServer::location() == ServerLocation::Remote
+            && LoginManager::instance().character_refused()
+        {
             self.state.set(IntroState::Characters);
         } else {
             self.state.set(IntroState::Servers);
         }
     }
     pub async fn login(&self) {
-        if GameMode::is_single_player() {
+        if ListServer::location() == ServerLocation::Local {
             self.state.set(IntroState::SingleCharacters);
             return;
         }
@@ -447,7 +449,7 @@ impl IntroFocus {
                 ListServer::disconnect();
                 self.close_window();
                 Mouse::set_is_enabled(true);
-                if !GameMode::is_single_player() {
+                if ListServer::location() == ServerLocation::Remote {
                     Chat::show_message_window(false);
                 }
                 let page = Intro::get_page_server_select();
@@ -470,7 +472,7 @@ impl IntroFocus {
             IntroState::Account => {
                 self.close_window();
                 Mouse::set_is_enabled(true);
-                if !GameMode::is_single_player() {
+                if ListServer::location() == ServerLocation::Remote {
                     Chat::show_message_window(false);
                 }
                 let page = Intro::get_page_account_select();
@@ -494,7 +496,7 @@ impl IntroFocus {
             IntroState::Characters => {
                 Player::reset();
                 self.close_window();
-                if !GameMode::is_single_player() {
+                if ListServer::location() == ServerLocation::Remote {
                     Chat::show_message_window(false);
                 }
                 let page = Intro::get_page_character_select();

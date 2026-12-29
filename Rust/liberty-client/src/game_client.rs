@@ -1,5 +1,7 @@
 use crate::ClientMain;
+use crate::ListServer;
 use crate::LoginManager;
+use crate::ServerLocation;
 use crate::bases::LocationController;
 use crate::common::ArchetypeClient;
 use crate::common::ArchetypeClientIniSound;
@@ -480,7 +482,7 @@ impl IClient for GameClient {
     fn shutdown(&self) {}
     fn dispatch_messages(&self) {}
     fn drop_client(&self, _client: ClientId) {
-        if GameMode::is_single_player() {
+        if ListServer::location() == ServerLocation::Local {
             return;
         }
 

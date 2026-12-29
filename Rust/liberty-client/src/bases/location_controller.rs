@@ -1,4 +1,6 @@
 use crate::ClientMain;
+use crate::ListServer;
+use crate::ServerLocation;
 use crate::bases::BaseCamera;
 use crate::bases::LocationBaseEntry;
 use crate::bases::LocationBaseState;
@@ -25,7 +27,6 @@ use liberty_game::common::BaseData;
 use liberty_game::common::BaseDataList;
 use liberty_game::common::BaseId;
 use liberty_game::common::CharacterProperties;
-use liberty_game::common::GameMode;
 use liberty_game::common::MissionVendorProperties;
 use liberty_game::common::NewsBroadcastProperties;
 use liberty_game::common::NicknameId;
@@ -612,7 +613,7 @@ impl LocationController {
         Self::get_room().and_then(|room| room.camera.borrow().clone())
     }
     pub fn synchronization_failed() {
-        if GameMode::is_single_player() {
+        if ListServer::location() == ServerLocation::Local {
             ClientMain::request_return_to_intro();
         } else {
             ClientMain::set_server_connection_lost(true);

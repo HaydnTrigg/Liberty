@@ -2,8 +2,10 @@ use crate::ClientConfig;
 use crate::ClientMain;
 use crate::ConfigOption;
 use crate::GameState;
+use crate::ListServer;
 use crate::LoginManager;
 use crate::ModalFuture;
+use crate::ServerLocation;
 use crate::bases::CharacterScripts;
 use crate::bases::ClientObjectsTrait;
 use crate::bases::GameEnvironment;
@@ -1005,13 +1007,13 @@ impl SpaceSpaceEnvironment {
             Self::note_no_answer();
         }
         self.state.set(GameState::None);
-        if !GameMode::is_single_player() {
+        if ClientMain::session().max_players > 1 {
             Chat::show_message_window(true);
         }
         LoadingProgress::refresh();
     }
     fn note_no_answer() {
-        if GameMode::is_single_player() {
+        if ListServer::location() == ServerLocation::Local {
             ClientMain::set_return_to_intro(true);
         } else {
             ClientMain::set_server_connection_lost(true);

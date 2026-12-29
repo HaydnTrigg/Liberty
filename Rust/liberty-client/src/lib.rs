@@ -26,6 +26,7 @@ mod performance_options;
 mod product;
 mod program;
 mod server_info;
+mod server_location;
 mod wait_result;
 
 pub use audio_source_adapter::*;
@@ -45,4 +46,5 @@ pub use performance_options::*;
 pub use product::*;
 pub use program::*;
 pub use server_info::*;
+pub use server_location::*;
 pub use wait_result::*;
