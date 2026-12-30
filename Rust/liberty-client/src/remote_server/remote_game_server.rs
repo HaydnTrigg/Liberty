@@ -43,6 +43,7 @@ use liberty_game::server::MunitionCollisionInfo;
 use liberty_game::server::NewCharacterRequest;
 use liberty_game::server::ObjectCollisionInfo;
 use liberty_game::server::ObjectUpdateInfo;
+use liberty_game::server::RepairRequest;
 use liberty_game::server::ServerStartupInfo;
 use liberty_game::server::SetManeuverRequest;
 use liberty_game::server::SetTargetRequest;
@@ -364,6 +365,9 @@ impl IServer for RemoteGameServer {
     }
     fn unmount_item(&self, slot_id: u16, client: ClientId) {
         liberty_game::network::server_stub_unmount_item(self, slot_id, client)
+    }
+    fn repair(&self, request: &RepairRequest, client: ClientId) {
+        liberty_game::network::server_stub_repair(self, request, client)
     }
     fn request_set_cash(&self, cash: i32, client: ClientId) {
         liberty_game::network::server_stub_equest_set_cash(self, cash, client)

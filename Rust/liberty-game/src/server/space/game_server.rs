@@ -90,6 +90,7 @@ use crate::server::NewShipInfo;
 use crate::server::ObjectCollisionInfo;
 use crate::server::ObjectUpdateInfo;
 use crate::server::RankSource;
+use crate::server::RepairRequest;
 use crate::server::ReputationRelation;
 use crate::server::Saves;
 use crate::server::ServerChat;
@@ -765,6 +766,9 @@ impl IServer for GameServer {
     }
     fn unmount_item(&self, slot_id: u16, client: ClientId) {
         Self::outfit(client, |player| Dealer::unmount_item(player, slot_id));
+    }
+    fn repair(&self, request: &RepairRequest, client: ClientId) {
+        Self::outfit(client, |player| Dealer::repair(player, request));
     }
     fn request_set_cash(&self, cash: i32, client: ClientId) {
         if Self::may_outfit(client) {

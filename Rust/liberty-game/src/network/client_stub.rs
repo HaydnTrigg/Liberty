@@ -47,6 +47,7 @@ use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
+use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
 use crate::network::ClientRequestChangeCashPacket;
@@ -627,6 +628,9 @@ pub trait ClientStub: Any + IClient + IChatClient {
             let hardpoint = received.hardpoint.borrow().clone().unwrap_or_default();
             self.game_server()
                 .mount_item(received.slot_id.get() as u16, &hardpoint, client);
+        } else if packet_type == PacketType::Repair {
+            let request = cast::<ClientRepairPacket>(packet).request.borrow().clone();
+            self.game_server().repair(&request, client);
         } else if packet_type == PacketType::UnmountItem {
             self.game_server().unmount_item(
                 cast::<ClientUnmountItemPacket>(packet).base.value.get() as u16,

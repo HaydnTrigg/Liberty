@@ -21,6 +21,7 @@ use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
+use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
 use crate::network::ClientRequestChangeCashPacket;
@@ -512,6 +513,7 @@ impl PacketFactory {
             PacketType::UnmountItem,
             Self::create(ClientUnmountItemPacket::new),
         );
+        factory.register(PacketType::Repair, Self::create(ClientRepairPacket::new));
         factory.register(PacketType::BuyGood, Self::create(ClientBuyGoodPacket::new));
         factory.register(
             PacketType::RequestShipArchetype,
