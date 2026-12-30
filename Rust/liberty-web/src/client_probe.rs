@@ -4,7 +4,7 @@ use std::rc::Rc;
 use liberty_client::network::ServerConnect;
 use liberty_client::remote_server::{RemotePacket, RemoteServerModule};
 use liberty_client::{ClientMain, GameClient, LoginManager, Modal, ServerInfo, WaitResult};
-use liberty_game::common::{GameMode, Timing};
+use liberty_game::common::Timing;
 use liberty_game::network::PacketType;
 use liberty_game::server::ServerStartupInfo;
 use liberty_game::server::SessionSettings;
@@ -14,7 +14,6 @@ use crate::page::report;
 
 pub async fn run(server: &str, list: Option<&str>) -> bool {
     Timing::initialize();
-    GameMode::set_multiplayer(true);
     LoginManager::create();
     LoginManager::set_use_internet(list.is_some());
     LoginManager::with_list_server_address(|cell| {
