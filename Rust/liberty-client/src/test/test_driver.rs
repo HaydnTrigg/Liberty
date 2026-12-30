@@ -58,6 +58,7 @@ use crate::test::MultiplayerRoute;
 use crate::test::MultiplayerTradeRoute;
 use crate::test::NeuroNetWindowsRoute;
 use crate::test::NewGameRoute;
+use crate::test::PauseRoute;
 use crate::test::RamRoute;
 use crate::test::RouteSteps;
 use crate::test::SinglePlayerMissionRoute;
@@ -212,6 +213,8 @@ impl TestDriver {
         MultiplayerMenuRoute::ROUTE,
         AttitudeRoute::ROUTE,
         AttitudeRoute::MULTIPLAYER,
+        PauseRoute::ROUTE,
+        PauseRoute::MULTIPLAYER,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
     ];
