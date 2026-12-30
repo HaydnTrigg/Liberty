@@ -10,7 +10,7 @@ use liberty_files::DataFolder;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::{IniReader, Numbers};
 use liberty_game::GameRandom;
-use liberty_game::common::{GameMode, ServerClock, Timing};
+use liberty_game::common::{GameMode, ServerClock, Side, Timing};
 use liberty_game::network::ClientStub;
 use liberty_game::server::{
     IChatClient, IClient, IServer, ServerCensus, ServerModule, ServerStartupInfo, SessionSettings,
@@ -96,6 +96,10 @@ impl DedicatedServer {
     }
 
     pub fn run(arguments: &[String]) -> i32 {
+        Side::Server.run(|| Self::run_server(arguments))
+    }
+
+    fn run_server(arguments: &[String]) -> i32 {
         ServerModule::load();
         Log::set_max_severity(LogSeverity::Trace1);
         if let Some(logs) = UserFolders::get(UserFolder::Logs)
