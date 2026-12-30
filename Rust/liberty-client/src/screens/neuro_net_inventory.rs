@@ -16,8 +16,6 @@ use crate::common::ResourceStrings;
 use crate::common::Rgba;
 use crate::common::TextAlignment;
 use crate::common::utf16_length;
-use crate::common::utf16_prefix;
-use crate::flight::RepairItems;
 use crate::flight::Space;
 use crate::flight::WeaponGroups;
 use crate::interface::ButtonSpec;
@@ -25,7 +23,6 @@ use crate::interface::CargoBarControl;
 use crate::interface::CargoBarSpec;
 use crate::interface::ControlNotification;
 use crate::interface::HardpointKind;
-use crate::interface::HardpointTypes;
 use crate::interface::IDataViewOwner;
 use crate::interface::IWindowSetup;
 use crate::interface::InterfaceColors;
@@ -70,7 +67,6 @@ use crate::screens::DealIcon;
 use crate::screens::DealerKind;
 use crate::screens::InventoryCategory;
 use crate::screens::InventoryItems;
-use crate::screens::KnowledgeMap;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetCommodityByBase;
@@ -107,26 +103,25 @@ use liberty_game::common::ArchetypeShieldGenerator;
 use liberty_game::common::ArchetypeThruster;
 use liberty_game::common::BaseId;
 use liberty_game::common::CacheString;
+use liberty_game::common::Commerce;
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::GameConstants;
 use liberty_game::common::GoodId;
 use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
+use liberty_game::common::HardpointFit;
 use liberty_game::common::HardpointType;
 use liberty_game::common::IdString;
 use liberty_game::common::NicknameId;
 use liberty_game::common::RenderDisplayList;
-use liberty_game::common::Reputation;
+use liberty_game::common::RepairItems;
 use liberty_game::common::ReputationGroupId;
-use liberty_game::common::ReputationVibe;
 use liberty_game::common::ShieldConstants;
 use liberty_game::common::StringId;
 use liberty_game::common::SubObjectIds;
 use liberty_game::common::TextStyle;
 use liberty_game::common::TransactionType;
-use liberty_game::common::Universe;
-use liberty_game::common::UniverseStarSystemSystemObject;
 use liberty_game::common::equipment_archetype_as;
 use liberty_game::common::launcher_archetype_of;
 use liberty_game::server::ReputationRelation;
@@ -713,17 +708,7 @@ impl NeuroNetInventoryBase {
         false
     }
     pub fn get_base_feeling() -> f32 {
-        let mut faction = ReputationGroupId::default();
-        if !Self::get_base_faction(&mut faction) {
-            return 1.0;
-        }
-
-        let reputation = Player::reputation();
-        let mut feeling = 0.0;
-        if ReputationVibe::get_group_feelings_towards(reputation, faction, &mut feeling) {
-            return feeling;
-        }
-        1.0
+        Commerce::base_feeling(Player::reputation(), Player::get_base())
     }
     pub fn set_dealer_reputation(feelings: &[ReputationRelation]) {
         let Some(dealer) = WindowManager::find(Some("NN_Dealer")) else {
@@ -731,8 +716,8 @@ impl NeuroNetInventoryBase {
         };
         let dealer = NeuroNetDealer::cast_window(&dealer).expect("Specified cast is not valid.");
 
-        let mut faction = ReputationGroupId::default();
-        if !Self::get_base_faction(&mut faction) || faction == ReputationGroupId::none() {
+        let faction = Commerce::base_faction(Player::get_base());
+        if faction == ReputationGroupId::none() {
             return;
         }
         if let Some(feeling) = feelings.iter().find(|feeling| feeling.group == faction) {
@@ -846,9 +831,6 @@ impl NeuroNetInventoryBase {
             0.0
         }
     }
-    pub fn used_price(price: i32) -> i32 {
-        FloatConversion::float_to_int(price as f32 * 0.3 + 0.49999)
-    }
     pub fn send_equipment(equipment: &Rc<EquipmentItemList>) {
         if !Player::is_docked() {
             return;
@@ -862,27 +844,6 @@ impl NeuroNetInventoryBase {
     pub fn set_rich_text(window: &Rc<dyn RichTextWindow>, list: &Rc<dyn RenderDisplayList>) {
         Self::clear_rich_text(window);
         window.append(list);
-    }
-    pub fn get_base_faction(faction: &mut ReputationGroupId) -> bool {
-        let Some(system) = Universe::get_system(Player::system()) else {
-            return false;
-        };
-
-        let base = Player::get_base();
-        let system_object = UniverseStarSystemSystemObject::new();
-        for object_index in 0..system.get_object_count() {
-            if system.get_object(object_index as i32, &system_object)
-                && system_object.dock_with.get() == base
-            {
-                let reputation = current(&system_object.reputation);
-                *faction = Reputation::get_id(&utf16_prefix(
-                    &reputation,
-                    KnowledgeMap::REPUTATION_NAME_LENGTH as usize,
-                ));
-                return true;
-            }
-        }
-        false
     }
     pub fn jettison_chosen(inventory: &Rc<dyn NeuroNetInventory>) {
         let base = inventory.neuro_net_inventory_base();
@@ -1660,7 +1621,7 @@ pub trait NeuroNetInventory: WindowControl {
         } else {
             let archetype = Archetype::get_equipment(archetype_id);
             if let Some(good) = GoodList::find_by_archetype(archetype_id) {
-                cargo = HardpointTypes::of_equipment(archetype_id, &mut None, &mut None)
+                cargo = HardpointFit::of_equipment(archetype_id, &mut None, &mut None)
                     == HardpointType::Cargo;
                 text_ids = good.ids_info.get();
             } else if let Some(archetype) = archetype {
@@ -2178,7 +2139,7 @@ pub trait NeuroNetInventory: WindowControl {
                                 && !good.multi_count.get()
                                 && is_opening_item(&base.opening_equipment, item)
                             {
-                                price = Inventory::used_price(price);
+                                price = Commerce::used_price(price);
                             }
                         }
                     }
@@ -2241,7 +2202,7 @@ pub trait NeuroNetInventory: WindowControl {
                                 )
                             }))
                     {
-                        price = Inventory::used_price(price);
+                        price = Commerce::used_price(price);
                     }
                 }
             }
@@ -2799,9 +2760,8 @@ pub trait NeuroNetInventory: WindowControl {
                     .find_equipment_item_id(item.get_id())
                     .is_some()
             {
-                (NeuroNetInventoryBase::used_price(FloatConversion::float_to_int(
-                    price * item.get_status(),
-                )) as u32)
+                (Commerce::used_price(FloatConversion::float_to_int(price * item.get_status()))
+                    as u32)
                     .wrapping_mul(amount) as i32
             } else {
                 FloatConversion::float_to_int(price * amount as f32)

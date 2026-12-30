@@ -1,4 +1,4 @@
-use liberty_game::common::ArchetypeId;
+use crate::common::ArchetypeId;
 
 thread_local! {
     static REPAIR_ITEMS_NANOBOTS_ID: ArchetypeId = ArchetypeId::from_nickname(Some("ge_s_repair_01"));

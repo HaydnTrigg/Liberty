@@ -1,5 +1,4 @@
 use crate::bases::LocationController;
-use crate::interface::HardpointTypes;
 use crate::screens::Player;
 use crate::test::MultiplayerRelogRoute;
 use crate::test::RouteSteps;
@@ -10,7 +9,7 @@ use liberty_game::common::ArchetypeId;
 use liberty_game::common::CacheString;
 use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
-use liberty_game::common::HardpointType;
+use liberty_game::common::HardpointFit;
 use liberty_game::common::MarketGoodInfo;
 use liberty_platform::FloatConversion;
 
@@ -27,28 +26,12 @@ impl MultiplayerEquipmentRoute {
     pub const ROUTE: TestRoute = TestRoute::new("mp-equip", || Box::pin(Self::run()));
     pub const SETTLE_TIME: u64 = 2000;
     fn free_hardpoint(archetype_id: ArchetypeId) -> Option<CacheString> {
-        let (mut gun, mut shield) = (None, None);
-        let kind = HardpointTypes::of_equipment(archetype_id, &mut gun, &mut shield);
         let ship = Archetype::get_ship(Player::ship_archetype())?;
         let equipment = Player::equipment();
-        if kind < HardpointType::Gun {
-            return None;
-        }
-        let fits = |place: HardpointType| {
-            place == kind
-                || gun.as_ref().is_some_and(|gun| {
-                    (0..gun.get_hardpoint_type_count())
-                        .any(|index| gun.get_hardpoint_type_by_index(index) == place)
-                })
-                || shield.as_ref().is_some_and(|shield| {
-                    (0..shield.get_hardpoint_type_count())
-                        .any(|index| shield.get_hardpoint_type_by_index(index) == place)
-                })
-        };
         ship.hardpoint_types
             .borrow()
             .iter()
-            .filter(|places| fits(places.r#type.get()))
+            .filter(|places| HardpointFit::fits_type(archetype_id, places.r#type.get()))
             .find_map(|places| {
                 places
                     .hardpoints

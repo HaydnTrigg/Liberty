@@ -18,6 +18,7 @@ use liberty_game::common::ArchetypeId;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::BaseId;
 use liberty_game::common::CacheString;
+use liberty_game::common::Commerce;
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::GoodList;
@@ -58,8 +59,6 @@ impl InventoryItems {
     pub fn set_insufficient_cargo_space_id_initialized(value: bool) {
         INVENTORY_ITEMS_INSUFFICIENT_CARGO_SPACE_ID_INITIALIZED.with(|cell| cell.set(value));
     }
-    pub const USED_PRICE_FACTOR: f32 = 0.3;
-    pub const SHIP_RESALE_FACTOR: f32 = 0.8;
     pub fn insufficient_cargo_space_id() -> u32 {
         INVENTORY_ITEMS_INSUFFICIENT_CARGO_SPACE_ID.with(Cell::get)
     }
@@ -375,19 +374,11 @@ impl InventoryItems {
             return 0;
         };
 
-        let price = FloatConversion::float_to_int(market.get_price(good.good_id.get()));
-
-        let hull_health = Player::hull_status();
-        let mut total = 0.0;
-        let mut count = 0;
-        for group in Player::collision_groups() {
-            total += group.health;
-            count += 1;
-        }
-        let average_group_health = if count > 0 { total / count as f32 } else { 1.0 };
-        let value =
-            FloatConversion::float_to_int(price as f32 * average_group_health * hull_health);
-        FloatConversion::float_to_int(value as f32 * Self::SHIP_RESALE_FACTOR)
+        Commerce::ship_value(
+            FloatConversion::float_to_int(market.get_price(good.good_id.get())),
+            Player::hull_status(),
+            &Player::collision_groups(),
+        )
     }
     pub fn get_items_value(
         items: &Rc<EquipmentItemList>,
@@ -419,11 +410,10 @@ impl InventoryItems {
                 && !good.multi_count.get()
                 && listed
             {
-                let price = FloatConversion::float_to_int(
-                    market.get_price(good.good_id.get()) * Self::USED_PRICE_FACTOR + 0.499999,
-                );
-                total = total.wrapping_add(FloatConversion::float_to_int(
-                    item.count.get() as f32 * item.status.get() * price as f32,
+                total = total.wrapping_add(Commerce::used_value(
+                    market.get_price(good.good_id.get()),
+                    item.count.get(),
+                    item.status.get(),
                 ));
             } else {
                 total = total.wrapping_add(item.count.get().wrapping_mul(

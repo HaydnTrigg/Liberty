@@ -2,7 +2,6 @@ use crate::bases::LocationController;
 use crate::bases::LocationMarket;
 use crate::common::ResourceStrings;
 use crate::flight::WeaponGroups;
-use crate::screens::NeuroNetInventoryBase;
 use crate::screens::Player;
 use crate::test::Autopilot;
 use crate::test::MarketTest;
@@ -10,6 +9,7 @@ use crate::test::TestDriver;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::CacheString;
+use liberty_game::common::Commerce;
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
@@ -183,7 +183,7 @@ impl StoryShop {
         let (Some(item), Some(good)) = (item, good) else {
             return Self::failed(trade, "there is nothing to sell there");
         };
-        let paid = NeuroNetInventoryBase::used_price(FloatConversion::float_to_int(
+        let paid = Commerce::used_price(FloatConversion::float_to_int(
             market.get_price(good.entry.good_id.get()) * item.get_status(),
         ));
         WeaponGroups::instance().remove_weapon(Some(&item.get_hardpoint().value()));
