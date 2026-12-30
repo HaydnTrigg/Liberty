@@ -43,13 +43,11 @@ pub struct Surroundings {
     pub scanner: Cell<u16>,
     pub ships: RefCell<Vec<Rc<ShipInfo>>>,
     ship_watchers: RefCell<Vec<SpaceObjectWatcher>>,
-    obstacles: RefCell<Vec<SpaceObjectWatcher>>,
     found: RefCell<Vec<FoundShip>>,
     spare_ships: RefCell<Vec<Rc<ShipInfo>>>,
     spare_watchers: RefCell<Vec<SpaceObjectWatcher>>,
     candidate: RefCell<Option<Rc<ShipInfo>>>,
     pub ships_valid: Cell<bool>,
-    obstacles_valid: Cell<bool>,
     gone_count: Cell<i32>,
     pub scan_list_held: Cell<bool>,
     pub max_hit_points: Cell<f32>,
@@ -92,13 +90,11 @@ impl Surroundings {
             scanner: Cell::new(0),
             ships: RefCell::new(Vec::new()),
             ship_watchers: RefCell::new(Vec::new()),
-            obstacles: RefCell::new(Vec::new()),
             found: RefCell::new(Vec::new()),
             spare_ships: RefCell::new(Vec::new()),
             spare_watchers: RefCell::new(Vec::new()),
             candidate: RefCell::new(None),
             ships_valid: Cell::new(false),
-            obstacles_valid: Cell::new(false),
             gone_count: Cell::new(0),
             scan_list_held: Cell::new(false),
             max_hit_points: Cell::new(0.0),
@@ -135,9 +131,6 @@ impl Surroundings {
             watcher.delete();
         }
         self.forget_ships();
-        let mut obstacles = std::mem::take(&mut *self.obstacles.borrow_mut());
-        self.forget(&mut obstacles);
-        *self.obstacles.borrow_mut() = obstacles;
     }
     fn watch(&self, watched: &Rc<dyn SpaceObject>) -> SpaceObjectWatcher {
         let spare = self.spare_watchers.borrow_mut().pop();
@@ -177,14 +170,6 @@ impl Surroundings {
                 self.ship_watchers.borrow_mut().remove(index);
                 let ship = self.ships.borrow_mut().remove(index);
                 self.spare_ships.borrow_mut().push(ship);
-            }
-        }
-        let count = self.obstacles.borrow().len();
-        for index in (0..count).rev() {
-            let watcher = self.obstacles.borrow()[index].clone();
-            if watcher.get().is_none() {
-                self.unwatch(&watcher);
-                self.obstacles.borrow_mut().remove(index);
             }
         }
     }
@@ -466,29 +451,8 @@ impl Surroundings {
         self.forget_destroyed();
         self.ships.borrow().clone()
     }
-    fn get_obstacles(&self) -> Vec<SpaceObjectWatcher> {
-        if !self.obstacles_valid.get() {
-            self.obstacles_valid.set(true);
-            let mut obstacles = std::mem::take(&mut *self.obstacles.borrow_mut());
-            self.forget(&mut obstacles);
-            *self.obstacles.borrow_mut() = obstacles;
-            let mut list: Option<Rc<ScanList>> = None;
-            if self.get_scan_list(&mut list, Self::obstacle_types()) {
-                let list = list.expect("The scan list exists.");
-                for entry in &list.objects[..list.count.get().max(0) as usize] {
-                    if let Some(obstacle) = entry.get() {
-                        let watcher = self.watch(&obstacle);
-                        self.obstacles.borrow_mut().push(watcher);
-                    }
-                }
-            }
-        }
-        self.forget_destroyed();
-        self.obstacles.borrow().clone()
-    }
     pub fn invalidate(&self) {
         self.ships_valid.set(false);
-        self.obstacles_valid.set(false);
         self.forget_ships();
     }
     pub fn get_closest_trailing_ship(&self) -> f32 {
@@ -562,8 +526,13 @@ impl Surroundings {
 
         let mut leader: Option<Rc<dyn SpaceObject>> = None;
         pilot.required_ship().get_formation_leader(&mut leader);
-        for watcher in self.get_obstacles() {
-            let Some(candidate) = watcher.get() else {
+        let mut list: Option<Rc<ScanList>> = None;
+        if !self.get_scan_list(&mut list, Self::obstacle_types()) {
+            return None;
+        }
+        let list = list.expect("The scan list exists.");
+        for entry in &list.objects[..list.count.get().max(0) as usize] {
+            let Some(candidate) = entry.get() else {
                 continue;
             };
 
