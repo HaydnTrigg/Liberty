@@ -3,7 +3,7 @@ use crate::common::IGameId;
 use std::cmp::Ordering;
 use std::fmt;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug)]
 pub struct ReputationGroupId {
     pub value: u32,
 }

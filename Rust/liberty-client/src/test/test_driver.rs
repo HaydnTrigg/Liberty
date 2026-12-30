@@ -23,6 +23,7 @@ use crate::interface::UserCommand;
 use crate::interface::WindowManager;
 use crate::screens::Player;
 use crate::test::AlchemyRoute;
+use crate::test::AttitudeRoute;
 use crate::test::AudioRoute;
 use crate::test::Autopilot;
 use crate::test::BarRoute;
@@ -209,6 +210,8 @@ impl TestDriver {
         StorySceneRoute::ROUTE,
         MultiplayerNewCharacterRoute::ROUTE,
         MultiplayerMenuRoute::ROUTE,
+        AttitudeRoute::ROUTE,
+        AttitudeRoute::MULTIPLAYER,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
     ];
