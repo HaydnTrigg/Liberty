@@ -23,6 +23,7 @@ use crate::common::StringId;
 use crate::common::SystemId;
 use crate::network::ClientAbortMissionPacket;
 use crate::network::ClientBadlandsObjectCollisionPacket;
+use crate::network::ClientBuyGoodPacket;
 use crate::network::ClientCargoScanPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
@@ -42,7 +43,6 @@ use crate::network::ClientMissionResponsePacket;
 use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
-use crate::network::ClientRequestAddItemPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
 use crate::network::ClientRequestChangeCashPacket;
@@ -57,13 +57,13 @@ use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
 use crate::network::ClientRequestModifyItemPacket;
-use crate::network::ClientRequestRemoveItemPacket;
 use crate::network::ClientRequestSetCashPacket;
 use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
 use crate::network::ClientRtcDonePacket;
 use crate::network::ClientSaveGamePacket;
 use crate::network::ClientSelectCharacterPacket;
+use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
@@ -1753,22 +1753,17 @@ pub fn server_stub_equest_equipment<This: ServerStub + ?Sized>(
     }
 }
 
-pub fn server_stub_equest_add_item<This: ServerStub + ?Sized>(
+pub fn server_stub_buy_good<This: ServerStub + ?Sized>(
     this: &This,
-    archetype_id: ArchetypeId,
-    hardpoint: Option<&str>,
+    good: GoodId,
     count: i32,
-    status: f32,
-    mounted: bool,
+    hardpoint: Option<&str>,
     _client: ClientId,
 ) {
-    if let Some(packet) =
-        new_packet::<ClientRequestAddItemPacket, This>(this, PacketType::RequestAddItem)
-    {
-        packet.archetype_id.set(archetype_id);
+    if let Some(packet) = new_packet::<ClientBuyGoodPacket, This>(this, PacketType::BuyGood) {
+        packet.good.set(good);
         packet.count.set(count);
-        packet.status.set(status);
-        packet.mounted.set(mounted);
+        packet.mounted.set(hardpoint.is_some());
         if let Some(hardpoint) = hardpoint {
             packet.set_hardpoint(hardpoint);
         }
@@ -1776,15 +1771,13 @@ pub fn server_stub_equest_add_item<This: ServerStub + ?Sized>(
     }
 }
 
-pub fn server_stub_equest_remove_item<This: ServerStub + ?Sized>(
+pub fn server_stub_sell_good<This: ServerStub + ?Sized>(
     this: &This,
     slot_id: u16,
     count: i32,
     _client: ClientId,
 ) {
-    if let Some(packet) =
-        new_packet::<ClientRequestRemoveItemPacket, This>(this, PacketType::RequestRemoveItem)
-    {
+    if let Some(packet) = new_packet::<ClientSellGoodPacket, This>(this, PacketType::SellGood) {
         packet.base.first.set(slot_id as u32);
         packet.base.second.set(count as u32);
         push(this, packet);

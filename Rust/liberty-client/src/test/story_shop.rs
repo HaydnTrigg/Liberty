@@ -192,8 +192,7 @@ impl StoryShop {
             "selling the {} on {hardpoint} for {paid} credits",
             Self::good_name(item.get_archetype_id())
         ));
-        Player::request_add_cash(paid);
-        Player::request_remove_item(item.get_id(), 1);
+        Player::request_sell_good(item.get_id(), 1);
         Box::new(|| Self::mounted(hardpoint).is_none())
     }
     fn buy_mounted(
@@ -217,9 +216,8 @@ impl StoryShop {
             );
         };
         stock.count.set(stock.count.get() - 1);
-        Player::request_mount_item(archetype, &CacheString::from(hardpoint), 1.0);
+        Player::request_buy_good(good, 1, Some(&CacheString::from(hardpoint)));
         WeaponGroups::instance().add_weapon(0, hardpoint);
-        Player::request_remove_cash(price);
         TestDriver::report(&format!(
             "buying a {} for {price} credits, mounted on {hardpoint}",
             Self::good_name(archetype)
@@ -250,8 +248,7 @@ impl StoryShop {
         };
         let held = MarketTest::cargo_count(archetype);
         stock.count.set(stock.count.get() - count);
-        Player::request_add_cargo(archetype, count, 1.0);
-        Player::request_remove_cash(price);
+        Player::request_buy_good(good, count, None);
         TestDriver::report(&format!(
             "buying {count} {} for {price} credits",
             Self::good_name(archetype)
@@ -277,8 +274,7 @@ impl StoryShop {
             );
             good.count.set(good.count.get() + count);
             TestDriver::report(&format!("selling {count} {name} for {paid} credits"));
-            Player::request_add_cash(paid);
-            Player::request_remove_item(item.get_id(), count);
+            Player::request_sell_good(item.get_id(), count);
             sold += 1;
         }
         if sold == 0 {

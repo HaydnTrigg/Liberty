@@ -8,6 +8,7 @@ use liberty_game::common::ClientId;
 use liberty_game::common::CollisionGroupState;
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
+use liberty_game::common::GoodId;
 use liberty_game::common::ObjectId;
 use liberty_game::common::OfferResponseType;
 use liberty_game::common::RoomId;
@@ -260,27 +261,11 @@ impl IServer for LocalServerStub {
     fn request_equipment(&self, equipment: &Rc<EquipmentItemList>, client: ClientId) {
         liberty_game::network::server_stub_equest_equipment(self, equipment, client)
     }
-    fn request_add_item(
-        &self,
-        archetype_id: ArchetypeId,
-        hardpoint: Option<&str>,
-        count: i32,
-        status: f32,
-        mounted: bool,
-        client: ClientId,
-    ) {
-        liberty_game::network::server_stub_equest_add_item(
-            self,
-            archetype_id,
-            hardpoint,
-            count,
-            status,
-            mounted,
-            client,
-        )
+    fn buy_good(&self, good: GoodId, count: i32, hardpoint: Option<&str>, client: ClientId) {
+        liberty_game::network::server_stub_buy_good(self, good, count, hardpoint, client)
     }
-    fn request_remove_item(&self, slot_id: u16, count: i32, client: ClientId) {
-        liberty_game::network::server_stub_equest_remove_item(self, slot_id, count, client)
+    fn sell_good(&self, slot_id: u16, count: i32, client: ClientId) {
+        liberty_game::network::server_stub_sell_good(self, slot_id, count, client)
     }
     fn request_modify_item(
         &self,

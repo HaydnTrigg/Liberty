@@ -7,18 +7,18 @@ use crate::network::ValuePairPacketBase;
 use std::rc::Rc;
 use std::rc::Weak;
 
-pub struct ClientRequestRemoveItemPacket {
+pub struct ClientSellGoodPacket {
     pub this: Weak<Self>,
     pub base: ValuePairPacketBase,
 }
 
-impl ClientRequestRemoveItemPacket {
+impl ClientSellGoodPacket {
     pub fn new() -> Rc<Self> {
         let packet = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: ValuePairPacketBase::new(),
         });
-        packet.set_type(PacketType::RequestRemoveItem);
+        packet.set_type(PacketType::SellGood);
         packet.value_pair_packet_base().second.set(0xFFFFFFFF);
         packet
     }
@@ -29,7 +29,7 @@ impl ClientRequestRemoveItemPacket {
     }
 }
 
-impl Packet for ClientRequestRemoveItemPacket {
+impl Packet for ClientSellGoodPacket {
     fn packet_base(&self) -> &PacketBase {
         &self.base.base
     }
@@ -44,7 +44,7 @@ impl Packet for ClientRequestRemoveItemPacket {
     }
 }
 
-impl ValuePairPacket for ClientRequestRemoveItemPacket {
+impl ValuePairPacket for ClientSellGoodPacket {
     fn value_pair_packet_base(&self) -> &ValuePairPacketBase {
         &self.base
     }

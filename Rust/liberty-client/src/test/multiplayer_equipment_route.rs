@@ -68,8 +68,7 @@ impl MultiplayerEquipmentRoute {
             };
             let cash_before = Player::cash();
             entry.count.set(entry.count.get() - 1);
-            Player::request_mount_item(archetype_id, &hardpoint, 1.0);
-            Player::request_remove_cash(price);
+            Player::request_buy_good(good, 1, Some(&hardpoint));
             TestDriver::report(&format!(
                 "bought a 0x{:08x} for {price} credits, mounted on {}",
                 good.value,
