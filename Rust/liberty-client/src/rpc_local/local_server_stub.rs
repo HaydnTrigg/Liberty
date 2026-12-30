@@ -267,18 +267,11 @@ impl IServer for LocalServerStub {
     fn sell_good(&self, slot_id: u16, count: i32, client: ClientId) {
         liberty_game::network::server_stub_sell_good(self, slot_id, count, client)
     }
-    fn request_modify_item(
-        &self,
-        slot_id: u16,
-        hardpoint: Option<&str>,
-        count: i32,
-        status: f32,
-        mounted: bool,
-        client: ClientId,
-    ) {
-        liberty_game::network::server_stub_equest_modify_item(
-            self, slot_id, hardpoint, count, status, mounted, client,
-        )
+    fn mount_item(&self, slot_id: u16, hardpoint: &str, client: ClientId) {
+        liberty_game::network::server_stub_mount_item(self, slot_id, hardpoint, client)
+    }
+    fn unmount_item(&self, slot_id: u16, client: ClientId) {
+        liberty_game::network::server_stub_unmount_item(self, slot_id, client)
     }
     fn request_set_cash(&self, cash: i32, client: ClientId) {
         liberty_game::network::server_stub_equest_set_cash(self, cash, client)

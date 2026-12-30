@@ -2287,6 +2287,9 @@ impl PlayerData {
                 item.id.set(self.equipment_id_maker.create_equipment_id());
             }
         }
+        self.send_equipment();
+    }
+    pub fn send_equipment(&self) {
         let equipment = EquipmentItemVector::new_list(&self.equipment_description_list);
         ServerModule::current()
             .client()

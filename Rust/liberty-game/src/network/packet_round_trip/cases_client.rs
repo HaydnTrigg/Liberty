@@ -27,6 +27,7 @@ use crate::network::ClientLoginPacket;
 use crate::network::ClientMineAsteroidPacket;
 use crate::network::ClientMissionResponsePacket;
 use crate::network::ClientMissionSaveBPacket;
+use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
 use crate::network::ClientRequestBaseInfoPacket;
@@ -42,7 +43,6 @@ use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
-use crate::network::ClientRequestModifyItemPacket;
 use crate::network::ClientRequestSetCashPacket;
 use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
@@ -53,6 +53,7 @@ use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
+use crate::network::ClientUnmountItemPacket;
 use crate::network::CollisionGroupListPacket;
 use crate::network::EquipmentListPacket;
 use crate::network::FloatPacket;
@@ -465,13 +466,10 @@ pub fn cases() -> Vec<PacketCase> {
             || ClientRequestLocationInfoPacket::new(),
         ),
         case(
-            "ClientRequestModifyItemPacket",
+            "ClientMountItemPacket",
             |generator| {
-                let packet = ClientRequestModifyItemPacket::new();
+                let packet = ClientMountItemPacket::new();
                 packet.slot_id.set(generator.u32());
-                packet.count.set(generator.i32());
-                packet.status.set(generator.f32());
-                packet.mounted.set(generator.bool());
                 match generator.pick(3) {
                     0 => *packet.hardpoint.borrow_mut() = None,
                     1 => packet.set_hardpoint(&generator.ansi()),
@@ -479,7 +477,16 @@ pub fn cases() -> Vec<PacketCase> {
                 }
                 packet
             },
-            || ClientRequestModifyItemPacket::new(),
+            || ClientMountItemPacket::new(),
+        ),
+        case(
+            "ClientUnmountItemPacket",
+            |generator| {
+                let packet = ClientUnmountItemPacket::new();
+                packet.value_packet_base().value.set(generator.u32());
+                packet
+            },
+            || ClientUnmountItemPacket::new(),
         ),
         case(
             "ClientSellGoodPacket",

@@ -76,15 +76,8 @@ pub trait IServer: Any {
     fn request_equipment(&self, equipment: &Rc<EquipmentItemList>, client: ClientId);
     fn buy_good(&self, good: GoodId, count: i32, hardpoint: Option<&str>, client: ClientId);
     fn sell_good(&self, slot_id: u16, count: i32, client: ClientId);
-    fn request_modify_item(
-        &self,
-        slot_id: u16,
-        hardpoint: Option<&str>,
-        count: i32,
-        status: f32,
-        mounted: bool,
-        client: ClientId,
-    );
+    fn mount_item(&self, slot_id: u16, hardpoint: &str, client: ClientId);
+    fn unmount_item(&self, slot_id: u16, client: ClientId);
     fn request_set_cash(&self, cash: i32, client: ClientId);
     fn request_change_cash(&self, delta: i32, client: ClientId);
     fn base_enter(&self, base_id: BaseId, client: ClientId);
