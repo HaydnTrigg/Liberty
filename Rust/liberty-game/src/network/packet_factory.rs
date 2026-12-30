@@ -67,6 +67,7 @@ use crate::network::Packet;
 use crate::network::PacketBase;
 use crate::network::PacketDirection;
 use crate::network::PacketType;
+use crate::network::ServerBoughtItemsPacket;
 use crate::network::ServerCancelMusicPacket;
 use crate::network::ServerCharacterInfoPacket;
 use crate::network::ServerConnectResponsePacket;
@@ -404,6 +405,10 @@ impl PacketFactory {
             Self::create(ServerSetAddItemPacket::new),
         );
         factory.register(PacketType::SetCash, Self::create(ServerSetCashPacket::new));
+        factory.register(
+            PacketType::BoughtItems,
+            Self::create(ServerBoughtItemsPacket::new),
+        );
         factory.register(
             PacketType::RequestSpaceScript,
             Self::create(RequestSpaceScriptPacket::new),

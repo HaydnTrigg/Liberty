@@ -799,6 +799,9 @@ impl IClient for RemoteClient {
         network::client_stub_send_mark_object(self, client, object, marked)
     }
 
+    fn send_bought_items(&self, client: ClientId, items: &[u16]) {
+        network::client_stub_send_bought_items(self, client, items)
+    }
     fn send_set_cash(&self, client: ClientId, cash: u32) {
         network::client_stub_send_set_cash(self, client, cash)
     }

@@ -432,6 +432,9 @@ impl IClient for LocalClient {
     fn send_mark_object(&self, client: ClientId, object: ObjectId, marked: bool) {
         liberty_game::network::client_stub_send_mark_object(self, client, object, marked)
     }
+    fn send_bought_items(&self, client: ClientId, items: &[u16]) {
+        liberty_game::network::client_stub_send_bought_items(self, client, items)
+    }
     fn send_set_cash(&self, client: ClientId, cash: u32) {
         liberty_game::network::client_stub_send_set_cash(self, client, cash)
     }

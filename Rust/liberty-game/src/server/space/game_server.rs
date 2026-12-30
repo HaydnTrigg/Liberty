@@ -740,6 +740,7 @@ impl IServer for GameServer {
         player.entered_base.set(base_id);
         player.sold_goods.borrow_mut().clear();
         player.bought_items.borrow_mut().clear();
+        player.send_bought_items();
         BaseDatabase::get().enter_base(base_id);
         let message = Rc::new_cyclic(|this| BaseEnterMessage {
             this: this.clone(),

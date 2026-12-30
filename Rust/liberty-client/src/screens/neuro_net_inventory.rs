@@ -2136,15 +2136,13 @@ pub trait NeuroNetInventory: WindowControl {
                     if let (Some(good), Some(market)) = (&good, &market) {
                         let transaction_type = market.get_transaction_type(good.good_id.get());
                         if buys(transaction_type) {
-                            price = FloatConversion::float_to_int(
-                                market.get_price(good.good_id.get()) * item.get_status(),
+                            price = Commerce::sell_price(
+                                market.get_price(good.good_id.get()),
+                                archetype_id,
+                                item.get_status(),
+                                1,
+                                Player::bought_this_visit(item.get_id()),
                             );
-                            if transaction_type == Some(TransactionType::BuysAndSells)
-                                && !good.multi_count.get()
-                                && is_opening_item(&base.opening_equipment, item)
-                            {
-                                price = Commerce::used_price(price);
-                            }
                         }
                     }
                     if base.item_id_to_choose.get() != SubObjectIds::NONE
@@ -2184,7 +2182,15 @@ pub trait NeuroNetInventory: WindowControl {
             let mut price = 0;
             if let (Some(good), Some(market)) = (&good, &market) {
                 let transaction_type = market.get_transaction_type(good.good_id.get());
-                if buys(transaction_type) {
+                if buys(transaction_type) && !ship_mode {
+                    price = Commerce::sell_price(
+                        market.get_price(good.good_id.get()),
+                        item.get_archetype_id(),
+                        item.get_status(),
+                        1,
+                        Player::bought_this_visit(item.get_id()),
+                    );
+                } else if buys(transaction_type) {
                     price = if category == InventoryCategory::Commodities {
                         FloatConversion::float_to_int(market.get_price(good.good_id.get()))
                     } else {
@@ -2192,19 +2198,14 @@ pub trait NeuroNetInventory: WindowControl {
                             market.get_price(good.good_id.get()) * item.get_status(),
                         )
                     };
-                    let depreciates =
-                        category != InventoryCategory::Commodities && !good.multi_count.get();
-                    if (transaction_type == Some(TransactionType::BuysAndSells)
-                        && depreciates
-                        && is_opening_item(&base.opening_equipment, item))
-                        || (ship_mode
-                            && depreciates
-                            && current(&own_dealer(self).inventory).is_some_and(|partner| {
-                                is_opening_item(
-                                    &partner.neuro_net_inventory_base().opening_equipment,
-                                    item,
-                                )
-                            }))
+                    if category != InventoryCategory::Commodities
+                        && !good.multi_count.get()
+                        && current(&own_dealer(self).inventory).is_some_and(|partner| {
+                            is_opening_item(
+                                &partner.neuro_net_inventory_base().opening_equipment,
+                                item,
+                            )
+                        })
                     {
                         price = Commerce::used_price(price);
                     }

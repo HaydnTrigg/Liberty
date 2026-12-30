@@ -183,9 +183,13 @@ impl StoryShop {
         let (Some(item), Some(good)) = (item, good) else {
             return Self::failed(trade, "there is nothing to sell there");
         };
-        let paid = Commerce::used_price(FloatConversion::float_to_int(
-            market.get_price(good.entry.good_id.get()) * item.get_status(),
-        ));
+        let paid = Commerce::sell_price(
+            market.get_price(good.entry.good_id.get()),
+            item.get_archetype_id(),
+            item.get_status(),
+            1,
+            Player::bought_this_visit(item.get_id()),
+        );
         WeaponGroups::instance().remove_weapon(Some(&item.get_hardpoint().value()));
         good.count.set(good.count.get() + 1);
         TestDriver::report(&format!(

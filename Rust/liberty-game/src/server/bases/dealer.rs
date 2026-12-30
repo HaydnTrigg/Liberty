@@ -142,12 +142,6 @@ impl Dealer {
                         .is_some_and(|other| other.get_class_type() == archetype.get_class_type())
             })
     }
-    fn depreciates(archetype_id: ArchetypeId) -> bool {
-        !matches!(
-            HardpointFit::of_equipment(archetype_id, &mut None, &mut None),
-            HardpointType::None | HardpointType::Cargo | HardpointType::CargoPod
-        ) && !GoodList::is_combinable(archetype_id)
-    }
     fn free_ammo(
         player: &PlayerData,
         ship: &ArchetypeShip,
@@ -241,6 +235,7 @@ impl Dealer {
         );
         if !GoodList::is_combinable(archetype_id) {
             player.bought_items.borrow_mut().insert(slot);
+            player.send_bought_items();
         }
         Self::take_stock(&market, player, good, count);
         if ammo_count > 0 {
@@ -267,14 +262,13 @@ impl Dealer {
         {
             return false;
         }
-        let price = Self::price(&market, good);
-        let paid =
-            if Self::depreciates(archetype_id) && !player.bought_items.borrow().contains(&slot) {
-                Commerce::used_price(FloatConversion::float_to_int(price * item.get_status()))
-                    .wrapping_mul(count)
-            } else {
-                FloatConversion::float_to_int(price * count as f32)
-            };
+        let paid = Commerce::sell_price(
+            Self::price(&market, good),
+            archetype_id,
+            item.get_status(),
+            count,
+            player.bought_items.borrow().contains(&slot),
+        );
         player.adjust_cash(paid, false);
         player.remove_item(slot, count, true);
         *player.sold_goods.borrow_mut().entry(good).or_default() += count;
@@ -420,7 +414,7 @@ impl Dealer {
             return 0;
         }
         let price = Self::price(market, good);
-        i64::from(if Self::depreciates(item.get_archetype_id()) {
+        i64::from(if Commerce::depreciates(item.get_archetype_id()) {
             Commerce::used_value(price, count, item.get_status())
         } else {
             count.wrapping_mul(FloatConversion::float_to_int(price))

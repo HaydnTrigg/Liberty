@@ -70,6 +70,7 @@ thread_local! {
     static PLAYER_LOCATION: Cell<RoomId> = Cell::new(Default::default());
     static PLAYER_VOICE: Cell<u32> = Cell::new(Default::default());
     static PLAYER_CASH: Cell<i32> = Cell::new(Default::default());
+    static PLAYER_BOUGHT_ITEMS: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) };
     static PLAYER_REPUTATION: Cell<i32> = const { Cell::new(-1) };
     static PLAYER_SHIP_ARCHETYPE: Cell<ArchetypeId> = Cell::new(Default::default());
     static PLAYER_HULL_STATUS: Cell<f32> = Cell::new(Default::default());
@@ -611,6 +612,12 @@ impl Player {
     }
     pub fn set_cash(value: i32) {
         PLAYER_CASH.with(|cell| cell.set(value));
+    }
+    pub fn set_bought_items(items: &[u16]) {
+        PLAYER_BOUGHT_ITEMS.with(|cell| *cell.borrow_mut() = items.to_vec());
+    }
+    pub fn bought_this_visit(id: u16) -> bool {
+        PLAYER_BOUGHT_ITEMS.with(|cell| cell.borrow().contains(&id))
     }
     pub fn reputation() -> i32 {
         PLAYER_REPUTATION.with(Cell::get)

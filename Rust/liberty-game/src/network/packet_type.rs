@@ -93,6 +93,7 @@ liberty_platform::open_enum! {
         MissionSaveA = 131163,
         ServerTime = 131164,
         SetManeuvers = 131165,
+        BoughtItems = 131166,
         Login = 196609,
         MunitionCollision = 196611,
         RequestLaunch = 196612,

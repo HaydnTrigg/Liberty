@@ -1421,6 +1421,9 @@ impl IClient for GameClient {
             Self::set_object_listed(target, marked);
         }
     }
+    fn send_bought_items(&self, _client: ClientId, items: &[u16]) {
+        Player::set_bought_items(items);
+    }
     fn send_set_cash(&self, _client: ClientId, cash: u32) {
         Player::set_cash_i32_bool(cash as i32, false);
     }
