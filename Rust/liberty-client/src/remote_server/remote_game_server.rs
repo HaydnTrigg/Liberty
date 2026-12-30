@@ -356,6 +356,9 @@ impl IServer for RemoteGameServer {
     fn unmount_item(&self, slot_id: u16, client: ClientId) {
         liberty_game::network::server_stub_unmount_item(self, slot_id, client)
     }
+    fn pause(&self, client: ClientId, paused: bool) {
+        liberty_game::network::server_stub_pause(self, client, paused)
+    }
     fn repair(&self, request: &RepairRequest, client: ClientId) {
         liberty_game::network::server_stub_repair(self, request, client)
     }

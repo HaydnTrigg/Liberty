@@ -137,5 +137,6 @@ liberty_platform::open_enum! {
         TestCommand = 196680,
         UnmountItem = 196681,
         Repair = 196682,
+        Pause = 196683,
     }
 }

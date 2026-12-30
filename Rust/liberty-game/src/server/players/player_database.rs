@@ -13,6 +13,7 @@ use crate::server::IServer;
 use crate::server::LoginRequest;
 use crate::server::LoginResponseCode;
 use crate::server::NewCharacterRequest;
+use crate::server::Pause;
 use crate::server::Saves;
 use crate::server::ServerModule;
 use crate::server::ServerReport;
@@ -394,6 +395,13 @@ impl PlayerDatabase {
             .iter()
             .filter(|player| player.client.get() != ClientId::none())
             .count() as i32
+    }
+    pub fn paused(&self) -> bool {
+        SessionSettings::current().pause == Pause::Solo
+            && self.active_count() == 1
+            && self
+                .next_active_player(None)
+                .is_some_and(|player| player.paused.get())
     }
     pub fn next_active_player(&self, player: Option<&Rc<PlayerData>>) -> Option<Rc<PlayerData>> {
         let slots = self.slots.borrow().clone();

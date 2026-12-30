@@ -52,6 +52,7 @@ use crate::common::TextAttributesNode;
 use crate::common::TextNode;
 use crate::common::TextRenderAttributes;
 use crate::common::TextStyle;
+use crate::common::Timing;
 use crate::common::Universe;
 use crate::common::ai::ManeuverEvent;
 use crate::server::ActivateCruiseRequest;
@@ -142,7 +143,6 @@ use liberty_engine::mathematics::mat3_from_quat;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_platform::FloatConversion;
-use liberty_platform::FrameClock;
 use liberty_platform::Log;
 use std::any::Any;
 use std::rc::Rc;
@@ -193,7 +193,6 @@ impl GameServer {
 
         let module = ServerModule::current();
         module.start_time.set(seconds);
-        module.game_clock.start();
 
         Reputation::free_feelings();
         Reputation::load_feelings(&mut ini);
@@ -452,7 +451,6 @@ impl IServer for GameServer {
     fn startup(&self, startup: &Rc<ServerStartupInfo>) -> bool {
         let module = ServerModule::current();
         module.start_time.set(0.0);
-        module.game_clock.start();
         GameRandom::seed(liberty_platform::clock::tick_count() as i32);
 
         LoadingProgress::refresh();
@@ -532,15 +530,13 @@ impl IServer for GameServer {
     }
     fn elapse_time(&self, seconds: f32) {
         let module = ServerModule::current();
-        let mut delta = if FrameClock::fixed_frame_seconds() > 0.0 {
-            seconds as f64
-        } else {
-            module.game_clock.read_delta_time()
-        };
-        if delta < 0.0 {
-            delta = 0.0;
+        if module.players.paused() {
+            return;
         }
-        module.elapsed_time.set(module.elapsed_time.get() + delta);
+        Timing::update_global_time(seconds as f64);
+        module
+            .elapsed_time
+            .set(module.elapsed_time.get() + seconds as f64);
 
         ServerSpace::update(seconds);
         BaseDatabase::update_bases();
@@ -595,6 +591,7 @@ impl IServer for GameServer {
         response.session.set(SessionSettings::current());
         response.result.set(module.players.login(request, client));
         if response.result.get() == LoginResponseCode::Accepted {
+            module.players.get(client).paused.set(false);
             module.players.get(client).network_quality.set(
                 request
                     .network_quality
@@ -690,6 +687,12 @@ impl IServer for GameServer {
         Self::outfit(client, |player| {
             Dealer::mount_item(player, slot_id, hardpoint)
         });
+    }
+    fn pause(&self, client: ClientId, paused: bool) {
+        let module = ServerModule::current();
+        if module.players.is_logged_in(client) {
+            module.players.get(client).paused.set(paused);
+        }
     }
     fn unmount_item(&self, slot_id: u16, client: ClientId) {
         Self::outfit(client, |player| Dealer::unmount_item(player, slot_id));

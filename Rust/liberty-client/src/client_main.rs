@@ -126,6 +126,7 @@ thread_local! {
     static CLIENT_MAIN_SERVER_CONNECTION_LOST: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_RETURN_TO_INTRO: Cell<bool> = Cell::new(Default::default());
     static CLIENT_MAIN_LOOP_ENDED: Cell<bool> = const { Cell::new(true) };
+    static CLIENT_MAIN_REPORTED_PAUSE: Cell<bool> = const { Cell::new(false) };
     static CLIENT_MAIN_SHUTDOWN_NEEDED: Cell<bool> = const { Cell::new(false) };
     static CLIENT_MAIN_EXIT_CODE: Cell<i32> = const { Cell::new(1) };
     static CLIENT_MAIN_CHAT_SERVER: RefCell<Option<Rc<dyn IChatServer>>> = RefCell::new(Default::default());
@@ -515,9 +516,13 @@ impl ClientMain {
 
         WindowManager::update(elapsed);
         Modal::settle().await;
-        if Self::has_server() && !FrameTiming::is_game_suspended() {
+        if Self::has_server() {
+            let paused = FrameTiming::is_suspended() || FrameTiming::pause_count() != 0;
+            if server_changed || paused != CLIENT_MAIN_REPORTED_PAUSE.get() {
+                CLIENT_MAIN_REPORTED_PAUSE.set(paused);
+                Self::server().pause(Player::client_id(), paused);
+            }
             Self::server().update();
-            Self::server().elapse_time(elapsed as f32);
         }
 
         let environment = Self::with_current_environment(|cell| cell.borrow().clone());
