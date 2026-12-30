@@ -59,6 +59,8 @@ mod movies_route;
 #[cfg(feature = "testing")]
 mod multiplayer_equipment_route;
 #[cfg(feature = "testing")]
+mod multiplayer_forgery_route;
+#[cfg(feature = "testing")]
 mod multiplayer_menu_route;
 #[cfg(feature = "testing")]
 mod multiplayer_new_character_route;
@@ -178,6 +180,8 @@ pub use mission_test::*;
 pub use movies_route::*;
 #[cfg(feature = "testing")]
 pub use multiplayer_equipment_route::*;
+#[cfg(feature = "testing")]
+pub use multiplayer_forgery_route::*;
 #[cfg(feature = "testing")]
 pub use multiplayer_menu_route::*;
 #[cfg(feature = "testing")]
