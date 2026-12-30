@@ -44,6 +44,7 @@ use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
+use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
 use crate::network::ClientRequestChangeCashPacket;
@@ -190,6 +191,7 @@ use crate::server::MunitionCollisionInfo;
 use crate::server::NewCharacterRequest;
 use crate::server::ObjectCollisionInfo;
 use crate::server::ObjectUpdateInfo;
+use crate::server::RepairRequest;
 use crate::server::RequestSpaceScriptPacket;
 use crate::server::ServerStartupInfo;
 use crate::server::SetCameraPacket;
@@ -1794,6 +1796,17 @@ pub fn server_stub_mount_item<This: ServerStub + ?Sized>(
     if let Some(packet) = new_packet::<ClientMountItemPacket, This>(this, PacketType::MountItem) {
         packet.slot_id.set(slot_id as u32);
         packet.set_hardpoint(hardpoint);
+        push(this, packet);
+    }
+}
+
+pub fn server_stub_repair<This: ServerStub + ?Sized>(
+    this: &This,
+    request: &RepairRequest,
+    _client: ClientId,
+) {
+    if let Some(packet) = new_packet::<ClientRepairPacket, This>(this, PacketType::Repair) {
+        *packet.request.borrow_mut() = request.clone();
         push(this, packet);
     }
 }

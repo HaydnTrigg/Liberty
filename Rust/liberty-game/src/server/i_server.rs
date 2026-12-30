@@ -29,6 +29,7 @@ use crate::server::MunitionCollisionInfo;
 use crate::server::NewCharacterRequest;
 use crate::server::ObjectCollisionInfo;
 use crate::server::ObjectUpdateInfo;
+use crate::server::RepairRequest;
 use crate::server::ServerStartupInfo;
 use crate::server::SetManeuverRequest;
 use crate::server::SetTargetRequest;
@@ -78,6 +79,7 @@ pub trait IServer: Any {
     fn sell_good(&self, slot_id: u16, count: i32, client: ClientId);
     fn mount_item(&self, slot_id: u16, hardpoint: &str, client: ClientId);
     fn unmount_item(&self, slot_id: u16, client: ClientId);
+    fn repair(&self, request: &RepairRequest, client: ClientId);
     fn request_set_cash(&self, cash: i32, client: ClientId);
     fn request_change_cash(&self, delta: i32, client: ClientId);
     fn base_enter(&self, base_id: BaseId, client: ClientId);

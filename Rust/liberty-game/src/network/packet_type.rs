@@ -141,5 +141,6 @@ liberty_platform::open_enum! {
         RtcDone = 196679,
         TestCommand = 196680,
         UnmountItem = 196681,
+        Repair = 196682,
     }
 }

@@ -1,5 +1,7 @@
 use crate::common::Archetype;
+use crate::common::ArchetypeEquippedObject;
 use crate::common::ArchetypeId;
+use crate::common::ArchetypeRoot;
 use crate::common::ArchetypeShip;
 use crate::common::CacheString;
 use crate::common::Commerce;
@@ -12,8 +14,10 @@ use crate::common::GoodType;
 use crate::common::HardpointFit;
 use crate::common::HardpointType;
 use crate::common::RepairItems;
+use crate::common::StringId;
 use crate::common::SubObjectIds;
 use crate::server::RankSource;
+use crate::server::RepairRequest;
 use crate::server::SessionSettings;
 use crate::server::bases::ServerBaseInfo;
 use crate::server::players::NewItem;
@@ -330,6 +334,81 @@ impl Dealer {
         }
         item.equipped.set(false);
         player.send_equipment();
+        true
+    }
+    pub fn repair(player: &PlayerData, request: &RepairRequest) -> bool {
+        let (Some(market), Some(ship)) = (Self::market(player), Self::ship(player)) else {
+            return false;
+        };
+        let repair_cost = market.data.ship_repair_cost.get();
+        let hull = player.relative_health.get();
+        let mut groups = player.get_collision_groups();
+        let equipment = &player.equipment_description_list;
+        let mut price = 0i64;
+        if request.hull {
+            if hull >= 1.0 {
+                return false;
+            }
+            price += i64::from(Commerce::hull_repair_price(
+                ship.archetype_root_base().hit_points.get(),
+                hull,
+                repair_cost,
+            ));
+        }
+        for id in &request.groups {
+            let Some(group) = groups
+                .iter()
+                .find(|group| group.id == *id && group.health < 1.0)
+            else {
+                return false;
+            };
+            price += i64::from(Commerce::group_repair_price(
+                ship.get_group_by_id(*id)
+                    .map_or(0, |group| group.hit_points.get()),
+                group.health,
+                repair_cost,
+            ));
+        }
+        for id in &request.equipment {
+            let Some(item) = equipment.find_equipment_item_id(*id).filter(|item| {
+                item.get_status() < 1.0
+                    && HardpointFit::of_equipment(item.get_archetype_id(), &mut None, &mut None)
+                        != HardpointType::Cargo
+                    && Archetype::get_equipment(item.get_archetype_id()).is_some_and(|archetype| {
+                        archetype.archetype_root_base().ids_name.get() != StringId::None
+                    })
+            }) else {
+                return false;
+            };
+            price += i64::from(Commerce::equipment_repair_price(
+                Self::price(&market, GoodList::get_good_id(item.get_archetype_id())),
+                item.get_status(),
+                item.get_count(),
+            ));
+        }
+        if price > i64::from(player.get_money()) {
+            return false;
+        }
+        player.adjust_cash(-(price as i32), false);
+        if request.hull {
+            player.set_hull_status(1.0, true);
+        }
+        if !request.groups.is_empty() {
+            for group in groups.iter_mut() {
+                if request.groups.contains(&group.id) {
+                    group.health = 1.0;
+                }
+            }
+            player.set_collision_groups(&groups);
+        }
+        if !request.equipment.is_empty() {
+            for id in &request.equipment {
+                if let Some(item) = equipment.find_equipment_item_id(*id) {
+                    item.status.set(1.0);
+                }
+            }
+            player.send_equipment();
+        }
         true
     }
 }

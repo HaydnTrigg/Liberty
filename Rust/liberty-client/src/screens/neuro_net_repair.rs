@@ -1,3 +1,4 @@
+use crate::ClientMain;
 use crate::bases::LocationController;
 use crate::bases::NavBar;
 use crate::common::ResourceStrings;
@@ -53,12 +54,12 @@ use liberty_game::common::ArchetypeId;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::BaseId;
 use liberty_game::common::Commerce;
-use liberty_game::common::EquipmentItemList;
 use liberty_game::common::GoodList;
 use liberty_game::common::HardpointFit;
 use liberty_game::common::HardpointType;
 use liberty_game::common::NicknameId;
 use liberty_game::common::StringId;
+use liberty_game::server::RepairRequest;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -347,44 +348,18 @@ impl NeuroNetRepair {
             return;
         }
 
-        Player::request_remove_cash(total);
-        let mut groups = Player::collision_groups();
-        let equipment = EquipmentItemList::duplicate(&Player::equipment());
-        let mut groups_changed = false;
-        let mut equipment_changed = false;
-
-        for item in &current(&self.items) {
-            if !item.checked.get() {
-                continue;
-            }
+        let mut request = RepairRequest::default();
+        for item in current(&self.items)
+            .iter()
+            .filter(|item| item.checked.get())
+        {
             match item.r#type {
-                NeuroNetRepairRepairType::RepairHull => Player::request_hull_status(1.0),
-                NeuroNetRepairRepairType::RepairGroup => {
-                    for group in groups.iter_mut().filter(|group| group.id == item.id) {
-                        group.health = 1.0;
-                        groups_changed = true;
-                    }
-                }
-                NeuroNetRepairRepairType::RepairEquipment => {
-                    for mounted in equipment
-                        .equip
-                        .borrow()
-                        .iter()
-                        .filter(|mounted| mounted.get_id() == item.id)
-                    {
-                        mounted.status.set(1.0);
-                        equipment_changed = true;
-                    }
-                }
+                NeuroNetRepairRepairType::RepairHull => request.hull = true,
+                NeuroNetRepairRepairType::RepairGroup => request.groups.push(item.id),
+                NeuroNetRepairRepairType::RepairEquipment => request.equipment.push(item.id),
             }
         }
-
-        if groups_changed {
-            Player::request_collision_groups(&groups);
-        }
-        if equipment_changed {
-            Player::request_equipment(&equipment);
-        }
+        ClientMain::server().repair(&request, Player::client_id());
         self.update_cash();
     }
     pub fn is_needed() -> bool {
