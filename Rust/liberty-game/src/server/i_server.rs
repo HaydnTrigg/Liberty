@@ -74,7 +74,7 @@ pub trait IServer: Any {
     fn request_ship_archetype(&self, archetype_id: ArchetypeId, client: ClientId);
     fn request_hull_status(&self, status: f32, client: ClientId);
     fn request_collision_groups(&self, groups: &[CollisionGroupState], client: ClientId);
-    fn request_equipment(&self, equipment: &Rc<EquipmentItemList>, client: ClientId);
+    fn buy_ship(&self, package: GoodId, loadout: &Rc<EquipmentItemList>, client: ClientId);
     fn buy_good(&self, good: GoodId, count: i32, hardpoint: Option<&str>, client: ClientId);
     fn sell_good(&self, slot_id: u16, count: i32, client: ClientId);
     fn mount_item(&self, slot_id: u16, hardpoint: &str, client: ClientId);

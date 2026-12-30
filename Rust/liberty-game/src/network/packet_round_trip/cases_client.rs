@@ -10,6 +10,7 @@ use crate::network::CharacterIdPacket;
 use crate::network::ClientAbortMissionPacket;
 use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
+use crate::network::ClientBuyShipPacket;
 use crate::network::ClientCargoScanPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
@@ -38,7 +39,6 @@ use crate::network::ClientRequestCharacterInfoPacket;
 use crate::network::ClientRequestCollisionGroupsPacket;
 use crate::network::ClientRequestCreateShipPacket;
 use crate::network::ClientRequestDifficultyScalePacket;
-use crate::network::ClientRequestEquipmentPacket;
 use crate::network::ClientRequestEventPacket;
 use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
@@ -386,9 +386,10 @@ pub fn cases() -> Vec<PacketCase> {
             || ClientRequestDifficultyScalePacket::new(),
         ),
         case(
-            "ClientRequestEquipmentPacket",
+            "ClientBuyShipPacket",
             |generator| {
-                let packet = ClientRequestEquipmentPacket::new();
+                let packet = ClientBuyShipPacket::new();
+                packet.package.set(GoodId::new(generator.u32()));
                 let count = generator.count(3);
                 for _ in 0..count {
                     let item = PacketEquipItem::new();
@@ -407,7 +408,7 @@ pub fn cases() -> Vec<PacketCase> {
                 }
                 packet
             },
-            || ClientRequestEquipmentPacket::new(),
+            || ClientBuyShipPacket::new(),
         ),
         case(
             "ClientRequestEventPacket",

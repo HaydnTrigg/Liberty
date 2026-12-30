@@ -582,7 +582,6 @@ fn player_operation(scenario: &Scenario, a: &[&str]) {
         }
         "hull" => {
             Player::request_hull_status(number(a[1]));
-            Player::request_equipment(&Player::equipment());
         }
         "remove" => Player::request_sell_good(number(a[1]), number(a[2])),
         "mount" => {

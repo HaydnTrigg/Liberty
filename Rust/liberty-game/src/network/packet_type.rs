@@ -110,7 +110,7 @@ liberty_platform::open_enum! {
         GameflowSelectObject = 196627,
         MissionResponse = 196628,
         RequestShipArchetype = 196629,
-        RequestEquipment = 196630,
+        BuyShip = 196630,
         BuyGood = 196632,
         SellGood = 196633,
         MountItem = 196634,

@@ -743,13 +743,8 @@ impl IServer for GameServer {
                 .set_collision_groups(groups);
         }
     }
-    fn request_equipment(&self, equipment: &Rc<EquipmentItemList>, client: ClientId) {
-        if Self::may_outfit(client) {
-            ServerModule::current()
-                .players
-                .get(client)
-                .set_equipment(equipment);
-        }
+    fn buy_ship(&self, package: GoodId, loadout: &Rc<EquipmentItemList>, client: ClientId) {
+        Self::outfit(client, |player| Dealer::buy_ship(player, package, loadout));
     }
     fn buy_good(&self, good: GoodId, count: i32, hardpoint: Option<&str>, client: ClientId) {
         Self::outfit(client, |player| {

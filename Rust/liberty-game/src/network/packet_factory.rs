@@ -1,6 +1,7 @@
 use crate::network::ClientAbortMissionPacket;
 use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
+use crate::network::ClientBuyShipPacket;
 use crate::network::ClientCargoScanPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
@@ -29,7 +30,6 @@ use crate::network::ClientRequestCharacterInfoPacket;
 use crate::network::ClientRequestCollisionGroupsPacket;
 use crate::network::ClientRequestCreateShipPacket;
 use crate::network::ClientRequestDifficultyScalePacket;
-use crate::network::ClientRequestEquipmentPacket;
 use crate::network::ClientRequestEventPacket;
 use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
@@ -519,10 +519,7 @@ impl PacketFactory {
             PacketType::RequestShipArchetype,
             Self::create(ClientRequestShipArchetypePacket::new),
         );
-        factory.register(
-            PacketType::RequestEquipment,
-            Self::create(ClientRequestEquipmentPacket::new),
-        );
+        factory.register(PacketType::BuyShip, Self::create(ClientBuyShipPacket::new));
         factory.register(
             PacketType::MunitionCollision,
             Self::create(ClientMunitionCollisionPacket::new),
