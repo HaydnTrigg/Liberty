@@ -49,6 +49,7 @@ use crate::test::MissionBattleRoute;
 use crate::test::MissionRunRoute;
 use crate::test::MoviesRoute;
 use crate::test::MultiplayerEquipmentRoute;
+use crate::test::MultiplayerForgeryRoute;
 use crate::test::MultiplayerMenuRoute;
 use crate::test::MultiplayerNewCharacterRoute;
 use crate::test::MultiplayerRelogRoute;
@@ -174,6 +175,7 @@ impl TestDriver {
         MultiplayerTradeRoute::ROUTE,
         MultiplayerRelogRoute::ROUTE,
         MultiplayerEquipmentRoute::ROUTE,
+        MultiplayerForgeryRoute::ROUTE,
         SinglePlayerSaveRoute::ROUTE,
         NeuroNetWindowsRoute::ROUTE,
         NeuroNetWindowsRoute::MULTIPLAYER,
