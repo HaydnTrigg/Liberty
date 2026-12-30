@@ -396,7 +396,6 @@ fn pop_count(flags: VoiceFlags) -> u32 {
 
 fn build_world() -> Rc<World> {
     GameMode::set_multiplayer(true);
-    GameMode::set_multiplayer_server(true);
     ServerModule::load();
     let file = StateGraphs::with_state_graph_file(|cell| cell.borrow().clone());
     StateGraphs::load_state_graphs(file.as_deref());

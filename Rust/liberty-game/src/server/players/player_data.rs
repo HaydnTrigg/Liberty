@@ -1993,6 +1993,7 @@ impl PlayerData {
             },
             &data_name,
         );
+        ReputationVibe::update_affiliation(self.reputation_id.get());
         *self.comm_costume.borrow_mut() = data.comm_costume.borrow().clone();
         *self.voice.borrow_mut() = data.voice.borrow().clone();
         *self.base_costume.borrow_mut() = data.base_costume.borrow().clone();

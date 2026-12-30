@@ -99,7 +99,6 @@ use crate::server::ObjectCollisionInfo;
 use crate::server::ObjectUpdateInfo;
 use crate::server::ServerModule;
 use crate::server::SessionSettings;
-use crate::server::SetReputationPacket;
 use crate::server::SetTargetRequest;
 use crate::server::ShipCreateInfo;
 use crate::server::SimpleObjectUpdateInfo;
@@ -341,7 +340,6 @@ impl StarSystem {
         self.observers.borrow_mut().push(observer.clone());
 
         module.players.send_system_id(client, self.get_id());
-        let vibe = module.players.get(client).get_reputation();
 
         let solars = self.solars.borrow().clone();
         let mut list_index = 0;
@@ -369,15 +367,7 @@ impl StarSystem {
                 continue;
             };
 
-            let reputation = SetReputationPacket::new();
-            reputation.vibe.set(solar.equipped_object_base().vibe.get());
-            let mut attitude = reputation.attitude.get();
-            ReputationVibe::attitude_towards(reputation.vibe.get(), vibe, &mut attitude);
-            reputation.attitude.set(attitude);
-            let mut affiliation = reputation.affiliation.get();
-            ReputationVibe::get_affiliation(reputation.vibe.get(), &mut affiliation, false);
-            reputation.affiliation.set(affiliation);
-            module.client().send_set_reputation(client, &reputation);
+            observer.send_reputation(solar.equipped_object_base().vibe.get());
 
             let mut walk = solar
                 .equipped_object_base()

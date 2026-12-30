@@ -78,7 +78,6 @@ use liberty_game::common::EquippedObjectBase;
 use liberty_game::common::FormationRequestResult;
 use liberty_game::common::FormattedStringIds;
 use liberty_game::common::FormattedText;
-use liberty_game::common::GameMode;
 use liberty_game::common::GameObject;
 use liberty_game::common::GoodId;
 use liberty_game::common::Guided;
@@ -105,7 +104,6 @@ use liberty_game::common::RemoteTiming;
 use liberty_game::common::ReputationGroupId;
 use liberty_game::common::ReputationRelation;
 use liberty_game::common::ReputationVibe;
-use liberty_game::common::ReputationVibeNames;
 use liberty_game::common::RoomId;
 use liberty_game::common::ScriptBehavior;
 use liberty_game::common::ServerClock;
@@ -228,6 +226,14 @@ impl GameClient {
     }
     fn simple_of(object: &Rc<dyn ClientGameObject>) -> Option<Rc<dyn SimpleObject>> {
         SimpleObjectBase::cast_base(Some(&Self::link_of(object)))
+    }
+    fn vibe_name(name: &str, second_name: &Rc<FormattedText>) -> String {
+        if second_name.string_id.get() == StringId::None {
+            return name.to_string();
+        }
+        let mut buffer = String::new();
+        second_name.format(&mut buffer, NewCharacterRequest::MAX_NAME_LENGTH + 1);
+        buffer
     }
     fn equipped_of(object: &Rc<dyn ClientGameObject>) -> Option<Rc<dyn EquippedObject>> {
         EquippedObjectBase::cast_i_common_object_link(Some(&Self::link_of(object)))
@@ -754,17 +760,12 @@ impl IClient for GameClient {
         ship.set_listed(info.flagged.get());
         ObjectDatabase::add(&object);
 
-        if !GameMode::is_single_player() {
-            let first_name = FormattedText::new();
-            let second_name = FormattedText::new();
-            let mut name: Option<String> = None;
-            ReputationVibe::get_name(info.vibe.get(), &first_name, &second_name, &mut name);
-            if second_name.string_id.get() != StringId::None {
-                let mut buffer = String::new();
-                second_name.format(&mut buffer, NewCharacterRequest::MAX_NAME_LENGTH + 1);
-                ReputationVibe::set_name(info.vibe.get(), &first_name, &second_name, Some(&buffer));
-            }
-        }
+        let first_name = FormattedText::new();
+        let second_name = FormattedText::new();
+        let mut name: Option<String> = None;
+        ReputationVibe::get_name(info.vibe.get(), &first_name, &second_name, &mut name);
+        let name = Self::vibe_name(name.as_deref().unwrap_or_default(), &second_name);
+        ReputationVibe::set_name(info.vibe.get(), &first_name, &second_name, Some(&name));
     }
     fn send_create_loot(&self, _client: ClientId, packet: &Rc<CreateLootPacket>) {
         if !PhysicsSystem::any_active() {
@@ -1308,24 +1309,14 @@ impl IClient for GameClient {
         }
     }
     fn send_set_reputation(&self, _client: ClientId, packet: &Rc<SetReputationPacket>) {
-        if !GameMode::is_single_player() {
-            ReputationVibe::ensure_exists(packet.vibe.get());
-            ReputationVibe::set_attitude_towards_player(packet.vibe.get(), packet.attitude.get());
-            ReputationVibe::set_affiliation(packet.vibe.get(), packet.affiliation.get(), false);
-            return;
-        }
-
-        let mut name = packet.name.borrow().clone();
-        if packet.second_name.string_id.get() != StringId::None {
-            let mut buffer = String::new();
-            packet
-                .second_name
-                .format(&mut buffer, NewCharacterRequest::MAX_NAME_LENGTH + 1);
-            name = buffer;
-        }
-
-        let mut rank = 0;
-        ReputationVibe::get_rank(packet.vibe.get(), &mut rank);
+        let vibe = packet.vibe.get();
+        ReputationVibe::ensure_exists(vibe);
+        ReputationVibe::set_attitude_towards_player(vibe, packet.attitude.get());
+        ReputationVibe::set_affiliation(
+            vibe,
+            packet.affiliation.get(),
+            vibe == Player::reputation(),
+        );
         let relations: Vec<ReputationRelation> = packet
             .relations
             .borrow()
@@ -1335,18 +1326,9 @@ impl IClient for GameClient {
                 feelings: relation.feeling,
             })
             .collect();
-        ReputationVibe::set(
-            packet.vibe.get(),
-            packet.affiliation.get(),
-            rank,
-            packet.relation_count.get(),
-            &relations,
-            ReputationVibeNames {
-                first: &packet.first_name,
-                second: &packet.second_name,
-            },
-            &name,
-        );
+        ReputationVibe::set_relations(vibe, &relations);
+        let name = Self::vibe_name(&packet.name.borrow(), &packet.second_name);
+        ReputationVibe::set_name(vibe, &packet.first_name, &packet.second_name, Some(&name));
     }
     fn send_comm(&self, _client: ClientId, comm: &CommMessage, _to_player_ship: bool) {
         let message = RadioMessage::new();

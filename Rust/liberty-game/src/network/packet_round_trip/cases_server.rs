@@ -38,6 +38,7 @@ use crate::network::ServerTimePacket;
 use crate::network::packet_round_trip::Gen;
 use crate::network::packet_round_trip::PacketCase;
 use crate::network::packet_round_trip::case;
+use crate::server::ReputationRelation;
 use crate::server::space::ShipRequest;
 use std::rc::Rc;
 
@@ -377,6 +378,12 @@ pub fn cases() -> Vec<PacketCase> {
                 }
                 packet.attitude.set(generator.f32());
                 packet.set_name(generator.text());
+                *packet.relations.borrow_mut() = (0..generator.pick(3))
+                    .map(|_| ReputationRelation {
+                        group: ReputationGroupId::new(generator.u32()),
+                        feeling: generator.f32(),
+                    })
+                    .collect();
                 packet
             },
             || ServerSetReputationPacket::new(),

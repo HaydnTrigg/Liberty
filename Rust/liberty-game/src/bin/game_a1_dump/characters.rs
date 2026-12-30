@@ -20,7 +20,6 @@ use liberty_game::common::CostumePart;
 use liberty_game::common::DirectiveInfo;
 use liberty_game::common::DirectiveInfoKind;
 use liberty_game::common::FormattedText;
-use liberty_game::common::GameMode;
 use liberty_game::common::ISave;
 use liberty_game::common::MissionVendorAcceptance;
 use liberty_game::common::MissionVendorOfferDescription;
@@ -44,6 +43,7 @@ use liberty_game::common::ReputationVibeNames;
 use liberty_game::common::RoomId;
 use liberty_game::common::RtcSlider;
 use liberty_game::common::SequenceScriptType;
+use liberty_game::common::Side;
 use liberty_game::common::StringId;
 use liberty_game::common::ThornRenderType;
 use liberty_game::common::ThornScripts;
@@ -562,16 +562,19 @@ fn dump_reputation(out: &mut String) {
         ReputationVibe::set_affiliation(100, ReputationGroupId::new(54321), true) as i32,
         ReputationVibe::set_affiliation(555, g(9), true) as i32
     );
-    GameMode::set_multiplayer_server(true);
     ReputationVibe::set_affiliation(101, g(10), true);
     ReputationVibe::set_affiliation(102, g(11), false);
     ReputationVibe::set_group_feelings_towards(101, g(12), 0.99);
     attitudes(out, "server");
     ReputationVibe::set_attitude_towards_player(100, 0.42);
-    GameMode::set_multiplayer_server(false);
-    GameMode::set_multiplayer(true);
-    attitudes(out, "client");
-    GameMode::set_multiplayer(false);
+    Side::Client.run(|| {
+        for id in [3, 100, 101, 102, 103] {
+            ReputationVibe::alloc(id);
+        }
+        ReputationVibe::set_attitude_towards_player(100, 0.42);
+        attitudes(out, "client");
+        Reputation::free_dynamic_vibes();
+    });
     let changed: Vec<String> = Reputation::get_changed_affiliation_client_map()
         .iter()
         .flatten()

@@ -8,10 +8,11 @@ use crate::common::ReputationVibe;
 use crate::common::ReputationVibeNames;
 use crate::common::SolarReputations;
 use crate::common::StringId;
-use crate::server::GameApi;
 use crate::server::GroupEnumerator;
+use crate::server::RankSource;
 use crate::server::ReputationRelation;
 use crate::server::ServerModule;
+use crate::server::SessionSettings;
 use crate::server::SetReputationPacket;
 use liberty_platform::FloatConversion;
 use std::any::Any;
@@ -84,7 +85,10 @@ impl Reputations {
         if !ReputationVibe::set_group_feelings_towards(vibe, group, feelings) {
             return;
         }
-        Self::send_reputation(vibe, ClientId::none());
+        let client = ReputationVibe::get_client_id(vibe);
+        if client != ClientId::none() {
+            Self::send_reputation(vibe, client);
+        }
     }
     pub fn get_reputation_group_feelings(vibe: i32, group: ReputationGroupId, feelings: &mut f32) {
         *feelings = 0.0;
@@ -95,13 +99,7 @@ impl Reputations {
         ReputationVibe::attitude_towards(vibe, other, attitude)
     }
     pub fn set_attitude(vibe: i32, other: i32, attitude: f32) {
-        let adjusted = ReputationVibe::adjust_attitude(vibe, other, attitude);
-        if adjusted && !GameApi::single_player() {
-            let client = ReputationVibe::get_client_id(other);
-            if client != ClientId::none() {
-                Self::send_reputation(vibe, client);
-            }
-        }
+        ReputationVibe::adjust_attitude(vibe, other, attitude);
     }
     pub fn get_rank(vibe: i32, rank: &mut f32) {
         let mut value = 0u32;
@@ -114,7 +112,7 @@ impl Reputations {
     pub fn set_rank(vibe: i32, rank: f32) {
         let mut client = ClientId::none();
         let mut old_rank = u32::MAX;
-        if !GameApi::single_player() {
+        if SessionSettings::current().rank_source == RankSource::Worth {
             client = ReputationVibe::get_client_id(vibe);
             if client != ClientId::none() {
                 let client_vibe = client.value as i32;
@@ -178,62 +176,58 @@ impl Reputations {
     }
     pub fn send_reputation(vibe: i32, client: ClientId) {
         let module = ServerModule::current();
-        if GameApi::single_player() {
-            let packet = SetReputationPacket::new();
-            packet.vibe.set(vibe);
-            let count = Reputation::group_count() as usize;
-            *packet.relations.borrow_mut() = vec![ReputationRelation::default(); count];
+        let packet = SetReputationPacket::new();
+        packet.vibe.set(vibe);
+        let mut relations =
+            vec![crate::common::ReputationRelation::default(); Reputation::group_count() as usize];
+        let mut name: Option<String> = None;
+        let mut affiliation = packet.affiliation.get();
+        let mut rank = packet.rank.get();
+        let mut relation_count = packet.relation_count.get();
+        ReputationVibe::get(
+            vibe,
+            &mut affiliation,
+            &mut rank,
+            &mut relation_count,
+            &mut relations,
+            ReputationVibeNames {
+                first: &packet.first_name,
+                second: &packet.second_name,
+            },
+            &mut name,
+        );
+        packet.affiliation.set(affiliation);
+        packet.rank.set(rank);
+        packet.relation_count.set(relation_count);
+        *packet.relations.borrow_mut() = relations[..relation_count as usize]
+            .iter()
+            .map(|relation| ReputationRelation {
+                group: relation.group,
+                feeling: relation.feelings,
+            })
+            .collect();
+        *packet.name.borrow_mut() = name.unwrap_or_default();
 
-            let mut relations = vec![crate::common::ReputationRelation::default(); count];
-            let mut name: Option<String> = None;
-            let mut affiliation = packet.affiliation.get();
-            let mut rank = packet.rank.get();
-            let mut relation_count = packet.relation_count.get();
-            ReputationVibe::get(
-                packet.vibe.get(),
-                &mut affiliation,
-                &mut rank,
-                &mut relation_count,
-                &mut relations,
-                ReputationVibeNames {
-                    first: &packet.first_name,
-                    second: &packet.second_name,
-                },
-                &mut name,
-            );
-            packet.affiliation.set(affiliation);
-            packet.rank.set(rank);
-            packet.relation_count.set(relation_count);
-            {
-                let mut packet_relations = packet.relations.borrow_mut();
-                for relation_index in 0..relations.len() {
-                    packet_relations[relation_index].group = relations[relation_index].group;
-                    packet_relations[relation_index].feeling = relations[relation_index].feelings;
-                }
-            }
-            *packet.name.borrow_mut() = name.unwrap_or_default();
-
-            let mut player = module.players.next_active_player(None);
-            while let Some(current) = player {
-                module
-                    .client()
-                    .send_set_reputation(current.get_client_id(), &packet);
-                player = module.players.next_active_player(Some(&current));
-            }
-        } else if module.players.is_logged_in(client) {
-            let packet = SetReputationPacket::new();
-            packet.vibe.set(vibe);
-            packet.affiliation.set(ReputationGroupId::none());
-            packet.rank.set(0);
-            let player_reputation_id = module.players.get(client).reputation_id.get();
-            let mut attitude = packet.attitude.get();
+        let send = |receiver: ClientId| {
+            let mut attitude = 0.0;
             ReputationVibe::attitude_towards(
-                packet.vibe.get(),
-                player_reputation_id,
+                vibe,
+                module.players.get(receiver).get_reputation(),
                 &mut attitude,
             );
             packet.attitude.set(attitude);
-            module.client().send_set_reputation(client, &packet);
+            module.client().send_set_reputation(receiver, &packet);
+        };
+        if client != ClientId::none() {
+            if module.players.is_logged_in(client) {
+                send(client);
+            }
+            return;
+        }
+        let mut player = module.players.next_active_player(None);
+        while let Some(current) = player {
+            send(current.get_client_id());
+            player = module.players.next_active_player(Some(&current));
         }
     }
 }

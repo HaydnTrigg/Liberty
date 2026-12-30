@@ -1009,7 +1009,7 @@ impl SpaceSupport {
         }
     }
     pub fn player_launched(support: &Rc<SpaceSupport>, launched: &Rc<PlayerLaunchedMessage>) {
-        if !GameApi::single_player() {
+        if !SessionSettings::current().story {
             support.update_solar_attitudes(launched.system.get(), launched.client.get());
         }
         let mut r#type = ObjectType::None;

@@ -4,6 +4,7 @@ use crate::common::FormattedText;
 use crate::common::IdString;
 use crate::common::Reputation;
 use crate::common::ReputationVibe;
+use crate::common::Side;
 use crate::common::StringId;
 use liberty_files::ini::IniReader;
 use std::rc::Rc;
@@ -25,17 +26,18 @@ impl SolarReputations {
         solar_archetype: Option<&Rc<ArchetypeSolar>>,
     ) {
         let vibe = nickname.get_id() as i32;
-        ReputationVibe::alloc(vibe);
-        ReputationVibe::set_affiliation(vibe, Reputation::get_id(group), false);
-
         let name = FormattedText::new();
         let short_name = FormattedText::new();
         name.begin_mad_lib(ids_name);
-        ReputationVibe::set_name(vibe, &name, &short_name, None);
-        ReputationVibe::set_infocard(vibe, infocard);
-        if let Some(solar_archetype) = solar_archetype {
-            ReputationVibe::set_rank(vibe, solar_archetype.toughness.get() as u32);
-        }
+        Side::each(|| {
+            ReputationVibe::alloc(vibe);
+            ReputationVibe::set_affiliation(vibe, Reputation::get_id(group), false);
+            ReputationVibe::set_name(vibe, &name, &short_name, None);
+            ReputationVibe::set_infocard(vibe, infocard);
+            if let Some(solar_archetype) = solar_archetype {
+                ReputationVibe::set_rank(vibe, solar_archetype.toughness.get() as u32);
+            }
+        });
     }
     pub fn read_object_reputation(ini: &mut IniReader) {
         let mut nickname = IdString::new();

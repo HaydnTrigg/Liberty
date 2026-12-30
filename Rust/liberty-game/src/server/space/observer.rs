@@ -17,6 +17,9 @@ use crate::common::ObjectId;
 use crate::common::Projectile;
 use crate::common::ReadOnlySpaceObject;
 use crate::common::RemoteMotion;
+use crate::common::Reputation;
+use crate::common::ReputationGroupId;
+use crate::common::ReputationVibe;
 use crate::common::Ship;
 use crate::common::SimpleObject;
 use crate::common::Solar;
@@ -33,6 +36,7 @@ use crate::server::DestroyObjectPacket;
 use crate::server::DestroyType;
 use crate::server::ExplodeAsteroidMinePacket;
 use crate::server::LandPacket;
+use crate::server::Reputations;
 use crate::server::Saves;
 use crate::server::ServerModule;
 use crate::server::SessionSettings;
@@ -51,9 +55,16 @@ use liberty_platform::Log;
 use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::rc::Weak;
+
+#[derive(Clone, Copy, PartialEq)]
+pub struct ToldReputation {
+    pub attitude: f32,
+    pub affiliation: ReputationGroupId,
+}
 
 #[derive(Default)]
 pub struct Observer {
@@ -65,6 +76,8 @@ pub struct Observer {
     pub client: ClientId,
     pub quality: NetworkQuality,
     pub position: Cell<Vec3>,
+    pub told: RefCell<BTreeMap<i32, ToldReputation>>,
+    pub told_revision: Cell<u64>,
 }
 
 fn common_as<T: GameObject>(object: &Rc<dyn ServerObject>) -> Option<Rc<T>> {
@@ -84,6 +97,8 @@ impl Observer {
             client,
             quality,
             position: Cell::new(Default::default()),
+            told: RefCell::new(Default::default()),
+            told_revision: Cell::new(Reputation::revision()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -97,6 +112,8 @@ impl Observer {
         if let Some(ship) = ship {
             self.position.set(ship.get_position());
         }
+
+        self.refresh_reputations();
 
         let mut known: Vec<Rc<RemoteObject>> = Vec::new();
         let mut uncreated: Vec<Rc<RemoteObject>> = Vec::new();
@@ -247,6 +264,7 @@ impl Observer {
                 .set(module.players.get(self.client).get_reputation());
             creation.base.flagged.set(object.has_flag(self.client));
             module.client().send_create_ship(self.client, &creation);
+            self.tell(creation.base.vibe.get());
 
             let target = common_ship.get_target();
             if let Some(target) = target {
@@ -347,6 +365,49 @@ impl Observer {
             ServerModule::current()
                 .client()
                 .send_create_solar(self.client, creation);
+            self.tell(creation.base.vibe.get());
+        }
+    }
+    fn reputation_of(&self, vibe: i32) -> Option<ToldReputation> {
+        let player = ServerModule::current()
+            .players
+            .get(self.client)
+            .get_reputation();
+        let mut attitude = 0.0;
+        if !ReputationVibe::attitude_towards(vibe, player, &mut attitude) {
+            return None;
+        }
+        let mut affiliation = ReputationGroupId::none();
+        ReputationVibe::get_affiliation(vibe, &mut affiliation, false);
+        Some(ToldReputation {
+            attitude,
+            affiliation,
+        })
+    }
+    fn tell(&self, vibe: i32) {
+        match self.reputation_of(vibe) {
+            Some(told) => self.told.borrow_mut().insert(vibe, told),
+            None => self.told.borrow_mut().remove(&vibe),
+        };
+    }
+    pub fn send_reputation(&self, vibe: i32) {
+        self.tell(vibe);
+        Reputations::send_reputation(vibe, self.client);
+    }
+    fn refresh_reputations(&self) {
+        let revision = Reputation::revision();
+        if self.told_revision.replace(revision) == revision {
+            return;
+        }
+        let told = self.told.borrow().clone();
+        for (vibe, before) in told {
+            match self.reputation_of(vibe) {
+                Some(now) if now != before => self.send_reputation(vibe),
+                Some(_) => {}
+                None => {
+                    self.told.borrow_mut().remove(&vibe);
+                }
+            }
         }
     }
     pub fn send_equipment(&self, object: &Rc<dyn ServerObject>) {

@@ -10,7 +10,6 @@ use crate::common::EquipmentItemList;
 use crate::common::EquipmentItemVector;
 use crate::common::FormationRequestResult;
 use crate::common::FormattedText;
-use crate::common::GameMode;
 use crate::common::GoodId;
 use crate::common::ItemRemoval;
 use crate::common::ObjectId;
@@ -571,17 +570,15 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 info.rank.set(received.rank.get() as u32);
                 info.velocity.set(received.velocity.get());
                 info.base.flagged.set(received.flagged.get());
-                if !GameMode::is_single_player() {
-                    let name = received.name.borrow().clone();
-                    ServerStubBase::set_reputation(
-                        received.base.reputation.get(),
-                        &received.first_name,
-                        &received.second_name,
-                        name.as_deref(),
-                        received.affiliation.get(),
-                        received.attitude.get(),
-                    );
-                }
+                let name = received.name.borrow().clone();
+                ServerStubBase::set_reputation(
+                    received.base.reputation.get(),
+                    &received.first_name,
+                    &received.second_name,
+                    name.as_deref(),
+                    received.affiliation.get(),
+                    received.attitude.get(),
+                );
                 self.game_client().send_create_ship(player, &info);
                 info.clear();
             }
@@ -592,16 +589,14 @@ pub trait ServerStub: Any + IServer + IChatServer {
                 let create_info: Rc<dyn EquippedObjectCreateInfo> = info.clone();
                 ServerStubBase::get_create_object(&object, &create_info);
                 info.base.flagged.set(received.flagged.get());
-                if !GameMode::is_single_player() {
-                    ServerStubBase::set_reputation(
-                        received.base.reputation.get(),
-                        &received.first_name,
-                        &received.second_name,
-                        None,
-                        received.affiliation.get(),
-                        received.attitude.get(),
-                    );
-                }
+                ServerStubBase::set_reputation(
+                    received.base.reputation.get(),
+                    &received.first_name,
+                    &received.second_name,
+                    None,
+                    received.affiliation.get(),
+                    received.attitude.get(),
+                );
                 self.game_client().send_create_solar(player, &info);
                 info.clear();
             }

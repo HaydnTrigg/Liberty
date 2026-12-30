@@ -115,7 +115,6 @@ fn ensure_data() {
     LOADED.with(|loaded| loaded.set(true));
     Log::set_max_severity(LogSeverity::Fatal);
     GameMode::set_multiplayer(true);
-    GameMode::set_multiplayer_server(true);
     DataFolder::open("A:/Liberty/DATA");
     let engine = SceneEngine::new();
     engine.add_component(Rc::new(ServerRenderManager {

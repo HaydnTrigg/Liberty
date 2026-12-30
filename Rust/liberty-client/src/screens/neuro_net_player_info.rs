@@ -51,7 +51,6 @@ use crate::screens::styled_list;
 use glam::{Mat3, Vec3};
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeRoot;
-use liberty_game::common::GameMode;
 use liberty_game::common::ObjectType;
 use liberty_game::common::Reputation;
 use liberty_game::common::ReputationGroupId;
@@ -327,9 +326,7 @@ impl NeuroNetPlayerInfo {
     }
     pub fn get_affiliation() -> ReputationGroupId {
         let mut affiliation = ReputationGroupId::none();
-        if !GameMode::is_single_player() {
-            ReputationVibe::get_affiliation(Player::reputation(), &mut affiliation, false);
-        }
+        ReputationVibe::get_affiliation(Player::reputation(), &mut affiliation, false);
         affiliation
     }
     pub fn dim_bar(bar: &Rc<StaticControl>, edge: f32, end: f32) {
