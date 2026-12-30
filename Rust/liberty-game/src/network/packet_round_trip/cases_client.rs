@@ -30,6 +30,7 @@ use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
+use crate::network::ClientPausePacket;
 use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
@@ -452,6 +453,15 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || ClientRepairPacket::new(),
+        ),
+        case(
+            "ClientPausePacket",
+            |generator| {
+                let packet = ClientPausePacket::new();
+                packet.value_packet_base().value.set(generator.u32() % 2);
+                packet
+            },
+            || ClientPausePacket::new(),
         ),
         case(
             "ClientUnmountItemPacket",

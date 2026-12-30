@@ -1,4 +1,6 @@
+use crate::common::PerSide;
 use crate::common::PlayerAccount;
+use crate::common::Side;
 use liberty_platform::FloatConversion;
 use liberty_platform::Log;
 use liberty_platform::Settings;
@@ -9,7 +11,7 @@ use std::rc::Weak;
 thread_local! {
     static TIMING_TICKS_PER_SECOND: Cell<f64> = const { Cell::new(0.0) };
     static TIMING_SECONDS_PER_TICK: Cell<f64> = const { Cell::new(0.0) };
-    static TIMING_GLOBAL_TIME: Cell<f64> = const { Cell::new(0.0) };
+    static TIMING_GLOBAL_TIME: PerSide<Cell<f64>> = Default::default();
     static TIMING_MACHINE_SPEED_MEGAHERTZ: Cell<i32> = const { Cell::new(-1) };
 }
 
@@ -29,10 +31,10 @@ impl Timing {
         TIMING_SECONDS_PER_TICK.with(|cell| cell.set(value));
     }
     pub fn global_time() -> f64 {
-        TIMING_GLOBAL_TIME.with(Cell::get)
+        TIMING_GLOBAL_TIME.with(|sides| Side::pick(sides).get())
     }
     pub fn set_global_time(value: f64) {
-        TIMING_GLOBAL_TIME.with(|cell| cell.set(value));
+        TIMING_GLOBAL_TIME.with(|sides| Side::pick(sides).set(value));
     }
     pub fn machine_speed_megahertz() -> i32 {
         TIMING_MACHINE_SPEED_MEGAHERTZ.with(Cell::get)

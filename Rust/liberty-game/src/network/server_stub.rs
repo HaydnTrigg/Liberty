@@ -43,6 +43,7 @@ use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
+use crate::network::ClientPausePacket;
 use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
@@ -1768,6 +1769,13 @@ pub fn server_stub_unmount_item<This: ServerStub + ?Sized>(
     if let Some(packet) = new_packet::<ClientUnmountItemPacket, This>(this, PacketType::UnmountItem)
     {
         packet.base.value.set(slot_id as u32);
+        push(this, packet);
+    }
+}
+
+pub fn server_stub_pause<This: ServerStub + ?Sized>(this: &This, _client: ClientId, paused: bool) {
+    if let Some(packet) = new_packet::<ClientPausePacket, This>(this, PacketType::Pause) {
+        packet.base.value.set(u32::from(paused));
         push(this, packet);
     }
 }

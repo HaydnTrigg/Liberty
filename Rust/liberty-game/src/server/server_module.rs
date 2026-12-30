@@ -3,7 +3,6 @@ use crate::LinkedListNode;
 use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::SystemId;
-use crate::common::TimingDelta;
 use crate::server::ControllerEntry;
 use crate::server::ControllerTimer;
 use crate::server::IChatClient;
@@ -50,7 +49,6 @@ pub struct ServerModule {
     pub sending_depth: Cell<i32>,
     pub timers: LinkedList<Rc<ControllerTimer>>,
     pub last_group_id: Cell<u32>,
-    pub game_clock: Rc<TimingDelta>,
     pub start_time: Cell<f64>,
     pub elapsed_time: Cell<f64>,
     pub reputation_ids: RefCell<Vec<bool>>,
@@ -102,7 +100,6 @@ impl ServerModule {
             sending_depth: Cell::new(0),
             timers: LinkedList::new(),
             last_group_id: Cell::new(0),
-            game_clock: TimingDelta::new(),
             start_time: Cell::new(0.0),
             elapsed_time: Cell::new(0.0),
             reputation_ids: RefCell::new(vec![false; Reputations::ID_COUNT as usize]),

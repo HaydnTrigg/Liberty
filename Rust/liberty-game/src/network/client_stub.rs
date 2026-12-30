@@ -47,6 +47,7 @@ use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
+use crate::network::ClientPausePacket;
 use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
@@ -619,6 +620,11 @@ pub trait ClientStub: Any + IClient + IChatClient {
             self.game_server().unmount_item(
                 cast::<ClientUnmountItemPacket>(packet).base.value.get() as u16,
                 client,
+            );
+        } else if packet_type == PacketType::Pause {
+            self.game_server().pause(
+                client,
+                cast::<ClientPausePacket>(packet).base.value.get() != 0,
             );
         } else if packet_type == PacketType::SaveGame {
             let received = cast::<ClientSaveGamePacket>(packet);

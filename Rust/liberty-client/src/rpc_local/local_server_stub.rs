@@ -1,3 +1,4 @@
+use crate::common::FrameTiming;
 use crate::rpc_local::PacketQueue;
 use crate::rpc_local::RpcLocalModule;
 use glam::Vec3;
@@ -51,12 +52,14 @@ use liberty_game::server::TradeResult;
 use liberty_game::server::UseItemRequest;
 use liberty_game::server::VisitEntry;
 use liberty_game::server::space::ShipRequest;
+use std::cell::Cell;
 use std::rc::Rc;
 use std::rc::Weak;
 
 pub struct LocalServerStub {
     pub this: Weak<Self>,
     pub base: ServerStubBase,
+    pub frame_time: Cell<f64>,
 }
 
 impl LocalServerStub {
@@ -64,6 +67,7 @@ impl LocalServerStub {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: ServerStubBase::new(),
+            frame_time: Cell::new(0.0),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -146,6 +150,7 @@ impl IServer for LocalServerStub {
         if !Side::Server.run(|| server.startup(&local)) {
             return false;
         }
+        self.frame_time.set(FrameTiming::total_time());
 
         *module.client.base.game_server.borrow_mut() = Some(server);
         *module.client.base.game_chat_server.borrow_mut() = Some(chat_server);
@@ -202,13 +207,17 @@ impl IServer for LocalServerStub {
         RunPermission::wait_for_client();
 
         Side::Server.run(|| module.client.dispatch_messages());
-    }
-    fn elapse_time(&self, seconds: f32) {
-        let server = RpcLocalModule::current().server.borrow().clone();
-        if let Some(server) = server {
-            Side::Server.run(|| server.elapse_time(seconds));
+
+        let now = FrameTiming::total_time();
+        let seconds = now - self.frame_time.replace(now);
+        let server = module.server.borrow().clone();
+        if let Some(server) = server
+            && seconds > 0.0
+        {
+            Side::Server.run(|| server.elapse_time(seconds as f32));
         }
     }
+    fn elapse_time(&self, _seconds: f32) {}
     fn connect(&self, address: &str, password: Option<&str>) {
         let module = RpcLocalModule::current();
         if module.queue.borrow().is_none() {
@@ -263,6 +272,9 @@ impl IServer for LocalServerStub {
     }
     fn unmount_item(&self, slot_id: u16, client: ClientId) {
         liberty_game::network::server_stub_unmount_item(self, slot_id, client)
+    }
+    fn pause(&self, client: ClientId, paused: bool) {
+        liberty_game::network::server_stub_pause(self, client, paused)
     }
     fn repair(&self, request: &RepairRequest, client: ClientId) {
         liberty_game::network::server_stub_repair(self, request, client)

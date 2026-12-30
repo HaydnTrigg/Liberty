@@ -469,7 +469,6 @@ impl DedicatedServer {
 
             let work_start = Timing::read_ticks();
             server.update();
-            Timing::update_global_time(elapsed);
             server.elapse_time(elapsed as f32);
             let work_ticks = Timing::read_ticks() - work_start;
 
