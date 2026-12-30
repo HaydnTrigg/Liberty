@@ -1,6 +1,7 @@
 use crate::common::ArchetypeId;
 use crate::common::BaseId;
 use crate::common::ClientId;
+use crate::common::Commerce;
 use crate::common::Costume;
 use crate::common::EquipmentItem;
 use crate::common::EquipmentItemList;
@@ -26,7 +27,6 @@ use crate::server::SetMissionMessagePacket;
 use crate::server::SetMissionObjectiveStatePacket;
 use crate::server::SetMissionObjectivesPacket;
 use crate::server::StarSystem;
-use crate::server::players::PlayerData;
 use crate::server::space::ServerObject;
 use crate::server::space::ServerSpace;
 use glam::{Affine3, Mat3, Quat, Vec3};
@@ -114,7 +114,7 @@ impl Player {
         let Some(ship_good) = GoodList::get().find_by_ship_archetype(archetype_id) else {
             return;
         };
-        *value = PlayerData::SHIP_VALUE * ship_good.price.get();
+        *value = Commerce::SHIP_RESALE_FACTOR * ship_good.price.get();
         let items = ServerModule::current()
             .players
             .get(client)
@@ -134,7 +134,7 @@ impl Player {
             } else {
                 *value += FloatConversion::float_to_int(item.get_status() * good.price.get())
                     .wrapping_mul(item.get_count()) as f32
-                    * PlayerData::CARGO_VALUE;
+                    * Commerce::USED_PRICE_FACTOR;
             }
         }
     }

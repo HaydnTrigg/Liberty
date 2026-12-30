@@ -138,8 +138,7 @@ impl TradeRunRoute {
             paid += price * count;
             entry.count.set(entry.count.get() - count);
             let archetype_id = info.archetype_id.get();
-            Player::request_add_cargo(archetype_id, count, 1.0);
-            Player::request_remove_cash(price * count);
+            Player::request_buy_good(good, count, None);
             bought.push(TradePurchase {
                 good,
                 archetype_id,
@@ -178,8 +177,7 @@ impl TradeRunRoute {
                 FloatConversion::float_to_int(market.get_price(purchase.good) * count as f32);
             entry.count.set(entry.count.get() + count);
             earned += paid;
-            Player::request_add_cash(paid);
-            Player::request_remove_item(item.get_id(), count);
+            Player::request_sell_good(item.get_id(), count);
             TestDriver::report(&format!(
                 "selling {count} of good 0x{:08x} for {paid}",
                 purchase.good.value

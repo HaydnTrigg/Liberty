@@ -2638,15 +2638,13 @@ pub trait NeuroNetInventory: WindowControl {
             }
 
             let archetype_id = good_info.archetype_id.get();
-            let mut carried = true;
+            let mut mount = None;
             if dealer.mode.get() == DealerKind::Equipment {
                 let free_hardpoint = current(&base.free_hardpoint);
                 if !free_hardpoint.value.is_empty() {
-                    Player::request_mount_item(archetype_id, &free_hardpoint, 1.0);
-                    carried = false;
+                    mount = Some(free_hardpoint.clone());
                     if Inventory::fires_without_ammo(archetype_id) {
-                        WeaponGroups::instance()
-                            .add_weapon(0, &current(&base.free_hardpoint).value);
+                        WeaponGroups::instance().add_weapon(0, &free_hardpoint.value);
                     }
                     Messaging::say(Inventory::voice_line(Some("mounted")));
                     base.items.play_sound(archetype_id);
@@ -2657,65 +2655,14 @@ pub trait NeuroNetInventory: WindowControl {
                     || archetype_id == RepairItems::batteries_id()
                     || self.is_class_mounted(archetype_id)
                 {
-                    Player::request_add_cargo(archetype_id, amount as i32, 1.0);
                     Messaging::say(Inventory::voice_line(Some("loaded_into_cargo_hold")));
                 } else {
-                    Player::request_add_internal_item(archetype_id, 1.0);
+                    mount = Some(cargo_bay_hardpoint());
                     Messaging::say(Inventory::voice_line(Some("mounted")));
                 }
-            } else {
-                Player::request_add_cargo(archetype_id, amount as i32, 1.0);
             }
-            Player::request_remove_cash(
-                (self.get_price_with_ammo(stock.entry.good_id.get()) as u32).wrapping_mul(amount)
-                    as i32,
-            );
+            Player::request_buy_good(good_id, amount as i32, mount.as_ref());
             base.traded.set(true);
-
-            let free_ammo_archetype = good_info.free_ammo_archetype.get();
-            if free_ammo_archetype != ArchetypeId::none() && good_info.free_ammo_count.get() > 0 {
-                let volume = if carried {
-                    Inventory::get_archetype_volume(archetype_id)
-                } else {
-                    0.0
-                };
-                let mut ammo_volume = 0.0;
-                let mut ammo_count = good_info.free_ammo_count.get();
-                let ammo_good = GoodList::get_good_id(free_ammo_archetype);
-                let mut ammo_stock = None;
-                if let Some(ammo_archetype) = Archetype::get_equipment(free_ammo_archetype) {
-                    ammo_volume = ammo_archetype.archetype_equipment_base().volume.get();
-                    ammo_stock = market.find_good(ammo_good);
-                    ammo_count = stocked_count(ammo_stock.as_ref(), ammo_count);
-                }
-                let free_space = Player::get_cargo_capacity()
-                    - Player::get_cargo_space_occupied()
-                    - amount as f32 * volume;
-                let mut fit_count = ammo_count;
-                if ammo_volume != 0.0 {
-                    fit_count = FloatConversion::float_to_int(free_space / ammo_volume);
-                    if fit_count > ammo_count {
-                        fit_count = ammo_count;
-                    }
-                }
-                let mut ammo_room = GameConstants::max_player_ammo();
-                if let Some(held_ammo) =
-                    base.items
-                        .equipment
-                        .find_matching_cargo(free_ammo_archetype, 0, 1.0)
-                {
-                    ammo_room -= held_ammo.count.get();
-                }
-                if fit_count > ammo_room {
-                    fit_count = ammo_room;
-                }
-                if fit_count > 0 {
-                    if let Some(ammo_stock) = &ammo_stock {
-                        ammo_stock.count.set(ammo_stock.count.get() - fit_count);
-                    }
-                    Player::request_add_cargo(free_ammo_archetype, fit_count, 1.0);
-                }
-            }
         }
         if dealer.mode.get() != DealerKind::Ships {
             base.last_bought_good_id.set(good_id);
@@ -2751,24 +2698,8 @@ pub trait NeuroNetInventory: WindowControl {
             market_good
                 .count
                 .set(market_good.count.get() + amount as i32);
-            let price = market.get_price(market_good.entry.good_id.get());
-            let paid = if NeuroNetInventoryBase::get_category_archetype_id(item.get_archetype_id())
-                != InventoryCategory::Commodities
-                && !GoodList::is_combinable(item.get_archetype_id())
-                && base
-                    .opening_equipment
-                    .find_equipment_item_id(item.get_id())
-                    .is_some()
-            {
-                (Commerce::used_price(FloatConversion::float_to_int(price * item.get_status()))
-                    as u32)
-                    .wrapping_mul(amount) as i32
-            } else {
-                FloatConversion::float_to_int(price * amount as f32)
-            };
-            Player::request_add_cash(paid);
+            Player::request_sell_good(item.get_id(), amount as i32);
             base.traded.set(true);
-            Player::request_remove_item(item.get_id(), amount as i32);
             base.items.set_ship(&Player::equipment(), true);
             if amount == held_count && current(&base.panes).is_some() {
                 self.clear_information();

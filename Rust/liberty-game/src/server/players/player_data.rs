@@ -13,6 +13,7 @@ use crate::common::CacheString;
 use crate::common::CharacterId;
 use crate::common::ClientId;
 use crate::common::CollisionGroupState;
+use crate::common::Commerce;
 use crate::common::Costume;
 use crate::common::CostumeDescriptions;
 use crate::common::CostumePart;
@@ -125,6 +126,7 @@ use std::any::Any;
 use std::cell::Cell;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -192,6 +194,8 @@ pub struct PlayerData {
     pub mission_set_by: Cell<ClientId>,
     pub launch_base: Cell<BaseId>,
     pub starting_ring: Cell<IdString>,
+    pub sold_goods: RefCell<BTreeMap<GoodId, i32>>,
+    pub bought_items: RefCell<BTreeSet<u16>>,
 }
 
 impl PlayerData {
@@ -207,8 +211,6 @@ impl PlayerData {
     }
     const GET_CHARACTER_NAME_BAD_NAME: &str = ">>>BAD   NAME<<<";
     pub const MAX_MONEY: i32 = 999999999;
-    pub const SHIP_VALUE: f32 = 0.8;
-    pub const CARGO_VALUE: f32 = 0.3;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -259,6 +261,8 @@ impl PlayerData {
             mission_set_by: Cell::new(Default::default()),
             launch_base: Cell::new(Default::default()),
             starting_ring: Cell::new(IdString::new()),
+            sold_goods: RefCell::new(BTreeMap::new()),
+            bought_items: RefCell::new(BTreeSet::new()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -1163,7 +1167,7 @@ impl PlayerData {
                 FloatConversion::float_to_long(price)
             } else {
                 FloatConversion::double_to_long(
-                    Self::CARGO_VALUE as f64 * price as f64 + 0.499999f32 as f64,
+                    Commerce::USED_PRICE_FACTOR as f64 * price as f64 + 0.499999f32 as f64,
                 )
             };
             let amount = each.wrapping_mul(item.get_count() as i64) as i32;
@@ -1179,7 +1183,8 @@ impl PlayerData {
                 GoodList::get().find_by_ship_archetype(self.ship_archetype.get())
         {
             ship_price = FloatConversion::double_to_int(
-                Self::SHIP_VALUE as f64 * base_info.get_price(ship_good.good_id.get()) as f64,
+                Commerce::SHIP_RESALE_FACTOR as f64
+                    * base_info.get_price(ship_good.good_id.get()) as f64,
             );
         }
         if ship_price > Self::MAX_MONEY || total > Self::MAX_MONEY {
@@ -2594,6 +2599,18 @@ impl PlayerData {
     }
     pub fn save_file_name(name: Option<&str>) -> String {
         format!("{}.{}", name.unwrap_or(""), PlayerFiles::FILE_EXTENSION)
+    }
+    pub fn send_outfit(&self) {
+        let client = ServerModule::current().client();
+        let id = self.client.get();
+        client.send_set_cash(id, self.get_money() as u32);
+        client.send_set_equipment(
+            id,
+            &EquipmentItemVector::new_list(&self.equipment_description_list),
+        );
+        client.send_set_ship_archetype(id, self.ship_archetype.get());
+        client.send_set_hull_status(id, self.relative_health.get());
+        client.send_set_collision_groups(id, &self.collision_groups.borrow());
     }
     fn send_player_changed(&self) {
         let message = PlayerChangedMessage::new();

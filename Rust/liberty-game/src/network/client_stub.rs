@@ -26,6 +26,7 @@ use crate::common::StringId;
 use crate::common::SystemId;
 use crate::common::ai::BehaviorType;
 use crate::network::ClientBadlandsObjectCollisionPacket;
+use crate::network::ClientBuyGoodPacket;
 use crate::network::ClientCargoScanPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
@@ -45,7 +46,6 @@ use crate::network::ClientMissionResponsePacket;
 use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
-use crate::network::ClientRequestAddItemPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
 use crate::network::ClientRequestChangeCashPacket;
@@ -58,13 +58,13 @@ use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
 use crate::network::ClientRequestModifyItemPacket;
-use crate::network::ClientRequestRemoveItemPacket;
 use crate::network::ClientRequestSetCashPacket;
 use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
 use crate::network::ClientRtcDonePacket;
 use crate::network::ClientSaveGamePacket;
 use crate::network::ClientSelectCharacterPacket;
+use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::CommonActivateCruisePacket;
@@ -605,20 +605,18 @@ pub trait ClientStub: Any + IClient + IChatClient {
                 cast::<ClientRequestEquipmentPacket>(packet);
             ClientStubBase::get_equipment(&equipment, &received);
             self.game_server().request_equipment(&equipment, client);
-        } else if packet_type == PacketType::RequestAddItem {
-            let received = cast::<ClientRequestAddItemPacket>(packet);
-            let hardpoint = received.hardpoint.borrow().clone();
-            self.game_server().request_add_item(
-                received.archetype_id.get(),
-                hardpoint.as_deref(),
+        } else if packet_type == PacketType::BuyGood {
+            let received = cast::<ClientBuyGoodPacket>(packet);
+            let hardpoint = received.hardpoint.borrow().clone().unwrap_or_default();
+            self.game_server().buy_good(
+                received.good.get(),
                 received.count.get(),
-                received.status.get(),
-                received.mounted.get(),
+                received.mounted.get().then_some(hardpoint.as_str()),
                 client,
             );
-        } else if packet_type == PacketType::RequestRemoveItem {
-            let received = cast::<ClientRequestRemoveItemPacket>(packet);
-            self.game_server().request_remove_item(
+        } else if packet_type == PacketType::SellGood {
+            let received = cast::<ClientSellGoodPacket>(packet);
+            self.game_server().sell_good(
                 received.base.first.get() as u16,
                 received.base.second.get() as i32,
                 client,

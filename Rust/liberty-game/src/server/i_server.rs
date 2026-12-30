@@ -5,6 +5,7 @@ use crate::common::ClientId;
 use crate::common::CollisionGroupState;
 use crate::common::EquipmentItem;
 use crate::common::EquipmentItemList;
+use crate::common::GoodId;
 use crate::common::ObjectId;
 use crate::common::OfferResponseType;
 use crate::common::RoomId;
@@ -73,16 +74,8 @@ pub trait IServer: Any {
     fn request_hull_status(&self, status: f32, client: ClientId);
     fn request_collision_groups(&self, groups: &[CollisionGroupState], client: ClientId);
     fn request_equipment(&self, equipment: &Rc<EquipmentItemList>, client: ClientId);
-    fn request_add_item(
-        &self,
-        archetype_id: ArchetypeId,
-        hardpoint: Option<&str>,
-        count: i32,
-        status: f32,
-        mounted: bool,
-        client: ClientId,
-    );
-    fn request_remove_item(&self, slot_id: u16, count: i32, client: ClientId);
+    fn buy_good(&self, good: GoodId, count: i32, hardpoint: Option<&str>, client: ClientId);
+    fn sell_good(&self, slot_id: u16, count: i32, client: ClientId);
     fn request_modify_item(
         &self,
         slot_id: u16,

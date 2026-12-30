@@ -1,5 +1,6 @@
 use crate::network::ClientAbortMissionPacket;
 use crate::network::ClientBadlandsObjectCollisionPacket;
+use crate::network::ClientBuyGoodPacket;
 use crate::network::ClientCargoScanPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
@@ -19,7 +20,6 @@ use crate::network::ClientMissionResponsePacket;
 use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
-use crate::network::ClientRequestAddItemPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
 use crate::network::ClientRequestChangeCashPacket;
@@ -34,13 +34,13 @@ use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
 use crate::network::ClientRequestModifyItemPacket;
-use crate::network::ClientRequestRemoveItemPacket;
 use crate::network::ClientRequestSetCashPacket;
 use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
 use crate::network::ClientRtcDonePacket;
 use crate::network::ClientSaveGamePacket;
 use crate::network::ClientSelectCharacterPacket;
+use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
@@ -500,17 +500,14 @@ impl PacketFactory {
             Self::create(ClientRequestSetCashPacket::new),
         );
         factory.register(
-            PacketType::RequestRemoveItem,
-            Self::create(ClientRequestRemoveItemPacket::new),
+            PacketType::SellGood,
+            Self::create(ClientSellGoodPacket::new),
         );
         factory.register(
             PacketType::RequestModifyItem,
             Self::create(ClientRequestModifyItemPacket::new),
         );
-        factory.register(
-            PacketType::RequestAddItem,
-            Self::create(ClientRequestAddItemPacket::new),
-        );
+        factory.register(PacketType::BuyGood, Self::create(ClientBuyGoodPacket::new));
         factory.register(
             PacketType::RequestShipArchetype,
             Self::create(ClientRequestShipArchetypePacket::new),

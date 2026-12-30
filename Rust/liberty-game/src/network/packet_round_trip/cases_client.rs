@@ -2,12 +2,14 @@ use crate::common::ArchetypeId;
 use crate::common::BaseId;
 use crate::common::CharacterId;
 use crate::common::CollisionGroupState;
+use crate::common::GoodId;
 use crate::common::ObjectId;
 use crate::common::OfferResponseType;
 use crate::common::SystemId;
 use crate::network::CharacterIdPacket;
 use crate::network::ClientAbortMissionPacket;
 use crate::network::ClientBadlandsObjectCollisionPacket;
+use crate::network::ClientBuyGoodPacket;
 use crate::network::ClientCargoScanPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
@@ -27,7 +29,6 @@ use crate::network::ClientMissionResponsePacket;
 use crate::network::ClientMissionSaveBPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
-use crate::network::ClientRequestAddItemPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
 use crate::network::ClientRequestChangeCashPacket;
@@ -42,13 +43,13 @@ use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
 use crate::network::ClientRequestModifyItemPacket;
-use crate::network::ClientRequestRemoveItemPacket;
 use crate::network::ClientRequestSetCashPacket;
 use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
 use crate::network::ClientRtcDonePacket;
 use crate::network::ClientSaveGamePacket;
 use crate::network::ClientSelectCharacterPacket;
+use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
@@ -295,12 +296,11 @@ pub fn cases() -> Vec<PacketCase> {
             || ClientObjectCollisionPacket::new(),
         ),
         case(
-            "ClientRequestAddItemPacket",
+            "ClientBuyGoodPacket",
             |generator| {
-                let packet = ClientRequestAddItemPacket::new();
-                packet.archetype_id.set(ArchetypeId::new(generator.u32()));
+                let packet = ClientBuyGoodPacket::new();
+                packet.good.set(GoodId::new(generator.u32()));
                 packet.count.set(generator.i32());
-                packet.status.set(generator.f32());
                 packet.mounted.set(generator.bool());
                 match generator.pick(3) {
                     0 => *packet.hardpoint.borrow_mut() = None,
@@ -309,7 +309,7 @@ pub fn cases() -> Vec<PacketCase> {
                 }
                 packet
             },
-            || ClientRequestAddItemPacket::new(),
+            || ClientBuyGoodPacket::new(),
         ),
         case(
             "ClientRequestBaseInfoPacket",
@@ -482,14 +482,14 @@ pub fn cases() -> Vec<PacketCase> {
             || ClientRequestModifyItemPacket::new(),
         ),
         case(
-            "ClientRequestRemoveItemPacket",
+            "ClientSellGoodPacket",
             |generator| {
-                let packet = ClientRequestRemoveItemPacket::new();
+                let packet = ClientSellGoodPacket::new();
                 packet.value_pair_packet_base().first.set(generator.u32());
                 packet.value_pair_packet_base().second.set(generator.u32());
                 packet
             },
-            || ClientRequestRemoveItemPacket::new(),
+            || ClientSellGoodPacket::new(),
         ),
         case(
             "ClientRequestSetCashPacket",

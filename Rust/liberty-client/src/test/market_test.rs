@@ -22,8 +22,7 @@ impl MarketTest {
         if let Some(entry) = market.find_good(purchase.good) {
             entry.count.set(entry.count.get() + 1);
         }
-        Player::request_add_cash(purchase.price);
-        Player::request_remove_item(cargo.get_id(), 1);
+        Player::request_sell_good(cargo.get_id(), 1);
         TestDriver::report("sold it back");
         true
     }
@@ -64,8 +63,7 @@ impl MarketTest {
             };
 
             entry.count.set(entry.count.get() - 1);
-            Player::request_add_cargo(archetype_id, 1, 1.0);
-            Player::request_remove_cash(price);
+            Player::request_buy_good(good, 1, None);
             TestDriver::report(&format!(
                 "bought a 0x{:08x} for {price} credits (had {})",
                 good.value, purchase.cash_before

@@ -16,6 +16,7 @@ use crate::common::EquipmentItemList;
 use crate::common::EquipmentItemVector;
 use crate::common::GameMode;
 use crate::common::GameObjectBase;
+use crate::common::GoodId;
 use crate::common::GoodList;
 use crate::common::Guided;
 use crate::common::Hierarchy;
@@ -105,6 +106,7 @@ use crate::server::TradeResult;
 use crate::server::UseItemRequest;
 use crate::server::VisitEntry;
 use crate::server::bases::BaseDatabase;
+use crate::server::bases::Dealer;
 use crate::server::messages::AbortMissionMessage;
 use crate::server::messages::BaseEnterMessage;
 use crate::server::messages::BaseExitMessage;
@@ -130,7 +132,6 @@ use crate::server::messages::ScanCargoMessage;
 use crate::server::messages::ShipJumpedMessage;
 use crate::server::messages::SystemEnterMessage;
 use crate::server::messages::SystemExitMessage;
-use crate::server::players::NewItem;
 use crate::server::players::PlayerData;
 use crate::server::players::PlayerFiles;
 use crate::server::space::Invulnerability;
@@ -294,6 +295,16 @@ impl GameServer {
                 false,
                 true,
             );
+        }
+    }
+    fn outfit(client: ClientId, request: impl FnOnce(&PlayerData) -> bool) {
+        let module = ServerModule::current();
+        if !module.players.is_logged_in(client) {
+            return;
+        }
+        let player = module.players.get(client);
+        if !Self::may_outfit(client) || !request(&player) {
+            player.send_outfit();
         }
     }
     pub fn may_outfit(client: ClientId) -> bool {
@@ -740,38 +751,13 @@ impl IServer for GameServer {
                 .set_equipment(equipment);
         }
     }
-    fn request_add_item(
-        &self,
-        archetype_id: ArchetypeId,
-        hardpoint: Option<&str>,
-        count: i32,
-        status: f32,
-        mounted: bool,
-        client: ClientId,
-    ) {
-        if Self::may_outfit(client) {
-            let hardpoint = CacheString::new_text(hardpoint);
-            let new_item = NewItem {
-                archetype_id,
-                hardpoint: &hardpoint,
-                count,
-                status,
-                equipped: mounted,
-                mission: false,
-            };
-            ServerModule::current()
-                .players
-                .get(client)
-                .add_item(new_item, true);
-        }
+    fn buy_good(&self, good: GoodId, count: i32, hardpoint: Option<&str>, client: ClientId) {
+        Self::outfit(client, |player| {
+            Dealer::buy_good(player, good, count, hardpoint)
+        });
     }
-    fn request_remove_item(&self, slot_id: u16, count: i32, client: ClientId) {
-        if Self::may_outfit(client) {
-            ServerModule::current()
-                .players
-                .get(client)
-                .remove_item(slot_id, count, false);
-        }
+    fn sell_good(&self, slot_id: u16, count: i32, client: ClientId) {
+        Self::outfit(client, |player| Dealer::sell_good(player, slot_id, count));
     }
     fn request_modify_item(
         &self,
@@ -843,6 +829,8 @@ impl IServer for GameServer {
         player.base_2.set(base_id);
         player.last_base.set(base_id);
         player.entered_base.set(base_id);
+        player.sold_goods.borrow_mut().clear();
+        player.bought_items.borrow_mut().clear();
         BaseDatabase::get().enter_base(base_id);
         let message = Rc::new_cyclic(|this| BaseEnterMessage {
             this: this.clone(),

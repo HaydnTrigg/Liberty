@@ -27,6 +27,7 @@ use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::FormattedArgumentType;
 use liberty_game::common::FormattedStringIds;
+use liberty_game::common::GoodId;
 use liberty_game::common::GoodList;
 use liberty_game::common::ObjectId;
 use liberty_game::common::RoomId;
@@ -545,42 +546,16 @@ impl Player {
         }
         true
     }
-    pub fn request_remove_item(id: u16, count: i32) {
-        ClientMain::server().request_remove_item(id, count, Self::client_id());
-        Self::remove_item(id, count);
-    }
-    fn cargo_bay_hardpoint() -> String {
-        EquipmentItem::with_cargo_bay_hardpoint_name(|name| name.borrow().value.clone())
-    }
-    pub fn request_mount_item(archetype_id: ArchetypeId, hardpoint: &CacheString, status: f32) {
-        ClientMain::server().request_add_item(
-            archetype_id,
-            Some(&hardpoint.value),
-            1,
-            status,
-            true,
-            Self::client_id(),
-        );
-    }
-    pub fn request_add_internal_item(archetype_id: ArchetypeId, status: f32) {
-        ClientMain::server().request_add_item(
-            archetype_id,
-            Some(&Self::cargo_bay_hardpoint()),
-            1,
-            status,
-            true,
-            Self::client_id(),
-        );
-    }
-    pub fn request_add_cargo(archetype_id: ArchetypeId, count: i32, status: f32) {
-        ClientMain::server().request_add_item(
-            archetype_id,
-            Some(&Self::cargo_bay_hardpoint()),
+    pub fn request_buy_good(good: GoodId, count: i32, hardpoint: Option<&CacheString>) {
+        ClientMain::server().buy_good(
+            good,
             count,
-            status,
-            false,
+            hardpoint.map(|hardpoint| hardpoint.value.as_str()),
             Self::client_id(),
         );
+    }
+    pub fn request_sell_good(id: u16, count: i32) {
+        ClientMain::server().sell_good(id, count, Self::client_id());
     }
     pub fn modify_item(id: u16, hardpoint: &CacheString, count: i32, status: f32, equipped: bool) {
         let equipment = Self::equipment();

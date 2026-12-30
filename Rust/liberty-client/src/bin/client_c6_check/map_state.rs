@@ -44,6 +44,7 @@ use liberty_game::common::EquipmentItemList;
 use liberty_game::common::FormattedText;
 use liberty_game::common::FormattedTextNavigationMarker;
 use liberty_game::common::GoodId;
+use liberty_game::common::GoodList;
 use liberty_game::common::IdString;
 use liberty_game::common::Loadout;
 use liberty_game::common::MissionVendorAcceptance;
@@ -583,11 +584,11 @@ fn player_operation(scenario: &Scenario, a: &[&str]) {
             Player::request_hull_status(number(a[1]));
             Player::request_equipment(&Player::equipment());
         }
-        "remove" => Player::request_remove_item(number(a[1]), number(a[2])),
+        "remove" => Player::request_sell_good(number(a[1]), number(a[2])),
         "mount" => {
-            Player::request_mount_item(archetype(1), &hardpoint(2), 1.0);
-            Player::request_add_internal_item(archetype(1), 0.5);
-            Player::request_add_cargo(archetype(1), 7, 0.25);
+            let good = GoodList::get_good_id(archetype(1));
+            Player::request_buy_good(good, 1, Some(&hardpoint(2)));
+            Player::request_buy_good(good, 7, None);
         }
         name => panic!("there is no player operation {name}"),
     }
