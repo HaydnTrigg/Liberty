@@ -62,6 +62,10 @@ impl IEngineComponent for ServerRenderManager {
 }
 
 fn main() {
+    liberty_game::common::Side::Server.run(run);
+}
+
+fn run() {
     let arguments: Vec<String> = std::env::args().collect();
     if arguments.len() != 4 && arguments.len() != 6 {
         eprintln!(

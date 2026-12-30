@@ -41,7 +41,6 @@ use crate::common::RenderDisplayListBase;
 use crate::common::Reputation;
 use crate::common::ReputationGroupId;
 use crate::common::ReputationVibe;
-use crate::common::ReputationVibeNames;
 use crate::common::RoomId;
 use crate::common::Solar;
 use crate::common::SpaceObject;
@@ -90,14 +89,13 @@ use crate::server::ObjectCollisionInfo;
 use crate::server::ObjectUpdateInfo;
 use crate::server::RankSource;
 use crate::server::RepairRequest;
-use crate::server::ReputationRelation;
+use crate::server::Reputations;
 use crate::server::Saves;
 use crate::server::ServerChat;
 use crate::server::ServerModule;
 use crate::server::ServerStartupInfo;
 use crate::server::SessionSettings;
 use crate::server::SetManeuverRequest;
-use crate::server::SetReputationPacket;
 use crate::server::SetTargetRequest;
 use crate::server::StarSystem;
 use crate::server::TractorRequest;
@@ -518,6 +516,7 @@ impl IServer for GameServer {
         GameObjectBase::release_all();
         BaseDatabase::shutdown_bases();
         Controllers::shutdown();
+        Reputation::free_dynamic_vibes();
         DataConfig::shutdown();
 
         let client = module.client.borrow().clone();
@@ -634,46 +633,8 @@ impl IServer for GameServer {
             return;
         }
 
-        let packet = SetReputationPacket::new();
-        packet.vibe.set(module.players.get(client).get_reputation());
-        *packet.relations.borrow_mut() =
-            vec![ReputationRelation::default(); Reputation::group_count() as usize];
-
-        let mut relations =
-            vec![crate::common::ReputationRelation::default(); packet.relations.borrow().len()];
-        let mut name: Option<String> = None;
-        let mut affiliation = packet.affiliation.get();
-        let mut rank = packet.rank.get();
-        let mut relation_count = packet.relation_count.get();
-        ReputationVibe::get(
-            packet.vibe.get(),
-            &mut affiliation,
-            &mut rank,
-            &mut relation_count,
-            &mut relations,
-            ReputationVibeNames {
-                first: &packet.first_name,
-                second: &packet.second_name,
-            },
-            &mut name,
-        );
-        packet.affiliation.set(affiliation);
-        packet.rank.set(rank);
-        packet.relation_count.set(relation_count);
-        for relation_index in 0..relations.len() {
-            let mut packet_relations = packet.relations.borrow_mut();
-            packet_relations[relation_index].group = relations[relation_index].group;
-            packet_relations[relation_index].feeling = relations[relation_index].feelings;
-        }
-        *packet.name.borrow_mut() = name.unwrap_or_default();
-
-        let mut player = module.players.next_active_player(None);
-        while let Some(current) = player {
-            module
-                .client()
-                .send_set_reputation(current.get_client_id(), &packet);
-            player = module.players.next_active_player(Some(&current));
-        }
+        let vibe = module.players.get(client).get_reputation();
+        Reputations::send_reputation(vibe, ClientId::none());
 
         let selected = SystemEnterMessage::new();
         selected.system.set(module.players.get(client).system.get());
@@ -681,14 +642,13 @@ impl IServer for GameServer {
         send(selected);
 
         let verified = CharacterSelectVerifiedPacket::new();
-        verified.vibe.set(packet.vibe.get() as u32);
+        verified.vibe.set(vibe as u32);
         verified.accepted.set(true);
         module
             .client()
             .send_character_select_verified(client, &verified);
 
         let mut affiliation = ReputationGroupId::none();
-        let vibe = module.players.get(client).get_reputation();
         ReputationVibe::get_affiliation(vibe, &mut affiliation, false);
         module.client().send_ship_affiliation(
             client,

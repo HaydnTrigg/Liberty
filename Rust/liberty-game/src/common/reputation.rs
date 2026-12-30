@@ -1,9 +1,10 @@
 use crate::common::ClientId;
 use crate::common::FormattedText;
-use crate::common::GameMode;
 use crate::common::ISave;
 use crate::common::IniReaderExtensionsTrait;
+use crate::common::PerSide;
 use crate::common::ReputationGroupId;
+use crate::common::Side;
 use crate::common::StringId;
 use indexmap::IndexMap;
 use liberty_files::ini::IniReader;
@@ -22,12 +23,13 @@ thread_local! {
     static REPUTATION_STORY_FACTION_NAMES: RefCell<Vec<String>> = RefCell::new(
         ["fc_ln_grp", "fc_kn_grp", "fc_rn_grp", "fc_n_grp", "fc_or_grp", "fc_f_grp", "fc_q_grp", "fc_ouk_grp", "fc_uk_grp"].iter().map(|name| name.to_string()).collect()
     );
-    static REPUTATION_GROUPS: RefCell<BTreeMap<ReputationGroupId, Rc<ReputationReputationGroup>>> = RefCell::new(Default::default());
+    static REPUTATION_GROUPS: PerSide<RefCell<BTreeMap<ReputationGroupId, Rc<ReputationReputationGroup>>>> = Default::default();
     static REPUTATION_STORY_FACTIONS: RefCell<Vec<ReputationGroupId>> = RefCell::new(Default::default());
-    static REPUTATION_CHANGED_AFFILIATIONS: RefCell<BTreeMap<ClientId, ReputationGroupId>> = RefCell::new(Default::default());
-    static REPUTATION_DYNAMIC_VIBES: RefCell<IndexMap<i32, Rc<ReputationVibeInfo>>> = RefCell::new(Default::default());
-    static REPUTATION_STATIC_VIBES: RefCell<Vec<Rc<ReputationStaticVibe>>> = RefCell::new(Default::default());
-    static REPUTATION_STATIC_VIBES_LOADING: Cell<bool> = const { Cell::new(false) };
+    static REPUTATION_CHANGED_AFFILIATIONS: PerSide<RefCell<BTreeMap<ClientId, ReputationGroupId>>> = Default::default();
+    static REPUTATION_DYNAMIC_VIBES: PerSide<RefCell<IndexMap<i32, Rc<ReputationVibeInfo>>>> = Default::default();
+    static REPUTATION_STATIC_VIBES: PerSide<RefCell<Vec<Rc<ReputationStaticVibe>>>> = Default::default();
+    static REPUTATION_STATIC_VIBES_LOADING: PerSide<Cell<bool>> = Default::default();
+    static REPUTATION_REVISION: PerSide<Cell<u64>> = Default::default();
 }
 
 pub struct Reputation;
@@ -50,7 +52,7 @@ impl Reputation {
     pub fn with_groups<R>(
         f: impl FnOnce(&RefCell<BTreeMap<ReputationGroupId, Rc<ReputationReputationGroup>>>) -> R,
     ) -> R {
-        REPUTATION_GROUPS.with(f)
+        REPUTATION_GROUPS.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_story_factions<R>(f: impl FnOnce(&RefCell<Vec<ReputationGroupId>>) -> R) -> R {
         REPUTATION_STORY_FACTIONS.with(f)
@@ -58,21 +60,30 @@ impl Reputation {
     pub fn with_changed_affiliations<R>(
         f: impl FnOnce(&RefCell<BTreeMap<ClientId, ReputationGroupId>>) -> R,
     ) -> R {
-        REPUTATION_CHANGED_AFFILIATIONS.with(f)
+        REPUTATION_CHANGED_AFFILIATIONS.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_dynamic_vibes<R>(
         f: impl FnOnce(&RefCell<IndexMap<i32, Rc<ReputationVibeInfo>>>) -> R,
     ) -> R {
-        REPUTATION_DYNAMIC_VIBES.with(f)
+        REPUTATION_DYNAMIC_VIBES.with(|sides| f(Side::pick(sides)))
     }
     pub fn with_static_vibes<R>(f: impl FnOnce(&RefCell<Vec<Rc<ReputationStaticVibe>>>) -> R) -> R {
-        REPUTATION_STATIC_VIBES.with(f)
+        REPUTATION_STATIC_VIBES.with(|sides| f(Side::pick(sides)))
     }
     pub fn static_vibes_loading() -> bool {
-        REPUTATION_STATIC_VIBES_LOADING.with(Cell::get)
+        REPUTATION_STATIC_VIBES_LOADING.with(|sides| Side::pick(sides).get())
     }
     pub fn set_static_vibes_loading(value: bool) {
-        REPUTATION_STATIC_VIBES_LOADING.with(|cell| cell.set(value));
+        REPUTATION_STATIC_VIBES_LOADING.with(|sides| Side::pick(sides).set(value));
+    }
+    pub fn revision() -> u64 {
+        REPUTATION_REVISION.with(|sides| Side::pick(sides).get())
+    }
+    fn revise() {
+        REPUTATION_REVISION.with(|sides| {
+            let revision = Side::pick(sides);
+            revision.set(revision.get().wrapping_add(1));
+        });
     }
     pub fn get_changed_affiliation_client_map() -> Option<BTreeMap<ClientId, ReputationGroupId>> {
         Reputation::with_changed_affiliations(|changed| {
@@ -85,9 +96,12 @@ impl Reputation {
         })
     }
     pub fn shutdown() {
-        Reputation::with_groups(|groups| groups.borrow_mut().clear());
+        Side::each(|| Reputation::with_groups(|groups| groups.borrow_mut().clear()));
     }
     pub fn startup(file: &str) {
+        Side::each(|| Reputation::read_groups(file));
+    }
+    fn read_groups(file: &str) {
         let mut ini = IniReader::new();
         if !ini.open(file) {
             return;
@@ -175,6 +189,7 @@ impl Reputation {
                     let feelings = ini.get_number(0) as f32;
                     let id = ReputationGroupId::from_nickname(&other);
                     group.feelings.borrow_mut().entry(id).or_insert(feelings);
+                    Reputation::revise();
                 }
             }
 
@@ -192,6 +207,7 @@ impl Reputation {
         for group in groups {
             group.feelings.borrow_mut().clear();
         }
+        Reputation::revise();
     }
     pub fn get_id(nickname: &str) -> ReputationGroupId {
         if !nickname.is_empty() {
@@ -262,19 +278,23 @@ impl Reputation {
         Reputation::with_story_factions(|factions| factions.borrow().contains(&group))
     }
     pub fn begin_static_vibes() {
-        Reputation::set_static_vibes_loading(true);
-        Reputation::with_static_vibes(|vibes| {
-            let mut vibes = vibes.borrow_mut();
-            let additional = 4096usize.saturating_sub(vibes.len());
-            vibes.reserve(additional);
+        Side::each(|| {
+            Reputation::set_static_vibes_loading(true);
+            Reputation::with_static_vibes(|vibes| {
+                let mut vibes = vibes.borrow_mut();
+                let additional = 4096usize.saturating_sub(vibes.len());
+                vibes.reserve(additional);
+            });
         });
     }
     pub fn end_static_vibes() {
-        Reputation::set_static_vibes_loading(false);
-        Reputation::with_static_vibes(|vibes| vibes.borrow_mut().sort_by_key(|first| first.id));
+        Side::each(|| {
+            Reputation::set_static_vibes_loading(false);
+            Reputation::with_static_vibes(|vibes| vibes.borrow_mut().sort_by_key(|first| first.id));
+        });
     }
     pub fn free_static_vibes() {
-        Reputation::with_static_vibes(|vibes| vibes.borrow_mut().clear());
+        Side::each(|| Reputation::with_static_vibes(|vibes| vibes.borrow_mut().clear()));
     }
     pub fn free_dynamic_vibes() {
         ReputationVibe::free_dynamic();
@@ -365,7 +385,7 @@ impl Reputation {
         towards: &Rc<ReputationVibeInfo>,
         towards_id: i32,
     ) -> f32 {
-        if !GameMode::is_single_player() && !GameMode::is_multiplayer_server() {
+        if Side::current() == Side::Client {
             return from.player_attitude.get();
         }
 
@@ -667,11 +687,9 @@ impl ReputationVibeInfo {
         if best_group != self.affiliation.get() {
             let old = self.affiliation.get();
             self.affiliation.set(best_group);
-            if !GameMode::is_single_player() {
-                Reputation::with_changed_affiliations(|changed| {
-                    changed.borrow_mut().insert(self.client.get(), old)
-                });
-            }
+            Reputation::with_changed_affiliations(|changed| {
+                changed.borrow_mut().insert(self.client.get(), old)
+            });
             *self.group.borrow_mut() = None;
         }
     }
@@ -696,6 +714,7 @@ impl ReputationVibe {
             }
         }
         Reputation::with_dynamic_vibes(|vibes| vibes.borrow_mut().clear());
+        Reputation::revise();
     }
     pub fn verify(id: i32) -> bool {
         Reputation::get_vibe(id).is_some()
@@ -722,6 +741,7 @@ impl ReputationVibe {
                 }
             }
         }
+        Reputation::revise();
         true
     }
     pub fn ensure_exists(id: i32) {
@@ -742,6 +762,7 @@ impl ReputationVibe {
         for static_vibe in statics {
             static_vibe.vibe.remove_adjustments(id);
         }
+        Reputation::revise();
     }
     pub fn get(
         id: i32,
@@ -789,24 +810,28 @@ impl ReputationVibe {
             *vibe.group.borrow_mut() = Reputation::find_group(affiliation);
         }
         vibe.rank.set(rank);
-
-        {
-            let mut own = vibe.relations.borrow_mut();
-            own.clear();
-            own.reserve(count as usize);
-        }
-        for relation_index in 0..count {
-            let relation = relations[relation_index as usize];
-            if Reputation::with_groups(|groups| groups.borrow().contains_key(&relation.group)) {
-                vibe.relations
-                    .borrow_mut()
-                    .push((relation.group, relation.feelings));
-            }
-        }
+        ReputationVibe::set_relations(id, &relations[..count as usize]);
         vibe.first_name.copy_from(names.first);
         vibe.second_name.copy_from(names.second);
         vibe.set_name_str(name.to_string());
-        vibe.update_affiliation();
+    }
+    pub fn set_relations(id: i32, relations: &[ReputationRelation]) {
+        let Some(vibe) = Reputation::get_vibe(id) else {
+            return;
+        };
+        *vibe.relations.borrow_mut() = relations
+            .iter()
+            .filter(|relation| {
+                Reputation::with_groups(|groups| groups.borrow().contains_key(&relation.group))
+            })
+            .map(|relation| (relation.group, relation.feelings))
+            .collect();
+        Reputation::revise();
+    }
+    pub fn update_affiliation(id: i32) {
+        if let Some(vibe) = Reputation::get_vibe(id) {
+            vibe.update_affiliation();
+        }
     }
     pub fn set_client_id(id: i32, client: ClientId) {
         if let Some(dynamic) =
@@ -907,21 +932,23 @@ impl ReputationVibe {
         let Some(vibe) = Reputation::get_vibe(id) else {
             return false;
         };
-        let Some(affiliation_group) = Reputation::find_group(affiliation) else {
+        let affiliation_group = Reputation::find_group(affiliation);
+        if affiliation_group.is_none() && affiliation != ReputationGroupId::none() {
             return false;
-        };
+        }
 
         if vibe.affiliation.get() != affiliation {
             let old = vibe.affiliation.get();
             vibe.affiliation.set(affiliation);
-            if GameMode::is_single_player() || !notify {
-                *vibe.group.borrow_mut() = Some(affiliation_group);
-            } else {
+            if notify {
                 Reputation::with_changed_affiliations(|changed| {
                     changed.borrow_mut().insert(vibe.client.get(), old)
                 });
                 *vibe.group.borrow_mut() = None;
+            } else {
+                *vibe.group.borrow_mut() = affiliation_group;
             }
+            Reputation::revise();
         }
         true
     }
@@ -945,6 +972,7 @@ impl ReputationVibe {
             }
         }
 
+        Reputation::revise();
         if vibe.is_player() {
             let affiliation = vibe.affiliation.get();
             if affiliation != ReputationGroupId::none() {
@@ -1017,6 +1045,7 @@ impl ReputationVibe {
         adjustment
             .offset
             .set(attitude - Reputation::group_feelings_towards(towards, affiliation));
+        Reputation::revise();
         true
     }
 }

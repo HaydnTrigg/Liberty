@@ -11,7 +11,6 @@ use crate::common::EquipmentItemList;
 use crate::common::EquipmentItemVector;
 use crate::common::FormationRequestResult;
 use crate::common::FormattedText;
-use crate::common::GameMode;
 use crate::common::GoodId;
 use crate::common::ItemRemoval;
 use crate::common::MissionVendorAcceptance;
@@ -1642,27 +1641,25 @@ pub fn client_stub_send_create_solar<This: ClientStub + ?Sized>(
     ClientStubBase::set_create_object(&object, &info);
     packet.flagged.set(creation.base.flagged.get());
 
-    if !GameMode::is_single_player() {
-        let reputation = packet.base.reputation.get();
-        let mut affiliation = packet.affiliation.get();
-        ReputationVibe::get_affiliation(reputation, &mut affiliation, false);
-        packet.affiliation.set(affiliation);
-        let mut attitude = packet.attitude.get();
-        ReputationVibe::attitude_towards(
-            reputation,
-            creation.observer_reputation.get(),
-            &mut attitude,
-        );
-        packet.attitude.set(attitude);
+    let reputation = packet.base.reputation.get();
+    let mut affiliation = packet.affiliation.get();
+    ReputationVibe::get_affiliation(reputation, &mut affiliation, false);
+    packet.affiliation.set(affiliation);
+    let mut attitude = packet.attitude.get();
+    ReputationVibe::attitude_towards(
+        reputation,
+        creation.observer_reputation.get(),
+        &mut attitude,
+    );
+    packet.attitude.set(attitude);
 
-        let mut name = None;
-        ReputationVibe::get_name(
-            reputation,
-            &packet.first_name,
-            &packet.second_name,
-            &mut name,
-        );
-    }
+    let mut name = None;
+    ReputationVibe::get_name(
+        reputation,
+        &packet.first_name,
+        &packet.second_name,
+        &mut name,
+    );
 
     send(this, client, packet);
 }
@@ -1687,27 +1684,25 @@ pub fn client_stub_send_create_ship<This: ClientStub + ?Sized>(
     packet.flagged.set(creation.base.flagged.get());
     packet.group_id.set(creation.group_id.get() as u16);
 
-    if !GameMode::is_single_player() {
-        let first_name = FormattedText::new();
-        let second_name = FormattedText::new();
-        let mut name = None;
+    let first_name = FormattedText::new();
+    let second_name = FormattedText::new();
+    let mut name = None;
 
-        let reputation = packet.base.reputation.get();
-        ReputationVibe::get_name(reputation, &first_name, &second_name, &mut name);
-        if name.as_deref().is_some_and(|name| !name.is_empty()) {
-            packet.set_name(name.as_deref());
-        } else {
-            packet.first_name.copy_from(&first_name);
-            packet.second_name.copy_from(&second_name);
-        }
-
-        let mut affiliation = packet.affiliation.get();
-        ReputationVibe::get_affiliation(reputation, &mut affiliation, false);
-        packet.affiliation.set(affiliation);
-        let mut attitude = packet.attitude.get();
-        ReputationVibe::attitude_towards(reputation, creation.player_vibe.get(), &mut attitude);
-        packet.attitude.set(attitude);
+    let reputation = packet.base.reputation.get();
+    ReputationVibe::get_name(reputation, &first_name, &second_name, &mut name);
+    if name.as_deref().is_some_and(|name| !name.is_empty()) {
+        packet.set_name(name.as_deref());
+    } else {
+        packet.first_name.copy_from(&first_name);
+        packet.second_name.copy_from(&second_name);
     }
+
+    let mut affiliation = packet.affiliation.get();
+    ReputationVibe::get_affiliation(reputation, &mut affiliation, false);
+    packet.affiliation.set(affiliation);
+    let mut attitude = packet.attitude.get();
+    ReputationVibe::attitude_towards(reputation, creation.player_vibe.get(), &mut attitude);
+    packet.attitude.set(attitude);
 
     send(this, client, packet);
 }

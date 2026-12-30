@@ -23,7 +23,6 @@ use liberty_files::text::AsciiLowerCaseComparer;
 use liberty_game::common::BaseId;
 use liberty_game::common::CharacterId;
 use liberty_game::common::ClientId;
-use liberty_game::common::GameMode;
 use liberty_game::common::NetworkQuality;
 use liberty_game::common::NewCharacterOptions;
 use liberty_game::common::NewCharacterOptionsFaction;
@@ -550,9 +549,7 @@ impl LoginManager {
         }
         self.character_accepted.set(true);
         Player::set_reputation(answer.vibe.get() as i32);
-        if !GameMode::is_single_player() {
-            ReputationVibe::set_client_id(answer.vibe.get() as i32, Player::client_id());
-        }
+        ReputationVibe::set_client_id(answer.vibe.get() as i32, Player::client_id());
     }
     pub fn set_character_name(&self, name: &str) {
         *self.character_name.borrow_mut() = Self::limit_name(name);
