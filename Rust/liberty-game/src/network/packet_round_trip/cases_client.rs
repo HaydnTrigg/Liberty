@@ -1,7 +1,6 @@
 use crate::common::ArchetypeId;
 use crate::common::BaseId;
 use crate::common::CharacterId;
-use crate::common::CollisionGroupState;
 use crate::common::GoodId;
 use crate::common::ObjectId;
 use crate::common::OfferResponseType;
@@ -34,18 +33,13 @@ use crate::network::ClientObjectCollisionPacket;
 use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
-use crate::network::ClientRequestChangeCashPacket;
 use crate::network::ClientRequestCharacterInfoPacket;
-use crate::network::ClientRequestCollisionGroupsPacket;
 use crate::network::ClientRequestCreateShipPacket;
 use crate::network::ClientRequestDifficultyScalePacket;
 use crate::network::ClientRequestEventPacket;
-use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
-use crate::network::ClientRequestSetCashPacket;
-use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
 use crate::network::ClientRtcDonePacket;
 use crate::network::ClientSaveGamePacket;
@@ -55,7 +49,6 @@ use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
-use crate::network::CollisionGroupListPacket;
 use crate::network::EquipmentListPacket;
 use crate::network::FloatPacket;
 use crate::network::InfoRequestPacket;
@@ -338,38 +331,9 @@ pub fn cases() -> Vec<PacketCase> {
             || ClientRequestCancelPacket::new(),
         ),
         case(
-            "ClientRequestChangeCashPacket",
-            |generator| {
-                let packet = ClientRequestChangeCashPacket::new();
-                packet.value_packet_base().value.set(generator.u32());
-                packet
-            },
-            || ClientRequestChangeCashPacket::new(),
-        ),
-        case(
             "ClientRequestCharacterInfoPacket",
             |_generator| (ClientRequestCharacterInfoPacket::new()) as _,
             || ClientRequestCharacterInfoPacket::new(),
-        ),
-        case(
-            "ClientRequestCollisionGroupsPacket",
-            |generator| {
-                let packet = ClientRequestCollisionGroupsPacket::new();
-                let count = generator.count(3);
-                for _ in 0..count {
-                    let group = CollisionGroupState {
-                        id: generator.u16(),
-                        health: generator.f32(),
-                    };
-                    packet
-                        .collision_group_list_packet_base()
-                        .groups
-                        .borrow_mut()
-                        .push(group);
-                }
-                packet
-            },
-            || ClientRequestCollisionGroupsPacket::new(),
         ),
         case(
             "ClientRequestCreateShipPacket",
@@ -422,15 +386,6 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || ClientRequestEventPacket::new(),
-        ),
-        case(
-            "ClientRequestHullStatusPacket",
-            |generator| {
-                let packet = ClientRequestHullStatusPacket::new();
-                packet.float_packet_base().value.set(generator.f32());
-                packet
-            },
-            || ClientRequestHullStatusPacket::new(),
         ),
         case(
             "ClientRequestInvincibilityPacket",
@@ -516,24 +471,6 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || ClientSellGoodPacket::new(),
-        ),
-        case(
-            "ClientRequestSetCashPacket",
-            |generator| {
-                let packet = ClientRequestSetCashPacket::new();
-                packet.value_packet_base().value.set(generator.u32());
-                packet
-            },
-            || ClientRequestSetCashPacket::new(),
-        ),
-        case(
-            "ClientRequestShipArchetypePacket",
-            |generator| {
-                let packet = ClientRequestShipArchetypePacket::new();
-                packet.value_packet_base().value.set(generator.u32());
-                packet
-            },
-            || ClientRequestShipArchetypePacket::new(),
         ),
         case(
             "ClientRequestUseItemPacket",

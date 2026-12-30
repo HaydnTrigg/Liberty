@@ -5,7 +5,6 @@ use liberty_game::common::ArchetypeId;
 use liberty_game::common::BaseId;
 use liberty_game::common::CharacterId;
 use liberty_game::common::ClientId;
-use liberty_game::common::CollisionGroupState;
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::GoodId;
@@ -250,15 +249,6 @@ impl IServer for LocalServerStub {
     fn character_skip_autosave(&self, client: ClientId) {
         liberty_game::network::server_stub_character_skip_autosave(self, client)
     }
-    fn request_ship_archetype(&self, archetype_id: ArchetypeId, client: ClientId) {
-        liberty_game::network::server_stub_equest_ship_archetype(self, archetype_id, client)
-    }
-    fn request_hull_status(&self, status: f32, client: ClientId) {
-        liberty_game::network::server_stub_equest_hull_status(self, status, client)
-    }
-    fn request_collision_groups(&self, groups: &[CollisionGroupState], client: ClientId) {
-        liberty_game::network::server_stub_equest_collision_groups(self, groups, client)
-    }
     fn buy_ship(&self, package: GoodId, loadout: &Rc<EquipmentItemList>, client: ClientId) {
         liberty_game::network::server_stub_buy_ship(self, package, loadout, client)
     }
@@ -276,12 +266,6 @@ impl IServer for LocalServerStub {
     }
     fn repair(&self, request: &RepairRequest, client: ClientId) {
         liberty_game::network::server_stub_repair(self, request, client)
-    }
-    fn request_set_cash(&self, cash: i32, client: ClientId) {
-        liberty_game::network::server_stub_equest_set_cash(self, cash, client)
-    }
-    fn request_change_cash(&self, delta: i32, client: ClientId) {
-        liberty_game::network::server_stub_equest_change_cash(self, delta, client)
     }
     fn base_enter(&self, base_id: BaseId, client: ClientId) {
         liberty_game::network::server_stub_base_enter(self, base_id, client)

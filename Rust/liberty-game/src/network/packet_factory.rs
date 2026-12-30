@@ -25,18 +25,13 @@ use crate::network::ClientObjectCollisionPacket;
 use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
-use crate::network::ClientRequestChangeCashPacket;
 use crate::network::ClientRequestCharacterInfoPacket;
-use crate::network::ClientRequestCollisionGroupsPacket;
 use crate::network::ClientRequestCreateShipPacket;
 use crate::network::ClientRequestDifficultyScalePacket;
 use crate::network::ClientRequestEventPacket;
-use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
-use crate::network::ClientRequestSetCashPacket;
-use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
 use crate::network::ClientRtcDonePacket;
 use crate::network::ClientSaveGamePacket;
@@ -494,14 +489,6 @@ impl PacketFactory {
     }
     pub fn register_client_packets(factory: &Rc<PacketFactory>) {
         factory.register(
-            PacketType::RequestChangeCash,
-            Self::create(ClientRequestChangeCashPacket::new),
-        );
-        factory.register(
-            PacketType::RequestSetCash,
-            Self::create(ClientRequestSetCashPacket::new),
-        );
-        factory.register(
             PacketType::SellGood,
             Self::create(ClientSellGoodPacket::new),
         );
@@ -515,10 +502,6 @@ impl PacketFactory {
         );
         factory.register(PacketType::Repair, Self::create(ClientRepairPacket::new));
         factory.register(PacketType::BuyGood, Self::create(ClientBuyGoodPacket::new));
-        factory.register(
-            PacketType::RequestShipArchetype,
-            Self::create(ClientRequestShipArchetypePacket::new),
-        );
         factory.register(PacketType::BuyShip, Self::create(ClientBuyShipPacket::new));
         factory.register(
             PacketType::MunitionCollision,
@@ -644,14 +627,6 @@ impl PacketFactory {
         factory.register(
             PacketType::SetManeuver,
             Self::create(ClientSetManeuverPacket::new),
-        );
-        factory.register(
-            PacketType::RequestCollisionGroups,
-            Self::create(ClientRequestCollisionGroupsPacket::new),
-        );
-        factory.register(
-            PacketType::RequestHullStatus,
-            Self::create(ClientRequestHullStatusPacket::new),
         );
         factory.register(
             PacketType::RequestUseItem,

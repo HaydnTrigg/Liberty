@@ -203,20 +203,11 @@ impl Player {
     pub fn get_cargo_space_occupied() -> f32 {
         Self::equipment().get_cargo_space_occupied()
     }
-    pub fn request_set_cash(amount: i32) {
-        ClientMain::server().request_set_cash(amount, Self::client_id());
-    }
     pub fn set_cash_i32_bool(amount: i32, silent: bool) {
         if !silent && amount > Self::cash() {
             InterfaceSound::play_or_restart(InterfaceSoundId::ReceiveMoney);
         }
         Self::set_cash(amount);
-    }
-    pub fn request_add_cash(amount: i32) {
-        ClientMain::server().request_change_cash(amount, Self::client_id());
-    }
-    pub fn request_remove_cash(amount: i32) {
-        ClientMain::server().request_change_cash(amount.wrapping_neg(), Self::client_id());
     }
     pub fn is_docked() -> bool {
         Self::base_id().is_valid()
@@ -459,9 +450,6 @@ impl Player {
     pub fn get_comm_costume() -> Costume {
         Self::with_static_comm_costume(|cell| cell.borrow().clone())
     }
-    pub fn request_ship_archetype(archetype_id: ArchetypeId) {
-        ClientMain::server().request_ship_archetype(archetype_id, Self::client_id());
-    }
     pub fn set_ship_archetype_archetype_id(archetype_id: ArchetypeId) {
         if Self::ship_archetype() == archetype_id {
             return;
@@ -484,9 +472,6 @@ impl Player {
             player_ship.load();
         }
     }
-    pub fn request_collision_groups(groups: &[CollisionGroupState]) {
-        ClientMain::server().request_collision_groups(groups, Self::client_id());
-    }
     pub fn set_collision_groups_list(groups: &[CollisionGroupState]) {
         Self::set_collision_groups(groups.to_vec());
         Self::set_collision_groups_version(Self::collision_groups_version().wrapping_add(1));
@@ -501,9 +486,6 @@ impl Player {
             }
         });
         Self::set_collision_groups_version(Self::collision_groups_version().wrapping_add(1));
-    }
-    pub fn request_hull_status(status: f32) {
-        ClientMain::server().request_hull_status(status, Self::client_id());
     }
     pub fn set_equipment_equipment_item_list(list: &Rc<EquipmentItemList>) {
         let equipment = Self::equipment();

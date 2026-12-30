@@ -51,16 +51,11 @@ use crate::network::ClientObjectCollisionPacket;
 use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
-use crate::network::ClientRequestChangeCashPacket;
-use crate::network::ClientRequestCollisionGroupsPacket;
 use crate::network::ClientRequestDifficultyScalePacket;
 use crate::network::ClientRequestEventPacket;
-use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
-use crate::network::ClientRequestSetCashPacket;
-use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
 use crate::network::ClientRtcDonePacket;
 use crate::network::ClientSaveGamePacket;
@@ -590,16 +585,6 @@ pub trait ClientStub: Any + IClient + IChatClient {
                 maneuver: BehaviorType(received.base.third.get() as i32),
             };
             self.game_server().set_maneuver(client, info);
-        } else if packet_type == PacketType::RequestShipArchetype {
-            self.game_server().request_ship_archetype(
-                ArchetypeId::new(
-                    cast::<ClientRequestShipArchetypePacket>(packet)
-                        .base
-                        .value
-                        .get(),
-                ),
-                client,
-            );
         } else if packet_type == PacketType::BuyShip {
             let loadout = EquipmentItemList::new();
             let received = cast::<ClientBuyShipPacket>(packet);
@@ -636,11 +621,6 @@ pub trait ClientStub: Any + IClient + IChatClient {
                 cast::<ClientUnmountItemPacket>(packet).base.value.get() as u16,
                 client,
             );
-        } else if packet_type == PacketType::RequestSetCash {
-            self.game_server().request_set_cash(
-                cast::<ClientRequestSetCashPacket>(packet).base.value.get() as i32,
-                client,
-            );
         } else if packet_type == PacketType::SaveGame {
             let received = cast::<ClientSaveGamePacket>(packet);
             let id = received.id.borrow().clone();
@@ -651,14 +631,6 @@ pub trait ClientStub: Any + IClient + IChatClient {
             self.game_server().mission_save_b(
                 client,
                 StringId(cast::<ClientMissionSaveBPacket>(packet).base.value.get()),
-            );
-        } else if packet_type == PacketType::RequestChangeCash {
-            self.game_server().request_change_cash(
-                cast::<ClientRequestChangeCashPacket>(packet)
-                    .base
-                    .value
-                    .get() as i32,
-                client,
             );
         } else if packet_type == PacketType::Login {
             let data = cast::<ClientLoginPacket>(packet).data.borrow().clone();
@@ -843,21 +815,6 @@ pub trait ClientStub: Any + IClient + IChatClient {
             self.game_server().hail(
                 ObjectId::new(received.base.first.get()),
                 ObjectId::new(received.base.second.get()),
-                client,
-            );
-        } else if packet_type == PacketType::RequestCollisionGroups {
-            let groups = cast::<ClientRequestCollisionGroupsPacket>(packet)
-                .base
-                .groups
-                .borrow()
-                .clone();
-            self.game_server().request_collision_groups(&groups, client);
-        } else if packet_type == PacketType::RequestHullStatus {
-            self.game_server().request_hull_status(
-                cast::<ClientRequestHullStatusPacket>(packet)
-                    .base
-                    .value
-                    .get(),
                 client,
             );
         } else if packet_type == PacketType::RequestDifficultyScale {
