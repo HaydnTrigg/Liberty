@@ -31,7 +31,6 @@ impl KnowledgeMap {
     pub fn with_map<R>(f: impl FnOnce(&RefCell<Option<Rc<KnowledgeMapMap>>>) -> R) -> R {
         KNOWLEDGE_MAP_MAP.with(f)
     }
-    pub const REPUTATION_NAME_LENGTH: i32 = 15;
     fn map() -> Option<Rc<KnowledgeMapMap>> {
         Self::with_map(|map| map.borrow().clone())
     }
@@ -234,10 +233,7 @@ impl KnowledgeMapMap {
                     FloatConversion::float_to_int(ini.get_float(2)) as u8
                 ));
                 if entry.visit.get().contains(VisitState::Faction) {
-                    let name = utf16_prefix(
-                        &ini.get_string(1),
-                        KnowledgeMap::REPUTATION_NAME_LENGTH as usize,
-                    );
+                    let name = utf16_prefix(&ini.get_string(1), Reputation::NICKNAME_LENGTH);
                     entry.id.set(Reputation::get_id(&name).value);
                 }
 

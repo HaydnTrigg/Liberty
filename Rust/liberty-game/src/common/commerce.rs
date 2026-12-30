@@ -15,7 +15,6 @@ impl Commerce {
     pub const USED_PRICE_FACTOR: f32 = 0.3;
     pub const SHIP_RESALE_FACTOR: f32 = 0.8;
     pub const REPAIR_PRICE_SHARE: f32 = 0.3;
-    pub const REPUTATION_NAME_LENGTH: usize = 15;
     pub fn listed_price(price: f32) -> f32 {
         let price = FloatConversion::float_to_int(price) as f32;
         if price > Self::MAX_PRICE {
@@ -70,7 +69,7 @@ impl Commerce {
             if system.get_object(index as i32, &object) && object.dock_with.get() == base {
                 return Reputation::get_id(&utf16_prefix(
                     &object.reputation.borrow(),
-                    Self::REPUTATION_NAME_LENGTH,
+                    Reputation::NICKNAME_LENGTH,
                 ));
             }
         }
