@@ -5,12 +5,14 @@ use crate::common::ArchetypeRoot;
 use crate::common::ClientId;
 use crate::common::IdMaker;
 use crate::common::ObjectId;
+use crate::common::ReputationGroupId;
 use crate::common::Timing;
 use crate::common::Universe;
 use crate::content::ContentModule;
 use crate::content::ControlledObject;
 use crate::content::MissionKind;
 use crate::server::NewShipInfo;
+use crate::server::Reputations;
 use crate::server::ServerModule;
 use crate::server::StarSystem;
 use crate::server::space::ServerObject;
@@ -26,7 +28,7 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::rc::Rc;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum TestCommand {
     Protect,
     Trust,
@@ -35,6 +37,7 @@ pub enum TestCommand {
     ForceMission(MissionKind, i32),
     Seed(i32),
     Ram(ObjectId),
+    Feeling(ReputationGroupId, f32),
 }
 
 impl TestCommand {
@@ -47,6 +50,7 @@ impl TestCommand {
             Self::Trust => [4, 0, 0],
             Self::OpenGates => [5, 0, 0],
             Self::Ram(target) => [6, target.value, 0],
+            Self::Feeling(group, feeling) => [7, group.value, feeling.to_bits()],
         }
     }
     pub fn from_values([kind, first, second]: [u32; 3]) -> Option<Self> {
@@ -58,6 +62,10 @@ impl TestCommand {
             4 => Some(Self::Trust),
             5 => Some(Self::OpenGates),
             6 => Some(Self::Ram(ObjectId { value: first })),
+            7 => Some(Self::Feeling(
+                ReputationGroupId::new(first),
+                f32::from_bits(second),
+            )),
             _ => None,
         }
     }
@@ -123,11 +131,17 @@ impl TestServer {
                     settings.forced_mission = Some((kind, seed))
                 }
                 TestCommand::Seed(seed) => GameRandom::seed(seed),
-                TestCommand::Ram(_) => {}
+                TestCommand::Ram(_) | TestCommand::Feeling(..) => {}
             }
         });
-        if let TestCommand::Ram(target) = command {
-            Self::ram(client, target);
+        match command {
+            TestCommand::Ram(target) => Self::ram(client, target),
+            TestCommand::Feeling(group, feeling) => Reputations::set_reputation(
+                ServerModule::current().players.get(client).get_reputation(),
+                group,
+                feeling,
+            ),
+            _ => {}
         }
         Self::protect();
     }

@@ -1,6 +1,8 @@
 #[cfg(feature = "testing")]
 mod alchemy_route;
 #[cfg(feature = "testing")]
+mod attitude_route;
+#[cfg(feature = "testing")]
 mod audio_route;
 #[cfg(feature = "testing")]
 mod autopilot;
@@ -122,6 +124,8 @@ mod wreck_run_route;
 
 #[cfg(feature = "testing")]
 pub use alchemy_route::*;
+#[cfg(feature = "testing")]
+pub use attitude_route::*;
 #[cfg(feature = "testing")]
 pub use audio_route::*;
 #[cfg(feature = "testing")]
