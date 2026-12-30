@@ -511,8 +511,14 @@ impl Dealer {
                     .set(wanted.is_equipped() && Self::mounts_internally(archetype_id));
             } else {
                 let hardpoint = wanted.get_hardpoint().value().to_ascii_lowercase();
+                let placed_by_package = wanted.get_id() == SubObjectIds::NONE
+                    && info.loadout.equip.borrow().iter().any(|addon| {
+                        addon.get_archetype_id() == archetype_id
+                            && eq_ignore_case(&addon.get_hardpoint().value(), &hardpoint)
+                    });
                 if count != 1
-                    || !HardpointFit::fits_hardpoint(&ship, archetype_id, &hardpoint)
+                    || !(placed_by_package
+                        || HardpointFit::fits_hardpoint(&ship, archetype_id, &hardpoint))
                     || mounted.contains(&hardpoint)
                 {
                     return false;
