@@ -631,8 +631,6 @@ impl ClientMain {
     pub fn begin(command_line_text: &str, pipeline: Option<RenderPipelineRef>) -> bool {
         Self::enter_exe_folder();
 
-        RichText::add_text_module("Text\\Resources.txt");
-
         let part = |text: &str| text.parse::<u32>().unwrap_or(0);
         Self::set_client_version(Self::make_version(
             part(env!("CARGO_PKG_VERSION_MAJOR")),
@@ -645,6 +643,8 @@ impl ClientMain {
         Self::parse_options(&command_line);
         let config = ClientConfig::current();
         config.load();
+        DataFolder::open(&config.data_path.borrow());
+        RichText::add_text_module("Text\\Resources.txt");
         if !FileSystem::exists(&FileSystem::join(
             &config.data_path.borrow(),
             "CHARACTERS\\ANIMATIONS\\FACIALMALE.ANM",
@@ -866,7 +866,6 @@ impl ClientMain {
         let config = ClientConfig::current();
         let data_path = config.data_path.borrow().clone();
         let ini_file = config.ini_file.borrow().clone();
-        DataFolder::open(&data_path);
         if !Self::pump_messages() {
             return false;
         }
