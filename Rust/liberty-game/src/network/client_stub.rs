@@ -27,6 +27,7 @@ use crate::common::SystemId;
 use crate::common::ai::BehaviorType;
 use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
+use crate::network::ClientBuyShipPacket;
 use crate::network::ClientCargoScanPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
@@ -53,7 +54,6 @@ use crate::network::ClientRequestCancelPacket;
 use crate::network::ClientRequestChangeCashPacket;
 use crate::network::ClientRequestCollisionGroupsPacket;
 use crate::network::ClientRequestDifficultyScalePacket;
-use crate::network::ClientRequestEquipmentPacket;
 use crate::network::ClientRequestEventPacket;
 use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
@@ -600,13 +600,13 @@ pub trait ClientStub: Any + IClient + IChatClient {
                 ),
                 client,
             );
-        } else if packet_type == PacketType::RequestEquipment {
-            let equipment = EquipmentItemList::new();
-
-            let received: Rc<dyn EquipmentListPacket> =
-                cast::<ClientRequestEquipmentPacket>(packet);
-            ClientStubBase::get_equipment(&equipment, &received);
-            self.game_server().request_equipment(&equipment, client);
+        } else if packet_type == PacketType::BuyShip {
+            let loadout = EquipmentItemList::new();
+            let received = cast::<ClientBuyShipPacket>(packet);
+            let list: Rc<dyn EquipmentListPacket> = received.clone();
+            ClientStubBase::get_equipment(&loadout, &list);
+            self.game_server()
+                .buy_ship(received.package.get(), &loadout, client);
         } else if packet_type == PacketType::BuyGood {
             let received = cast::<ClientBuyGoodPacket>(packet);
             let hardpoint = received.hardpoint.borrow().clone().unwrap_or_default();

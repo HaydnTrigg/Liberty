@@ -93,6 +93,7 @@ pub struct NeuroNetDealer {
     pub none_chosen: Cell<bool>,
     pub hull_price: Cell<i32>,
     pub trade_in_value: Cell<i32>,
+    pub package: Cell<GoodId>,
 }
 
 impl NeuroNetDealer {
@@ -149,6 +150,7 @@ impl NeuroNetDealer {
             none_chosen: Cell::new(true),
             hull_price: Cell::new(0),
             trade_in_value: Cell::new(0),
+            package: Cell::new(GoodId::none()),
         });
         if SessionSettings::current().rank_source == RankSource::Story {
             Player::request_rank_level();
@@ -681,19 +683,13 @@ impl NeuroNetDealer {
             return;
         }
 
-        let equipment = EquipmentItemList::duplicate(&inventory.items.equipment);
-        let ship = self.base.items.ship_archetype_id.get();
-        let mut groups = Player::collision_groups();
-        for group in &mut groups {
-            group.health = 1.0;
-        }
-        Player::request_collision_groups(&groups);
+        ClientMain::server().buy_ship(
+            self.package.get(),
+            &EquipmentItemList::duplicate(&inventory.items.equipment),
+            Player::client_id(),
+        );
         self.base.items.reset();
         inventory.items.reset();
-        Player::request_set_cash(Player::cash() - cost);
-        Player::request_equipment(&equipment);
-        Player::request_ship_archetype(ship);
-        Player::request_hull_status(1.0);
         NavBar::set_repair_disabled(true);
         WeaponGroups::instance().clear();
         KeyMap::send_event(UserCommand::InventoryClose, false);
@@ -716,6 +712,7 @@ impl NeuroNetDealer {
         let Some(package) = GoodList::find_by_id(good) else {
             return;
         };
+        self.package.set(good);
         let hull = GoodList::require(package.hull_good_id.get());
         self.base
             .items

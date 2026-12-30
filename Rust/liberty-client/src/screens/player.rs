@@ -505,9 +505,6 @@ impl Player {
     pub fn request_hull_status(status: f32) {
         ClientMain::server().request_hull_status(status, Self::client_id());
     }
-    pub fn request_equipment(list: &Rc<EquipmentItemList>) {
-        ClientMain::server().request_equipment(list, Self::client_id());
-    }
     pub fn set_equipment_equipment_item_list(list: &Rc<EquipmentItemList>) {
         let equipment = Self::equipment();
         equipment.equip.borrow_mut().clear();

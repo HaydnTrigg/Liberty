@@ -1,4 +1,5 @@
 use crate::common::Archetype;
+use crate::common::ArchetypeClassType;
 use crate::common::ArchetypeEquippedObject;
 use crate::common::ArchetypeId;
 use crate::common::ArchetypeRoot;
@@ -6,6 +7,7 @@ use crate::common::ArchetypeShip;
 use crate::common::CacheString;
 use crate::common::Commerce;
 use crate::common::EquipmentItem;
+use crate::common::EquipmentItemList;
 use crate::common::GameConstants;
 use crate::common::GoodId;
 use crate::common::GoodInfo;
@@ -24,6 +26,7 @@ use crate::server::players::NewItem;
 use crate::server::players::PlayerData;
 use liberty_platform::FloatConversion;
 use liberty_platform::eq_ignore_case;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 pub struct Dealer;
@@ -409,6 +412,155 @@ impl Dealer {
             }
             player.send_equipment();
         }
+        true
+    }
+    fn sale_value(market: &ServerBaseInfo, item: &EquipmentItem, count: i32) -> i64 {
+        let good = GoodList::get_good_id(item.get_archetype_id());
+        if GoodList::find_by_id(good).is_none() {
+            return 0;
+        }
+        let price = Self::price(market, good);
+        i64::from(if Self::depreciates(item.get_archetype_id()) {
+            Commerce::used_value(price, count, item.get_status())
+        } else {
+            count.wrapping_mul(FloatConversion::float_to_int(price))
+        })
+    }
+    fn ship_value(market: &ServerBaseInfo, player: &PlayerData) -> i64 {
+        let Some(good) = GoodList::get().find_by_ship_archetype(player.ship_archetype.get()) else {
+            return 0;
+        };
+        i64::from(Commerce::ship_value(
+            FloatConversion::float_to_int(Self::price(market, good.good_id.get())),
+            player.relative_health.get(),
+            &player.collision_groups.borrow(),
+        ))
+    }
+    pub fn buy_ship(player: &PlayerData, package: GoodId, loadout: &EquipmentItemList) -> bool {
+        let (Some(market), Some(info)) = (Self::market(player), GoodList::find_by_id(package))
+        else {
+            return false;
+        };
+        let Some(hull) = GoodList::find_by_id(info.hull_good_id.get()) else {
+            return false;
+        };
+        let Some(ship) = Archetype::get_ship(hull.ship_archetype_id.get()) else {
+            return false;
+        };
+        if info.r#type.get() != GoodType::Ship
+            || Self::stocked(&market, player, package) <= 0
+            || !Self::allowed(&market, player, package)
+        {
+            return false;
+        }
+        let owned = &player.equipment_description_list;
+        let mut kept: BTreeMap<u16, i32> = BTreeMap::new();
+        let mut taken: BTreeMap<ArchetypeId, i32> = BTreeMap::new();
+        let mut mounted: Vec<String> = Vec::new();
+        let mut price =
+            Self::unit_price(&market, hull.good_id.get()) - Self::ship_value(&market, player);
+        let new_loadout = EquipmentItemList::new();
+        for wanted in loadout.equip.borrow().iter() {
+            let archetype_id = wanted.get_archetype_id();
+            let count = wanted.get_count();
+            let item = EquipmentItem::new();
+            if wanted.get_id() == SubObjectIds::NONE {
+                let offered = info
+                    .loadout
+                    .equip
+                    .borrow()
+                    .iter()
+                    .filter(|addon| addon.get_archetype_id() == archetype_id)
+                    .map(|addon| addon.get_count())
+                    .sum::<i32>();
+                let taken = taken.entry(archetype_id).or_default();
+                *taken += count;
+                if *taken > offered {
+                    return false;
+                }
+                item.archetype_id.set(archetype_id);
+                item.status.set(1.0);
+                price += Self::unit_price(&market, GoodList::get_good_id(archetype_id))
+                    * i64::from(count);
+            } else {
+                let Some(own) = owned.find_equipment_item_id(wanted.get_id()) else {
+                    return false;
+                };
+                let kept = kept.entry(own.get_id()).or_default();
+                *kept += count;
+                if own.get_archetype_id() != archetype_id
+                    || *kept > own.get_count()
+                    || Archetype::get_equipment(archetype_id).is_some_and(|archetype| {
+                        archetype.get_class_type() == ArchetypeClassType::Engine
+                    })
+                {
+                    return false;
+                }
+                item.copy_from(&own);
+                if *kept != count {
+                    item.id.set(SubObjectIds::NONE);
+                }
+            }
+            if count <= 0 {
+                return false;
+            }
+            item.set_count(count);
+            item.set_hardpoint(&wanted.get_hardpoint());
+            if wanted.is_internal() {
+                item.equipped
+                    .set(wanted.is_equipped() && Self::mounts_internally(archetype_id));
+            } else {
+                let hardpoint = wanted.get_hardpoint().value().to_ascii_lowercase();
+                if count != 1
+                    || !HardpointFit::fits_hardpoint(&ship, archetype_id, &hardpoint)
+                    || mounted.contains(&hardpoint)
+                {
+                    return false;
+                }
+                mounted.push(hardpoint);
+                item.equipped.set(true);
+            }
+            new_loadout.equip.borrow_mut().push(item);
+        }
+        for archetype_id in [RepairItems::nanobots_id(), RepairItems::batteries_id()] {
+            let limit = Self::limit(&ship, archetype_id);
+            let carried = new_loadout
+                .equip
+                .borrow()
+                .iter()
+                .filter(|item| item.get_archetype_id() == archetype_id)
+                .map(|item| item.get_count())
+                .sum::<i32>();
+            if limit >= 0 && carried > limit {
+                return false;
+            }
+        }
+        if FloatConversion::float_to_int(new_loadout.get_cargo_space_occupied())
+            > FloatConversion::float_to_int(ship.hold_size.get())
+        {
+            return false;
+        }
+        for own in owned.equip.borrow().iter() {
+            let left = own.get_count() - kept.get(&own.get_id()).copied().unwrap_or(0);
+            if left > 0 {
+                price -= Self::sale_value(&market, own, left);
+            }
+        }
+        if price > i64::from(player.get_money()) {
+            return false;
+        }
+        player.adjust_cash(
+            -(price.clamp(
+                -i64::from(PlayerData::MAX_MONEY),
+                i64::from(PlayerData::MAX_MONEY),
+            ) as i32),
+            false,
+        );
+        player.set_equipment(&new_loadout);
+        player.set_ship_archetype(ship.get_id());
+        player.set_hull_status(1.0, true);
+        let groups = player.get_collision_groups();
+        player.set_collision_groups(&groups);
         true
     }
 }

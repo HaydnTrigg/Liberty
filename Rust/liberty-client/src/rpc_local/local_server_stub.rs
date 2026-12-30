@@ -259,8 +259,8 @@ impl IServer for LocalServerStub {
     fn request_collision_groups(&self, groups: &[CollisionGroupState], client: ClientId) {
         liberty_game::network::server_stub_equest_collision_groups(self, groups, client)
     }
-    fn request_equipment(&self, equipment: &Rc<EquipmentItemList>, client: ClientId) {
-        liberty_game::network::server_stub_equest_equipment(self, equipment, client)
+    fn buy_ship(&self, package: GoodId, loadout: &Rc<EquipmentItemList>, client: ClientId) {
+        liberty_game::network::server_stub_buy_ship(self, package, loadout, client)
     }
     fn buy_good(&self, good: GoodId, count: i32, hardpoint: Option<&str>, client: ClientId) {
         liberty_game::network::server_stub_buy_good(self, good, count, hardpoint, client)

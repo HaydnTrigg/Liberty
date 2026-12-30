@@ -24,6 +24,7 @@ use crate::common::SystemId;
 use crate::network::ClientAbortMissionPacket;
 use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
+use crate::network::ClientBuyShipPacket;
 use crate::network::ClientCargoScanPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
@@ -52,7 +53,6 @@ use crate::network::ClientRequestCharacterInfoPacket;
 use crate::network::ClientRequestCollisionGroupsPacket;
 use crate::network::ClientRequestCreateShipPacket;
 use crate::network::ClientRequestDifficultyScalePacket;
-use crate::network::ClientRequestEquipmentPacket;
 use crate::network::ClientRequestEventPacket;
 use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
@@ -1743,15 +1743,15 @@ pub fn server_stub_equest_ship_archetype<This: ServerStub + ?Sized>(
     }
 }
 
-pub fn server_stub_equest_equipment<This: ServerStub + ?Sized>(
+pub fn server_stub_buy_ship<This: ServerStub + ?Sized>(
     this: &This,
-    equipment: &Rc<EquipmentItemList>,
+    package: GoodId,
+    loadout: &Rc<EquipmentItemList>,
     _client: ClientId,
 ) {
-    if let Some(packet) =
-        new_packet::<ClientRequestEquipmentPacket, This>(this, PacketType::RequestEquipment)
-    {
-        ServerStubBase::get_packet_items(equipment, &packet.base.equipment);
+    if let Some(packet) = new_packet::<ClientBuyShipPacket, This>(this, PacketType::BuyShip) {
+        packet.package.set(package);
+        ServerStubBase::get_packet_items(loadout, &packet.base.equipment);
         push(this, packet);
     }
 }
