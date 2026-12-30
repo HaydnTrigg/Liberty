@@ -537,13 +537,13 @@ fn player_operation(scenario: &Scenario, a: &[&str]) {
     let archetype = |index: usize| ArchetypeId::from_nickname(Some(a[index]));
     let hardpoint = |index: usize| CacheString::new_text(Some(a[index]));
     match a[0] {
-        "modify" => Player::request_modify_item(
-            number(a[1]),
-            &hardpoint(2),
-            number(a[3]),
-            number(a[4]),
-            a[5] == "1",
-        ),
+        "modify" => {
+            if a[5] == "1" {
+                Player::request_mount_item(number(a[1]), &hardpoint(2));
+            } else {
+                Player::request_unmount_item(number(a[1]));
+            }
+        }
         "find" => {
             let cargo = Player::find_cargo(archetype(1))
                 .map_or("null".to_string(), |item| item.id.get().to_string());

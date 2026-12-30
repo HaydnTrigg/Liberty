@@ -113,7 +113,7 @@ liberty_platform::open_enum! {
         RequestEquipment = 196630,
         BuyGood = 196632,
         SellGood = 196633,
-        RequestModifyItem = 196634,
+        MountItem = 196634,
         RequestSetCash = 196635,
         RequestChangeCash = 196636,
         SaveGame = 196638,
@@ -140,5 +140,6 @@ liberty_platform::open_enum! {
         RequestDifficultyScale = 196678,
         RtcDone = 196679,
         TestCommand = 196680,
+        UnmountItem = 196681,
     }
 }

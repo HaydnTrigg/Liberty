@@ -41,6 +41,7 @@ use crate::network::ClientLoginPacket;
 use crate::network::ClientMineAsteroidPacket;
 use crate::network::ClientMissionResponsePacket;
 use crate::network::ClientMissionSaveBPacket;
+use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
 use crate::network::ClientRequestBaseInfoPacket;
@@ -56,7 +57,6 @@ use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
-use crate::network::ClientRequestModifyItemPacket;
 use crate::network::ClientRequestSetCashPacket;
 use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
@@ -67,6 +67,7 @@ use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
+use crate::network::ClientUnmountItemPacket;
 use crate::network::CommonActivateCruisePacket;
 use crate::network::CommonActivateEquipmentPacket;
 use crate::network::CommonActivateThrustersPacket;
@@ -1784,25 +1785,27 @@ pub fn server_stub_sell_good<This: ServerStub + ?Sized>(
     }
 }
 
-pub fn server_stub_equest_modify_item<This: ServerStub + ?Sized>(
+pub fn server_stub_mount_item<This: ServerStub + ?Sized>(
     this: &This,
     slot_id: u16,
-    hardpoint: Option<&str>,
-    count: i32,
-    status: f32,
-    mounted: bool,
+    hardpoint: &str,
     _client: ClientId,
 ) {
-    if let Some(packet) =
-        new_packet::<ClientRequestModifyItemPacket, This>(this, PacketType::RequestModifyItem)
-    {
+    if let Some(packet) = new_packet::<ClientMountItemPacket, This>(this, PacketType::MountItem) {
         packet.slot_id.set(slot_id as u32);
-        packet.count.set(count);
-        packet.status.set(status);
-        packet.mounted.set(mounted);
-        if let Some(hardpoint) = hardpoint {
-            packet.set_hardpoint(hardpoint);
-        }
+        packet.set_hardpoint(hardpoint);
+        push(this, packet);
+    }
+}
+
+pub fn server_stub_unmount_item<This: ServerStub + ?Sized>(
+    this: &This,
+    slot_id: u16,
+    _client: ClientId,
+) {
+    if let Some(packet) = new_packet::<ClientUnmountItemPacket, This>(this, PacketType::UnmountItem)
+    {
+        packet.base.value.set(slot_id as u32);
         push(this, packet);
     }
 }

@@ -18,6 +18,7 @@ use crate::network::ClientLoginPacket;
 use crate::network::ClientMineAsteroidPacket;
 use crate::network::ClientMissionResponsePacket;
 use crate::network::ClientMissionSaveBPacket;
+use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
 use crate::network::ClientRequestBaseInfoPacket;
@@ -33,7 +34,6 @@ use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
-use crate::network::ClientRequestModifyItemPacket;
 use crate::network::ClientRequestSetCashPacket;
 use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
@@ -44,6 +44,7 @@ use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
+use crate::network::ClientUnmountItemPacket;
 use crate::network::CommonActivateCruisePacket;
 use crate::network::CommonActivateEquipmentPacket;
 use crate::network::CommonActivateThrustersPacket;
@@ -504,8 +505,12 @@ impl PacketFactory {
             Self::create(ClientSellGoodPacket::new),
         );
         factory.register(
-            PacketType::RequestModifyItem,
-            Self::create(ClientRequestModifyItemPacket::new),
+            PacketType::MountItem,
+            Self::create(ClientMountItemPacket::new),
+        );
+        factory.register(
+            PacketType::UnmountItem,
+            Self::create(ClientUnmountItemPacket::new),
         );
         factory.register(PacketType::BuyGood, Self::create(ClientBuyGoodPacket::new));
         factory.register(

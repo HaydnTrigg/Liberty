@@ -8,28 +8,22 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::rc::Weak;
 
-pub struct ClientRequestModifyItemPacket {
+pub struct ClientMountItemPacket {
     pub this: Weak<Self>,
     pub base: PacketBase,
-    pub count: Cell<i32>,
     pub slot_id: Cell<u32>,
-    pub status: Cell<f32>,
-    pub mounted: Cell<bool>,
     pub hardpoint: RefCell<Option<String>>,
 }
 
-impl ClientRequestModifyItemPacket {
+impl ClientMountItemPacket {
     pub fn new() -> Rc<Self> {
         let packet = Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: PacketBase::new(),
-            count: Cell::new(0),
             slot_id: Cell::new(0),
-            status: Cell::new(0.0),
-            mounted: Cell::new(false),
             hardpoint: RefCell::new(None),
         });
-        packet.set_type(PacketType::RequestModifyItem);
+        packet.set_type(PacketType::MountItem);
         packet
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -42,7 +36,7 @@ impl ClientRequestModifyItemPacket {
     }
 }
 
-impl Packet for ClientRequestModifyItemPacket {
+impl Packet for ClientMountItemPacket {
     fn packet_base(&self) -> &PacketBase {
         &self.base
     }
@@ -53,9 +47,6 @@ impl Packet for ClientRequestModifyItemPacket {
         let terminated = PacketBase::terminated_ansi(self.hardpoint.borrow().as_deref());
         if !self.begin_write(max_size)
             || !self.write_u_int32(self.slot_id.get())
-            || !self.write_int32(self.count.get())
-            || !self.write_single(self.status.get())
-            || !self.write_bool(self.mounted.get())
             || !self.write_u_int32(terminated.len() as u32)
             || !self.write_bytes(&terminated, terminated.len() as u32)
         {
@@ -68,9 +59,6 @@ impl Packet for ClientRequestModifyItemPacket {
         let mut hardpoint_length = 0u32;
         let mut hardpoint = self.hardpoint.borrow().clone();
         let result = read_cell(&self.slot_id, |value| self.read_u_int32(value))
-            && read_cell(&self.count, |value| self.read_int32(value))
-            && read_cell(&self.status, |value| self.read_single(value))
-            && read_cell(&self.mounted, |value| self.read_bool(value))
             && self.read_u_int32(&mut hardpoint_length)
             && self.read_terminated_ansi(&mut hardpoint, hardpoint_length);
         *self.hardpoint.borrow_mut() = hardpoint;

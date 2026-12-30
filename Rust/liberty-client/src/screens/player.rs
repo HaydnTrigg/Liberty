@@ -172,22 +172,11 @@ impl Player {
     pub fn objective_solar() -> Rc<Watcher<Rc<dyn SpaceObject>>> {
         PLAYER_OBJECTIVE_SOLAR.with(Clone::clone)
     }
-    pub fn request_modify_item(
-        id: u16,
-        hardpoint: &CacheString,
-        count: i32,
-        status: f32,
-        equipped: bool,
-    ) {
-        ClientMain::server().request_modify_item(
-            id,
-            Some(&hardpoint.value),
-            count,
-            status,
-            equipped,
-            Self::client_id(),
-        );
-        Self::modify_item(id, hardpoint, count, status, equipped);
+    pub fn request_mount_item(id: u16, hardpoint: &CacheString) {
+        ClientMain::server().mount_item(id, &hardpoint.value, Self::client_id());
+    }
+    pub fn request_unmount_item(id: u16) {
+        ClientMain::server().unmount_item(id, Self::client_id());
     }
     pub fn find_equipment(id: u16) -> Option<Rc<EquipmentItem>> {
         Self::equipment().find_equipment_item_id(id)

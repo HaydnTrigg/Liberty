@@ -273,4 +273,63 @@ impl Dealer {
         *player.sold_goods.borrow_mut().entry(good).or_default() += count;
         true
     }
+    pub fn mount_item(player: &PlayerData, slot: u16, hardpoint: &str) -> bool {
+        let (Some(item), Some(ship)) = (
+            player
+                .equipment_description_list
+                .find_equipment_item_id(slot),
+            Self::ship(player),
+        ) else {
+            return false;
+        };
+        let archetype_id = item.get_archetype_id();
+        if Self::is_cargo_bay(hardpoint) {
+            let Some(archetype) = Archetype::get_equipment(archetype_id) else {
+                return false;
+            };
+            if !item.is_internal() || !Self::mounts_internally(archetype_id) {
+                return false;
+            }
+            for other in player.equipment_description_list.equip.borrow().iter() {
+                if Archetype::get_equipment(other.get_archetype_id())
+                    .is_some_and(|other| other.get_class_type() == archetype.get_class_type())
+                {
+                    other.equipped.set(false);
+                }
+            }
+        } else if item.get_count() != 1
+            || !HardpointFit::fits_hardpoint(&ship, archetype_id, hardpoint)
+            || !Self::hardpoint_free(player, hardpoint, slot)
+        {
+            return false;
+        } else {
+            item.set_hardpoint(&CacheString::from(hardpoint));
+        }
+        item.equipped.set(true);
+        player.send_equipment();
+        true
+    }
+    pub fn unmount_item(player: &PlayerData, slot: u16) -> bool {
+        let (Some(item), Some(ship)) = (
+            player
+                .equipment_description_list
+                .find_equipment_item_id(slot),
+            Self::ship(player),
+        ) else {
+            return false;
+        };
+        if !item.is_internal() {
+            let needed = FloatConversion::float_to_int(
+                item.get_count().max(1) as f32 * Self::volume(item.get_archetype_id()),
+            );
+            if needed > 0 && needed > FloatConversion::float_to_int(Self::free_space(player, &ship))
+            {
+                return false;
+            }
+            item.make_internal();
+        }
+        item.equipped.set(false);
+        player.send_equipment();
+        true
+    }
 }

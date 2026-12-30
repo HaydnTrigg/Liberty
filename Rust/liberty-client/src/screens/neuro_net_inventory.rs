@@ -831,11 +831,15 @@ impl NeuroNetInventoryBase {
             0.0
         }
     }
-    pub fn send_equipment(equipment: &Rc<EquipmentItemList>) {
+    pub fn send_mount(item: &Rc<EquipmentItem>, unmount: bool, equipment: &Rc<EquipmentItemList>) {
         if !Player::is_docked() {
             return;
         }
-        Player::request_equipment(equipment);
+        if unmount {
+            Player::request_unmount_item(item.get_id());
+        } else {
+            Player::request_mount_item(item.get_id(), &item.get_hardpoint());
+        }
         if let Some(ship) = ShipObject::get_player() {
             ship.set_equipment(equipment);
             ship.load();
@@ -2894,21 +2898,14 @@ pub trait NeuroNetInventory: WindowControl {
         let dealer = base.dealer();
         let category = self.get_category(Some(item));
         if category != InventoryCategory::Weapons && category != InventoryCategory::Equipment {
-            let through_server =
-                dealer.is_some_and(|dealer| dealer.mode.get() == DealerKind::Equipment);
-            let set_equipped = |item: &Rc<EquipmentItem>, equipped: bool| {
-                if through_server {
-                    Player::request_modify_item(
-                        item.id.get(),
-                        &item.get_hardpoint(),
-                        item.count.get(),
-                        item.get_status(),
-                        equipped,
-                    );
+            if dealer.is_some_and(|dealer| dealer.mode.get() == DealerKind::Equipment) {
+                if unmount {
+                    Player::request_unmount_item(item.get_id());
                 } else {
-                    item.equipped.set(equipped);
+                    Player::request_mount_item(item.get_id(), &cargo_bay_hardpoint());
                 }
-            };
+                return;
+            }
             if !unmount && let Some(archetype) = Archetype::get_equipment(item.get_archetype_id()) {
                 let class = archetype.get_class_type();
                 for other in &current(&base.items.equipment.equip) {
@@ -2920,10 +2917,10 @@ pub trait NeuroNetInventory: WindowControl {
                     {
                         continue;
                     }
-                    set_equipped(other, false);
+                    other.equipped.set(false);
                 }
             }
-            set_equipped(item, !unmount);
+            item.equipped.set(!unmount);
             return;
         }
 
@@ -2972,14 +2969,14 @@ pub trait NeuroNetInventory: WindowControl {
             if dealer.mode.get() != DealerKind::Equipment {
                 base.items.update_view();
             } else {
-                Inventory::send_equipment(&base.items.equipment);
+                Inventory::send_mount(item, unmount, &base.items.equipment);
             }
         } else if unmount && base.is_dealer.get() {
             if own_dealer(self).mode.get() == DealerKind::Ships {
                 base.items.update_view();
             }
         } else {
-            Inventory::send_equipment(&base.items.equipment);
+            Inventory::send_mount(item, unmount, &base.items.equipment);
         }
     }
     fn is_class_mounted(&self, archetype_id: ArchetypeId) -> bool {

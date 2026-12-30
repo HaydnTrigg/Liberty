@@ -5,7 +5,6 @@ use crate::common::ArchetypeRoot;
 use crate::common::BaseId;
 use crate::common::BinaryRdlReader;
 use crate::common::BinaryRdlWriter;
-use crate::common::CacheString;
 use crate::common::CharacterId;
 use crate::common::ClientId;
 use crate::common::CollisionGroupState;
@@ -759,24 +758,13 @@ impl IServer for GameServer {
     fn sell_good(&self, slot_id: u16, count: i32, client: ClientId) {
         Self::outfit(client, |player| Dealer::sell_good(player, slot_id, count));
     }
-    fn request_modify_item(
-        &self,
-        slot_id: u16,
-        hardpoint: Option<&str>,
-        count: i32,
-        status: f32,
-        mounted: bool,
-        client: ClientId,
-    ) {
-        if Self::may_outfit(client) {
-            ServerModule::current().players.get(client).modify_item(
-                slot_id,
-                &CacheString::new_text(hardpoint),
-                count,
-                status,
-                mounted,
-            );
-        }
+    fn mount_item(&self, slot_id: u16, hardpoint: &str, client: ClientId) {
+        Self::outfit(client, |player| {
+            Dealer::mount_item(player, slot_id, hardpoint)
+        });
+    }
+    fn unmount_item(&self, slot_id: u16, client: ClientId) {
+        Self::outfit(client, |player| Dealer::unmount_item(player, slot_id));
     }
     fn request_set_cash(&self, cash: i32, client: ClientId) {
         if Self::may_outfit(client) {

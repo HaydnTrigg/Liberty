@@ -44,6 +44,7 @@ use crate::network::ClientLoginPacket;
 use crate::network::ClientMineAsteroidPacket;
 use crate::network::ClientMissionResponsePacket;
 use crate::network::ClientMissionSaveBPacket;
+use crate::network::ClientMountItemPacket;
 use crate::network::ClientMunitionCollisionPacket;
 use crate::network::ClientObjectCollisionPacket;
 use crate::network::ClientRequestBaseInfoPacket;
@@ -57,7 +58,6 @@ use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
-use crate::network::ClientRequestModifyItemPacket;
 use crate::network::ClientRequestSetCashPacket;
 use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
@@ -67,6 +67,7 @@ use crate::network::ClientSelectCharacterPacket;
 use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
+use crate::network::ClientUnmountItemPacket;
 use crate::network::CommonActivateCruisePacket;
 use crate::network::CommonActivateEquipmentPacket;
 use crate::network::CommonActivateThrustersPacket;
@@ -621,15 +622,14 @@ pub trait ClientStub: Any + IClient + IChatClient {
                 received.base.second.get() as i32,
                 client,
             );
-        } else if packet_type == PacketType::RequestModifyItem {
-            let received = cast::<ClientRequestModifyItemPacket>(packet);
-            let hardpoint = received.hardpoint.borrow().clone();
-            self.game_server().request_modify_item(
-                received.slot_id.get() as u16,
-                hardpoint.as_deref(),
-                received.count.get(),
-                received.status.get(),
-                received.mounted.get(),
+        } else if packet_type == PacketType::MountItem {
+            let received = cast::<ClientMountItemPacket>(packet);
+            let hardpoint = received.hardpoint.borrow().clone().unwrap_or_default();
+            self.game_server()
+                .mount_item(received.slot_id.get() as u16, &hardpoint, client);
+        } else if packet_type == PacketType::UnmountItem {
+            self.game_server().unmount_item(
+                cast::<ClientUnmountItemPacket>(packet).base.value.get() as u16,
                 client,
             );
         } else if packet_type == PacketType::RequestSetCash {
