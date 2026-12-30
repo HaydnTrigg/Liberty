@@ -93,6 +93,7 @@ use crate::network::PacketFactory;
 use crate::network::PacketType;
 use crate::network::PlayerListAction;
 use crate::network::PlayerTradeEvent;
+use crate::network::ServerBoughtItemsPacket;
 use crate::network::ServerCharacterInfoPacket;
 use crate::network::ServerConnectResponsePacket;
 use crate::network::ServerCreateLootPacket;
@@ -788,6 +789,13 @@ pub trait ServerStub: Any + IServer + IChatServer {
                     received.base.first.get() as u16,
                     received.base.second.get(),
                 );
+            }
+            PacketType::BoughtItems => {
+                let items = cast::<ServerBoughtItemsPacket>(packet)
+                    .items
+                    .borrow()
+                    .clone();
+                self.game_client().send_bought_items(player, &items);
             }
             PacketType::SetCash => {
                 let value = cast::<ServerSetCashPacket>(packet).base.value.get();

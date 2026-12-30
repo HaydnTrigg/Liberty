@@ -1,5 +1,9 @@
+use crate::common::ArchetypeId;
 use crate::common::BaseId;
 use crate::common::CollisionGroupState;
+use crate::common::GoodList;
+use crate::common::HardpointFit;
+use crate::common::HardpointType;
 use crate::common::Reputation;
 use crate::common::ReputationGroupId;
 use crate::common::ReputationVibe;
@@ -31,6 +35,25 @@ impl Commerce {
     pub fn used_value(price: f32, count: i32, status: f32) -> i32 {
         let price = FloatConversion::float_to_int(price * Self::USED_PRICE_FACTOR + 0.499999);
         FloatConversion::float_to_int(count as f32 * status * price as f32)
+    }
+    pub fn depreciates(archetype_id: ArchetypeId) -> bool {
+        !matches!(
+            HardpointFit::of_equipment(archetype_id, &mut None, &mut None),
+            HardpointType::None | HardpointType::Cargo | HardpointType::CargoPod
+        ) && !GoodList::is_combinable(archetype_id)
+    }
+    pub fn sell_price(
+        price: f32,
+        archetype_id: ArchetypeId,
+        status: f32,
+        count: i32,
+        bought_this_visit: bool,
+    ) -> i32 {
+        if Self::depreciates(archetype_id) && !bought_this_visit {
+            Self::used_price(FloatConversion::float_to_int(price * status)).wrapping_mul(count)
+        } else {
+            FloatConversion::float_to_int(price * count as f32)
+        }
     }
     pub fn ship_value(price: i32, hull: f32, groups: &[CollisionGroupState]) -> i32 {
         let average_group_health = if groups.is_empty() {

@@ -97,6 +97,7 @@ use crate::network::PacketFactory;
 use crate::network::PacketType;
 use crate::network::PlayerListAction;
 use crate::network::PlayerTradeEvent;
+use crate::network::ServerBoughtItemsPacket;
 use crate::network::ServerCancelMusicPacket;
 use crate::network::ServerCharacterInfoPacket;
 use crate::network::ServerCharacterInfoPacketCharacter;
@@ -2057,6 +2058,18 @@ pub fn client_stub_send_remove_item<This: ClientStub + ?Sized>(
         packet.base.third.set(result.0 as u32);
         packet.base.first.set(id as u32);
         packet.base.second.set(count);
+        send(this, client, packet);
+    }
+}
+
+pub fn client_stub_send_bought_items<This: ClientStub + ?Sized>(
+    this: &This,
+    client: ClientId,
+    items: &[u16],
+) {
+    if let Some(packet) = new_packet::<ServerBoughtItemsPacket, This>(this, PacketType::BoughtItems)
+    {
+        *packet.items.borrow_mut() = items.to_vec();
         send(this, client, packet);
     }
 }

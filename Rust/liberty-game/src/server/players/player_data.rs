@@ -2606,6 +2606,12 @@ impl PlayerData {
     pub fn save_file_name(name: Option<&str>) -> String {
         format!("{}.{}", name.unwrap_or(""), PlayerFiles::FILE_EXTENSION)
     }
+    pub fn send_bought_items(&self) {
+        let items: Vec<u16> = self.bought_items.borrow().iter().copied().collect();
+        ServerModule::current()
+            .client()
+            .send_bought_items(self.client.get(), &items);
+    }
     pub fn send_outfit(&self) {
         let client = ServerModule::current().client();
         let id = self.client.get();

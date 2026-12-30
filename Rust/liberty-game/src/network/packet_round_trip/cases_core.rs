@@ -7,6 +7,7 @@ use crate::common::ReputationGroupId;
 use crate::network::CommonSetTargetPacket;
 use crate::network::CreateObjectPacket;
 use crate::network::PacketEquipItem;
+use crate::network::ServerBoughtItemsPacket;
 use crate::network::ServerCreateShipPacket;
 use crate::network::ServerSetCashPacket;
 use crate::network::ValuePacket;
@@ -81,6 +82,17 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || CommonSetTargetPacket::new(),
+        ),
+        case(
+            "ServerBoughtItemsPacket",
+            |generator| {
+                let packet = ServerBoughtItemsPacket::new();
+                *packet.items.borrow_mut() = (0..generator.pick(3))
+                    .map(|_| generator.u32() as u16)
+                    .collect();
+                packet
+            },
+            || ServerBoughtItemsPacket::new(),
         ),
         case(
             "ServerSetCashPacket",

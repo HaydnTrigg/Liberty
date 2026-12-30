@@ -175,6 +175,7 @@ pub trait IClient: Any {
     fn send_mission_save_a(&self, client: ClientId, save_string_id: StringId);
     fn send_mark_object(&self, client: ClientId, object: ObjectId, marked: bool);
     fn send_set_cash(&self, client: ClientId, cash: u32);
+    fn send_bought_items(&self, client: ClientId, items: &[u16]);
     fn send_load_hint(&self, client: ClientId, costume: Costume);
     fn send_dock_response(
         &self,

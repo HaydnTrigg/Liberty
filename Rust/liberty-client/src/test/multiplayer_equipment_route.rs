@@ -7,6 +7,7 @@ use crate::test::TestRoute;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::CacheString;
+use liberty_game::common::Commerce;
 use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
 use liberty_game::common::HardpointFit;
@@ -117,6 +118,37 @@ impl MultiplayerEquipmentRoute {
         )
         .await;
         TestDriver::report("the server reports it mounted");
+        let item = mounted().expect("The bought item is not mounted.");
+        let market = LocationController::instance().get_market(Player::get_base());
+        let shown = Commerce::sell_price(
+            market.map_or(0.0, |market| {
+                market.get_price(GoodList::get_good_id(mount.archetype_id))
+            }),
+            mount.archetype_id,
+            item.get_status(),
+            1,
+            Player::bought_this_visit(item.get_id()),
+        );
+        if shown != mount.price {
+            RouteSteps::fail::<()>(&format!(
+                "the dealer shows {shown} credits for an item bought this visit for {}",
+                mount.price
+            ))
+            .await;
+        }
+        let cash_before_sale = Player::cash();
+        Player::request_sell_good(item.get_id(), 1);
+        MultiplayerRelogRoute::answered(
+            || mounted().is_none() && Player::cash() == cash_before_sale + shown,
+            || {
+                format!(
+                    "the sale was not reported at the shown {shown} credits: the cash is {} (before {cash_before_sale})",
+                    Player::cash()
+                )
+            },
+        )
+        .await;
+        TestDriver::report(&format!("sold it back for the shown {shown} credits"));
         TestDriver::finish(true, None);
     }
 }
