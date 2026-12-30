@@ -11,18 +11,13 @@ use crate::fixed_function::{
     PixelConstants, RasterizerKey, SamplerKey, TransformConstants,
 };
 use crate::graphics_device::GraphicsDevice;
+use crate::instance::InstanceData;
 use crate::interop::{DrawBindings, DrawCall, GpuContext, RecorderRef, Viewport, next_resource_id};
 use crate::shaders::ShaderCode;
 use crate::{
-    BlendFactor, BlendOperation, CompareFunction, CullMode, FillMode, StencilOperation,
+    BlendFactor, BlendOperation, CompareFunction, CullMode, FillMode, Instance, StencilOperation,
     TextureAddress, TextureFilter,
 };
-
-const DEFAULT_NORMAL_OFFSET: u64 = 0;
-const DEFAULT_DIFFUSE_OFFSET: u64 = 12;
-const DEFAULT_SPECULAR_OFFSET: u64 = 16;
-const DEFAULT_TEXTURE_OFFSET: u64 = 20;
-const DEFAULTS_SIZE: u64 = 36;
 
 const CONSTANT_SIZES: [u64; 4] = [
     size_of::<TransformConstants>() as u64,
@@ -98,7 +93,7 @@ pub(crate) struct FixedFunctionDevice {
     constants_layout: wgpu::BindGroupLayout,
     textures_layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
-    defaults: wgpu::Buffer,
+    defaults: (u64, wgpu::Buffer),
     dummy_plane: wgpu::TextureView,
     dummy_cube: wgpu::TextureView,
     color_format: wgpu::TextureFormat,
@@ -186,16 +181,16 @@ impl FixedFunctionDevice {
             immediate_size: 0,
         });
 
-        let mut values = vec![0u8; DEFAULTS_SIZE as usize];
-        values[DEFAULT_DIFFUSE_OFFSET as usize..DEFAULT_DIFFUSE_OFFSET as usize + 4]
-            .copy_from_slice(&0xFFFFFFFFu32.to_le_bytes());
         let defaults = gpu.create_buffer(&wgpu::BufferDescriptor {
             label: Some("vertex defaults"),
-            size: DEFAULTS_SIZE,
+            size: InstanceData::SIZE,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        context.queue.write_buffer(&defaults, 0, &values);
+        let values = InstanceData::new(&Instance::default());
+        context
+            .queue
+            .write_buffer(&defaults, 0, bytemuck::bytes_of(&values));
 
         let dummy = |layers: u32, dimension: wgpu::TextureViewDimension| {
             let texture = gpu.create_texture(&wgpu::TextureDescriptor {
@@ -227,7 +222,7 @@ impl FixedFunctionDevice {
             constants_layout,
             textures_layout,
             pipeline_layout,
-            defaults,
+            defaults: (next_resource_id(), defaults),
             dummy_plane,
             dummy_cube,
             color_format: device.color_format(),
@@ -362,7 +357,7 @@ impl FixedFunctionDevice {
             if has_normal {
                 offset
             } else {
-                DEFAULT_NORMAL_OFFSET
+                InstanceData::NORMAL
             },
         );
         offset += if has_normal { 12 } else { 0 };
@@ -379,7 +374,7 @@ impl FixedFunctionDevice {
             if has_diffuse {
                 offset
             } else {
-                DEFAULT_DIFFUSE_OFFSET
+                InstanceData::DIFFUSE
             },
         );
         offset += if has_diffuse { 4 } else { 0 };
@@ -391,7 +386,7 @@ impl FixedFunctionDevice {
             if has_specular {
                 offset
             } else {
-                DEFAULT_SPECULAR_OFFSET
+                InstanceData::SPECULAR
             },
         );
         offset += if has_specular { 4 } else { 0 };
@@ -407,10 +402,22 @@ impl FixedFunctionDevice {
                     4 + set as u32,
                     wgpu::VertexFormat::Float32x4,
                     false,
-                    DEFAULT_TEXTURE_OFFSET,
+                    InstanceData::TEXTURE,
                 );
             }
         }
+        add(
+            12,
+            wgpu::VertexFormat::Float32x4,
+            false,
+            InstanceData::POSITION_AND_ALPHA,
+        );
+        add(
+            13,
+            wgpu::VertexFormat::Float32x4,
+            false,
+            InstanceData::ROTATION,
+        );
 
         self.layouts.insert(
             format,
@@ -774,7 +781,7 @@ impl FixedFunctionDevice {
                 attributes: &layout.vertex,
             }),
             Some(wgpu::VertexBufferLayout {
-                array_stride: DEFAULTS_SIZE,
+                array_stride: InstanceData::SIZE,
                 step_mode: wgpu::VertexStepMode::Instance,
                 attributes: &layout.defaults,
             }),
@@ -911,6 +918,15 @@ impl FixedFunctionDevice {
         ))
     }
 
+    pub fn upload_instances(&mut self, instances: &[Instance]) -> (u64, wgpu::Buffer, u64) {
+        let data: Vec<InstanceData> = instances.iter().map(InstanceData::new).collect();
+        self.recorder.borrow_mut().vertex_ring.upload(
+            &self.context.device,
+            bytemuck::cast_slice(&data),
+            4,
+        )
+    }
+
     pub fn upload_indices(&mut self, indices: &[u16]) -> Option<(u64, wgpu::Buffer, u64)> {
         let bytes: &[u8] = bytemuck::cast_slice(indices);
         Some(
@@ -930,7 +946,7 @@ impl FixedFunctionDevice {
         texture_group: &TextureGroupKey,
         vertices: (u64, &wgpu::Buffer, u64),
         indices: Option<(u64, &wgpu::Buffer, u64)>,
-        call: DrawCall,
+        call: DrawCall<'_>,
     ) {
         let key = PipelineKey {
             blend: output.blend,
@@ -959,7 +975,7 @@ impl FixedFunctionDevice {
             constant_offsets,
             textures: (*texture_id, textures),
             vertices,
-            defaults: &self.defaults,
+            defaults: (self.defaults.0, &self.defaults.1, 0),
             indices,
             viewport: output.viewport,
             stencil_reference: output.stencil_reference,

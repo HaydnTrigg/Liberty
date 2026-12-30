@@ -14,6 +14,12 @@ pub trait IRenderCamera: IFxCamera {
 
     fn aspect(&self) -> f32;
 
+    /** The tangents of half the view's width and height. Unlike `fov_x`, this includes the extra width of widescreen. */
+    fn view_tangents(&self) -> Vec2 {
+        let vertical = self.fov_y().to_radians().tan();
+        Vec2::new(vertical * self.aspect(), vertical)
+    }
+
     fn horizontal_projection_constant(&self) -> f32;
 
     fn vertical_projection_constant(&self) -> f32;

@@ -353,7 +353,7 @@ impl FixedFunctionState {
         topology: wgpu::PrimitiveTopology,
         vertices: (u64, &wgpu::Buffer, u64),
         indices: Option<(u64, &wgpu::Buffer, u64)>,
-        call: DrawCall,
+        call: DrawCall<'_>,
     ) {
         if self.output.viewport.is_empty() {
             return;

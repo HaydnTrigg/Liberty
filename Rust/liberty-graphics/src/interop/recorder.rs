@@ -132,14 +132,15 @@ pub(crate) struct DrawBindings<'a> {
     pub constant_offsets: [u32; 4],
     pub textures: (u64, &'a wgpu::BindGroup),
     pub vertices: (u64, &'a wgpu::Buffer, u64),
-    pub defaults: &'a wgpu::Buffer,
+    /** Vertex defaults and an identity instance, for draws without instances. */
+    pub defaults: (u64, &'a wgpu::Buffer, u64),
     pub indices: Option<(u64, &'a wgpu::Buffer, u64)>,
     pub viewport: Viewport,
     pub stencil_reference: u32,
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum DrawCall {
+pub(crate) enum DrawCall<'a> {
     Vertices {
         count: u32,
     },
@@ -147,6 +148,13 @@ pub(crate) enum DrawCall {
         count: u32,
         first: u32,
         base_vertex: i32,
+    },
+    Instanced {
+        count: u32,
+        first: u32,
+        base_vertex: i32,
+        instances: (u64, &'a wgpu::Buffer, u64),
+        instance_count: u32,
     },
 }
 
@@ -156,7 +164,7 @@ struct PassBindings {
     constants: Option<(u64, [u32; 4])>,
     textures: Option<u64>,
     vertices: Option<(u64, u64)>,
-    defaults: bool,
+    defaults: Option<(u64, u64)>,
     indices: Option<(u64, u64)>,
     viewport: Option<[u32; 6]>,
     stencil: Option<u32>,
@@ -337,7 +345,7 @@ impl Recorder {
         pass.set_viewport(x, y, width, height, min_depth, max_depth);
     }
 
-    pub fn draw(&mut self, bindings: &DrawBindings<'_>, call: DrawCall) {
+    pub fn draw(&mut self, bindings: &DrawBindings<'_>, call: DrawCall<'_>) {
         let limit = self.context.device.limits().max_texture_dimension_2d as f32;
         if self.pass().is_none() {
             return;
@@ -362,9 +370,13 @@ impl Recorder {
             pass.set_vertex_buffer(0, bindings.vertices.1.slice(bindings.vertices.2..));
             bound.vertices = Some((bindings.vertices.0, bindings.vertices.2));
         }
-        if !bound.defaults {
-            pass.set_vertex_buffer(1, bindings.defaults.slice(..));
-            bound.defaults = true;
+        let (id, buffer, offset) = match call {
+            DrawCall::Instanced { instances, .. } => instances,
+            _ => bindings.defaults,
+        };
+        if bound.defaults != Some((id, offset)) {
+            pass.set_vertex_buffer(1, buffer.slice(offset..));
+            bound.defaults = Some((id, offset));
         }
         if let Some((id, buffer, offset)) = bindings.indices
             && bound.indices != Some((id, offset))
@@ -388,6 +400,13 @@ impl Recorder {
                 first,
                 base_vertex,
             } => pass.draw_indexed(first..first + count, base_vertex, 0..1),
+            DrawCall::Instanced {
+                count,
+                first,
+                base_vertex,
+                instance_count,
+                ..
+            } => pass.draw_indexed(first..first + count, base_vertex, 0..instance_count),
         }
         self.bound = bound;
     }
