@@ -1062,9 +1062,6 @@ impl IClient for GameClient {
         };
 
         if Space::is_player_ship(packet.id.get()) {
-            if packet.destruction.get() == DestroyType::Fuse {
-                Player::request_hull_status(0.0);
-            }
             Space::start_death_view();
             #[cfg(feature = "testing")]
             crate::test::TestDriver::set_died(true);

@@ -3,7 +3,6 @@ use crate::common::BaseId;
 use crate::common::CacheString;
 use crate::common::CharacterId;
 use crate::common::ClientId;
-use crate::common::CollisionGroupState;
 use crate::common::Costume;
 use crate::common::DamageList;
 use crate::common::EquipmentItem;
@@ -48,18 +47,13 @@ use crate::network::ClientObjectCollisionPacket;
 use crate::network::ClientRepairPacket;
 use crate::network::ClientRequestBaseInfoPacket;
 use crate::network::ClientRequestCancelPacket;
-use crate::network::ClientRequestChangeCashPacket;
 use crate::network::ClientRequestCharacterInfoPacket;
-use crate::network::ClientRequestCollisionGroupsPacket;
 use crate::network::ClientRequestCreateShipPacket;
 use crate::network::ClientRequestDifficultyScalePacket;
 use crate::network::ClientRequestEventPacket;
-use crate::network::ClientRequestHullStatusPacket;
 use crate::network::ClientRequestInvincibilityPacket;
 use crate::network::ClientRequestLaunchPacket;
 use crate::network::ClientRequestLocationInfoPacket;
-use crate::network::ClientRequestSetCashPacket;
-use crate::network::ClientRequestShipArchetypePacket;
 use crate::network::ClientRequestUseItemPacket;
 use crate::network::ClientRtcDonePacket;
 use crate::network::ClientSaveGamePacket;
@@ -1577,33 +1571,6 @@ pub fn server_stub_mine_asteroid<This: ServerStub + ?Sized>(
     }
 }
 
-pub fn server_stub_equest_hull_status<This: ServerStub + ?Sized>(
-    this: &This,
-    status: f32,
-    _client: ClientId,
-) {
-    if let Some(packet) =
-        new_packet::<ClientRequestHullStatusPacket, This>(this, PacketType::RequestHullStatus)
-    {
-        packet.base.value.set(status);
-        push(this, packet);
-    }
-}
-
-pub fn server_stub_equest_collision_groups<This: ServerStub + ?Sized>(
-    this: &This,
-    groups: &[CollisionGroupState],
-    _client: ClientId,
-) {
-    if let Some(packet) = new_packet::<ClientRequestCollisionGroupsPacket, This>(
-        this,
-        PacketType::RequestCollisionGroups,
-    ) {
-        packet.base.groups.borrow_mut().extend_from_slice(groups);
-        push(this, packet);
-    }
-}
-
 pub fn server_stub_equest_difficulty_scale<This: ServerStub + ?Sized>(
     this: &This,
     scale: f32,
@@ -1730,19 +1697,6 @@ pub fn server_stub_mission_save_b<This: ServerStub + ?Sized>(
     }
 }
 
-pub fn server_stub_equest_ship_archetype<This: ServerStub + ?Sized>(
-    this: &This,
-    archetype_id: ArchetypeId,
-    _client: ClientId,
-) {
-    if let Some(packet) =
-        new_packet::<ClientRequestShipArchetypePacket, This>(this, PacketType::RequestShipArchetype)
-    {
-        packet.base.value.set(archetype_id.value);
-        push(this, packet);
-    }
-}
-
 pub fn server_stub_buy_ship<This: ServerStub + ?Sized>(
     this: &This,
     package: GoodId,
@@ -1819,32 +1773,6 @@ pub fn server_stub_unmount_item<This: ServerStub + ?Sized>(
     if let Some(packet) = new_packet::<ClientUnmountItemPacket, This>(this, PacketType::UnmountItem)
     {
         packet.base.value.set(slot_id as u32);
-        push(this, packet);
-    }
-}
-
-pub fn server_stub_equest_set_cash<This: ServerStub + ?Sized>(
-    this: &This,
-    cash: i32,
-    _client: ClientId,
-) {
-    if let Some(packet) =
-        new_packet::<ClientRequestSetCashPacket, This>(this, PacketType::RequestSetCash)
-    {
-        packet.base.value.set(cash as u32);
-        push(this, packet);
-    }
-}
-
-pub fn server_stub_equest_change_cash<This: ServerStub + ?Sized>(
-    this: &This,
-    delta: i32,
-    _client: ClientId,
-) {
-    if let Some(packet) =
-        new_packet::<ClientRequestChangeCashPacket, This>(this, PacketType::RequestChangeCash)
-    {
-        packet.base.value.set(delta as u32);
         push(this, packet);
     }
 }

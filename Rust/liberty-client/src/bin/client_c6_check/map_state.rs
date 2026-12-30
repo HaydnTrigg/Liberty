@@ -555,14 +555,7 @@ fn player_operation(scenario: &Scenario, a: &[&str]) {
                 f(Player::get_cargo_space_occupied())
             ));
         }
-        "set-cash" => {
-            Player::request_set_cash(number(a[1]));
-            Player::set_cash_i32_bool(number(a[1]), a[2] == "1");
-        }
-        "add-cash" => {
-            Player::request_add_cash(number(a[1]));
-            Player::request_remove_cash(number(a[1]));
-        }
+        "set-cash" => Player::set_cash_i32_bool(number(a[1]), a[2] == "1"),
         "system" => Player::set_system_system_id(system(a[1])),
         "rank" => Player::request_rank_level(),
         "formation" => Player::add_formation_ship(ObjectId::new(hex(a[1]))),
@@ -571,17 +564,10 @@ fn player_operation(scenario: &Scenario, a: &[&str]) {
             Player::clear_group_mission();
         }
         "reset" => Player::reset(),
-        "archetype" => {
-            Player::request_ship_archetype(archetype(1));
-            Player::set_ship_archetype_archetype_id(archetype(1));
-        }
+        "archetype" => Player::set_ship_archetype_archetype_id(archetype(1)),
         "groups" => {
-            Player::request_collision_groups(&Player::collision_groups());
             Player::set_collision_group_health(number(a[1]), number(a[2]));
             Player::set_collision_groups_list(&Player::collision_groups());
-        }
-        "hull" => {
-            Player::request_hull_status(number(a[1]));
         }
         "remove" => Player::request_sell_good(number(a[1]), number(a[2])),
         "mount" => {

@@ -7,7 +7,6 @@ use crate::common::BinaryRdlReader;
 use crate::common::BinaryRdlWriter;
 use crate::common::CharacterId;
 use crate::common::ClientId;
-use crate::common::CollisionGroupState;
 use crate::common::CounterMeasure;
 use crate::common::DataConfig;
 use crate::common::EquipmentItem;
@@ -716,33 +715,6 @@ impl IServer for GameServer {
             module.players.get(client).set_skip_autosave();
         }
     }
-    fn request_ship_archetype(&self, archetype_id: ArchetypeId, client: ClientId) {
-        if Self::may_outfit(client) {
-            ServerModule::current()
-                .players
-                .get(client)
-                .set_ship_archetype(archetype_id);
-        }
-    }
-    fn request_hull_status(&self, status: f32, client: ClientId) {
-        let module = ServerModule::current();
-        if !module.players.is_logged_in(client) || !Self::may_outfit(client) {
-            return;
-        }
-
-        let player = module.players.get(client);
-        if player.base_2.get().is_valid() {
-            player.set_hull_status(if status < 0.0 { 0.0 } else { status }, true);
-        }
-    }
-    fn request_collision_groups(&self, groups: &[CollisionGroupState], client: ClientId) {
-        if Self::may_outfit(client) {
-            ServerModule::current()
-                .players
-                .get(client)
-                .set_collision_groups(groups);
-        }
-    }
     fn buy_ship(&self, package: GoodId, loadout: &Rc<EquipmentItemList>, client: ClientId) {
         Self::outfit(client, |player| Dealer::buy_ship(player, package, loadout));
     }
@@ -764,19 +736,6 @@ impl IServer for GameServer {
     }
     fn repair(&self, request: &RepairRequest, client: ClientId) {
         Self::outfit(client, |player| Dealer::repair(player, request));
-    }
-    fn request_set_cash(&self, cash: i32, client: ClientId) {
-        if Self::may_outfit(client) {
-            ServerModule::current().players.get(client).set_money(cash);
-        }
-    }
-    fn request_change_cash(&self, delta: i32, client: ClientId) {
-        if Self::may_outfit(client) {
-            ServerModule::current()
-                .players
-                .get(client)
-                .adjust_cash(delta, false);
-        }
     }
     fn base_enter(&self, base_id: BaseId, client: ClientId) {
         let module = ServerModule::current();
