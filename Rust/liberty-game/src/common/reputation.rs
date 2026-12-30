@@ -33,6 +33,7 @@ thread_local! {
 pub struct Reputation;
 
 impl Reputation {
+    pub const NICKNAME_LENGTH: usize = 15;
     pub const MIN_REPUTATION: f32 = -1.0;
     pub const MAX_REPUTATION: f32 = 1.0;
     pub const NEUTRAL_REPUTATION: f32 = 0.0;
