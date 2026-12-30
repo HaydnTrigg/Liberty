@@ -2,12 +2,12 @@ use crate::bases::LocationController;
 use crate::bases::LocationMarketGood;
 use crate::flight::SpaceRandom;
 use liberty_game::common::BaseData;
+use liberty_game::common::Commerce;
 use liberty_game::common::GoodId;
 use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
 use liberty_game::common::MarketGoodInfo;
 use liberty_game::common::TransactionType;
-use liberty_platform::FloatConversion;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -20,7 +20,6 @@ pub struct LocationMarket {
 }
 
 impl LocationMarket {
-    pub const MAX_PRICE: f32 = 9999999.0;
     pub const UNLIMITED_COUNT: i32 = 2130706432;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
@@ -78,15 +77,7 @@ impl LocationMarket {
         let Some(entry) = self.find_good(good) else {
             return 0.0;
         };
-        let mut price =
-            FloatConversion::float_to_int(entry.entry.price.get() * entry.price_scale.get()) as f32;
-        if price > Self::MAX_PRICE {
-            price = Self::MAX_PRICE;
-        }
-        if price < 0.0 {
-            price = 1.0;
-        }
-        price
+        Commerce::listed_price(entry.entry.price.get() * entry.price_scale.get())
     }
     pub fn get_transaction_type(&self, good: GoodId) -> Option<TransactionType> {
         self.find_good(good)

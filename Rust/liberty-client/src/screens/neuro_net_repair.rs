@@ -9,7 +9,6 @@ use crate::interface::CargoBarControl;
 use crate::interface::CargoBarSpec;
 use crate::interface::ControlNotification;
 use crate::interface::EventIHandler;
-use crate::interface::HardpointTypes;
 use crate::interface::IDataViewOwner;
 use crate::interface::IWindowSetup;
 use crate::interface::InterfaceColors;
@@ -53,8 +52,10 @@ use liberty_game::common::ArchetypeEquippedObject;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::BaseId;
+use liberty_game::common::Commerce;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::GoodList;
+use liberty_game::common::HardpointFit;
 use liberty_game::common::HardpointType;
 use liberty_game::common::NicknameId;
 use liberty_game::common::StringId;
@@ -78,7 +79,6 @@ pub struct NeuroNetRepair {
 
 impl NeuroNetRepair {
     pub const ROW_COUNT: i32 = 9;
-    pub const REPAIR_PRICE_SHARE: f32 = 0.3;
     pub const IDS_REPAIR_TIP: StringId = StringId(1080);
     pub const IDS_REPAIR: StringId = StringId(1063);
     pub const IDS_CHECK_TIP: StringId = StringId(1082);
@@ -176,20 +176,17 @@ impl NeuroNetRepair {
             .ship_repair_cost
             .get();
         let hull_status = Player::hull_status();
-        let mut price = 0;
         let ship = if Player::ship_archetype() != ArchetypeId::none() {
             Archetype::get_ship(Player::ship_archetype())
         } else {
             None
         };
-        if let Some(ship) = &ship {
-            price = FloatConversion::float_to_int(
-                (1.0 - hull_status) * ship.archetype_root_base().hit_points.get() * repair_cost,
-            );
-        }
-        if hull_status != 1.0 && price == 0 {
-            price = 1;
-        }
+        let price = Commerce::hull_repair_price(
+            ship.as_ref()
+                .map_or(0.0, |ship| ship.archetype_root_base().hit_points.get()),
+            hull_status,
+            repair_cost,
+        );
         if price > 0 {
             add(NeuroNetRepairRepairItem::new(
                 NeuroNetRepairRepairType::RepairHull,
@@ -206,22 +203,21 @@ impl NeuroNetRepair {
             if group.health == 1.0 {
                 continue;
             }
-            let mut name = Self::IDS_COLLISION_GROUP;
-            let mut group_price = 0;
-            if let Some(group_archetype) = ship
+            let group_archetype = ship
                 .as_ref()
-                .and_then(|ship| ship.get_group_by_id(group.id))
-            {
-                name = NeuroNet::get_part_name(group_archetype.r#type.get());
-                group_price = FloatConversion::double_to_int(
-                    (1.0 - group.health) as f64
-                        * group_archetype.hit_points.get() as f64
-                        * repair_cost as f64,
-                );
-            }
-            if group_price == 0 {
-                group_price = 1;
-            }
+                .and_then(|ship| ship.get_group_by_id(group.id));
+            let name = group_archetype
+                .as_ref()
+                .map_or(Self::IDS_COLLISION_GROUP, |group| {
+                    NeuroNet::get_part_name(group.r#type.get())
+                });
+            let group_price = Commerce::group_repair_price(
+                group_archetype
+                    .as_ref()
+                    .map_or(0, |group| group.hit_points.get()),
+                group.health,
+                repair_cost,
+            );
             add(NeuroNetRepairRepairItem::new(
                 NeuroNetRepairRepairType::RepairGroup,
                 group.id,
@@ -235,17 +231,13 @@ impl NeuroNetRepair {
 
         let market = locations.require_market(locations.current_base.get());
         for mounted in &current(&Player::equipment().equip) {
-            if HardpointTypes::of_equipment(mounted.get_archetype_id(), &mut None, &mut None)
+            if HardpointFit::of_equipment(mounted.get_archetype_id(), &mut None, &mut None)
                 == HardpointType::Cargo
             {
                 continue;
             }
 
             let good = GoodList::get_good_id(mounted.get_archetype_id());
-            let good_price = FloatConversion::float_to_int(market.get_price(good)) as u32;
-            let unit_cost =
-                FloatConversion::float_to_int(good_price as f32 * Self::REPAIR_PRICE_SHARE) as u32;
-            let cost = unit_cost as f32 * (1.0 - mounted.get_status()) * mounted.get_count() as f32;
             let Some(equipment_archetype) = Archetype::get_equipment(mounted.get_archetype_id())
             else {
                 continue;
@@ -272,10 +264,11 @@ impl NeuroNetRepair {
                 materials = first_material_library(&equipment_archetype);
             }
 
-            let mut repair_price = FloatConversion::float_to_int(cost);
-            if repair_price == 0 {
-                repair_price = 1;
-            }
+            let repair_price = Commerce::equipment_repair_price(
+                market.get_price(good),
+                mounted.get_status(),
+                mounted.get_count(),
+            );
             add(NeuroNetRepairRepairItem::new(
                 NeuroNetRepairRepairType::RepairEquipment,
                 mounted.get_id(),
@@ -406,7 +399,7 @@ impl NeuroNetRepair {
         }
         current(&Player::equipment().equip).iter().any(|mounted| {
             mounted.get_status() != 1.0
-                && HardpointTypes::of_equipment(mounted.get_archetype_id(), &mut None, &mut None)
+                && HardpointFit::of_equipment(mounted.get_archetype_id(), &mut None, &mut None)
                     != HardpointType::Cargo
         })
     }

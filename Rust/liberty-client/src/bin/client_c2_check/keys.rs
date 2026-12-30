@@ -17,6 +17,7 @@ use liberty_client::interface::window_size_hit;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
 use liberty_game::common::CensusWriter;
+use liberty_game::common::HardpointFit;
 use liberty_game::common::HardpointType;
 use liberty_platform::KeyInput;
 use liberty_platform::VirtualKey;
@@ -298,7 +299,7 @@ fn tables(out: &mut String) {
             r#type as i32,
             HardpointTypes::get_group(r#type),
             HardpointTypes::get_kind(r#type) as i32,
-            HardpointTypes::is_shield_generator(r#type) as u8
+            HardpointFit::is_shield_generator(r#type) as u8
         );
     }
     for name in [

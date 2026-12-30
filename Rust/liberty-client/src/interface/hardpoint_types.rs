@@ -1,16 +1,7 @@
 use crate::interface::HardpointKind;
 use crate::interface::HardpointTypeName;
-use liberty_game::common::Archetype;
-use liberty_game::common::ArchetypeClassType;
-use liberty_game::common::ArchetypeGun;
-use liberty_game::common::ArchetypeId;
-use liberty_game::common::ArchetypeShieldGenerator;
-use liberty_game::common::GoodId;
-use liberty_game::common::GoodList;
 use liberty_game::common::HardpointType;
 use liberty_game::common::StringId;
-use std::any::Any;
-use std::rc::Rc;
 
 const NAMES: [HardpointTypeName; 60] = [
     HardpointTypeName {
@@ -258,49 +249,6 @@ const NAMES: [HardpointTypeName; 60] = [
 pub struct HardpointTypes;
 
 impl HardpointTypes {
-    pub fn of_equipment(
-        archetype_id: ArchetypeId,
-        gun: &mut Option<Rc<ArchetypeGun>>,
-        shield: &mut Option<Rc<ArchetypeShieldGenerator>>,
-    ) -> HardpointType {
-        *gun = None;
-        *shield = None;
-
-        let Some(equipment) = Archetype::get_equipment(archetype_id) else {
-            return HardpointType::None;
-        };
-
-        let mut hardpoint_type = equipment.get_hardpoint_type();
-        if hardpoint_type == HardpointType::None {
-            return HardpointType::Cargo;
-        }
-        if matches!(
-            hardpoint_type,
-            HardpointType::Gun | HardpointType::Turret | HardpointType::Torpedo
-        ) {
-            hardpoint_type = HardpointType::Gun;
-        }
-        let class_type = equipment.get_class_type();
-        let equipment: Rc<dyn Any> = equipment;
-        if hardpoint_type == HardpointType::Gun {
-            *gun = Some(
-                equipment
-                    .downcast::<ArchetypeGun>()
-                    .unwrap_or_else(|_| panic!("Unable to cast the equipment to Archetype.Gun.")),
-            );
-        } else if Self::is_shield_generator(hardpoint_type)
-            && class_type == ArchetypeClassType::ShieldGenerator
-        {
-            *shield = Some(
-                equipment
-                    .downcast::<ArchetypeShieldGenerator>()
-                    .unwrap_or_else(|_| {
-                        panic!("Unable to cast the equipment to Archetype.ShieldGenerator.")
-                    }),
-            );
-        }
-        hardpoint_type
-    }
     pub fn names() -> &'static [HardpointTypeName] {
         &NAMES
     }
@@ -366,35 +314,6 @@ impl HardpointTypes {
             HardpointType::Thruster => 9,
             _ => 0,
         }
-    }
-    pub fn fits(gun: &Rc<ArchetypeGun>, r#type: HardpointType) -> bool {
-        (0..gun.get_hardpoint_type_count())
-            .any(|type_index| r#type == gun.get_hardpoint_type_by_index(type_index))
-    }
-    pub fn fits_shield_generator(
-        shield_generator: &Rc<ArchetypeShieldGenerator>,
-        r#type: HardpointType,
-    ) -> bool {
-        (0..shield_generator.get_hardpoint_type_count())
-            .any(|type_index| r#type == shield_generator.get_hardpoint_type_by_index(type_index))
-    }
-    pub fn is_shield_generator(r#type: HardpointType) -> bool {
-        matches!(
-            r#type,
-            HardpointType::ShieldGenerator
-                | HardpointType::FighterShieldGenerator
-                | HardpointType::EliteShieldGenerator
-                | HardpointType::FreighterShieldGenerator
-        )
-    }
-    pub fn of_good(
-        good: GoodId,
-        gun: &mut Option<Rc<ArchetypeGun>>,
-        shield: &mut Option<Rc<ArchetypeShieldGenerator>>,
-    ) -> HardpointType {
-        GoodList::find_by_id(good).map_or(HardpointType::None, |good_info| {
-            Self::of_equipment(good_info.archetype_id.get(), gun, shield)
-        })
     }
     pub fn get_kind(r#type: HardpointType) -> HardpointKind {
         match r#type {

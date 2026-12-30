@@ -46,6 +46,7 @@ use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::GoodId;
 use liberty_game::common::GoodList;
+use liberty_game::common::HardpointFit;
 use liberty_game::common::HardpointType;
 use liberty_game::common::IdString;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -547,7 +548,7 @@ pub trait ShipViewControl: WindowControl {
         let mut found: Vec<String> = Vec::new();
         let mut gun = None;
         let mut shield = None;
-        let r#type = HardpointTypes::of_good(good, &mut gun, &mut shield);
+        let r#type = HardpointFit::of_good(good, &mut gun, &mut shield);
 
         let ship = Archetype::get_ship_by_name(base.ship_id.get());
         let summary = models.hardpoints.borrow().clone();
@@ -561,10 +562,10 @@ pub trait ShipViewControl: WindowControl {
             let gun_fits = r#type == HardpointType::Gun
                 && gun
                     .as_ref()
-                    .is_some_and(|gun| HardpointTypes::fits(gun, allowed));
+                    .is_some_and(|gun| HardpointFit::fits(gun, allowed));
             let shield_fits = shield.as_ref().is_some_and(|shield| {
-                HardpointTypes::is_shield_generator(r#type)
-                    && HardpointTypes::fits_shield_generator(shield, allowed)
+                HardpointFit::is_shield_generator(r#type)
+                    && HardpointFit::fits_shield_generator(shield, allowed)
             });
             if allowed != r#type && !gun_fits && !shield_fits {
                 continue;
