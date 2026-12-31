@@ -56,10 +56,12 @@ use liberty_game::common::PhysicsSystemRayHit;
 use liberty_game::common::RoomId;
 use liberty_game::common::SimpleObject;
 use liberty_game::common::Solar;
+use liberty_game::common::SpaceObject;
 use liberty_game::common::StringId;
 use liberty_game::common::SystemId;
 use liberty_game::common::Universe;
 use liberty_game::common::ai::BehaviorType;
+use liberty_game::common::ai::TurnHelper;
 use liberty_game::content::ContentModule;
 use liberty_game::content::ContentObject;
 use liberty_game::content::GenericMission;
@@ -216,7 +218,7 @@ impl Story {
     };
 }
 
-static STORIES: [Story; 15] = [
+static STORIES: [Story; 16] = [
     Story {
         name: "m01a",
         lines: &[&["DX_M01_0640_KING", "DX_M01_0640B_KING"]],
@@ -237,6 +239,12 @@ static STORIES: [Story; 15] = [
         lines: &[&["DX_M01_0630_KING"], &["DX_M01_0690B_KING"]],
         branch: Story::MISSION1_BRANCH,
         hunt: Story::MISSION1_BOUNTY,
+        ..Story::MISSION1
+    },
+    Story {
+        name: "m01d",
+        new_game: false,
+        lines: &[&["DX_M01_0640_KING", "DX_M01_0640B_KING"]],
         ..Story::MISSION1
     },
     Story {
@@ -340,6 +348,9 @@ struct StoryRun {
     last_scan: u64,
     reached: ObjectId,
     note: String,
+    formation_leader: ObjectId,
+    formation_time: u64,
+    lane_time: Option<u64>,
 }
 
 pub struct StoryRoute;
@@ -399,6 +410,9 @@ impl StoryRun {
     const SETTLE_TIME: u64 = 5000;
     const SCAN_INTERVAL: u64 = 5000;
     const SHOP_TIME: u64 = 1000;
+    const FORMATION_SETTLE_TIME: u64 = 60000;
+    const SLOT_DRIFT: f32 = 50.0;
+    const LANE_PATIENCE: u64 = 10000;
     const MISSIONS: [MissionOf; 15] = [
         Self::mission_of::<Mission01a>,
         Self::mission_of::<Mission01b>,
@@ -496,6 +510,9 @@ impl StoryRun {
             last_scan: 0,
             reached: ObjectId::none(),
             note: String::new(),
+            formation_leader: ObjectId::none(),
+            formation_time: 0,
+            lane_time: None,
         }
     }
     fn update(&mut self) {
@@ -532,6 +549,9 @@ impl StoryRun {
         self.was_docked = false;
         self.launching = false;
         if TestDriver::in_control_in_space() {
+            if !self.keeps_formation(now) {
+                return;
+            }
             self.in_space();
         } else if now.wrapping_sub(self.last_status) >= Self::STATUS_INTERVAL {
             self.last_status = now;
@@ -1291,6 +1311,75 @@ impl StoryRun {
         } else {
             self.goto_object(target);
         }
+    }
+    fn keeps_formation(&mut self, now: u64) -> bool {
+        let player = Autopilot::player_object();
+        let mut leader: Option<Rc<dyn SpaceObject>> = None;
+        player.get_formation_leader(&mut leader);
+        let named = Self::running_mission().is_some_and(|mission| {
+            leader.as_ref().is_some_and(|leader| {
+                self.story
+                    .formations
+                    .iter()
+                    .any(|(_, name)| mission.find_ship_id(name) == leader.get_id())
+            })
+        });
+        let formed = named && Autopilot::player_behavior() == BehaviorType::Formation;
+        if formed
+            && let Some(leader) = &leader
+            && leader.get_id() != self.formation_leader
+        {
+            self.formation_leader = leader.get_id();
+            self.formation_time = now;
+        }
+        let Some(leader) = ObjectDatabase::find_by_id(self.formation_leader, ObjectKind::Ship)
+        else {
+            self.formation_leader = ObjectId::none();
+            return true;
+        };
+        let [mut leader_lane, mut player_lane] = [false; 2];
+        leader.is_using_tradelane(&mut leader_lane);
+        player.is_using_tradelane(&mut player_lane);
+        if leader_lane && !player_lane {
+            let since = *self.lane_time.get_or_insert(now);
+            if now.wrapping_sub(since) > Self::LANE_PATIENCE {
+                TestDriver::finish(
+                    false,
+                    Some(&format!(
+                        "formation leader 0x{:08x} entered a trade lane without the player",
+                        self.formation_leader.value
+                    )),
+                );
+                return false;
+            }
+            return true;
+        }
+        self.lane_time = None;
+        if !formed {
+            self.formation_leader = ObjectId::none();
+            return true;
+        }
+        if leader_lane || now.wrapping_sub(self.formation_time) < Self::FORMATION_SETTLE_TIME {
+            return true;
+        }
+        let leader: Rc<dyn SpaceObject> = leader;
+        let mut offset = Vec3::ZERO;
+        player.get_formation_offset(&mut offset);
+        let slot = TurnHelper::get_center(Some(&leader)) + leader.get_orientation() * offset;
+        let heading = TurnHelper::get_heading(Some(&leader));
+        let error = TurnHelper::get_center(Some(&(player.clone() as Rc<dyn SpaceObject>))) - slot;
+        let drift = (error - heading * error.dot(heading)).length();
+        if drift > Self::SLOT_DRIFT {
+            TestDriver::finish(
+                false,
+                Some(&format!(
+                    "the player is {drift:.0} m beside its slot in the formation of 0x{:08x} (offset {offset:.0?})",
+                    self.formation_leader.value
+                )),
+            );
+            return false;
+        }
+        true
     }
     fn formation_leader(
         &self,

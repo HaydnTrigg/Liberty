@@ -201,6 +201,28 @@ def dock_environment(place):
             "LIBERTY_TEST_DOCK_POSITION": ",".join(f"{value:.0f}" for value in position)}
 
 
+def _id_table():
+    table = []
+    for index in range(256):
+        value = index
+        for _ in range(8):
+            value = value >> 1 ^ 0xA001 << 14 if value & 1 else value >> 1
+        table.append(value)
+    return table
+
+
+_ID_TABLE = _id_table()
+
+
+def create_id(nickname):
+    """The game's id of a nickname (CreateID), as saves write it."""
+    value = 0
+    for byte in nickname.lower().encode("latin-1"):
+        value = value >> 8 ^ _ID_TABLE[(value ^ byte) & 0xFF]
+    value = int.from_bytes(value.to_bytes(4, "little"), "big")
+    return value >> 2 | 0x80000000
+
+
 def read_package(nickname):
     """(ship archetype, the save's equip lines) of the ship dealer's package: a ship as it is bought."""
     goods = {str(entries["nickname"][0][0]): entries

@@ -17,6 +17,9 @@ Order fight, and at Pittsburgh sells the cargo and its last Justice Mk I and mou
                           at Pittsburgh (DX_M01_0690_KING, or 0690C if the second transport was lost)
     story:m01c            ... as m01b, but the player destroys the wave's fighters before taking the lane, for the
                           bonus (DX_M01_0690B_KING)
+    story:m01d            ... as m01a, from the save Mission 1 makes on arriving at Fort Bush, so the player comes
+                          to the USV Brandt from where that save puts it; in every case the player must keep its
+                          slot in the Brandt's formation and enter the trade lanes with it
     story:m02             Mission 2, from a save at Planet Manhattan with it loaded (as Mission 1 and the worth
                           it asks for leave it), in a Patriot with four Justice Mk III, an Adv. Sentry shield, a
                           thruster, and a drone mine launcher and a countermeasure dropper with 20 rounds each
@@ -26,6 +29,8 @@ Order fight, and at Pittsburgh sells the cargo and its last Justice Mk I and mou
                           thruster, and drone mines and a countermeasure dropper with 20 rounds each; the case
                           passes once the story is past the mission
 """
+
+import os
 
 import client
 
@@ -53,6 +58,8 @@ LATER_MISSIONS = {3: "Li01_01_Base", 4: "Li01_01_Base", 5: "Br01_01_Base", 6: "B
 MISSION_FILES = ["M01A/m01a.ini", "M01B/m01b.ini"] + [f"M{number:02}/m{number:02}.ini" for number in range(2, 14)]
 REPUTATIONS = {"rep_hostile_maximum": -1.0, "rep_hostile_threshold": -0.6, "rep_neutral_hostile": -0.2, "rep_neutral": 0.0,
                "rep_neutral_friendly": 0.2, "rep_friend_threshold": 0.6, "rep_friend_maximum": 1.0}
+FORT_BUSH_SAVE = "w_tutorialsave"   # the trigger Mission 1 saves at on arriving at Fort Bush
+FORT_BUSH_CARGO = ["cargo = commodity_water, 8"]   # what the player buys at Planet Manhattan before
 MISSION_2_LOADOUT = [f"equip = li_gun01_mark03, HpWeapon0{slot}" for slot in range(1, 5)] + [
     "equip = shield01_mark02_lf, HpShield01", "equip = ge_s_thruster_01, HpThruster01",
     "equip = mine01_mark01, HpMine01", "cargo = mine01_mark01_ammo, 20",
@@ -79,6 +86,21 @@ def cases(options):
 
     def new_game():
         return client.make_save({"description": "LibertyTestStory"}, groups, world)
+
+    def at_fort_bush():
+        values = {"system": "Li01", "pos": "3723, -255, -50098", "rotate": "0, -58, 0", "description": "LibertyTestStory",
+                  "money": 10}
+        houses = {str(value[1]).lower(): float(value[0]) for _, entries in
+                  client.read_ini(os.path.join(client.REPOSITORY, "Rust", "liberty-host", "newplayer.fl"))
+                  for value in entries.get("house", [])}
+        mission = "[MissionState]\r\nmission_accepted = 1\r\n\r\n" \
+                  f"[TriggerSave]\r\ntrigger = {client.create_id(FORT_BUSH_SAVE)}\r\n\r\n" \
+                  "[Mission01aSave]\r\nMissionStateNum = 3\r\n\r\n" \
+                  "[StoryInfo]\r\nship_bought = false\r\nMission = Mission_01a\r\nMissionNum = 2\r\n" \
+                  "delta_worth = -1.000000\r\n\r\n"
+        with open(os.path.join(client.TESTS, "template.fl"), encoding="latin-1") as file:
+            equipment = [line.strip() for line in file if line.startswith(("equip", "cargo"))] + FORT_BUSH_CARGO
+        return client.make_save(values, groups, world, equipment, houses) + mission.encode("latin-1")
 
     def after_mission_1():
         ship, package = client.read_package("lf_package")
@@ -110,5 +132,6 @@ def cases(options):
                             options.timeout or TIMEOUT) for run in range(1, runs + 1)]
 
     later = [case(f"m{number:02}", at_mission(number)) for number in LATER_MISSIONS]
-    return case("m01a", new_game) + case("m01b", new_game) + case("m01c", new_game) + case("m02", after_mission_1) + \
+    return case("m01a", new_game) + case("m01b", new_game) + case("m01c", new_game) + case("m01d", at_fort_bush) + \
+        case("m02", after_mission_1) + \
         [run for runs_of in later for run in runs_of]
