@@ -13,6 +13,7 @@ use crate::server::SessionSettings;
 use crate::server::messages::HeartbeatMessage;
 use crate::server::players::file_name;
 use liberty_files::ini::IniReader;
+use liberty_platform::Log;
 use liberty_platform::eq_ignore_case;
 use std::any::Any;
 use std::cell::RefCell;
@@ -44,6 +45,8 @@ fn initial_priority_names() -> Vec<Rc<PriorityName>> {
 pub struct Controllers;
 
 impl Controllers {
+    const SECTION: &str = "Initial DLLs";
+    const OLD_SECTIONS: [&str; 2] = ["Initial MP DLLs", "Initial SP DLLs"];
     pub fn with_priority_names<R>(f: impl FnOnce(&RefCell<Vec<Rc<PriorityName>>>) -> R) -> R {
         CONTROLLERS_PRIORITY_NAMES.with(f)
     }
@@ -201,16 +204,32 @@ impl Controllers {
     pub fn load(ini_file: &str) {
         let mut ini = IniReader::new();
         if !ini.open(ini_file) {
+            Log::warning(&format!(
+                "{ini_file} could not be read, so no controllers are loaded: there will be no NPCs, docking or missions."
+            ));
             return;
         }
 
         let story = SessionSettings::current().story;
+        let mut listed = false;
+        let mut loaded = 0;
         while ini.read_header() {
             LoadingProgress::refresh();
 
-            if !ini.is_header("Initial DLLs") {
+            if let Some(old) = Self::OLD_SECTIONS
+                .into_iter()
+                .find(|old| ini.is_header(old))
+            {
+                Log::warning(&format!(
+                    "{ini_file} has the old [{old}] section, which is no longer read: list its controllers in [{}].",
+                    Self::SECTION
+                ));
                 continue;
             }
+            if !ini.is_header(Self::SECTION) {
+                continue;
+            }
+            listed = true;
 
             while ini.read_value() {
                 if ini.is_value("path") {
@@ -236,9 +255,19 @@ impl Controllers {
                         }
                     }
 
-                    Controllers::create(&dll, Some(&name), None, priority);
+                    if Controllers::create(&dll, Some(&name), None, priority) != 0 {
+                        loaded += 1;
+                    }
                 }
             }
+        }
+        if !listed {
+            Log::warning(&format!("{ini_file} has no [{}] section.", Self::SECTION));
+        }
+        if loaded == 0 {
+            Log::warning(&format!(
+                "No controllers were loaded from {ini_file}: there will be no NPCs, docking or missions."
+            ));
         }
     }
     pub fn shutdown() {
