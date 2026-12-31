@@ -30,6 +30,7 @@ use crate::test::BackgroundRoute;
 use crate::test::BarRoute;
 use crate::test::BenchmarkRoute;
 use crate::test::CensusRoute;
+use crate::test::ChatRoute;
 use crate::test::CollideRoute;
 use crate::test::CollisionLog;
 use crate::test::CombatRoute;
@@ -223,6 +224,7 @@ impl TestDriver {
         BackgroundRoute::ROUTE,
         RelocateRoute::ROUTE,
         RelocateRoute::MULTIPLAYER,
+        ChatRoute::ROUTE,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
     ];

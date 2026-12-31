@@ -15,7 +15,7 @@ impl FramesRoute {
     };
     pub const MENU_TIME: u64 = 1000;
     pub const BASE_TIME: u64 = 1000;
-    async fn capture(scene: &str) {
+    pub async fn capture(scene: &str) {
         let Some(folder) =
             TestDriver::variable("LIBERTY_USER_DATA").filter(|_| RenderHost::started())
         else {

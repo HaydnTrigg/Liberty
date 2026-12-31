@@ -15,6 +15,8 @@ mod benchmark_route;
 #[cfg(feature = "testing")]
 mod census_route;
 #[cfg(feature = "testing")]
+mod chat_route;
+#[cfg(feature = "testing")]
 mod collide_route;
 #[cfg(feature = "testing")]
 mod collision_log;
@@ -146,6 +148,8 @@ pub use bar_route::*;
 pub use benchmark_route::*;
 #[cfg(feature = "testing")]
 pub use census_route::*;
+#[cfg(feature = "testing")]
+pub use chat_route::*;
 #[cfg(feature = "testing")]
 pub use collide_route::*;
 #[cfg(feature = "testing")]
