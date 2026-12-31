@@ -12,20 +12,22 @@ pub struct RemoteTrack {
     samples: VecDeque<RemoteSample>,
     offset: Vec3,
     drift: Vec3,
-    turn: Quat,
+    turn: Vec3,
+    spin: Vec3,
     corrected_at: f64,
 }
 
 impl RemoteTrack {
-    const BLEND_TIME: f64 = 0.15;
+    const SETTLE_TIME: f32 = 0.035;
 
     pub fn new(time: f64, motion: RemoteMotion) -> Self {
         Self {
             samples: VecDeque::from([RemoteSample { time, motion }]),
             offset: Vec3::ZERO,
             drift: Vec3::ZERO,
-            turn: Quat::IDENTITY,
-            corrected_at: f64::NEG_INFINITY,
+            turn: Vec3::ZERO,
+            spin: Vec3::ZERO,
+            corrected_at: time,
         }
     }
 
@@ -46,9 +48,11 @@ impl RemoteTrack {
         }
         self.samples.push_back(RemoteSample { time, motion });
         let model = self.model(view_time);
+        let turn = shown.orientation * model.orientation.inverse();
         self.offset = shown.position - model.position;
         self.drift = shown.velocity - model.velocity;
-        self.turn = (shown.orientation * model.orientation.inverse()).normalize();
+        self.turn = if turn.w < 0.0 { -turn } else { turn }.to_scaled_axis();
+        self.spin = shown.angular_velocity - model.angular_velocity;
         self.corrected_at = view_time;
     }
 
@@ -57,15 +61,23 @@ impl RemoteTrack {
             self.samples.pop_front();
         }
         let mut motion = self.model(view_time);
-        let left =
-            (1.0 - (view_time - self.corrected_at) / Self::BLEND_TIME).clamp(0.0, 1.0) as f32;
-        if left > 0.0 {
-            motion.position += self.offset * left;
-            motion.velocity += self.drift * left;
-            motion.orientation =
-                (Quat::IDENTITY.slerp(self.turn, left) * motion.orientation).normalize();
-        }
+        let since = (view_time - self.corrected_at).max(0.0) as f32;
+        let (offset, drift) = Self::settle(self.offset, self.drift, since);
+        let (turn, spin) = Self::settle(self.turn, self.spin, since);
+        motion.position += offset;
+        motion.velocity += drift;
+        motion.orientation = (Quat::from_scaled_axis(turn) * motion.orientation).normalize();
+        motion.angular_velocity += spin;
         motion
+    }
+
+    fn settle(value: Vec3, rate: Vec3, since: f32) -> (Vec3, Vec3) {
+        let pull = rate + value / Self::SETTLE_TIME;
+        let decay = (-since / Self::SETTLE_TIME).exp();
+        (
+            (value + pull * since) * decay,
+            (rate - pull * since / Self::SETTLE_TIME) * decay,
+        )
     }
 
     fn model(&self, time: f64) -> RemoteMotion {
