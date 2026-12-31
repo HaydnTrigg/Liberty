@@ -19,10 +19,10 @@ use crate::interface::Window3DBase;
 use crate::interface::WindowCommand;
 use crate::interface::WindowEvent;
 use crate::interface::WindowEventType;
-use crate::interface::window3_d_delete;
-use crate::interface::window3_d_draw;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_delete;
+use crate::interface::window3d_draw;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use epaint::Color32;
 use epaint::Mesh;
 use epaint::pos2;
@@ -208,7 +208,7 @@ pub fn list_box_delete<This: ListBox + ?Sized>(this: &This) {
     for item in this.list_box_base().items.iter().rev() {
         item.delete();
     }
-    window3_d_delete(this);
+    window3d_delete(this);
 }
 
 pub fn list_box_setup<This: ListBox + ?Sized>(
@@ -217,14 +217,14 @@ pub fn list_box_setup<This: ListBox + ?Sized>(
     setup: Option<&Rc<dyn IWindowSetup>>,
 ) -> bool {
     this.reset();
-    window3_d_setup(this, parent, setup)
+    window3d_setup(this, parent, setup)
 }
 
 pub fn list_box_update<This: ListBox + ?Sized>(this: &This) {
-    window3_d_update(this);
+    window3d_update(this);
 
     let base = this.list_box_base();
-    let origin = this.window3_d_base().transform.get().translation;
+    let origin = this.window3d_base().transform.get().translation;
     let screen_origin = Font::to_screen(origin);
     let extent = Font::size_to_screen(base.width.get(), base.height.get(), origin.z);
     base.mouse_over.set(-1);
@@ -249,7 +249,7 @@ pub fn list_box_draw<This: ListBox + ?Sized>(this: &This) {
     OpenGl::disable(GlCapability::Texture2D);
 
     let base = this.list_box_base();
-    let origin = this.window3_d_base().transform.get().translation;
+    let origin = this.window3d_base().transform.get().translation;
     let screen_origin = Font::to_screen(origin);
     let mut line_position = screen_origin;
     let extent = Font::size_to_screen(base.width.get(), base.height.get(), origin.z);
@@ -306,12 +306,12 @@ pub fn list_box_draw<This: ListBox + ?Sized>(this: &This) {
     }
     draw_mesh(&mesh, &Paint::flat(Blend::ALPHA));
 
-    window3_d_draw(this);
+    window3d_draw(this);
 }
 
 pub fn list_box_hit_test<This: ListBox + ?Sized>(this: &This, mouse: Vec3) -> bool {
     let base = this.list_box_base();
-    let translation = this.window3_d_base().transform.get().translation;
+    let translation = this.window3d_base().transform.get().translation;
     let hit_point = mouse * (translation.z / mouse.z);
     let delta_x = hit_point.x - translation.x;
     if delta_x >= 0.0 && delta_x <= base.width.get() {
@@ -339,7 +339,7 @@ pub fn list_box_on_mouse_button<This: ListBox + ?Sized>(
     if base.selected.get() >= base.count.get() {
         base.selected.set(-1);
     }
-    let Some(parent) = this.window3_d_base().parent() else {
+    let Some(parent) = this.window3d_base().parent() else {
         return false;
     };
 
@@ -364,10 +364,10 @@ impl LinkTree<dyn Window3D> for ListBoxBase {
 }
 
 impl Window3D for ListBoxBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

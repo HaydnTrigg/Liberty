@@ -47,7 +47,7 @@ use crate::interface::WindowManager;
 use crate::interface::set_window_size;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::Chat;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
@@ -602,7 +602,7 @@ impl NeuroNetTrade {
             hud_target.toggle();
         }
         Chat::set_message_window_layout(false);
-        let window = self.window3_d_rc();
+        let window = self.window3d_rc();
         WindowManager::set_parent(Some(&window), None);
         WindowManager::destroy(Some(&window));
     }
@@ -689,10 +689,10 @@ impl LinkTree<dyn Window3D> for NeuroNetTrade {
 }
 
 impl Window3D for NeuroNetTrade {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -724,7 +724,7 @@ impl Window3D for NeuroNetTrade {
         parent: Option<&Rc<dyn Window3D>>,
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        if !window3_d_setup(self, parent, setup) {
+        if !window3d_setup(self, parent, setup) {
             return false;
         }
         let player = Space::get_player().map(|player| player as Rc<dyn ICommonObjectLink>);
@@ -745,7 +745,7 @@ impl Window3D for NeuroNetTrade {
         self.set_quantity(0);
         self.set_mode(TradeMode::None);
         self.set_mode(TradeMode::Offers);
-        self.window3_d_base().z_order.set(1);
+        self.window3d_base().z_order.set(1);
         if let Some(hud_status) = HudStatus::with_instance(current) {
             self.hud_status_was_open
                 .set(hud_status.hud_target_base_base().is_open.get());
@@ -878,7 +878,7 @@ impl WindowControl for NeuroNetTrade {
                 let client_id = Player::client_id();
                 if same_object(sender, Some(&controls.close_button)) {
                     ClientMain::server().terminate_trade(client_id, TradeResult::Stopped);
-                    controls.close_button.window3_d_base().active.set(false);
+                    controls.close_button.window3d_base().active.set(false);
                 } else if same_object(sender, Some(&controls.player_infocard_close)) {
                     self.show_infocard(&controls.player_inventory_list, false);
                     controls.player_inventory_list.deselect();

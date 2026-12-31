@@ -76,7 +76,7 @@ pub fn dump(setup: &Setup, out: &mut String) {
         let _ = writeln!(out, "page {page} {}", b(loader.load(Some(page))));
         let window = UIPageMasterWindowBase::new_rc(Some(loader.page.clone()));
         let _ = writeln!(out, "setup {}", b(window.setup(None, None)));
-        window_dump::tree(&window.window3_d_rc(), 0, out);
+        window_dump::tree(&window.window3d_rc(), 0, out);
         window.on_close();
         window.delete();
         WindowManager::remove_closed();
@@ -113,7 +113,7 @@ fn table(out: &mut String) {
         None,
         Some(&(parameters as Rc<dyn liberty_client::interface::IWindowSetup>)),
     );
-    table.window3_d_base().set_name(Some("table".to_string()));
+    table.window3d_base().set_name(Some("table".to_string()));
     table.move_to(Vec3::new(-0.2, 0.15, -1.0));
     table.set_header_rows(1);
     table.set_margins(3, 2);
@@ -330,7 +330,7 @@ fn infocards(setup: &Setup) {
             );
             out.push('\n');
             if fixed {
-                window_dump::tree(&window.window3_d_rc(), 1, &mut out);
+                window_dump::tree(&window.window3d_rc(), 1, &mut out);
                 lines(
                     &(window.clone() as Rc<dyn BaseRichTextWindow>),
                     &context,

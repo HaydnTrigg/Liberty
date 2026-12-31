@@ -12,7 +12,7 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::ship_view_control_setup;
-use crate::interface::window3_d_place;
+use crate::interface::window3d_place;
 use glam::{Affine3, Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
@@ -62,10 +62,10 @@ impl LinkTree<dyn Window3D> for UIShipViewControl {
 }
 
 impl Window3D for UIShipViewControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -87,7 +87,7 @@ impl Window3D for UIShipViewControl {
         let mut placed = placement;
         let to_middle = placement.matrix3 * self.half.get();
         placed.translation = placement.translation + to_middle;
-        window3_d_place(self, placed);
+        window3d_place(self, placed);
         self.set_view_size(to_middle);
     }
     fn setup(

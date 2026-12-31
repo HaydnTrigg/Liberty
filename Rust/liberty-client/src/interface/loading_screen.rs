@@ -132,7 +132,7 @@ impl LoadingScreenProgressBar {
             model: RefCell::new(None),
         });
         LoadingScreen::set_show_progress(false);
-        bar.window3_d_base().active.set(false);
+        bar.window3d_base().active.set(false);
         bar
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -174,10 +174,10 @@ impl LinkTree<dyn Window3D> for LoadingScreenProgressBar {
 }
 
 impl Window3D for LoadingScreenProgressBar {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -240,7 +240,7 @@ impl Window3D for LoadingScreenProgressBar {
             let label = self.label.borrow().clone();
             text.replace_text(Some(&label));
         }
-        crate::interface::window3_d_setup(self, parent, setup)
+        crate::interface::window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
@@ -248,19 +248,19 @@ impl Window3D for LoadingScreenProgressBar {
     fn update(&self) {
         if LoadingScreen::show_progress() {
             self.set_hidden(false);
-            self.window3_d_base().active.set(true);
+            self.window3d_base().active.set(true);
         } else {
             self.set_hidden(true);
-            self.window3_d_base().active.set(false);
+            self.window3d_base().active.set(false);
         }
-        crate::interface::window3_d_update(self)
+        crate::interface::window3d_update(self)
     }
     fn update_disabled(&self) {
         if LoadingScreen::show_progress() {
             self.set_hidden(false);
-            self.window3_d_base().active.set(true);
+            self.window3d_base().active.set(true);
         }
-        crate::interface::window3_d_update_disabled(self)
+        crate::interface::window3d_update_disabled(self)
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         crate::interface::window_control_on_mouse_button(self, mouse_event)
@@ -320,9 +320,9 @@ impl LoadingScreenScreen {
             let bar = LoadingScreenProgressBar::new();
             *self.bar.borrow_mut() = Some(bar.clone());
             bar.setup(None, None);
-            bar.window3_d_base()
+            bar.window3d_base()
                 .set_name(Some("LoadingProgressBar".to_string()));
-            *bar.window3_d_base().r#type.borrow_mut() = Some("LoadingProgressBar".to_string());
+            *bar.window3d_base().r#type.borrow_mut() = Some("LoadingProgressBar".to_string());
         }
     }
     pub fn show(&self) {

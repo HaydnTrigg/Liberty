@@ -21,7 +21,7 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::window_control_delete;
-use crate::interface::window3_d_update_disabled;
+use crate::interface::window3d_update_disabled;
 use glam::{Mat3, Vec3};
 use liberty_game::common::EngineEquip;
 use liberty_game::common::EquipType;
@@ -85,10 +85,10 @@ impl LinkTree<dyn Window3D> for HudCruiseProgress {
 }
 
 impl Window3D for HudCruiseProgress {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -149,7 +149,7 @@ impl Window3D for HudCruiseProgress {
         if Mouse::is_enabled() && Space::get_player().is_some() {
             self.set_hidden(false);
         }
-        window3_d_update_disabled(self);
+        window3d_update_disabled(self);
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         crate::interface::window_control_on_mouse_button(self, mouse_event)

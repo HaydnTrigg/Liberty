@@ -45,10 +45,10 @@ impl LinkTree<dyn Window3D> for RichTextButtonControl {
 }
 
 impl Window3D for RichTextButtonControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

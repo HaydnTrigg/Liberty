@@ -71,7 +71,7 @@ impl TradeEquipmentListLine {
                 UserCommand::None,
             );
             size_to_model(&*button);
-            button.window3_d_base().pick_order.set(1000);
+            button.window3d_base().pick_order.set(1000);
             button.hide();
             button
         });
@@ -160,7 +160,7 @@ impl TradeEquipmentListLine {
         let cargo_bar = WindowManager::require_new_window::<CargoBarControl>(
             Some(&NeuroNetTradeControlName::new(Some("CargoBar")).text),
             "CargoBarControl",
-            Some(&parent.window3_d_rc()),
+            Some(&parent.window3d_rc()),
             None,
         );
         cargo_bar.base.size.set(Vec3::new(0.0264, 0.0032, 0.0));
@@ -234,8 +234,8 @@ impl TradeEquipmentListLine {
         self.icon_mesh.show();
         self.cargo_bar.show();
         if current(&self.item).is_some_and(|item| item.archetype_id.get() == ArchetypeId::none()) {
-            self.icon_frame.window3_d_base().active.set(false);
-            self.icon_mesh.window3_d_base().active.set(false);
+            self.icon_frame.window3d_base().active.set(false);
+            self.icon_mesh.window3d_base().active.set(false);
         }
         self.highlight(true);
     }
@@ -252,9 +252,9 @@ impl TradeEquipmentListLine {
     }
     pub fn show(&self) {
         self.icon_frame.show();
-        self.icon_frame.window3_d_base().active.set(true);
+        self.icon_frame.window3d_base().active.set(true);
         self.icon_mesh.show();
-        self.icon_mesh.window3_d_base().active.set(true);
+        self.icon_mesh.window3d_base().active.set(true);
         self.info_frame.show();
         self.cargo_bar.show();
         self.item_name.show();
@@ -272,13 +272,13 @@ impl TradeEquipmentListLine {
         info_frame.hover_blink.set(enabled);
     }
     pub fn set_z_order(&self, order: u32) {
-        self.icon_frame.window3_d_base().z_order.set(order);
-        self.icon_mesh.window3_d_base().z_order.set(order);
-        self.info_frame.window3_d_base().z_order.set(order);
-        self.cargo_bar.window3_d_base().z_order.set(order);
-        self.item_count.window3_d_base().z_order.set(order);
+        self.icon_frame.window3d_base().z_order.set(order);
+        self.icon_mesh.window3d_base().z_order.set(order);
+        self.info_frame.window3d_base().z_order.set(order);
+        self.cargo_bar.window3d_base().z_order.set(order);
+        self.item_count.window3d_base().z_order.set(order);
         if let Some(infocard_button) = &self.infocard_button {
-            infocard_button.window3_d_base().z_order.set(order);
+            infocard_button.window3d_base().z_order.set(order);
         }
     }
     pub fn set_item(&self, item: Rc<EquipmentItem>) {

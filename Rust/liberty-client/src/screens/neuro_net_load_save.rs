@@ -36,8 +36,8 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::GeneralDialogs;
 use crate::screens::LoadSaveMode;
 use crate::screens::LoadSaveSetup;
@@ -164,7 +164,7 @@ impl NeuroNetLoadSave {
         self.description_list.on_close();
         self.time_list.on_close();
         self.release_mouse();
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn get_button_text(
         &self,
@@ -183,7 +183,7 @@ impl NeuroNetLoadSave {
             self.description_list.list_box_base().selectable.set(false);
             self.time_list.list_box_base().selectable.set(false);
         }
-        Self::confirm(Some(&self.window3_d_rc()), text.to_string(), None);
+        Self::confirm(Some(&self.window3d_rc()), text.to_string(), None);
     }
     fn clear_lists(&self) {
         self.entries.borrow_mut().clear();
@@ -327,7 +327,7 @@ impl NeuroNetLoadSave {
                 self.question
                     .set(NeuroNetLoadSaveLoadSaveQuestion::QuestionError);
                 self.unfocus_description();
-                GeneralDialogs::open_error(Self::IDS_LOAD_FAILED, Some(&self.window3_d_rc()));
+                GeneralDialogs::open_error(Self::IDS_LOAD_FAILED, Some(&self.window3d_rc()));
             }
         } else {
             Log::error("Failed to retrieve available save games");
@@ -501,10 +501,10 @@ impl LinkTree<dyn Window3D> for NeuroNetLoadSave {
 }
 
 impl Window3D for NeuroNetLoadSave {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -571,12 +571,10 @@ impl Window3D for NeuroNetLoadSave {
                 self.mode.get() as i32
             )),
         }
-        self.window3_d_base()
+        self.window3d_base()
             .z_order
             .set(GeneralDialogs::DIALOG_Z_ORDER);
-        self.window3_d_base()
-            .layer
-            .set(GeneralDialogs::DIALOG_LAYER);
+        self.window3d_base().layer.set(GeneralDialogs::DIALOG_LAYER);
         self.mouse_shown_before_pause.set(NeuroNetPause::suspend());
         self.add(UserCommand::Cancel);
         let this = self.rc();
@@ -584,13 +582,13 @@ impl Window3D for NeuroNetLoadSave {
             this.reload_save_games().await;
             this.show_entry(-1);
         });
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
-        window3_d_update(self);
+        window3d_update(self);
         let description_list = self.description_list.list_box_base();
         let time_list = self.time_list.list_box_base();
         if self.question.get() != NeuroNetLoadSaveLoadSaveQuestion::QuestionMainMenu {
@@ -673,12 +671,12 @@ impl WindowControl for NeuroNetLoadSave {
     }
     fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
-        self.move_to(self.window3_d_base().transform.get().translation);
+        self.move_to(self.window3d_base().transform.get().translation);
         self.description_list.move_to(
-            self.window3_d_base().transform.get().translation + self.description_list_offset.get(),
+            self.window3d_base().transform.get().translation + self.description_list_offset.get(),
         );
         self.time_list.move_to(
-            self.window3_d_base().transform.get().translation + self.time_list_offset.get(),
+            self.window3d_base().transform.get().translation + self.time_list_offset.get(),
         );
     }
     fn handle_message(
@@ -705,7 +703,7 @@ impl WindowControl for NeuroNetLoadSave {
                         self.question
                             .set(NeuroNetLoadSaveLoadSaveQuestion::QuestionDelete);
                         self.unfocus_description();
-                        Self::confirm_delete(Some(&self.window3_d_rc()), &name, None);
+                        Self::confirm_delete(Some(&self.window3d_rc()), &name, None);
                     }
                 } else if same_object(sender, Some(&controls.main_menu.button)) {
                     if controls.main_menu.enabled() {
@@ -732,7 +730,7 @@ impl WindowControl for NeuroNetLoadSave {
 
             ControlNotification::MouseEnter | ControlNotification::MouseLeave => {
                 if let Some(text) = self.get_button_text(sender)
-                    && text.window3_d_base().active.get()
+                    && text.window3d_base().active.get()
                 {
                     let entered = message == ControlNotification::MouseEnter;
                     text.set_blink(entered);
@@ -837,7 +835,7 @@ impl NeuroNetLoadSaveLabeledButton {
     }
     pub fn set_enabled(&self, value: bool) {
         self.enabled.set(value);
-        self.text.window3_d_base().active.set(value);
+        self.text.window3d_base().active.set(value);
     }
     pub fn show(&self) {
         self.button.show();

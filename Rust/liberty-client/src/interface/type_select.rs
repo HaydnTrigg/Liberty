@@ -120,7 +120,7 @@ impl TypeSelect {
         let height =
             Font::require_font("Normal").get_height() as f32 * 0.002 * Self::REFERENCE_LINES
                 / DisplayManager::layout_height() as f32;
-        let this = self.window3_d_rc();
+        let this = self.window3d_rc();
         for frame_index in 0..Self::BUTTON_COUNT {
             let frame = WindowManager::require_new_window::<StaticControl>(
                 Some("bImg"),
@@ -222,10 +222,10 @@ impl LinkTree<dyn Window3D> for TypeSelect {
 }
 
 impl Window3D for TypeSelect {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -233,7 +233,7 @@ impl Window3D for TypeSelect {
             self.buttons[button_index as usize].delete();
         }
         <dyn EventIHandler>::destruct(&(self.rc() as Rc<dyn EventIHandler>));
-        crate::interface::window3_d_delete(self);
+        crate::interface::window3d_delete(self);
     }
     fn setup(
         &self,
@@ -241,23 +241,23 @@ impl Window3D for TypeSelect {
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
         self.time.set(1.0);
-        crate::interface::window3_d_setup(self, parent, setup);
+        crate::interface::window3d_setup(self, parent, setup);
         true
     }
     fn on_close(&self) {
         self.remove_all();
         self.base.active.set(false);
         self.base.visible.set(false);
-        Intro::close_children(&self.window3_d_rc());
+        Intro::close_children(&self.window3d_rc());
         let version_text = self.version_text.borrow().clone();
         if let Some(version_text) = version_text {
             version_text.delete();
         }
         *self.version_text.borrow_mut() = None;
-        WindowManager::close(&self.window3_d_rc());
+        WindowManager::close(&self.window3d_rc());
     }
     fn update(&self) {
-        crate::interface::window3_d_update(self);
+        crate::interface::window3d_update(self);
 
         if self.time.get() <= 1.0 && !self.closing.get() {
             let mut delta_time = FrameTiming::get_delta();

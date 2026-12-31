@@ -19,7 +19,7 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetStoryStar;
 use crate::screens::to_upper_invariant;
@@ -85,7 +85,7 @@ impl MissionObjectiveWindow {
         if !self.objective_kept.get() && NeuroNetStoryStar::objective_shown_queued() {
             NeuroNetStoryStar::change_objectives(|objectives| objectives.remove(0));
         }
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn is_hidden(&self) -> bool {
         (NeuroNet::is_unavailable() || FrameTiming::is_game_suspended())
@@ -122,10 +122,10 @@ impl LinkTree<dyn Window3D> for MissionObjectiveWindow {
 }
 
 impl Window3D for MissionObjectiveWindow {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -193,7 +193,7 @@ impl Window3D for MissionObjectiveWindow {
         }
 
         self.set_offset(Vec3::new(0.0, 0.0, -1.0));
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)

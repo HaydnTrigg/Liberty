@@ -29,8 +29,8 @@ use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_handle_command;
 use crate::interface::window_control_handle_message;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update_disabled;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update_disabled;
 use crate::screens::Chat;
 use crate::screens::ChatChatIdLess;
 use crate::screens::ChatGroupMembers;
@@ -429,15 +429,15 @@ impl NeuroNetGroupControl {
         self.request_ship.set(ship);
         let controls = self.controls();
         let has_request = client != ChatId::console();
-        let visible = self.window3_d_base().visible.get();
+        let visible = self.window3d_base().visible.get();
         controls
             .accept_button
-            .window3_d_base()
+            .window3d_base()
             .active
             .set(has_request);
         controls
             .decline_button
-            .window3_d_base()
+            .window3d_base()
             .active
             .set(has_request);
         let display = controls.request_display();
@@ -486,7 +486,7 @@ impl NeuroNetGroupControl {
         }
         controls
             .leave_button
-            .window3_d_base()
+            .window3d_base()
             .active
             .set(!self.group_players.borrow().is_empty());
     }
@@ -642,10 +642,10 @@ impl LinkTree<dyn Window3D> for NeuroNetGroupControl {
 }
 
 impl Window3D for NeuroNetGroupControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -674,7 +674,7 @@ impl Window3D for NeuroNetGroupControl {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        if !window3_d_setup(self, parent, None) {
+        if !window3d_setup(self, parent, None) {
             return false;
         }
         self.base.offset.set(Vec3::new(0.0, 0.052, 0.0));
@@ -712,7 +712,7 @@ impl Window3D for NeuroNetGroupControl {
         self.update_own();
     }
     fn update_disabled(&self) {
-        if self.members.borrow().is_some() && !self.window3_d_base().visible.get() {
+        if self.members.borrow().is_some() && !self.window3d_base().visible.get() {
             let mut dropped = false;
             let now = Chat::chat_time();
             loop {
@@ -733,7 +733,7 @@ impl Window3D for NeuroNetGroupControl {
                 self.show_first_request();
             }
         }
-        window3_d_update_disabled(self);
+        window3d_update_disabled(self);
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         crate::interface::window_control_on_mouse_button(self, mouse_event)
@@ -746,15 +746,15 @@ impl Window3D for NeuroNetGroupControl {
     ) -> bool {
         match command {
             WindowCommand::Show => {
-                if let Some(parent) = self.window3_d_base().parent() {
-                    self.move_to(parent.window3_d_base().transform.get().translation);
+                if let Some(parent) = self.window3d_base().parent() {
+                    self.move_to(parent.window3d_base().transform.get().translation);
                 }
                 self.show_first_request();
                 true
             }
             WindowCommand::Hide => {
-                if self.window3_d_base().parent().is_some() {
-                    WindowManager::set_parent(Some(&self.window3_d_rc()), None);
+                if self.window3d_base().parent().is_some() {
+                    WindowManager::set_parent(Some(&self.window3d_rc()), None);
                 }
                 self.hide();
                 self.show_first_request();
@@ -823,7 +823,7 @@ impl NeuroNetGroupControlControlSet {
         let request_display = create_window::<dyn RichTextWindow>(
             "RequestDisplay",
             "RichTextWin",
-            Some(&window.window3_d_rc()),
+            Some(&window.window3d_rc()),
             None,
         );
         if let Some(display) = &request_display {

@@ -31,7 +31,7 @@ use crate::interface::parent_hardpoint;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_move_to;
 use crate::interface::window_size_hit;
-use crate::interface::window3_d_turn_to;
+use crate::interface::window3d_turn_to;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_game::common::IniReaderExtensionsTrait;
@@ -531,10 +531,10 @@ impl LinkTree<dyn Window3D> for ScrollControl {
 }
 
 impl Window3D for ScrollControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -547,7 +547,7 @@ impl Window3D for ScrollControl {
             || self.next_button_pressed.get()
             || self.previous_button_pressed.get()
         {
-            WindowManager::release_capture(Some(&self.window3_d_rc()));
+            WindowManager::release_capture(Some(&self.window3d_rc()));
         }
         self.thumb_mesh.delete();
         self.previous_button_mesh.delete();
@@ -578,7 +578,7 @@ impl Window3D for ScrollControl {
         self.place_parts();
     }
     fn turn_to(&self, orientation: Mat3) {
-        window3_d_turn_to(self, orientation);
+        window3d_turn_to(self, orientation);
         self.place_parts();
     }
     fn setup(
@@ -691,7 +691,7 @@ impl Window3D for ScrollControl {
         self.update_own();
 
         if !self.thumb_visible.get() {
-            WindowManager::release_capture(Some(&self.window3_d_rc()));
+            WindowManager::release_capture(Some(&self.window3d_rc()));
             self.dragging.set(false);
             self.paging.set(false);
             self.next_button_pressed.set(false);
@@ -767,7 +767,7 @@ impl Window3D for ScrollControl {
             || self.paging.get()
         {
             if released {
-                WindowManager::release_capture(Some(&self.window3_d_rc()));
+                WindowManager::release_capture(Some(&self.window3d_rc()));
                 if self.dragging.get() {
                     self.dragging.set(false);
                 } else if self.next_button_pressed.get() {
@@ -794,7 +794,7 @@ impl Window3D for ScrollControl {
             self.thumb_transform.get(),
             direction,
         ) {
-            WindowManager::set_capture_window3_d(self.window3_d_rc());
+            WindowManager::set_capture_window3d(self.window3d_rc());
             self.dragging.set(true);
             self.drag(mouse.x as u32, mouse.y as u32);
         } else if window_size_hit(
@@ -802,7 +802,7 @@ impl Window3D for ScrollControl {
             self.next_button_transform.get(),
             direction,
         ) {
-            WindowManager::set_capture_window3_d(self.window3_d_rc());
+            WindowManager::set_capture_window3d(self.window3d_rc());
             if self.scroll_position.get() < self.max_range.get() {
                 self.step_forward(self.line_size);
             }
@@ -813,14 +813,14 @@ impl Window3D for ScrollControl {
             self.previous_button_transform.get(),
             direction,
         ) {
-            WindowManager::set_capture_window3_d(self.window3_d_rc());
+            WindowManager::set_capture_window3d(self.window3d_rc());
             if self.scroll_position.get() > self.min_range.get() {
                 self.step_back(self.line_size);
             }
             self.previous_button_pressed.set(true);
             self.repeat_time.set(FrameTiming::total_time() as f32);
         } else if window_size_hit(self.back_mouse.get(), self.back_transform.get(), direction) {
-            WindowManager::set_capture_window3_d(self.window3_d_rc());
+            WindowManager::set_capture_window3d(self.window3d_rc());
             if self.slider_behavior.get() {
                 self.dragging.set(true);
                 self.drag(mouse.x as u32, mouse.y as u32);

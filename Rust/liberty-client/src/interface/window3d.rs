@@ -80,7 +80,7 @@ impl Window3DBase {
         let mut children = Vec::new();
         let mut window = self.child();
         while let Some(current) = window {
-            window = current.window3_d_base().next();
+            window = current.window3d_base().next();
             children.push(current);
         }
         children
@@ -133,81 +133,81 @@ impl WindowCast for dyn WindowControl {
 }
 
 pub trait Window3D: Any {
-    fn window3_d_base(&self) -> &Window3DBase;
-    fn window3_d_rc(&self) -> Rc<dyn Window3D>;
+    fn window3d_base(&self) -> &Window3DBase;
+    fn window3d_rc(&self) -> Rc<dyn Window3D>;
     fn delete(&self) {
-        window3_d_delete(self)
+        window3d_delete(self)
     }
     fn as_control(&self) -> Option<Rc<dyn WindowControl>> {
-        window3_d_as_control(self)
+        window3d_as_control(self)
     }
     fn anchor(&self) -> Option<Vec2> {
-        self.window3_d_base()
+        self.window3d_base()
             .name
             .borrow()
             .as_deref()
             .and_then(anchor::named)
     }
     fn is_descendant_of(&self, window: Option<&Rc<dyn Window3D>>) -> bool {
-        window3_d_is_descendant_of(self, window)
+        window3d_is_descendant_of(self, window)
     }
     fn hit_test(&self, mouse: Vec3) -> bool {
-        window3_d_hit_test(self, mouse)
+        window3d_hit_test(self, mouse)
     }
     fn move_to(&self, position: Vec3) {
-        window3_d_move_to(self, position)
+        window3d_move_to(self, position)
     }
     fn move_to_own(&self, position: Vec3) {
-        let mut transform = self.window3_d_base().transform.get();
+        let mut transform = self.window3d_base().transform.get();
         transform.translation = position;
-        self.window3_d_base().transform.set(transform);
+        self.window3d_base().transform.set(transform);
     }
     fn turn_to(&self, orientation: Mat3) {
-        window3_d_turn_to(self, orientation)
+        window3d_turn_to(self, orientation)
     }
     fn place(&self, placement: Affine3) {
-        window3_d_place(self, placement)
+        window3d_place(self, placement)
     }
     fn setup(
         &self,
         parent: Option<&Rc<dyn Window3D>>,
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn setup_own(&self, parent: Option<&Rc<dyn Window3D>>) -> bool {
-        let this = self.window3_d_rc();
+        let this = self.window3d_rc();
         WindowManager::set_parent(Some(&this), parent.cloned());
         WindowManager::open(Some(&this));
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         base.is_closed.set(false);
         base.active.set(true);
         base.visible.set(true);
         true
     }
     fn on_close(&self) {
-        window3_d_on_close(self)
+        window3d_on_close(self)
     }
     fn on_close_own(&self) {
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         base.active.set(false);
         base.visible.set(false);
         let mut window = base.child();
         while let Some(current) = window {
             current.on_close();
-            window = current.window3_d_base().next();
+            window = current.window3d_base().next();
         }
-        WindowManager::close(&self.window3_d_rc());
+        WindowManager::close(&self.window3d_rc());
     }
     fn update(&self) {
-        window3_d_update(self)
+        window3d_update(self)
     }
     fn update_own(&self) {
-        let mut window = self.window3_d_base().child();
+        let mut window = self.window3d_base().child();
         while let Some(current) = window {
-            let next = current.window3_d_base().next();
+            let next = current.window3d_base().next();
             WindowManager::with_own_anchor(&current, || {
-                if current.window3_d_base().active.get() {
+                if current.window3d_base().active.get() {
                     current.update();
                 } else {
                     current.update_disabled();
@@ -217,22 +217,22 @@ pub trait Window3D: Any {
         }
     }
     fn update_disabled(&self) {
-        window3_d_update_disabled(self)
+        window3d_update_disabled(self)
     }
     fn on_mouse_over(&self, mouse: Vec3) {
-        window3_d_on_mouse_over(self, mouse)
+        window3d_on_mouse_over(self, mouse)
     }
     fn on_mouse_enter(&self, mouse: Vec3) {
-        window3_d_on_mouse_enter(self, mouse)
+        window3d_on_mouse_enter(self, mouse)
     }
     fn on_mouse_leave(&self, mouse: Vec3) {
-        window3_d_on_mouse_leave(self, mouse)
+        window3d_on_mouse_leave(self, mouse)
     }
     fn on_mouse_wheel(&self, source: Option<&Window3DBase>, child_call: bool) -> bool {
-        let children = self.window3_d_base().children();
+        let children = self.window3d_base().children();
         for child in children {
-            if !child.window3_d_base().visible.get()
-                || source.is_some_and(|source| std::ptr::eq(source, child.window3_d_base()))
+            if !child.window3d_base().visible.get()
+                || source.is_some_and(|source| std::ptr::eq(source, child.window3d_base()))
             {
                 continue;
             }
@@ -244,19 +244,19 @@ pub trait Window3D: Any {
             return false;
         }
 
-        if let Some(parent) = self.window3_d_base().parent() {
-            return parent.on_mouse_wheel(Some(self.window3_d_base()), false);
+        if let Some(parent) = self.window3d_base().parent() {
+            return parent.on_mouse_wheel(Some(self.window3d_base()), false);
         }
         false
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
-        window3_d_on_mouse_button(self, mouse_event)
+        window3d_on_mouse_button(self, mouse_event)
     }
     fn on_key(&self, key: VirtualKey, state: WindowKey) -> bool {
-        window3_d_on_key(self, key, state)
+        window3d_on_key(self, key, state)
     }
     fn on_character(&self) -> bool {
-        window3_d_on_character(self)
+        window3d_on_character(self)
     }
     fn handle_command(
         &self,
@@ -264,18 +264,18 @@ pub trait Window3D: Any {
         sender: Option<&Rc<dyn WindowControl>>,
         value: i32,
     ) -> bool {
-        window3_d_handle_command(self, command, sender, value)
+        window3d_handle_command(self, command, sender, value)
     }
     fn get_pick_order(&self) -> i32 {
-        window3_d_get_pick_order(self)
+        window3d_get_pick_order(self)
     }
     fn show(&self) {
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         base.active.set(true);
         base.visible.set(true);
     }
     fn hide(&self) {
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         base.active.set(false);
         base.visible.set(false);
     }
@@ -287,16 +287,16 @@ pub trait Window3D: Any {
         }
     }
     fn draw(&self) {
-        window3_d_draw(self)
+        window3d_draw(self)
     }
     fn draw_own(&self) {
         let list = WindowManagerDrawList::new();
-        let mut window = self.window3_d_base().child();
+        let mut window = self.window3d_base().child();
         while let Some(current) = window {
-            if current.window3_d_base().visible.get() {
+            if current.window3d_base().visible.get() {
                 list.add(&current);
             }
-            window = current.window3_d_base().next();
+            window = current.window3d_base().next();
         }
         let windows = list.windows.borrow().clone();
         for window in windows.iter().take(list.count.get() as usize) {
@@ -305,21 +305,19 @@ pub trait Window3D: Any {
     }
 }
 
-pub fn window3_d_delete<This: Window3D + ?Sized>(this: &This) {
+pub fn window3d_delete<This: Window3D + ?Sized>(this: &This) {
     this.on_close_own();
 }
 
-pub fn window3_d_as_control<This: Window3D + ?Sized>(
-    _this: &This,
-) -> Option<Rc<dyn WindowControl>> {
+pub fn window3d_as_control<This: Window3D + ?Sized>(_this: &This) -> Option<Rc<dyn WindowControl>> {
     None
 }
 
-pub fn window3_d_is_descendant_of<This: Window3D + ?Sized>(
+pub fn window3d_is_descendant_of<This: Window3D + ?Sized>(
     this: &This,
     window: Option<&Rc<dyn Window3D>>,
 ) -> bool {
-    let parent = this.window3_d_base().parent();
+    let parent = this.window3d_base().parent();
     if same_window(parent.as_ref(), window) {
         return true;
     }
@@ -329,26 +327,26 @@ pub fn window3_d_is_descendant_of<This: Window3D + ?Sized>(
     false
 }
 
-pub fn window3_d_hit_test<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) -> bool {
+pub fn window3d_hit_test<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) -> bool {
     false
 }
 
-pub fn window3_d_move_to<This: Window3D + ?Sized>(this: &This, position: Vec3) {
+pub fn window3d_move_to<This: Window3D + ?Sized>(this: &This, position: Vec3) {
     this.move_to_own(position);
 }
 
-pub fn window3_d_turn_to<This: Window3D + ?Sized>(this: &This, orientation: Mat3) {
-    let mut transform = this.window3_d_base().transform.get();
+pub fn window3d_turn_to<This: Window3D + ?Sized>(this: &This, orientation: Mat3) {
+    let mut transform = this.window3d_base().transform.get();
     transform.matrix3 = orientation;
-    this.window3_d_base().transform.set(transform);
+    this.window3d_base().transform.set(transform);
 }
 
-pub fn window3_d_place<This: Window3D + ?Sized>(this: &This, placement: Affine3) {
+pub fn window3d_place<This: Window3D + ?Sized>(this: &This, placement: Affine3) {
     this.turn_to(placement.matrix3);
     this.move_to(placement.translation);
 }
 
-pub fn window3_d_setup<This: Window3D + ?Sized>(
+pub fn window3d_setup<This: Window3D + ?Sized>(
     this: &This,
     parent: Option<&Rc<dyn Window3D>>,
     _setup: Option<&Rc<dyn IWindowSetup>>,
@@ -356,41 +354,41 @@ pub fn window3_d_setup<This: Window3D + ?Sized>(
     this.setup_own(parent)
 }
 
-pub fn window3_d_on_close<This: Window3D + ?Sized>(this: &This) {
+pub fn window3d_on_close<This: Window3D + ?Sized>(this: &This) {
     this.on_close_own();
 }
 
-pub fn window3_d_update<This: Window3D + ?Sized>(this: &This) {
+pub fn window3d_update<This: Window3D + ?Sized>(this: &This) {
     this.update_own();
 }
 
-pub fn window3_d_update_disabled<This: Window3D + ?Sized>(this: &This) {
-    let mut window = this.window3_d_base().child();
+pub fn window3d_update_disabled<This: Window3D + ?Sized>(this: &This) {
+    let mut window = this.window3d_base().child();
     while let Some(current) = window {
-        if !current.window3_d_base().active.get() {
+        if !current.window3d_base().active.get() {
             current.update_disabled();
         }
-        window = current.window3_d_base().next();
+        window = current.window3d_base().next();
     }
 }
 
-pub fn window3_d_on_mouse_over<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
+pub fn window3d_on_mouse_over<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
 
-pub fn window3_d_on_mouse_enter<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
+pub fn window3d_on_mouse_enter<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
 
-pub fn window3_d_on_mouse_leave<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
+pub fn window3d_on_mouse_leave<This: Window3D + ?Sized>(_this: &This, _mouse: Vec3) {}
 
-pub fn window3_d_on_mouse_button<This: Window3D + ?Sized>(
+pub fn window3d_on_mouse_button<This: Window3D + ?Sized>(
     this: &This,
     mouse_event: &Rc<WindowEvent>,
 ) -> bool {
-    if let Some(parent) = this.window3_d_base().parent() {
+    if let Some(parent) = this.window3d_base().parent() {
         return parent.on_mouse_button(mouse_event);
     }
     false
 }
 
-pub fn window3_d_on_key<This: Window3D + ?Sized>(
+pub fn window3d_on_key<This: Window3D + ?Sized>(
     _this: &This,
     _key: VirtualKey,
     _state: WindowKey,
@@ -398,11 +396,11 @@ pub fn window3_d_on_key<This: Window3D + ?Sized>(
     false
 }
 
-pub fn window3_d_on_character<This: Window3D + ?Sized>(_this: &This) -> bool {
+pub fn window3d_on_character<This: Window3D + ?Sized>(_this: &This) -> bool {
     false
 }
 
-pub fn window3_d_handle_command<This: Window3D + ?Sized>(
+pub fn window3d_handle_command<This: Window3D + ?Sized>(
     _this: &This,
     _command: WindowCommand,
     _sender: Option<&Rc<dyn WindowControl>>,
@@ -411,10 +409,10 @@ pub fn window3_d_handle_command<This: Window3D + ?Sized>(
     false
 }
 
-pub fn window3_d_get_pick_order<This: Window3D + ?Sized>(this: &This) -> i32 {
-    this.window3_d_base().pick_order.get() as i32
+pub fn window3d_get_pick_order<This: Window3D + ?Sized>(this: &This) -> i32 {
+    this.window3d_base().pick_order.get() as i32
 }
 
-pub fn window3_d_draw<This: Window3D + ?Sized>(this: &This) {
+pub fn window3d_draw<This: Window3D + ?Sized>(this: &This) {
     this.draw_own();
 }

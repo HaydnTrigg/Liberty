@@ -189,7 +189,7 @@ impl GeneralDialogs {
             }
             NeuroNetPause::resume(dialog.mouse_shown_before_pause.get());
             dialog.release_mouse();
-            WindowManager::destroy(Some(&dialog.window3_d_rc()));
+            WindowManager::destroy(Some(&dialog.window3d_rc()));
         }
     }
     pub fn create_error(parent: Option<&Rc<dyn Window3D>>) -> Option<Rc<NeuroNetError>> {
@@ -237,7 +237,7 @@ impl GeneralDialogs {
     }
     pub fn show_dialog_at(dialog: &Rc<dyn WindowControl>, offset: Vec3) {
         dialog.set_offset(offset);
-        dialog.move_to(dialog.window3_d_base().transform.get().translation);
+        dialog.move_to(dialog.window3d_base().transform.get().translation);
     }
     pub fn show_dialog_at_origin(dialog: &Rc<dyn WindowControl>) {
         dialog.show_at(Self::ORIGIN);

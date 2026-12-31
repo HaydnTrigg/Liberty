@@ -36,8 +36,8 @@ use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetInventoryBase;
@@ -154,12 +154,12 @@ impl NeuroNetRepair {
     }
     fn detach(&self) {
         self.hide();
-        WindowManager::set_parent(Some(&self.window3_d_rc()), None);
+        WindowManager::set_parent(Some(&self.window3d_rc()), None);
     }
     fn close(&self) {
         self.detach();
         NavBar::resume_pending_entry(false);
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn controls(&self) -> Rc<NeuroNetRepairControlSet> {
         current(&self.controls).expect("The repair window has no controls.")
@@ -297,12 +297,12 @@ impl NeuroNetRepair {
             let item = items.get(first.saturating_add(row));
             let shown = item.is_some();
             let actives: [&Window3DBase; 6] = [
-                item_name.window3_d_base(),
-                item_price.window3_d_base(),
-                check_box.window3_d_base(),
-                controls.check_box_frames[row].window3_d_base(),
-                controls.icon_frames[row].window3_d_base(),
-                controls.text_areas[row].window3_d_base(),
+                item_name.window3d_base(),
+                item_price.window3d_base(),
+                check_box.window3d_base(),
+                controls.check_box_frames[row].window3d_base(),
+                controls.icon_frames[row].window3d_base(),
+                controls.text_areas[row].window3d_base(),
             ];
             let Some(item) = item else {
                 item_name.replace_text_ids(StringId::None);
@@ -390,10 +390,10 @@ impl LinkTree<dyn Window3D> for NeuroNetRepair {
 }
 
 impl Window3D for NeuroNetRepair {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -427,18 +427,18 @@ impl Window3D for NeuroNetRepair {
 
         self.update_cash();
         self.add_cancel();
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
         if LocationController::instance().current_base.get() == BaseId::none() {
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
             return;
         }
 
-        window3_d_update(self);
+        window3d_update(self);
         if self.equipment_version.get() != Player::equipment_version()
             || self.groups_version.get() != Player::collision_groups_version()
             || Player::hull_status() != self.hull_status.get()
@@ -481,11 +481,8 @@ impl Window3D for NeuroNetRepair {
             controls.repair_text.set_shown(!not_enough);
         }
 
-        for window in self.window3_d_base().children() {
-            window
-                .window3_d_base()
-                .z_order
-                .set(NeuroNet::ORDER_CONTROLS);
+        for window in self.window3d_base().children() {
+            window.window3d_base().z_order.set(NeuroNet::ORDER_CONTROLS);
             if self.hovered_row.get() >= 0 {
                 let row = self.hovered_row.get() as usize;
                 let control = window.as_control();
@@ -493,7 +490,7 @@ impl Window3D for NeuroNetRepair {
                     || same_object(control.as_ref(), Some(&controls.icon_frames[row]))
                     || same_object(control.as_ref(), Some(&controls.text_areas[row]))
                 {
-                    window.window3_d_base().z_order.set(NeuroNet::ORDER_HOVER);
+                    window.window3d_base().z_order.set(NeuroNet::ORDER_HOVER);
                 }
             }
         }
@@ -514,12 +511,12 @@ impl WindowControl for NeuroNetRepair {
     }
     fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
-        self.move_to(self.window3_d_base().transform.get().translation);
+        self.move_to(self.window3d_base().transform.get().translation);
         InterfaceSound::play_or_restart(InterfaceSoundId::WindowOpen);
     }
     fn close_vendor_window(&self) {
         self.detach();
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn handle_message(
         &self,
@@ -765,7 +762,7 @@ impl NeuroNetRepairControlSet {
                     force_radius: 110,
                 },
             );
-            small_icon.window3_d_base().pickable.set(false);
+            small_icon.window3d_base().pickable.set(false);
             small_icons.push(small_icon);
             let name = format!("RepairTextArea{row}");
             text_areas.push(window.create_button(

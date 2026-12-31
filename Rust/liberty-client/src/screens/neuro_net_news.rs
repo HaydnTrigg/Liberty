@@ -39,8 +39,8 @@ use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::KnowledgeMap;
 use crate::screens::NeuroNet;
 use crate::screens::read_rich_text;
@@ -160,7 +160,7 @@ impl NeuroNetNews {
     }
     fn close(&self) {
         NavBar::resume_pending_entry(false);
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn get_icon(item: &Rc<NewsBroadcastProperties>) -> (String, StringId) {
         let icon = item.icon.get().0;
@@ -228,16 +228,13 @@ impl NeuroNetNews {
 
         for news_index in self.first_row.get()..self.news_count.get() {
             let item = &news[news_index as usize];
-            controls.row_icons[row].window3_d_base().active.set(true);
+            controls.row_icons[row].window3d_base().active.set(true);
             controls.row_icon_frames[row]
-                .window3_d_base()
+                .window3d_base()
                 .active
                 .set(true);
-            controls.row_boxes[row].window3_d_base().active.set(true);
-            controls.row_headlines[row]
-                .window3_d_base()
-                .active
-                .set(true);
+            controls.row_boxes[row].window3d_base().active.set(true);
+            controls.row_headlines[row].window3d_base().active.set(true);
             controls.row_icons[row].show();
             controls.row_icon_frames[row].show();
             controls.row_boxes[row].show();
@@ -266,14 +263,14 @@ impl NeuroNetNews {
         }
 
         for row in row..Self::ROW_COUNT as usize {
-            controls.row_icons[row].window3_d_base().active.set(false);
+            controls.row_icons[row].window3d_base().active.set(false);
             controls.row_icon_frames[row]
-                .window3_d_base()
+                .window3d_base()
                 .active
                 .set(false);
-            controls.row_boxes[row].window3_d_base().active.set(false);
+            controls.row_boxes[row].window3d_base().active.set(false);
             controls.row_headlines[row]
-                .window3_d_base()
+                .window3d_base()
                 .active
                 .set(false);
             controls.row_icons[row].hide();
@@ -442,10 +439,10 @@ impl LinkTree<dyn Window3D> for NeuroNetNews {
 }
 
 impl Window3D for NeuroNetNews {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -502,7 +499,7 @@ impl Window3D for NeuroNetNews {
             false,
         );
         self.sound_playing.set(true);
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
@@ -532,7 +529,7 @@ impl Window3D for NeuroNetNews {
                     as f32,
             );
         }
-        window3_d_update(self);
+        window3d_update(self);
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         crate::interface::window_control_on_mouse_button(self, mouse_event)
@@ -556,8 +553,8 @@ impl Window3D for NeuroNetNews {
                 Some(&controls.row_icon_frames[row as usize]),
             ) || same_object(control.as_ref(), Some(&controls.row_boxes[row as usize]))
         };
-        for window in self.window3_d_base().children() {
-            let z_order = &window.window3_d_base().z_order;
+        for window in self.window3d_base().children() {
+            let z_order = &window.window3d_base().z_order;
             z_order.set(NeuroNet::ORDER_CONTROLS);
             if (0..Self::ROW_COUNT).contains(&hovered_row) && is_row(&window, hovered_row) {
                 z_order.set(NeuroNet::ORDER_HOVER);
@@ -572,12 +569,12 @@ impl Window3D for NeuroNetNews {
         share_button_sides(&controls.row_boxes);
         controls
             .background
-            .window3_d_base()
+            .window3d_base()
             .z_order
             .set(NeuroNet::ORDER_BACKGROUND);
         controls
             .story_text
-            .window3_d_base()
+            .window3d_base()
             .z_order
             .set(NeuroNet::ORDER_TEXT);
         window_control_draw(self);
@@ -594,7 +591,7 @@ impl WindowControl for NeuroNetNews {
         self.rc()
     }
     fn close_vendor_window(&self) {
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn handle_message(
         &self,

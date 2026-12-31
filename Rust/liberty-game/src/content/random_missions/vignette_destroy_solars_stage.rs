@@ -42,10 +42,10 @@ pub struct VignetteDestroySolarsStageBase {
     pub cavalry: Cell<bool>,
     pub pk_hostile_ships: Cell<bool>,
     pub hostile_ships_at_installation: Cell<bool>,
-    pub hostile_ships_after30_s: Cell<bool>,
+    pub hostile_ships_after_30s: Cell<bool>,
     pub hostile_waves: Cell<bool>,
     pub friendly_ships_at_installation: Cell<bool>,
-    pub friendly_ships_after30_s: Cell<bool>,
+    pub friendly_ships_after_30s: Cell<bool>,
 }
 
 impl VignetteDestroySolarsStageBase {
@@ -85,7 +85,7 @@ impl VignetteDestroySolarsStageBase {
             (
                 NicknameId::create(Some("hostile_ships_after_30_s")),
                 Some(|stage: &VignetteDestroySolarsStageBase| {
-                    stage.hostile_ships_after30_s.set(true)
+                    stage.hostile_ships_after_30s.set(true)
                 }),
             ),
             (
@@ -102,7 +102,7 @@ impl VignetteDestroySolarsStageBase {
             (
                 NicknameId::create(Some("friendly_ships_after_30_s")),
                 Some(|stage: &VignetteDestroySolarsStageBase| {
-                    stage.friendly_ships_after30_s.set(true)
+                    stage.friendly_ships_after_30s.set(true)
                 }),
             ),
             (NicknameId::create(Some("friendly_waves")), None),
@@ -119,10 +119,10 @@ impl VignetteDestroySolarsStageBase {
             cavalry: Cell::new(false),
             pk_hostile_ships: Cell::new(false),
             hostile_ships_at_installation: Cell::new(false),
-            hostile_ships_after30_s: Cell::new(false),
+            hostile_ships_after_30s: Cell::new(false),
             hostile_waves: Cell::new(false),
             friendly_ships_at_installation: Cell::new(false),
-            friendly_ships_after30_s: Cell::new(false),
+            friendly_ships_after_30s: Cell::new(false),
         }
     }
     pub fn clear_flags(&self) {
@@ -133,10 +133,10 @@ impl VignetteDestroySolarsStageBase {
         self.cavalry.set(false);
         self.pk_hostile_ships.set(false);
         self.hostile_ships_at_installation.set(false);
-        self.hostile_ships_after30_s.set(false);
+        self.hostile_ships_after_30s.set(false);
         self.hostile_waves.set(false);
         self.friendly_ships_at_installation.set(false);
-        self.friendly_ships_after30_s.set(false);
+        self.friendly_ships_after_30s.set(false);
     }
     fn with_decisions<R>(
         f: impl FnOnce(&RefCell<Vec<VignetteDecision<VignetteDestroySolarsStageBase>>>) -> R,
@@ -326,7 +326,7 @@ pub fn vignette_destroy_solars_stage_create<This: VignetteDestroySolarsStage + ?
         1
     } else {
         0
-    }) + (if base.hostile_ships_after30_s.get() {
+    }) + (if base.hostile_ships_after_30s.get() {
         1
     } else {
         0
@@ -357,7 +357,7 @@ pub fn vignette_destroy_solars_stage_create<This: VignetteDestroySolarsStage + ?
             None,
         );
     }
-    if base.hostile_ships_after30_s.get() {
+    if base.hostile_ships_after_30s.get() {
         let wave = VignetteWave::new();
         wave.required.set(base.pk_hostile_ships.get());
         wave.must_kill.set(base.pk_hostile_ships.get());
@@ -373,7 +373,7 @@ pub fn vignette_destroy_solars_stage_create<This: VignetteDestroySolarsStage + ?
             parameters, &spawner, &wave, position, false, None,
         );
     }
-    if base.friendly_ships_after30_s.get() {
+    if base.friendly_ships_after_30s.get() {
         let wave = VignetteWave::new();
         wave.spawn_kind.set(ShipGroupSpawnKind::AfterStart);
         wave.spawn_value.set(9);
@@ -390,7 +390,7 @@ pub fn vignette_destroy_solars_stage_create<This: VignetteDestroySolarsStage + ?
     if base.hostile_waves.get() {
         let wave = VignetteWave::new();
         wave.must_kill.set(base.pk_hostile_ships.get());
-        if (base.hostile_ships_at_installation.get() || base.hostile_ships_after30_s.get())
+        if (base.hostile_ships_at_installation.get() || base.hostile_ships_after_30s.get())
             && GameRandom::next(2) != 0
         {
             wave.spawn_kind.set(ShipGroupSpawnKind::ShipsLeft);

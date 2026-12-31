@@ -82,13 +82,13 @@ fn r(value: &ScrollRectangle) -> String {
 
 pub fn tree(window: &Rc<dyn Window3D>, depth: usize, out: &mut String) {
     line(window, depth, out);
-    for child in window.window3_d_base().children() {
+    for child in window.window3d_base().children() {
         tree(&child, depth + 1, out);
     }
 }
 
 pub fn line(window: &Rc<dyn Window3D>, depth: usize, out: &mut String) {
-    let base = window.window3_d_base();
+    let base = window.window3d_base();
     let _ = write!(
         out,
         "{}{} {} {}{}{}{} {} {} {} {}",

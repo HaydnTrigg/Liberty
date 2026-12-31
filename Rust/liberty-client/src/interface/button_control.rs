@@ -40,7 +40,7 @@ use crate::interface::turned_angle;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_handle_message;
 use crate::interface::window_control_move_to;
-use crate::interface::window3_d_turn_to;
+use crate::interface::window3d_turn_to;
 use crate::screens::ToolTip;
 use glam::{Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
@@ -208,7 +208,7 @@ impl ButtonControlBase {
         if let Some(instance) = control.window_control_base().object.instance() {
             instance.set_position(
                 control.window_control_base().offset.get()
-                    + control.window3_d_base().transform.get().translation,
+                    + control.window3d_base().transform.get().translation,
             );
             instance.update_joints();
         }
@@ -217,7 +217,7 @@ impl ButtonControlBase {
         if let Some(instance) = button.second_model.instance() {
             instance.set_position(
                 button.window_control_base().offset.get()
-                    + button.window3_d_base().transform.get().translation,
+                    + button.window3d_base().transform.get().translation,
             );
             instance.update_joints();
             if let Some(model) = button.window_control_base().object.instance() {
@@ -271,7 +271,7 @@ pub trait ButtonControl: WindowControl {
         button_control_click(self)
     }
     fn notify_enter(&self) {
-        if self.window3_d_base().parent().is_some() {
+        if self.window3d_base().parent().is_some() {
             WindowManager::reset_blink();
             self.notify_parent(ControlNotification::MouseEnter, 0);
         }
@@ -339,7 +339,7 @@ pub trait ButtonControl: WindowControl {
 
 pub fn button_control_delete<This: ButtonControl + ?Sized>(this: &This) {
     if this.button_control_base().pressed.get() {
-        WindowManager::release_capture(Some(&this.window3_d_rc()));
+        WindowManager::release_capture(Some(&this.window3d_rc()));
     }
     window_control_delete(this);
 }
@@ -408,7 +408,7 @@ pub fn button_control_setup<This: ButtonControl + ?Sized>(
 pub fn button_control_draw<This: ButtonControl + ?Sized>(this: &This) {
     let button = this.button_control_base();
     let base = this.window_control_base();
-    let window = this.window3_d_base();
+    let window = this.window3d_base();
     button.wire_color.set(0);
     if !ClientConfig::is_option_on(ConfigOption::Interface)
         || !ClientConfig::is_option_on(ConfigOption::NeuroNet)
@@ -514,7 +514,7 @@ pub fn button_control_move_to<This: ButtonControl + ?Sized>(this: &This, positio
 pub fn button_control_turn_to<This: ButtonControl + ?Sized>(this: &This, orientation: Mat3) {
     this.window_control_base().hardpoint_found.set(true);
     let orientation = orientation * this.get_hardpoint_orientation();
-    window3_d_turn_to(this, orientation);
+    window3d_turn_to(this, orientation);
     if let Some(instance) = this.window_control_base().object.instance() {
         instance.set_orientation(orientation);
         instance.update_joints();
@@ -565,7 +565,7 @@ pub fn button_control_on_mouse_button<This: ButtonControl + ?Sized>(
         return false;
     }
 
-    if this.window3_d_base().parent().is_some()
+    if this.window3d_base().parent().is_some()
         && WindowManager::has_capture()
         && !parent_control(this)
             .is_some_and(|control| control.window_control_base().has_capture.get())
@@ -582,7 +582,7 @@ pub fn button_control_on_mouse_button<This: ButtonControl + ?Sized>(
 
         button.pressed.set(false);
         button.inside.set(false);
-        WindowManager::release_capture(Some(&this.window3_d_rc()));
+        WindowManager::release_capture(Some(&this.window3d_rc()));
 
         let mut direction = Vec3::default();
         MouseRay::direction(&mut direction);
@@ -618,7 +618,7 @@ pub fn button_control_on_mouse_button<This: ButtonControl + ?Sized>(
         button.pressed.set(true);
         button.inside.set(true);
         this.notify_enter();
-        WindowManager::set_capture_window3_d(this.window3_d_rc());
+        WindowManager::set_capture_window3d(this.window3d_rc());
         return true;
     }
     false
@@ -690,10 +690,10 @@ impl LinkTree<dyn Window3D> for ButtonControlBase {
 }
 
 impl Window3D for ButtonControlBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

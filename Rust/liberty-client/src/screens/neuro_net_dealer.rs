@@ -753,10 +753,10 @@ impl LinkTree<dyn Window3D> for NeuroNetDealer {
 }
 
 impl Window3D for NeuroNetDealer {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -788,16 +788,16 @@ impl Window3D for NeuroNetDealer {
         type Limit = NeuroNetDealerBuyLimit;
         type Inventory = NeuroNetInventoryBase;
         if let Some(inventory) = current(&self.inventory) {
-            self.window3_d_base()
+            self.window3d_base()
                 .visible
-                .set(inventory.window3_d_base().visible.get());
+                .set(inventory.window3d_base().visible.get());
             let inventory = inventory.neuro_net_inventory_base();
             if current(&inventory.panes).is_none() {
                 *inventory.panes.borrow_mut() = current(&self.base.panes);
             }
         }
         self.update_own();
-        if !self.window3_d_base().active.get() {
+        if !self.window3d_base().active.get() {
             return;
         }
 
@@ -1848,7 +1848,7 @@ impl NeuroNetDealerControlSet {
                 force_radius: 0,
             },
         );
-        transfer_deal.window3_d_base().pick_order.set(100);
+        transfer_deal.window3d_base().pick_order.set(100);
         let transfer_row: [Rc<dyn WindowControl>;
             NeuroNetInventoryBase::TRANSFER_SLOT_COUNT as usize] = [
             transfer_button,

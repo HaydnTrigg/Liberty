@@ -92,7 +92,7 @@ fn node(node: Rc<dyn RdlNode>) -> Rc<dyn RdlNode> {
 }
 
 fn window<T: Window3D + ?Sized>(window: &Rc<T>) -> Rc<dyn Window3D> {
-    window.window3_d_rc()
+    window.window3d_rc()
 }
 
 impl PageCharacterSelectSingle {
@@ -197,10 +197,10 @@ impl PageCharacterSelectSingle {
         let controls = self.controls();
         let Some(character) = character else {
             self.show_none();
-            controls.load_character.window3_d_base().active.set(false);
+            controls.load_character.window3d_base().active.set(false);
             controls
                 .delete_character_button
-                .window3_d_base()
+                .window3d_base()
                 .active
                 .set(false);
             controls.load_character.enabled.set(false);
@@ -236,10 +236,10 @@ impl PageCharacterSelectSingle {
             Self::set_value(&window, &name_text);
         }
 
-        controls.load_character.window3_d_base().active.set(true);
+        controls.load_character.window3d_base().active.set(true);
         controls
             .delete_character_button
-            .window3_d_base()
+            .window3d_base()
             .active
             .set(true);
         controls.load_character.enabled.set(true);
@@ -274,7 +274,7 @@ impl PageCharacterSelectSingle {
             window(&controls.load_character),
             window(&controls.delete_character_button),
         ] {
-            window.window3_d_base().active.set(!value);
+            window.window3d_base().active.set(!value);
         }
         controls.main_menu.enabled.set(!value);
         controls.load_character.enabled.set(!value);
@@ -406,7 +406,7 @@ impl PageCharacterSelectSingle {
             .move_to(Vec3::new(0.0, self.time.get() as f32, 0.0));
     }
     pub fn load(&self, file: Option<&str>) -> bool {
-        let this = self.window3_d_rc();
+        let this = self.window3d_rc();
         let frame = Self::create_frame(
             &this,
             "bImg",
@@ -516,10 +516,10 @@ impl LinkTree<dyn Window3D> for PageCharacterSelectSingle {
 }
 
 impl Window3D for PageCharacterSelectSingle {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -632,9 +632,9 @@ impl Window3D for PageCharacterSelectSingle {
         true
     }
     fn on_close(&self) {
-        self.window3_d_base().active.set(false);
-        self.window3_d_base().visible.set(false);
-        Intro::close_children(&self.window3_d_rc());
+        self.window3d_base().active.set(false);
+        self.window3d_base().visible.set(false);
+        Intro::close_children(&self.window3d_rc());
         crate::interface::ui_page_master_window_on_close(self);
         EventIHandler::remove(self, UserCommand::Cancel);
         *self.controls.borrow_mut() = None;
@@ -740,7 +740,7 @@ impl Window3D for PageCharacterSelectSingle {
                                 &Required::require(self.selected_character().as_ref()),
                             );
                             NeuroNetLoadSave::confirm_delete(
-                                Some(&self.window3_d_rc()),
+                                Some(&self.window3d_rc()),
                                 &description,
                                 None,
                             );

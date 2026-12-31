@@ -29,7 +29,7 @@ use crate::interface::WindowManager;
 use crate::interface::move_children;
 use crate::interface::move_to_parent;
 use crate::interface::request_text_tip;
-use crate::interface::window3_d_turn_to;
+use crate::interface::window3d_turn_to;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
@@ -135,7 +135,7 @@ impl StaticControl {
         self.place_object();
 
         if let Some(hardpoint) = hardpoint {
-            self.find_hardpoint(hardpoint, self.window3_d_base().parent().as_ref());
+            self.find_hardpoint(hardpoint, self.window3d_base().parent().as_ref());
         }
 
         self.base.z_enable.set(z_enable);
@@ -180,10 +180,10 @@ impl LinkTree<dyn Window3D> for StaticControl {
 }
 
 impl Window3D for StaticControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -205,7 +205,7 @@ impl Window3D for StaticControl {
     }
     fn turn_to(&self, orientation: Mat3) {
         let model_orientation = orientation * self.get_hardpoint_orientation();
-        window3_d_turn_to(self, model_orientation);
+        window3d_turn_to(self, model_orientation);
         if let Some(instance) = self.base.object.instance() {
             instance.set_orientation(model_orientation);
             instance.update_joints();
@@ -295,7 +295,7 @@ impl Window3D for StaticControl {
         } else {
             (InterfaceColors::light_blue(), InterfaceColors::light_blue())
         };
-        if !self.window3_d_base().active.get() {
+        if !self.window3d_base().active.get() {
             wire = InterfaceColors::gray();
         }
         if self.no_coloring.get() {

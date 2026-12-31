@@ -174,10 +174,10 @@ impl Intro {
     }
     pub fn close_children(window: &Rc<dyn Window3D>) {
         let mut next;
-        let mut child = window.window3_d_base().child();
+        let mut child = window.window3d_base().child();
         while let Some(current) = child {
-            next = current.window3_d_base().next();
-            let r#type = current.window3_d_base().r#type.borrow().clone();
+            next = current.window3d_base().next();
+            let r#type = current.window3d_base().r#type.borrow().clone();
             current.on_close();
             if r#type.as_deref() == Some("StaticControl") {
                 current.delete();
@@ -433,7 +433,7 @@ impl Intro {
         let menu = Self::get_type_select();
         for button in menu.buttons.iter() {
             if button.message.get() == state.0 {
-                let corner = button.window3_d_base().transform.get().translation;
+                let corner = button.window3d_base().transform.get().translation;
                 return MouseRay::world_to_pixel(
                     corner
                         + Vec3::new(

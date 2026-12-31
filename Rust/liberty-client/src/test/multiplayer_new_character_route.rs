@@ -63,8 +63,8 @@ impl MultiplayerNewCharacterRoute {
         let controls = Intro::get_pilot_select()
             .expect("The new character's page is not shown.")
             .controls();
-        if !controls.character_name.window3_d_base().visible.get()
-            || controls.select_ship.window3_d_base().active.get()
+        if !controls.character_name.window3d_base().visible.get()
+            || controls.select_ship.window3d_base().active.get()
         {
             TestDriver::finish(
                 false,
@@ -76,7 +76,7 @@ impl MultiplayerNewCharacterRoute {
         controls.character_name.reset_text(Self::NEW_CHARACTER_NAME);
         RouteSteps::when(|| {
             Intro::get_pilot_select()
-                .is_some_and(|page| page.controls().select_ship.window3_d_base().active.get())
+                .is_some_and(|page| page.controls().select_ship.window3d_base().active.get())
         })
         .await;
         TestDriver::report("named");

@@ -139,7 +139,7 @@ impl MissionBriefing {
             parent_window.show();
             Player::set_base(self.base_2.get());
             self.opening_map.set(true);
-            let parent = parent_window.window3_d_rc();
+            let parent = parent_window.window3d_rc();
             let Some(map) = WindowManager::create_window(
                 Some("NeuroNetNavMap".to_string()),
                 Some("NeuroNetNavMap".to_string()),
@@ -221,7 +221,7 @@ impl GameEnvironment for MissionBriefing {
     }
     fn shutdown(&self) {
         if let Some(window) = self.parent_window() {
-            WindowManager::destroy(Some(&window.window3_d_rc()));
+            WindowManager::destroy(Some(&window.window3d_rc()));
             *self.parent_window.borrow_mut() = None;
         }
     }
@@ -235,7 +235,7 @@ impl GameEnvironment for MissionBriefing {
             && let Some(window) = self.parent_window()
         {
             self.close();
-            let child = window.window3_d_base().base.child.borrow().clone();
+            let child = window.window3d_base().base.child.borrow().clone();
             if let Some(child) = child {
                 child.handle_command(WindowCommand::Hide, None, 0);
             }

@@ -65,11 +65,11 @@ impl RichTextWireButtonControl {
     pub fn initialize_rich_text_button(&self, spec: WireButtonSpec<'_>, infocard: StringId) {
         self.initialize_wire_button(spec);
 
-        let text = self.window3_d_base().name().unwrap_or_default() + "Text";
+        let text = self.window3d_base().name().unwrap_or_default() + "Text";
         let window = WindowManager::create_window(
             Some(text),
             Some("RichTextWin".to_string()),
-            Some(&self.window3_d_rc()),
+            Some(&self.window3d_rc()),
             None,
         );
         let rich_text = window.map(|window| {
@@ -118,10 +118,10 @@ impl LinkTree<dyn Window3D> for RichTextWireButtonControl {
 }
 
 impl Window3D for RichTextWireButtonControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

@@ -82,10 +82,10 @@ impl LinkTree<dyn Window3D> for LogParent {
 impl IDataViewOwner for LogParent {}
 
 impl Window3D for LogParent {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -137,7 +137,7 @@ impl WindowControl for LogParent {
         value: i32,
     ) -> bool {
         let name = sender
-            .and_then(|sender| sender.window3_d_base().name())
+            .and_then(|sender| sender.window3d_base().name())
             .unwrap_or_else(|| "-".to_string());
         let _ = write!(self.log.borrow_mut(), " {name}:{}:{value}", message.0);
         false
@@ -195,7 +195,7 @@ fn draw(parent: &Rc<LogParent>, out: &mut String) {
 pub fn dump(_setup: &Setup, out: &mut String) {
     let events = WindowManagerWindowEvents::new();
     let parent = LogParent::new();
-    parent.window3_d_base().set_name(Some("root".to_string()));
+    parent.window3d_base().set_name(Some("root".to_string()));
     parent.setup(None, None);
     parent.move_to(Vec3::new(0.0, 0.0, -1.0));
 
@@ -433,9 +433,9 @@ pub fn dump(_setup: &Setup, out: &mut String) {
             true,
         ),
     ];
-    window_dump::tree(&parent.window3_d_rc(), 0, out);
+    window_dump::tree(&parent.window3d_rc(), 0, out);
 
-    let names: Vec<Rc<dyn Window3D>> = parent.window3_d_base().children();
+    let names: Vec<Rc<dyn Window3D>> = parent.window3d_base().children();
     let mut random = Random::new(3);
     let mut held = false;
     for step in 0..12000 {
@@ -503,7 +503,7 @@ pub fn dump(_setup: &Setup, out: &mut String) {
                 2 => control.set_shown(random.next(5) != 0),
                 3 => control.set_rotate(random.next(2) == 0),
                 4 => control.set_draw_disabled(random.next(2) == 0),
-                _ => control.window3_d_base().active.set(random.next(4) != 0),
+                _ => control.window3d_base().active.set(random.next(4) != 0),
             },
             21 => {
                 let first = random.next(20) as i32;
@@ -560,7 +560,7 @@ pub fn dump(_setup: &Setup, out: &mut String) {
             }
         }
         let mouse_over = WindowManager::mouse_over()
-            .and_then(|window| window.window3_d_base().name())
+            .and_then(|window| window.window3d_base().name())
             .unwrap_or_else(|| "-".to_string());
         let _ = write!(
             out,
@@ -572,15 +572,15 @@ pub fn dump(_setup: &Setup, out: &mut String) {
             let _ = write!(
                 out,
                 " {}",
-                window.window3_d_base().name().unwrap_or_default()
+                window.window3d_base().name().unwrap_or_default()
             );
-            capture = window.window3_d_base().next_capture.borrow().clone();
+            capture = window.window3d_base().next_capture.borrow().clone();
         }
         let _ = writeln!(out, " log{}", parent.log.borrow());
         parent.log.borrow_mut().clear();
         window_dump::line(&pick, 1, out);
         if step % 100 == 0 {
-            window_dump::tree(&parent.window3_d_rc(), 0, out);
+            window_dump::tree(&parent.window3d_rc(), 0, out);
             draw(&parent, out);
         }
     }
@@ -600,9 +600,9 @@ pub fn dump(_setup: &Setup, out: &mut String) {
     );
     parent.set_hidden(true);
     parent.set_offset(Vec3::new(0.1, 0.2, 0.3));
-    window_dump::tree(&parent.window3_d_rc(), 0, out);
+    window_dump::tree(&parent.window3d_rc(), 0, out);
     WindowManager::set_modal_count(0);
-    WindowManager::destroy(Some(&parent.window3_d_rc()));
+    WindowManager::destroy(Some(&parent.window3d_rc()));
     WindowManager::remove_closed();
     let _ = writeln!(
         out,
@@ -610,7 +610,7 @@ pub fn dump(_setup: &Setup, out: &mut String) {
         b(WindowManager::with_open_head(|head| head
             .borrow()
             .is_some())),
-        parent.window3_d_base().children().len()
+        parent.window3d_base().children().len()
     );
     events.delete();
     let _ = writeln!(

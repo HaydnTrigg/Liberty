@@ -97,7 +97,7 @@ pub trait WindowButton: WindowObject {
 }
 
 pub fn window_button_turn_to<This: WindowButton + ?Sized>(this: &This, orientation: Mat3) {
-    let mut transform = this.window3_d_base().transform.get();
+    let mut transform = this.window3d_base().transform.get();
     transform.matrix3 = orientation;
     this.window_button_base().base_2.set(transform);
     this.set_transform(transform);
@@ -162,14 +162,14 @@ pub fn window_button_draw<This: WindowButton + ?Sized>(this: &This) {
         return;
     }
 
-    if this.window3_d_base().visible.get() {
+    if this.window3d_base().visible.get() {
         this.window_object_base().object.draw(
             &(WindowManager::camera() as Rc<dyn IRenderCamera>),
             false,
             1.0,
         );
     }
-    if this.window3_d_base().child().is_some() {
+    if this.window3d_base().child().is_some() {
         this.draw_own();
     }
 }

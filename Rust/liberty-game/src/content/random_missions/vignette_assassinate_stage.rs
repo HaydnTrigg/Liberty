@@ -62,7 +62,7 @@ pub struct VignetteAssassinateStage {
     pub main_battle_wave1: Cell<bool>,
     pub main_battle_wave2: Cell<bool>,
     pub friendly_ships_at_main_battle: Cell<bool>,
-    pub friendly_ships_after30_s: Cell<bool>,
+    pub friendly_ships_after_30s: Cell<bool>,
     pub friendly_ships_come_in_to_whoop_up: Cell<bool>,
 }
 
@@ -165,7 +165,7 @@ impl VignetteAssassinateStage {
             ),
             (
                 NicknameId::create(Some("friendly_ships_after_30_s")),
-                Some(|stage: &VignetteAssassinateStage| stage.friendly_ships_after30_s.set(true)),
+                Some(|stage: &VignetteAssassinateStage| stage.friendly_ships_after_30s.set(true)),
             ),
             (
                 NicknameId::create(Some("friendly_ships_come_in_to_whoop_up")),
@@ -203,7 +203,7 @@ impl VignetteAssassinateStage {
             main_battle_wave1: Cell::new(false),
             main_battle_wave2: Cell::new(false),
             friendly_ships_at_main_battle: Cell::new(false),
-            friendly_ships_after30_s: Cell::new(false),
+            friendly_ships_after_30s: Cell::new(false),
             friendly_ships_come_in_to_whoop_up: Cell::new(false),
         });
         value.copy_from(stage);
@@ -235,7 +235,7 @@ impl VignetteAssassinateStage {
         self.main_battle_wave1.set(false);
         self.main_battle_wave2.set(false);
         self.friendly_ships_at_main_battle.set(false);
-        self.friendly_ships_after30_s.set(false);
+        self.friendly_ships_after_30s.set(false);
         self.friendly_ships_come_in_to_whoop_up.set(false);
     }
     pub fn add_defensive_solars(
@@ -484,7 +484,7 @@ impl VignetteAssassinateStage {
                     parameters, spawner, &wave, position, false, None,
                 );
             }
-            if self.friendly_ships_after30_s.get() {
+            if self.friendly_ships_after_30s.get() {
                 escort.spawn_kind.set(ShipGroupSpawnKind::AfterStart);
                 escort.spawn_value.set(60);
                 VignetteTables::pick_ship_choice(

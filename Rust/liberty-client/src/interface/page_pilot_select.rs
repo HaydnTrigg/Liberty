@@ -347,10 +347,10 @@ impl LinkTree<dyn Window3D> for PagePilotSelect {
 }
 
 impl Window3D for PagePilotSelect {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -471,7 +471,7 @@ impl Window3D for PagePilotSelect {
         self.frame_position.set(
             controls
                 .data_frame
-                .window3_d_base()
+                .window3d_base()
                 .transform
                 .get()
                 .translation,
@@ -498,13 +498,13 @@ impl Window3D for PagePilotSelect {
         let controls = self.controls();
         controls
             .select_ship
-            .window3_d_base()
+            .window3d_base()
             .active
             .set(controls.character_name.has_text());
         controls
             .select_ship
             .enabled
-            .set(controls.select_ship.window3_d_base().active.get());
+            .set(controls.select_ship.window3d_base().active.get());
 
         if self.time.get() <= 1.0 && !self.closing.get() {
             let elapsed = FrameTiming::get_delta() as f32;
@@ -579,7 +579,7 @@ impl Window3D for PagePilotSelect {
             }
         }
 
-        crate::interface::window3_d_update(self);
+        crate::interface::window3d_update(self);
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         if mouse_event.r#type.get() == WindowEventType::Pressed {

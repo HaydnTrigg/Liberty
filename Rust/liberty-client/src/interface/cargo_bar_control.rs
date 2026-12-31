@@ -21,7 +21,7 @@ use crate::interface::window_control_draw;
 use crate::interface::window_control_move_to;
 use crate::interface::window_control_turn_to;
 use crate::interface::window_size_hit;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_update;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
 use glam::{Affine3, Mat3, Vec3};
@@ -75,7 +75,7 @@ impl CargoBarControl {
     }
     fn world(&self) -> Affine3 {
         Affine3::from_mat3_translation(
-            self.window3_d_base().transform.get().matrix3,
+            self.window3d_base().transform.get().matrix3,
             self.get_position(),
         )
     }
@@ -127,10 +127,10 @@ impl LinkTree<dyn Window3D> for CargoBarControl {
 }
 
 impl Window3D for CargoBarControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -168,7 +168,7 @@ impl Window3D for CargoBarControl {
                 Self::request_tip(Some(&format!("{amount}/{total}")), &self.rc());
             }
         }
-        window3_d_update(self);
+        window3d_update(self);
     }
     fn on_mouse_enter(&self, _mouse: Vec3) {
         self.mouse_over.set(true);

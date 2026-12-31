@@ -20,7 +20,7 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window_control_delete;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::MissionObjectiveWindow;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
@@ -153,7 +153,7 @@ impl NeuroNetArrivalText {
         self.delay.set(2.0);
     }
     pub fn is_shown(&self) -> bool {
-        self.text().window3_d_base().visible.get()
+        self.text().window3d_base().visible.get()
     }
     pub fn show_base_arrival(time: f32) {
         if let Some(window) = Self::get_window() {
@@ -189,14 +189,14 @@ impl NeuroNetArrivalText {
                     window.delay.set(1.0);
                 }
             } else {
-                WindowManager::destroy(Some(&window.window3_d_rc()));
+                WindowManager::destroy(Some(&window.window3d_rc()));
             }
         }
     }
     pub fn close_window() {
         WindowManager::destroy(
             Self::with_window(current)
-                .map(|window| window.window3_d_rc())
+                .map(|window| window.window3d_rc())
                 .as_ref(),
         );
     }
@@ -258,10 +258,10 @@ impl LinkTree<dyn Window3D> for NeuroNetArrivalText {
 }
 
 impl Window3D for NeuroNetArrivalText {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -303,21 +303,21 @@ impl Window3D for NeuroNetArrivalText {
         text.set_custom_color(InterfaceColors::light_green(), true);
         text.hide();
         self.set_offset(Vec3::new(0.0, 0.0, -1.0));
-        self.move_to(self.window3_d_base().transform.get().translation);
+        self.move_to(self.window3d_base().transform.get().translation);
         self.show_time_left.set(2.0);
         self.delay.set(4.0);
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
         if NeuroNet::is_window_open() {
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
             return;
         }
         let text = self.text();
-        let visible = &text.window3_d_base().visible;
+        let visible = &text.window3d_base().visible;
         if self.shows_system_name.get() {
             if Letterbox::is_on() {
                 text.hide();
@@ -333,7 +333,7 @@ impl Window3D for NeuroNetArrivalText {
             && shown
             && (objective_shown() || HudReceiver::is_speaker_shown())
         {
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
             return;
         }
         self.update_own();
@@ -349,7 +349,7 @@ impl Window3D for NeuroNetArrivalText {
             self.show_time_left
                 .set((self.show_time_left.get() as f64 - FrameTiming::get_delta()) as f32);
             if self.show_time_left.get() < 0.0 {
-                WindowManager::destroy(Some(&self.window3_d_rc()));
+                WindowManager::destroy(Some(&self.window3d_rc()));
                 return;
             }
         }

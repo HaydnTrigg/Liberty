@@ -451,7 +451,7 @@ pub fn rich_text_edit_window_update<This: RichTextEditWindow + ?Sized>(this: &Th
 
 pub fn rich_text_edit_window_draw<This: RichTextEditWindow + ?Sized>(this: &This) {
     base_rich_text_window_draw(this);
-    if !this.window3_d_base().visible.get() || !is_key_handler(this) {
+    if !this.window3d_base().visible.get() || !is_key_handler(this) {
         return;
     }
 
@@ -539,7 +539,7 @@ pub fn rich_text_edit_window_handle_key<This: RichTextEditWindow + ?Sized>(
     this: &This,
     state: &Rc<dyn KeyMapState>,
 ) -> bool {
-    if !this.window3_d_base().active.get() {
+    if !this.window3d_base().active.get() {
         return false;
     }
     let state = state.key_map_state_base();
@@ -617,7 +617,7 @@ pub fn rich_text_edit_window_handle_key<This: RichTextEditWindow + ?Sized>(
             }
         }
         VirtualKey::Escape => {
-            if let Some(parent) = this.window3_d_base().parent() {
+            if let Some(parent) = this.window3d_base().parent() {
                 parent.handle_command(
                     WindowCommand::EditCancelled,
                     Some(&this.window_control_rc()),
@@ -627,7 +627,7 @@ pub fn rich_text_edit_window_handle_key<This: RichTextEditWindow + ?Sized>(
             return true;
         }
         VirtualKey::Return => {
-            if let Some(parent) = this.window3_d_base().parent() {
+            if let Some(parent) = this.window3d_base().parent() {
                 parent.handle_command(
                     WindowCommand::EditEntered,
                     Some(&this.window_control_rc()),
@@ -645,7 +645,7 @@ pub fn rich_text_edit_window_handle_character<This: RichTextEditWindow + ?Sized>
     this: &This,
     state: &Rc<dyn KeyMapState>,
 ) -> bool {
-    if !this.window3_d_base().active.get() {
+    if !this.window3d_base().active.get() {
         return false;
     }
 
@@ -677,7 +677,7 @@ pub fn rich_text_edit_window_on_mouse_button<This: RichTextEditWindow + ?Sized>(
     this: &This,
     mouse_event: &Rc<WindowEvent>,
 ) -> bool {
-    if let Some(parent) = this.window3_d_base().parent() {
+    if let Some(parent) = this.window3d_base().parent() {
         return parent.on_mouse_button(mouse_event);
     }
     window_control_on_mouse_button(this, mouse_event)
@@ -693,10 +693,10 @@ impl LinkTree<dyn Window3D> for RichTextEditWindowBase {
 }
 
 impl Window3D for RichTextEditWindowBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

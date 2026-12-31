@@ -222,10 +222,10 @@ impl LinkTree<dyn Window3D> for ChatTextInputDisplay {
 }
 
 impl Window3D for ChatTextInputDisplay {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -300,8 +300,8 @@ impl Window3D for ChatTextInputDisplay {
         let half_size = Vec3::new(base.width.get() * 0.5, base.height.get() * 0.5, 0.0);
         self.window_control_base().size.set(half_size);
         self.window_control_base().mouse_area_offset.set(half_size);
-        self.window3_d_base().z_order.set(7);
-        self.window3_d_base().layer.set(NeuroNet::TOP_LAYER);
+        self.window3d_base().z_order.set(7);
+        self.window3d_base().layer.set(NeuroNet::TOP_LAYER);
         result
     }
     fn on_close(&self) {
@@ -340,7 +340,7 @@ impl Window3D for ChatTextInputDisplay {
         }
         let base = self.base_rich_text_window_base();
         self.background.draw(
-            self.window3_d_base().transform.get(),
+            self.window3d_base().transform.get(),
             base.width.get(),
             base.height.get(),
         );
@@ -396,7 +396,7 @@ impl RichTextEditWindow for ChatTextInputDisplay {
     }
     fn handle_key(&self, state: &Rc<dyn KeyMapState>) -> bool {
         let key_state = state.key_map_state_base();
-        if key_state.down.get() && self.window3_d_base().active.get() {
+        if key_state.down.get() && self.window3d_base().active.get() {
             match key_state.key.get() {
                 VirtualKey::Return => {
                     if self.get_length() > 0 {

@@ -9,8 +9,8 @@ use crate::interface::Window3DBase;
 use crate::interface::WindowObject;
 use crate::interface::WindowObjectBase;
 use crate::interface::window_object_move_to;
-use crate::interface::window3_d_place;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_place;
+use crate::interface::window3d_setup;
 use glam::{Affine3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
@@ -52,10 +52,10 @@ impl LinkTree<dyn Window3D> for UIWindowObject {
 }
 
 impl Window3D for UIWindowObject {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -81,7 +81,7 @@ impl Window3D for UIWindowObject {
 
         let mut placed = Affine3::IDENTITY;
         placed.translation = position;
-        window3_d_place(self, placed);
+        window3d_place(self, placed);
     }
     fn setup(
         &self,
@@ -102,7 +102,7 @@ impl Window3D for UIWindowObject {
         if !self.base.object.load(file.as_deref(), None, false) {
             return false;
         }
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
 
     fn on_close(&self) {

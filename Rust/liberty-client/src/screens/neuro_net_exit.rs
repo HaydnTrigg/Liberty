@@ -25,7 +25,7 @@ use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetPause;
@@ -78,7 +78,7 @@ impl NeuroNetExit {
     fn close(&self) {
         NeuroNetPause::resume(self.mouse_shown.get());
         self.release_mouse();
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn quit(&self) {
         self.close();
@@ -114,10 +114,10 @@ impl LinkTree<dyn Window3D> for NeuroNetExit {
 }
 
 impl Window3D for NeuroNetExit {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -157,19 +157,17 @@ impl Window3D for NeuroNetExit {
             .set_text_ids(ResourceStrings::IDS_YES_ANSWER);
         controls.button_texts[Self::NO_BUTTON as usize]
             .set_text_ids(ResourceStrings::IDS_NO_ANSWER);
-        self.window3_d_base()
+        self.window3d_base()
             .z_order
             .set(GeneralDialogs::DIALOG_Z_ORDER);
-        self.window3_d_base()
-            .layer
-            .set(GeneralDialogs::DIALOG_LAYER);
+        self.window3d_base().layer.set(GeneralDialogs::DIALOG_LAYER);
         self.mouse_shown.set(NeuroNetPause::suspend());
         KeyMap::push_handler(self.event_handler_rc());
         self.add(UserCommand::Yes);
         self.add(UserCommand::No);
         self.add(UserCommand::Cancel);
         self.add(UserCommand::Enter);
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
@@ -204,7 +202,7 @@ impl WindowControl for NeuroNetExit {
     }
     fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
-        self.move_to(self.window3_d_base().transform.get().translation);
+        self.move_to(self.window3d_base().transform.get().translation);
     }
     fn handle_message(
         &self,

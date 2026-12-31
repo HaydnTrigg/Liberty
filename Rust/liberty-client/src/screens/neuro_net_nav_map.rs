@@ -71,8 +71,8 @@ use crate::interface::window_control_delete;
 use crate::interface::window_control_hit_test;
 use crate::interface::window_control_move_to;
 use crate::interface::window_size_hit;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::InfocardMap;
 use crate::screens::JumpRoute;
 use crate::screens::NavMapMode;
@@ -191,7 +191,7 @@ thread_local! {
 }
 
 fn draw_visible<T: Window3D + ?Sized>(window: &Rc<T>) {
-    if window.window3_d_base().visible.get() {
+    if window.window3d_base().visible.get() {
         window.draw();
     }
 }
@@ -2898,7 +2898,7 @@ impl NeuroNetNavMap {
     fn show_mission(&self) {
         let controls = self.controls();
         let abort = [controls.abort_button.clone(), controls.abort_text.clone()];
-        let mission_text_visible = &controls.mission_text.window3_d_base().visible;
+        let mission_text_visible = &controls.mission_text.window3d_base().visible;
         let Some(first) = Player::get_objectives() else {
             Self::set_hidden_read_only_span_bool(&abort, true);
             controls.mission_title.replace_text(Some(" "));
@@ -2936,7 +2936,7 @@ impl NeuroNetNavMap {
             },
             NeuroNet::BUFFER_SIZE,
         ));
-        controls.mission_text.window3_d_base().visible.set(true);
+        controls.mission_text.window3d_base().visible.set(true);
         Self::set_rich_text_text(&controls.mission_text, &text);
         Self::set_hidden_read_only_span_bool(
             &[
@@ -2960,11 +2960,11 @@ impl NeuroNetNavMap {
             true,
         );
         Self::set_rich_text_text(&controls.mission_text, "");
-        controls.mission_text.window3_d_base().visible.set(false);
+        controls.mission_text.window3d_base().visible.set(false);
         for row in &controls.row_texts {
             row.replace_text(Some(""));
         }
-        controls.row_scroll.window3_d_base().active.set(false);
+        controls.row_scroll.window3d_base().active.set(false);
 
         let mission = Player::get_objectives();
         if mission.is_none_or(|mission| mission.mission_type.get() == MissionKind::Story) {
@@ -2989,7 +2989,7 @@ impl NeuroNetNavMap {
             controls.row_scroll.set_scroll_range(0, listed - 1);
             controls
                 .row_scroll
-                .window3_d_base()
+                .window3d_base()
                 .active
                 .set(listed > Self::INFO_ROW_COUNT);
             if self.first_row_entry.get() >= listed {
@@ -3149,16 +3149,16 @@ impl NeuroNetNavMap {
         ];
         let shown = buttons
             .iter()
-            .any(|button| button.window3_d_base().visible.get())
+            .any(|button| button.window3d_base().visible.get())
             || controls
                 .row_frames
                 .iter()
-                .any(|frame| frame.window3_d_base().visible.get())
+                .any(|frame| frame.window3d_base().visible.get())
             || controls
                 .row_texts
                 .iter()
-                .any(|text| text.window3_d_base().visible.get())
-            || controls.mission_text.window3_d_base().visible.get();
+                .any(|text| text.window3d_base().visible.get())
+            || controls.mission_text.window3d_base().visible.get();
         if shown != self.panels_shown.get() {
             self.slide_panels(shown);
         }
@@ -3386,7 +3386,7 @@ impl NeuroNetNavMap {
             system_text.replace_text(system_name.as_deref());
         }
         let extra = entries.len() as i32 - Self::LIST_ROW_COUNT;
-        let scroll = controls.list_scroll.window3_d_base();
+        let scroll = controls.list_scroll.window3d_base();
         scroll.active.set(extra > 0);
         scroll.visible.set(extra > 0);
         if extra > 0 {
@@ -4721,10 +4721,10 @@ impl LinkTree<dyn Window3D> for NeuroNetNavMap {
 }
 
 impl Window3D for NeuroNetNavMap {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -4828,13 +4828,13 @@ impl Window3D for NeuroNetNavMap {
         self.hide();
         self.set_offset(Vec3::new(0.624, -0.23, -0.22));
         self.move_to(self.base.base.transform.get().translation);
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
-        window3_d_update(self);
+        window3d_update(self);
         self.update_moves();
         self.update_panels();
 
@@ -4843,7 +4843,7 @@ impl Window3D for NeuroNetNavMap {
         if self.moving.get() {
             shown = false;
         }
-        if shown != controls.ship_button.window3_d_base().visible.get() {
+        if shown != controls.ship_button.window3d_base().visible.get() {
             controls.ship_button.set_shown(shown);
         }
 
@@ -5109,8 +5109,8 @@ impl Window3D for NeuroNetNavMap {
         _value: i32,
     ) -> bool {
         if command == WindowCommand::Show {
-            if let Some(parent) = self.window3_d_base().parent() {
-                self.move_to(parent.window3_d_base().transform.get().translation);
+            if let Some(parent) = self.window3d_base().parent() {
+                self.move_to(parent.window3d_base().transform.get().translation);
             }
             self.open();
             self.move_time.set(self.move_duration.get());
@@ -5131,7 +5131,7 @@ impl Window3D for NeuroNetNavMap {
         }
         if command == WindowCommand::Hide {
             self.hide();
-            let window = self.window3_d_rc();
+            let window = self.window3d_rc();
             WindowManager::set_parent(Some(&window), None);
             WindowManager::destroy(Some(&window));
             return true;
@@ -5181,7 +5181,7 @@ impl Window3D for NeuroNetNavMap {
             || (!self.panels_shown.get()
                 && controls
                     .clear_waypoints_button
-                    .window3_d_base()
+                    .window3d_base()
                     .visible
                     .get())
         {
@@ -5279,7 +5279,7 @@ impl Window3D for NeuroNetNavMap {
         if !self.is_view_universe() && Self::labels_shown() {
             self.draw_labels();
         }
-        if controls.popup_bridge.window3_d_base().visible.get() {
+        if controls.popup_bridge.window3d_base().visible.get() {
             NeuroNet::flush_controls();
         }
         self.drawn.set(true);
@@ -5326,7 +5326,7 @@ impl Window3D for NeuroNetNavMap {
             draw_visible(window);
         }
 
-        let is_visible = |text: &Rc<dyn TextControl>| text.window3_d_base().visible.get();
+        let is_visible = |text: &Rc<dyn TextControl>| text.window3d_base().visible.get();
         if mode == NavMapMode::Bases {
             let mouse = Mouse::position();
             let mut direction =
@@ -6022,7 +6022,7 @@ impl NeuroNetNavMapControlSet {
             Vec3::new(NeuroNetNavMap::PANEL_LEFT + 0.93, -0.06, 0.0),
             true,
         );
-        mission_text.window3_d_base().visible.set(false);
+        mission_text.window3d_base().visible.set(false);
         let infocard = window.create_rich_text(
             Some("NavMapInfoCard"),
             0.43,
@@ -6030,7 +6030,7 @@ impl NeuroNetNavMapControlSet {
             Vec3::new(0.4, -0.02, 0.0),
             true,
         );
-        infocard.window3_d_base().visible.set(false);
+        infocard.window3d_base().visible.set(false);
         let mission_title = window.create_text(
             Some("NavMapInfoTitle"),
             TextSpec {

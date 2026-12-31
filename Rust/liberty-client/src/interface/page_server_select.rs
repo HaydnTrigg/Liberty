@@ -707,7 +707,7 @@ impl PageServerSelect {
         let controls = self.controls();
         let mut row = 0;
         let any = controls.table.get_selection(&mut row) || self.selected.get() != Self::NO_SERVER;
-        controls.connect.window3_d_base().active.set(any);
+        controls.connect.window3d_base().active.set(any);
         controls.connect.enabled.set(any);
     }
     pub fn set_tips(&self, value: bool) {
@@ -893,10 +893,10 @@ impl LinkTree<dyn Window3D> for PageServerSelect {
 }
 
 impl Window3D for PageServerSelect {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -1184,7 +1184,7 @@ impl Window3D for PageServerSelect {
         self.server_info_box_position.set(
             controls
                 .server_info_box
-                .window3_d_base()
+                .window3d_base()
                 .transform
                 .get()
                 .translation,
@@ -1192,7 +1192,7 @@ impl Window3D for PageServerSelect {
         self.server_select_box_position.set(
             controls
                 .server_select_box
-                .window3_d_base()
+                .window3d_base()
                 .transform
                 .get()
                 .translation,
@@ -1301,7 +1301,7 @@ impl Window3D for PageServerSelect {
                     self.set_tips(false);
                     let this = self.rc();
                     Modal::run(async move {
-                        if !ServerFilter::run_dialog(Some(&this.window3_d_rc()), Some(&this.filter))
+                        if !ServerFilter::run_dialog(Some(&this.window3d_rc()), Some(&this.filter))
                             .await
                         {
                             user32::post_quit_message(0);
@@ -1495,7 +1495,7 @@ impl PageServerSelectControlSet {
         let version: Rc<dyn TextControl> = WindowManager::require_new_window::<TextControlBase>(
             Some("Version"),
             "TextControl",
-            Some(&page.window3_d_rc()),
+            Some(&page.window3d_rc()),
             None,
         );
         Rc::new_cyclic(|this| Self {

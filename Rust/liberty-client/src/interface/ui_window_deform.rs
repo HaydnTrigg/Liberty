@@ -10,11 +10,11 @@ use crate::interface::UIPage;
 use crate::interface::Window3D;
 use crate::interface::Window3DBase;
 use crate::interface::WindowManager;
-use crate::interface::window3_d_delete;
-use crate::interface::window3_d_draw;
-use crate::interface::window3_d_place;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_delete;
+use crate::interface::window3d_draw;
+use crate::interface::window3d_place;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
 use liberty_engine::cameras::ViewPane;
@@ -117,21 +117,21 @@ impl LinkTree<dyn Window3D> for UIWindowDeform {
 }
 
 impl Window3D for UIWindowDeform {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
         self.release_character();
         self.character.delete();
-        window3_d_delete(self);
+        window3d_delete(self);
     }
     fn move_to(&self, position: Vec3) {
-        let mut transform = self.window3_d_base().transform.get();
+        let mut transform = self.window3d_base().transform.get();
         transform.translation = position;
-        self.window3_d_base().transform.set(transform);
+        self.window3d_base().transform.set(transform);
         if self.character.is_valid() {
             self.place_character();
             self.character.advance(0.0);
@@ -143,9 +143,9 @@ impl Window3D for UIWindowDeform {
         let mut placed = placement;
         placed.translation =
             placement.translation + placement.matrix3 * Vec3::new(width * 0.5, height * -0.5, 0.0);
-        window3_d_place(self, placed);
+        window3d_place(self, placed);
 
-        let transform = self.window3_d_base().transform.get();
+        let transform = self.window3d_base().transform.get();
         let top_left = transform.transform_point3(Vec3::new(width * -0.5, height * 0.5, 0.0));
         let bottom_right = transform.transform_point3(Vec3::new(width * 0.5, height * -0.5, 0.0));
 
@@ -181,7 +181,7 @@ impl Window3D for UIWindowDeform {
         let size_parameters =
             setup.map(|setup| UIPage::size_parameters(setup.clone() as Rc<dyn Any>));
 
-        window3_d_setup(self, parent, setup);
+        window3d_setup(self, parent, setup);
         if let Some(size_parameters) = size_parameters {
             self.box_width
                 .set(size_parameters.ui_page_size_parameters_base().width.get());
@@ -191,7 +191,7 @@ impl Window3D for UIWindowDeform {
         true
     }
     fn update(&self) {
-        window3_d_update(self);
+        window3d_update(self);
 
         if self.character.is_valid() {
             self.character.advance(FrameTiming::get_delta() as f32);
@@ -218,6 +218,6 @@ impl Window3D for UIWindowDeform {
             OpenGl::set_camera(Some(&window_camera));
             OpenGl::set_viewport_to_camera(Some(&window_camera));
         }
-        window3_d_draw(self);
+        window3d_draw(self);
     }
 }

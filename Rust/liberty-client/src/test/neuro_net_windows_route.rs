@@ -161,7 +161,7 @@ impl NeuroNetWindowsRoute {
     }
     fn is_shown(asked: &Window) -> bool {
         WindowManager::find(Some(asked.name))
-            .is_some_and(|window| window.window3_d_base().visible.get())
+            .is_some_and(|window| window.window3d_base().visible.get())
     }
     fn is_open(asked: &Window) -> bool {
         if asked.key_map_event != UserCommand::None {

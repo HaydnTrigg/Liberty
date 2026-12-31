@@ -77,16 +77,16 @@ impl LinkTree<dyn Window3D> for MessageWindow {
 }
 
 impl Window3D for MessageWindow {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base.base
     }
     fn anchor(&self) -> Option<Vec2> {
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         (base.parent().is_none()
             && base.transform.get().translation == Chat::MESSAGE_POSITION_DEFAULT)
             .then_some(anchor::TOP_LEFT)
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

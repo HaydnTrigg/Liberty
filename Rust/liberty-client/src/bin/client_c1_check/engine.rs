@@ -720,7 +720,7 @@ fn dump_source(out: &mut String, name: &str, source: &dyn SoundSource) {
         b(source.is_paused()),
         b(source.is_on()),
         b(source.is_looping()),
-        b(source.is3_d())
+        b(source.is3d())
     );
     let _ = writeln!(
         out,

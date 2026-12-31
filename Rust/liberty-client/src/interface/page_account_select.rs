@@ -195,10 +195,10 @@ impl LinkTree<dyn Window3D> for PageAccountSelect {
 }
 
 impl Window3D for PageAccountSelect {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -308,7 +308,7 @@ impl Window3D for PageAccountSelect {
         self.account_box_position.set(
             controls
                 .account_box
-                .window3_d_base()
+                .window3d_base()
                 .transform
                 .get()
                 .translation,

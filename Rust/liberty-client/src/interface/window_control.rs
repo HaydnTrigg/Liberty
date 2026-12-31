@@ -55,10 +55,10 @@ use crate::interface::WireButtonSpec;
 use crate::interface::WireStaticControl;
 use crate::interface::WireStaticControlBase;
 use crate::interface::window_size_hit;
-use crate::interface::window3_d_delete;
-use crate::interface::window3_d_draw;
-use crate::interface::window3_d_on_close;
-use crate::interface::window3_d_turn_to;
+use crate::interface::window3d_delete;
+use crate::interface::window3d_draw;
+use crate::interface::window3d_on_close;
+use crate::interface::window3d_turn_to;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
 use glam::{Affine3, Mat3, Vec3};
@@ -182,7 +182,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     fn window_control_base(&self) -> &WindowControlBase;
     fn window_control_rc(&self) -> Rc<dyn WindowControl>;
     fn get_position(&self) -> Vec3 {
-        self.window3_d_base().transform.get().translation + self.window_control_base().offset.get()
+        self.window3d_base().transform.get().translation + self.window_control_base().offset.get()
     }
     fn get_parent_hardpoint(&self, name: Option<&str>, hardpoint: &mut Affine3) {
         *hardpoint = Affine3::IDENTITY;
@@ -215,7 +215,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
         let mut mouse_area = match base.object.instance() {
             Some(instance) if base.object.is_valid() => instance.transform(),
             _ => Affine3::from_translation(
-                self.window3_d_base().transform.get().translation + base.offset.get(),
+                self.window3d_base().transform.get().translation + base.offset.get(),
             ),
         };
         mouse_area.translation += base.mouse_area_offset.get();
@@ -242,7 +242,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
                     return hit;
                 }
             }
-            let window = self.window3_d_base();
+            let window = self.window3d_base();
             if base.tool_tip.get() != StringId::None && window.active.get() && window.visible.get()
             {
                 self.show_tool_tip();
@@ -288,7 +288,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
         window_control_find_child(self, name)
     }
     fn set_hidden(&self, hidden: bool) {
-        for window in self.window3_d_base().children() {
+        for window in self.window3d_base().children() {
             if let Some(control) = window.as_control() {
                 control.set_shown(!hidden);
             }
@@ -309,7 +309,7 @@ pub trait WindowControl: Window3D + IDataViewOwner {
     where
         Self: Sized,
     {
-        WindowManager::require_new_window(name, r#type, Some(&self.window3_d_rc()), setup)
+        WindowManager::require_new_window(name, r#type, Some(&self.window3d_rc()), setup)
     }
     fn create_button_control(
         &self,
@@ -551,14 +551,14 @@ pub trait WindowControl: Window3D + IDataViewOwner {
 pub(crate) fn parent_control<This: Window3D + ?Sized>(
     this: &This,
 ) -> Option<Rc<dyn WindowControl>> {
-    this.window3_d_base()
+    this.window3d_base()
         .parent()
         .and_then(|parent| parent.as_control())
 }
 
 pub(crate) fn move_to_parent<This: Window3D + ?Sized>(this: &This) {
-    if let Some(parent) = this.window3_d_base().parent() {
-        parent.move_to(parent.window3_d_base().transform.get().translation);
+    if let Some(parent) = this.window3d_base().parent() {
+        parent.move_to(parent.window3d_base().transform.get().translation);
     }
 }
 
@@ -572,10 +572,10 @@ pub(crate) fn parent_hardpoint<This: WindowControl + ?Sized>(
 }
 
 pub(crate) fn move_children<This: Window3D + ?Sized>(this: &This) {
-    let mut window = this.window3_d_base().child();
+    let mut window = this.window3d_base().child();
     while let Some(current) = window {
-        current.move_to(this.window3_d_base().transform.get().translation);
-        window = current.window3_d_base().next();
+        current.move_to(this.window3d_base().transform.get().translation);
+        window = current.window3d_base().next();
     }
 }
 
@@ -597,7 +597,7 @@ fn new_child<T: WindowCast, This: Window3D + ?Sized>(
     r#type: &str,
     setup: Option<&Rc<dyn IWindowSetup>>,
 ) -> Rc<T> {
-    WindowManager::require_new_window(name, r#type, Some(&this.window3_d_rc()), setup)
+    WindowManager::require_new_window(name, r#type, Some(&this.window3d_rc()), setup)
 }
 
 fn scroll_parameters(
@@ -619,7 +619,7 @@ fn scroll_parameters(
 }
 
 fn delete_children<This: Window3D + ?Sized>(this: &This) {
-    while let Some(window) = this.window3_d_base().child() {
+    while let Some(window) = this.window3d_base().child() {
         window.on_close();
         window.delete();
     }
@@ -635,20 +635,20 @@ pub fn window_control_delete<This: WindowControl + ?Sized>(this: &This) {
     let base = this.window_control_base();
     if base.has_capture.get() {
         base.has_capture.set(false);
-        WindowManager::release_capture(Some(&this.window3_d_rc()));
+        WindowManager::release_capture(Some(&this.window3d_rc()));
     }
 
     base.object.release();
     delete_children(this);
-    window3_d_on_close(this);
+    window3d_on_close(this);
     base.object.delete();
-    window3_d_delete(this);
+    window3d_delete(this);
 }
 
 pub fn window_control_on_close<This: WindowControl + ?Sized>(this: &This) {
     this.window_control_base().object.release();
     delete_children(this);
-    window3_d_on_close(this);
+    window3d_on_close(this);
 }
 
 pub fn window_control_set_model<This: WindowControl + ?Sized>(
@@ -668,7 +668,7 @@ pub fn window_control_set_model<This: WindowControl + ?Sized>(
     }
     if let Some(instance) = base.object.instance() {
         instance.set_transform(Affine3::from_translation(
-            base.offset.get() + this.window3_d_base().transform.get().translation,
+            base.offset.get() + this.window3d_base().transform.get().translation,
         ));
         instance.update_joints();
     }
@@ -691,7 +691,7 @@ pub fn window_control_read_ini<This: WindowControl + ?Sized>(this: &This, file: 
                 && let Some(instance) = base.object.instance()
             {
                 instance.set_position(
-                    base.offset.get() + this.window3_d_base().transform.get().translation,
+                    base.offset.get() + this.window3d_base().transform.get().translation,
                 );
                 instance.update_joints();
             }
@@ -700,7 +700,7 @@ pub fn window_control_read_ini<This: WindowControl + ?Sized>(this: &This, file: 
         } else if ini.is_value("no_z_enable") {
             base.z_enable.set(ini.get_number(0) != 0.0);
         } else if ini.is_value("z_order") {
-            this.window3_d_base()
+            this.window3d_base()
                 .z_order
                 .set(FloatConversion::double_to_int(ini.get_number(0)) as u32);
         } else if ini.is_value("tooltip") {
@@ -719,7 +719,7 @@ pub fn window_control_read_ini<This: WindowControl + ?Sized>(this: &This, file: 
                 WindowManager::create_window(
                     Some(name),
                     Some(class_name),
-                    Some(&this.window3_d_rc()),
+                    Some(&this.window3d_rc()),
                     Some(&(setup.clone() as Rc<dyn IWindowSetup>)),
                 );
                 ini = setup.take_reader();
@@ -733,17 +733,17 @@ pub fn window_control_set_offset<This: WindowControl + ?Sized>(this: &This, offs
     let base = this.window_control_base();
     let delta = offset - base.offset.get();
     base.offset.set(offset);
-    let mut window = this.window3_d_base().child();
+    let mut window = this.window3d_base().child();
     while let Some(current) = window {
         if let Some(control) = current.as_control() {
             control.move_hardpoint(delta);
         }
-        window = current.window3_d_base().next();
+        window = current.window3d_base().next();
     }
 
-    let position = match this.window3_d_base().parent() {
-        Some(parent) => parent.window3_d_base().transform.get().translation,
-        None => this.window3_d_base().transform.get().translation,
+    let position = match this.window3d_base().parent() {
+        Some(parent) => parent.window3d_base().transform.get().translation,
+        None => this.window3d_base().transform.get().translation,
     };
     this.move_to(position);
 }
@@ -752,7 +752,7 @@ pub fn window_control_capture_mouse<This: WindowControl + ?Sized>(this: &This) {
     let base = this.window_control_base();
     if !base.has_capture.get() {
         base.has_capture.set(true);
-        WindowManager::set_capture_window3_d(this.window3_d_rc());
+        WindowManager::set_capture_window3d(this.window3d_rc());
     }
 }
 
@@ -760,7 +760,7 @@ pub fn window_control_release_mouse<This: WindowControl + ?Sized>(this: &This) {
     let base = this.window_control_base();
     if base.has_capture.get() {
         base.has_capture.set(false);
-        WindowManager::release_capture(Some(&this.window3_d_rc()));
+        WindowManager::release_capture(Some(&this.window3d_rc()));
     }
 }
 
@@ -771,7 +771,7 @@ pub fn window_control_hit_test<This: WindowControl + ?Sized>(this: &This, mouse:
 pub fn window_control_show_tool_tip<This: WindowControl + ?Sized>(this: &This) {
     let tip = ToolTipInfo::new();
     tip.id.set(WindowControlBase::tool_tip_object_id(
-        &(this.window3_d_rc() as Rc<dyn Any>),
+        &(this.window3d_rc() as Rc<dyn Any>),
         0,
     ));
     tip.text_id.set(this.window_control_base().tool_tip.get());
@@ -788,7 +788,7 @@ pub fn window_control_on_mouse_button<This: WindowControl + ?Sized>(
 
 pub fn window_control_draw<This: WindowControl + ?Sized>(this: &This) {
     this.draw_model();
-    window3_d_draw(this);
+    window3d_draw(this);
 }
 
 pub fn window_control_handle_command<This: WindowControl + ?Sized>(
@@ -798,8 +798,8 @@ pub fn window_control_handle_command<This: WindowControl + ?Sized>(
     _value: i32,
 ) -> bool {
     if command == WindowCommand::Show {
-        if let Some(parent) = this.window3_d_base().parent() {
-            this.move_to(parent.window3_d_base().transform.get().translation);
+        if let Some(parent) = this.window3d_base().parent() {
+            this.move_to(parent.window3d_base().transform.get().translation);
         }
         this.show();
         return true;
@@ -822,28 +822,28 @@ pub fn window_control_move_to<This: WindowControl + ?Sized>(this: &This, positio
 }
 
 pub fn window_control_turn_to<This: WindowControl + ?Sized>(this: &This, orientation: Mat3) {
-    window3_d_turn_to(this, orientation);
+    window3d_turn_to(this, orientation);
     if let Some(instance) = this.window_control_base().object.instance() {
         instance.set_orientation(orientation);
         instance.update_joints();
     }
-    let mut window = this.window3_d_base().child();
+    let mut window = this.window3d_base().child();
     while let Some(current) = window {
         current.turn_to(orientation);
-        window = current.window3_d_base().next();
+        window = current.window3d_base().next();
     }
 }
 
 pub fn window_control_update_hardpoint<This: WindowControl + ?Sized>(this: &This) {
-    let mut window = this.window3_d_base().child();
+    let mut window = this.window3d_base().child();
     while let Some(current) = window {
         if let Some(control) = current.as_control() {
             control.update_hardpoint();
         }
-        window = current.window3_d_base().next();
+        window = current.window3d_base().next();
     }
 
-    if let Some(parent) = this.window3_d_base().parent() {
+    if let Some(parent) = this.window3d_base().parent() {
         let base = this.window_control_base();
         let mut transform = Affine3::IDENTITY;
         if let Some(control) = parent.as_control() {
@@ -885,12 +885,12 @@ pub fn window_control_find_child<This: WindowControl + ?Sized>(
     this: &This,
     name: Option<&str>,
 ) -> Option<Rc<dyn WindowControl>> {
-    let mut window = this.window3_d_base().child();
+    let mut window = this.window3d_base().child();
     while let Some(current) = window {
-        if current.window3_d_base().name.borrow().as_deref() == name {
+        if current.window3d_base().name.borrow().as_deref() == name {
             return current.as_control();
         }
-        window = current.window3_d_base().next();
+        window = current.window3d_base().next();
     }
     None
 }
@@ -899,7 +899,7 @@ pub fn window_control_set_model_offset<This: WindowControl + ?Sized>(this: &This
     let base = this.window_control_base();
     base.offset.set(offset);
     if let Some(instance) = base.object.instance() {
-        instance.set_position(offset + this.window3_d_base().transform.get().translation);
+        instance.set_position(offset + this.window3d_base().transform.get().translation);
         instance.update_joints();
     }
 }
@@ -1009,10 +1009,10 @@ impl LinkTree<dyn Window3D> for WindowControlBase {
 }
 
 impl Window3D for WindowControlBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

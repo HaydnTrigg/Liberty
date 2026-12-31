@@ -33,8 +33,8 @@ use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::KnowledgeMap;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
@@ -172,7 +172,7 @@ impl NeuroNetMissionVendor {
     }
     pub fn close(&self) {
         NavBar::resume_pending_entry(false);
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     pub fn build_list(&self) {
         let controller = LocationController::instance();
@@ -199,15 +199,12 @@ impl NeuroNetMissionVendor {
 
         for mission_index in self.first_row.get()..self.mission_count.get() {
             let mission = &missions[mission_index as usize];
-            board.row_icons[row].window3_d_base().active.set(true);
-            board.row_icon_frames[row].window3_d_base().active.set(true);
-            board.row_boxes[row].window3_d_base().active.set(true);
-            board.row_destinations[row]
-                .window3_d_base()
-                .active
-                .set(true);
-            board.row_titles[row].window3_d_base().active.set(true);
-            board.row_rewards[row].window3_d_base().active.set(true);
+            board.row_icons[row].window3d_base().active.set(true);
+            board.row_icon_frames[row].window3d_base().active.set(true);
+            board.row_boxes[row].window3d_base().active.set(true);
+            board.row_destinations[row].window3d_base().active.set(true);
+            board.row_titles[row].window3d_base().active.set(true);
+            board.row_rewards[row].window3d_base().active.set(true);
             board.row_icons[row].show();
             board.row_icon_frames[row].show();
             board.row_boxes[row].show();
@@ -238,18 +235,15 @@ impl NeuroNetMissionVendor {
         }
 
         for row in row..Self::ROW_COUNT as usize {
-            board.row_icons[row].window3_d_base().active.set(false);
-            board.row_icon_frames[row]
-                .window3_d_base()
-                .active
-                .set(false);
-            board.row_boxes[row].window3_d_base().active.set(false);
+            board.row_icons[row].window3d_base().active.set(false);
+            board.row_icon_frames[row].window3d_base().active.set(false);
+            board.row_boxes[row].window3d_base().active.set(false);
             board.row_destinations[row]
-                .window3_d_base()
+                .window3d_base()
                 .active
                 .set(false);
-            board.row_titles[row].window3_d_base().active.set(false);
-            board.row_rewards[row].window3_d_base().active.set(false);
+            board.row_titles[row].window3d_base().active.set(false);
+            board.row_rewards[row].window3d_base().active.set(false);
             board.row_icons[row].hide();
             board.row_icon_frames[row].hide();
             board.row_boxes[row].hide();
@@ -370,10 +364,10 @@ impl LinkTree<dyn Window3D> for NeuroNetMissionVendor {
 }
 
 impl Window3D for NeuroNetMissionVendor {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -493,7 +487,7 @@ impl Window3D for NeuroNetMissionVendor {
                 true,
             );
             self.add_cancel();
-            return window3_d_setup(self, parent, setup);
+            return window3d_setup(self, parent, setup);
         }
 
         let board = NeuroNetMissionVendorMissionBoard::new(&self.rc(), background);
@@ -508,13 +502,13 @@ impl Window3D for NeuroNetMissionVendor {
         self.build_list();
         self.select_mission();
         self.add_cancel();
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
-        window3_d_update(self);
+        window3d_update(self);
         if self.mission_accepted.get() {
             self.mission_accepted.set(false);
             self.close();
@@ -541,8 +535,8 @@ impl Window3D for NeuroNetMissionVendor {
                 same_object(control.as_ref(), Some(&board.row_icon_frames[row as usize]))
                     || same_object(control.as_ref(), Some(&board.row_boxes[row as usize]))
             };
-            for window in self.window3_d_base().children() {
-                let z_order = &window.window3_d_base().z_order;
+            for window in self.window3d_base().children() {
+                let z_order = &window.window3d_base().z_order;
                 z_order.set(NeuroNet::ORDER_CONTROLS);
                 if (0..Self::ROW_COUNT).contains(&hovered_row) && is_row(&window, hovered_row) {
                     z_order.set(NeuroNet::ORDER_HOVER);
@@ -558,12 +552,12 @@ impl Window3D for NeuroNetMissionVendor {
             share_button_sides(&board.row_boxes);
             board
                 .background
-                .window3_d_base()
+                .window3d_base()
                 .z_order
                 .set(NeuroNet::ORDER_BACKGROUND);
             board
                 .mission_text
-                .window3_d_base()
+                .window3d_base()
                 .z_order
                 .set(NeuroNet::ORDER_TEXT);
         }
@@ -579,7 +573,7 @@ impl WindowControl for NeuroNetMissionVendor {
         self.rc()
     }
     fn close_vendor_window(&self) {
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn handle_message(
         &self,

@@ -85,10 +85,10 @@ impl LinkTree<dyn Window3D> for ToggleButtonControl {
 }
 
 impl Window3D for ToggleButtonControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -236,7 +236,7 @@ impl WindowControl for ToggleButtonControl {
         if self.window_control_base().object.instance().is_some()
             && let Some(second) = self.second_model.instance()
         {
-            second.set_position(offset + self.window3_d_base().transform.get().translation);
+            second.set_position(offset + self.window3d_base().transform.get().translation);
             second.update_joints();
         }
         window_control_set_model_offset(self, offset);

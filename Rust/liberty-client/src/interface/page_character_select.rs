@@ -553,13 +553,13 @@ impl PageCharacterSelect {
     pub fn update_buttons(&self) {
         let controls = self.controls();
         let any = *self.selected.borrow() != no_character();
-        controls.load_character.window3_d_base().active.set(any);
-        controls.delete_character.window3_d_base().active.set(any);
+        controls.load_character.window3d_base().active.set(any);
+        controls.delete_character.window3d_base().active.set(any);
         controls.load_character.enabled.set(any);
         controls.delete_character.enabled.set(any);
 
         let room = LoginManager::instance().get_character_count() < 5;
-        controls.new_character.window3_d_base().active.set(room);
+        controls.new_character.window3d_base().active.set(room);
         controls.new_character.enabled.set(room);
     }
     pub fn slide(&self) {
@@ -683,10 +683,10 @@ impl LinkTree<dyn Window3D> for PageCharacterSelect {
 }
 
 impl Window3D for PageCharacterSelect {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -878,7 +878,7 @@ impl Window3D for PageCharacterSelect {
             this.character_box_position.set(
                 controls
                     .character_box
-                    .window3_d_base()
+                    .window3d_base()
                     .transform
                     .get()
                     .translation,
@@ -886,7 +886,7 @@ impl Window3D for PageCharacterSelect {
             this.motd_box_position.set(
                 controls
                     .motd_box
-                    .window3_d_base()
+                    .window3d_base()
                     .transform
                     .get()
                     .translation,
@@ -894,7 +894,7 @@ impl Window3D for PageCharacterSelect {
             this.server_details_box_position.set(
                 controls
                     .server_details_box
-                    .window3_d_base()
+                    .window3d_base()
                     .transform
                     .get()
                     .translation,
@@ -1097,7 +1097,7 @@ impl Window3D for PageCharacterSelect {
                             .name
                             .borrow()
                             .clone();
-                        NeuroNetLoadSave::confirm_delete(Some(&self.window3_d_rc()), &name, None);
+                        NeuroNetLoadSave::confirm_delete(Some(&self.window3d_rc()), &name, None);
                     }
                     return true;
                 }

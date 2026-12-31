@@ -397,7 +397,7 @@ impl ServerFilterFilterItem {
         self.set_check(check.clone());
         check.set_draw_wire(true);
 
-        let parent_window = parent.window3_d_rc();
+        let parent_window = parent.window3d_rc();
         let label: Rc<dyn RichTextWindow> = WindowManager::require_new_window::<RichTextWindowBase>(
             Some(&format!("FilterLabel{count}")),
             "RichTextWin",
@@ -504,7 +504,7 @@ impl ServerFilterServerFilterDialog {
     }
     pub fn close(&self) {
         self.release_mouse();
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     pub fn restore(&self) {
         let filter = self.filter.borrow().clone();
@@ -552,10 +552,10 @@ impl LinkTree<dyn Window3D> for ServerFilterServerFilterDialog {
 }
 
 impl Window3D for ServerFilterServerFilterDialog {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -578,7 +578,7 @@ impl Window3D for ServerFilterServerFilterDialog {
         parent: Option<&Rc<dyn Window3D>>,
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        if !crate::interface::window3_d_setup(self, parent, None) {
+        if !crate::interface::window3d_setup(self, parent, None) {
             return false;
         }
 
@@ -608,7 +608,7 @@ impl Window3D for ServerFilterServerFilterDialog {
         *self.filter.borrow_mut() = Some(filter.clone());
         self.saved.copy_from(&filter);
 
-        let this = self.window3_d_rc();
+        let this = self.window3d_rc();
         let title: Rc<dyn RichTextWindow> = WindowManager::require_new_window::<RichTextWindowBase>(
             Some("FilterTitle"),
             "RichTextWin",

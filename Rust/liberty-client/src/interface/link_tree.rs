@@ -22,7 +22,7 @@ pub trait LinkTreeNode {
 
 impl LinkTreeNode for dyn Window3D {
     fn link_tree_node(&self) -> &LinkTreeBase<Self> {
-        &self.window3_d_base().base
+        &self.window3d_base().base
     }
 }
 

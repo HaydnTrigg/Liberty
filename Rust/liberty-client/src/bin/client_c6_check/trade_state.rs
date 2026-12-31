@@ -131,9 +131,7 @@ pub fn run(scenario: &Scenario, command: &str, a: &[&str]) -> bool {
         ),
         "toggled" => {
             let toggle = ToggleButtonControl::cast_window(
-                &scenario
-                    .control(&scenario.window(a[0]), a[1])
-                    .window3_d_rc(),
+                &scenario.control(&scenario.window(a[0]), a[1]).window3d_rc(),
             )
             .expect("not a toggle button");
             toggle.state.set(!toggle.state.get());
@@ -211,9 +209,7 @@ pub fn run(scenario: &Scenario, command: &str, a: &[&str]) -> bool {
         }
         "edit-text" => {
             let edit = UITextEdit::cast_window(
-                &scenario
-                    .control(&scenario.window(a[0]), a[1])
-                    .window3_d_rc(),
+                &scenario.control(&scenario.window(a[0]), a[1]).window3d_rc(),
             )
             .expect("not a text edit");
             RichTextEditWindow::set_text(&*edit, &a[2..].join(" "));
@@ -913,7 +909,7 @@ fn inventory(scenario: &Scenario, window: &Rc<dyn NeuroNetInventory>) {
         base.show_ship.get() as i32,
         base.refresh_pending.get() as i32
     ));
-    if let Some(dealer) = NeuroNetDealer::cast_window(&window.window3_d_rc()) {
+    if let Some(dealer) = NeuroNetDealer::cast_window(&window.window3d_rc()) {
         scenario.line(&format!(
             "dealer {} {} {} {} {} {}{}",
             dealer.mode.get() as i32,
@@ -960,13 +956,13 @@ fn inventory(scenario: &Scenario, window: &Rc<dyn NeuroNetInventory>) {
 }
 
 fn models(scenario: &Scenario, window: &Rc<dyn Window3D>, depth: usize) {
-    for child in window.window3_d_base().children() {
+    for child in window.window3d_base().children() {
         if let Some(control) = child.as_control() {
             let base = control.window_control_base();
             scenario.line(&format!(
                 "{:width$}{} [{}] {} {}",
                 "",
-                child.window3_d_base().name().unwrap_or_default(),
+                child.window3d_base().name().unwrap_or_default(),
                 base.model_file.borrow(),
                 base.tool_tip.get().0,
                 base.object.instance().is_some() as i32,
@@ -978,7 +974,7 @@ fn models(scenario: &Scenario, window: &Rc<dyn Window3D>, depth: usize) {
 }
 
 fn list_boxes(scenario: &Scenario, window: &Rc<dyn Window3D>) {
-    for child in window.window3_d_base().children() {
+    for child in window.window3d_base().children() {
         let Some(list) = ListBoxBase::cast_window(&child) else {
             continue;
         };

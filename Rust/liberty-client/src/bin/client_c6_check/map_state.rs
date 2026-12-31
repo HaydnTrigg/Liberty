@@ -175,7 +175,7 @@ pub fn run(scenario: &Scenario, command: &str, a: &[&str]) -> bool {
             let tip = ToolTip::with_window(|window| window.borrow().clone())
                 .expect("there is no tool tip");
             let shown = &tip.shown_tip;
-            let visible = tip.window3_d_base().visible.get();
+            let visible = tip.window3d_base().visible.get();
             scenario.line(&format!(
                 "tip {} {} [{}] {} {} {} {}",
                 shown.id.get(),

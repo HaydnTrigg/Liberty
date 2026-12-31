@@ -95,10 +95,10 @@ impl LinkTree<dyn Window3D> for EditControl {
 }
 
 impl Window3D for EditControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -151,13 +151,13 @@ impl Window3D for EditControl {
         crate::interface::text_control_on_mouse_button(self, mouse_event)
     }
     fn on_key(&self, key: VirtualKey, state: WindowKey) -> bool {
-        if !self.window3_d_base().active.get() || !self.editing.get() {
+        if !self.window3d_base().active.get() || !self.editing.get() {
             return false;
         }
 
         if key == VirtualKey::Return {
             if state.released {
-                if self.window3_d_base().parent().is_some() {
+                if self.window3d_base().parent().is_some() {
                     self.hide_cursor();
                     self.cursor_time.set(0.0);
                     self.tell_parent(self.get_text().as_deref());

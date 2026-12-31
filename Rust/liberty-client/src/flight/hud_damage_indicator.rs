@@ -18,7 +18,7 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::window_control_delete;
-use crate::interface::window3_d_update_disabled;
+use crate::interface::window3d_update_disabled;
 use glam::{Affine3, Mat3, Vec3};
 use std::cell::RefCell;
 use std::f32::consts::PI;
@@ -148,10 +148,10 @@ impl LinkTree<dyn Window3D> for HudDamageIndicator {
 }
 
 impl Window3D for HudDamageIndicator {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -212,7 +212,7 @@ impl Window3D for HudDamageIndicator {
         DamageArrow::fade(&self.top, delta);
         DamageArrow::fade(&self.left, delta);
         DamageArrow::fade(&self.right, delta);
-        window3_d_update_disabled(self);
+        window3d_update_disabled(self);
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         crate::interface::window_control_on_mouse_button(self, mouse_event)

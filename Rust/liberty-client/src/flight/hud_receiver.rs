@@ -41,7 +41,7 @@ use crate::interface::Window3D;
 use crate::interface::Window3DBase;
 use crate::interface::WindowCast;
 use crate::interface::WindowManager;
-use crate::interface::window3_d_delete;
+use crate::interface::window3d_delete;
 use crate::screens::NeuroNetNavMap;
 use epaint::Color32;
 use epaint::Mesh;
@@ -202,7 +202,7 @@ impl HudReceiver {
         let button = WindowManager::create_window(
             Some("LowEndCommButton".to_string()),
             Some("ButtonControl".to_string()),
-            Some(&receiver.window3_d_rc()),
+            Some(&receiver.window3d_rc()),
             None,
         );
         if let Some(button) = button {
@@ -450,7 +450,7 @@ impl HudReceiver {
                 &costume,
                 message.name.get(),
                 &profile,
-                Some(&self.window3_d_rc()),
+                Some(&self.window3d_rc()),
             );
             speaker.speak(message, false, true, false);
         } else {
@@ -508,10 +508,10 @@ impl LinkTree<dyn Window3D> for HudReceiver {
 }
 
 impl Window3D for HudReceiver {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -529,7 +529,7 @@ impl Window3D for HudReceiver {
         self.other_speaker.delete();
         self.player_speaker.delete();
         self.item_state.delete();
-        window3_d_delete(self);
+        window3d_delete(self);
     }
     fn update(&self) {
         let low_end_button = self.low_end_button.borrow().clone();

@@ -61,10 +61,10 @@ impl LinkTree<dyn Window3D> for TextMessageButton {
 }
 
 impl Window3D for TextMessageButton {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -89,7 +89,7 @@ impl Window3D for TextMessageButton {
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         if mouse_event.r#type.get() == WindowEventType::Pressed
             && mouse_event.key.get() == KeyMap::KEY_BUTTON0
-            && let Some(parent) = self.window3_d_base().parent()
+            && let Some(parent) = self.window3d_base().parent()
         {
             return parent.handle_command(
                 WindowCommand::TextMessageButtonClicked,

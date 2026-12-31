@@ -116,7 +116,7 @@ impl VendorsRoute {
         format!("{} did not {what} in the {}", vendor.name, vendor.room)
     }
     fn is_shown(name: &str) -> bool {
-        WindowManager::find(Some(name)).is_some_and(|window| window.window3_d_base().visible.get())
+        WindowManager::find(Some(name)).is_some_and(|window| window.window3d_base().visible.get())
     }
     fn is_in(place: &str) -> bool {
         let Some(nav_bar) = NavBar::find_open() else {

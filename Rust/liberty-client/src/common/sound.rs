@@ -1012,8 +1012,8 @@ impl SoundSourceBase {
 pub trait SoundSource: Any {
     fn sound_source_base(&self) -> &SoundSourceBase;
     fn sound_source_rc(&self) -> Rc<dyn SoundSource>;
-    fn is3_d(&self) -> bool {
-        sound_source_is3_d(self)
+    fn is3d(&self) -> bool {
+        sound_source_is3d(self)
     }
     fn world_position(&self) -> Vec3 {
         sound_source_world_position(self)
@@ -1174,7 +1174,7 @@ pub fn sound_source_describe<This: SoundSource + ?Sized>(
     if state.is_on {
         state.start_time = this.get_start_time();
     }
-    state.is_3d = this.is3_d();
+    state.is_3d = this.is3d();
     state.is_looping = this.is_looping();
     state.attenuation = this.attenuation();
     state.position = ClientSoundManager::to_audio(this.world_position());
@@ -1185,7 +1185,7 @@ pub fn sound_source_describe<This: SoundSource + ?Sized>(
     state.pitch = this.pitch_shift();
 }
 
-pub fn sound_source_is3_d<This: SoundSource + ?Sized>(_this: &This) -> bool {
+pub fn sound_source_is3d<This: SoundSource + ?Sized>(_this: &This) -> bool {
     false
 }
 
@@ -1414,7 +1414,7 @@ pub fn sound_source_update_priority<This: SoundSource + ?Sized>(this: &This, ear
         return;
     }
 
-    if !this.is3_d() {
+    if !this.is3d() {
         base.priority.set(if base.volume.get() <= Sound::SILENCE {
             Sound::MAX_PRIORITY
         } else {
@@ -1520,27 +1520,27 @@ impl SoundSource3DBase {
 }
 
 pub trait SoundSource3D: SoundSource {
-    fn sound_source3_d_base(&self) -> &SoundSource3DBase;
-    fn sound_source3_d_rc(&self) -> Rc<dyn SoundSource3D>;
+    fn sound_source3d_base(&self) -> &SoundSource3DBase;
+    fn sound_source3d_rc(&self) -> Rc<dyn SoundSource3D>;
     fn describe(&self, state: &mut SoundSourceState) {
-        sound_source3_d_describe(self, state)
+        sound_source3d_describe(self, state)
     }
     fn has_cone(&self) -> bool {
-        let base = self.sound_source3_d_base();
+        let base = self.sound_source3d_base();
         base.cone_inner.get() > 0.0 || base.cone_outer.get() < SoundCone::FULL_ANGLE as f32
     }
     fn instance(&self) -> Option<Rc<EngineInstance>> {
-        self.sound_source3_d_base().instance.borrow().clone()
+        self.sound_source3d_base().instance.borrow().clone()
     }
     fn set_instance(&self, value: Option<Rc<EngineInstance>>) {
-        *self.sound_source3_d_base().instance.borrow_mut() = value;
+        *self.sound_source3d_base().instance.borrow_mut() = value;
     }
     fn instance_destroyed_handler(&self) -> DestroyedHandler {
-        let base = self.sound_source3_d_base();
+        let base = self.sound_source3d_base();
         if let Some(handler) = base.instance_destroyed.borrow().as_ref() {
             return handler.clone();
         }
-        let source = Rc::downgrade(&self.sound_source3_d_rc());
+        let source = Rc::downgrade(&self.sound_source3d_rc());
         let handler: DestroyedHandler = Rc::new(move |instance: &Rc<EngineInstance>| {
             if let Some(source) = source.upgrade() {
                 source.instance_destroyed(instance);
@@ -1550,24 +1550,24 @@ pub trait SoundSource3D: SoundSource {
         handler
     }
     fn instance_destroyed(&self, instance: &Rc<EngineInstance>) {
-        let base = self.sound_source3_d_base();
+        let base = self.sound_source3d_base();
         base.position
             .set(instance.transform().transform_point3(base.position.get()));
         self.set_instance(None);
     }
     fn set_cone_angles(&self, inner: f32, outer: f32) {
-        let base = self.sound_source3_d_base();
+        let base = self.sound_source3d_base();
         base.cone_inner.set(inner);
         base.cone_outer.set(outer);
     }
 }
 
-pub fn sound_source3_d_describe<This: SoundSource3D + ?Sized>(
+pub fn sound_source3d_describe<This: SoundSource3D + ?Sized>(
     this: &This,
     state: &mut SoundSourceState,
 ) {
     sound_source_describe(this, state);
-    let base = this.sound_source3_d_base();
+    let base = this.sound_source3d_base();
     let instance = this.instance();
     let velocity = match &instance {
         Some(instance) => instance
@@ -1590,33 +1590,33 @@ pub fn sound_source3_d_describe<This: SoundSource3D + ?Sized>(
     }
 }
 
-pub fn sound_source3_d_delete<This: SoundSource3D + ?Sized>(this: &This) {
+pub fn sound_source3d_delete<This: SoundSource3D + ?Sized>(this: &This) {
     if let Some(instance) = this.instance() {
         instance.remove_destroyed(&this.instance_destroyed_handler());
     }
     sound_source_delete(this);
 }
 
-pub fn sound_source3_d_is3_d<This: SoundSource3D + ?Sized>(_this: &This) -> bool {
+pub fn sound_source3d_is3d<This: SoundSource3D + ?Sized>(_this: &This) -> bool {
     true
 }
 
-pub fn sound_source3_d_world_position<This: SoundSource3D + ?Sized>(this: &This) -> Vec3 {
-    let position = this.sound_source3_d_base().position.get();
+pub fn sound_source3d_world_position<This: SoundSource3D + ?Sized>(this: &This) -> Vec3 {
+    let position = this.sound_source3d_base().position.get();
     match this.instance() {
         Some(instance) => instance.transform().transform_point3(position),
         None => position,
     }
 }
 
-pub fn sound_source3_d_get_instance<This: SoundSource3D + ?Sized>(
+pub fn sound_source3d_get_instance<This: SoundSource3D + ?Sized>(
     this: &This,
 ) -> Option<Rc<EngineInstance>> {
     this.instance()
 }
 
-pub fn sound_source3_d_set_position<This: SoundSource3D + ?Sized>(this: &This, position: Vec3) {
-    let base = this.sound_source3_d_base();
+pub fn sound_source3d_set_position<This: SoundSource3D + ?Sized>(this: &This, position: Vec3) {
+    let base = this.sound_source3d_base();
     match this.instance() {
         Some(instance) => base
             .position
@@ -1625,11 +1625,11 @@ pub fn sound_source3_d_set_position<This: SoundSource3D + ?Sized>(this: &This, p
     }
 }
 
-pub fn sound_source3_d_set_velocity<This: SoundSource3D + ?Sized>(this: &This, velocity: Vec3) {
-    this.sound_source3_d_base().velocity.set(velocity);
+pub fn sound_source3d_set_velocity<This: SoundSource3D + ?Sized>(this: &This, velocity: Vec3) {
+    this.sound_source3d_base().velocity.set(velocity);
 }
 
-pub fn sound_source3_d_attach<This: SoundSource3D + ?Sized>(
+pub fn sound_source3d_attach<This: SoundSource3D + ?Sized>(
     this: &This,
     instance: Option<&Rc<EngineInstance>>,
     offset: Affine3,
@@ -1641,15 +1641,15 @@ pub fn sound_source3_d_attach<This: SoundSource3D + ?Sized>(
     if let Some(current) = this.instance() {
         current.add_destroyed(this.instance_destroyed_handler());
     }
-    this.sound_source3_d_base().position.set(offset.translation);
+    this.sound_source3d_base().position.set(offset.translation);
 }
 
-pub fn sound_source3_d_update_frame<This: SoundSource3D + ?Sized>(
+pub fn sound_source3d_update_frame<This: SoundSource3D + ?Sized>(
     this: &This,
     ear: Vec3,
     seconds: f32,
 ) -> bool {
-    let base = this.sound_source3_d_base();
+    let base = this.sound_source3d_base();
     if this.instance().is_none() {
         base.position
             .set(base.position.get() + base.velocity.get() * seconds);
@@ -1666,40 +1666,40 @@ impl SoundSource for SoundSource3DBase {
     fn sound_source_rc(&self) -> Rc<dyn SoundSource> {
         self.rc()
     }
-    fn is3_d(&self) -> bool {
-        sound_source3_d_is3_d(self)
+    fn is3d(&self) -> bool {
+        sound_source3d_is3d(self)
     }
     fn world_position(&self) -> Vec3 {
-        sound_source3_d_world_position(self)
+        sound_source3d_world_position(self)
     }
     fn describe(&self, state: &mut SoundSourceState) {
-        sound_source3_d_describe(self, state)
+        sound_source3d_describe(self, state)
     }
     fn set_position(&self, position: Vec3) {
-        sound_source3_d_set_position(self, position)
+        sound_source3d_set_position(self, position)
     }
     fn set_velocity(&self, velocity: Vec3) {
-        sound_source3_d_set_velocity(self, velocity)
+        sound_source3d_set_velocity(self, velocity)
     }
     fn attach(&self, instance: Option<&Rc<EngineInstance>>, offset: Affine3) {
-        sound_source3_d_attach(self, instance, offset)
+        sound_source3d_attach(self, instance, offset)
     }
     fn get_instance(&self) -> Option<Rc<EngineInstance>> {
-        sound_source3_d_get_instance(self)
+        sound_source3d_get_instance(self)
     }
     fn delete(&self) {
-        sound_source3_d_delete(self)
+        sound_source3d_delete(self)
     }
     fn update_frame(&self, ear: Vec3, seconds: f32) -> bool {
-        sound_source3_d_update_frame(self, ear, seconds)
+        sound_source3d_update_frame(self, ear, seconds)
     }
 }
 
 impl SoundSource3D for SoundSource3DBase {
-    fn sound_source3_d_base(&self) -> &SoundSource3DBase {
+    fn sound_source3d_base(&self) -> &SoundSource3DBase {
         self
     }
-    fn sound_source3_d_rc(&self) -> Rc<dyn SoundSource3D> {
+    fn sound_source3d_rc(&self) -> Rc<dyn SoundSource3D> {
         self.rc()
     }
 }

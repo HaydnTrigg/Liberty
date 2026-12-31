@@ -34,8 +34,8 @@ use crate::interface::WireButtonSpec;
 use crate::interface::set_window_size;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::GeneralDialogs;
 use crate::screens::MissionMessageMode;
 use crate::screens::NeuroNet;
@@ -231,7 +231,7 @@ impl NeuroNetMissionMessage {
         let window = Self::with_static_open_window(|open| open.borrow().clone());
         if let Some(window) = window {
             WindowManager::set_neuro_net_dialog_open(false);
-            WindowManager::destroy(Some(&window.window3_d_rc()));
+            WindowManager::destroy(Some(&window.window3d_rc()));
         }
     }
     pub fn open_window(mode: MissionMessageMode) {
@@ -256,10 +256,10 @@ impl LinkTree<dyn Window3D> for NeuroNetMissionMessage {
 }
 
 impl Window3D for NeuroNetMissionMessage {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -547,7 +547,7 @@ impl Window3D for NeuroNetMissionMessage {
         self.move_to(self.base.base.transform.get().translation);
         NeuroNet::close_window();
         NavBar::resume_pending_entry(true);
-        let result = window3_d_setup(self, parent, setup);
+        let result = window3d_setup(self, parent, setup);
         list.delete();
         result
     }
@@ -555,13 +555,13 @@ impl Window3D for NeuroNetMissionMessage {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
-        window3_d_update(self);
+        window3d_update(self);
 
         if !self.paused_game.get() && (NeuroNet::is_window_open() || NavBar::is_vendor_open()) {
             if self.mode.get() == MissionMessageMode::Popup {
                 ClientMain::server().pop_up_dialog(Player::client_id(), DialogButton::Later);
             }
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
             return;
         }
 
@@ -585,7 +585,7 @@ impl Window3D for NeuroNetMissionMessage {
             self.time_open
                 .set((self.time_open.get() as f64 + FrameTiming::get_delta()) as f32);
             if self.time_open.get() > Self::SCAN_MESSAGE_TIME {
-                WindowManager::destroy(Some(&self.window3_d_rc()));
+                WindowManager::destroy(Some(&self.window3d_rc()));
             }
         }
     }
@@ -642,11 +642,11 @@ impl WindowControl for NeuroNetMissionMessage {
                     );
                 }
             }
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
             return true;
         }
         if is_sender(&self.cancel_button) {
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
             return true;
         }
 
@@ -672,7 +672,7 @@ impl WindowControl for NeuroNetMissionMessage {
             ClientMain::server().pop_up_dialog(Player::client_id(), answer);
         }
         WindowManager::set_neuro_net_dialog_open(false);
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
         true
     }
 }

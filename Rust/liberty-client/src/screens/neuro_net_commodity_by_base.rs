@@ -32,7 +32,7 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window_control_delete;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::CommodityBase;
 use crate::screens::CommoditySetup;
 use crate::screens::CommoditySortOrder;
@@ -145,7 +145,7 @@ impl NeuroNetCommodityByBase {
     fn handle_click(&self, sender: Option<&Rc<dyn WindowControl>>) -> bool {
         let controls = self.controls();
         if same_object(sender, Some(&controls.close_button)) {
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
             KeyMap::send_event(UserCommand::Inventory, false);
             return true;
         }
@@ -165,7 +165,7 @@ impl NeuroNetCommodityByBase {
                     self.first_shown_base.get() + row_index as i32,
                 )
                 .space_object_id;
-                WindowManager::destroy(Some(&self.window3_d_rc()));
+                WindowManager::destroy(Some(&self.window3d_rc()));
                 NeuroNetNavMap::set_pending_system(space_object_id);
                 return true;
             }
@@ -206,7 +206,7 @@ impl NeuroNetCommodityByBase {
         }
 
         let hidden_base_count = base_count - Self::ROW_COUNT;
-        let scroll_bar = controls.scroll_bar.window3_d_base();
+        let scroll_bar = controls.scroll_bar.window3d_base();
         scroll_bar.active.set(hidden_base_count > 0);
         scroll_bar.visible.set(hidden_base_count > 0);
         if hidden_base_count > 0 {
@@ -405,10 +405,10 @@ impl LinkTree<dyn Window3D> for NeuroNetCommodityByBase {
 }
 
 impl Window3D for NeuroNetCommodityByBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -474,15 +474,15 @@ impl Window3D for NeuroNetCommodityByBase {
         self.sort_by(CommoditySortOrder::Price);
         self.add(UserCommand::Cancel);
         self.set_offset(Vec3::new(0.0, 0.076, -1.288));
-        self.move_to(self.window3_d_base().transform.get().translation);
-        window3_d_setup(self, self.window3_d_base().parent().as_ref(), None)
+        self.move_to(self.window3d_base().transform.get().translation);
+        window3d_setup(self, self.window3d_base().parent().as_ref(), None)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
         if Self::is_blocked() {
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
             return;
         }
         self.update_own();
@@ -492,7 +492,7 @@ impl Window3D for NeuroNetCommodityByBase {
 
         let controls = self.controls();
         for (column_index, title) in controls.column_titles.iter().enumerate() {
-            if !title.window3_d_base().visible.get() {
+            if !title.window3d_base().visible.get() {
                 continue;
             }
             let mut color = InterfaceColors::light_blue();
@@ -505,7 +505,7 @@ impl Window3D for NeuroNetCommodityByBase {
         }
 
         for row in &controls.rows {
-            if !row.base_2.window3_d_base().visible.get() {
+            if !row.base_2.window3d_base().visible.get() {
                 continue;
             }
             let mut color = InterfaceColors::light_blue();
@@ -575,7 +575,7 @@ impl EventIHandler for NeuroNetCommodityByBase {
         if NeuroNet::is_unavailable() || event != UserCommand::Cancel {
             return false;
         }
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
         true
     }
 }

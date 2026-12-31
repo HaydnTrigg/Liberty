@@ -37,9 +37,9 @@ use crate::interface::request_text_tip;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_move_to;
 use crate::interface::window_size_hit;
-use crate::interface::window3_d_turn_to;
-use crate::interface::window3_d_update;
-use crate::interface::window3_d_update_disabled;
+use crate::interface::window3d_turn_to;
+use crate::interface::window3d_update;
+use crate::interface::window3d_update_disabled;
 use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::StringId;
@@ -347,7 +347,7 @@ pub fn text_control_delete<This: TextControl + ?Sized>(this: &This) {
     block.delete();
     *base.block.borrow_mut() = None;
     if base.captured.get() {
-        WindowManager::release_capture(Some(&this.window3_d_rc()));
+        WindowManager::release_capture(Some(&this.window3d_rc()));
     }
     base.full_text.delete();
     window_control_delete(this);
@@ -468,7 +468,7 @@ pub fn text_control_draw<This: TextControl + ?Sized>(this: &This) {
             Font::set_color(base.custom_rgba.get());
         } else if base.highlight.get() {
             Font::set_color(InterfaceColors::yellow());
-        } else if !this.window3_d_base().active.get() {
+        } else if !this.window3d_base().active.get() {
             Font::set_color(Rgba {
                 r: 128,
                 g: 128,
@@ -520,7 +520,7 @@ pub fn text_control_on_mouse_button<This: TextControl + ?Sized>(
 
     if base.captured.get() {
         base.captured.set(false);
-        WindowManager::release_capture(Some(&this.window3_d_rc()));
+        WindowManager::release_capture(Some(&this.window3d_rc()));
         if left && event_type == WindowEventType::Released {
             this.notify_parent(ControlNotification::Clicked, 0);
             return true;
@@ -529,7 +529,7 @@ pub fn text_control_on_mouse_button<This: TextControl + ?Sized>(
 
     if left && event_type != WindowEventType::Released {
         base.captured.set(true);
-        WindowManager::set_capture_window3_d(this.window3_d_rc());
+        WindowManager::set_capture_window3d(this.window3d_rc());
         return true;
     }
     false
@@ -546,19 +546,19 @@ pub fn text_control_move_to<This: TextControl + ?Sized>(this: &This, position: V
 
 pub fn text_control_turn_to<This: TextControl + ?Sized>(this: &This, orientation: Mat3) {
     this.window_control_base().hardpoint_found.set(true);
-    window3_d_turn_to(this, orientation * this.get_hardpoint_orientation());
+    window3d_turn_to(this, orientation * this.get_hardpoint_orientation());
 }
 
 pub fn text_control_update_disabled<This: TextControl + ?Sized>(this: &This) {
-    window3_d_update_disabled(this);
+    window3d_update_disabled(this);
     this.stop_typing();
 }
 
 pub fn text_control_update<This: TextControl + ?Sized>(this: &This) {
-    window3_d_update(this);
+    window3d_update(this);
 
     let base = this.text_control_base();
-    let visible = this.window3_d_base().visible.get();
+    let visible = this.window3d_base().visible.get();
     if base.typing.get()
         && !this.block().lines.borrow().is_empty()
         && visible
@@ -651,10 +651,10 @@ impl LinkTree<dyn Window3D> for TextControlBase {
 }
 
 impl Window3D for TextControlBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

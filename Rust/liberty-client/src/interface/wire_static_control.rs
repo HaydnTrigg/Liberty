@@ -21,8 +21,8 @@ use crate::interface::move_to_parent;
 use crate::interface::request_text_tip;
 use crate::interface::window_control_handle_message;
 use crate::interface::window_control_move_to;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_turn_to;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_turn_to;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::StringId;
 use std::cell::Cell;
@@ -128,7 +128,7 @@ pub fn wire_static_control_hit_test<This: WireStaticControl + ?Sized>(
 
 pub fn wire_static_control_draw<This: WireStaticControl + ?Sized>(this: &This) {
     let base = this.wire_static_control_base();
-    let window = this.window3_d_base();
+    let window = this.window3d_base();
     if !ClientConfig::is_option_on(ConfigOption::Interface)
         || !ClientConfig::is_option_on(ConfigOption::NeuroNet)
     {
@@ -215,7 +215,7 @@ pub fn wire_static_control_move_to<This: WireStaticControl + ?Sized>(this: &This
     window_control_move_to(this, position + this.get_hardpoint_position());
     set_center(
         this,
-        this.window_control_base().offset.get() + this.window3_d_base().transform.get().translation,
+        this.window_control_base().offset.get() + this.window3d_base().transform.get().translation,
     );
 }
 
@@ -225,7 +225,7 @@ pub fn wire_static_control_turn_to<This: WireStaticControl + ?Sized>(
 ) {
     this.window_control_base().hardpoint_found.set(true);
     let frame_orientation = orientation * this.get_hardpoint_orientation();
-    window3_d_turn_to(this, frame_orientation);
+    window3d_turn_to(this, frame_orientation);
     let center = &this.wire_static_control_base().center;
     center.set(Affine3::from_mat3_translation(
         frame_orientation,
@@ -292,7 +292,7 @@ pub fn wire_static_control_setup<This: WireStaticControl + ?Sized>(
     parent: Option<&Rc<dyn Window3D>>,
     setup: Option<&Rc<dyn IWindowSetup>>,
 ) -> bool {
-    window3_d_setup(this, parent, setup);
+    window3d_setup(this, parent, setup);
     move_to_parent(this);
     true
 }
@@ -307,10 +307,10 @@ impl LinkTree<dyn Window3D> for WireStaticControlBase {
 }
 
 impl Window3D for WireStaticControlBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

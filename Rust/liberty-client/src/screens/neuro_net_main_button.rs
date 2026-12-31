@@ -33,8 +33,8 @@ use crate::interface::WindowManager;
 use crate::interface::anchor;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_handle_message;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::GroupRequest;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
@@ -402,7 +402,7 @@ impl NeuroNetMainButton {
     }
     pub fn destroy_background(&self) {
         if let Some(background) = current(&self.window_background) {
-            WindowManager::destroy(Some(&background.window3_d_rc()));
+            WindowManager::destroy(Some(&background.window3d_rc()));
             *self.window_background.borrow_mut() = None;
         }
     }
@@ -486,10 +486,10 @@ impl LinkTree<dyn Window3D> for NeuroNetMainButton {
 }
 
 impl Window3D for NeuroNetMainButton {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -633,7 +633,7 @@ impl Window3D for NeuroNetMainButton {
             EventIHandler::add(self, event);
         }
         *self.window_positions.borrow_mut() = Self::WINDOW_POSITIONS.to_vec();
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
@@ -651,7 +651,7 @@ impl Window3D for NeuroNetMainButton {
             self.handle(UserCommand::StoryStar);
             WindowManager::set_neuro_net_dialog_open(true);
         }
-        window3_d_update(self);
+        window3d_update(self);
         self.update_moves();
         self.update_scales();
         NeuroNetStoryStar::show_next_objective();
@@ -699,20 +699,20 @@ impl Window3D for NeuroNetMainButton {
         if WindowManager::neuro_net_dialog_open() && !self.is_window_open() {
             return;
         }
-        let mut child = self.window3_d_base().child();
+        let mut child = self.window3d_base().child();
         while let Some(window) = child {
             if self.scaling() && same_object(Some(&window), current(&self.closing_window).as_ref())
             {
-                child = window.window3_d_base().next();
+                child = window.window3d_base().next();
                 continue;
             }
             if !self.moving() && same_object(Some(&window), current(&self.current_window).as_ref())
             {
                 WindowManager::with_own_anchor(&window, || WindowManager::draw_children(&window));
-            } else if window.window3_d_base().visible.get() {
+            } else if window.window3d_base().visible.get() {
                 WindowManager::draw_anchored(&window);
             }
-            child = window.window3_d_base().next();
+            child = window.window3d_base().next();
         }
         NeuroNetNavMap::open_pending();
     }
@@ -877,7 +877,7 @@ impl IButtonScaler for NeuroNetMainButton {
             self.select_roots();
             return;
         }
-        let owner = current_window.window3_d_rc();
+        let owner = current_window.window3d_rc();
         let window = match WindowManager::find(Some(&name)) {
             Some(window) => {
                 WindowManager::set_parent(Some(&window), Some(owner));

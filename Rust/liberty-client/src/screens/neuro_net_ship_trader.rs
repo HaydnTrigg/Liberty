@@ -35,8 +35,8 @@ use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::InventoryItems;
 use crate::screens::NeuroNetInventoryBase;
 use crate::screens::Player;
@@ -137,10 +137,10 @@ impl NeuroNetShipTrader {
     fn close(&self) {
         NavBar::resume_pending_entry(false);
         NavBar::restore_entries();
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     fn buy(&self, package: i32) {
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
         NavBar::show_inventory_item(package);
     }
     fn find_package(&self, control: Option<&Rc<dyn WindowControl>>) -> i32 {
@@ -354,10 +354,10 @@ impl LinkTree<dyn Window3D> for NeuroNetShipTrader {
 }
 
 impl Window3D for NeuroNetShipTrader {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -412,9 +412,9 @@ impl Window3D for NeuroNetShipTrader {
             ))
             .wrapping_add(InventoryItems::get_ship_value(Player::ship_archetype()));
         self.spendable_money.set(spendable_money);
-        self.window3_d_base().z_order.set(100);
+        self.window3d_base().z_order.set(100);
         self.set_offset(Vec3::new(-0.64, 0.33, -1.288));
-        self.move_to(self.window3_d_base().transform.get().translation);
+        self.move_to(self.window3d_base().transform.get().translation);
         self.base_feeling
             .set(NeuroNetInventoryBase::get_base_feeling());
         if SessionSettings::current().rank_source == RankSource::Story {
@@ -422,13 +422,13 @@ impl Window3D for NeuroNetShipTrader {
         }
         self.update_packages();
         self.add_cancel();
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
-        window3_d_update(self);
+        window3d_update(self);
         if Player::rank_level() != self.shown_level.get() {
             self.update_packages();
         }
@@ -462,17 +462,17 @@ impl Window3D for NeuroNetShipTrader {
                 Some(&controls.icon_frames[package as usize]),
             )
         };
-        for window in self.window3_d_base().children() {
-            window.window3_d_base().z_order.set(0);
+        for window in self.window3d_base().children() {
+            window.window3d_base().z_order.set(0);
             if self.hovered_package.get() >= 0
                 && is_package_control(&window, self.hovered_package.get())
             {
-                window.window3_d_base().z_order.set(1);
+                window.window3d_base().z_order.set(1);
             }
             if self.chosen_package.get() >= 0
                 && is_package_control(&window, self.chosen_package.get())
             {
-                window.window3_d_base().z_order.set(2);
+                window.window3d_base().z_order.set(2);
             }
         }
         share_button_sides(&controls.name_frames[..self.shown_package_count.get() as usize]);
@@ -719,7 +719,7 @@ impl NeuroNetShipTraderControlSet {
                             force_radius: 80,
                         },
                     );
-                    icon.window3_d_base().pickable.set(false);
+                    icon.window3d_base().pickable.set(false);
                     ship_icon = Some(icon);
                     *package.icon_model.borrow_mut() = Some(item_icon);
                 }
@@ -967,7 +967,7 @@ impl NeuroNetShipTraderControlSet {
                             force_radius: 80,
                         },
                     );
-                    own_ship_model.window3_d_base().pickable.set(false);
+                    own_ship_model.window3d_base().pickable.set(false);
                 }
                 own_ship = Some((
                     window.create_button(

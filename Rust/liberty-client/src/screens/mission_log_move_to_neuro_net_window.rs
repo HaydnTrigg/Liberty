@@ -14,7 +14,7 @@ use crate::interface::WindowControl;
 use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::NeuroNetStoryStar;
 use glam::{Mat3, Vec3};
 use liberty_game::common::StringId;
@@ -117,7 +117,7 @@ pub fn mission_log_move_to_neuro_net_window_setup<This: MissionLogMoveToNeuroNet
         NeuroNetStoryStar::star_in_corner(),
         NeuroNetStoryStar::star_on_bar(),
     );
-    window3_d_setup(this, parent, setup)
+    window3d_setup(this, parent, setup)
 }
 
 pub fn mission_log_move_to_neuro_net_window_update<
@@ -126,7 +126,7 @@ pub fn mission_log_move_to_neuro_net_window_update<
     this: &This,
 ) {
     if !IButtonMover::is_active(this) {
-        WindowManager::destroy(Some(&this.window3_d_rc()));
+        WindowManager::destroy(Some(&this.window3d_rc()));
         return;
     }
 
@@ -144,10 +144,10 @@ impl LinkTree<dyn Window3D> for MissionLogMoveToNeuroNetWindowBase {
 }
 
 impl Window3D for MissionLogMoveToNeuroNetWindowBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

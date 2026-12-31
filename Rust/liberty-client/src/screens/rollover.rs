@@ -100,7 +100,7 @@ impl Rollover {
             position_x: Cell::new(0.0),
         });
         window.initialize_default();
-        window.window3_d_base().visible.set(false);
+        window.window3d_base().visible.set(false);
         Self::with_window(|cell| *cell.borrow_mut() = Some(window.clone()));
         window
     }
@@ -110,7 +110,7 @@ impl Rollover {
             .expect("The object is no longer shared.")
     }
     pub fn initialize_default(&self) {
-        self.window3_d_base().z_order.set(10);
+        self.window3d_base().z_order.set(10);
         self.show_time_left.set(0.0);
         self.quick_show_time_left.set(0.0);
         self.hover_time.set(0.0);
@@ -121,7 +121,7 @@ impl Rollover {
         self.base.text.set_wrap(true);
     }
     pub fn tick(&self, delta_time: f64) {
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         if !Mouse::is_enabled() {
             base.visible.set(false);
             self.show_time_left.set(0.0);
@@ -201,7 +201,7 @@ impl Rollover {
         let Some(rollover_ids) = rollover_ids else {
             return;
         };
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         base.active.set(true);
         if self.shown_tip.id.get() == tip.id.get() {
             base.visible.set(true);
@@ -219,7 +219,7 @@ impl Rollover {
         if !Self::can_show(&self.rc(), tip) {
             return;
         }
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         base.active.set(true);
         if self.shown_tip.id.get() == tip.id.get() && self.show_time_left.get() > 0.0 {
             base.visible.set(true);
@@ -230,7 +230,7 @@ impl Rollover {
         self.show_text_of(tip);
     }
     fn show_text_of(&self, tip: &Rc<ToolTipInfo>) {
-        self.window3_d_base().visible.set(true);
+        self.window3d_base().visible.set(true);
         self.shown_tip.id.set(tip.id.get());
         self.shown_tip.text_id.set(tip.text_id.get());
         if tip.text_id.get() != StringId::None {
@@ -275,7 +275,7 @@ impl Rollover {
     pub fn hide_window() {
         if let Some(window) = Self::with_window(current) {
             window.show_time_left.set(0.0);
-            window.window3_d_base().visible.set(false);
+            window.window3d_base().visible.set(false);
         }
     }
     pub fn write_census(census: &Rc<CensusWriter>) {
@@ -333,7 +333,7 @@ impl Rollover {
             return false;
         }
         if !Mouse::is_enabled() {
-            window.window3_d_base().visible.set(false);
+            window.window3d_base().visible.set(false);
             return false;
         }
         PerformanceOptions::require_callback("enable_rollover")
@@ -354,7 +354,7 @@ impl LinkTree<dyn Window3D> for Rollover {
 }
 
 impl Window3D for Rollover {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
     fn anchor(&self) -> Option<Vec2> {
@@ -364,7 +364,7 @@ impl Window3D for Rollover {
             Some(anchor::TOP_LEFT)
         }
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -383,8 +383,8 @@ impl Window3D for Rollover {
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
         text_window_setup(self, parent, setup);
-        self.window3_d_base().visible.set(false);
-        self.window3_d_base().layer.set(NeuroNet::TOP_LAYER);
+        self.window3d_base().visible.set(false);
+        self.window3d_base().layer.set(NeuroNet::TOP_LAYER);
         self.base.size.set(TextWindowBase::POPUP_TEXT_SIZE);
         self.base.back_color.set(Self::BACK_COLOR);
         self.base.color.set(Self::TEXT_COLOR);
@@ -402,14 +402,14 @@ impl Window3D for Rollover {
         _value: i32,
     ) -> bool {
         if command == WindowCommand::Hide {
-            self.window3_d_base().visible.set(false);
+            self.window3d_base().visible.set(false);
             return true;
         }
         false
     }
     fn draw(&self) {
         if !ClientConfig::is_option_on(ConfigOption::Interface)
-            || !self.window3_d_base().visible.get()
+            || !self.window3d_base().visible.get()
             || Letterbox::is_on()
         {
             return;

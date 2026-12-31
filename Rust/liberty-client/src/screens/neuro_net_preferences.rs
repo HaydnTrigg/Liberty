@@ -50,8 +50,8 @@ use crate::interface::WindowManager;
 use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
 use crate::interface::WireStaticControl;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::BoundKeys;
 use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNet;
@@ -1182,7 +1182,7 @@ impl NeuroNetPreferences {
                 NeuroNetPause::resume(self.mouse_shown_before_pause.get());
                 WindowManager::set_neuro_net_dialog_open(false);
                 PerformanceOptions::save(Self::PERF_OPTIONS_FILE);
-                WindowManager::destroy(Some(&self.window3_d_rc()));
+                WindowManager::destroy(Some(&self.window3d_rc()));
             }
             PreferencesButton::Close => {
                 self.closed.set(true);
@@ -1190,7 +1190,7 @@ impl NeuroNetPreferences {
                 if self.in_game.get() {
                     NeuroNetPause::resume(self.mouse_shown_before_pause.get());
                     PerformanceOptions::save(Self::PERF_OPTIONS_FILE);
-                    WindowManager::destroy(Some(&self.window3_d_rc()));
+                    WindowManager::destroy(Some(&self.window3d_rc()));
                 }
             }
             _ => {}
@@ -1337,7 +1337,7 @@ impl NeuroNetPreferences {
             return;
         }
         self.awaiting_key.set(true);
-        WindowManager::set_capture_window3_d(self.window3_d_rc());
+        WindowManager::set_capture_window3d(self.window3d_rc());
         self.awaited_key_row.copy_from(&key);
         let controls = self.controls();
         Self::set_text_resource(&controls.set_key_top_text, Self::IDS_PRESS_NEW_KEY_FOR);
@@ -1730,7 +1730,7 @@ impl NeuroNetPreferences {
                     self.set_slider_option(ids, value, row_index);
                 }
             } else if controls.option_toggle_texts[row]
-                .window3_d_base()
+                .window3d_base()
                 .visible
                 .get()
             {
@@ -2131,7 +2131,7 @@ impl NeuroNetPreferences {
                 continue;
             }
             let toggle = &controls.option_toggles[row_index as usize];
-            if !toggle.window3_d_base().visible.get() {
+            if !toggle.window3d_base().visible.get() {
                 continue;
             }
             changed = if option.ids.get() == ids {
@@ -2516,7 +2516,7 @@ impl NeuroNetPreferences {
     }
     pub fn end_key_wait(window: &Rc<NeuroNetPreferences>) {
         window.awaiting_key.set(false);
-        WindowManager::release_capture(Some(&window.window3_d_rc()));
+        WindowManager::release_capture(Some(&window.window3d_rc()));
         Self::hide_prompt(window);
         window.hide_rows(false);
         let controls = window.controls();
@@ -2576,10 +2576,10 @@ impl LinkTree<dyn Window3D> for NeuroNetPreferences {
 }
 
 impl Window3D for NeuroNetPreferences {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -2659,13 +2659,11 @@ impl Window3D for NeuroNetPreferences {
             self.show_interface_page();
         }
         self.set_offset(Vec3::new(0.0, 0.0, -1.0));
-        self.move_to(self.window3_d_base().transform.get().translation);
-        self.window3_d_base().z_order.set(100);
-        self.window3_d_base()
-            .layer
-            .set(GeneralDialogs::DIALOG_LAYER);
+        self.move_to(self.window3d_base().transform.get().translation);
+        self.window3d_base().z_order.set(100);
+        self.window3d_base().layer.set(GeneralDialogs::DIALOG_LAYER);
         self.setting_up.set(false);
-        if !window3_d_setup(self, parent, setup) {
+        if !window3d_setup(self, parent, setup) {
             self.closed.set(true);
             return false;
         }
@@ -2675,7 +2673,7 @@ impl Window3D for NeuroNetPreferences {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
-        window3_d_update(self);
+        window3d_update(self);
         let controls = self.controls();
         let in_game = self.in_game.get();
         let mut delta = FrameTiming::get_delta();
@@ -2825,9 +2823,9 @@ impl Window3D for NeuroNetPreferences {
     }
     fn draw(&self) {
         NeuroNet::flush_controls();
-        let mut child = self.window3_d_base().child();
+        let mut child = self.window3d_base().child();
         while let Some(window) = child {
-            if window.window3_d_base().visible.get() {
+            if window.window3d_base().visible.get() {
                 if same_object(
                     window.as_control().as_ref(),
                     Some(&self.controls().set_key_frame),
@@ -2836,7 +2834,7 @@ impl Window3D for NeuroNetPreferences {
                 }
                 WindowManager::draw_anchored(&window);
             }
-            child = window.window3_d_base().next();
+            child = window.window3d_base().next();
         }
     }
 }

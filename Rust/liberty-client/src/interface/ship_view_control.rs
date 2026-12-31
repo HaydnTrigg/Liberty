@@ -31,7 +31,7 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::parent_control;
 use crate::interface::window_control_delete;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::ShipEquipmentModels;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_engine::cameras::IRenderCamera;
@@ -786,7 +786,7 @@ pub fn ship_view_control_setup<This: ShipViewControl + ?Sized>(
     parent: Option<&Rc<dyn Window3D>>,
     setup: Option<&Rc<dyn IWindowSetup>>,
 ) -> bool {
-    window3_d_setup(this, parent, setup);
+    window3d_setup(this, parent, setup);
 
     if let Some(setup) = IniWindowSetup::from_setup(setup) {
         let base = this.ship_view_control_base();
@@ -940,7 +940,7 @@ pub fn ship_view_control_update<This: ShipViewControl + ?Sized>(this: &This) {
             model.update_instance();
         }
     }
-    this.update_pane(this.window3_d_base().transform.get().translation, true);
+    this.update_pane(this.window3d_base().transform.get().translation, true);
 }
 
 pub fn ship_view_control_hit_test<This: ShipViewControl + ?Sized>(
@@ -971,10 +971,10 @@ impl LinkTree<dyn Window3D> for ShipViewControlBase {
 }
 
 impl Window3D for ShipViewControlBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

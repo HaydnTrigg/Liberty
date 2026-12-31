@@ -91,7 +91,7 @@ impl UIScrollTable {
         self.base.base.margin.set(distance);
         let scroll = self.scroll.borrow().clone();
         if let Some(scroll) = scroll {
-            let transform = self.window3_d_base().transform.get();
+            let transform = self.window3d_base().transform.get();
             scroll.set_offset(
                 transform.matrix3 * Vec3::new(distance + self.base.base.width.get(), 0.0, 0.0),
             );
@@ -110,10 +110,10 @@ impl LinkTree<dyn Window3D> for UIScrollTable {
 }
 
 impl Window3D for UIScrollTable {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

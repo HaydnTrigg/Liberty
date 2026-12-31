@@ -33,7 +33,7 @@ use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
 use crate::interface::window_control_handle_command;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetInventoryBase;
 use crate::screens::Player;
@@ -306,7 +306,7 @@ impl NeuroNetPlayerInfo {
             value.hide();
             heading.hide();
         }
-        controls.infocard.window3_d_base().visible.set(true);
+        controls.infocard.window3d_base().visible.set(true);
         controls.close_infocard_button.show();
         controls.close_infocard_text.show();
 
@@ -355,10 +355,10 @@ impl LinkTree<dyn Window3D> for NeuroNetPlayerInfo {
 }
 
 impl Window3D for NeuroNetPlayerInfo {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -391,9 +391,9 @@ impl Window3D for NeuroNetPlayerInfo {
         self.faction_count.set(0);
         self.controls().scroll_bar.set_scroll_range(0, -1);
         self.set_offset(Vec3::new(0.0, 0.0, 0.0));
-        self.move_to(self.window3_d_base().transform.get().translation);
+        self.move_to(self.window3d_base().transform.get().translation);
         self.statistics_request_timer.set(1.0);
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
@@ -408,7 +408,7 @@ impl Window3D for NeuroNetPlayerInfo {
         value: i32,
     ) -> bool {
         if command == WindowCommand::Hide {
-            let window = self.window3_d_rc();
+            let window = self.window3d_rc();
             WindowManager::set_parent(Some(&window), None);
             WindowManager::destroy(Some(&window));
             return true;
@@ -508,7 +508,7 @@ impl WindowControl for NeuroNetPlayerInfo {
                     return true;
                 }
                 if same_object(sender, Some(&controls.close_infocard_button)) {
-                    controls.infocard.window3_d_base().visible.set(false);
+                    controls.infocard.window3d_base().visible.set(false);
                     controls.close_infocard_button.hide();
                     controls.close_infocard_text.hide();
                     for line_index in 0..Self::STATISTIC_LINES {
@@ -645,7 +645,7 @@ impl NeuroNetPlayerInfoControlSet {
             Vec3::new(0.01, 0.172, 0.0),
             true,
         );
-        infocard.window3_d_base().visible.set(false);
+        infocard.window3d_base().visible.set(false);
         let close_infocard_button = window.create_button(
             Some("NavMapCloseInfocardButton"),
             WireButtonSpec {

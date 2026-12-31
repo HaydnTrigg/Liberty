@@ -43,7 +43,7 @@ use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
 use crate::interface::window_control_hit_test;
 use crate::interface::window_size_hit;
-use crate::interface::window3_d_update_disabled;
+use crate::interface::window3d_update_disabled;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
 use crate::screens::Player;
@@ -328,7 +328,7 @@ impl HudManeuvers {
         let mut x = if (shown & 1) != 0 { 0.0 } else { 0.02 };
         x -= (shown / 2) as f32 * 0.04;
         for button in self.buttons.borrow().clone().into_iter().flatten() {
-            if button.window3_d_base().visible.get() {
+            if button.window3d_base().visible.get() {
                 button.set_model_offset(Vec3::new(x, 0.1777, 0.5));
                 x += 0.04;
             }
@@ -709,10 +709,10 @@ impl LinkTree<dyn Window3D> for HudManeuvers {
 }
 
 impl Window3D for HudManeuvers {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -870,7 +870,7 @@ impl Window3D for HudManeuvers {
         if Mouse::is_enabled() && Space::get_player().is_some() && !Letterbox::is_on() {
             self.set_hidden(false);
         }
-        window3_d_update_disabled(self);
+        window3d_update_disabled(self);
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
         crate::interface::window_control_on_mouse_button(self, mouse_event)

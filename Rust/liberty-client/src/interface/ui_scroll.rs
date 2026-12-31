@@ -33,8 +33,8 @@ use crate::interface::same_window;
 use crate::interface::window_cast;
 use crate::interface::window_control_move_to;
 use crate::interface::window_control_on_mouse_button;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use epaint::Color32;
 use glam::{Affine3, Mat3, Vec3};
 use liberty_game::common::CensusWriter;
@@ -216,7 +216,7 @@ pub trait UIScroll: WindowControl {
     fn ui_scroll_rc(&self) -> Rc<dyn UIScroll>;
     fn to_plane(&self, mouse: Vec3) -> Vec3 {
         let mut plane_point = mouse;
-        plane_point *= self.window3_d_base().transform.get().translation.z / plane_point.z;
+        plane_point *= self.window3d_base().transform.get().translation.z / plane_point.z;
         self.ui_scroll_base()
             .inverse
             .get()
@@ -230,7 +230,7 @@ pub trait UIScroll: WindowControl {
             && point.y > -base.height.get()
     }
     fn tell_parent(&self, message: ControlNotification) {
-        if let Some(parent) = self.window3_d_base().parent() {
+        if let Some(parent) = self.window3d_base().parent() {
             let control = parent.as_control();
             if let Some(control) = control {
                 control.handle_message(message, self.as_control().as_ref(), 0);
@@ -238,7 +238,7 @@ pub trait UIScroll: WindowControl {
         }
     }
     fn notify(&self) {
-        if let Some(parent) = self.window3_d_base().parent() {
+        if let Some(parent) = self.window3d_base().parent() {
             let this = self.window_control_rc();
             parent.handle_command(WindowCommand::ScrollMoved, Some(&this), 0);
             if let Some(control) = parent.as_control() {
@@ -418,7 +418,7 @@ pub trait UIScroll: WindowControl {
     }
     fn paint_arrow(&self, part: &Rc<ScrollRectangle>, corners: &[[f32; 4]]) {
         UIScrollBase::paint(
-            self.window3_d_base().transform.get(),
+            self.window3d_base().transform.get(),
             UIScrollBase::shapes().arrow().get_pipeline_handle(0),
             &[corners],
             self.ui_scroll_base().fill(part.hot.get()),
@@ -430,7 +430,7 @@ pub trait UIScroll: WindowControl {
         base.origin.set(position);
         window_control_move_to(
             self,
-            self.window3_d_base().transform.get().translation - old + base.origin.get(),
+            self.window3d_base().transform.get().translation - old + base.origin.get(),
         );
     }
 }
@@ -446,7 +446,7 @@ pub fn ui_scroll_setup<This: UIScroll + ?Sized>(
             .unwrap_or_else(|_| panic!("Unable to cast the window setup to ScrollParameters."))
     });
 
-    let result = window3_d_setup(this, parent, None);
+    let result = window3d_setup(this, parent, None);
     let base = this.ui_scroll_base();
     if let Some(description) = description {
         base.width.set(description.base.width.get());
@@ -477,11 +477,11 @@ pub fn ui_scroll_move_to<This: UIScroll + ?Sized>(this: &This, position: Vec3) {
     );
 
     base.inverse
-        .set(this.window3_d_base().transform.get().inverse());
+        .set(this.window3d_base().transform.get().inverse());
 }
 
 pub fn ui_scroll_update<This: UIScroll + ?Sized>(this: &This) {
-    window3_d_update(this);
+    window3d_update(this);
 
     let base = this.ui_scroll_base();
     let point = this.to_plane(WindowManager::mouse_position());
@@ -507,7 +507,7 @@ pub fn ui_scroll_draw<This: UIScroll + ?Sized>(this: &This) {
         this.set_hot_colors(InterfaceColors::light_blue(), InterfaceColors::light_blue());
     }
 
-    let view = this.window3_d_base().transform.get();
+    let view = this.window3d_base().transform.get();
     let shapes = UIScrollBase::shapes();
     let (left, top, right, bottom) = base.thumb.edges();
     let fill = base.fill(base.thumb.hot.get() && base.enabled.get());
@@ -716,9 +716,9 @@ pub fn ui_scroll_on_mouse_button<This: UIScroll + ?Sized>(
                 } else {
                     base.thumb.top.get() - point.y
                 });
-                let window = this.window3_d_rc();
+                let window = this.window3d_rc();
                 if !same_window(WindowManager::capture().as_ref(), Some(&window)) {
-                    WindowManager::set_capture_window3_d(window);
+                    WindowManager::set_capture_window3d(window);
                 }
             }
         } else if UIScrollBase::is_click(mouse_event) {
@@ -769,7 +769,7 @@ pub fn ui_scroll_on_mouse_button<This: UIScroll + ?Sized>(
 
     if !UIScrollBase::is_click(mouse_event) && base.dragging.get() {
         base.dragging.set(false);
-        let window = this.window3_d_rc();
+        let window = this.window3d_rc();
         if same_window(WindowManager::capture().as_ref(), Some(&window)) {
             WindowManager::release_capture(Some(&window));
         }
@@ -795,7 +795,7 @@ pub fn ui_scroll_set_model_offset<This: UIScroll + ?Sized>(this: &This, offset: 
     this.set_origin(offset);
     this.ui_scroll_base()
         .inverse
-        .set(this.window3_d_base().transform.get().inverse());
+        .set(this.window3d_base().transform.get().inverse());
 }
 
 pub fn ui_scroll_set_scroll_range<This: UIScroll + ?Sized>(this: &This, first: i32, last: i32) {
@@ -829,10 +829,10 @@ impl LinkTree<dyn Window3D> for UIScrollBase {
 }
 
 impl Window3D for UIScrollBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

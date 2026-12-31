@@ -151,7 +151,7 @@ pub(crate) fn to_upper_invariant(text: &str) -> String {
 }
 
 pub(crate) fn as_window<T: WindowCast + ?Sized>(control: &Rc<dyn WindowControl>) -> Option<Rc<T>> {
-    T::cast_window(&control.window3_d_rc())
+    T::cast_window(&control.window3d_rc())
 }
 
 pub(crate) fn cast_window_to<T: WindowCast + ?Sized>(control: &Rc<dyn WindowControl>) -> Rc<T> {

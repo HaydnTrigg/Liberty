@@ -361,7 +361,7 @@ impl Chat {
     }
     pub fn destroy_message_window() {
         if let Some(window) = Self::message_window() {
-            WindowManager::destroy(Some(&window.window3_d_rc()));
+            WindowManager::destroy(Some(&window.window3d_rc()));
             CHAT_MESSAGE_WINDOW.with(|cell| *cell.borrow_mut() = None);
         }
     }
@@ -496,7 +496,7 @@ impl Chat {
     }
     pub fn shutdown() {
         if let Some(control) = Self::group_control() {
-            WindowManager::destroy(Some(&control.window3_d_rc()));
+            WindowManager::destroy(Some(&control.window3d_rc()));
             Self::clear_group_control();
         }
         Self::destroy_message_window();

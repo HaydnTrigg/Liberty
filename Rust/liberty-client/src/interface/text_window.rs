@@ -11,8 +11,8 @@ use crate::interface::Window3D;
 use crate::interface::Window3DBase;
 use crate::interface::WindowManager;
 use crate::interface::same_window;
-use crate::interface::window3_d_delete;
-use crate::interface::window3_d_on_close;
+use crate::interface::window3d_delete;
+use crate::interface::window3d_on_close;
 use glam::Vec3;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -78,10 +78,10 @@ pub fn text_window_setup<This: TextWindow + ?Sized>(
     parent: Option<&Rc<dyn Window3D>>,
     _setup: Option<&Rc<dyn IWindowSetup>>,
 ) -> bool {
-    let window = this.window3_d_rc();
+    let window = this.window3d_rc();
     WindowManager::set_parent(Some(&window), parent.cloned());
     WindowManager::open(Some(&window));
-    let base = this.window3_d_base();
+    let base = this.window3d_base();
     base.is_closed.set(false);
     base.active.set(true);
     base.visible.set(true);
@@ -93,7 +93,7 @@ pub fn text_window_setup<This: TextWindow + ?Sized>(
 
 pub fn text_window_hit_test<This: TextWindow + ?Sized>(this: &This, mouse: Vec3) -> bool {
     let base = this.text_window_base();
-    let translation = this.window3_d_base().transform.get().translation;
+    let translation = this.window3d_base().transform.get().translation;
     let hit_point = mouse * (translation.z / mouse.z);
     let delta_x = hit_point.x - translation.x;
     if delta_x >= 0.0 && delta_x <= base.width.get() {
@@ -108,14 +108,14 @@ pub fn text_window_hit_test<This: TextWindow + ?Sized>(this: &This, mouse: Vec3)
 pub fn text_window_delete<This: TextWindow + ?Sized>(this: &This) {
     let base = this.text_window_base();
     base.text.clear();
-    window3_d_on_close(this);
+    window3d_on_close(this);
     base.text.delete();
-    window3_d_delete(this);
+    window3d_delete(this);
 }
 
 pub fn text_window_on_close<This: TextWindow + ?Sized>(this: &This) {
     this.text_window_base().text.clear();
-    window3_d_on_close(this);
+    window3d_on_close(this);
 }
 
 pub fn text_window_set_text<This: TextWindow + ?Sized>(this: &This, text: Option<&str>) {
@@ -123,20 +123,19 @@ pub fn text_window_set_text<This: TextWindow + ?Sized>(this: &This, text: Option
 }
 
 pub fn text_window_draw<This: TextWindow + ?Sized>(this: &This) {
-    if !ClientConfig::is_option_on(ConfigOption::Interface) || !this.window3_d_base().visible.get()
-    {
+    if !ClientConfig::is_option_on(ConfigOption::Interface) || !this.window3d_base().visible.get() {
         return;
     }
 
     let base = this.text_window_base();
     let mouse_over = same_window(
         WindowManager::mouse_over().as_ref(),
-        Some(&this.window3_d_rc()),
+        Some(&this.window3d_rc()),
     );
     let blink = InterfaceColors::blink_color(base.blink_color.get());
     Font::set_color(if mouse_over { blink } else { base.color.get() });
 
-    let position = this.window3_d_base().transform.get().translation;
+    let position = this.window3d_base().transform.get().translation;
     let extent = Font::size_to_screen(base.width.get(), base.height.get(), position.z);
     let screen_position = Font::to_screen(position);
     let text_box = TextBox::new();

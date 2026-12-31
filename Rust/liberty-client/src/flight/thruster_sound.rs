@@ -165,7 +165,7 @@ impl SoundSource for ThrusterSound {
     fn sound_source_rc(&self) -> Rc<dyn SoundSource> {
         self.rc()
     }
-    fn is3_d(&self) -> bool {
+    fn is3d(&self) -> bool {
         self.exterior.get()
     }
     fn world_position(&self) -> Vec3 {

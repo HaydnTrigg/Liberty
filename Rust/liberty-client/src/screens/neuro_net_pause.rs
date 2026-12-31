@@ -30,8 +30,8 @@ use crate::interface::WireButtonControl;
 use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
 use crate::screens::GeneralDialogs;
 use crate::screens::LoadSaveMode;
 use crate::screens::NeuroNet;
@@ -139,7 +139,7 @@ impl NeuroNetPause {
             }
             PauseAction::Quit => {
                 let text = ResourceStrings::load(ResourceStrings::IDS_QUIT_TO_MAIN_MENU, 1024);
-                NeuroNetLoadSave::confirm(Some(&self.window3_d_rc()), text, None);
+                NeuroNetLoadSave::confirm(Some(&self.window3d_rc()), text, None);
             }
             PauseAction::SelectCharacter => {
                 Intro::set_return_mode(IntroReturnMode::Characters);
@@ -149,14 +149,14 @@ impl NeuroNetPause {
             PauseAction::LeaveServer => {
                 Intro::set_return_mode(IntroReturnMode::ServerList);
                 let text = ResourceStrings::load(Self::IDS_CONFIRM_LEAVE_SERVER, 1024);
-                NeuroNetLoadSave::confirm(Some(&self.window3_d_rc()), text, None);
+                NeuroNetLoadSave::confirm(Some(&self.window3d_rc()), text, None);
             }
         }
     }
     pub fn close(&self) {
         Self::resume(self.mouse_shown_before_pause.get());
         self.release_mouse();
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
     pub fn suspend() -> bool {
         FrameTiming::suspend(true);
@@ -198,10 +198,10 @@ impl LinkTree<dyn Window3D> for NeuroNetPause {
 }
 
 impl Window3D for NeuroNetPause {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -279,27 +279,25 @@ impl Window3D for NeuroNetPause {
             controls.button_texts[button_index].replace_text_ids(text_ids);
             controls.buttons[button_index].set_tool_tip(tool_tip_ids);
         }
-        self.window3_d_base().z_order.set(100);
-        self.window3_d_base()
-            .layer
-            .set(GeneralDialogs::DIALOG_LAYER);
+        self.window3d_base().z_order.set(100);
+        self.window3d_base().layer.set(GeneralDialogs::DIALOG_LAYER);
         self.mouse_shown_before_pause.set(Self::suspend());
         KeyMap::push_handler(self.event_handler_rc());
         self.add(UserCommand::Enter);
         self.add(UserCommand::Cancel);
         self.add(UserCommand::Pause);
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
     }
     fn update(&self) {
-        window3_d_update(self);
+        window3d_update(self);
         if !Mouse::is_enabled() {
             Mouse::set_is_enabled(true);
         }
         if self.destroy_pending.get() {
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::destroy(Some(&self.window3d_rc()));
         }
     }
     fn on_mouse_button(&self, mouse_event: &Rc<WindowEvent>) -> bool {
@@ -334,7 +332,7 @@ impl WindowControl for NeuroNetPause {
     }
     fn show_at(&self, offset: Vec3) {
         self.set_offset(offset);
-        self.move_to(self.window3_d_base().transform.get().translation);
+        self.move_to(self.window3d_base().transform.get().translation);
     }
     fn handle_message(
         &self,

@@ -155,7 +155,7 @@ impl Scenario {
             "table-select" => {
                 let window = self.window(arguments[0]);
                 let table = <dyn UIFastTable>::cast_window(
-                    &self.control(&window, arguments[1]).window3_d_rc(),
+                    &self.control(&window, arguments[1]).window3d_rc(),
                 )
                 .expect("not a table");
                 self.line(&format!(
@@ -203,9 +203,9 @@ impl Scenario {
 
     pub fn control(&self, window: &Rc<dyn Window3D>, name: &str) -> Rc<dyn WindowControl> {
         fn find(window: &Rc<dyn Window3D>, name: &str) -> Option<Rc<dyn Window3D>> {
-            for child in window.window3_d_base().children() {
+            for child in window.window3d_base().children() {
                 if child
-                    .window3_d_base()
+                    .window3d_base()
                     .name()
                     .as_deref()
                     .is_some_and(|child_name| child_name.replace(' ', "_") == name)
@@ -234,9 +234,9 @@ impl Scenario {
         let mut node = WindowManager::with_open_head(|head| head.borrow().clone());
         while let Some(current) = node {
             if let Some(window) = current.window()
-                && window.window3_d_base().parent().is_none()
+                && window.window3d_base().parent().is_none()
             {
-                let base = window.window3_d_base();
+                let base = window.window3d_base();
                 let (kind, name) = (
                     base.r#type.borrow().clone().unwrap_or_default(),
                     base.name().unwrap_or_default(),
@@ -257,7 +257,7 @@ impl Scenario {
     }
 
     fn texts(&self, window: &Rc<dyn Window3D>, out: &mut String) {
-        let name = window.window3_d_base().name().unwrap_or_default();
+        let name = window.window3d_base().name().unwrap_or_default();
         if let Some(instance) = window
             .as_control()
             .and_then(|control| control.window_control_base().object.instance())
@@ -296,7 +296,7 @@ impl Scenario {
                 );
             }
         }
-        for child in window.window3_d_base().children() {
+        for child in window.window3d_base().children() {
             self.texts(&child, out);
         }
     }

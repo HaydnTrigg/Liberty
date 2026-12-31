@@ -11,7 +11,7 @@ use crate::interface::Window3D;
 use crate::interface::Window3DBase;
 use crate::interface::text_window_draw;
 use crate::interface::text_window_setup;
-use crate::interface::window3_d_place;
+use crate::interface::window3d_place;
 use glam::{Affine3, Mat3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
@@ -61,10 +61,10 @@ impl LinkTree<dyn Window3D> for UIStaticText {
 }
 
 impl Window3D for UIStaticText {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -74,7 +74,7 @@ impl Window3D for UIStaticText {
         crate::interface::text_window_hit_test(self, mouse)
     }
     fn place(&self, placement: Affine3) {
-        window3_d_place(self, placement);
+        window3d_place(self, placement);
 
         let orientation = placement.matrix3;
         let base = self.text_window_base();
@@ -98,7 +98,7 @@ impl Window3D for UIStaticText {
             setup.map(|setup| UIPage::text_parameters(setup.clone() as Rc<dyn Any>));
 
         text_window_setup(self, parent, setup);
-        self.window3_d_base().active.set(false);
+        self.window3d_base().active.set(false);
         self.set_text(Some("StaticText"));
         if let Some(text_parameters) = text_parameters {
             let base = self.text_window_base();

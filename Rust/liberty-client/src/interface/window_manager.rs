@@ -217,16 +217,16 @@ const HANDLED_EVENTS: [UserCommand; 12] = [
 ];
 
 fn is_pickable(window: &Rc<dyn Window3D>) -> bool {
-    let base = window.window3_d_base();
+    let base = window.window3d_base();
     base.active.get() && base.visible.get() && base.pickable.get()
 }
 
 fn depth(window: &Rc<dyn Window3D>) -> f32 {
-    window.window3_d_base().transform.get().translation.z
+    window.window3d_base().transform.get().translation.z
 }
 
 fn update_window(window: &Rc<dyn Window3D>) {
-    if window.window3_d_base().active.get() {
+    if window.window3d_base().active.get() {
         window.update();
     } else {
         window.update_disabled();
@@ -339,8 +339,8 @@ impl WindowManager {
         let mut node = Self::open_head();
         while let Some(current) = node {
             if let Some(window) = current.window()
-                && window.window3_d_base().parent().is_none()
-                && window.window3_d_base().visible.get()
+                && window.window3d_base().parent().is_none()
+                && window.window3d_base().visible.get()
             {
                 list.add(&window);
             }
@@ -349,7 +349,7 @@ impl WindowManager {
         let windows = list.windows.borrow().clone();
         for layer in 0..Self::WINDOW_LAYERS {
             for window in &windows {
-                if window.window3_d_base().layer.get() == layer {
+                if window.window3d_base().layer.get() == layer {
                     Self::draw_anchored(window);
                 }
             }
@@ -390,7 +390,7 @@ impl WindowManager {
     }
     pub fn anchor_of(window: &Rc<dyn Window3D>) -> Option<Vec2> {
         let bar = window
-            .window3_d_base()
+            .window3d_base()
             .parent()
             .and_then(|parent| NeuroNetMainButton::cast_window(&parent));
         bar.and_then(|bar| bar.anchor_of(window))
@@ -402,7 +402,7 @@ impl WindowManager {
             if let Some(anchor) = Self::anchor_of(&window) {
                 return anchor;
             }
-            current = window.window3_d_base().parent();
+            current = window.window3d_base().parent();
         }
         anchor::CENTRE
     }
@@ -550,22 +550,22 @@ impl WindowManager {
     pub fn set_focus(window: Option<Rc<dyn Window3D>>) {
         Self::with_focus_window(|focus| focus.replace(window));
     }
-    pub fn set_capture_window3_d(window: Rc<dyn Window3D>) {
+    pub fn set_capture_window3d(window: Rc<dyn Window3D>) {
         Self::release_capture(Some(&window));
-        *window.window3_d_base().next_capture.borrow_mut() = Self::capture();
+        *window.window3d_base().next_capture.borrow_mut() = Self::capture();
         Self::set_capture(Some(window));
     }
     pub fn release_capture(window: Option<&Rc<dyn Window3D>>) {
         let mut last: Option<Rc<dyn Window3D>> = None;
         let mut node = Self::capture();
         while let Some(current) = node {
-            let next = current.window3_d_base().next_capture.borrow().clone();
+            let next = current.window3d_base().next_capture.borrow().clone();
             if same_window(Some(&current), window) {
                 match last {
-                    Some(last) => *last.window3_d_base().next_capture.borrow_mut() = next,
+                    Some(last) => *last.window3d_base().next_capture.borrow_mut() = next,
                     None => Self::set_capture(next),
                 }
-                current.window3_d_base().next_capture.take();
+                current.window3d_base().next_capture.take();
                 return;
             }
             last = Some(current);
@@ -576,7 +576,7 @@ impl WindowManager {
         let r#type = r#type?;
         Self::find_open(|window| {
             window
-                .window3_d_base()
+                .window3d_base()
                 .r#type
                 .borrow()
                 .as_deref()
@@ -585,7 +585,7 @@ impl WindowManager {
     }
     pub fn find(name: Option<&str>) -> Option<Rc<dyn Window3D>> {
         Self::find_open(
-            |window| match (window.window3_d_base().name.borrow().as_deref(), name) {
+            |window| match (window.window3d_base().name.borrow().as_deref(), name) {
                 (Some(window_name), Some(name)) => eq_ignore_case(window_name, name),
                 (None, None) => true,
                 _ => false,
@@ -606,12 +606,12 @@ impl WindowManager {
             Self::with_window_factories(|factories| factories.borrow().get(&r#type).cloned())?;
 
         let window = factory();
-        *window.window3_d_base().r#type.borrow_mut() = Some(r#type);
+        *window.window3d_base().r#type.borrow_mut() = Some(r#type);
         if !window.setup(parent, setup) {
             window.delete();
             return None;
         }
-        window.window3_d_base().set_name(name);
+        window.window3d_base().set_name(name);
         Some(window)
     }
     pub fn require_new_window<T: WindowCast + ?Sized>(
@@ -638,7 +638,7 @@ impl WindowManager {
         Self::append_node(window.cloned());
     }
     pub fn close(window: &Rc<dyn Window3D>) {
-        let base = window.window3_d_base();
+        let base = window.window3d_base();
         if base.is_closed.get() {
             return;
         }
@@ -673,15 +673,15 @@ impl WindowManager {
     }
     pub fn set_parent(window: Option<&Rc<dyn Window3D>>, parent: Option<Rc<dyn Window3D>>) {
         if let Some(window) = window {
-            let base = window.window3_d_base();
+            let base = window.window3d_base();
             let old_parent = base.parent();
             if !same_window(old_parent.as_ref(), parent.as_ref()) {
                 if let Some(old_parent) = old_parent {
-                    old_parent.window3_d_base().base.unlink(Some(window));
+                    old_parent.window3d_base().base.unlink(Some(window));
                 }
                 base.set_parent(parent.as_ref());
                 if let Some(parent) = parent {
-                    parent.window3_d_base().base.link(window.clone());
+                    parent.window3d_base().base.link(window.clone());
                 }
             }
         }
@@ -724,7 +724,7 @@ impl WindowManager {
         let mut node = Self::open_head();
         while let Some(current) = node {
             if let Some(top) = current.window()
-                && top.window3_d_base().parent().is_none()
+                && top.window3d_base().parent().is_none()
             {
                 Self::with_own_anchor(&top, || update_window(&top));
             }
@@ -734,9 +734,9 @@ impl WindowManager {
     }
     pub fn destroy(window: Option<&Rc<dyn Window3D>>) {
         if let Some(window) = window {
-            let mut child = window.window3_d_base().child();
+            let mut child = window.window3d_base().child();
             while let Some(current) = child {
-                let next = current.window3_d_base().next();
+                let next = current.window3d_base().next();
                 Self::destroy(Some(&current));
                 child = next;
             }
@@ -869,10 +869,10 @@ impl WindowManager {
     pub fn is_shown(window: Option<&Rc<dyn Window3D>>) -> bool {
         let mut current = window.cloned();
         while let Some(window) = current {
-            if !window.window3_d_base().visible.get() {
+            if !window.window3d_base().visible.get() {
                 return false;
             }
-            current = window.window3_d_base().parent();
+            current = window.window3d_base().parent();
         }
         true
     }
@@ -882,7 +882,7 @@ impl WindowManager {
             let mut current = Some(window.clone());
             while let Some(window) = current {
                 order += 1;
-                current = window.window3_d_base().parent();
+                current = window.window3d_base().parent();
             }
         }
         order
@@ -895,7 +895,7 @@ impl WindowManager {
 
         Self::find_window_owner(capture.as_ref()).or_else(Self::capture)
     }
-    pub fn set_mouse_over_window3_d(window: Option<Rc<dyn Window3D>>) {
+    pub fn set_mouse_over_window3d(window: Option<Rc<dyn Window3D>>) {
         let mouse_over = Self::mouse_over();
         if !same_window(mouse_over.as_ref(), window.as_ref()) {
             if let Some(mouse_over) = mouse_over {
@@ -981,7 +981,7 @@ impl WindowManagerDrawList {
             .expect("The object is no longer shared.")
     }
     pub fn add(&self, window: &Rc<dyn Window3D>) {
-        let order = window.window3_d_base().z_order.get();
+        let order = window.window3d_base().z_order.get();
         if order == 0 {
             WindowManager::draw_anchored(window);
             return;
@@ -994,12 +994,12 @@ impl WindowManagerDrawList {
         let mut index = windows.len();
         if windows
             .last()
-            .is_some_and(|last| order <= last.window3_d_base().z_order.get())
+            .is_some_and(|last| order <= last.window3d_base().z_order.get())
         {
             index = windows
                 .iter()
                 .position(|other| {
-                    let other_order = other.window3_d_base().z_order.get();
+                    let other_order = other.window3d_base().z_order.get();
                     order < other_order || order == other_order && depth(window) < depth(other)
                 })
                 .unwrap_or(index);
@@ -1049,7 +1049,7 @@ impl WindowManagerWindowEvents {
         let mut handled = false;
         let mut window = WindowManager::capture();
         while let Some(current) = window.filter(|_| !handled) {
-            let next = current.window3_d_base().next_capture.borrow().clone();
+            let next = current.window3d_base().next_capture.borrow().clone();
             let target = WindowManager::find_window_owner(Some(&current));
             if let Some(target) = &target {
                 handled = WindowManager::anchored(target, || target.on_mouse_button(&button_event));
@@ -1068,7 +1068,7 @@ impl WindowManagerWindowEvents {
     pub fn r#move(&self) -> bool {
         WindowManager::update_mouse_position();
         let window = WindowManager::find_mouse_window();
-        WindowManager::set_mouse_over_window3_d(window.clone());
+        WindowManager::set_mouse_over_window3d(window.clone());
         window.is_some()
     }
     pub fn wheel(&self) -> bool {

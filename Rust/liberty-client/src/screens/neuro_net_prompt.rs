@@ -26,7 +26,7 @@ use crate::interface::WireButtonSpec;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
 use crate::interface::window_control_handle_command;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNet;
 use crate::screens::PromptAnswer;
@@ -132,7 +132,7 @@ impl NeuroNetPrompt {
             cell.set(answer);
         }
         self.release_mouse();
-        WindowManager::destroy(Some(&self.window3_d_rc()));
+        WindowManager::destroy(Some(&self.window3d_rc()));
     }
 }
 
@@ -146,10 +146,10 @@ impl LinkTree<dyn Window3D> for NeuroNetPrompt {
 }
 
 impl Window3D for NeuroNetPrompt {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -175,7 +175,7 @@ impl Window3D for NeuroNetPrompt {
         parent: Option<&Rc<dyn Window3D>>,
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        if !window3_d_setup(self, parent, None) {
+        if !window3d_setup(self, parent, None) {
             return false;
         }
         Mouse::set_cursor(Some("Arrow"), false);
@@ -214,7 +214,7 @@ impl Window3D for NeuroNetPrompt {
             let edit_box = create_window::<RichTextEditWindowBase>(
                 "PromptEdit",
                 "RichTextEditWin",
-                Some(&self.window3_d_rc()),
+                Some(&self.window3d_rc()),
                 None,
             );
             *self.edit_box.borrow_mut() =
@@ -304,12 +304,10 @@ impl Window3D for NeuroNetPrompt {
             UserCommand::None,
         );
         *self.close_button.borrow_mut() = Some(close_button);
-        self.window3_d_base()
+        self.window3d_base()
             .z_order
             .set(GeneralDialogs::DIALOG_Z_ORDER);
-        self.window3_d_base()
-            .layer
-            .set(GeneralDialogs::DIALOG_LAYER);
+        self.window3d_base().layer.set(GeneralDialogs::DIALOG_LAYER);
         match kind {
             PromptKind::YesNo => {
                 self.add(UserCommand::Yes);
@@ -319,7 +317,7 @@ impl Window3D for NeuroNetPrompt {
             PromptKind::Choice => self.add(UserCommand::Cancel),
             PromptKind::TextEntry => {}
         }
-        WindowManager::set_focus(Some(self.window3_d_rc()));
+        WindowManager::set_focus(Some(self.window3d_rc()));
         true
     }
     fn on_close(&self) {

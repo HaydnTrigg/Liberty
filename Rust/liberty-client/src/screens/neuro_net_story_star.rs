@@ -39,7 +39,7 @@ use crate::interface::WireButtonSpec;
 use crate::interface::set_window_size;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::KnowledgeMap;
 use crate::screens::LoadSaveMode;
 use crate::screens::MissionObjectiveWindow;
@@ -490,7 +490,7 @@ impl NeuroNetStoryStar {
         Mouse::set_cursor(Some("Arrow"), false);
         let open_window = Self::with_open_window(|open| open.borrow().clone());
         if let Some(open_window) = open_window {
-            let open_window = open_window.window3_d_rc();
+            let open_window = open_window.window3d_rc();
             WindowManager::set_parent(Some(&open_window), None);
             WindowManager::destroy(Some(&open_window));
             NeuroNetMainButton::required().close();
@@ -606,7 +606,7 @@ impl NeuroNetStoryStar {
     fn close_objective_window() {
         let window = MissionObjectiveWindow::with_instance(|instance| instance.borrow().clone());
         if let Some(window) = window {
-            let window = window.window3_d_rc();
+            let window = window.window3d_rc();
             WindowManager::set_parent(Some(&window), None);
             WindowManager::destroy(Some(&window));
         }
@@ -1002,10 +1002,10 @@ impl LinkTree<dyn Window3D> for NeuroNetStoryStar {
 }
 
 impl Window3D for NeuroNetStoryStar {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -1291,7 +1291,7 @@ impl Window3D for NeuroNetStoryStar {
 
         self.set_offset(Vec3::new(0.0, 0.0, 0.0));
         self.hide();
-        window3_d_setup(self, parent, setup)
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
@@ -1312,15 +1312,15 @@ impl Window3D for NeuroNetStoryStar {
         _value: i32,
     ) -> bool {
         if command == WindowCommand::Show {
-            if let Some(parent) = self.window3_d_base().parent() {
-                self.move_to(parent.window3_d_base().transform.get().translation);
+            if let Some(parent) = self.window3d_base().parent() {
+                self.move_to(parent.window3d_base().transform.get().translation);
             }
             self.show();
             return true;
         }
 
         if command == WindowCommand::Hide {
-            let window = self.window3_d_rc();
+            let window = self.window3d_rc();
             WindowManager::set_parent(Some(&window), None);
             WindowManager::destroy(Some(&window));
             return true;

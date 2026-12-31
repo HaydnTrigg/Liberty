@@ -30,7 +30,7 @@ use crate::interface::window_control_delete;
 use crate::interface::window_control_handle_command;
 use crate::interface::window_control_handle_message;
 use crate::interface::window_control_on_close;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::Chat;
 use crate::screens::ChatChatIdLess;
 use crate::screens::ChatGroupMember;
@@ -182,7 +182,7 @@ impl ChatControl {
         let table = create_window::<UIScrollTable>(
             name,
             "UIScrollTable",
-            Some(&self.window3_d_rc()),
+            Some(&self.window3d_rc()),
             Some(&setup),
         )?;
         table.set_position(Vec3::new(Chat::LIST_X, y, 0.0));
@@ -223,8 +223,8 @@ impl ChatControl {
         );
     }
     pub fn open(&self) {
-        if let Some(parent) = self.window3_d_base().parent() {
-            self.move_to(parent.window3_d_base().transform.get().translation);
+        if let Some(parent) = self.window3d_base().parent() {
+            self.move_to(parent.window3d_base().transform.get().translation);
         }
         self.refresh();
         self.show();
@@ -549,10 +549,10 @@ impl LinkTree<dyn Window3D> for ChatControl {
 }
 
 impl Window3D for ChatControl {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -582,7 +582,7 @@ impl Window3D for ChatControl {
         parent: Option<&Rc<dyn Window3D>>,
         _setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
-        if !window3_d_setup(self, parent, None) {
+        if !window3d_setup(self, parent, None) {
             return false;
         }
         self.base.offset.set(Vec3::new(0.0, 0.056, 0.0));
@@ -619,7 +619,7 @@ impl Window3D for ChatControl {
                 RichText::remove_last_paragraph(title);
             }
         }
-        let this = self.window3_d_rc();
+        let this = self.window3d_rc();
         let history = create_window::<MessageWindow>("HistoryDisplay", "MsgWin", Some(&this), None);
         *self.history.borrow_mut() = history.clone();
         if let Some(history) = history {
@@ -785,8 +785,8 @@ impl Window3D for ChatControl {
                 return true;
             }
             WindowCommand::Hide => {
-                if self.window3_d_base().parent().is_some() {
-                    WindowManager::set_parent(Some(&self.window3_d_rc()), None);
+                if self.window3d_base().parent().is_some() {
+                    WindowManager::set_parent(Some(&self.window3d_rc()), None);
                 }
                 self.hide();
                 if let Some(window) = Chat::message_window() {

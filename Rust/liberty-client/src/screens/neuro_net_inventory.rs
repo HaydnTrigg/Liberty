@@ -61,7 +61,7 @@ use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
 use crate::interface::window_control_handle_command;
 use crate::interface::window_control_move_to;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_update;
 use crate::screens::CommoditySetup;
 use crate::screens::DealIcon;
 use crate::screens::DealerKind;
@@ -172,7 +172,7 @@ pub(crate) fn first_material_library(equipment: &Rc<dyn ArchetypeEquipment>) -> 
 }
 
 pub(crate) fn control_world<This: WindowControl + ?Sized>(this: &This) -> Affine3 {
-    let transform = this.window3_d_base().transform.get();
+    let transform = this.window3d_base().transform.get();
     Affine3::from_mat3_translation(
         transform.matrix3,
         transform.translation + this.window_control_base().offset.get(),
@@ -488,7 +488,7 @@ impl NeuroNetInventoryBase {
     }
     fn is_jettison_dialog_shown(&self) -> bool {
         self.dialog_control(Self::JETTISON_TITLE_SLOT)
-            .is_some_and(|title| title.window3_d_base().visible.get())
+            .is_some_and(|title| title.window3d_base().visible.get())
     }
     pub fn set_scratch_text(&self, text: String) {
         *self.scratch_text.borrow_mut() = text;
@@ -546,7 +546,7 @@ impl NeuroNetInventoryBase {
         let mut created = false;
         if window
             .as_ref()
-            .is_none_or(|window| window.window3_d_base().is_closed.get())
+            .is_none_or(|window| window.window3d_base().is_closed.get())
         {
             let parent = NeuroNet::get_button(UserCommand::Inventory);
             window = WindowManager::create_window(
@@ -568,7 +568,7 @@ impl NeuroNetInventoryBase {
             .as_ref()
             .and_then(<dyn NeuroNetInventory>::cast_window)
             .expect("Specified cast is not valid.");
-        let inventory_parent = inventory.window3_d_base().parent();
+        let inventory_parent = inventory.window3d_base().parent();
         if let Some(dealer) = WindowManager::create_window(
             Some("NN_Dealer".to_string()),
             Some("NN_Dealer".to_string()),
@@ -1343,7 +1343,7 @@ pub trait NeuroNetInventory: WindowControl {
             *base.transfer_row.borrow_mut() = current(&dealer.base.transfer_row);
         }
         self.fill_list(&base.items.equipment, true);
-        if self.window3_d_base().parent().is_some() {
+        if self.window3d_base().parent().is_some() {
             KeyMap::send_event(UserCommand::Inventory, false);
         }
         self.follow_dealer_ship();
@@ -1354,13 +1354,13 @@ pub trait NeuroNetInventory: WindowControl {
     fn close(&self) {
         let base = self.neuro_net_inventory_base();
         if let Some(dealer) = base.dealer()
-            && dealer.window3_d_base().visible.get()
+            && dealer.window3d_base().visible.get()
         {
             dealer.hide();
             dealer.mode.set(DealerKind::None);
         }
         base.items.set_ship(&Player::equipment(), true);
-        let window = self.window3_d_rc();
+        let window = self.window3d_rc();
         WindowManager::set_parent(Some(&window), None);
         WindowManager::destroy(Some(&window));
     }
@@ -1500,16 +1500,16 @@ pub trait NeuroNetInventory: WindowControl {
         }
         for row_index in 0..NeuroNetInventoryBase::ROWS_PER_PAGE {
             if let Some(deal) = element(&base.row_deals, row_index) {
-                deal.window3_d_base().pick_order.set(100);
+                deal.window3d_base().pick_order.set(100);
             }
             if let Some(mission_text) = element(&base.row_mission_texts, row_index) {
-                mission_text.window3_d_base().pick_order.set(100);
+                mission_text.window3d_base().pick_order.set(100);
             }
             if let Some(damage) = element(&base.row_damage, row_index) {
                 damage.frame.set(false);
             }
             if let Some(mount_toggle) = element(&base.row_mount_toggles, row_index) {
-                mount_toggle.window3_d_base().pick_order.set(100);
+                mount_toggle.window3d_base().pick_order.set(100);
                 mount_toggle.set_draw_disabled(true);
             }
             if let Some(button) = element(&base.row_buttons, row_index) {
@@ -1872,19 +1872,19 @@ pub trait NeuroNetInventory: WindowControl {
                         transfer_deal.set_shown(!other_dealer);
                     }
                     if let Some(deal) = &deal {
-                        deal.window3_d_base().active.set(true);
+                        deal.window3d_base().active.set(true);
                     }
                 } else {
                     price_text.replace_text(Some(""));
                     if let Some(deal) = &deal {
-                        deal.window3_d_base().active.set(false);
+                        deal.window3d_base().active.set(false);
                     }
                     if let (Some(transfer_price), Some(transfer_deal)) = (
                         slot(Inventory::TRANSFER_PRICE_SLOT),
                         slot(Inventory::TRANSFER_DEAL_SLOT),
                     ) {
                         transfer_price.replace_text(Some(""));
-                        transfer_deal.window3_d_base().active.set(false);
+                        transfer_deal.window3d_base().active.set(false);
                     }
                 }
             }
@@ -2345,7 +2345,7 @@ pub trait NeuroNetInventory: WindowControl {
                 || temporary
                 || !lootable
                 || same_object(chosen_item.as_ref(), Some(&base.missing_ammo_item));
-            jettison_button.window3_d_base().active.set(!blocked);
+            jettison_button.window3d_base().active.set(!blocked);
         }
         if row_count != base.listed_row_count.get() {
             let rows_per_page = Inventory::ROWS_PER_PAGE as u32;
@@ -2806,7 +2806,7 @@ pub trait NeuroNetInventory: WindowControl {
             let no_dealer = empty
                 || dealer
                     .as_ref()
-                    .is_some_and(|dealer| !dealer.window3_d_base().visible.get());
+                    .is_some_and(|dealer| !dealer.window3d_base().visible.get());
             let mut no_trade = true;
             if let Some(dealer) = &dealer {
                 if dealer.mode.get() == DealerKind::Equipment {
@@ -2853,10 +2853,10 @@ pub trait NeuroNetInventory: WindowControl {
                 }
                 if is_dealer {
                     if own_dealer(self).mode.get() != DealerKind::Ships {
-                        mount_toggle.window3_d_base().active.set(false);
+                        mount_toggle.window3d_base().active.set(false);
                     }
                 } else if !Player::is_docked() {
-                    mount_toggle.window3_d_base().active.set(false);
+                    mount_toggle.window3d_base().active.set(false);
                 }
             }
             let row = (
@@ -2868,8 +2868,8 @@ pub trait NeuroNetInventory: WindowControl {
                 button.show();
                 mesh.set_shown(!empty);
                 view.show();
-                view.window3_d_base().active.set(!empty);
-                button.window3_d_base().active.set(!empty);
+                view.window3d_base().active.set(!empty);
+                button.window3d_base().active.set(!empty);
                 if empty {
                     view.set_tool_tip(StringId::None);
                     button.set_tool_tip(StringId::None);
@@ -3033,7 +3033,7 @@ pub(crate) fn tab_category(
 }
 
 fn own_dealer<This: NeuroNetInventory + ?Sized>(this: &This) -> Rc<NeuroNetDealer> {
-    NeuroNetDealer::cast_window(&this.window3_d_rc()).expect("Specified cast is not valid.")
+    NeuroNetDealer::cast_window(&this.window3d_rc()).expect("Specified cast is not valid.")
 }
 
 fn stocked_count(stock: Option<&Rc<LocationMarketGood>>, count: i32) -> i32 {
@@ -3747,13 +3747,13 @@ pub fn neuro_net_inventory_draw<This: NeuroNetInventory + ?Sized>(this: &This) {
     };
     let hovered_page_row = page_row_of(base.hover_row.get());
     let chosen_page_row = page_row_of(base.selected_row.get());
-    for window in this.window3_d_base().children() {
-        window.window3_d_base().z_order.set(0);
+    for window in this.window3d_base().children() {
+        window.window3d_base().z_order.set(0);
         if hovered_page_row >= 0 && is_row_control(window.as_control().as_ref(), hovered_page_row) {
-            window.window3_d_base().z_order.set(1);
+            window.window3d_base().z_order.set(1);
         }
         if chosen_page_row >= 0 && is_row_control(window.as_control().as_ref(), chosen_page_row) {
-            window.window3_d_base().z_order.set(2);
+            window.window3d_base().z_order.set(2);
         }
     }
     for controls in [&base.row_buttons, &base.row_views] {
@@ -3908,7 +3908,7 @@ pub fn neuro_net_inventory_handle_message<This: NeuroNetInventory + ?Sized>(
                 let Some(mount_toggle) = element(&base.row_mount_toggles, row_index) else {
                     return false;
                 };
-                if !mount_toggle.window3_d_base().visible.get() || button_tip == StringId::None {
+                if !mount_toggle.window3d_base().visible.get() || button_tip == StringId::None {
                     return false;
                 }
 
@@ -4117,7 +4117,7 @@ pub fn neuro_net_inventory_handle_command<This: NeuroNetInventory + ?Sized>(
 
 pub fn neuro_net_inventory_update<This: NeuroNetInventory + ?Sized>(this: &This) {
     let base = this.neuro_net_inventory_base();
-    window3_d_update(this);
+    window3d_update(this);
     if base.refresh_pending.get() {
         this.find_controls();
         NeuroNetMainButton::required().destroy_background();
@@ -4142,10 +4142,10 @@ pub fn neuro_net_inventory_setup<This: NeuroNetInventory + ?Sized>(
     parent: Option<&Rc<dyn Window3D>>,
     _setup: Option<&Rc<dyn IWindowSetup>>,
 ) -> bool {
-    let window = this.window3_d_rc();
+    let window = this.window3d_rc();
     WindowManager::set_parent(Some(&window), parent.cloned());
     WindowManager::open(Some(&window));
-    let base = this.window3_d_base();
+    let base = this.window3d_base();
     base.is_closed.set(false);
     base.active.set(false);
     base.visible.set(false);
@@ -4170,10 +4170,10 @@ impl LinkTree<dyn Window3D> for NeuroNetInventoryBase {
 }
 
 impl Window3D for NeuroNetInventoryBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

@@ -121,10 +121,10 @@ impl LinkTree<dyn Window3D> for UITextMessageButton {
 }
 
 impl Window3D for UITextMessageButton {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -138,7 +138,7 @@ impl Window3D for UITextMessageButton {
         crate::interface::base_rich_text_window_hit_test(self, mouse)
     }
     fn move_to(&self, position: Vec3) {
-        let center = self.window3_d_base().transform.get().matrix3
+        let center = self.window3d_base().transform.get().matrix3
             * Vec3::new(
                 self.box_width.get() * 0.5,
                 self.box_height.get() * -0.5,
@@ -239,7 +239,7 @@ impl Window3D for UITextMessageButton {
             && mouse_event.key.get() == KeyMap::KEY_BUTTON0
             && self.enabled.get()
         {
-            if let Some(parent) = self.window3_d_base().parent() {
+            if let Some(parent) = self.window3d_base().parent() {
                 parent.handle_command(
                     WindowCommand::TextMessageButtonClicked,
                     None,
@@ -261,7 +261,7 @@ impl Window3D for UITextMessageButton {
     fn draw(&self) {
         let mouse_over = same_window(
             WindowManager::mouse_over().as_ref(),
-            Some(&self.window3_d_rc()),
+            Some(&self.window3d_rc()),
         );
         let blink = InterfaceColors::blink_color(InterfaceColors::yellow());
         let attributes = &self.attributes;

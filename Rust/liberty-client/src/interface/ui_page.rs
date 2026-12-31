@@ -9,9 +9,9 @@ use crate::interface::Window3D;
 use crate::interface::Window3DBase;
 use crate::interface::WindowCast;
 use crate::interface::WindowManager;
-use crate::interface::window3_d_delete;
-use crate::interface::window3_d_on_close;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_delete;
+use crate::interface::window3d_on_close;
+use crate::interface::window3d_setup;
 use glam::{Affine3, Mat3, Vec2, Vec3};
 use liberty_files::ini::Numbers;
 use liberty_game::common::CensusScope;
@@ -1092,7 +1092,7 @@ pub fn ui_page_master_window_delete<This: UIPageMasterWindow + ?Sized>(this: &Th
     ui_page_master_window_delete_page(page);
     *this.ui_page_master_window_base().page.borrow_mut() = None;
     <dyn EventIHandler>::destruct(&(this.ui_page_master_window_rc() as Rc<dyn EventIHandler>));
-    window3_d_delete(this);
+    window3d_delete(this);
 }
 
 pub fn ui_page_master_window_find<This: UIPageMasterWindow + ?Sized>(
@@ -1111,7 +1111,7 @@ pub fn ui_page_master_window_setup<This: UIPageMasterWindow + ?Sized>(
     parent: Option<&Rc<dyn Window3D>>,
     setup: Option<&Rc<dyn IWindowSetup>>,
 ) -> bool {
-    window3_d_setup(this, parent, setup);
+    window3d_setup(this, parent, setup);
 
     let description = this
         .ui_page_master_window_base()
@@ -1144,7 +1144,7 @@ pub fn ui_page_master_window_setup<This: UIPageMasterWindow + ?Sized>(
         Vec3::new(0.0, 0.0, 0.0),
     );
     page_transform.translation = Vec3::new(0.0, 0.0, UIPage::PAGE_DEPTH_OFFSET + top_left.z);
-    let page = UIPage::create_page(&description, page_transform, Some(&this.window3_d_rc()));
+    let page = UIPage::create_page(&description, page_transform, Some(&this.window3d_rc()));
     let created = page.is_some();
     *this.ui_page_master_window_base().page.borrow_mut() = page;
     created
@@ -1154,7 +1154,7 @@ pub fn ui_page_master_window_on_close<This: UIPageMasterWindow + ?Sized>(this: &
     let page = this.ui_page_master_window_base().page.borrow().clone();
     ui_page_master_window_delete_page(page);
     *this.ui_page_master_window_base().page.borrow_mut() = None;
-    window3_d_on_close(this);
+    window3d_on_close(this);
 }
 
 impl LinkTree<dyn Window3D> for UIPageMasterWindowBase {
@@ -1167,10 +1167,10 @@ impl LinkTree<dyn Window3D> for UIPageMasterWindowBase {
 }
 
 impl Window3D for UIPageMasterWindowBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

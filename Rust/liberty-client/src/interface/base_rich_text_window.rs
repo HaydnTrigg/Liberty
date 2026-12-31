@@ -21,9 +21,9 @@ use crate::interface::WindowManager;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_handle_command;
 use crate::interface::window_control_move_to;
-use crate::interface::window3_d_setup;
-use crate::interface::window3_d_update;
-use crate::interface::window3_d_update_disabled;
+use crate::interface::window3d_setup;
+use crate::interface::window3d_update;
+use crate::interface::window3d_update_disabled;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
 use epaint::Color32;
@@ -284,7 +284,7 @@ pub trait BaseRichTextWindow: WindowControl {
         let window = WindowManager::create_window(
             Some(format!("ScrollV_{}", count)),
             Some("UIScroll".to_string()),
-            Some(&self.window3_d_rc()),
+            Some(&self.window3d_rc()),
             Some(&setup),
         );
         let scroll = window.map(|window| {
@@ -292,7 +292,7 @@ pub trait BaseRichTextWindow: WindowControl {
                 .unwrap_or_else(|| panic!("Unable to cast the window to UIScroll."))
         });
         if let Some(scroll) = &scroll {
-            let transform = self.window3_d_base().transform.get();
+            let transform = self.window3d_base().transform.get();
             scroll.set_offset(
                 transform.matrix3 * Vec3::new(base.margin.get() + base.width.get(), 0.0, 0.0),
             );
@@ -321,7 +321,7 @@ pub trait BaseRichTextWindow: WindowControl {
         base.text_offset.set(position);
         window_control_move_to(
             self,
-            self.window3_d_base().transform.get().translation - old + base.text_offset.get(),
+            self.window3d_base().transform.get().translation - old + base.text_offset.get(),
         );
     }
     fn set_size(&self, width: f32, height: f32) {
@@ -332,7 +332,7 @@ pub trait BaseRichTextWindow: WindowControl {
             scroll_bar.set_size(base.scroll_size, height);
             let mut right_edge = Affine3::IDENTITY;
             right_edge.translation = Vec3::new(base.width.get(), 0.0, 0.0);
-            scroll_bar.place(self.window3_d_base().transform.get() * right_edge);
+            scroll_bar.place(self.window3d_base().transform.get() * right_edge);
         }
     }
     fn update_screen_rectangle(&self) {
@@ -347,7 +347,7 @@ pub trait BaseRichTextWindow: WindowControl {
             &mut viewport_height,
         );
 
-        let transform = self.window3_d_base().transform.get();
+        let transform = self.window3d_base().transform.get();
         let corner = transform.transform_point3(Vec3::new(0.0, 0.0, 0.0));
         let mut projected_corner = pipeline.borrow().project(corner);
         if projected_corner.w == 0.0 {
@@ -488,7 +488,7 @@ pub fn base_rich_text_window_setup<This: BaseRichTextWindow + ?Sized>(
     parent: Option<&Rc<dyn Window3D>>,
     _setup: Option<&Rc<dyn IWindowSetup>>,
 ) -> bool {
-    let result = window3_d_setup(this, parent, None);
+    let result = window3d_setup(this, parent, None);
     let base = this.base_rich_text_window_base();
     base.left.set(0.0);
     base.top.set(0.0);
@@ -514,7 +514,7 @@ pub fn base_rich_text_window_hit_test<This: BaseRichTextWindow + ?Sized>(
         return false;
     }
 
-    let transform = this.window3_d_base().transform.get();
+    let transform = this.window3d_base().transform.get();
     let plane_point = mouse * (transform.translation.z / mouse.z);
     let distance_from_left = plane_point.x - transform.translation.x;
     if distance_from_left < 0.0 || distance_from_left > base.right.get() - base.left.get() {
@@ -525,7 +525,7 @@ pub fn base_rich_text_window_hit_test<This: BaseRichTextWindow + ?Sized>(
 }
 
 pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This) {
-    if !this.window3_d_base().visible.get() {
+    if !this.window3d_base().visible.get() {
         return;
     }
 
@@ -570,7 +570,7 @@ pub fn base_rich_text_window_draw<This: BaseRichTextWindow + ?Sized>(this: &This
         if base.outline.get() {
             let mut flat = ProjectedMesh::new(
                 WindowManager::camera(),
-                this.window3_d_base().transform.get(),
+                this.window3d_base().transform.get(),
             );
             let (width, height) = (base.width.get(), base.height.get());
             flat.line_loop(
@@ -707,12 +707,12 @@ pub fn base_rich_text_window_move_to<This: BaseRichTextWindow + ?Sized>(
 
 pub fn base_rich_text_window_update<This: BaseRichTextWindow + ?Sized>(this: &This) {
     BaseRichTextWindowBase::request_tool_tip(&this.base_rich_text_window_rc());
-    window3_d_update(this);
+    window3d_update(this);
 }
 
 pub fn base_rich_text_window_update_disabled<This: BaseRichTextWindow + ?Sized>(this: &This) {
     BaseRichTextWindowBase::request_tool_tip(&this.base_rich_text_window_rc());
-    window3_d_update_disabled(this);
+    window3d_update_disabled(this);
 }
 
 pub fn base_rich_text_window_set_model_offset<This: BaseRichTextWindow + ?Sized>(

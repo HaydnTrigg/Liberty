@@ -123,7 +123,7 @@ impl ToolTip {
             requested: Cell::new(false),
         });
         window.initialize_default();
-        window.window3_d_base().visible.set(false);
+        window.window3d_base().visible.set(false);
         Self::with_window(|cell| *cell.borrow_mut() = Some(window.clone()));
         window
     }
@@ -142,11 +142,11 @@ impl ToolTip {
                 && shown.position.get().y == tip.position.get().y)
     }
     pub fn hide_tip(&self) {
-        self.window3_d_base().visible.set(false);
+        self.window3d_base().visible.set(false);
         self.dismissed.set(false);
     }
     pub fn initialize_default(&self) {
-        self.window3_d_base().z_order.set(10);
+        self.window3d_base().z_order.set(10);
         self.instant_show_time_left.set(0.0);
         self.hover_time.set(0.0);
         self.was_shown.set(false);
@@ -185,7 +185,7 @@ impl ToolTip {
         self.place_tool_tip_info(tip);
     }
     pub fn place_tool_tip_info(&self, tip: &Rc<ToolTipInfo>) {
-        WindowManager::anchored(&self.window3_d_rc(), || self.place_tool_tip(tip));
+        WindowManager::anchored(&self.window3d_rc(), || self.place_tool_tip(tip));
     }
     fn place_tool_tip(&self, tip: &Rc<ToolTipInfo>) {
         let camera = WindowManager::camera();
@@ -206,7 +206,7 @@ impl ToolTip {
         }
         self.base.text.set_size(
             Self::TEXT_WIDTH,
-            self.window3_d_base().transform.get().translation.z,
+            self.window3d_base().transform.get().translation.z,
         );
         let pixels = self.base.text.get_size().width.wrapping_add(4);
         let tip_width = pixels as f32 / (camera.horizontal_projection_constant() * camera.z_near());
@@ -231,7 +231,7 @@ impl ToolTip {
             self.hide_tip();
             return;
         }
-        let base = self.window3_d_base();
+        let base = self.window3d_base();
         if !base.visible.get() {
             base.active.set(false);
             if self.instant_show_time_left.get() > 0.0 {
@@ -273,7 +273,7 @@ impl ToolTip {
             return;
         }
         if self.dismissed.get() && self.is_shown_tip(tip) {
-            self.window3_d_base().visible.set(false);
+            self.window3d_base().visible.set(false);
             return;
         }
         if self.dismissed.get() {
@@ -351,10 +351,10 @@ impl LinkTree<dyn Window3D> for ToolTip {
 }
 
 impl Window3D for ToolTip {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -373,8 +373,8 @@ impl Window3D for ToolTip {
         setup: Option<&Rc<dyn IWindowSetup>>,
     ) -> bool {
         text_window_setup(self, parent, setup);
-        self.window3_d_base().visible.set(false);
-        self.window3_d_base().layer.set(NeuroNet::TOP_LAYER);
+        self.window3d_base().visible.set(false);
+        self.window3d_base().layer.set(NeuroNet::TOP_LAYER);
         true
     }
     fn on_close(&self) {
@@ -383,7 +383,7 @@ impl Window3D for ToolTip {
     fn draw(&self) {
         if !ClientConfig::is_option_on(ConfigOption::Interface)
             || !ClientConfig::is_option_on(ConfigOption::DrawTextControls)
-            || !self.window3_d_base().visible.get()
+            || !self.window3d_base().visible.get()
             || Letterbox::is_on()
         {
             return;

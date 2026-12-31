@@ -34,7 +34,7 @@ use crate::interface::WindowControlBase;
 use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window_control_handle_command;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::InfocardMap;
 use crate::screens::NeuroNet;
 use crate::screens::NeuroNetArrivalText;
@@ -669,10 +669,10 @@ impl LinkTree<dyn Window3D> for NeuroNetHelp {
 }
 
 impl Window3D for NeuroNetHelp {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -721,8 +721,8 @@ impl Window3D for NeuroNetHelp {
             None => self.show_place(),
         }
         self.set_offset(Vec3::new(0.0, 0.0, 0.0));
-        self.move_to(self.window3_d_base().transform.get().translation);
-        window3_d_setup(self, parent, setup)
+        self.move_to(self.window3d_base().transform.get().translation);
+        window3d_setup(self, parent, setup)
     }
     fn on_close(&self) {
         crate::interface::window_control_on_close(self)
@@ -737,8 +737,8 @@ impl Window3D for NeuroNetHelp {
         value: i32,
     ) -> bool {
         if command == WindowCommand::Hide {
-            WindowManager::set_parent(Some(&self.window3_d_rc()), None);
-            WindowManager::destroy(Some(&self.window3_d_rc()));
+            WindowManager::set_parent(Some(&self.window3d_rc()), None);
+            WindowManager::destroy(Some(&self.window3d_rc()));
             return true;
         }
         window_control_handle_command(self, command, sender, value)

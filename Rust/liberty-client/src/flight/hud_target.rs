@@ -873,10 +873,10 @@ impl LinkTree<dyn Window3D> for HudTarget {
 }
 
 impl Window3D for HudTarget {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -1338,7 +1338,7 @@ impl Window3D for HudTarget {
         }
 
         let trade_button = Self::control(&self.trade_button);
-        if self.moving_or_scaling() && trade_button.window3_d_base().visible.get() {
+        if self.moving_or_scaling() && trade_button.window3d_base().visible.get() {
             trade_button.draw();
         }
         if IButtonScaler::is_active(self) {

@@ -697,7 +697,7 @@ fn command(setup: &Setup, scenario: &str, command: &str, a: &[&str]) {
             let control = hud_control(a[0]).expect("the control");
             control.set_scroll_position(integer(a[1]));
             let parent = control
-                .window3_d_base()
+                .window3d_base()
                 .parent()
                 .and_then(|parent| parent.as_control())
                 .expect("the parent");
@@ -808,11 +808,11 @@ fn window_of(item: &Rc<dyn IHudItem>) -> Option<Rc<dyn Window3D>> {
 
 fn hud_control(name: &str) -> Option<Rc<dyn WindowControl>> {
     fn find(window: &Rc<dyn Window3D>, name: &str) -> Option<Rc<dyn WindowControl>> {
-        if window.window3_d_base().name().as_deref() == Some(name) {
+        if window.window3d_base().name().as_deref() == Some(name) {
             return window.as_control();
         }
         window
-            .window3_d_base()
+            .window3d_base()
             .children()
             .iter()
             .find_map(|child| find(child, name))
@@ -1191,7 +1191,7 @@ fn other_state() {
         cursor,
         b(ToolTip::is_requested()),
         WindowManager::mouse_over()
-            .and_then(|window| window.window3_d_base().name())
+            .and_then(|window| window.window3d_base().name())
             .unwrap_or("-".to_string())
     ));
 }

@@ -40,7 +40,7 @@ use crate::interface::WindowEvent;
 use crate::interface::WindowManager;
 use crate::interface::window_control_delete;
 use crate::interface::window_control_draw;
-use crate::interface::window3_d_setup;
+use crate::interface::window3d_setup;
 use crate::screens::DealerKind;
 use crate::screens::Messaging;
 use crate::screens::NeuroNet;
@@ -279,7 +279,7 @@ impl NavBar {
         eq_ignore_case(&self.virtual_room.borrow(), name)
     }
     fn set_active(entry: &Rc<NavBarEntry>, active: bool) {
-        entry.button.window3_d_base().active.set(active);
+        entry.button.window3d_base().active.set(active);
     }
     fn button_offset(entry: &Rc<NavBarEntry>) -> Vec3 {
         entry.button.window_control_base().offset.get()
@@ -315,7 +315,7 @@ impl NavBar {
     pub fn destroy_background(&self) {
         let background = self.panel_background.borrow().clone();
         if let Some(background) = background {
-            WindowManager::destroy(Some(&background.window3_d_rc()));
+            WindowManager::destroy(Some(&background.window3d_rc()));
             *self.panel_background.borrow_mut() = None;
         }
     }
@@ -522,8 +522,8 @@ impl NavBar {
     }
     pub fn is_window_shown(name: Option<&str>) -> bool {
         WindowManager::find(name).is_some_and(|window| {
-            window.window3_d_base().visible.get()
-                && window.window3_d_base().base.parent.borrow().is_some()
+            window.window3d_base().visible.get()
+                && window.window3d_base().base.parent.borrow().is_some()
         })
     }
     pub fn delete_room_controls() {
@@ -882,7 +882,7 @@ impl NavBar {
                     window.set_model(self.default_button_model.clone(), None);
                     window.set_tool_tip(StringId::None);
                     window.hide();
-                    window.window3_d_base().active.set(false);
+                    window.window3d_base().active.set(false);
                 }
             }
             pool.borrow_mut().clear();
@@ -1471,10 +1471,10 @@ impl LinkTree<dyn Window3D> for NavBar {
 }
 
 impl Window3D for NavBar {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -1531,9 +1531,9 @@ impl Window3D for NavBar {
             },
         ));
         self.maneuver_tab().hide();
-        if !window3_d_setup(self, parent, setup) {
-            WindowManager::destroy(Some(&self.maneuver_frame().window3_d_rc()));
-            WindowManager::destroy(Some(&self.maneuver_tab().window3_d_rc()));
+        if !window3d_setup(self, parent, setup) {
+            WindowManager::destroy(Some(&self.maneuver_frame().window3d_rc()));
+            WindowManager::destroy(Some(&self.maneuver_tab().window3d_rc()));
             return false;
         }
 

@@ -37,7 +37,7 @@ use crate::interface::base_rich_text_window_update;
 use crate::interface::same_window;
 use crate::interface::window_cast;
 use crate::interface::window_control_on_mouse_button;
-use crate::interface::window3_d_place;
+use crate::interface::window3d_place;
 use crate::screens::ToolTip;
 use crate::screens::ToolTipInfo;
 use glam::{Affine3, Mat3, Vec3};
@@ -385,7 +385,7 @@ pub trait UIFastTable: BaseRichTextWindow {
         let changed = !(self.get_selection(&mut old) && old == row);
         base.selected_row.set(row);
         base.selected.set(true);
-        if let Some(parent) = self.window3_d_base().parent()
+        if let Some(parent) = self.window3d_base().parent()
             && changed
         {
             parent.handle_command(
@@ -433,7 +433,7 @@ pub trait UIFastTable: BaseRichTextWindow {
             base.tips.borrow_mut().push(ToolTipInfo::new());
         }
 
-        let this = self.window3_d_rc() as Rc<dyn Any>;
+        let this = self.window3d_rc() as Rc<dyn Any>;
         let tips = base.tips.borrow().clone();
         for (id, tip) in (1..).zip(tips) {
             tip.clear();
@@ -501,7 +501,7 @@ pub fn ui_fast_table_layout_lines<This: UIFastTable + ?Sized>(this: &This) {
         &mut viewport_height,
     );
 
-    let transform = this.window3_d_base().transform.get();
+    let transform = this.window3d_base().transform.get();
     for column_index in 0..column_edges - 1 {
         let column_point = transform.transform_point3(Vec3::new(columns[column_index], 0.0, 0.0));
         let column_clip = pipeline.borrow().project(column_point);
@@ -639,11 +639,11 @@ pub fn ui_fast_table_setup<This: UIFastTable + ?Sized>(
 }
 
 pub fn ui_fast_table_place<This: UIFastTable + ?Sized>(this: &This, placement: Affine3) {
-    window3_d_place(this, placement);
+    window3d_place(this, placement);
 
     this.ui_fast_table_base()
         .inverse
-        .set(this.window3_d_base().transform.get().inverse());
+        .set(this.window3d_base().transform.get().inverse());
     this.update_cell(0, 0);
 }
 
@@ -652,7 +652,7 @@ pub fn ui_fast_table_move_to<This: UIFastTable + ?Sized>(this: &This, position: 
 
     this.ui_fast_table_base()
         .inverse
-        .set(this.window3_d_base().transform.get().inverse());
+        .set(this.window3d_base().transform.get().inverse());
     this.update_cell(0, 0);
 }
 
@@ -660,9 +660,9 @@ pub fn ui_fast_table_update<This: UIFastTable + ?Sized>(this: &This) {
     base_rich_text_window_update(this);
 
     let base = this.ui_fast_table_base();
-    let transform = this.window3_d_base().transform.get();
+    let transform = this.window3d_base().transform.get();
     let capture = WindowManager::capture();
-    if same_window(capture.as_ref(), Some(&this.window3_d_rc())) && base.dragging.get() {
+    if same_window(capture.as_ref(), Some(&this.window3d_rc())) && base.dragging.get() {
         let mut mouse = WindowManager::mouse_position();
         mouse *= transform.translation.z / mouse.z;
         let local = base.inverse.get().transform_point3(mouse);
@@ -773,7 +773,7 @@ pub fn ui_fast_table_draw<This: UIFastTable + ?Sized>(this: &This) {
     let base = this.ui_fast_table_base();
     let mut flat = ProjectedMesh::new(
         WindowManager::camera(),
-        this.window3_d_base().transform.get(),
+        this.window3d_base().transform.get(),
     );
     let fill = |corners: [[f32; 2]; 4]| corners.map(|[x, y]| [x, y, 0.0, 0.0]);
     if base.selection_bar.get() {
@@ -863,7 +863,7 @@ pub fn ui_fast_table_on_mouse_button<This: UIFastTable + ?Sized>(
             if base.highlighted.get() {
                 let row = base.highlight_row.get();
                 if this.select(row)
-                    && let Some(parent) = this.window3_d_base().parent()
+                    && let Some(parent) = this.window3d_base().parent()
                 {
                     parent.handle_command(
                         WindowCommand::ItemDoubleClicked,
@@ -880,11 +880,11 @@ pub fn ui_fast_table_on_mouse_button<This: UIFastTable + ?Sized>(
                     return true;
                 }
             } else if base.over_edge.get() {
-                WindowManager::set_capture_window3_d(this.window3_d_rc());
+                WindowManager::set_capture_window3d(this.window3d_rc());
                 base.dragging.set(true);
                 return true;
             }
-            if let Some(parent) = this.window3_d_base().parent() {
+            if let Some(parent) = this.window3d_base().parent() {
                 parent.handle_command(
                     WindowCommand::ItemClicked,
                     Some(&this.window_control_rc()),
@@ -893,7 +893,7 @@ pub fn ui_fast_table_on_mouse_button<This: UIFastTable + ?Sized>(
             }
             return true;
         }
-        let window = this.window3_d_rc();
+        let window = this.window3d_rc();
         if same_window(WindowManager::capture().as_ref(), Some(&window)) && base.dragging.get() {
             base.dragging.set(false);
             WindowManager::release_capture(Some(&window));
@@ -906,7 +906,7 @@ pub fn ui_fast_table_on_mouse_button<This: UIFastTable + ?Sized>(
 pub fn ui_fast_table_hit_test<This: UIFastTable + ?Sized>(this: &This, mouse: Vec3) -> bool {
     let base = this.ui_fast_table_base();
     let mut mouse_at_table = mouse;
-    mouse_at_table *= this.window3_d_base().transform.get().translation.z / mouse_at_table.z;
+    mouse_at_table *= this.window3d_base().transform.get().translation.z / mouse_at_table.z;
     let local = base.inverse.get().transform_point3(mouse_at_table);
     local.x >= 0.0
         && local.x < base.table_width.get()
@@ -924,10 +924,10 @@ impl LinkTree<dyn Window3D> for UIFastTableBase {
 }
 
 impl Window3D for UIFastTableBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

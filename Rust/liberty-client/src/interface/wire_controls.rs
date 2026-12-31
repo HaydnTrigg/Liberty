@@ -120,7 +120,7 @@ impl WireControls {
             let shown_next = next
                 .as_ref()
                 .filter(|next| {
-                    next.window3_d_base().visible.get() && next.window3_d_base().active.get()
+                    next.window3d_base().visible.get() && next.window3d_base().active.get()
                 })
                 .and(next_wire);
             if let Some(next) = shown_next

@@ -602,8 +602,8 @@ pub fn hud_target_base_draw<This: HudTargetBase + ?Sized>(this: &This) {
     }
 
     let draw_view = this.hud_target_base_base().is_open.get() && !this.is_active();
-    for window in this.window3_d_base().children() {
-        if window.window3_d_base().visible.get() {
+    for window in this.window3d_base().children() {
+        if window.window3d_base().visible.get() {
             WindowManager::draw_anchored(&window);
             if draw_view && is_sender(window.as_control().as_ref(), &this.frame_window()) {
                 this.draw_view();

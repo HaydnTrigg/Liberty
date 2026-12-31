@@ -25,7 +25,7 @@ use crate::interface::WireStaticControlBase;
 use crate::interface::parent_control;
 use crate::interface::request_text_tip;
 use crate::interface::window_control_delete;
-use crate::interface::window3_d_update;
+use crate::interface::window3d_update;
 use crate::screens::ToolTip;
 use glam::{Mat3, Vec3};
 use liberty_game::common::IdString;
@@ -111,7 +111,7 @@ pub trait WireButtonControl: WireStaticControl {
         }
     }
     fn notify_enter(&self) {
-        if self.window3_d_base().parent().is_some() {
+        if self.window3d_base().parent().is_some() {
             WindowManager::reset_blink();
             self.notify_parent(ControlNotification::MouseEnter, 0);
         }
@@ -123,7 +123,7 @@ pub trait WireButtonControl: WireStaticControl {
 
 pub fn wire_button_control_delete<This: WireButtonControl + ?Sized>(this: &This) {
     if this.wire_button_control_base().pressed.get() {
-        WindowManager::release_capture(Some(&this.window3_d_rc()));
+        WindowManager::release_capture(Some(&this.window3d_rc()));
     }
     window_control_delete(this);
 }
@@ -138,7 +138,7 @@ pub fn wire_button_control_click<This: WireButtonControl + ?Sized>(this: &This) 
 }
 
 pub fn wire_button_control_update<This: WireButtonControl + ?Sized>(this: &This) {
-    window3_d_update(this);
+    window3d_update(this);
     if !this.wire_button_control_base().pressed.get() {
         return;
     }
@@ -196,7 +196,7 @@ pub fn wire_button_control_on_mouse_button<This: WireButtonControl + ?Sized>(
         return false;
     }
 
-    if this.window3_d_base().parent().is_some()
+    if this.window3d_base().parent().is_some()
         && WindowManager::has_capture()
         && let Some(modal) = parent_control(this)
         && !modal.window_control_base().has_capture.get()
@@ -213,7 +213,7 @@ pub fn wire_button_control_on_mouse_button<This: WireButtonControl + ?Sized>(
 
         wire.down.set(false);
         button.pressed.set(false);
-        WindowManager::release_capture(Some(&this.window3_d_rc()));
+        WindowManager::release_capture(Some(&this.window3d_rc()));
 
         let mut direction = Vec3::default();
         MouseRay::direction(&mut direction);
@@ -255,7 +255,7 @@ pub fn wire_button_control_on_mouse_button<This: WireButtonControl + ?Sized>(
         wire.down.set(true);
         button.pressed.set(true);
         this.notify_enter();
-        WindowManager::set_capture_window3_d(this.window3_d_rc());
+        WindowManager::set_capture_window3d(this.window3d_rc());
         return true;
     }
     false
@@ -281,10 +281,10 @@ impl LinkTree<dyn Window3D> for WireButtonControlBase {
 }
 
 impl Window3D for WireButtonControlBase {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {

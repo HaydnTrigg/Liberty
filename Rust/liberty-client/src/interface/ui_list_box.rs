@@ -9,7 +9,7 @@ use crate::interface::Window3D;
 use crate::interface::Window3DBase;
 use crate::interface::WindowEvent;
 use crate::interface::list_box_draw;
-use crate::interface::window3_d_place;
+use crate::interface::window3d_place;
 use glam::{Affine3, Vec3};
 use std::any::Any;
 use std::cell::Cell;
@@ -50,10 +50,10 @@ impl LinkTree<dyn Window3D> for UIListBox {
 }
 
 impl Window3D for UIListBox {
-    fn window3_d_base(&self) -> &Window3DBase {
+    fn window3d_base(&self) -> &Window3DBase {
         &self.base.base
     }
-    fn window3_d_rc(&self) -> Rc<dyn Window3D> {
+    fn window3d_rc(&self) -> Rc<dyn Window3D> {
         self.rc()
     }
     fn delete(&self) {
@@ -63,9 +63,9 @@ impl Window3D for UIListBox {
         crate::interface::list_box_hit_test(self, mouse)
     }
     fn place(&self, placement: Affine3) {
-        window3_d_place(self, placement);
+        window3d_place(self, placement);
 
-        let orientation = self.window3_d_base().transform.get().matrix3;
+        let orientation = self.window3d_base().transform.get().matrix3;
         self.base.width.set(UIStaticText::projected_width(
             orientation,
             self.box_width.get(),
