@@ -42,6 +42,7 @@ use crate::common::Reputation;
 use crate::common::ReputationGroupId;
 use crate::common::ReputationVibe;
 use crate::common::RoomId;
+use crate::common::ServerClock;
 use crate::common::Solar;
 use crate::common::SpaceObject;
 use crate::common::StringId;
@@ -533,10 +534,18 @@ impl IServer for GameServer {
         if module.players.paused() {
             return;
         }
-        Timing::update_global_time(seconds as f64);
+        let unelapsed = module.unelapsed_time.get() + seconds as f64;
+        let ticks = (unelapsed / ServerClock::TICK).round();
         module
-            .elapsed_time
-            .set(module.elapsed_time.get() + seconds as f64);
+            .unelapsed_time
+            .set(unelapsed - ticks * ServerClock::TICK);
+        if ticks < 1.0 {
+            return;
+        }
+        let elapsed = ticks * ServerClock::TICK;
+        Timing::update_global_time(elapsed);
+        module.elapsed_time.set(module.elapsed_time.get() + elapsed);
+        let seconds = elapsed as f32;
 
         ServerSpace::update(seconds);
         BaseDatabase::update_bases();
