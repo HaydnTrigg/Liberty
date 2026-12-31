@@ -1839,9 +1839,31 @@ impl IClient for GameClient {
         Chat::set_member_system(player, system);
     }
     fn send_formation_members(&self, _client: ClientId, members: &mut Vec<ObjectId>) {
+        let player = Space::get_player().map(|player| player.get_id());
+        let others = |ships: &[ObjectId]| {
+            ships
+                .iter()
+                .filter(|ship| Some(**ship) != player)
+                .filter_map(|ship| ObjectDatabase::find_by_id(*ship, ObjectKind::Ship))
+                .collect::<Vec<_>>()
+        };
+        let old = Player::with_formation_ships(|ships| ships.borrow().clone());
+        for ship in others(&old) {
+            ship.set_formation_leader(None);
+        }
         Player::clear_formation();
         for ship in members.iter() {
             Player::add_formation_ship(*ship);
+        }
+        let leader = members
+            .first()
+            .filter(|_| player.is_some_and(|player| members.contains(&player)))
+            .and_then(|leader| ObjectDatabase::find_by_id(*leader, ObjectKind::Ship))
+            .map(|leader| leader as Rc<dyn SpaceObject>);
+        if let Some(leader) = leader {
+            for ship in others(members) {
+                ship.set_formation_leader(Some(&leader));
+            }
         }
     }
     fn send_formation_update(&self, _client: ClientId, ship: ObjectId, offset: &mut Vec3) {
