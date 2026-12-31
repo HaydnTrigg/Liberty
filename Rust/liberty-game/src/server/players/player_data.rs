@@ -1542,7 +1542,7 @@ impl PlayerData {
         }
         self.trade_requests.borrow_mut().clear();
         if self.reputation_id.get() != -1 {
-            ReputationVibe::free(self.reputation_id.get());
+            Reputations::free(self.reputation_id.get());
             self.reputation_id.set(-1);
         }
         *self.account_name.borrow_mut() = String::new();
@@ -1972,7 +1972,7 @@ impl PlayerData {
             self.system.set(data.system.get());
         }
         if self.reputation_id.get() != -1 {
-            ReputationVibe::free(self.reputation_id.get());
+            Reputations::free(self.reputation_id.get());
             self.reputation_id.set(-1);
         }
         let mut reputation_id = self.reputation_id.get();
