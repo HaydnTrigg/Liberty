@@ -1581,7 +1581,7 @@ impl AsteroidFieldsField {
         }
 
         let mut fill_distance = 0;
-        let mut empty_cube_frequency = 0;
+        let mut empty_cube_frequency = 0.0;
         let state = ini.position();
         while ini.read_header() {
             if !ini.is_header("Field") {
@@ -1595,7 +1595,7 @@ impl AsteroidFieldsField {
                 } else if ini.is_value("fill_dist") {
                     fill_distance = FloatConversion::float_to_int(ini.get_float(0));
                 } else if ini.is_value("empty_cube_frequency") {
-                    empty_cube_frequency = FloatConversion::float_to_int(ini.get_float(0));
+                    empty_cube_frequency = ini.get_float(0);
                 }
             }
         }
@@ -1603,9 +1603,7 @@ impl AsteroidFieldsField {
         ini.set_position(state);
         self.common_field.load(&mut ini, self.cube_size.get());
         self.common_field.fill_distance.set(fill_distance);
-        self.common_field
-            .empty_frequency
-            .set(empty_cube_frequency as f32);
+        self.common_field.empty_frequency.set(empty_cube_frequency);
     }
     pub fn update(&self) {
         let mut marker = self.common_field.get_changes();
