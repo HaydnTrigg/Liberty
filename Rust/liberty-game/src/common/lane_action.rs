@@ -210,6 +210,7 @@ impl LaneAction {
             }
             self.required_ship().set_throttle(1.0);
         }
+        self.state.set(LaneState::Finished);
     }
     pub fn get_lane_start(
         this_value: Option<&Rc<dyn ReadOnlySpaceObject>>,
