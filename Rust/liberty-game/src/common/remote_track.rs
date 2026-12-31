@@ -11,6 +11,7 @@ struct RemoteSample {
 pub struct RemoteTrack {
     samples: VecDeque<RemoteSample>,
     offset: Vec3,
+    drift: Vec3,
     turn: Quat,
     corrected_at: f64,
 }
@@ -22,6 +23,7 @@ impl RemoteTrack {
         Self {
             samples: VecDeque::from([RemoteSample { time, motion }]),
             offset: Vec3::ZERO,
+            drift: Vec3::ZERO,
             turn: Quat::IDENTITY,
             corrected_at: f64::NEG_INFINITY,
         }
@@ -45,6 +47,7 @@ impl RemoteTrack {
         self.samples.push_back(RemoteSample { time, motion });
         let model = self.model(view_time);
         self.offset = shown.position - model.position;
+        self.drift = shown.velocity - model.velocity;
         self.turn = (shown.orientation * model.orientation.inverse()).normalize();
         self.corrected_at = view_time;
     }
@@ -58,6 +61,7 @@ impl RemoteTrack {
             (1.0 - (view_time - self.corrected_at) / Self::BLEND_TIME).clamp(0.0, 1.0) as f32;
         if left > 0.0 {
             motion.position += self.offset * left;
+            motion.velocity += self.drift * left;
             motion.orientation =
                 (Quat::IDENTITY.slerp(self.turn, left) * motion.orientation).normalize();
         }
