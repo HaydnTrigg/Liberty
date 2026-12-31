@@ -231,7 +231,9 @@ pub trait Window3D: Any {
     fn on_mouse_wheel(&self, source: Option<&Window3DBase>, child_call: bool) -> bool {
         let children = self.window3_d_base().children();
         for child in children {
-            if source.is_some() && std::ptr::eq(&source.unwrap(), &child.window3_d_base()) {
+            if !child.window3_d_base().visible.get()
+                || source.is_some_and(|source| std::ptr::eq(source, child.window3_d_base()))
+            {
                 continue;
             }
             if child.on_mouse_wheel(None, true) {

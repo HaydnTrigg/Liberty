@@ -683,7 +683,8 @@ pub fn ui_scroll_on_mouse_wheel<This: UIScroll + ?Sized>(this: &This) -> bool {
         return false;
     }
 
-    let scroll_position = base.scroll_position.get() - (base.step.get() * Mouse::wheel() as f32);
+    let scroll_position =
+        base.scroll_position.get() - base.step.get() * Mouse::wheel().signum() as f32;
     this.set_scroll_value(scroll_position);
     this.notify();
 
