@@ -39,6 +39,7 @@ pub enum TestCommand {
     Ram(ObjectId),
     Feeling(ReputationGroupId, f32),
     Earn(i32),
+    Relocate,
 }
 
 impl TestCommand {
@@ -53,6 +54,7 @@ impl TestCommand {
             Self::Ram(target) => [6, target.value, 0],
             Self::Feeling(group, feeling) => [7, group.value, feeling.to_bits()],
             Self::Earn(amount) => [8, amount as u32, 0],
+            Self::Relocate => [9, 0, 0],
         }
     }
     pub fn from_values([kind, first, second]: [u32; 3]) -> Option<Self> {
@@ -69,6 +71,7 @@ impl TestCommand {
                 f32::from_bits(second),
             )),
             8 => Some(Self::Earn(first as i32)),
+            9 => Some(Self::Relocate),
             _ => None,
         }
     }
@@ -107,6 +110,7 @@ impl TestServer {
     pub const RAM_SIDE: f32 = 100.0;
     pub const RAM_AHEAD: f32 = 400.0;
     pub const RAM_SPEED: f32 = 150.0;
+    pub const RELOCATE_OFFSET: Vec3 = Vec3::new(0.0, 5000.0, 0.0);
     fn account(client: ClientId) -> String {
         ServerModule::current()
             .players
@@ -134,11 +138,15 @@ impl TestServer {
                     settings.forced_mission = Some((kind, seed))
                 }
                 TestCommand::Seed(seed) => GameRandom::seed(seed),
-                TestCommand::Ram(_) | TestCommand::Feeling(..) | TestCommand::Earn(_) => {}
+                TestCommand::Ram(_)
+                | TestCommand::Feeling(..)
+                | TestCommand::Earn(_)
+                | TestCommand::Relocate => {}
             }
         });
         match command {
             TestCommand::Ram(target) => Self::ram(client, target),
+            TestCommand::Relocate => Self::relocate(client),
             TestCommand::Feeling(group, feeling) => Reputations::set_reputation(
                 ServerModule::current().players.get(client).get_reputation(),
                 group,
@@ -186,6 +194,21 @@ impl TestServer {
                 (aim - start).normalize() * Self::RAM_SPEED,
             );
         }
+    }
+    fn relocate(client: ClientId) {
+        let id = ServerModule::current().players.get(client).ship.get();
+        let Some(ship) = ServerSpace::find_game_object(id) else {
+            return;
+        };
+        let Some(system) = ship.get_system() else {
+            return;
+        };
+        SpaceObjects::relocate(
+            id,
+            system.get_id(),
+            ship.get_position() + Self::RELOCATE_OFFSET,
+            ship.get_orientation(),
+        );
     }
     fn create_ram_ship(
         system: &StarSystem,

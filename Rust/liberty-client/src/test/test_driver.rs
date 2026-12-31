@@ -62,6 +62,7 @@ use crate::test::NeuroNetWindowsRoute;
 use crate::test::NewGameRoute;
 use crate::test::PauseRoute;
 use crate::test::RamRoute;
+use crate::test::RelocateRoute;
 use crate::test::RouteSteps;
 use crate::test::SinglePlayerMissionRoute;
 use crate::test::SinglePlayerSaveRoute;
@@ -220,6 +221,8 @@ impl TestDriver {
         PauseRoute::ROUTE,
         PauseRoute::MULTIPLAYER,
         BackgroundRoute::ROUTE,
+        RelocateRoute::ROUTE,
+        RelocateRoute::MULTIPLAYER,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
     ];
