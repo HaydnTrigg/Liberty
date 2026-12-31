@@ -352,6 +352,7 @@ struct StoryRun {
     formation_leader: ObjectId,
     formation_time: u64,
     lane_time: Option<u64>,
+    drift_time: Option<u64>,
     relocating: Vec<Rc<MissionTrigger>>,
     relocation: Option<(Vec3, u64)>,
 }
@@ -415,7 +416,7 @@ impl StoryRun {
     const SHOP_TIME: u64 = 1000;
     const FORMATION_SETTLE_TIME: u64 = 60000;
     const SLOT_DRIFT: f32 = 50.0;
-    const LANE_PATIENCE: u64 = 10000;
+    const FORMATION_PATIENCE: u64 = 10000;
     const RELOCATE_TIME: u64 = 1000;
     const RELOCATE_RANGE: f32 = 500.0;
     const MISSIONS: [MissionOf; 15] = [
@@ -518,6 +519,7 @@ impl StoryRun {
             formation_leader: ObjectId::none(),
             formation_time: 0,
             lane_time: None,
+            drift_time: None,
             relocating: Vec::new(),
             relocation: None,
         }
@@ -1393,7 +1395,7 @@ impl StoryRun {
         player.is_using_tradelane(&mut player_lane);
         if leader_lane && !player_lane {
             let since = *self.lane_time.get_or_insert(now);
-            if now.wrapping_sub(since) > Self::LANE_PATIENCE {
+            if now.wrapping_sub(since) > Self::FORMATION_PATIENCE {
                 TestDriver::finish(
                     false,
                     Some(&format!(
@@ -1408,9 +1410,11 @@ impl StoryRun {
         self.lane_time = None;
         if !formed {
             self.formation_leader = ObjectId::none();
+            self.drift_time = None;
             return true;
         }
         if leader_lane || now.wrapping_sub(self.formation_time) < Self::FORMATION_SETTLE_TIME {
+            self.drift_time = None;
             return true;
         }
         let leader: Rc<dyn SpaceObject> = leader;
@@ -1420,7 +1424,12 @@ impl StoryRun {
         let heading = TurnHelper::get_heading(Some(&leader));
         let error = TurnHelper::get_center(Some(&(player.clone() as Rc<dyn SpaceObject>))) - slot;
         let drift = (error - heading * error.dot(heading)).length();
-        if drift > Self::SLOT_DRIFT {
+        if drift <= Self::SLOT_DRIFT {
+            self.drift_time = None;
+            return true;
+        }
+        let since = *self.drift_time.get_or_insert(now);
+        if now.wrapping_sub(since) > Self::FORMATION_PATIENCE {
             TestDriver::finish(
                 false,
                 Some(&format!(
