@@ -57,7 +57,7 @@ impl RemoteTrack {
     }
 
     pub fn view(&mut self, view_time: f64) -> RemoteMotion {
-        while self.samples.len() > 1 && self.samples[1].time <= view_time {
+        while self.samples.len() > 1 && self.samples[0].time <= view_time {
             self.samples.pop_front();
         }
         let mut motion = self.model(view_time);
@@ -81,37 +81,12 @@ impl RemoteTrack {
     }
 
     fn model(&self, time: f64) -> RemoteMotion {
-        let next = self.samples.iter().position(|sample| sample.time > time);
-        let (from, to) = match next {
-            Some(index) if index > 0 => (self.samples[index - 1], self.samples[index]),
-            Some(_) => return Self::extrapolate(self.samples.front(), time),
-            None => return Self::extrapolate(self.samples.back(), time),
-        };
-        let span = (to.time - from.time) as f32;
-        let s = ((time - from.time) / (to.time - from.time)) as f32;
-        let (s2, s3) = (s * s, s * s * s);
-        let (p0, v0) = (from.motion.position, from.motion.velocity * span);
-        let (p1, v1) = (to.motion.position, to.motion.velocity * span);
-        RemoteMotion {
-            position: p0 * (2.0 * s3 - 3.0 * s2 + 1.0)
-                + v0 * (s3 - 2.0 * s2 + s)
-                + p1 * (3.0 * s2 - 2.0 * s3)
-                + v1 * (s3 - s2),
-            orientation: from.motion.orientation.slerp(to.motion.orientation, s),
-            velocity: ((p1 - p0) * (6.0 * s - 6.0 * s2)
-                + v0 * (3.0 * s2 - 4.0 * s + 1.0)
-                + v1 * (3.0 * s2 - 2.0 * s))
-                / span,
-            angular_velocity: from
-                .motion
-                .angular_velocity
-                .lerp(to.motion.angular_velocity, s),
-        }
-    }
-
-    fn extrapolate(sample: Option<&RemoteSample>, time: f64) -> RemoteMotion {
-        sample.map_or_else(RemoteMotion::default, |sample| {
-            sample.motion.extrapolate(time - sample.time)
-        })
+        self.samples
+            .iter()
+            .find(|sample| sample.time > time)
+            .or(self.samples.back())
+            .map_or_else(RemoteMotion::default, |sample| {
+                sample.motion.extrapolate(time - sample.time)
+            })
     }
 }
