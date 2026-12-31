@@ -643,6 +643,10 @@ impl Player {
     pub fn set_rank_level(value: u32) {
         PLAYER_RANK_LEVEL.with(|cell| cell.set(value));
     }
+    pub fn is_below_level(required_level: f32) -> bool {
+        let level = Self::rank_level() as i32;
+        (0..999).contains(&level) && (level as f32) < required_level
+    }
     pub fn find_objective_solar() {
         let mut next = ObjectDatabase::first(ObjectKind::Solar);
         while let Some(object) = next {

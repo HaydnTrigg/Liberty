@@ -60,6 +60,9 @@ impl MultiplayerEquipmentRoute {
                 || info.free_ammo_archetype.get() != ArchetypeId::none()
                 || price <= 0
                 || price > Player::cash()
+                || market
+                    .as_ref()
+                    .is_some_and(|market| Player::is_below_level(market.get_required_level(good)))
             {
                 continue;
             }
@@ -92,6 +95,8 @@ impl MultiplayerEquipmentRoute {
         RouteSteps::join_server().await;
         RouteSteps::when(TestDriver::idle_in_base).await;
         TestDriver::report("in the base");
+        Player::request_rank_level();
+        RouteSteps::when(|| Player::rank_level() != u32::MAX).await;
         let settle_start = TestDriver::milliseconds();
         let mut mount = None;
         RouteSteps::when(|| {

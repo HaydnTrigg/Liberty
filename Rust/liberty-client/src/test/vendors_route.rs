@@ -40,6 +40,7 @@ impl VendorsRoute {
     pub const SETTLE_TIME: u64 = 300;
     pub const ANSWER_TIME: u64 = 3000;
     pub const TALK_TIME: u64 = 120000;
+    pub const EQUIPMENT_DEALER: usize = 3;
     const VENDORS: [Vendor; 5] = [
         Vendor {
             room: "Bar",
@@ -299,13 +300,28 @@ impl VendorsRoute {
             }
         }
     }
+    pub async fn show_vendor(index: usize) {
+        let vendor = &Self::VENDORS[index];
+        Self::enter(vendor.room).await;
+        if !Self::show(vendor).await {
+            RouteSteps::fail::<()>(&Self::failure(vendor, "show")).await;
+        }
+    }
+    pub async fn close_vendor(index: usize) {
+        Self::close(&Self::VENDORS[index]).await;
+    }
     async fn open(vendor: &Vendor) {
+        if Self::show(vendor).await {
+            Self::close(vendor).await;
+        }
+    }
+    async fn show(vendor: &Vendor) -> bool {
         if !NavBar::click_entry(|entry| {
             !entry.is_room.get() && entry.behavior.get() == vendor.entry_behavior
         }) {
             if vendor.optional {
                 TestDriver::report(&format!("no {} in the {}", vendor.name, vendor.room));
-                return;
+                return false;
             }
             return RouteSteps::fail(&Self::failure(vendor, "show")).await;
         }
@@ -319,6 +335,9 @@ impl VendorsRoute {
         )
         .await;
         TestDriver::report(&format!("{} open in the {}", vendor.name, vendor.room));
+        true
+    }
+    async fn close(vendor: &Vendor) {
         TestDriver::post_key(VirtualKey::Escape);
         RouteSteps::until(
             || Self::is_closed(vendor),

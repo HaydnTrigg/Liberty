@@ -18,9 +18,7 @@ use crate::common::HardpointType;
 use crate::common::RepairItems;
 use crate::common::StringId;
 use crate::common::SubObjectIds;
-use crate::server::RankSource;
 use crate::server::RepairRequest;
-use crate::server::SessionSettings;
 use crate::server::bases::ServerBaseInfo;
 use crate::server::players::NewItem;
 use crate::server::players::PlayerData;
@@ -62,10 +60,9 @@ impl Dealer {
         let Some(entry) = market.get_market_good(good) else {
             return true;
         };
-        let level = player.get_rank();
-        let level_too_low = SessionSettings::current().rank_source == RankSource::Story
-            && (0..999).contains(&level)
-            && (level as f32) < entry.required_level.get();
+        let level = player.get_level();
+        let level_too_low =
+            (0..999).contains(&level) && (level as f32) < entry.required_level.get();
         !level_too_low
             && Commerce::base_feeling(player.reputation_id.get(), market.get_id())
                 >= entry.required_reputation.get()

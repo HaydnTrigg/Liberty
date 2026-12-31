@@ -1542,11 +1542,7 @@ impl IServer for GameServer {
     fn request_rank_level(&self, client: ClientId) {
         let module = ServerModule::current();
         if module.players.is_logged_in(client) {
-            let level = if SessionSettings::current().rank_source == RankSource::Story {
-                module.players.get(client).get_rank()
-            } else {
-                -1
-            };
+            let level = module.players.get(client).get_level();
             module.client().send_request_rank_level(client, level);
         }
     }

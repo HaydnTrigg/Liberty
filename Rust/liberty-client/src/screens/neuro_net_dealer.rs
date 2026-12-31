@@ -152,9 +152,8 @@ impl NeuroNetDealer {
             trade_in_value: Cell::new(0),
             package: Cell::new(GoodId::none()),
         });
-        if SessionSettings::current().rank_source == RankSource::Story {
-            Player::request_rank_level();
-        } else {
+        Player::request_rank_level();
+        if SessionSettings::current().rank_source == RankSource::Worth {
             ClientMain::server().request_player_stats(Player::client_id());
         }
         dealer
@@ -391,15 +390,10 @@ impl NeuroNetDealer {
         let Some(market) = locations.get_market(locations.current_base.get()) else {
             return false;
         };
-        let required_level = market.get_required_level(good);
-        let level = Player::rank_level() as i32;
         if market.get_required_reputation(good) > self.reputation.get() {
             return false;
         }
-        if (0..999).contains(&level)
-            && (level as f32) < required_level
-            && SessionSettings::current().rank_source == RankSource::Story
-        {
+        if Player::is_below_level(market.get_required_level(good)) {
             return false;
         }
         let inventory = self.required_inventory();
@@ -916,12 +910,8 @@ impl Window3D for NeuroNetDealer {
                         && let Some(market) = locations.get_market(locations.current_base.get())
                     {
                         required_level = market.get_required_level(good);
-                        let level = Player::rank_level() as i32;
                         let required_reputation = market.get_required_reputation(good);
-                        if SessionSettings::current().rank_source == RankSource::Story
-                            && (0..999).contains(&level)
-                            && (level as f32) < required_level
-                        {
+                        if Player::is_below_level(required_level) {
                             reason = Limit::BuyLowRank;
                             buyable_count = 0;
                         } else if self.reputation.get() < required_reputation {

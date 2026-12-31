@@ -60,8 +60,6 @@ use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
 use liberty_game::common::StringId;
 use liberty_game::common::TextStyle;
-use liberty_game::server::RankSource;
-use liberty_game::server::SessionSettings;
 use liberty_platform::FloatConversion;
 use liberty_platform::VirtualKey;
 use std::cell::Cell;
@@ -265,8 +263,7 @@ impl NeuroNetShipTrader {
         controls.buy_text.hide();
     }
     fn update_packages(&self) {
-        let level = Player::rank_level() as i32;
-        self.shown_level.set(level as u32);
+        self.shown_level.set(Player::rank_level());
         let locations = LocationController::instance();
         let market = locations.require_market(locations.current_base.get());
         let shown_package_count = self.shown_package_count.get();
@@ -287,12 +284,10 @@ impl NeuroNetShipTrader {
             package
                 .required_level
                 .set(FloatConversion::float_to_int(required_level));
-            if (0..999).contains(&level) && (level as f32) < required_level {
-                if SessionSettings::current().rank_source == RankSource::Story {
-                    package
-                        .state
-                        .set(NeuroNetShipTraderPackageState::PackageLevelTooLow);
-                }
+            if Player::is_below_level(required_level) {
+                package
+                    .state
+                    .set(NeuroNetShipTraderPackageState::PackageLevelTooLow);
             } else if rank > self.base_feeling.get() {
                 package
                     .state
@@ -417,9 +412,7 @@ impl Window3D for NeuroNetShipTrader {
         self.move_to(self.window3d_base().transform.get().translation);
         self.base_feeling
             .set(NeuroNetInventoryBase::get_base_feeling());
-        if SessionSettings::current().rank_source == RankSource::Story {
-            Player::request_rank_level();
-        }
+        Player::request_rank_level();
         self.update_packages();
         self.add_cancel();
         window3d_setup(self, parent, setup)

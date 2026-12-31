@@ -2475,6 +2475,14 @@ impl PlayerData {
     pub fn get_rank(&self) -> i32 {
         self.rank.get()
     }
+    pub fn get_level(&self) -> i32 {
+        if SessionSettings::current().rank_source == RankSource::Story {
+            return self.get_rank();
+        }
+        let mut rank = 0;
+        ReputationVibe::get_rank(self.reputation_id.get(), &mut rank);
+        rank as i32
+    }
     pub fn get_character_name(&self) -> String {
         let first = FormattedText::new();
         let second = FormattedText::new();
