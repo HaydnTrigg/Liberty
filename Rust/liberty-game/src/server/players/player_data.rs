@@ -1618,8 +1618,7 @@ impl PlayerData {
         let mut result = LoginResponseCode::NoFolder;
         if account_path.as_deref().is_some_and(FileSystem::exists) {
             let account_path = account_path.clone().unwrap_or_default();
-            let restart_file = Self::save_file_name(Some(PlayerFiles::RESTART_NAME));
-            let mut restart = false;
+            let mut loaded = Vec::new();
             for file in PlayerFiles::list_folder(
                 Some(&account_path),
                 Some("*"),
@@ -1628,19 +1627,22 @@ impl PlayerData {
             ) {
                 if self.load_character(Some(&account_path), file.clone()) {
                     result = LoginResponseCode::Accepted;
-                    if !restart && AsciiLowerCaseComparer::equals(&file, &restart_file) {
-                        restart = true;
-                    }
+                    loaded.push(file);
                 }
             }
             if SessionSettings::current().saves == Saves::Slots {
-                if !restart
-                    && ServerModule::current()
-                        .players
-                        .create_restart_file(Some(&account_path))
-                    && self.load_character(Some(&account_path), restart_file)
-                {
-                    result = LoginResponseCode::Accepted;
+                for story in [true, false] {
+                    let start_file = Self::save_file_name(Some(PlayerFiles::start_name(story)));
+                    if !loaded
+                        .iter()
+                        .any(|file| AsciiLowerCaseComparer::equals(file, &start_file))
+                        && ServerModule::current()
+                            .players
+                            .create_restart_file(Some(&account_path), story)
+                        && self.load_character(Some(&account_path), start_file)
+                    {
+                        result = LoginResponseCode::Accepted;
+                    }
                 }
             } else {
                 result = LoginResponseCode::Accepted;
@@ -1718,10 +1720,7 @@ impl PlayerData {
             let character = CharacterSetCharacterInfo::new();
             *character.id.borrow_mut() = id.clone();
             let file_name = data.file_name.borrow().clone();
-            character.is_restart.set(Self::is_save_file(
-                Some(&file_name),
-                Some(PlayerFiles::RESTART_NAME),
-            ));
+            character.is_restart.set(Self::is_start_file(&file_name));
             character.is_auto_save.set(Self::is_save_file(
                 Some(&file_name),
                 Some(PlayerFiles::AUTOSAVE_NAME),
@@ -1808,7 +1807,7 @@ impl PlayerData {
             return;
         };
         let mut file = found.file_name.borrow().clone();
-        if Self::is_save_file(Some(&file), Some(PlayerFiles::RESTART_NAME)) {
+        if Self::is_start_file(&file) {
             return;
         }
         let account_name = self.account_name.borrow().clone();
@@ -2047,6 +2046,32 @@ impl PlayerData {
         Controllers::send_to_all(&(message as Rc<dyn ControllerMessage>));
         true
     }
+    pub fn write_loadout(writer: &Rc<SaveGameWriter>, loadout: &str) {
+        let Some(loadout) = Loadout::get(Loadout::get_id(Some(loadout))) else {
+            return;
+        };
+        let items = loadout.equipment.equip.borrow().clone();
+        for item in items {
+            let Some(equipment) = Archetype::get_equipment(item.get_archetype_id()) else {
+                continue;
+            };
+            if item.is_equipped() {
+                writer.write_string(
+                    Some("equip"),
+                    Some(&format!(
+                        "{}, {}",
+                        equipment.get_id(),
+                        item.get_hardpoint().value()
+                    )),
+                );
+            } else {
+                writer.write_string(
+                    Some("cargo"),
+                    Some(&format!("{}, {}", equipment.get_id(), item.get_count())),
+                );
+            }
+        }
+    }
     pub fn create_character(&self, request: &Rc<NewCharacterRequest>) -> bool {
         let name = request.name.borrow().clone();
         let encoded = PlayerFiles::encode_name(&name);
@@ -2091,39 +2116,7 @@ impl PlayerData {
                                     Some("ship_archetype"),
                                     Some(&package.ship.borrow().clone()),
                                 );
-                                let loadout_name = package.loadout.borrow().clone();
-                                let Some(loadout) =
-                                    Loadout::get(Loadout::get_id(Some(&loadout_name)))
-                                else {
-                                    continue;
-                                };
-                                let items = loadout.equipment.equip.borrow().clone();
-                                for item in items {
-                                    let Some(equipment) =
-                                        Archetype::get_equipment(item.get_archetype_id())
-                                    else {
-                                        continue;
-                                    };
-                                    if item.is_equipped() {
-                                        writer.write_string(
-                                            Some("equip"),
-                                            Some(&format!(
-                                                "{}, {}",
-                                                equipment.get_id(),
-                                                item.get_hardpoint().value()
-                                            )),
-                                        );
-                                    } else {
-                                        writer.write_string(
-                                            Some("cargo"),
-                                            Some(&format!(
-                                                "{}, {}",
-                                                equipment.get_id(),
-                                                item.get_count()
-                                            )),
-                                        );
-                                    }
-                                }
+                                Self::write_loadout(&writer, &package.loadout.borrow());
                                 continue;
                             }
                             let mut values = String::new();
@@ -2635,6 +2628,11 @@ impl PlayerData {
         let message = PlayerChangedMessage::new();
         message.base.client.set(self.client.get());
         Controllers::send_to_all(&(message as Rc<dyn ControllerMessage>));
+    }
+    pub fn is_start_file(file: &str) -> bool {
+        [true, false]
+            .into_iter()
+            .any(|story| Self::is_save_file(Some(file), Some(PlayerFiles::start_name(story))))
     }
     pub fn is_save_file(file: Option<&str>, name: Option<&str>) -> bool {
         file.is_some_and(|file| AsciiLowerCaseComparer::equals(&Self::save_file_name(name), file))

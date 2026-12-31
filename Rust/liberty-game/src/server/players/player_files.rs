@@ -30,10 +30,18 @@ impl PlayerFiles {
     pub const SAVE_GAME_KEY: &str =
         "Genesis - In the beginning Yahweh created the heavens and the earth.";
     pub const RESTART_NAME: &str = "Restart";
+    pub const FREEPLAY_NAME: &str = "Freeplay";
     pub const AUTOSAVE_NAME: &str = "AutoSave";
     pub const FILE_EXTENSION: &str = "fl";
     pub const AUTOSAVE_STRING_ID: StringId = StringId(1628);
     pub const NAME_KEY: &str = "AKL!8167fGBA0712";
+    pub fn start_name(story: bool) -> &'static str {
+        if story {
+            Self::RESTART_NAME
+        } else {
+            Self::FREEPLAY_NAME
+        }
+    }
     pub fn reflect(value: u32, count: i32) -> u32 {
         let mut value = value;
         let mut bits = value;

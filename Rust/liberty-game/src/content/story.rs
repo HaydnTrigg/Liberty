@@ -50,7 +50,7 @@ pub struct Story {
 
 impl Story {
     pub const NAME: &str = "Story";
-    const KEY_STORY_INFO: &str = "StoryInfo";
+    pub const KEY_STORY_INFO: &str = "StoryInfo";
     const KEY_SHIP_BOUGHT: &str = "ship_bought";
     const KEY_MISSION: &str = "Mission";
     const KEY_MISSION_NUMBER: &str = "MissionNum";

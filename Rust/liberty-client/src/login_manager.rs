@@ -448,11 +448,11 @@ impl LoginManager {
             .find(|character| Some(character.name.borrow().as_str()) == name)
             .cloned()
     }
-    pub fn get_new_game_character(&self) -> Option<Rc<CharacterSetCharacterInfo>> {
+    pub fn get_new_game_character(&self, story: bool) -> Option<Rc<CharacterSetCharacterInfo>> {
         self.characters
             .borrow()
             .iter()
-            .find(|character| character.is_restart.get())
+            .find(|character| character.is_restart.get() && character.story.get() == story)
             .cloned()
     }
     pub fn get_autosave_character(&self) -> Option<Rc<CharacterSetCharacterInfo>> {

@@ -3,9 +3,11 @@ use crate::GameRandom;
 use crate::Text;
 use crate::common::ClientId;
 use crate::common::GamePaths;
+use crate::common::ISave;
 use crate::common::ObjectId;
 use crate::common::PlayerAccount;
 use crate::common::SystemId;
+use crate::content::Story;
 use crate::server::ControllerMessage;
 use crate::server::Controllers;
 use crate::server::FixedField;
@@ -61,6 +63,17 @@ impl PlayerDatabase {
     pub const ACCOUNTS_CONFIG: &str = "accounts";
     pub const ACCOUNTS_CONFIG_EXTENSION: &str = "cfg";
     pub const ACCOUNT_STRING_SIZE: i32 = 36;
+    const FREEPLAY_BASE: &str = "Li01_01_Base";
+    const FREEPLAY_SHIP: &str = "ge_fighter";
+    const FREEPLAY_LOADOUT: &str = "msn_playerloadout";
+    const FREEPLAY_DROPPED_KEYS: [&str; 6] = [
+        "system",
+        "pos",
+        "rotate",
+        "ship_archetype",
+        "equip",
+        "cargo",
+    ];
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -143,10 +156,10 @@ impl PlayerDatabase {
         }
         String::new()
     }
-    pub fn create_restart_file(&self, directory: Option<&str>) -> bool {
+    pub fn create_restart_file(&self, directory: Option<&str>, story: bool) -> bool {
         let path = PlayerFiles::make_path(
             directory,
-            Some(PlayerFiles::RESTART_NAME),
+            Some(PlayerFiles::start_name(story)),
             Some(PlayerFiles::FILE_EXTENSION),
         );
         let Some(writer) = SaveGameWriter::open(&path) else {
@@ -164,7 +177,11 @@ impl PlayerDatabase {
             .iter()
             .position(|&byte| byte == 0)
             .unwrap_or(player.len());
-        writer.write_data(&player, player_end as i32);
+        if story {
+            writer.write_data(&player, player_end as i32);
+        } else {
+            Self::write_freeplay_player(&writer, &player[..player_end]);
+        }
         let initial_world = ServerModule::current().initial_world.borrow().clone();
         let file = PlayerFiles::make_path(Some(&DataFolder::root()), Some(&initial_world), None);
         let world = match FileSystem::read_all_bytes(&file) {
@@ -179,6 +196,37 @@ impl PlayerDatabase {
         writer.write_data(&world, world.len() as i32);
         writer.close();
         true
+    }
+    fn write_freeplay_player(writer: &Rc<SaveGameWriter>, player: &[u8]) {
+        let mut ini = IniReader::new();
+        ini.open_text(player);
+        while ini.read_header() {
+            if ini.is_header(Story::KEY_STORY_INFO) {
+                continue;
+            }
+            let is_player = ini.is_header("Player");
+            let is_mission_player = ini.is_header("mPlayer");
+            writer.write_header(Some(ini.header()));
+            if is_player {
+                writer.write_string(Some("base"), Some(Self::FREEPLAY_BASE));
+                writer.write_string(Some("story"), Some("false"));
+                writer.write_string(Some("ship_archetype"), Some(Self::FREEPLAY_SHIP));
+                PlayerData::write_loadout(writer, Self::FREEPLAY_LOADOUT);
+            }
+            while ini.read_value() {
+                let dropped = if is_player {
+                    Self::FREEPLAY_DROPPED_KEYS
+                        .iter()
+                        .any(|key| ini.is_value(key))
+                } else {
+                    is_mission_player && ini.is_value("locked_gate")
+                };
+                if !dropped {
+                    writer.write_line(Some(&ini.line()));
+                }
+            }
+        }
+        writer.write_line(None);
     }
     pub fn free(&self) {
         let slots = self.slots.borrow().clone();
@@ -448,7 +496,7 @@ impl PlayerDatabase {
             if !FileSystem::exists(&directory) {
                 GamePaths::create_directory(&directory);
             }
-            return self.create_restart_file(Some(&directory));
+            return self.create_restart_file(Some(&directory), true);
         }
         if self.create_accounts.get() {
             let mut name = account;
