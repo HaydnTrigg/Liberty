@@ -433,6 +433,9 @@ impl DockBehavior {
             }
             DockStep::EntryPoint => {
                 TurnHelper::is_reachable(own_ship, &self.required_target(), range)
+                    || (self.targets_gate_or_lane()
+                        && TurnHelper::get_clearance(own_ship, self.approach_point.position.get())
+                            <= range)
             }
             _ => true,
         }

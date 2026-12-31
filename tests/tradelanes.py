@@ -5,7 +5,8 @@ with every reputation (the player's towards each group and each group's towards 
 nobody is hostile. The client's "tradelane" test route gets the rings of the way there and of the way
 back (LIBERTY_TEST_LANE): it switches off the random trade lane attacks, docks with the entry ring,
 travels to the far end, then docks with the ring it came out of and travels back. Falling out of the
-lane fails the case.
+lane fails the case. tradelanes:li03:beside-li03_trade_lane_ring_57-66 does the same from beside and
+above the entry ring (BESIDE_RING), from where the dock once never started.
 """
 
 import math
@@ -14,6 +15,7 @@ import client
 
 ENTRY_DISTANCE = 1000.0    # how far behind the entry ring the player starts, in meters
 ENTRY_HEIGHT = 200.0
+BESIDE_RING = ("Li03_Trade_Lane_Ring_57", "4966, 802, 81137")   # near the ring's lane entry, beside the ring
 TIMEOUT = 300.0
 
 
@@ -70,4 +72,9 @@ def cases(options):
         result.append(client.Case(f"tradelanes:{system}:{name}".lower(), "tradelane", save,
                                   {"LIBERTY_TEST_LANE": ways},
                                   options.timeout or TIMEOUT))
+        if rings[0][0].lower() == BESIDE_RING[0].lower():
+            def beside(system=system):
+                return client.make_save({"system": system, "pos": BESIDE_RING[1]}, groups, neutral)
+            result.append(client.Case(f"tradelanes:{system}:beside-{name}".lower(), "tradelane", beside,
+                                      {"LIBERTY_TEST_LANE": ways}, options.timeout or TIMEOUT))
     return result
