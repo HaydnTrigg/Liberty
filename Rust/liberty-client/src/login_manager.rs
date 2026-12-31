@@ -1,3 +1,4 @@
+use crate::ClientConfig;
 use crate::ClientMain;
 use crate::ListServer;
 use crate::Modal;
@@ -506,6 +507,9 @@ impl LoginManager {
         let Some(character) = character else {
             return false;
         };
+        let Some(character) = self.join_session_of(character).await else {
+            return false;
+        };
 
         self.character_answered.set(false);
         self.character_accepted.set(false);
@@ -541,6 +545,26 @@ impl LoginManager {
         let name = Self::limit_name(&character.name.borrow());
         Player::with_name(|cell| *cell.borrow_mut() = name);
         true
+    }
+    async fn join_session_of(
+        &self,
+        character: &Rc<CharacterSetCharacterInfo>,
+    ) -> Option<Rc<CharacterSetCharacterInfo>> {
+        let story = character.story.get();
+        if ListServer::location() == ServerLocation::Remote
+            || story == SessionSettings::current().story
+        {
+            return Some(character.clone());
+        }
+        ListServer::set_local_session(SessionSettings::single_player(story));
+        let id = character.id.borrow().clone();
+        let ini_file = ClientConfig::current().ini_file.borrow().clone();
+        if ListServer::join_and_login(&ini_file).await
+            && self.request_characters().await != WaitResult::None
+        {
+            return self.find_character(&id);
+        }
+        None
     }
     pub fn on_character_select_verified(&self, answer: &Rc<CharacterSelectVerifiedPacket>) {
         self.character_answered.set(true);

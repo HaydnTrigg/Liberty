@@ -1031,6 +1031,7 @@ pub trait ServerStub: Any + IServer + IChatServer {
             character.is_restart.set(source.is_new_game.get());
             character.is_auto_save.set(source.is_auto_save.get());
             character.in_use.set(source.in_use.get());
+            character.story.set(source.story.get());
             *character.name.borrow_mut() = source.name.borrow().clone();
             *character.description.borrow_mut() = source.description.borrow().clone();
             character

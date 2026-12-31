@@ -31,6 +31,7 @@ use std::cell::RefCell;
 thread_local! {
     static LIST_SERVER_LOCAL_SERVER_DLL: RefCell<String> = RefCell::new("rpclocal.dll".to_string());
     static LIST_SERVER_LOCATION: Cell<ServerLocation> = const { Cell::new(ServerLocation::Local) };
+    static LIST_SERVER_LOCAL_SESSION: Cell<SessionSettings> = const { Cell::new(SessionSettings::SINGLE_PLAYER) };
 }
 
 pub struct ListServer;
@@ -53,7 +54,16 @@ impl ListServer {
     pub fn set_location(location: ServerLocation) {
         LIST_SERVER_LOCATION.with(|cell| cell.set(location));
         GameMode::set_multiplayer(location == ServerLocation::Remote);
-        SessionSettings::set_current(location.expected_session());
+        SessionSettings::set_current(Self::expected_session());
+    }
+    pub fn set_local_session(session: SessionSettings) {
+        LIST_SERVER_LOCAL_SESSION.with(|cell| cell.set(session));
+    }
+    fn expected_session() -> SessionSettings {
+        match Self::location() {
+            ServerLocation::Local => LIST_SERVER_LOCAL_SESSION.with(Cell::get),
+            ServerLocation::Remote => SessionSettings::DEDICATED_SERVER,
+        }
     }
     pub fn connect(ini_file: &str) -> bool {
         LoadingProgress::refresh();
@@ -76,7 +86,7 @@ impl ListServer {
         let startup = ServerStartupInfo::new();
         *startup.client.borrow_mut() = Some(GameClient::instance());
         *startup.chat_client.borrow_mut() = Some(GameClient::instance());
-        startup.session.set(Self::location().expected_session());
+        startup.session.set(Self::expected_session());
         startup.stream_ranges.set(StreamRanges::UNLIMITED);
         startup.allow_new_players.set(true);
         startup.multiple_characters.set(true);

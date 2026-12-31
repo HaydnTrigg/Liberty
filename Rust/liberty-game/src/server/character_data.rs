@@ -43,6 +43,7 @@ pub struct CharacterData {
     pub orientation: Cell<Mat3>,
     pub starting_ring: Cell<IdString>,
     pub rank: Cell<i32>,
+    pub story: Cell<bool>,
     pub relations: RefCell<Vec<ReputationRelation>>,
     pub affiliation: Cell<ReputationGroupId>,
     pub comm_costume: RefCell<Costume>,
@@ -80,6 +81,7 @@ impl CharacterData {
             orientation: Cell::new(Mat3::IDENTITY),
             starting_ring: Cell::new(IdString::new()),
             rank: Cell::new(0),
+            story: Cell::new(true),
             relations: RefCell::new(Vec::new()),
             affiliation: Cell::new(ReputationGroupId::none()),
             comm_costume: RefCell::new(Costume::default()),
@@ -128,6 +130,7 @@ impl CharacterData {
         self.orientation.set(other.orientation.get());
         self.starting_ring.set(other.starting_ring.get());
         self.rank.set(other.rank.get());
+        self.story.set(other.story.get());
         self.relations.borrow_mut().clear();
         let relations = other.relations.borrow().clone();
         self.relations.borrow_mut().extend(relations);

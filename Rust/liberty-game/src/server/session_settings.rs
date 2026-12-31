@@ -40,6 +40,11 @@ impl SessionSettings {
         difficulty: true,
         system_lifetime: SystemLifetime::UnloadWhenEmpty,
     };
+    pub const FREEPLAY: SessionSettings = SessionSettings {
+        story: false,
+        rank_source: RankSource::Worth,
+        ..Self::SINGLE_PLAYER
+    };
     pub const DEDICATED_SERVER: SessionSettings = SessionSettings {
         story: false,
         max_players: 128,
@@ -52,6 +57,13 @@ impl SessionSettings {
         difficulty: false,
         system_lifetime: SystemLifetime::Persistent,
     };
+    pub fn single_player(story: bool) -> SessionSettings {
+        if story {
+            Self::SINGLE_PLAYER
+        } else {
+            Self::FREEPLAY
+        }
+    }
     pub fn current() -> SessionSettings {
         SESSION_SETTINGS_CURRENT.with(|sides| Side::pick(sides).get())
     }

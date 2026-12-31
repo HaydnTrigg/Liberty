@@ -49,6 +49,7 @@ impl ServerCharacterInfoPacket {
         copy.is_new_game.set(from.is_new_game.get());
         copy.is_auto_save.set(from.is_auto_save.get());
         copy.in_use.set(from.in_use.get());
+        copy.story.set(from.story.get());
         *copy.name.borrow_mut() = from.name.borrow().clone();
         *copy.description.borrow_mut() = from.description.borrow().clone();
         copy.description_string_id
@@ -107,6 +108,7 @@ impl Packet for ServerCharacterInfoPacket {
                     || !self.write_bool(character.is_new_game.get())
                     || !self.write_bool(character.is_auto_save.get())
                     || !self.write_bool(character.in_use.get())
+                    || !self.write_bool(character.story.get())
                     || !self.write_u_int16(name_length)
                     || !self.write_chars(&name, name_length as u32)
                     || !self.write_u_int16(description_length)
@@ -212,6 +214,7 @@ impl Packet for ServerCharacterInfoPacket {
             let result = read_cell(&character.is_new_game, |value| self.read_bool(value))
                 && read_cell(&character.is_auto_save, |value| self.read_bool(value))
                 && read_cell(&character.in_use, |value| self.read_bool(value))
+                && read_cell(&character.story, |value| self.read_bool(value))
                 && self.read_u_int16(&mut name_length)
                 && self.read_chars(&mut name, name_length as u32)
                 && self.read_u_int16(&mut description_length)
@@ -307,6 +310,7 @@ pub struct ServerCharacterInfoPacketCharacter {
     pub is_new_game: Cell<bool>,
     pub is_auto_save: Cell<bool>,
     pub in_use: Cell<bool>,
+    pub story: Cell<bool>,
     pub name: RefCell<String>,
     pub description: RefCell<String>,
     pub description_string_id: Cell<StringId>,
@@ -334,6 +338,7 @@ impl ServerCharacterInfoPacketCharacter {
             is_new_game: Cell::new(false),
             is_auto_save: Cell::new(false),
             in_use: Cell::new(false),
+            story: Cell::new(true),
             name: RefCell::new(String::new()),
             description: RefCell::new(String::new()),
             description_string_id: Cell::new(StringId::None),

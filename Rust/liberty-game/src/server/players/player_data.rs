@@ -311,6 +311,7 @@ impl PlayerData {
             data.description_string_id.set(StringId::None);
             data.money.set(1968);
             data.interface_state.set(InterfaceState::Default);
+            data.story.set(true);
             *data.weapon_groups.borrow_mut() = String::new();
             data.visits.borrow_mut().clear();
             let mut comm_target = data.comm_costume.borrow_mut();
@@ -396,6 +397,8 @@ impl PlayerData {
                     data.room.set(RoomId::new(ini.get_int(0) as u32));
                 } else if ini.is_value("rank") {
                     data.rank.set(ini.get_int(0));
+                } else if ini.is_value("story") {
+                    data.story.set(ini.get_bool(0));
                 } else if ini.is_value("group") || ini.is_value("initial_rep") {
                     let copier = CharacterRelationCopier::new(
                         data.clone(),
@@ -784,6 +787,9 @@ impl PlayerData {
             vibe_rank = self.rank.get() as u32;
         }
         writer.write_uint(Some("rank"), vibe_rank);
+        if SessionSettings::current().saves == Saves::Slots && !SessionSettings::current().story {
+            writer.write_string(Some("story"), Some("false"));
+        }
         for relation in &relations[..relation_count as usize] {
             let mut nickname = String::new();
             Reputation::get_nickname(&mut nickname, relation.group);
@@ -1753,6 +1759,7 @@ impl PlayerData {
                 .voice
                 .set(NicknameId::create(Some(&data.voice.borrow().clone())));
             character.rank.set(data.rank.get() as u32);
+            character.story.set(data.story.get());
             *character.comm_costume.borrow_mut() = data.comm_costume.borrow().clone();
             *character.base_costume.borrow_mut() = data.base_costume.borrow().clone();
             let before = packet

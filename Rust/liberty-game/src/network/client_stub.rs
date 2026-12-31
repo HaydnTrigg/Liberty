@@ -1319,6 +1319,7 @@ pub fn client_stub_send_character_info<This: ClientStub + ?Sized>(
         copy.is_new_game.set(from.is_restart.get());
         copy.is_auto_save.set(from.is_auto_save.get());
         copy.in_use.set(from.in_use.get());
+        copy.story.set(from.story.get());
         *copy.name.borrow_mut() = from.name.borrow().clone();
         *copy.description.borrow_mut() = from.description.borrow().clone();
         copy.description_string_id.set(from.description_ids.get());

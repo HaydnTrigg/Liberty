@@ -36,6 +36,7 @@ pub struct CharacterSetCharacterInfo {
     pub room: Cell<RoomId>,
     pub voice: Cell<u32>,
     pub rank: Cell<u32>,
+    pub story: Cell<bool>,
     pub comm_costume: RefCell<Costume>,
     pub base_costume: RefCell<Costume>,
 }
@@ -63,6 +64,7 @@ impl CharacterSetCharacterInfo {
             room: Cell::new(RoomId::default()),
             voice: Cell::new(0),
             rank: Cell::new(0),
+            story: Cell::new(true),
             comm_costume: RefCell::new(Costume::default()),
             base_costume: RefCell::new(Costume::default()),
         })
@@ -97,6 +99,7 @@ impl CharacterSetCharacterInfo {
         self.room.set(other.room.get());
         self.voice.set(other.voice.get());
         self.rank.set(other.rank.get());
+        self.story.set(other.story.get());
         let comm_costume = other.comm_costume.borrow().clone();
         *self.comm_costume.borrow_mut() = comm_costume;
         let base_costume = other.base_costume.borrow().clone();

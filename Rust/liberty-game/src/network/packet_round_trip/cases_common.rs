@@ -455,6 +455,7 @@ pub fn cases() -> Vec<PacketCase> {
                     character.is_new_game.set(generator.bool());
                     character.is_auto_save.set(generator.bool());
                     character.in_use.set(generator.bool());
+                    character.story.set(generator.bool());
                     *character.name.borrow_mut() = generator.text();
                     *character.description.borrow_mut() = generator.text();
                     character
