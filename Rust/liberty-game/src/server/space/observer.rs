@@ -13,6 +13,7 @@ use crate::common::GunEquip;
 use crate::common::Loot;
 use crate::common::Mine;
 use crate::common::ObjectId;
+use crate::common::PhysicsSystem;
 use crate::common::Projectile;
 use crate::common::ReadOnlySpaceObject;
 use crate::common::RemoteMotion;
@@ -661,10 +662,18 @@ impl Observer {
         RemoteMotion {
             position: object.get_position(),
             orientation: Quat::from_mat3(&object.get_orientation()),
-            velocity: common_as::<Ship>(object)
-                .map_or_else(|| object.get_velocity(), |ship| ship.get_travel_velocity()),
+            velocity: Self::origin_velocity(
+                object,
+                common_as::<Ship>(object)
+                    .map_or_else(|| object.get_velocity(), |ship| ship.get_travel_velocity()),
+            ),
             angular_velocity: object.get_angular_velocity(),
         }
+    }
+    fn origin_velocity(object: &Rc<dyn ServerObject>, velocity: Vec3) -> Vec3 {
+        ReadOnlySpaceObject::get_common_object(object.as_ref()).map_or(velocity, |common| {
+            PhysicsSystem::get_origin_velocity(&common, velocity)
+        })
     }
     fn send_time(&self) {
         let now = Timing::get_global_time();

@@ -423,6 +423,14 @@ impl PhysicsSystem {
     ) -> f32 {
         Self::bounding_radius(object, children, true, center)
     }
+    pub fn get_origin_velocity(object: &Rc<dyn GameObject>, velocity: Vec3) -> Vec3 {
+        Self::physical_of(object).map_or(velocity, |body| {
+            velocity
+                + object
+                    .get_angular_velocity()
+                    .cross(object.get_position() - body.core_position())
+        })
+    }
     pub fn get_center_of_mass(object: &Rc<dyn GameObject>) -> Vec3 {
         let multipart = object.game_object_base().multipart.borrow().clone();
         object

@@ -21,6 +21,7 @@ use liberty_game::common::ObjectId;
 use liberty_game::common::ObjectResult;
 use liberty_game::common::ObjectType;
 use liberty_game::common::ObjectTypeSet;
+use liberty_game::common::PhysicsSystem;
 use liberty_game::common::ReadOnlySpaceObject;
 use liberty_game::common::RemoteMotion;
 use liberty_game::common::SimpleObject;
@@ -343,7 +344,10 @@ impl ObjectDatabase {
                 let motion = RemoteMotion {
                     position: ship.get_position(),
                     orientation: Quat::from_mat3(&ship.get_orientation()),
-                    velocity: ship.get_travel_velocity(),
+                    velocity: PhysicsSystem::get_origin_velocity(
+                        &(ship.clone() as Rc<dyn GameObject>),
+                        ship.get_travel_velocity(),
+                    ),
                     angular_velocity: ship.get_angular_velocity(),
                 };
                 let camera = EngineCameraBase::current().expect("There is no current camera.");

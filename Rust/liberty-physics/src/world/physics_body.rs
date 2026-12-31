@@ -203,6 +203,13 @@ impl PhysicsBody {
         }
     }
 
+    pub fn core_position(&self) -> Vec3 {
+        let mut world_from_object = Affine3::default();
+        self.real_object
+            .get_world_from_object_at(&mut world_from_object);
+        world_from_object.transform_point3(-self.real_object.shift_core_from_object.get())
+    }
+
     pub fn velocity(&self) -> Vec3 {
         self.real_object.physical_core.get().speed.get()
     }
