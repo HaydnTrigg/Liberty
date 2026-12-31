@@ -115,7 +115,7 @@ pub struct ClientGameObjectBase {
     pub text: Rc<TextBlock>,
     pub text_screen_width: Cell<i32>,
     pub hit_sounds: RefCell<Vec<Rc<ObjectSound>>>,
-    pub hit_effects: RefCell<Vec<Option<Rc<dyn Effect>>>>,
+    pub hit_effects: RefCell<Vec<Rc<dyn Effect>>>,
     pub standing: Cell<Standing>,
     pub calls_until_attitude_lookup: Cell<i32>,
     pub scanned: Cell<bool>,
@@ -143,7 +143,7 @@ impl ClientGameObjectBase {
             text: TextBlock::new(),
             text_screen_width: Cell::new(0),
             hit_sounds: RefCell::new(Vec::new()),
-            hit_effects: RefCell::new(vec![None]),
+            hit_effects: RefCell::new(Vec::new()),
             standing: Cell::new(Default::default()),
             calls_until_attitude_lookup: Cell::new(-1),
             scanned: Cell::new(false),
@@ -309,31 +309,29 @@ pub trait ClientGameObject: LinkedSpaceObject {
             if !effect.start_effect(Some(archetype)) {
                 effect.release();
             } else {
-                let mut slot = 0;
-                let mut found_free_slot = false;
-                let mut hit_effects = self.client_game_object_base().hit_effects.borrow_mut();
-                for candidate in 0..hit_effects.len() {
-                    let hit = hit_effects[candidate]
-                        .clone()
-                        .map(|hit| as_particle_effect(&hit).expect("Specified cast is not valid."));
-                    if hit.is_none() || hit.unwrap().effect_base().stopped.get() {
-                        slot = candidate;
-                        found_free_slot = true;
-                        break;
+                let base = self.client_game_object_base();
+                let added: Rc<dyn Effect> = effect.clone();
+                let stopped = base
+                    .hit_effects
+                    .borrow()
+                    .iter()
+                    .position(|hit| hit.effect_base().stopped.get());
+                let replaced = match stopped {
+                    Some(slot) => Some(std::mem::replace(
+                        &mut base.hit_effects.borrow_mut()[slot],
+                        added,
+                    )),
+                    None => {
+                        base.hit_effects.borrow_mut().push(added);
+                        None
                     }
-                }
-                if !found_free_slot {
-                    let replaced = hit_effects[slot].clone();
-                    if let Some(replaced) = replaced {
-                        as_particle_effect(&replaced)
-                            .expect("Specified cast is not valid.")
-                            .release_alchemy();
-                        replaced.stop();
-                        replaced.release();
-                    }
-                    hit_effects[slot] = Some(effect.clone());
-                } else {
-                    hit_effects.push(Some(effect.clone()));
+                };
+                if let Some(replaced) = replaced {
+                    as_particle_effect(&replaced)
+                        .expect("Specified cast is not valid.")
+                        .release_alchemy();
+                    replaced.stop();
+                    replaced.release();
                 }
 
                 let world = self.required_common_object().get_transform();
@@ -501,14 +499,10 @@ pub fn client_game_object_destruct_default<This: ClientGameObject + ?Sized>(this
         sound.source.release();
     }
 
-    let mut hit_effects = base.hit_effects.borrow_mut();
-    for slot in 0..hit_effects.len() {
-        let hit_effect = hit_effects[slot].clone();
-        if let Some(hit_effect) = hit_effect {
-            hit_effect.stop();
-            hit_effect.release();
-            hit_effects[slot] = None;
-        }
+    let hit_effects = std::mem::take(&mut *base.hit_effects.borrow_mut());
+    for hit_effect in hit_effects {
+        hit_effect.stop();
+        hit_effect.release();
     }
 
     base.effects.clear(EffectType::None);
