@@ -4,6 +4,7 @@ use crate::common::PhysicsSystem;
 use crate::common::PhysicsSystemCollisionEvent;
 use crate::common::PhysicsSystemRayHit;
 use crate::common::ServerClock;
+use crate::common::Side;
 use crate::common::SystemId;
 use glam::{Mat3, Quat, Vec3};
 use liberty_engine::mathematics::mat3_from_quat;
@@ -36,6 +37,7 @@ pub struct StarSystemPhysics {
 }
 
 impl StarSystemPhysics {
+    const MAX_TIME_STEP: f64 = 0.0999;
     pub const STEP: f64 = ServerClock::TICK;
     pub fn new(system_id: SystemId) -> Rc<Self> {
         let system = Rc::new_cyclic(|this| Self {
@@ -167,6 +169,14 @@ impl StarSystemPhysics {
     pub fn update(&self, delta: f32) {
         self.collisions.borrow_mut().clear();
         let world = self.world();
+        if Side::current() == Side::Client {
+            let steps = (delta as f64 / Self::MAX_TIME_STEP).ceil();
+            for _ in 0..steps as u32 {
+                world.simulate((delta as f64 / steps) as f32);
+                self.update_moving_objects();
+            }
+            return;
+        }
         self.unstepped_time
             .set(self.unstepped_time.get() + delta as f64);
         while self.unstepped_time.get() > Self::STEP / 2.0 {
