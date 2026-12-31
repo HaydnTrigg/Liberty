@@ -445,7 +445,9 @@ impl WindowManager {
     fn set_pane(pane: ViewPane) {
         let drawing = WINDOW_MANAGER_DRAWING.get();
         if drawing {
+            ButtonIcons::flush();
             WireControls::flush();
+            Font::flush();
         }
         Self::camera().set_pane(pane);
         if drawing {
