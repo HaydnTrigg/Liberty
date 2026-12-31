@@ -628,6 +628,12 @@ pub trait PerformanceOptionsCallbackClass: Any {
     fn delete(&self) {
         performance_options_callback_class_delete(self)
     }
+    fn set_value(&self, value: f32) {
+        self.performance_options_callback_class_base()
+            .value
+            .set(value);
+        self.update();
+    }
     fn update(&self) {
         let base = self.performance_options_callback_class_base();
         if base.applied.get() != base.value.get() {

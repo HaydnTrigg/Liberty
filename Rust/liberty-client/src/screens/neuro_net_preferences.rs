@@ -120,14 +120,6 @@ fn is_listed(ids: StringId) -> bool {
     ids != StringId::None && ids != StringId::Invalid
 }
 
-fn set_option_value(option: &Rc<dyn PerformanceOptionsCallbackClass>, value: f32) {
-    option
-        .performance_options_callback_class_base()
-        .value
-        .set(value);
-    option.update();
-}
-
 fn applied_value(option: &Rc<dyn PerformanceOptionsCallbackClass>) -> f32 {
     option
         .performance_options_callback_class_base()
@@ -1614,10 +1606,7 @@ impl NeuroNetPreferences {
             self.set_slider_option(option.ids.get(), option.default_percent.get(), -1);
         }
         self.set_slider_option(Self::IDS_OPTION_GRAPHICS_DETAIL, detail_percent, -1);
-        set_option_value(
-            &PerformanceOptions::require_callback("advanced_graphics"),
-            0.0,
-        );
+        PerformanceOptions::require_callback("advanced_graphics").set_value(0.0);
     }
     pub fn page_options(&self) -> Option<Vec<Rc<PreferenceOption>>> {
         match self.shown_page.get() {
@@ -1915,7 +1904,7 @@ impl NeuroNetPreferences {
             && let Some(option) = PerformanceOptions::find_callback_ids_name(ids)
         {
             let percent = value as f32 * 0.01;
-            set_option_value(&option, percent);
+            option.set_value(percent);
             let followers: &[StringId] = match ids {
                 Self::IDS_OPTION_SOUND_EFFECTS_VOLUME => &[Self::IDS_OPTION_INTERFACE_VOLUME],
                 Self::IDS_OPTION_MUSIC_VOLUME => &[Self::IDS_OPTION_AMBIENT_VOLUME],
@@ -1925,10 +1914,7 @@ impl NeuroNetPreferences {
                 _ => &[],
             };
             for &follower in followers {
-                set_option_value(
-                    &PerformanceOptions::require_callback_ids_name(follower),
-                    percent,
-                );
+                PerformanceOptions::require_callback_ids_name(follower).set_value(percent);
             }
         }
         match ids {
@@ -1938,7 +1924,7 @@ impl NeuroNetPreferences {
                     PerformanceOptionsEnumOptionType::DifficultyScale,
                 ) != scale
                 {
-                    set_option_value(&PerformanceOptions::require_callback_ids_name(ids), scale);
+                    PerformanceOptions::require_callback_ids_name(ids).set_value(scale);
                     if ClientMain::has_server() && Player::client_id() != ClientId::none() {
                         ClientMain::server().request_difficulty_scale(scale, Player::client_id());
                     }
@@ -1999,21 +1985,15 @@ impl NeuroNetPreferences {
             }
             Self::IDS_OPTION_PERFORMANCE_METRICS => {
                 if let Some(&metrics) = PerformanceMetrics::ALL.get(value.max(0) as usize) {
-                    set_option_value(
-                        &PerformanceOptions::require_callback(
-                            PerformanceOptions::PERFORMANCE_METRICS,
-                        ),
-                        metrics.value(),
-                    );
+                    PerformanceOptions::require_callback(PerformanceOptions::PERFORMANCE_METRICS)
+                        .set_value(metrics.value());
                     self.show_chosen(row, value, &Self::performance_metrics_name(metrics));
                 }
             }
             Self::IDS_OPTION_NETWORK_QUALITY => {
                 if let Some(&quality) = NetworkQuality::ALL.get(value.max(0) as usize) {
-                    set_option_value(
-                        &PerformanceOptions::require_callback(PerformanceOptions::NETWORK_QUALITY),
-                        quality.value(),
-                    );
+                    PerformanceOptions::require_callback(PerformanceOptions::NETWORK_QUALITY)
+                        .set_value(quality.value());
                     self.show_chosen(row, value, &Self::network_quality_name(quality));
                 }
             }
@@ -2066,7 +2046,7 @@ impl NeuroNetPreferences {
         }
         let value = i32::from(value > 0);
         if let Some(option) = PerformanceOptions::find_callback_ids_name(ids) {
-            set_option_value(&option, value as f32);
+            option.set_value(value as f32);
             if !self.apply_options_when_read.get() && row >= 0 {
                 Self::set_text_resource(
                     &self.controls().option_toggle_texts[row as usize],
@@ -2274,7 +2254,7 @@ impl NeuroNetPreferences {
             ("advanced_graphics", 0.0),
         ] {
             if let Some(option) = PerformanceOptions::find_callback(Some(name)) {
-                set_option_value(&option, value);
+                option.set_value(value);
             }
         }
         window.set_options_to_defaults(FloatConversion::float_to_int(detail * 100.0));
@@ -2400,10 +2380,7 @@ impl NeuroNetPreferences {
                 self.set_check_option(ids, (value >= start && value <= end) as i32, -1);
             }
         }
-        set_option_value(
-            &PerformanceOptions::require_callback("general_graphics"),
-            value as f32 * 0.01,
-        );
+        PerformanceOptions::require_callback("general_graphics").set_value(value as f32 * 0.01);
         if self.apply_options_when_read.get() {
             self.layout_rows(Self::IDS_OPTION_GRAPHICS_DETAIL);
         } else {
