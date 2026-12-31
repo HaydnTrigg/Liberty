@@ -653,6 +653,11 @@ impl IServer for GameServer {
         module
             .client()
             .send_character_select_verified(client, &verified);
+        if SessionSettings::current().rank_source == RankSource::Worth {
+            let mut rank = 0;
+            ReputationVibe::get_rank(vibe, &mut rank);
+            module.client().send_player_rank(client, client, rank);
+        }
 
         let mut affiliation = ReputationGroupId::none();
         ReputationVibe::get_affiliation(vibe, &mut affiliation, false);
