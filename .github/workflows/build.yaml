@@ -7,6 +7,12 @@ on:
       - "*.md"
       - "LICENSE*"
       - "CNAME"
+  workflow_call:
+    inputs:
+      release:
+        description: Build only the release configuration, and the page's debug program, without the test framework
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -17,8 +23,41 @@ env:
   LIBERTY_RELEASE: ${{ github.run_number }}
 
 jobs:
+  fmt:
+    name: Format
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Cargo fmt
+        run: cargo fmt --all --check
+
   check:
     name: Check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install libasound2-dev libudev-dev pkg-config
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust workspace
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Cargo check
+        run: cargo check --all-targets ${{ !inputs.release && '--all-features' || '' }} --workspace --locked
+
+  clippy:
+    name: Clippy
     runs-on: ubuntu-24.04
     steps:
       - name: Install dependencies
@@ -34,45 +73,25 @@ jobs:
       - name: Cache Rust workspace
         uses: Swatinem/rust-cache@v2
         with:
+          key: clippy
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Cargo check
-        run: cargo check --all-targets --all-features --workspace --locked
       - name: Cargo clippy
-        run: cargo clippy --all-targets --all-features --workspace --locked
-
-  fmt:
-    name: Format
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - name: Cargo fmt
-        run: cargo fmt --all --check
+        run: cargo clippy --all-targets ${{ !inputs.release && '--all-features' || '' }} --workspace --locked
 
   deny:
     name: Deny
     runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        checks:
-          # - advisories
-          - bans licenses sources
-    # Prevent new advisories from failing CI
-    continue-on-error: ${{ matrix.checks == 'advisories' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
       - name: Cargo deny
         uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          command: check ${{ matrix.checks }}
+          command: check bans licenses sources
 
   build:
     name: Build ${{ matrix.platform.name }} ${{ matrix.profile }}
+    needs: [ fmt, check, clippy, deny ]
     strategy:
       matrix:
         platform:
@@ -83,7 +102,8 @@ jobs:
           - { name: macos-x86_64, runner: macos-15-intel, target: x86_64-apple-darwin }
           - { name: macos-arm64, runner: macos-15, target: aarch64-apple-darwin }
           - { name: wasm, runner: ubuntu-24.04, target: wasm32-unknown-unknown }
-        profile: [ debug, release ]
+        profile: ${{ fromJSON(inputs.release && '["release"]' || '["debug", "release"]') }}
+        include: ${{ fromJSON(inputs.release && '[{"platform":{"name":"wasm","runner":"ubuntu-24.04","target":"wasm32-unknown-unknown"},"profile":"debug"}]' || '[]') }}
       fail-fast: false
     runs-on: ${{ matrix.platform.runner }}
     env:
@@ -109,7 +129,7 @@ jobs:
           key: ${{ matrix.platform.target }}-${{ matrix.profile }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Cargo build with the test framework
-        if: env.WASM == 'false'
+        if: env.WASM == 'false' && !inputs.release
         run: >
           cargo build --workspace --locked --target ${{ matrix.platform.target }}
           ${{ matrix.profile == 'release' && '--release' || '' }} --features liberty-host/testing
@@ -122,7 +142,7 @@ jobs:
         if: env.WASM == 'true'
         run: cargo install wasm-pack --locked
       - name: Build the page with the test framework
-        if: env.WASM == 'true'
+        if: env.WASM == 'true' && !inputs.release
         run: python3 Rust/liberty-web/web.py build site-testing --builds ${{ matrix.profile }} --testing
       - name: Build the page
         if: env.WASM == 'true'
@@ -137,6 +157,10 @@ jobs:
             target/${{ matrix.platform.target }}/release/Lancer.exe
             target/${{ matrix.platform.target }}/release/LibertyServer
             target/${{ matrix.platform.target }}/release/LibertyServer.exe
+            target/${{ matrix.platform.target }}/release/Lancer.pdb
+            target/${{ matrix.platform.target }}/release/LibertyServer.pdb
+            target/${{ matrix.platform.target }}/release/Lancer.dSYM
+            target/${{ matrix.platform.target }}/release/LibertyServer.dSYM
           if-no-files-found: error
       - name: Upload the page program
         if: env.WASM == 'true'
@@ -145,88 +169,3 @@ jobs:
           name: Liberty-wasm-${{ matrix.profile }}
           path: site/${{ matrix.profile == 'release' && 'pkg' || 'pkg-debug' }}
           if-no-files-found: error
-
-  release-github:
-    name: Release (GitHub)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
-    needs: [ check, fmt, deny, build ]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - name: Download artifacts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: Liberty-*
-          path: artifacts
-      - name: Package artifacts
-        working-directory: artifacts
-        run: |
-          set -euo pipefail
-          mkdir ../out
-          for dir in */; do
-            name="${dir%/}"
-            [[ "$name" == Liberty-wasm-* ]] && continue
-            if ls "$dir"*.exe > /dev/null 2>&1; then
-              (cd "$dir" && zip -q "../../out/$name.zip" *)
-            else
-              chmod +x "$dir"*
-              tar -czf "../out/$name.tar.gz" -C "$dir" .
-            fi
-          done
-          ls -R ../out
-      - name: Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: release-${{ github.run_number }}
-          name: Liberty release ${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          files: out/*
-          generate_release_notes: true
-          make_latest: true
-
-  pages:
-    name: Build the page for GitHub Pages
-    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
-    needs: [ check, fmt, deny, build ]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Assemble the page
-        env:
-          LIBERTY_DATA_URL: ${{ vars.LIBERTY_DATA_URL }}
-          LIBERTY_LIST_SERVER: ${{ vars.LIBERTY_LIST_SERVER }}
-        run: python3 Rust/liberty-web/web.py build site --builds --data-url "$LIBERTY_DATA_URL" --list-server "$LIBERTY_LIST_SERVER"
-      - name: Download the release page program
-        uses: actions/download-artifact@v4
-        with:
-          name: Liberty-wasm-release
-          path: site/pkg
-      - name: Download the debug page program
-        uses: actions/download-artifact@v4
-        with:
-          name: Liberty-wasm-debug
-          path: site/pkg-debug
-      - name: Upload the site
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
-  deploy-pages:
-    name: Deploy to GitHub Pages
-    needs: [ pages, release-github ]
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v5

@@ -1,0 +1,115 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  main:
+    name: Main branch only
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run the release workflow on the main branch."
+          exit 1
+
+  build:
+    name: Build
+    needs: main
+    uses: ./.github/workflows/build.yaml
+    with:
+      release: true
+
+  release-github:
+    name: Release (GitHub)
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Liberty-*
+          path: artifacts
+      - name: Package artifacts
+        working-directory: artifacts
+        run: |
+          set -euo pipefail
+          mkdir ../out
+          for dir in */; do
+            name="${dir%/}"
+            [[ "$name" == Liberty-wasm-* ]] && continue
+            if ls "$dir"*.exe > /dev/null 2>&1; then
+              (cd "$dir" && zip -qr "../../out/$name.zip" .)
+            else
+              chmod +x "$dir"*
+              tar -czf "../out/$name.tar.gz" -C "$dir" .
+            fi
+          done
+          ls -R ../out
+      - name: Date the release
+        id: date
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: release-${{ github.run_number }}
+          name: Liberty Release ${{ steps.date.outputs.date }} Build:${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: out/*
+          generate_release_notes: true
+          make_latest: true
+
+  pages:
+    name: Build the page for GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Assemble the page
+        env:
+          LIBERTY_DATA_URL: ${{ vars.LIBERTY_DATA_URL }}
+          LIBERTY_LIST_SERVER: ${{ vars.LIBERTY_LIST_SERVER }}
+        run: python3 Rust/liberty-web/web.py build site --builds --data-url "$LIBERTY_DATA_URL" --list-server "$LIBERTY_LIST_SERVER"
+      - name: Download the release page program
+        uses: actions/download-artifact@v4
+        with:
+          name: Liberty-wasm-release
+          path: site/pkg
+      - name: Download the debug page program
+        uses: actions/download-artifact@v4
+        with:
+          name: Liberty-wasm-debug
+          path: site/pkg-debug
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: [ pages, release-github ]
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
