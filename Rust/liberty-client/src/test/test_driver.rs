@@ -59,6 +59,7 @@ use crate::test::MultiplayerNewCharacterRoute;
 use crate::test::MultiplayerRelogRoute;
 use crate::test::MultiplayerRoute;
 use crate::test::MultiplayerTradeRoute;
+use crate::test::NetworkQualityRoute;
 use crate::test::NeuroNetWindowsRoute;
 use crate::test::NewGameRoute;
 use crate::test::PauseRoute;
@@ -225,6 +226,8 @@ impl TestDriver {
         RelocateRoute::ROUTE,
         RelocateRoute::MULTIPLAYER,
         ChatRoute::ROUTE,
+        NetworkQualityRoute::ROUTE,
+        NetworkQualityRoute::MULTIPLAYER,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
     ];

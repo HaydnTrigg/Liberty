@@ -79,6 +79,8 @@ mod multiplayer_route;
 #[cfg(feature = "testing")]
 mod multiplayer_trade_route;
 #[cfg(feature = "testing")]
+mod network_quality_route;
+#[cfg(feature = "testing")]
 mod neuro_net_windows_route;
 #[cfg(feature = "testing")]
 mod new_game_route;
@@ -212,6 +214,8 @@ pub use multiplayer_relog_route::*;
 pub use multiplayer_route::*;
 #[cfg(feature = "testing")]
 pub use multiplayer_trade_route::*;
+#[cfg(feature = "testing")]
+pub use network_quality_route::*;
 #[cfg(feature = "testing")]
 pub use neuro_net_windows_route::*;
 #[cfg(feature = "testing")]

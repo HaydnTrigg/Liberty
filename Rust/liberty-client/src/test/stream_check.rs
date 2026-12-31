@@ -39,6 +39,9 @@ impl StreamCheck {
     pub fn received() {
         STREAM_CHECK.with(|check| check.borrow_mut().updates += 1);
     }
+    pub fn updates() -> u64 {
+        STREAM_CHECK.with(|check| check.borrow().updates)
+    }
     pub fn update() {
         STREAM_CHECK.with(|check| check.borrow_mut().sample());
     }
