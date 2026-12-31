@@ -104,6 +104,7 @@ use liberty_game::content::mission_scripts::PlayerManeuverCondition;
 use liberty_game::content::mission_scripts::PopUpDialogCondition;
 use liberty_game::content::mission_scripts::ProjectileHitCondition;
 use liberty_game::content::mission_scripts::ProjectileHitShipToLabelCondition;
+use liberty_game::content::mission_scripts::RelocateShipAction;
 use liberty_game::content::mission_scripts::RumorHeardCondition;
 use liberty_game::content::mission_scripts::SendCommAction;
 use liberty_game::content::mission_scripts::SetNeuroNetObjectiveAction;
@@ -351,6 +352,8 @@ struct StoryRun {
     formation_leader: ObjectId,
     formation_time: u64,
     lane_time: Option<u64>,
+    relocating: Vec<Rc<MissionTrigger>>,
+    relocation: Option<(Vec3, u64)>,
 }
 
 pub struct StoryRoute;
@@ -413,6 +416,8 @@ impl StoryRun {
     const FORMATION_SETTLE_TIME: u64 = 60000;
     const SLOT_DRIFT: f32 = 50.0;
     const LANE_PATIENCE: u64 = 10000;
+    const RELOCATE_TIME: u64 = 1000;
+    const RELOCATE_RANGE: f32 = 500.0;
     const MISSIONS: [MissionOf; 15] = [
         Self::mission_of::<Mission01a>,
         Self::mission_of::<Mission01b>,
@@ -513,11 +518,13 @@ impl StoryRun {
             formation_leader: ObjectId::none(),
             formation_time: 0,
             lane_time: None,
+            relocating: Vec::new(),
+            relocation: None,
         }
     }
     fn update(&mut self) {
         self.listen_to_comms();
-        if self.check_state() {
+        if self.check_state() || self.check_relocation() {
             return;
         }
         self.answer_dialogs();
@@ -557,6 +564,50 @@ impl StoryRun {
             self.last_status = now;
             Self::report_no_control();
         }
+    }
+    fn player_relocation(trigger: &Rc<MissionTrigger>) -> Option<Vec3> {
+        trigger.actions.borrow().iter().find_map(|action| {
+            (&**action as &dyn Any)
+                .downcast_ref::<RelocateShipAction>()
+                .filter(|relocate| eq_ignore_case(&relocate.ship.borrow(), "Player"))
+                .map(|relocate| relocate.transform.get().translation)
+        })
+    }
+    fn check_relocation(&mut self) -> bool {
+        let now = Autopilot::game_now();
+        if let Some(place) = self
+            .relocating
+            .iter()
+            .filter(|trigger| trigger.state.get() == MissionTriggerState::Complete)
+            .find_map(Self::player_relocation)
+        {
+            self.relocation = Some((place, now));
+        }
+        self.relocating = Self::active_triggers()
+            .into_iter()
+            .filter(|trigger| Self::player_relocation(trigger).is_some())
+            .collect();
+        let Some((place, time)) = self.relocation else {
+            return false;
+        };
+        if now.wrapping_sub(time) < Self::RELOCATE_TIME || Space::get_player().is_none() {
+            return false;
+        }
+        self.relocation = None;
+        let distance = (Self::position() - place).length();
+        if distance > Self::RELOCATE_RANGE {
+            TestDriver::finish(
+                false,
+                Some(&format!(
+                    "the mission moved the player's ship to {place}, but it is {distance:.0} m from there"
+                )),
+            );
+            return true;
+        }
+        TestDriver::report(&format!(
+            "the mission moved the player's ship to {place}; it is {distance:.0} m from there"
+        ));
+        false
     }
     fn truth(value: bool) -> &'static str {
         if value { "True" } else { "False" }
