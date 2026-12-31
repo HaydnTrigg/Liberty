@@ -1,4 +1,5 @@
 use crate::ClientConfig;
+use crate::ClientMain;
 use crate::bases::ClientObjectsTrait;
 use crate::bases::ScriptSequence;
 use crate::common::ArchetypeClientRoot;
@@ -23,6 +24,7 @@ use crate::flight::PlayerControls;
 use crate::flight::SpaceDustSpaceDustDetailOption;
 use crate::flight::StarEffects;
 use crate::screens::NeuroNetPreferences;
+use crate::screens::Player;
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::IniReader;
 use liberty_game::common::Archetype;
@@ -30,6 +32,7 @@ use liberty_game::common::ArchetypeIArchetypeEnumerator;
 use liberty_game::common::ArchetypeRoot;
 use liberty_game::common::CensusScope;
 use liberty_game::common::CensusWriter;
+use liberty_game::common::ClientId;
 use liberty_game::common::GamePaths;
 use liberty_game::common::NetworkQuality;
 use liberty_game::common::RtcSlider;
@@ -300,7 +303,7 @@ impl PerformanceOptions {
             Self::option(
                 PerformanceOptionsCallbackClassBase::new_rc(
                     Some(Self::NETWORK_QUALITY.to_string()),
-                    None,
+                    Some(Rc::new(Self::set_network_quality)),
                 ),
                 StringId::None,
                 NetworkQuality::default().value(),
@@ -414,6 +417,12 @@ impl PerformanceOptions {
             .applied
             .get()
             > 0.5
+    }
+    pub fn set_network_quality(value: f32) {
+        if ClientMain::has_server() && Player::client_id() != ClientId::none() {
+            ClientMain::server()
+                .set_network_quality(Player::client_id(), NetworkQuality::from_value(value));
+        }
     }
     pub fn network_quality() -> NetworkQuality {
         NetworkQuality::from_value(

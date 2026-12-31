@@ -23,6 +23,7 @@ use crate::common::IdMaker;
 use crate::common::IdString;
 use crate::common::LoadingProgress;
 use crate::common::Mine;
+use crate::common::NetworkQuality;
 use crate::common::NicknameId;
 use crate::common::ObjectId;
 use crate::common::ObjectResult;
@@ -601,12 +602,7 @@ impl IServer for GameServer {
         response.result.set(module.players.login(request, client));
         if response.result.get() == LoginResponseCode::Accepted {
             module.players.get(client).paused.set(false);
-            module.players.get(client).network_quality.set(
-                request
-                    .network_quality
-                    .get()
-                    .min(module.max_network_quality.get()),
-            );
+            module.set_network_quality(client, request.network_quality.get());
             let message = LoginMessage::new();
             message.base.client.set(client);
             send(message);
@@ -706,6 +702,12 @@ impl IServer for GameServer {
         let module = ServerModule::current();
         if module.players.is_logged_in(client) {
             module.players.get(client).paused.set(paused);
+        }
+    }
+    fn set_network_quality(&self, client: ClientId, quality: NetworkQuality) {
+        let module = ServerModule::current();
+        if module.players.is_logged_in(client) {
+            module.set_network_quality(client, quality);
         }
     }
     fn unmount_item(&self, slot_id: u16, client: ClientId) {

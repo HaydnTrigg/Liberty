@@ -12,6 +12,7 @@ use crate::common::FormationRequestResult;
 use crate::common::FormattedText;
 use crate::common::GoodId;
 use crate::common::ItemRemoval;
+use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::OfferResponseType;
 use crate::common::ReputationGroupId;
@@ -60,6 +61,7 @@ use crate::network::ClientSaveGamePacket;
 use crate::network::ClientSelectCharacterPacket;
 use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
+use crate::network::ClientSetNetworkQualityPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
@@ -1785,6 +1787,19 @@ pub fn server_stub_unmount_item<This: ServerStub + ?Sized>(
 pub fn server_stub_pause<This: ServerStub + ?Sized>(this: &This, _client: ClientId, paused: bool) {
     if let Some(packet) = new_packet::<ClientPausePacket, This>(this, PacketType::Pause) {
         packet.base.value.set(u32::from(paused));
+        push(this, packet);
+    }
+}
+
+pub fn server_stub_set_network_quality<This: ServerStub + ?Sized>(
+    this: &This,
+    _client: ClientId,
+    quality: NetworkQuality,
+) {
+    if let Some(packet) =
+        new_packet::<ClientSetNetworkQualityPacket, This>(this, PacketType::SetNetworkQuality)
+    {
+        packet.quality.set(quality);
         push(this, packet);
     }
 }

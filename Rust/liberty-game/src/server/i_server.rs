@@ -5,6 +5,7 @@ use crate::common::ClientId;
 use crate::common::EquipmentItem;
 use crate::common::EquipmentItemList;
 use crate::common::GoodId;
+use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::OfferResponseType;
 use crate::common::RoomId;
@@ -76,6 +77,7 @@ pub trait IServer: Any {
     fn mount_item(&self, slot_id: u16, hardpoint: &str, client: ClientId);
     fn unmount_item(&self, slot_id: u16, client: ClientId);
     fn pause(&self, client: ClientId, paused: bool);
+    fn set_network_quality(&self, client: ClientId, quality: NetworkQuality);
     fn repair(&self, request: &RepairRequest, client: ClientId);
     fn base_enter(&self, base_id: BaseId, client: ClientId);
     fn base_exit(&self, base_id: BaseId, client: ClientId);

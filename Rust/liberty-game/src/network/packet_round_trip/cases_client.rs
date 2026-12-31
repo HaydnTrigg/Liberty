@@ -2,6 +2,7 @@ use crate::common::ArchetypeId;
 use crate::common::BaseId;
 use crate::common::CharacterId;
 use crate::common::GoodId;
+use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::OfferResponseType;
 use crate::common::SystemId;
@@ -47,6 +48,7 @@ use crate::network::ClientSaveGamePacket;
 use crate::network::ClientSelectCharacterPacket;
 use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
+use crate::network::ClientSetNetworkQualityPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
@@ -462,6 +464,17 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || ClientPausePacket::new(),
+        ),
+        case(
+            "ClientSetNetworkQualityPacket",
+            |generator| {
+                let packet = ClientSetNetworkQualityPacket::new();
+                packet.quality.set(
+                    NetworkQuality::ALL[generator.pick(NetworkQuality::ALL.len() as i32) as usize],
+                );
+                packet
+            },
+            || ClientSetNetworkQualityPacket::new(),
         ),
         case(
             "ClientUnmountItemPacket",

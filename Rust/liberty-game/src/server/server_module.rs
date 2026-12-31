@@ -1,5 +1,6 @@
 use crate::LinkedList;
 use crate::LinkedListNode;
+use crate::common::ClientId;
 use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::SystemId;
@@ -149,6 +150,12 @@ impl ServerModule {
             .borrow()
             .clone()
             .expect("The game server has no chat client interface.")
+    }
+    pub fn set_network_quality(&self, client: ClientId, quality: NetworkQuality) {
+        self.players
+            .get(client)
+            .network_quality
+            .set(quality.min(self.max_network_quality.get()));
     }
     pub fn current() -> Rc<ServerModule> {
         Self::with_static_current(|cell| cell.borrow().clone()).expect("The server is not loaded.")

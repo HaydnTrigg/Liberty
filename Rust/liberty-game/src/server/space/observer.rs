@@ -12,7 +12,6 @@ use crate::common::Guided;
 use crate::common::GunEquip;
 use crate::common::Loot;
 use crate::common::Mine;
-use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::Projectile;
 use crate::common::ReadOnlySpaceObject;
@@ -74,7 +73,6 @@ pub struct Observer {
     pub leaving: Cell<bool>,
     pub sent_time: Cell<f64>,
     pub client: ClientId,
-    pub quality: NetworkQuality,
     pub position: Cell<Vec3>,
     pub told: RefCell<BTreeMap<i32, ToldReputation>>,
     pub told_revision: Cell<u64>,
@@ -87,7 +85,7 @@ fn common_as<T: GameObject>(object: &Rc<dyn ServerObject>) -> Option<Rc<T>> {
 
 impl Observer {
     pub const LINK_SATURATED: f64 = 0.9;
-    pub fn new(client: ClientId, quality: NetworkQuality) -> Rc<Self> {
+    pub fn new(client: ClientId) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             remotes: RefCell::new(Default::default()),
@@ -95,7 +93,6 @@ impl Observer {
             leaving: Cell::new(Default::default()),
             sent_time: Cell::new(f64::NEG_INFINITY),
             client,
-            quality,
             position: Cell::new(Default::default()),
             told: RefCell::new(Default::default()),
             told_revision: Cell::new(Reputation::revision()),
@@ -147,6 +144,7 @@ impl Observer {
             known.push(remote.clone());
         }
 
+        let quality = module.players.get(client).network_quality.get();
         let mut sync: Vec<Rc<RemoteObject>> = Vec::new();
         for remote in &known {
             if saturated() {
@@ -172,7 +170,7 @@ impl Observer {
                 self.position.get(),
                 object.get_position(),
                 orientation,
-                self.quality,
+                quality,
             ) {
                 let simulation_time = remote.simulation.get_simulation_time();
                 let mut position = 0;

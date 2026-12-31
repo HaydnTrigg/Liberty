@@ -336,7 +336,7 @@ impl StarSystem {
         }
 
         let module = ServerModule::current();
-        let observer = Observer::new(client, module.players.get(client).network_quality.get());
+        let observer = Observer::new(client);
         self.observers.borrow_mut().push(observer.clone());
 
         module.players.send_system_id(client, self.get_id());

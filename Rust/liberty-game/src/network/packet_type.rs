@@ -139,5 +139,6 @@ liberty_platform::open_enum! {
         UnmountItem = 196681,
         Repair = 196682,
         Pause = 196683,
+        SetNetworkQuality = 196684,
     }
 }

@@ -62,6 +62,7 @@ use crate::network::ClientSaveGamePacket;
 use crate::network::ClientSelectCharacterPacket;
 use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
+use crate::network::ClientSetNetworkQualityPacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
 use crate::network::CommonActivateCruisePacket;
@@ -626,6 +627,11 @@ pub trait ClientStub: Any + IClient + IChatClient {
             self.game_server().pause(
                 client,
                 cast::<ClientPausePacket>(packet).base.value.get() != 0,
+            );
+        } else if packet_type == PacketType::SetNetworkQuality {
+            self.game_server().set_network_quality(
+                client,
+                cast::<ClientSetNetworkQualityPacket>(packet).quality.get(),
             );
         } else if packet_type == PacketType::SaveGame {
             let received = cast::<ClientSaveGamePacket>(packet);

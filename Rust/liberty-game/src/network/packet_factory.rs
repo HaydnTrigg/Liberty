@@ -39,6 +39,7 @@ use crate::network::ClientSaveGamePacket;
 use crate::network::ClientSelectCharacterPacket;
 use crate::network::ClientSellGoodPacket;
 use crate::network::ClientSetManeuverPacket;
+use crate::network::ClientSetNetworkQualityPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
@@ -508,6 +509,10 @@ impl PacketFactory {
         );
         factory.register(PacketType::Repair, Self::create(ClientRepairPacket::new));
         factory.register(PacketType::Pause, Self::create(ClientPausePacket::new));
+        factory.register(
+            PacketType::SetNetworkQuality,
+            Self::create(ClientSetNetworkQualityPacket::new),
+        );
         factory.register(PacketType::BuyGood, Self::create(ClientBuyGoodPacket::new));
         factory.register(PacketType::BuyShip, Self::create(ClientBuyShipPacket::new));
         factory.register(

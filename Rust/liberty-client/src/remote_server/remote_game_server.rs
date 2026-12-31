@@ -8,6 +8,7 @@ use liberty_game::common::ClientId;
 use liberty_game::common::EquipmentItem;
 use liberty_game::common::EquipmentItemList;
 use liberty_game::common::GoodId;
+use liberty_game::common::NetworkQuality;
 use liberty_game::common::ObjectId;
 use liberty_game::common::OfferResponseType;
 use liberty_game::common::RoomId;
@@ -358,6 +359,9 @@ impl IServer for RemoteGameServer {
     }
     fn pause(&self, client: ClientId, paused: bool) {
         liberty_game::network::server_stub_pause(self, client, paused)
+    }
+    fn set_network_quality(&self, client: ClientId, quality: NetworkQuality) {
+        liberty_game::network::server_stub_set_network_quality(self, client, quality)
     }
     fn repair(&self, request: &RepairRequest, client: ClientId) {
         liberty_game::network::server_stub_repair(self, request, client)
