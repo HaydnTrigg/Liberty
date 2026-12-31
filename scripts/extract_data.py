@@ -27,7 +27,11 @@ infocards, one per resource id. The repo text folder
 (Rust/liberty-text/text) provides fallback entries: Liberty-added strings
 such as "S 2467 2X MSAA" exist in the repo tables but not in the CD-ROM
 DLLs, so any repo entry whose (kind, id) the DLL does not provide is
-copied verbatim into the output. DLL entries always win. Each DLL must
+copied verbatim into the output. DLL entries always win, except for
+OVERRIDES: S 1271 (IDS_VERSION_FORMAT) used to be "VER. %d.%d" with
+callers passing the major and minor version, but they now pass only
+the release number and the repo table says "VER. %d", so a DLL copy
+would make ResourceFormat panic on the second %d. Each DLL must
 contain exactly one text language (RT_STRING / RT_RCDATA resources);
 a DLL with several text languages is an error, so mixed-language output
 is never written silently.
@@ -60,6 +64,14 @@ TABLES = [
 RT_STRING = 6
 RT_RCDATA = 23
 TEXT_TYPES = (RT_STRING, RT_RCDATA)
+
+# (output file, kind, id) whose DLL entry is replaced by the repo
+# table entry, because the code no longer uses the DLL's wording.
+# S 1271 is "VER. %d" in the repo tables but "VER. %d.%d" in the
+# CD-ROM DLLs; type_select.rs and page_server_select.rs pass a
+# single argument (the release number), so the DLL's second %d
+# would read a missing argument.
+OVERRIDES = {("Resources.txt", "S", 1271)}
 
 
 def fail(message):
@@ -323,6 +335,45 @@ def merge_fallback(strings, infocards, fallback_path, dll_name):
     return extra_strings, extra_infocards
 
 
+def apply_overrides(strings, fallback_path, dll_name, output_name):
+    """Replace OVERRIDES entries in *strings* with the repo table text.
+
+    Returns the (possibly replaced) strings list, still sorted by id;
+    ids the DLL does not provide are left for merge_fallback. The
+    repo entry is already escaped, like merge_fallback's results.
+    """
+    try:
+        entries = parse_table_file(fallback_path)
+    except FileNotFoundError:
+        print(
+            f"warning: {fallback_path} not found; " f"no overrides for {dll_name}",
+            file=sys.stderr,
+        )
+        return strings
+    for kind, ident in [
+        (kind, ident) for (name, kind, ident) in OVERRIDES if name == output_name
+    ]:
+        if kind != "S" or not any(entry_id == ident for entry_id, _ in strings):
+            continue
+        if (kind, ident) not in entries:
+            print(
+                f"warning: {fallback_path} does not contain {kind} {ident}; "
+                f"keeping the {dll_name} entry",
+                file=sys.stderr,
+            )
+            continue
+        strings = [
+            (entry_id, entries[(kind, ident)] if entry_id == ident else text)
+            for entry_id, text in strings
+        ]
+        print(
+            f"override: {dll_name} {kind} {ident} replaced by the "
+            f"{fallback_path} entry",
+            file=sys.stderr,
+        )
+    return strings
+
+
 def extract_text(exe_dir, output_dir, repo_text_dir):
     """Extract the text DLLs in exe_dir into output_dir/*.txt."""
     if not exe_dir.is_dir():
@@ -344,9 +395,12 @@ def extract_text(exe_dir, output_dir, repo_text_dir):
         extra_strings, extra_infocards = merge_fallback(
             strings, infocards, repo_text_dir / output_name, dll_name
         )
-        out_strings = sorted(
-            [(ident, escape(text)) for ident, text in strings] + extra_strings
+        # After escaping: override entries are already escaped repo text.
+        escaped_strings = [(ident, escape(text)) for ident, text in strings]
+        escaped_strings = apply_overrides(
+            escaped_strings, repo_text_dir / output_name, dll_name, output_name
         )
+        out_strings = sorted(escaped_strings + extra_strings)
         out_infocards = sorted(
             [(ident, escape(text)) for ident, text in infocards] + extra_infocards
         )
