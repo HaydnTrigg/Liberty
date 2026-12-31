@@ -712,6 +712,8 @@ impl ClientMain {
                 Self::update(elapsed).await;
             } else {
                 FrameTiming::hold();
+                #[cfg(feature = "testing")]
+                crate::test::TestDriver::inactive_frame();
             }
         });
         !CLIENT_MAIN_LOOP_ENDED.get()

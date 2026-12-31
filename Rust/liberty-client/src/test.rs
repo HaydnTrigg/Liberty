@@ -7,6 +7,8 @@ mod audio_route;
 #[cfg(feature = "testing")]
 mod autopilot;
 #[cfg(feature = "testing")]
+mod background_route;
+#[cfg(feature = "testing")]
 mod bar_route;
 #[cfg(feature = "testing")]
 mod benchmark_route;
@@ -132,6 +134,8 @@ pub use attitude_route::*;
 pub use audio_route::*;
 #[cfg(feature = "testing")]
 pub use autopilot::*;
+#[cfg(feature = "testing")]
+pub use background_route::*;
 #[cfg(feature = "testing")]
 pub use bar_route::*;
 #[cfg(feature = "testing")]

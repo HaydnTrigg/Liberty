@@ -26,6 +26,7 @@ use crate::test::AlchemyRoute;
 use crate::test::AttitudeRoute;
 use crate::test::AudioRoute;
 use crate::test::Autopilot;
+use crate::test::BackgroundRoute;
 use crate::test::BarRoute;
 use crate::test::BenchmarkRoute;
 use crate::test::CensusRoute;
@@ -126,6 +127,7 @@ thread_local! {
     static TEST_DRIVER_FRAME_SCENE: Cell<TestDriverFrameScene> = const { Cell::new(TestDriverFrameScene::SceneNone) };
     static TEST_DRIVER_FRAME_START: Cell<f64> = const { Cell::new(0.0) };
     static TEST_DRIVER_FRAME_SWAP: Cell<f64> = const { Cell::new(0.0) };
+    static TEST_DRIVER_INACTIVE_FRAMES: Cell<u32> = const { Cell::new(0) };
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -215,6 +217,7 @@ impl TestDriver {
         AttitudeRoute::MULTIPLAYER,
         PauseRoute::ROUTE,
         PauseRoute::MULTIPLAYER,
+        BackgroundRoute::ROUTE,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
     ];
@@ -417,6 +420,23 @@ impl TestDriver {
                 |detail| format!("Liberty - {test_case} - {detail}"),
             );
             user32::set_window_text_w(ClientMain::main_window(), &title);
+        }
+    }
+    pub fn deactivate(frames: u32) {
+        TEST_DRIVER_INACTIVE_FRAMES.set(frames);
+        user32::post_message_w(ClientMain::main_window(), WindowMessage::ActivateApp, 0, 0);
+    }
+    pub fn inactive_frames_left() -> u32 {
+        TEST_DRIVER_INACTIVE_FRAMES.get()
+    }
+    pub fn inactive_frame() {
+        let left = TEST_DRIVER_INACTIVE_FRAMES.get();
+        if left == 0 {
+            return;
+        }
+        TEST_DRIVER_INACTIVE_FRAMES.set(left - 1);
+        if left == 1 {
+            user32::post_message_w(ClientMain::main_window(), WindowMessage::ActivateApp, 1, 0);
         }
     }
     pub fn post_key(key: VirtualKey) {
