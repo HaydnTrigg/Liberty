@@ -46,6 +46,7 @@ use crate::server::Controllers;
 use crate::server::DestroyType;
 use crate::server::DockHostResponse;
 use crate::server::InvincibilityReason;
+use crate::server::LaunchPacket;
 use crate::server::NewShipInfo;
 use crate::server::NewSolarInfo;
 use crate::server::RequestSpaceScriptPacket;
@@ -1113,6 +1114,14 @@ impl SpaceObjects {
                 found
                     .common_simple_object()
                     .beam_object(position, orientation, false);
+                let owner = found.common_simple_object().get_owner_player();
+                if owner != ClientId::none() {
+                    let launch = LaunchPacket::new();
+                    launch.ship.set(object);
+                    launch.orientation.set(Quat::from_mat3(&orientation));
+                    launch.position.set(position);
+                    ServerModule::current().client().send_launch(owner, &launch);
+                }
             }
         } else {
             ServerSpace::add_homeless_object(found, &parameters);
