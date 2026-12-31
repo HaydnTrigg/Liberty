@@ -558,7 +558,7 @@ pub fn dump_object(client: &Rc<dyn ClientGameObject>, detail: bool) {
         base.hit_sounds.borrow().len()
     );
     for hit in base.hit_effects.borrow().iter() {
-        text += &format!(" {}", effect_text(hit.as_ref()));
+        text += &format!(" {}", effect_text(Some(hit)));
     }
     if let Some(ship) = client.as_client::<ClientShip>() {
         let thruster = ship

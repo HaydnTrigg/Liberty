@@ -115,7 +115,7 @@ pub struct ClientGameObjectBase {
     pub text: Rc<TextBlock>,
     pub text_screen_width: Cell<i32>,
     pub hit_sounds: RefCell<Vec<Rc<ObjectSound>>>,
-    pub hit_effects: RefCell<Vec<Option<Rc<dyn Effect>>>>,
+    pub hit_effects: RefCell<Vec<Rc<dyn Effect>>>,
     pub standing: Cell<Standing>,
     pub calls_until_attitude_lookup: Cell<i32>,
     pub scanned: Cell<bool>,
@@ -123,7 +123,6 @@ pub struct ClientGameObjectBase {
 
 impl ClientGameObjectBase {
     pub const ATTITUDE_LOOKUP_INTERVAL: i32 = 8;
-    pub const HIT_EFFECT_SLOTS: i32 = 3;
     pub fn new(kind: ObjectKind) -> Self {
         Self {
             base: LinkedSpaceObjectBase::new(),
@@ -144,7 +143,7 @@ impl ClientGameObjectBase {
             text: TextBlock::new(),
             text_screen_width: Cell::new(0),
             hit_sounds: RefCell::new(Vec::new()),
-            hit_effects: RefCell::new(vec![None; Self::HIT_EFFECT_SLOTS as usize]),
+            hit_effects: RefCell::new(Vec::new()),
             standing: Cell::new(Default::default()),
             calls_until_attitude_lookup: Cell::new(-1),
             scanned: Cell::new(false),
@@ -310,23 +309,23 @@ pub trait ClientGameObject: LinkedSpaceObject {
             if !effect.start_effect(Some(archetype)) {
                 effect.release();
             } else {
-                let mut slot = 0;
-                let mut least_run_time = 100.0f32;
-                for candidate in 0..ClientGameObjectBase::HIT_EFFECT_SLOTS as usize {
-                    let hit = self.client_game_object_base().hit_effects.borrow()[candidate]
-                        .clone()
-                        .map(|hit| as_particle_effect(&hit).expect("Specified cast is not valid."));
-                    let Some(hit) = hit.filter(|hit| !hit.effect_base().stopped.get()) else {
-                        slot = candidate;
-                        break;
-                    };
-                    let run_time_left = hit.particle_effect_base().run_time_left.get();
-                    if run_time_left < least_run_time {
-                        least_run_time = run_time_left;
-                        slot = candidate;
+                let base = self.client_game_object_base();
+                let added: Rc<dyn Effect> = effect.clone();
+                let stopped = base
+                    .hit_effects
+                    .borrow()
+                    .iter()
+                    .position(|hit| hit.effect_base().stopped.get());
+                let replaced = match stopped {
+                    Some(slot) => Some(std::mem::replace(
+                        &mut base.hit_effects.borrow_mut()[slot],
+                        added,
+                    )),
+                    None => {
+                        base.hit_effects.borrow_mut().push(added);
+                        None
                     }
-                }
-                let replaced = self.client_game_object_base().hit_effects.borrow()[slot].clone();
+                };
                 if let Some(replaced) = replaced {
                     as_particle_effect(&replaced)
                         .expect("Specified cast is not valid.")
@@ -334,8 +333,6 @@ pub trait ClientGameObject: LinkedSpaceObject {
                     replaced.stop();
                     replaced.release();
                 }
-                self.client_game_object_base().hit_effects.borrow_mut()[slot] =
-                    Some(effect.clone());
 
                 let world = self.required_common_object().get_transform();
                 let local_position = world.inverse().transform_point3(position);
@@ -502,13 +499,10 @@ pub fn client_game_object_destruct_default<This: ClientGameObject + ?Sized>(this
         sound.source.release();
     }
 
-    for slot in 0..ClientGameObjectBase::HIT_EFFECT_SLOTS as usize {
-        let hit_effect = base.hit_effects.borrow()[slot].clone();
-        if let Some(hit_effect) = hit_effect {
-            hit_effect.stop();
-            hit_effect.release();
-            base.hit_effects.borrow_mut()[slot] = None;
-        }
+    let hit_effects = std::mem::take(&mut *base.hit_effects.borrow_mut());
+    for hit_effect in hit_effects {
+        hit_effect.stop();
+        hit_effect.release();
     }
 
     base.effects.clear(EffectType::None);
