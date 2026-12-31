@@ -22,7 +22,7 @@ const NAMED: [(&str, Vec2); 13] = [
     ("NN_MainButton", TOP_RIGHT),
     ("NN_ArrivalText", TOP_LEFT),
     ("HUD_Receiver", TOP_LEFT),
-    ("CTID", BOTTOM_LEFT),
+    ("CTID", BOTTOM),
 ];
 
 pub fn named(name: &str) -> Option<Vec2> {
