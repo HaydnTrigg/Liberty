@@ -38,6 +38,7 @@ pub enum TestCommand {
     Seed(i32),
     Ram(ObjectId),
     Feeling(ReputationGroupId, f32),
+    Earn(i32),
 }
 
 impl TestCommand {
@@ -51,6 +52,7 @@ impl TestCommand {
             Self::OpenGates => [5, 0, 0],
             Self::Ram(target) => [6, target.value, 0],
             Self::Feeling(group, feeling) => [7, group.value, feeling.to_bits()],
+            Self::Earn(amount) => [8, amount as u32, 0],
         }
     }
     pub fn from_values([kind, first, second]: [u32; 3]) -> Option<Self> {
@@ -66,6 +68,7 @@ impl TestCommand {
                 ReputationGroupId::new(first),
                 f32::from_bits(second),
             )),
+            8 => Some(Self::Earn(first as i32)),
             _ => None,
         }
     }
@@ -131,7 +134,7 @@ impl TestServer {
                     settings.forced_mission = Some((kind, seed))
                 }
                 TestCommand::Seed(seed) => GameRandom::seed(seed),
-                TestCommand::Ram(_) | TestCommand::Feeling(..) => {}
+                TestCommand::Ram(_) | TestCommand::Feeling(..) | TestCommand::Earn(_) => {}
             }
         });
         match command {
@@ -141,6 +144,10 @@ impl TestServer {
                 group,
                 feeling,
             ),
+            TestCommand::Earn(amount) => ServerModule::current()
+                .players
+                .get(client)
+                .adjust_cash(amount, true),
             _ => {}
         }
         Self::protect();

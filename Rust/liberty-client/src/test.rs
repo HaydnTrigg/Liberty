@@ -33,6 +33,8 @@ mod fly_route;
 #[cfg(feature = "testing")]
 mod frames_route;
 #[cfg(feature = "testing")]
+mod freeplay_route;
+#[cfg(feature = "testing")]
 mod friendly_fire_route;
 #[cfg(feature = "testing")]
 mod gate_check;
@@ -160,6 +162,8 @@ pub use docking_route::*;
 pub use fly_route::*;
 #[cfg(feature = "testing")]
 pub use frames_route::*;
+#[cfg(feature = "testing")]
+pub use freeplay_route::*;
 #[cfg(feature = "testing")]
 pub use friendly_fire_route::*;
 #[cfg(feature = "testing")]

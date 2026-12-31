@@ -39,6 +39,7 @@ use crate::test::DockRoute;
 use crate::test::DockingRoute;
 use crate::test::FlyRoute;
 use crate::test::FramesRoute;
+use crate::test::FreeplayRoute;
 use crate::test::FriendlyFireRoute;
 use crate::test::GateCheck;
 use crate::test::GateRoute;
@@ -167,6 +168,7 @@ impl TestDriver {
     const ROUTES: &[TestRoute] = &[
         MenuRoute::ROUTE,
         NewGameRoute::ROUTE,
+        FreeplayRoute::ROUTE,
         FlyRoute::ROUTE,
         SolarFireRoute::ROUTE,
         MultiplayerRoute::ROUTE,

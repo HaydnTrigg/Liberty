@@ -17,10 +17,10 @@ impl SinglePlayerSaveRoute {
     pub const SETTLE_TIME: u64 = 500;
     pub const ANSWER_TIME: u64 = 10000;
     pub const SAVE_DESCRIPTION: &str = "LibertyRouteSave";
-    async fn save_game() -> Option<CharacterId> {
+    pub async fn save_game(description: &str) -> Option<CharacterId> {
         let mut id = CharacterId::new();
         id.invalidate();
-        ClientMain::server().save_game(id, Some(Self::SAVE_DESCRIPTION), Player::client_id());
+        ClientMain::server().save_game(id, Some(description), Player::client_id());
         let manager = LoginManager::instance();
         if manager.request_characters().await != WaitResult::Received {
             TestDriver::finish(false, Some("no save list after saving"));
@@ -28,7 +28,7 @@ impl SinglePlayerSaveRoute {
         }
         let saved = (0..manager.get_character_count())
             .filter_map(|index| manager.get_character(index))
-            .find(|character| *character.description.borrow() == Self::SAVE_DESCRIPTION);
+            .find(|character| *character.description.borrow() == description);
         if saved.is_none() {
             TestDriver::finish(false, Some("the new save game is not in the save list"));
         }
@@ -62,7 +62,10 @@ impl SinglePlayerSaveRoute {
         let saved_cash = Player::cash();
         let saved_cargo = MarketTest::cargo_count(purchase.archetype_id);
         let saved_base = Player::get_base();
-        let Some(saved_game) = Self::save_game().await.filter(CharacterId::is_valid) else {
+        let Some(saved_game) = Self::save_game(Self::SAVE_DESCRIPTION)
+            .await
+            .filter(CharacterId::is_valid)
+        else {
             return;
         };
         TestDriver::report(&format!("saved: cash {saved_cash}, cargo {saved_cargo}"));
