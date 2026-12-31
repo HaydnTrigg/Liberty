@@ -11,10 +11,67 @@ pub struct RemotePhysicsSimulationState {
     pub sync_interval: Cell<f64>,
 }
 
+#[derive(Clone, Copy)]
+struct SyncTolerance {
+    distance: f64,
+    period: f64,
+    position: f64,
+    orientation: f64,
+}
+
+impl SyncTolerance {
+    const POINTS: [SyncTolerance; 3] = [
+        SyncTolerance {
+            distance: 500.0,
+            period: 1.0,
+            position: 3.0,
+            orientation: 3.0f64.to_radians(),
+        },
+        SyncTolerance {
+            distance: 2000.0,
+            period: 2.0,
+            position: 10.0,
+            orientation: 5.0f64.to_radians(),
+        },
+        SyncTolerance {
+            distance: 5000.0,
+            period: 5.0,
+            position: 20.0,
+            orientation: 10.0f64.to_radians(),
+        },
+    ];
+    fn at(distance: f64, divisor: f64) -> SyncTolerance {
+        let points = Self::POINTS;
+        let upper = points
+            .iter()
+            .position(|point| distance < point.distance)
+            .unwrap_or(points.len());
+        let point = if upper == 0 {
+            points[0]
+        } else if upper == points.len() {
+            points[points.len() - 1]
+        } else {
+            let near = points[upper - 1];
+            let far = points[upper];
+            let share = (distance - near.distance) / (far.distance - near.distance);
+            let lerp = |near: f64, far: f64| near + (far - near) * share;
+            SyncTolerance {
+                distance,
+                period: lerp(near.period, far.period),
+                position: lerp(near.position, far.position),
+                orientation: lerp(near.orientation, far.orientation),
+            }
+        };
+        SyncTolerance {
+            distance,
+            period: point.period / divisor,
+            position: point.position / divisor,
+            orientation: point.orientation / divisor,
+        }
+    }
+}
+
 impl RemotePhysicsSimulationState {
-    pub const SYNC_POSITION_TOLERANCE: f64 = 2.0;
-    pub const SYNC_ORIENTATION_TOLERANCE: f64 = 0.5;
-    pub const SYNC_PERIOD: f64 = 5.0;
     pub fn new() -> Rc<Self> {
         Rc::new(Self {
             sample: Cell::new(RemoteMotion::default()),
@@ -47,27 +104,18 @@ impl RemotePhysicsSimulationState {
         orientation: Quat,
         quality: NetworkQuality,
     ) -> bool {
-        let divisor = quality.divisor();
-        let sync_period = Self::SYNC_PERIOD / divisor;
-        if self.simulation_time.get() > self.sync_interval.get() {
-            self.sync_interval.set(sync_period);
+        let tolerance =
+            SyncTolerance::at(f64::from(observer.distance(position)), quality.divisor());
+        if self.simulation_time.get() > self.sync_interval.get().min(tolerance.period) {
+            self.sync_interval.set(tolerance.period);
             return true;
         }
 
-        let distance = observer.distance(position);
-        let scale = if distance > 500.0 {
-            (f64::from(distance) * 0.002).min(10.0)
-        } else {
-            1.0
-        };
-
         let predicted = self.predicted.get();
-        let sync = f64::from(position.distance(predicted.position))
-            > Self::SYNC_POSITION_TOLERANCE * scale / divisor
-            || f64::from(predicted.orientation.angle_between(orientation))
-                > Self::SYNC_ORIENTATION_TOLERANCE / divisor;
+        let sync = f64::from(position.distance(predicted.position)) > tolerance.position
+            || f64::from(predicted.orientation.angle_between(orientation)) > tolerance.orientation;
         if sync {
-            self.sync_interval.set(sync_period);
+            self.sync_interval.set(tolerance.period);
         }
         sync
     }
