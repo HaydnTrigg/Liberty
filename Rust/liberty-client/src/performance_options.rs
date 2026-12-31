@@ -302,7 +302,7 @@ impl PerformanceOptions {
                     Some(Self::NETWORK_QUALITY.to_string()),
                     None,
                 ),
-                NeuroNetPreferences::IDS_OPTION_NETWORK_QUALITY,
+                StringId::None,
                 NetworkQuality::default().value(),
             ),
             Self::option(
