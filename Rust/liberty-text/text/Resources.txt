@@ -1352,6 +1352,9 @@ S 2484 How closely other ships follow the server in multiplayer; higher uses mor
 S 2485 LOW
 S 2486 MEDIUM
 S 2487 HIGH
+S 2488 START A NEW GAME?
+S 2489 STORY MODE
+S 2490 FREEPLAY
 S 2500 >>> Objective strings
 S 2501 (Optional)
 S 2502  

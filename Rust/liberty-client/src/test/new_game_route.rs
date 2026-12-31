@@ -10,7 +10,7 @@ pub struct NewGameRoute;
 impl NewGameRoute {
     pub const ROUTE: TestRoute = TestRoute::new("newgame", || Box::pin(Self::run()));
     async fn run() {
-        Intro::choose_menu_button(IntroState::NewGame);
+        Intro::choose_new_game(IntroState::NewGame);
         TestDriver::report("new game");
         RouteSteps::when(|| {
             TestDriver::in_environment(&Space::get_environment())

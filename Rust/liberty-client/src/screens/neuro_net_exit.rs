@@ -7,6 +7,8 @@ use crate::interface::ControlNotification;
 use crate::interface::EventIHandler;
 use crate::interface::IDataViewOwner;
 use crate::interface::IWindowSetup;
+use crate::interface::Intro;
+use crate::interface::IntroState;
 use crate::interface::KeyMap;
 use crate::interface::LinkTree;
 use crate::interface::LinkTreeBase;
@@ -33,6 +35,7 @@ use crate::screens::NeuroNetStoryStar;
 use crate::screens::create_window;
 use crate::screens::current;
 use crate::screens::find_window;
+use crate::screens::find_window_by_type;
 use crate::screens::same_object;
 use glam::{Mat3, Vec3};
 use liberty_game::common::FormattedText;
@@ -48,19 +51,37 @@ pub struct NeuroNetExit {
     pub base: WindowControlBase,
     mouse_shown: Cell<bool>,
     controls: RefCell<Option<Rc<NeuroNetExitControlSet>>>,
+    question: NeuroNetExitQuestion,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NeuroNetExitQuestion {
+    Exit,
+    NewGame,
 }
 
 impl NeuroNetExit {
     pub const IDS_EXIT_QUESTION: StringId = StringId(1830);
+    pub const IDS_NEW_GAME_QUESTION: StringId = StringId(2488);
+    pub const IDS_STORY_MODE: StringId = StringId(2489);
+    pub const IDS_FREEPLAY: StringId = StringId(2490);
     pub const YES_BUTTON: i32 = 0;
     pub const NO_BUTTON: i32 = 1;
     pub const BUTTON_COUNT: i32 = 2;
+    const NEW_GAMES: [IntroState; 2] = [IntroState::NewGame, IntroState::Freeplay];
     pub fn new() -> Rc<Self> {
+        Self::create(NeuroNetExitQuestion::Exit)
+    }
+    pub fn new_game() -> Rc<Self> {
+        Self::create(NeuroNetExitQuestion::NewGame)
+    }
+    fn create(question: NeuroNetExitQuestion) -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
             base: WindowControlBase::new(),
             mouse_shown: Cell::new(false),
             controls: RefCell::new(None),
+            question,
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -80,9 +101,18 @@ impl NeuroNetExit {
         self.release_mouse();
         WindowManager::destroy(Some(&self.window3d_rc()));
     }
-    fn quit(&self) {
-        self.close();
-        liberty_platform::interop::user32::destroy_window(ClientMain::main_window());
+    fn choose(&self, button: i32) {
+        match self.question {
+            NeuroNetExitQuestion::Exit if button == Self::YES_BUTTON => {
+                self.close();
+                liberty_platform::interop::user32::destroy_window(ClientMain::main_window());
+            }
+            NeuroNetExitQuestion::Exit => self.close(),
+            NeuroNetExitQuestion::NewGame => {
+                self.close();
+                Intro::get_type_select().slide_out(Self::NEW_GAMES[button as usize]);
+            }
+        }
     }
     fn controls(&self) -> Rc<NeuroNetExitControlSet> {
         current(&self.controls).expect("The exit window has no controls.")
@@ -94,12 +124,26 @@ impl NeuroNetExit {
         NeuroNetStoryStar::set_mission_message(&text, MissionMessageType::ShipLost);
     }
     pub fn open() {
-        if WindowManager::find_by_type(Some("NN_Exit")).is_some() {
+        Self::open_question("NN_Exit");
+    }
+    pub fn open_new_game() {
+        Self::open_question("NN_NewGame");
+    }
+    fn open_question(name: &str) {
+        if WindowManager::find_by_type(Some(name)).is_some() {
             return;
         }
-        if let Some(window) = create_window::<NeuroNetExit>("NN_Exit", "NN_Exit", None, None) {
+        if let Some(window) = create_window::<NeuroNetExit>(name, name, None, None) {
             window.show_at(Vec3::new(0.0, 0.0, 0.0));
             window.capture_mouse();
+        }
+    }
+    pub fn click_new_game(state: IntroState) {
+        let window = find_window_by_type::<NeuroNetExit>("NN_NewGame");
+        let button = Self::NEW_GAMES.iter().position(|choice| *choice == state);
+        if let (Some(window), Some(button)) = (window, button) {
+            let sender = window.controls().buttons[button].clone() as Rc<dyn WindowControl>;
+            window.handle_message(ControlNotification::Clicked, Some(&sender), 0);
         }
     }
 }
@@ -152,11 +196,23 @@ impl Window3D for NeuroNetExit {
         Mouse::set_cursor(Some("arrow"), false);
         let controls = NeuroNetExitControlSet::new(&self.rc());
         *self.controls.borrow_mut() = Some(controls.clone());
-        controls.question.set_text_ids(Self::IDS_EXIT_QUESTION);
-        controls.button_texts[Self::YES_BUTTON as usize]
-            .set_text_ids(ResourceStrings::IDS_YES_ANSWER);
-        controls.button_texts[Self::NO_BUTTON as usize]
-            .set_text_ids(ResourceStrings::IDS_NO_ANSWER);
+        let (question, answers) = match self.question {
+            NeuroNetExitQuestion::Exit => (
+                Self::IDS_EXIT_QUESTION,
+                [
+                    ResourceStrings::IDS_YES_ANSWER,
+                    ResourceStrings::IDS_NO_ANSWER,
+                ],
+            ),
+            NeuroNetExitQuestion::NewGame => (
+                Self::IDS_NEW_GAME_QUESTION,
+                [Self::IDS_STORY_MODE, Self::IDS_FREEPLAY],
+            ),
+        };
+        controls.question.set_text_ids(question);
+        for (text, answer) in controls.button_texts.iter().zip(answers) {
+            text.set_text_ids(answer);
+        }
         self.window3d_base()
             .z_order
             .set(GeneralDialogs::DIALOG_Z_ORDER);
@@ -211,10 +267,9 @@ impl WindowControl for NeuroNetExit {
         _value: i32,
     ) -> bool {
         if message == ControlNotification::Clicked {
-            match self.find_button(sender) {
-                Self::YES_BUTTON => self.quit(),
-                Self::NO_BUTTON => self.close(),
-                _ => {}
+            let button = self.find_button(sender);
+            if (0..Self::BUTTON_COUNT).contains(&button) {
+                self.choose(button);
             }
         }
         false
@@ -230,7 +285,7 @@ impl EventIHandler for NeuroNetExit {
     fn handle(&self, event: UserCommand) -> bool {
         match event {
             UserCommand::Enter | UserCommand::Yes => {
-                self.quit();
+                self.choose(Self::YES_BUTTON);
                 true
             }
             UserCommand::Cancel | UserCommand::No => {

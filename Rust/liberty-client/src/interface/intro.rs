@@ -35,6 +35,7 @@ use crate::interface::WindowCommand;
 use crate::interface::WindowControl;
 use crate::interface::same_window;
 use crate::screens::Chat;
+use crate::screens::NeuroNetExit;
 use crate::screens::NeuroNetPreferences;
 use crate::screens::Player;
 use glam::Vec3;
@@ -390,6 +391,10 @@ impl Intro {
             None,
             state.0,
         );
+    }
+    pub fn choose_new_game(state: IntroState) {
+        Self::choose_menu_button(IntroState::NewGame);
+        NeuroNetExit::click_new_game(state);
     }
     pub fn choose_scene(scene: i32) {
         Self::set_chosen_scene(scene);

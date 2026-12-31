@@ -66,7 +66,7 @@ thread_local! {
 
 type WindowFactory = fn() -> Rc<dyn Window3D>;
 
-const WINDOW_FACTORIES: [(&str, WindowFactory); 64] = [
+const WINDOW_FACTORIES: [(&str, WindowFactory); 65] = [
     ("ButtonControl", || {
         crate::interface::ButtonControlBase::new_rc()
     }),
@@ -148,6 +148,7 @@ const WINDOW_FACTORIES: [(&str, WindowFactory); 64] = [
         crate::screens::NeuroNetCommodityByBase::new()
     }),
     ("NN_Exit", || crate::screens::NeuroNetExit::new()),
+    ("NN_NewGame", || crate::screens::NeuroNetExit::new_game()),
     ("NN_NetworkOperation", || {
         crate::screens::NeuroNetNetworkOperation::new()
     }),

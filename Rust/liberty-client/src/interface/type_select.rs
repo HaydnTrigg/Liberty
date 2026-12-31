@@ -313,8 +313,10 @@ impl Window3D for TypeSelect {
                 });
                 true
             }
-            IntroState::LoadGame | IntroState::Options | IntroState::NewGame => {
-                self.slide_out(IntroState(value))
+            IntroState::LoadGame | IntroState::Options => self.slide_out(IntroState(value)),
+            IntroState::NewGame => {
+                NeuroNetExit::open_new_game();
+                true
             }
             IntroState::Exit => {
                 NeuroNetExit::open();

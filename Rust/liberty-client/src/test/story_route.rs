@@ -357,7 +357,7 @@ impl StoryRoute {
         };
         Autopilot::protect();
         if story.new_game {
-            Intro::choose_menu_button(IntroState::NewGame);
+            Intro::choose_new_game(IntroState::NewGame);
             TestDriver::report("new game");
         } else if TestDriver::load_save() {
             TestDriver::report("save loaded");

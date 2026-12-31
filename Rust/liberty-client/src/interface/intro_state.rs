@@ -5,6 +5,7 @@ liberty_platform::open_enum! {
         CharacterMade = 8,
         Characters = 9,
         Exit = 11,
+        Freeplay = 21,
         Game = 20,
         LoadGame = 3,
         Login = 2,

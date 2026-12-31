@@ -532,7 +532,9 @@ impl IntroFocus {
             IntroState::CharacterMade => {
                 self.state.set(IntroState::Characters);
             }
-            IntroState::NewGame => match LoginManager::instance().get_new_game_character(true) {
+            IntroState::NewGame | IntroState::Freeplay => match LoginManager::instance()
+                .get_new_game_character(entered == IntroState::NewGame)
+            {
                 None => {
                     Log::error("New game character file not found");
                     self.state.set(IntroState::Menu);

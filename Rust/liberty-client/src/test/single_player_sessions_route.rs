@@ -196,7 +196,7 @@ impl SinglePlayerSessionsRoute {
         if !Self::check_session(2, &first) {
             return;
         }
-        Intro::choose_menu_button(IntroState::NewGame);
+        Intro::choose_new_game(IntroState::NewGame);
         TestDriver::report("session 2: new game");
         RouteSteps::when(|| {
             TestDriver::in_environment(&Space::get_environment())
