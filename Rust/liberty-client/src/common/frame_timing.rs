@@ -142,6 +142,9 @@ impl FrameTiming {
         Self::set_total_time(Self::total_time() + seconds);
         Self::set_frame_count(Self::frame_count().wrapping_add(1));
     }
+    pub fn hold() {
+        Self::set_total_time(Self::total_time() - Self::clamped_delta());
+    }
     pub fn total_time() -> f64 {
         FRAME_TIMING_TOTAL_TIME.with(Cell::get)
     }

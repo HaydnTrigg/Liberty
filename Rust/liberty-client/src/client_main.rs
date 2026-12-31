@@ -710,6 +710,8 @@ impl ClientMain {
             Modal::settle().await;
             if Self::application_running() {
                 Self::update(elapsed).await;
+            } else {
+                FrameTiming::hold();
             }
         });
         !CLIENT_MAIN_LOOP_ENDED.get()
