@@ -17,7 +17,7 @@ The client writes client.tsv, on each frame while in space:
     F  wall clock at the frame's start  frame time  render time  estimated server time now  transport ping (ms)  position x y z
        velocity x y z  1 if in formation
     M  ship  position x y z                                       (each ship near the player's)
-    P  wall clock  round trip  offset sample                      (each clock answer, if the client has them)
+    P  wall clock  round trip  interpolation delay                (each clock answer, if the client has them)
 
 --latency delays every packet of the client by MS milliseconds each way, plus up to SPREAD_MS more, in order.
 The summary goes to jitter-summary.tsv in the runs folder (one row, labelled) and to the console:
@@ -25,12 +25,15 @@ The summary goes to jitter-summary.tsv in the runs folder (one row, labelled) an
     mates            ships that stayed within MATE_RANGE of the player's while in formation
     jitter rms/p99   how far a mate's position relative to the player's ship is from a local quadratic fit
                      (FIT_TIME either side), in centimetres
+    jitter ms        jitter rms over the speed: the timing error that moves a mate that far
     dv rms           the change per frame of a mate's velocity relative to the player's ship, m/s
     step rms/max     how far each frame's render time step is from its frame time, ms
     lag sd           the spread of (server time at that moment - render time), ms
     est err/sd       the estimated server time now minus the server's, mean and spread, ms
     drawn err        a mate's drawn position minus the server's at the render time, mean and p99, centimetres
+    speed            the player's mean speed, m/s
     ping, rtt        the transport ping and the clock's round trips, ms
+    delay            the client's mean interpolation delay, ms
 """
 
 import argparse
@@ -331,6 +334,8 @@ def analyse(folder, label):
             errors.append((frame["estimate"] - server) * 1000.0)
     trips = [answer[1] * 1000.0 for answer in answers if answer[0] >= start]
 
+    speed = mean([math.dist(frame["own"], previous["own"]) / (frame["time"] - previous["time"])
+                  for previous, frame in zip(chosen, chosen[1:]) if frame["time"] > previous["time"]])
     summary = {
         "label": label,
         "frames": len(chosen),
@@ -338,6 +343,7 @@ def analyse(folder, label):
         "mates": len(mates),
         "jitter rms cm": rms(residuals),
         "jitter p99 cm": percentile(residuals, 0.99),
+        "jitter ms": rms(residuals) * 10.0 / speed if speed > 0 else 0.0,
         "dv rms m/s": rms(velocity_steps),
         "step rms ms": rms(steps),
         "step max ms": max((abs(step) for step in steps), default=0.0),
@@ -347,9 +353,11 @@ def analyse(folder, label):
         "est sd ms": deviation(errors),
         "drawn err cm": mean(drawn),
         "drawn p99 cm": percentile(drawn, 0.99),
+        "speed m/s": speed,
         "ping ms": mean([frame["ping"] for frame in chosen]),
         "rtt ms": mean(trips),
         "rtt min ms": min(trips, default=0.0),
+        "delay ms": mean([answer[2] * 1000.0 for answer in answers if answer[0] >= start]),
     }
     with open(os.path.join(folder, SUMMARY), "w", encoding="utf-8", newline="\n") as file:
         file.write("\t".join(summary) + "\n")
