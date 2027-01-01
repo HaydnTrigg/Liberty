@@ -329,12 +329,15 @@ impl Observer {
         remote.created.set(true);
         remote.simulation.reset(Self::motion(&object));
     }
-    pub fn update_object(&self, update: &Rc<SimpleObjectUpdateInfo>) {
+    pub fn update_object(&self, update: &Rc<SimpleObjectUpdateInfo>, time: f64) {
         let remotes = self.remotes.borrow().clone();
         for remote in &remotes {
             if remote.object.get_id() == update.object_id.get() {
                 if remote.created.get() {
-                    self.send_update(update);
+                    self.send_time_at(time);
+                    ServerModule::current()
+                        .client()
+                        .send_update_object(self.client, update);
                 }
                 remote.simulation.remote_update(update.motion.get());
                 return;
@@ -680,12 +683,14 @@ impl Observer {
         })
     }
     fn send_time(&self) {
-        let now = Timing::get_global_time();
-        if self.sent_time.get() != now {
-            self.sent_time.set(now);
+        self.send_time_at(Timing::get_global_time());
+    }
+    fn send_time_at(&self, time: f64) {
+        if self.sent_time.get() != time {
+            self.sent_time.set(time);
             ServerModule::current()
                 .client()
-                .send_server_time(self.client, now);
+                .send_server_time(self.client, time);
         }
     }
     fn send_update(&self, update: &Rc<SimpleObjectUpdateInfo>) {

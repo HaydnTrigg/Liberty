@@ -606,7 +606,7 @@ impl PhysicsSystem {
         );
         *simple.game_object_base().controller.borrow_mut() = Some(controller);
     }
-    pub fn update_remote_control(simple: &Rc<dyn SimpleObject>, motion: RemoteMotion) {
+    pub fn update_remote_control(simple: &Rc<dyn SimpleObject>, time: f64, motion: RemoteMotion) {
         let controller = simple.game_object_base().controller.borrow().clone();
         if let Some(controller) = controller {
             let any: Rc<dyn Any> = controller;
@@ -615,7 +615,7 @@ impl PhysicsSystem {
                 .unwrap_or_else(|_| {
                     panic!("Unable to cast the controller to RemotePhysicsController.")
                 });
-            remote.remote_update(motion);
+            remote.remote_update(time, motion);
         }
     }
     pub fn end_remote_control(simple: &Rc<dyn SimpleObject>) {

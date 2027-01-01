@@ -1051,6 +1051,7 @@ impl IClient for GameClient {
 
         PhysicsSystem::update_remote_control(
             &require(Self::simple_of(&object)),
+            ServerClock::batch_time(),
             update.motion.get(),
         );
         #[cfg(feature = "testing")]

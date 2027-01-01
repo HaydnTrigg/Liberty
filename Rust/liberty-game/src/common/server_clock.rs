@@ -29,6 +29,7 @@ pub struct ServerClock {
     age: f64,
     aged_at: f64,
     batch_time: f64,
+    newest_batch_time: f64,
 }
 
 impl ServerClock {
@@ -66,6 +67,7 @@ impl ServerClock {
             age: f64::NEG_INFINITY,
             aged_at: 0.0,
             batch_time: 0.0,
+            newest_batch_time: f64::NEG_INFINITY,
         }
     }
 
@@ -210,7 +212,9 @@ impl ServerClock {
                 let offset = server_time - clock.local;
                 clock.answers.clear();
                 clock.synchronize(offset);
-            } else {
+                clock.newest_batch_time = server_time;
+            } else if server_time >= clock.newest_batch_time {
+                clock.newest_batch_time = server_time;
                 clock.age = clock.age.max(age);
             }
         });

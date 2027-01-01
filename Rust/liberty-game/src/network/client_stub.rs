@@ -23,6 +23,7 @@ use crate::common::RoomId;
 use crate::common::ScriptBehavior;
 use crate::common::StringId;
 use crate::common::SystemId;
+use crate::common::Timing;
 use crate::common::ai::BehaviorType;
 use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
@@ -66,6 +67,7 @@ use crate::network::ClientSetManeuverPacket;
 use crate::network::ClientSetNetworkQualityPacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
+use crate::network::ClientUpdateTimePacket;
 use crate::network::CommonActivateCruisePacket;
 use crate::network::CommonActivateEquipmentPacket;
 use crate::network::CommonActivateThrustersPacket;
@@ -218,12 +220,14 @@ use crate::server::space::ShipRequest;
 use glam::{Quat, Vec3};
 use std::any::Any;
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 pub struct ClientStubBase {
     pub factory: RefCell<Option<Rc<PacketFactory>>>,
     pub game_server: RefCell<Option<Rc<dyn IServer>>>,
     pub game_chat_server: RefCell<Option<Rc<dyn IChatServer>>>,
+    update_times: RefCell<HashMap<ClientId, f64>>,
 }
 
 impl ClientStubBase {
@@ -232,6 +236,7 @@ impl ClientStubBase {
             factory: RefCell::new(None),
             game_server: RefCell::new(None),
             game_chat_server: RefCell::new(None),
+            update_times: RefCell::new(HashMap::new()),
         }
     }
     pub fn add_equipment(
@@ -541,6 +546,13 @@ pub trait ClientStub: Any + IClient + IChatClient {
             info.object_id.set(data.object_id);
             info.state.set(data.state);
             info.throttle.set(data.throttle);
+            let time = self
+                .client_stub_base()
+                .update_times
+                .borrow()
+                .get(&client)
+                .copied();
+            info.time.set(time.unwrap_or_else(Timing::get_global_time));
             self.game_server().update_object(&info, client);
         }
     }
@@ -630,6 +642,12 @@ pub trait ClientStub: Any + IClient + IChatClient {
                 client,
                 cast::<ClientPausePacket>(packet).base.value.get() != 0,
             );
+        } else if packet_type == PacketType::UpdateTime {
+            let time = cast::<ClientUpdateTimePacket>(packet).time.get();
+            self.client_stub_base()
+                .update_times
+                .borrow_mut()
+                .insert(client, time);
         } else if packet_type == PacketType::ClockPing {
             self.game_server()
                 .clock_ping(client, cast::<ClientClockPingPacket>(packet).sent.get());

@@ -48,6 +48,7 @@ mod client_system_switch_out_complete_packet;
 #[cfg(feature = "testing")]
 mod client_test_command_packet;
 mod client_unmount_item_packet;
+mod client_update_time_packet;
 mod collision_group_list_packet;
 mod common_activate_cruise_packet;
 mod common_activate_equipment_packet;
@@ -200,6 +201,7 @@ pub use client_system_switch_out_complete_packet::*;
 #[cfg(feature = "testing")]
 pub use client_test_command_packet::*;
 pub use client_unmount_item_packet::*;
+pub use client_update_time_packet::*;
 pub use collision_group_list_packet::*;
 pub use common_activate_cruise_packet::*;
 pub use common_activate_equipment_packet::*;

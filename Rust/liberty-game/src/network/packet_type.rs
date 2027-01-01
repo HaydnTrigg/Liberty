@@ -142,5 +142,6 @@ liberty_platform::open_enum! {
         Pause = 196683,
         SetNetworkQuality = 196684,
         ClockPing = 196685,
+        UpdateTime = 196686,
     }
 }

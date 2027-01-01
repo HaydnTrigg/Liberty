@@ -24,6 +24,7 @@ use liberty_game::common::ObjectTypeSet;
 use liberty_game::common::PhysicsSystem;
 use liberty_game::common::ReadOnlySpaceObject;
 use liberty_game::common::RemoteMotion;
+use liberty_game::common::ServerClock;
 use liberty_game::common::SimpleObject;
 use liberty_game::common::SpaceObject;
 use liberty_game::common::SpaceObjectDatabase;
@@ -360,8 +361,11 @@ impl ObjectDatabase {
                 ) || state != remote.state.replace(state)
                 {
                     let update = ObjectUpdateInfo::new();
+                    let time = ServerClock::render_time();
+                    let stamp = ServerClock::on_wire(time);
                     update.object_id.set(ship.get_id());
-                    update.motion.set(motion);
+                    update.motion.set(motion.extrapolate(stamp - time));
+                    update.time.set(stamp);
                     update.throttle.set(ship.get_throttle());
                     update.state.set(state);
                     ClientMain::server().update_object(&update, Player::client_id());

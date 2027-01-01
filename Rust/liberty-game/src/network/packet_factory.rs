@@ -44,6 +44,7 @@ use crate::network::ClientSetNetworkQualityPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
+use crate::network::ClientUpdateTimePacket;
 use crate::network::CommonActivateCruisePacket;
 use crate::network::CommonActivateEquipmentPacket;
 use crate::network::CommonActivateThrustersPacket;
@@ -522,6 +523,10 @@ impl PacketFactory {
         factory.register(
             PacketType::ClockPing,
             Self::create(ClientClockPingPacket::new),
+        );
+        factory.register(
+            PacketType::UpdateTime,
+            Self::create(ClientUpdateTimePacket::new),
         );
         factory.register(PacketType::BuyGood, Self::create(ClientBuyGoodPacket::new));
         factory.register(PacketType::BuyShip, Self::create(ClientBuyShipPacket::new));

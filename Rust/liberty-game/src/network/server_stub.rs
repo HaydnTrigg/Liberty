@@ -66,6 +66,7 @@ use crate::network::ClientSetNetworkQualityPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
+use crate::network::ClientUpdateTimePacket;
 use crate::network::CommonActivateCruisePacket;
 use crate::network::CommonActivateEquipmentPacket;
 use crate::network::CommonActivateThrustersPacket;
@@ -1463,6 +1464,10 @@ pub fn server_stub_update_object<This: ServerStub + ?Sized>(
     update: &Rc<ObjectUpdateInfo>,
     _client: ClientId,
 ) {
+    if let Some(packet) = new_packet::<ClientUpdateTimePacket, This>(this, PacketType::UpdateTime) {
+        packet.time.set(update.time.get());
+        push(this, packet);
+    }
     if let Some(packet) =
         new_packet::<CommonUpdateObjectPacket, This>(this, PacketType::UpdateObject)
     {

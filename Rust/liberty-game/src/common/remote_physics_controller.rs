@@ -47,10 +47,10 @@ impl RemotePhysicsController {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    pub fn remote_update(&self, motion: RemoteMotion) {
+    pub fn remote_update(&self, time: f64, motion: RemoteMotion) {
         self.track
             .borrow_mut()
-            .add(self.timing.sample_time(), motion, self.timing.view_time());
+            .add(time, motion, self.timing.view_time());
         self.sample_count
             .set(self.sample_count.get().wrapping_add(1));
         self.base.golem().wake();

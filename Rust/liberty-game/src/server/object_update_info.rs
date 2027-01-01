@@ -12,6 +12,7 @@ pub struct ObjectUpdateInfo {
     pub motion: Cell<RemoteMotion>,
     pub throttle: Cell<f32>,
     pub state: Cell<BehaviorType>,
+    pub time: Cell<f64>,
 }
 
 impl ObjectUpdateInfo {
@@ -22,6 +23,7 @@ impl ObjectUpdateInfo {
             motion: Cell::new(Default::default()),
             throttle: Cell::new(Default::default()),
             state: Cell::new(Default::default()),
+            time: Cell::new(Default::default()),
         })
     }
     pub fn rc(&self) -> Rc<Self> {

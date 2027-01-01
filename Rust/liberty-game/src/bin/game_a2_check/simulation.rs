@@ -862,12 +862,15 @@ fn star_system(out: &mut Out) {
     for step in 0..60 {
         if step % 4 == 0 {
             remote_position += remote_velocity * 0.12 + random.v(-0.5, 0.5);
-            controller.remote_update(RemoteMotion {
-                position: remote_position,
-                orientation: random.q(),
-                velocity: remote_velocity,
-                angular_velocity: Vec3::ZERO,
-            });
+            controller.remote_update(
+                RemoteTiming::Latest.sample_time(),
+                RemoteMotion {
+                    position: remote_position,
+                    orientation: random.q(),
+                    velocity: remote_velocity,
+                    angular_velocity: Vec3::ZERO,
+                },
+            );
         }
         Timing::update_global_time(1.0 / 30.0);
         world.simulate(1.0 / 30.0);

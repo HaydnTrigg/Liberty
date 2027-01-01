@@ -161,6 +161,7 @@ fn send(message: Rc<dyn ControllerMessage>) {
 
 impl GameServer {
     pub const GAME_NAME: &str = "Liberty";
+    const MOST_UPDATE_AGE: f64 = 1.0;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self { this: this.clone() })
     }
@@ -1165,6 +1166,13 @@ impl IServer for GameServer {
         }
     }
     fn update_object(&self, update: &Rc<ObjectUpdateInfo>, client: ClientId) {
+        let now = Timing::get_global_time();
+        let time = update.time.get();
+        update.time.set(if time < now - Self::MOST_UPDATE_AGE {
+            now
+        } else {
+            time.min(now)
+        });
         let system = ServerSpace::find_object_system(update.object_id.get());
         let module = ServerModule::current();
         if let Some(system) = system

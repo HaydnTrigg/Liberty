@@ -1191,7 +1191,11 @@ impl StarSystem {
                 continue;
             }
 
-            PhysicsSystem::update_remote_control(&simple, update_info.motion.get());
+            PhysicsSystem::update_remote_control(
+                &simple,
+                update_info.time.get(),
+                update_info.motion.get(),
+            );
             if let Some(ship) = Self::common_ship(&listed) {
                 ship.set_throttle(update_info.throttle.get());
                 ship.base.own_behavior.set(update_info.state.get());
@@ -1205,7 +1209,7 @@ impl StarSystem {
             let observers = self.observers.borrow().clone();
             for observer in &observers {
                 if observer.client != client {
-                    observer.update_object(&update);
+                    observer.update_object(&update, update_info.time.get());
                 }
             }
             return;

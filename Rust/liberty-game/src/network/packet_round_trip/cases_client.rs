@@ -53,6 +53,7 @@ use crate::network::ClientSetNetworkQualityPacket;
 use crate::network::ClientSkipAutosavePacket;
 use crate::network::ClientSystemSwitchOutCompletePacket;
 use crate::network::ClientUnmountItemPacket;
+use crate::network::ClientUpdateTimePacket;
 use crate::network::EquipmentListPacket;
 use crate::network::FloatPacket;
 use crate::network::InfoRequestPacket;
@@ -474,6 +475,17 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || ClientClockPingPacket::new(),
+        ),
+        case(
+            "ClientUpdateTimePacket",
+            |generator| {
+                let packet = ClientUpdateTimePacket::new();
+                packet
+                    .time
+                    .set(f64::from(generator.u32()) * crate::common::ServerClock::TICK);
+                packet
+            },
+            || ClientUpdateTimePacket::new(),
         ),
         case(
             "ClientSetNetworkQualityPacket",
