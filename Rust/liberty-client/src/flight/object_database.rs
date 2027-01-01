@@ -361,11 +361,9 @@ impl ObjectDatabase {
                 ) || state != remote.state.replace(state)
                 {
                     let update = ObjectUpdateInfo::new();
-                    let time = ServerClock::render_time();
-                    let stamp = ServerClock::on_wire(time);
                     update.object_id.set(ship.get_id());
-                    update.motion.set(motion.extrapolate(stamp - time));
-                    update.time.set(stamp);
+                    update.motion.set(motion);
+                    update.time.set(ServerClock::render_time());
                     update.throttle.set(ship.get_throttle());
                     update.state.set(state);
                     ClientMain::server().update_object(&update, Player::client_id());

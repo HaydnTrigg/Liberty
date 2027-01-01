@@ -6,8 +6,6 @@ thread_local! {
     static SERVER_CLOCK: RefCell<ServerClock> = RefCell::new(ServerClock::new());
 }
 
-pub type WireTime = u32;
-
 #[derive(Clone, Copy)]
 struct ClockAnswer {
     sent: f64,
@@ -79,18 +77,6 @@ impl ServerClock {
             batch_time: 0.0,
             newest_batch_time: f64::NEG_INFINITY,
         }
-    }
-
-    pub fn to_wire(time: f64) -> WireTime {
-        (time / Self::TICK).round().max(0.0) as WireTime
-    }
-
-    pub fn from_wire(time: WireTime) -> f64 {
-        f64::from(time) * Self::TICK
-    }
-
-    pub fn on_wire(time: f64) -> f64 {
-        Self::from_wire(Self::to_wire(time))
     }
 
     pub fn reset() {

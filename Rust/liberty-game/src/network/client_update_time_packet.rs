@@ -38,14 +38,14 @@ impl Packet for ClientUpdateTimePacket {
         self.rc()
     }
     fn serialize(&self, buffer: &mut [u8], max_size: u32, written: &mut u32) -> PacketResult {
-        if !self.begin_write(max_size) || !self.write_server_time(self.time.get()) {
+        if !self.begin_write(max_size) || !self.write_double(self.time.get()) {
             return PacketResult::WriteFailed;
         }
         self.end_write(buffer, written)
     }
     fn deserialize(&self, buffer: &[u8], max_size: u32, read: &mut u32) -> PacketResult {
         self.begin_read(buffer, max_size);
-        if !read_cell(&self.time, |value| self.read_server_time(value)) {
+        if !read_cell(&self.time, |value| self.read_double(value)) {
             return self.cursor().error.get();
         }
         self.end_read(read)
