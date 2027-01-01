@@ -54,6 +54,7 @@ pub(crate) struct FixedFunctionState {
     material: Material,
     viewport: Viewport,
     screen_area: ScreenArea,
+    target_size: [u32; 2],
     transforms_dirty: bool,
     lighting_dirty: bool,
     stages_dirty: bool,
@@ -87,6 +88,7 @@ impl FixedFunctionState {
             material: Material::default(),
             viewport: Viewport::default(),
             screen_area: ScreenArea::default(),
+            target_size: [0, 0],
             transforms_dirty: true,
             lighting_dirty: true,
             stages_dirty: true,
@@ -157,6 +159,7 @@ impl FixedFunctionState {
     pub fn set_screen_area(&mut self, value: ScreenArea) {
         self.screen_area = value;
         self.output_dirty = true;
+        self.draw_dirty = true;
     }
 
     pub fn stage_texture(&self, stage: usize) -> &PipelineTexture {
@@ -304,7 +307,11 @@ impl FixedFunctionState {
     }
 
     pub fn flush(&mut self, device: &GraphicsDevice, vertex_format: VertexFormat) {
-        let _ = device;
+        if self.target_size != device.size() {
+            self.target_size = device.size();
+            self.output_dirty = true;
+            self.draw_dirty = true;
+        }
         if self.bound_format.is_none() {
             self.functions().bind();
         }
@@ -348,6 +355,9 @@ impl FixedFunctionState {
         indices: Option<(u64, &wgpu::Buffer, u64)>,
         call: DrawCall,
     ) {
+        if self.output.viewport.is_empty() {
+            return;
+        }
         if self.texture_group.is_none() {
             let samplers: [(u64, wgpu::Sampler); STAGE_COUNT] = std::array::from_fn(|stage| {
                 self.bound_samplers[stage]
@@ -481,18 +491,22 @@ impl FixedFunctionState {
         }
     }
 
-    fn write_output_states(&mut self) {
+    fn fitted_viewport(&self) -> (Viewport, Vec4) {
         let mut shifted = self.viewport;
         shifted.top_left_x += 0.5;
         shifted.top_left_y += 0.5;
-        let shifted = self.screen_area.map(shifted);
+        self.screen_area.map(shifted).fit(self.target_size)
+    }
+
+    fn write_output_states(&mut self) {
+        let (viewport, _) = self.fitted_viewport();
         let (blend, depth_stencil, rasterizer, stencil_reference) = Self::output_of(&self.render);
         self.output = OutputStates {
             blend,
             depth_stencil,
             rasterizer,
             stencil_reference,
-            viewport: shifted,
+            viewport,
         };
     }
 
@@ -633,6 +647,7 @@ impl FixedFunctionState {
                 self.viewport.height,
             ),
             depth_range: Vec4::new(self.viewport.min_depth, self.viewport.max_depth, 0.0, 0.0),
+            clip: self.fitted_viewport().1,
             ..DrawConstants::default()
         };
         for (set, size) in constants.texture_sizes[..STAGE_COUNT]

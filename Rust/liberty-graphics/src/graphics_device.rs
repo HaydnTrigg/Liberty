@@ -90,6 +90,10 @@ impl GraphicsDevice {
         &self.recorder
     }
 
+    pub fn size(&self) -> [u32; 2] {
+        [self.width, self.height]
+    }
+
     pub fn max_texture_size(&self) -> u32 {
         self.max_texture_size
     }

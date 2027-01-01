@@ -147,6 +147,7 @@ struct Draw {
     texture_sizes: array<vec4<u32>, 2>,
     screen: vec4<f32>,
     depth_range: vec4<f32>,
+    clip: vec4<f32>,
     vertex_format: u32,
     fog_from_w: u32,
 };
@@ -231,6 +232,10 @@ fn lerp4(low: vec4<f32>, high: vec4<f32>, amount: vec4<f32>) -> vec4<f32> {
     return low + amount * (high - low);
 }
 
+fn fit_viewport(position: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(position.xy * draw.clip.xy + draw.clip.zw * position.w, position.zw);
+}
+
 fn texture_size(coordinate_set: u32) -> u32 {
     return draw.texture_sizes[coordinate_set >> 2u][coordinate_set & 3u];
 }
@@ -307,7 +312,7 @@ fn vertex_main(input: VertexInput) -> PixelInput {
         let x = (screen_position.x - draw.screen.x) / draw.screen.z * 2.0 - 1.0;
         let y = 1.0 - (screen_position.y - draw.screen.y) / draw.screen.w * 2.0;
         let z = select(screen_position.z, (screen_position.z - draw.depth_range.x) / (draw.depth_range.y - draw.depth_range.x), draw.depth_range.y != draw.depth_range.x);
-        output.position = vec4<f32>(x * w, y * w, z * w, w);
+        output.position = fit_viewport(vec4<f32>(x * w, y * w, z * w, w));
         output.diffuse = diffuse;
         output.specular = specular;
         output.fog.x = select(1.0, specular.a, pixel.fog_enable != 0u && pixel.fog_table_mode == 0u);
@@ -326,7 +331,7 @@ fn vertex_main(input: VertexInput) -> PixelInput {
     }
 
     let clip = transforms.projection * vec4<f32>(position, 1.0);
-    output.position = clip;
+    output.position = fit_viewport(clip);
 
     if ((lighting.lighting_flags & LIGHTING_ENABLE) != 0u) {
         let source_diffuse = material_color(lighting.material_sources & 3u, lighting.material_diffuse, diffuse, specular, fvf);
