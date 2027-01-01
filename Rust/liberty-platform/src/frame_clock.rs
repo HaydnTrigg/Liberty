@@ -20,6 +20,10 @@ impl FrameClock {
         *FIXED_FRAME_SECONDS
     }
 
+    pub fn frame_start() -> f64 {
+        FRAME_START.get()
+    }
+
     pub fn wait_frame(minimum_seconds: f64) -> f64 {
         if Self::fixed_frame_seconds() > 0.0 {
             return Self::fixed_frame_seconds();

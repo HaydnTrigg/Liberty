@@ -14,7 +14,7 @@ The server writes server.tsv in the runs folder, on each of its frames:
 
 The client writes client.tsv, on each frame while in space:
 
-    F  wall clock  frame time  render time  estimated server time now  transport ping (ms)  position x y z
+    F  wall clock at the frame's start  frame time  render time  estimated server time now  transport ping (ms)  position x y z
        velocity x y z  1 if in formation
     M  ship  position x y z                                       (each ship near the player's)
     P  wall clock  round trip  offset sample                      (each clock answer, if the client has them)

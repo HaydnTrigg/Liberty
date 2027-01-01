@@ -8,6 +8,8 @@ use liberty_files::file_systems::FileSystem;
 use liberty_game::TestServer;
 use liberty_game::common::ServerClock;
 use liberty_game::common::ai::BehaviorType;
+use liberty_platform::FrameClock;
+use liberty_platform::clock;
 use std::cell::RefCell;
 use std::fmt::Write;
 
@@ -47,7 +49,7 @@ impl JitterLog {
         let _ = writeln!(
             self.text,
             "F\t{:.6}\t{:.6}\t{:.6}\t{:.6}\t{ping}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{:.4}\t{}",
-            TestServer::wall_clock(),
+            TestServer::wall_clock() - (clock::timestamp() - FrameClock::frame_start()),
             FrameTiming::get_delta(),
             ServerClock::render_time(),
             ServerClock::server_now(),
