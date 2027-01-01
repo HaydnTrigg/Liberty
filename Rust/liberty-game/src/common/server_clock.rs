@@ -46,7 +46,6 @@ impl ServerClock {
     const RATE_TIME: f64 = 0.5;
     const MOST_RATE: f64 = 0.005;
     const LEAST_DELAY: f64 = 2.0 * Self::TICK;
-    const FIRST_DELAY: f64 = 3.0 * Self::TICK;
     const DELAY_MARGIN: f64 = 1.5 * Self::TICK;
     const DELAY_RISE: f64 = 0.5 * Self::TICK;
     const DELAY_FALL: f64 = 1.5 * Self::TICK;
@@ -61,7 +60,7 @@ impl ServerClock {
             synchronized: false,
             render: 0.0,
             rate: 0.0,
-            delay: Self::FIRST_DELAY,
+            delay: Self::LEAST_DELAY,
             answers: VecDeque::new(),
             answer_count: 0,
             round_trip: 0.0,
