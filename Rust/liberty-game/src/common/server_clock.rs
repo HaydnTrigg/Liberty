@@ -24,6 +24,7 @@ pub struct ServerClock {
     answer_count: u32,
     round_trip: f64,
     next_ping: f64,
+    ping_count: u32,
     ages: VecDeque<f64>,
     age: f64,
     aged_at: f64,
@@ -36,6 +37,8 @@ impl ServerClock {
     const FIRST_ANSWERS: u32 = 10;
     const FIRST_PING_PERIOD: f64 = 0.1;
     const PING_PERIOD: f64 = 1.0;
+    const PING_SPREAD: f64 = 0.5;
+    const GOLDEN_FRACTION: f64 = 0.618_033_988_749_895;
     const RESYNCHRONIZE_ERROR: f64 = 0.25;
     const MOST_AGE: f64 = 2.0;
     const RATE_GAIN: f64 = 0.5;
@@ -58,6 +61,7 @@ impl ServerClock {
             answer_count: 0,
             round_trip: 0.0,
             next_ping: 0.0,
+            ping_count: 0,
             ages: VecDeque::new(),
             age: f64::NEG_INFINITY,
             aged_at: 0.0,
@@ -143,7 +147,9 @@ impl ServerClock {
             } else {
                 Self::PING_PERIOD
             };
-            clock.next_ping = clock.local + period;
+            clock.ping_count = clock.ping_count.wrapping_add(1);
+            let spread = (f64::from(clock.ping_count) * Self::GOLDEN_FRACTION).fract();
+            clock.next_ping = clock.local + period * (1.0 + spread * Self::PING_SPREAD);
             Some(clock.local)
         })
     }
