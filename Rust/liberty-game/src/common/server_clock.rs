@@ -19,14 +19,14 @@ pub struct ServerClock {
     offset: f64,
     synchronized: bool,
     render: f64,
+    rate: f64,
     delay: f64,
     answers: VecDeque<ClockAnswer>,
     answer_count: u32,
     round_trip: f64,
     next_ping: f64,
     ping_count: u32,
-    ages: VecDeque<f64>,
-    age: f64,
+    ages: VecDeque<(f64, f64)>,
     aged_at: f64,
     batch_time: f64,
     newest_batch_time: f64,
@@ -43,13 +43,16 @@ impl ServerClock {
     const RESYNCHRONIZE_ERROR: f64 = 0.25;
     const MOST_AGE: f64 = 2.0;
     const RATE_GAIN: f64 = 0.5;
+    const RATE_TIME: f64 = 0.5;
     const MOST_RATE: f64 = 0.005;
     const LEAST_DELAY: f64 = 2.0 * Self::TICK;
     const FIRST_DELAY: f64 = 3.0 * Self::TICK;
     const DELAY_MARGIN: f64 = 1.5 * Self::TICK;
-    const DELAY_HYSTERESIS: f64 = 0.5 * Self::TICK;
+    const DELAY_RISE: f64 = 0.5 * Self::TICK;
+    const DELAY_FALL: f64 = 1.5 * Self::TICK;
     const AGE_PERIOD: f64 = 1.0;
-    const AGE_PERIODS: usize = 8;
+    const AGE_WINDOW: f64 = 8.0;
+    const AGE_SHARE: f64 = 0.95;
 
     fn new() -> Self {
         Self {
@@ -57,6 +60,7 @@ impl ServerClock {
             offset: 0.0,
             synchronized: false,
             render: 0.0,
+            rate: 0.0,
             delay: Self::FIRST_DELAY,
             answers: VecDeque::new(),
             answer_count: 0,
@@ -64,7 +68,6 @@ impl ServerClock {
             next_ping: 0.0,
             ping_count: 0,
             ages: VecDeque::new(),
-            age: f64::NEG_INFINITY,
             aged_at: 0.0,
             batch_time: 0.0,
             newest_batch_time: f64::NEG_INFINITY,
@@ -107,11 +110,13 @@ impl ServerClock {
             return;
         }
         let error = self.target() - (self.render + seconds);
-        if error.abs() > Self::RESYNCHRONIZE_ERROR {
+        if error.abs() > Self::RESYNCHRONIZE_ERROR || self.answer_count < Self::FIRST_ANSWERS {
             self.render = self.target();
+            self.rate = 0.0;
         } else {
             let rate = (error * Self::RATE_GAIN).clamp(-Self::MOST_RATE, Self::MOST_RATE);
-            self.render += seconds * (1.0 + rate);
+            self.rate += (rate - self.rate) * (seconds / Self::RATE_TIME).min(1.0);
+            self.render += seconds * (1.0 + self.rate);
         }
     }
 
@@ -121,19 +126,21 @@ impl ServerClock {
 
     fn close_age_period(&mut self) {
         self.aged_at = self.local;
-        if self.age == f64::NEG_INFINITY {
-            return;
-        }
-        self.ages.push_back(self.age);
-        self.age = f64::NEG_INFINITY;
-        while self.ages.len() > Self::AGE_PERIODS {
+        while self
+            .ages
+            .front()
+            .is_some_and(|(time, _)| self.local - time > Self::AGE_WINDOW)
+        {
             self.ages.pop_front();
         }
-        let mut ages: Vec<f64> = self.ages.iter().copied().collect();
-        ages.sort_by(|a, b| b.total_cmp(a));
-        let age = ages[ages.len().min(2) - 1];
+        if self.ages.is_empty() {
+            return;
+        }
+        let mut ages: Vec<f64> = self.ages.iter().map(|(_, age)| *age).collect();
+        ages.sort_by(f64::total_cmp);
+        let age = ages[((ages.len() - 1) as f64 * Self::AGE_SHARE) as usize];
         let wanted = (age + Self::DELAY_MARGIN).max(Self::LEAST_DELAY);
-        if wanted > self.delay || wanted < self.delay - Self::DELAY_HYSTERESIS {
+        if wanted > self.delay + Self::DELAY_RISE || wanted < self.delay - Self::DELAY_FALL {
             self.delay = wanted;
         }
     }
@@ -198,8 +205,8 @@ impl ServerClock {
     fn synchronize(&mut self, offset: f64) {
         self.offset = offset;
         self.synchronized = true;
+        self.rate = 0.0;
         self.ages.clear();
-        self.age = f64::NEG_INFINITY;
         self.render = self.target();
     }
 
@@ -215,7 +222,8 @@ impl ServerClock {
                 clock.newest_batch_time = server_time;
             } else if server_time >= clock.newest_batch_time {
                 clock.newest_batch_time = server_time;
-                clock.age = clock.age.max(age);
+                let local = clock.local;
+                clock.ages.push_back((local, age));
             }
         });
     }
