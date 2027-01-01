@@ -1,3 +1,4 @@
+use liberty_platform::clock;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
@@ -17,6 +18,7 @@ struct ClockAnswer {
 pub struct ServerClock {
     local: f64,
     last_step: f64,
+    advanced_at: f64,
     offset: f64,
     synchronized: bool,
     render: f64,
@@ -58,6 +60,7 @@ impl ServerClock {
         Self {
             local: 0.0,
             last_step: 0.0,
+            advanced_at: clock::timestamp(),
             offset: 0.0,
             synchronized: false,
             render: 0.0,
@@ -91,8 +94,10 @@ impl ServerClock {
         SERVER_CLOCK.with(|cell| {
             let mut clock = cell.borrow_mut();
             let local = clock.local;
+            let advanced_at = clock.advanced_at;
             *clock = Self::new();
             clock.local = local;
+            clock.advanced_at = advanced_at;
             clock.next_ping = local;
             clock.aged_at = local;
         });
@@ -104,6 +109,7 @@ impl ServerClock {
 
     fn step(&mut self, seconds: f64) {
         self.local += seconds;
+        self.advanced_at = clock::timestamp();
         self.last_step = seconds;
         if self.local - self.aged_at >= Self::AGE_PERIOD {
             self.close_age_period();
@@ -120,6 +126,14 @@ impl ServerClock {
             self.rate += (rate - self.rate) * (seconds / Self::RATE_TIME).min(1.0);
             self.render += seconds * (1.0 + self.rate);
         }
+    }
+
+    pub fn hold() {
+        SERVER_CLOCK.with(|cell| cell.borrow_mut().advanced_at = clock::timestamp());
+    }
+
+    fn now(&self) -> f64 {
+        self.local + (clock::timestamp() - self.advanced_at).max(0.0)
     }
 
     fn target(&self) -> f64 {
@@ -161,7 +175,7 @@ impl ServerClock {
             clock.ping_count = clock.ping_count.wrapping_add(1);
             let spread = (f64::from(clock.ping_count) * Self::GOLDEN_FRACTION).fract();
             clock.next_ping = clock.local + period * (1.0 + spread * Self::PING_SPREAD);
-            Some(clock.local)
+            Some(clock.now())
         })
     }
 
@@ -170,16 +184,17 @@ impl ServerClock {
     }
 
     fn answer(&mut self, sent: f64, server: f64) {
-        if sent > self.local {
+        let received = self.now();
+        if sent > received {
             return;
         }
         self.answers.push_back(ClockAnswer {
             sent,
-            received: self.local,
+            received,
             server,
         });
         self.answer_count = self.answer_count.saturating_add(1);
-        self.round_trip = self.local - sent;
+        self.round_trip = received - sent;
         let mut low = f64::NEG_INFINITY;
         let mut high = f64::INFINITY;
         let mut kept = 0;

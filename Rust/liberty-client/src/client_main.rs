@@ -484,6 +484,8 @@ impl ClientMain {
         if !FrameTiming::is_game_suspended() {
             Timing::update_global_time(elapsed);
             ServerClock::advance(FrameTiming::real_delta());
+        } else {
+            ServerClock::hold();
         }
         Letterbox::tick(FrameTiming::get_delta() as f32);
 
