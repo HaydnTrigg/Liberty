@@ -10,6 +10,7 @@ use crate::common::ai::BehaviorType;
 use crate::network::PacketEquipItem;
 use crate::network::PacketEquipList;
 use crate::network::PlayerListAction;
+use crate::network::ServerClockPongPacket;
 use crate::network::ServerLoadHintPacket;
 use crate::network::ServerMarkObjectPacket;
 use crate::network::ServerMiscellaneousObjectUpdatePacket;
@@ -334,10 +335,22 @@ pub fn cases() -> Vec<PacketCase> {
             "ServerTimePacket",
             |generator| {
                 let packet = ServerTimePacket::new();
-                packet.time.set(generator.f64());
+                packet
+                    .time
+                    .set(f64::from(generator.u32()) * crate::common::ServerClock::TICK);
                 packet
             },
             || ServerTimePacket::new(),
+        ),
+        case(
+            "ServerClockPongPacket",
+            |generator| {
+                let packet = ServerClockPongPacket::new();
+                packet.sent.set(generator.f64());
+                packet.time.set(generator.f64());
+                packet
+            },
+            || ServerClockPongPacket::new(),
         ),
         case(
             "ServerSetMusicPacket",

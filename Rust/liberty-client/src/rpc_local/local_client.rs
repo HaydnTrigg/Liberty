@@ -362,6 +362,9 @@ impl IClient for LocalClient {
     fn send_server_time(&self, client: ClientId, time: f64) {
         liberty_game::network::client_stub_send_server_time(self, client, time)
     }
+    fn send_clock_pong(&self, client: ClientId, sent: f64, time: f64) {
+        liberty_game::network::client_stub_send_clock_pong(self, client, sent, time)
+    }
     fn send_set_maneuvers(&self, client: ClientId, locked: bool, disabled: &[BehaviorType]) {
         liberty_game::network::client_stub_send_set_maneuvers(self, client, locked, disabled)
     }

@@ -25,6 +25,7 @@ use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
 use crate::network::ClientBuyShipPacket;
 use crate::network::ClientCargoScanPacket;
+use crate::network::ClientClockPingPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
 use crate::network::ClientDestroyCharacterPacket;
@@ -97,6 +98,7 @@ use crate::network::PlayerListAction;
 use crate::network::PlayerTradeEvent;
 use crate::network::ServerBoughtItemsPacket;
 use crate::network::ServerCharacterInfoPacket;
+use crate::network::ServerClockPongPacket;
 use crate::network::ServerConnectResponsePacket;
 use crate::network::ServerCreateLootPacket;
 use crate::network::ServerCreateShipPacket;
@@ -641,6 +643,14 @@ pub trait ServerStub: Any + IServer + IChatServer {
             PacketType::ServerTime => {
                 let time = cast::<ServerTimePacket>(packet).time.get();
                 self.game_client().send_server_time(player, time);
+            }
+            PacketType::ClockPong => {
+                let received = cast::<ServerClockPongPacket>(packet);
+                self.game_client().send_clock_pong(
+                    player,
+                    received.sent.get(),
+                    received.time.get(),
+                );
             }
             PacketType::SetManeuvers => {
                 let received = cast::<ServerSetManeuversPacket>(packet);
@@ -1787,6 +1797,17 @@ pub fn server_stub_unmount_item<This: ServerStub + ?Sized>(
 pub fn server_stub_pause<This: ServerStub + ?Sized>(this: &This, _client: ClientId, paused: bool) {
     if let Some(packet) = new_packet::<ClientPausePacket, This>(this, PacketType::Pause) {
         packet.base.value.set(u32::from(paused));
+        push(this, packet);
+    }
+}
+
+pub fn server_stub_clock_ping<This: ServerStub + ?Sized>(
+    this: &This,
+    _client: ClientId,
+    sent: f64,
+) {
+    if let Some(packet) = new_packet::<ClientClockPingPacket, This>(this, PacketType::ClockPing) {
+        packet.sent.set(sent);
         push(this, packet);
     }
 }

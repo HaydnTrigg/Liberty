@@ -12,6 +12,7 @@ use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
 use crate::network::ClientBuyShipPacket;
 use crate::network::ClientCargoScanPacket;
+use crate::network::ClientClockPingPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
 use crate::network::ClientDestroyCharacterPacket;
@@ -464,6 +465,15 @@ pub fn cases() -> Vec<PacketCase> {
                 packet
             },
             || ClientPausePacket::new(),
+        ),
+        case(
+            "ClientClockPingPacket",
+            |generator| {
+                let packet = ClientClockPingPacket::new();
+                packet.sent.set(generator.f64());
+                packet
+            },
+            || ClientClockPingPacket::new(),
         ),
         case(
             "ClientSetNetworkQualityPacket",

@@ -11,6 +11,7 @@ use crate::common::Occupancy;
 use crate::common::OfferResponseType;
 use crate::common::Posture;
 use crate::common::SequenceScriptType;
+use crate::common::ServerClock;
 use crate::common::StringId;
 use crate::content::MissionKind;
 use crate::network::PacketDirection;
@@ -388,6 +389,9 @@ pub trait Packet: Any {
     fn write_double(&self, value: f64) -> bool {
         self.write_raw(&value.to_le_bytes())
     }
+    fn write_server_time(&self, time: f64) -> bool {
+        self.write_u_int32(ServerClock::to_wire(time))
+    }
     fn write_vector(&self, value: Vec3) -> bool {
         self.write_raw(&value.to_array().map(f32::to_le_bytes).concat())
     }
@@ -571,6 +575,14 @@ pub trait Packet: Any {
             return false;
         };
         *value = f64::from_le_bytes(self.packet_base().get::<8>(at));
+        true
+    }
+    fn read_server_time(&self, time: &mut f64) -> bool {
+        let mut tick = 0u32;
+        if !self.read_u_int32(&mut tick) {
+            return false;
+        }
+        *time = ServerClock::from_wire(tick);
         true
     }
     fn read_vector(&self, value: &mut Vec3) -> bool {

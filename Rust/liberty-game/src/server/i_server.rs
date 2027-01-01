@@ -78,6 +78,7 @@ pub trait IServer: Any {
     fn unmount_item(&self, slot_id: u16, client: ClientId);
     fn pause(&self, client: ClientId, paused: bool);
     fn set_network_quality(&self, client: ClientId, quality: NetworkQuality);
+    fn clock_ping(&self, client: ClientId, sent: f64);
     fn repair(&self, request: &RepairRequest, client: ClientId);
     fn base_enter(&self, base_id: BaseId, client: ClientId);
     fn base_exit(&self, base_id: BaseId, client: ClientId);

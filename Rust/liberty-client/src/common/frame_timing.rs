@@ -11,6 +11,7 @@ thread_local! {
     static FRAME_TIMING_FRAME_RATE_CAP: Cell<f32> = const { Cell::new(200.0) };
     static FRAME_TIMING_TOTAL_TIME: Cell<f64> = Cell::new(Default::default());
     static FRAME_TIMING_CLAMPED_DELTA: Cell<f64> = Cell::new(Default::default());
+    static FRAME_TIMING_REAL_DELTA: Cell<f64> = Cell::new(Default::default());
     static FRAME_TIMING_FRAME_COUNT: Cell<i32> = Cell::new(Default::default());
     static FRAME_TIMING_PAUSE_COUNT: Cell<i32> = Cell::new(Default::default());
     static FRAME_TIMING_SUSPEND_COUNT: Cell<i32> = Cell::new(Default::default());
@@ -35,6 +36,9 @@ impl FrameTiming {
     }
     pub fn set_clamped_delta(value: f64) {
         FRAME_TIMING_CLAMPED_DELTA.with(|cell| cell.set(value));
+    }
+    pub fn real_delta() -> f64 {
+        FRAME_TIMING_REAL_DELTA.with(Cell::get)
     }
     pub fn pause_count() -> i32 {
         FRAME_TIMING_PAUSE_COUNT.with(Cell::get)
@@ -131,6 +135,7 @@ impl FrameTiming {
         Self::set_rendering(false);
 
         let mut seconds = FrameClock::wait_frame(1.0 / f64::from(Self::frame_rate_cap()));
+        FRAME_TIMING_REAL_DELTA.with(|cell| cell.set(seconds));
 
         if seconds >= 1.0 / Self::SLOWEST_FRAME_RATE {
             seconds = 1.0 / Self::SLOWEST_FRAME_RATE;

@@ -28,6 +28,7 @@ use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
 use crate::network::ClientBuyShipPacket;
 use crate::network::ClientCargoScanPacket;
+use crate::network::ClientClockPingPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
 use crate::network::ClientDestroyCharacterPacket;
@@ -102,6 +103,7 @@ use crate::network::ServerBoughtItemsPacket;
 use crate::network::ServerCancelMusicPacket;
 use crate::network::ServerCharacterInfoPacket;
 use crate::network::ServerCharacterInfoPacketCharacter;
+use crate::network::ServerClockPongPacket;
 use crate::network::ServerCreateLootPacket;
 use crate::network::ServerCreateLootPacketItem;
 use crate::network::ServerCreateShipPacket;
@@ -628,6 +630,9 @@ pub trait ClientStub: Any + IClient + IChatClient {
                 client,
                 cast::<ClientPausePacket>(packet).base.value.get() != 0,
             );
+        } else if packet_type == PacketType::ClockPing {
+            self.game_server()
+                .clock_ping(client, cast::<ClientClockPingPacket>(packet).sent.get());
         } else if packet_type == PacketType::SetNetworkQuality {
             self.game_server().set_network_quality(
                 client,
@@ -1018,6 +1023,19 @@ pub fn client_stub_send_server_time<This: ClientStub + ?Sized>(
     time: f64,
 ) {
     if let Some(packet) = new_packet::<ServerTimePacket, This>(this, PacketType::ServerTime) {
+        packet.time.set(time);
+        send(this, client, packet);
+    }
+}
+
+pub fn client_stub_send_clock_pong<This: ClientStub + ?Sized>(
+    this: &This,
+    client: ClientId,
+    sent: f64,
+    time: f64,
+) {
+    if let Some(packet) = new_packet::<ServerClockPongPacket, This>(this, PacketType::ClockPong) {
+        packet.sent.set(sent);
         packet.time.set(time);
         send(this, client, packet);
     }

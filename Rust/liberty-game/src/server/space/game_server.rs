@@ -534,6 +534,8 @@ impl IServer for GameServer {
     }
     fn elapse_time(&self, seconds: f32) {
         let module = ServerModule::current();
+        module.elapsed_at.set(Timing::read());
+        module.time_running.set(!module.players.paused());
         if module.players.paused() {
             return;
         }
@@ -711,6 +713,12 @@ impl IServer for GameServer {
         if module.players.is_logged_in(client) {
             module.set_network_quality(client, quality);
         }
+    }
+    fn clock_ping(&self, client: ClientId, sent: f64) {
+        let module = ServerModule::current();
+        module
+            .client()
+            .send_clock_pong(client, sent, module.server_time());
     }
     fn unmount_item(&self, slot_id: u16, client: ClientId) {
         Self::outfit(client, |player| Dealer::unmount_item(player, slot_id));

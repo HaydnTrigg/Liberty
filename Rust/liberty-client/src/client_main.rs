@@ -75,6 +75,7 @@ use liberty_game::common::NicknameId;
 use liberty_game::common::ReputationVibe;
 use liberty_game::common::RichTextContext;
 use liberty_game::common::RichTextLayout;
+use liberty_game::common::ServerClock;
 use liberty_game::common::StringCache;
 use liberty_game::common::StringId;
 use liberty_game::common::Timing;
@@ -482,6 +483,7 @@ impl ClientMain {
         let mut state = GameState::None;
         if !FrameTiming::is_game_suspended() {
             Timing::update_global_time(elapsed);
+            ServerClock::advance(FrameTiming::real_delta());
         }
         Letterbox::tick(FrameTiming::get_delta() as f32);
 
@@ -497,6 +499,9 @@ impl ClientMain {
                 .map(|server| server as *const ());
         drop(previous);
         drop(server);
+        if server_changed {
+            ServerClock::reset();
+        }
 
         if !Self::return_to_intro()
             && ListServer::location() == ServerLocation::Remote
@@ -521,6 +526,9 @@ impl ClientMain {
             if server_changed || paused != CLIENT_MAIN_REPORTED_PAUSE.get() {
                 CLIENT_MAIN_REPORTED_PAUSE.set(paused);
                 Self::server().pause(Player::client_id(), paused);
+            }
+            if let Some(sent) = ServerClock::ping() {
+                Self::server().clock_ping(Player::client_id(), sent);
             }
             Self::server().update();
         }

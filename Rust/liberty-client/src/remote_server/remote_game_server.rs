@@ -406,6 +406,9 @@ impl IServer for RemoteGameServer {
     fn set_network_quality(&self, client: ClientId, quality: NetworkQuality) {
         liberty_game::network::server_stub_set_network_quality(self, client, quality)
     }
+    fn clock_ping(&self, client: ClientId, sent: f64) {
+        liberty_game::network::server_stub_clock_ping(self, client, sent)
+    }
     fn repair(&self, request: &RepairRequest, client: ClientId) {
         liberty_game::network::server_stub_repair(self, request, client)
     }

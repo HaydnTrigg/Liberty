@@ -4,6 +4,7 @@ use crate::common::ClientId;
 use crate::common::NetworkQuality;
 use crate::common::ObjectId;
 use crate::common::SystemId;
+use crate::common::Timing;
 use crate::server::ControllerEntry;
 use crate::server::ControllerTimer;
 use crate::server::IChatClient;
@@ -53,6 +54,8 @@ pub struct ServerModule {
     pub start_time: Cell<f64>,
     pub elapsed_time: Cell<f64>,
     pub unelapsed_time: Cell<f64>,
+    pub elapsed_at: Cell<f64>,
+    pub time_running: Cell<bool>,
     pub reputation_ids: RefCell<Vec<bool>>,
     pub last_reputation_id: Cell<u32>,
     pub client: RefCell<Option<Rc<dyn IClient>>>,
@@ -81,6 +84,7 @@ pub struct ServerModule {
 }
 
 impl ServerModule {
+    const MOST_TIME_SINCE_ELAPSED: f64 = 0.25;
     fn with_static_current<R>(f: impl FnOnce(&RefCell<Option<Rc<ServerModule>>>) -> R) -> R {
         SERVER_MODULE_CURRENT.with(f)
     }
@@ -105,6 +109,8 @@ impl ServerModule {
             start_time: Cell::new(0.0),
             elapsed_time: Cell::new(0.0),
             unelapsed_time: Cell::new(0.0),
+            elapsed_at: Cell::new(0.0),
+            time_running: Cell::new(false),
             reputation_ids: RefCell::new(vec![false; Reputations::ID_COUNT as usize]),
             last_reputation_id: Cell::new(0),
             client: RefCell::new(None),
@@ -150,6 +156,14 @@ impl ServerModule {
             .borrow()
             .clone()
             .expect("The game server has no chat client interface.")
+    }
+    pub fn server_time(&self) -> f64 {
+        let since = if self.time_running.get() {
+            (Timing::read() - self.elapsed_at.get()).clamp(0.0, Self::MOST_TIME_SINCE_ELAPSED)
+        } else {
+            0.0
+        };
+        Timing::get_global_time() + self.unelapsed_time.get() + since
     }
     pub fn set_network_quality(&self, client: ClientId, quality: NetworkQuality) {
         self.players

@@ -94,6 +94,7 @@ liberty_platform::open_enum! {
         ServerTime = 131164,
         SetManeuvers = 131165,
         BoughtItems = 131166,
+        ClockPong = 131167,
         Login = 196609,
         MunitionCollision = 196611,
         RequestLaunch = 196612,
@@ -140,5 +141,6 @@ liberty_platform::open_enum! {
         Repair = 196682,
         Pause = 196683,
         SetNetworkQuality = 196684,
+        ClockPing = 196685,
     }
 }

@@ -1033,6 +1033,9 @@ impl IClient for GameClient {
     fn send_server_time(&self, _client: ClientId, time: f64) {
         ServerClock::receive(time);
     }
+    fn send_clock_pong(&self, _client: ClientId, sent: f64, time: f64) {
+        ServerClock::answered(sent, time);
+    }
     fn send_set_maneuvers(&self, _client: ClientId, locked: bool, disabled: &[BehaviorType]) {
         let ship = Space::get_player().and_then(|player| Self::ship_of(&player));
         if let Some(manager) = ship.and_then(|ship| ship.get_behavior_interface()) {

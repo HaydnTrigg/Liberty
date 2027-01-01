@@ -18,6 +18,7 @@ thread_local! {
         path: TestDriver::variable("LIBERTY_TEST_JITTER"),
         text: String::new(),
         frames: 0,
+        answers: 0,
     });
 }
 
@@ -25,6 +26,7 @@ pub struct JitterLog {
     path: Option<String>,
     text: String,
     frames: u32,
+    answers: u32,
 }
 
 impl JitterLog {
@@ -40,6 +42,16 @@ impl JitterLog {
         let Some(player) = Space::get_player().filter(|_| TestDriver::in_control_in_space()) else {
             return;
         };
+        if ServerClock::answer_count() != self.answers {
+            self.answers = ServerClock::answer_count();
+            let _ = writeln!(
+                self.text,
+                "P\t{:.6}\t{:.6}\t{:.6}",
+                TestServer::wall_clock(),
+                ServerClock::round_trip(),
+                ServerClock::delay()
+            );
+        }
         let own = player.get_position();
         let velocity = Autopilot::common_object(&player)
             .map_or_else(Default::default, |common| common.get_velocity());

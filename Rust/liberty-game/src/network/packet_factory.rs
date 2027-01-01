@@ -3,6 +3,7 @@ use crate::network::ClientBadlandsObjectCollisionPacket;
 use crate::network::ClientBuyGoodPacket;
 use crate::network::ClientBuyShipPacket;
 use crate::network::ClientCargoScanPacket;
+use crate::network::ClientClockPingPacket;
 use crate::network::ClientCommCompletePacket;
 use crate::network::ClientCreateNewCharacterPacket;
 use crate::network::ClientDestroyCharacterPacket;
@@ -71,6 +72,7 @@ use crate::network::PacketType;
 use crate::network::ServerBoughtItemsPacket;
 use crate::network::ServerCancelMusicPacket;
 use crate::network::ServerCharacterInfoPacket;
+use crate::network::ServerClockPongPacket;
 use crate::network::ServerConnectResponsePacket;
 use crate::network::ServerCreateLootPacket;
 use crate::network::ServerCreateShipPacket;
@@ -337,6 +339,10 @@ impl PacketFactory {
         );
         factory.register(PacketType::ServerTime, Self::create(ServerTimePacket::new));
         factory.register(
+            PacketType::ClockPong,
+            Self::create(ServerClockPongPacket::new),
+        );
+        factory.register(
             PacketType::SetManeuvers,
             Self::create(ServerSetManeuversPacket::new),
         );
@@ -512,6 +518,10 @@ impl PacketFactory {
         factory.register(
             PacketType::SetNetworkQuality,
             Self::create(ClientSetNetworkQualityPacket::new),
+        );
+        factory.register(
+            PacketType::ClockPing,
+            Self::create(ClientClockPingPacket::new),
         );
         factory.register(PacketType::BuyGood, Self::create(ClientBuyGoodPacket::new));
         factory.register(PacketType::BuyShip, Self::create(ClientBuyShipPacket::new));
