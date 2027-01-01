@@ -109,6 +109,9 @@ pub trait IClient: Any {
     fn dispatch_messages(&self);
     fn drop_client(&self, client: ClientId);
     fn get_link_saturation(&self, client: ClientId) -> f64;
+    fn is_local(&self, _client: ClientId) -> bool {
+        false
+    }
     fn send_set_ship_archetype(&self, client: ClientId, archetype_id: ArchetypeId);
     fn send_set_hull_status(&self, client: ClientId, status: f32);
     fn send_set_collision_groups(&self, client: ClientId, groups: &[CollisionGroupState]);

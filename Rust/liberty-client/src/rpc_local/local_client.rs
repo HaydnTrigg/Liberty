@@ -255,6 +255,9 @@ impl IClient for LocalClient {
     fn get_link_saturation(&self, _client: ClientId) -> f64 {
         0.0
     }
+    fn is_local(&self, _client: ClientId) -> bool {
+        true
+    }
     fn send_set_ship_archetype(&self, client: ClientId, archetype_id: ArchetypeId) {
         liberty_game::network::client_stub_send_set_ship_archetype(self, client, archetype_id)
     }

@@ -146,6 +146,7 @@ impl Observer {
         }
 
         let quality = module.players.get(client).network_quality.get();
+        let every_tick = module.client().is_local(client);
         let mut sync: Vec<Rc<RemoteObject>> = Vec::new();
         for remote in &known {
             if saturated() {
@@ -167,7 +168,8 @@ impl Observer {
             }
 
             let orientation = Quat::from_mat3(&object.get_orientation());
-            if self.position.get().distance(object.get_position()) < quality.every_tick_range()
+            if every_tick
+                || self.position.get().distance(object.get_position()) < quality.every_tick_range()
                 || remote.simulation.check_for_sync(
                     self.position.get(),
                     object.get_position(),
