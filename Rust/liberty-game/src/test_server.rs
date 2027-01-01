@@ -100,6 +100,19 @@ thread_local! {
         next: 0.0,
     });
     static TEST_SERVER_STREAM: Option<String> = std::env::var("LIBERTY_TEST_STREAM").ok().filter(|path| !path.is_empty());
+    static TEST_SERVER_JITTER: RefCell<JitterTruth> = RefCell::new(JitterTruth {
+        path: std::env::var("LIBERTY_TEST_JITTER_SERVER").ok().filter(|path| !path.is_empty()),
+        text: String::new(),
+        wall: 0.0,
+        frames: 0,
+    });
+}
+
+struct JitterTruth {
+    path: Option<String>,
+    text: String,
+    wall: f64,
+    frames: u32,
 }
 
 pub struct TestServer;
@@ -361,6 +374,61 @@ impl TestServer {
             );
         }
         let _ = FileSystem::append_all_bytes(&path, text.as_bytes());
+    }
+    pub fn frame_begun() {
+        TEST_SERVER_JITTER.with(|truth| truth.borrow_mut().wall = Self::wall_clock());
+    }
+    pub fn jitter_truth(system: &StarSystem) {
+        const RANGE: f32 = 1500.0;
+        const FLUSH_FRAMES: u32 = 60;
+        TEST_SERVER_JITTER.with(|truth| {
+            let mut truth = truth.borrow_mut();
+            let Some(path) = truth.path.clone() else {
+                return;
+            };
+            let centres: Vec<Vec3> = system
+                .observers
+                .borrow()
+                .iter()
+                .map(|observer| observer.position.get())
+                .collect();
+            if centres.is_empty() {
+                return;
+            }
+            let module = ServerModule::current();
+            let wall = truth.wall;
+            let _ = writeln!(
+                truth.text,
+                "T\t{wall:.6}\t{:.6}\t{:.6}",
+                Timing::get_global_time() + module.unelapsed_time.get(),
+                Timing::get_global_time()
+            );
+            let ships = system.ships.borrow().clone();
+            for object in ships.get_enumerator() {
+                let position = object.get_position();
+                if !centres
+                    .iter()
+                    .any(|centre| centre.distance(position) < RANGE)
+                {
+                    continue;
+                }
+                let owned = object.common_simple_object().get_owner_player() != ClientId::none();
+                let _ = writeln!(
+                    truth.text,
+                    "O\t{}\t{}\t{:.4}\t{:.4}\t{:.4}",
+                    object.get_id().value,
+                    u8::from(owned),
+                    position.x,
+                    position.y,
+                    position.z
+                );
+            }
+            truth.frames += 1;
+            if truth.frames.is_multiple_of(FLUSH_FRAMES) {
+                let _ = FileSystem::append_all_bytes(&path, truth.text.as_bytes());
+                truth.text.clear();
+            }
+        });
     }
     pub fn gates_open(client: ClientId) -> bool {
         ServerModule::current().players.is_logged_in(client) && Self::settings(client).gates_open

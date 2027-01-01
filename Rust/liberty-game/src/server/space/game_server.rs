@@ -528,6 +528,8 @@ impl IServer for GameServer {
         module.players.free();
     }
     fn update(&self) {
+        #[cfg(feature = "testing")]
+        crate::TestServer::frame_begun();
         ServerModule::current().client().dispatch_messages();
     }
     fn elapse_time(&self, seconds: f32) {

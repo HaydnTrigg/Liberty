@@ -1,0 +1,381 @@
+"""The formation jitter check: a dedicated server and one client, both on the real clock and drawing every frame,
+with the player in formation with a moving NPC wing (the client's mp-formation-jitter route). It measures how
+steadily the client draws the wing mates next to the player's own ship, and how well its clock follows the
+server's.
+
+    python tests/formation_jitter.py RUNS_FOLDER [--exe target/release] [--latency MS[,SPREAD_MS]]
+                                     [--network-quality medium] [--hold SECONDS] [--label TEXT]
+    python tests/formation_jitter.py RUNS_FOLDER --analyse
+
+The server writes server.tsv in the runs folder, on each of its frames:
+
+    T  wall clock  its continuous time (game time and the time not yet stepped)  game time
+    O  ship  1 if a player owns it, else 0  position x y z      (each ship near a player)
+
+The client writes client.tsv, on each frame while in space:
+
+    F  wall clock  frame time  render time  estimated server time now  transport ping (ms)  position x y z
+       velocity x y z  1 if in formation
+    M  ship  position x y z                                       (each ship near the player's)
+    P  wall clock  round trip  offset sample                      (each clock answer, if the client has them)
+
+--latency delays every packet of the client by MS milliseconds each way, plus up to SPREAD_MS more, in order.
+The summary goes to jitter-summary.tsv in the runs folder (one row, labelled) and to the console:
+
+    mates            ships that stayed within MATE_RANGE of the player's while in formation
+    jitter rms/p99   how far a mate's position relative to the player's ship is from a local quadratic fit
+                     (FIT_TIME either side), in centimetres
+    dv rms           the change per frame of a mate's velocity relative to the player's ship, m/s
+    step rms/max     how far each frame's render time step is from its frame time, ms
+    lag sd           the spread of (server time at that moment - render time), ms
+    est err/sd       the estimated server time now minus the server's, mean and spread, ms
+    drawn err        a mate's drawn position minus the server's at the render time, mean and p99, centimetres
+    ping, rtt        the transport ping and the clock's round trips, ms
+"""
+
+import argparse
+import bisect
+import math
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+import game_slots
+
+MATE_RANGE = 300.0
+CLOSE_RANGE = 150.0
+FIT_TIME = 0.25
+SETTLE_TIME = 3.0
+START_TIME = 60.0
+STOP_TIME = 10.0
+SERVER_LOG = "server.tsv"
+CLIENT_LOG = "client.tsv"
+SUMMARY = "jitter-summary.tsv"
+
+
+def free_port():
+    addresses = {"", "127.0.0.1"} | {info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None,
+                                                                               socket.AF_INET)}
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as tcp:
+            tcp.bind(("", 0))
+            port = tcp.getsockname()[1]
+            try:
+                for address in addresses:
+                    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+                        udp.bind((address, port))
+            except OSError:
+                continue
+            return port
+
+
+def send_ctrl_break(process):
+    script = ("import ctypes, sys; k = ctypes.windll.kernel32; k.FreeConsole(); "
+              "k.AttachConsole(int(sys.argv[1])) or sys.exit(1); k.SetConsoleCtrlHandler(None, True); "
+              "sys.exit(0 if k.GenerateConsoleCtrlEvent(1, int(sys.argv[1])) else 1)")
+    return subprocess.run([sys.executable, "-I", "-c", script, str(process.pid)],
+                          creationflags=subprocess.CREATE_NO_WINDOW).returncode == 0
+
+
+def background_window():
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = 4
+    return startup
+
+
+def run(folder, exe, options):
+    shutil.rmtree(folder, ignore_errors=True)
+    accounts = os.path.join(folder, "ServerData", "Accts", "MultiPlayer")
+    os.makedirs(accounts)
+    port = free_port()
+    name = f"LibertyJitter {port}"
+    with open(os.path.join(accounts, "LibertyServer.ini"), "w", encoding="utf-8", newline="\r\n") as config:
+        config.write(f"[Server]\nname = {name}\ndescription = Liberty test routes\npassword = \n"
+                     "new_players = true\ninternet = false\nmax_players = 4\npvp = true\nmultiple_characters = true\n")
+    data = os.environ.get("LIBERTY_DATA") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                                          "DATA")
+    settings = "Graphics.DrawEvery=1"
+    environment = dict(os.environ, LIBERTY_DATA=data, LIBERTY_SETTINGS=settings)
+    held = game_slots.take(0, server=True)
+    server = client = None
+    try:
+        log = open(os.path.join(folder, "server.log"), "w", encoding="utf-8", errors="replace")
+        server = subprocess.Popen([os.path.join(exe, "LibertyServer.exe"), f"-p{port}"], cwd=exe,
+                                  env=dict(environment, LIBERTY_USER_DATA=os.path.join(folder, "ServerData"),
+                                           LIBERTY_TEST_JITTER_SERVER=os.path.join(folder, SERVER_LOG)),
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                  errors="replace",
+                                  creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
+        ready = threading.Event()
+        stopped = threading.Event()
+
+        def read():
+            for line in server.stdout:
+                log.write(line)
+                log.flush()
+                if "ready for log in" in line:
+                    ready.set()
+                if "Server stopped." in line:
+                    stopped.set()
+            log.close()
+
+        threading.Thread(target=read, daemon=True).start()
+        if not ready.wait(START_TIME):
+            sys.exit(f"the server did not start (log in {folder})")
+        user_data = os.path.join(folder, "UserData")
+        os.makedirs(user_data)
+        client_environment = dict(environment, LIBERTY_USER_DATA=user_data, LIBERTY_TEST="mp-formation-jitter",
+                                  LIBERTY_TEST_PORT=str(port), LIBERTY_TEST_SERVER=name,
+                                  LIBERTY_TEST_TIME=str(int(options.hold + 240)),
+                                  LIBERTY_TEST_JITTER_HOLD=str(int(options.hold)),
+                                  LIBERTY_TEST_JITTER=os.path.join(folder, CLIENT_LOG),
+                                  LIBERTY_TEST_NETWORK_QUALITY=options.network_quality)
+        if options.latency:
+            client_environment["LIBERTY_TEST_LATENCY"] = options.latency
+        result = "no report"
+        with open(os.path.join(folder, "client.log"), "w", encoding="utf-8", errors="replace") as client_log:
+            client = subprocess.Popen([os.path.join(exe, "Lancer.exe"), "-w", "-q", "-m1024", "--no-sound"], cwd=exe,
+                                      env=client_environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                      text=True, encoding="utf-8", errors="replace",
+                                      creationflags=subprocess.CREATE_NO_WINDOW, startupinfo=background_window())
+            deadline = threading.Timer(options.hold + 300, client.kill)
+            deadline.start()
+            for line in client.stdout:
+                client_log.write(line)
+                if line.startswith("LIBERTY_TEST ") and " frames:" not in line:
+                    result = line[len("LIBERTY_TEST "):].strip()
+                    print(f"  {result}", flush=True)
+            client.wait()
+            deadline.cancel()
+        send_ctrl_break(server)
+        stopped.wait(STOP_TIME)
+        return result
+    finally:
+        for process in (client, server):
+            if process is not None and process.poll() is None:
+                process.kill()
+                process.wait()
+        game_slots.give_back(held)
+
+
+def read_server(path):
+    walls, clocks, games, positions = [], [], [], {}
+    with open(path, encoding="utf-8") as file:
+        for line in file:
+            parts = line.rstrip("\n").split("\t")
+            if parts[0] == "T":
+                walls.append(float(parts[1]))
+                clocks.append(float(parts[2]))
+                games.append(float(parts[3]))
+            elif parts[0] == "O" and walls:
+                times, points = positions.setdefault(parts[1], ([], []))
+                if times and times[-1] == games[-1]:
+                    continue
+                times.append(games[-1])
+                points.append([float(part) for part in parts[3:6]])
+    return walls, clocks, positions
+
+
+def read_client(path):
+    frames, answers = [], []
+    with open(path, encoding="utf-8") as file:
+        for line in file:
+            parts = line.rstrip("\n").split("\t")
+            if parts[0] == "F":
+                values = [float(part) for part in parts[1:]]
+                frames.append({"wall": values[0], "delta": values[1], "render": values[2], "estimate": values[3],
+                               "ping": values[4], "own": values[5:8], "formation": values[11] > 0, "mates": {}})
+            elif parts[0] == "M" and frames:
+                frames[-1]["mates"][parts[1]] = [float(part) for part in parts[2:5]]
+            elif parts[0] == "P":
+                answers.append([float(part) for part in parts[1:4]])
+    return frames, answers
+
+
+def server_clock(walls, clocks, wall):
+    index = bisect.bisect_right(walls, wall) - 1
+    if index < 0:
+        return None
+    following = clocks[index + 1] if index + 1 < len(clocks) else math.inf
+    return min(clocks[index] + wall - walls[index], following)
+
+
+def truth_at(positions, name, time):
+    if name not in positions:
+        return None
+    times, points = positions[name]
+    index = bisect.bisect_right(times, time) - 1
+    if index < 0 or index + 1 >= len(times):
+        return None
+    fraction = (time - times[index]) / (times[index + 1] - times[index])
+    return [a + (b - a) * fraction for a, b in zip(points[index], points[index + 1])]
+
+
+def fit_residual(times, values, center):
+    """The distance of values[center] from the least squares quadratic through the points within FIT_TIME of it."""
+    t0 = times[center]
+    low = bisect.bisect_left(times, t0 - FIT_TIME)
+    high = bisect.bisect_right(times, t0 + FIT_TIME)
+    if low == 0 or high == len(times) or high - low < 7:
+        return None
+    sums = [0.0] * 5
+    for index in range(low, high):
+        x = times[index] - t0
+        power = 1.0
+        for k in range(5):
+            sums[k] += power
+            power *= x
+    matrix = [[sums[0], sums[1], sums[2]], [sums[1], sums[2], sums[3]], [sums[2], sums[3], sums[4]]]
+    determinant = det3(matrix)
+    if determinant == 0:
+        return None
+    squared = 0.0
+    for axis in range(3):
+        right = [0.0, 0.0, 0.0]
+        for index in range(low, high):
+            x = times[index] - t0
+            value = values[index][axis]
+            right[0] += value
+            right[1] += value * x
+            right[2] += value * x * x
+        replaced = [row[:] for row in matrix]
+        for row in range(3):
+            replaced[row][0] = right[row]
+        constant = det3(replaced) / determinant
+        squared += (values[center][axis] - constant) ** 2
+    return math.sqrt(squared)
+
+
+def det3(m):
+    return (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+            + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]))
+
+
+def rms(values):
+    return math.sqrt(sum(value * value for value in values) / len(values)) if values else 0.0
+
+
+def mean(values):
+    return sum(values) / len(values) if values else 0.0
+
+
+def deviation(values):
+    average = mean(values)
+    return math.sqrt(mean([(value - average) ** 2 for value in values])) if values else 0.0
+
+
+def percentile(values, share):
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, int(share * len(ordered)))] if ordered else 0.0
+
+
+def analyse(folder, label):
+    walls, clocks, positions = read_server(os.path.join(folder, SERVER_LOG))
+    frames, answers = read_client(os.path.join(folder, CLIENT_LOG))
+    first = next((index for index, frame in enumerate(frames) if frame["formation"] and any(
+        math.dist(position, frame["own"]) < CLOSE_RANGE for position in frame["mates"].values())), None)
+    if first is None:
+        sys.exit(f"{folder}: the player was never in formation with the wing")
+    start = frames[first]["wall"] + SETTLE_TIME
+    chosen = [frame for frame in frames if frame["formation"] and frame["wall"] >= start]
+    game = 0.0
+    for frame in frames:
+        game += frame["delta"]
+        frame["time"] = game
+
+    counts = {}
+    for frame in chosen:
+        for name, position in frame["mates"].items():
+            if math.dist(position, frame["own"]) < MATE_RANGE:
+                counts[name] = counts.get(name, 0) + 1
+    mates = [name for name, count in counts.items() if count > 0.9 * len(chosen)]
+
+    residuals, velocity_steps, drawn = [], [], []
+    for name in mates:
+        times, relative = [], []
+        for frame in chosen:
+            if name in frame["mates"]:
+                times.append(frame["time"])
+                relative.append([a - b for a, b in zip(frame["mates"][name], frame["own"])])
+        for index in range(len(times)):
+            residual = fit_residual(times, relative, index)
+            if residual is not None:
+                residuals.append(residual * 100.0)
+        for index in range(2, len(times)):
+            first_step = times[index - 1] - times[index - 2]
+            second_step = times[index] - times[index - 1]
+            if first_step <= 0 or second_step <= 0:
+                continue
+            before = [(a - b) / first_step for a, b in zip(relative[index - 1], relative[index - 2])]
+            after = [(a - b) / second_step for a, b in zip(relative[index], relative[index - 1])]
+            velocity_steps.append(math.dist(before, after))
+        for frame in chosen:
+            if name in frame["mates"]:
+                truth = truth_at(positions, name, frame["render"])
+                if truth is not None:
+                    drawn.append(math.dist(frame["mates"][name], truth) * 100.0)
+
+    steps, lags, errors = [], [], []
+    for previous, frame in zip(chosen, chosen[1:]):
+        if frame["time"] - previous["time"] < 0.5:
+            steps.append((frame["render"] - previous["render"] - frame["delta"]) * 1000.0)
+    for frame in chosen:
+        server = server_clock(walls, clocks, frame["wall"])
+        if server is not None and server != math.inf:
+            lags.append((server - frame["render"]) * 1000.0)
+            errors.append((frame["estimate"] - server) * 1000.0)
+    trips = [answer[1] * 1000.0 for answer in answers if answer[0] >= start]
+
+    summary = {
+        "label": label,
+        "frames": len(chosen),
+        "fps": len(chosen) / max(1e-9, chosen[-1]["time"] - chosen[0]["time"]) if len(chosen) > 1 else 0,
+        "mates": len(mates),
+        "jitter rms cm": rms(residuals),
+        "jitter p99 cm": percentile(residuals, 0.99),
+        "dv rms m/s": rms(velocity_steps),
+        "step rms ms": rms(steps),
+        "step max ms": max((abs(step) for step in steps), default=0.0),
+        "lag ms": mean(lags),
+        "lag sd ms": deviation(lags),
+        "est err ms": mean(errors),
+        "est sd ms": deviation(errors),
+        "drawn err cm": mean(drawn),
+        "drawn p99 cm": percentile(drawn, 0.99),
+        "ping ms": mean([frame["ping"] for frame in chosen]),
+        "rtt ms": mean(trips),
+        "rtt min ms": min(trips, default=0.0),
+    }
+    with open(os.path.join(folder, SUMMARY), "w", encoding="utf-8", newline="\n") as file:
+        file.write("\t".join(summary) + "\n")
+        file.write("\t".join(f"{value:.3f}" if isinstance(value, float) else str(value)
+                             for value in summary.values()) + "\n")
+    for key, value in summary.items():
+        print(f"  {key:14} {value:.3f}" if isinstance(value, float) else f"  {key:14} {value}")
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Runs and measures the formation jitter check.")
+    parser.add_argument("folder", help="the runs folder")
+    parser.add_argument("--exe", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                                      "target", "release"))
+    parser.add_argument("--latency", help="MS[,SPREAD_MS]: each way, on the client")
+    parser.add_argument("--network-quality", default="medium", choices=["low", "medium", "high"])
+    parser.add_argument("--hold", type=float, default=40.0, help="seconds in formation")
+    parser.add_argument("--label", help="the summary's label (the folder's name)")
+    parser.add_argument("--analyse", action="store_true", help="only measure the runs folder's logs")
+    options = parser.parse_args()
+    folder = os.path.abspath(options.folder)
+    if not options.analyse:
+        print(f"{folder}: {run(folder, os.path.abspath(options.exe), options)}")
+    analyse(folder, options.label or os.path.basename(folder))
+
+
+if __name__ == "__main__":
+    main()

@@ -33,6 +33,8 @@ mod docking_route;
 #[cfg(feature = "testing")]
 mod fly_route;
 #[cfg(feature = "testing")]
+mod formation_jitter_route;
+#[cfg(feature = "testing")]
 mod frames_route;
 #[cfg(feature = "testing")]
 mod freeplay_route;
@@ -44,6 +46,8 @@ mod gate_check;
 mod gate_route;
 #[cfg(feature = "testing")]
 mod input_route;
+#[cfg(feature = "testing")]
+mod jitter_log;
 #[cfg(feature = "testing")]
 mod jump_route;
 #[cfg(feature = "testing")]
@@ -84,6 +88,8 @@ mod network_quality_route;
 mod neuro_net_windows_route;
 #[cfg(feature = "testing")]
 mod new_game_route;
+#[cfg(feature = "testing")]
+mod packet_delay;
 #[cfg(feature = "testing")]
 mod patrol;
 #[cfg(feature = "testing")]
@@ -169,6 +175,8 @@ pub use docking_route::*;
 #[cfg(feature = "testing")]
 pub use fly_route::*;
 #[cfg(feature = "testing")]
+pub use formation_jitter_route::*;
+#[cfg(feature = "testing")]
 pub use frames_route::*;
 #[cfg(feature = "testing")]
 pub use freeplay_route::*;
@@ -180,6 +188,8 @@ pub use gate_check::*;
 pub use gate_route::*;
 #[cfg(feature = "testing")]
 pub use input_route::*;
+#[cfg(feature = "testing")]
+pub use jitter_log::*;
 #[cfg(feature = "testing")]
 pub use jump_route::*;
 #[cfg(feature = "testing")]
@@ -220,6 +230,8 @@ pub use network_quality_route::*;
 pub use neuro_net_windows_route::*;
 #[cfg(feature = "testing")]
 pub use new_game_route::*;
+#[cfg(feature = "testing")]
+pub use packet_delay::*;
 #[cfg(feature = "testing")]
 pub use patrol::*;
 #[cfg(feature = "testing")]

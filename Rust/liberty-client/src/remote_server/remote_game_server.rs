@@ -77,6 +77,8 @@ pub struct RemoteGameServer {
     client: RefCell<Option<Rc<dyn IClient>>>,
     #[cfg(feature = "testing")]
     pub packet_hook: RefCell<Option<PacketHook>>,
+    #[cfg(feature = "testing")]
+    delays: Option<[crate::test::PacketDelay; 2]>,
 }
 
 #[cfg(feature = "testing")]
@@ -98,6 +100,10 @@ impl RemoteGameServer {
             client: RefCell::new(None),
             #[cfg(feature = "testing")]
             packet_hook: RefCell::new(None),
+            #[cfg(feature = "testing")]
+            delays: crate::test::PacketDelay::from_environment(1)
+                .zip(crate::test::PacketDelay::from_environment(2))
+                .map(|(incoming, outgoing)| [incoming, outgoing]),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
@@ -143,6 +149,41 @@ impl RemoteGameServer {
     fn is_taken(&self, _packet: &[u8]) -> bool {
         false
     }
+    #[cfg(feature = "testing")]
+    fn arrived(&self, message: &[u8]) {
+        match &self.delays {
+            Some([incoming, _]) => incoming.hold(message),
+            None => self.received(message),
+        }
+    }
+    #[cfg(not(feature = "testing"))]
+    fn arrived(&self, message: &[u8]) {
+        self.received(message);
+    }
+    #[cfg(feature = "testing")]
+    fn release_delayed(&self) {
+        if let Some([incoming, outgoing]) = &self.delays {
+            while let Some(message) = outgoing.release() {
+                self.session.send(&message);
+            }
+            while let Some(message) = incoming.release() {
+                self.received(&message);
+            }
+        }
+    }
+    #[cfg(feature = "testing")]
+    fn send(&self, message: &[u8]) {
+        match &self.delays {
+            Some([_, outgoing]) => outgoing.hold(message),
+            None => {
+                self.session.send(message);
+            }
+        }
+    }
+    #[cfg(not(feature = "testing"))]
+    fn send(&self, message: &[u8]) {
+        self.session.send(message);
+    }
     pub fn received(&self, message: &[u8]) {
         let mut position = 0usize;
         while message.len() - position >= 2 {
@@ -182,7 +223,7 @@ struct RemoteGameServerHandler<'a>(&'a RemoteGameServer);
 
 impl IConnectionHandler for RemoteGameServerHandler<'_> {
     fn received(&mut self, message: &[u8]) {
-        self.0.received(message);
+        self.0.arrived(message);
     }
     fn disconnected(&mut self) {
         self.0.disconnected();
@@ -213,7 +254,7 @@ impl ServerStub for RemoteGameServer {
                     hook(RemotePacket::Sent, &buffer[..written as usize]);
                 }
             }
-            self.session.send(&buffer[..written as usize]);
+            self.send(&buffer[..written as usize]);
         }
     }
 }
@@ -294,6 +335,8 @@ impl IServer for RemoteGameServer {
     fn update(&self) {
         RunPermission::give_server();
         self.session.poll(&mut RemoteGameServerHandler(self));
+        #[cfg(feature = "testing")]
+        self.release_delayed();
         RunPermission::wait_for_client();
     }
     fn elapse_time(&self, _seconds: f32) {}

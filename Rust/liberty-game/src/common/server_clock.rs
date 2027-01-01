@@ -73,6 +73,10 @@ impl ServerClock {
         })
     }
 
+    pub fn server_now() -> f64 {
+        Timing::get_global_time() + SERVER_CLOCK.with(Cell::get).offset
+    }
+
     pub fn batch_time() -> f64 {
         SERVER_CLOCK.with(Cell::get).batch_time
     }

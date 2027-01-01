@@ -39,12 +39,14 @@ use crate::test::DeathRoute;
 use crate::test::DockRoute;
 use crate::test::DockingRoute;
 use crate::test::FlyRoute;
+use crate::test::FormationJitterRoute;
 use crate::test::FramesRoute;
 use crate::test::FreeplayRoute;
 use crate::test::FriendlyFireRoute;
 use crate::test::GateCheck;
 use crate::test::GateRoute;
 use crate::test::InputRoute;
+use crate::test::JitterLog;
 use crate::test::JumpRoute;
 use crate::test::MeetRoute;
 use crate::test::MenuRoute;
@@ -228,6 +230,7 @@ impl TestDriver {
         ChatRoute::ROUTE,
         NetworkQualityRoute::ROUTE,
         NetworkQualityRoute::MULTIPLAYER,
+        FormationJitterRoute::MULTIPLAYER,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
     ];
@@ -575,6 +578,7 @@ impl TestDriver {
         } else {
             GateCheck::update();
             StreamCheck::update();
+            JitterLog::update();
             RouteSteps::step().await;
         }
     }
