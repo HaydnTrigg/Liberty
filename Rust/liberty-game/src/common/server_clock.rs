@@ -16,6 +16,7 @@ struct ClockAnswer {
 
 pub struct ServerClock {
     local: f64,
+    last_step: f64,
     offset: f64,
     synchronized: bool,
     render: f64,
@@ -41,7 +42,7 @@ impl ServerClock {
     const PING_SPREAD: f64 = 0.5;
     const GOLDEN_FRACTION: f64 = 0.618_033_988_749_895;
     const RESYNCHRONIZE_ERROR: f64 = 0.25;
-    const MOST_AGE: f64 = 2.0;
+    const HITCH: f64 = 0.1;
     const RATE_GAIN: f64 = 0.5;
     const RATE_TIME: f64 = 0.5;
     const MOST_RATE: f64 = 0.005;
@@ -56,6 +57,7 @@ impl ServerClock {
     fn new() -> Self {
         Self {
             local: 0.0,
+            last_step: 0.0,
             offset: 0.0,
             synchronized: false,
             render: 0.0,
@@ -102,6 +104,7 @@ impl ServerClock {
 
     fn step(&mut self, seconds: f64) {
         self.local += seconds;
+        self.last_step = seconds;
         if self.local - self.aged_at >= Self::AGE_PERIOD {
             self.close_age_period();
         }
@@ -214,15 +217,17 @@ impl ServerClock {
             let mut clock = cell.borrow_mut();
             clock.batch_time = server_time;
             let age = clock.local + clock.offset - server_time;
-            if !clock.synchronized || age < -Self::RESYNCHRONIZE_ERROR || age > Self::MOST_AGE {
+            if !clock.synchronized || age < -Self::RESYNCHRONIZE_ERROR {
                 let offset = server_time - clock.local;
                 clock.answers.clear();
                 clock.synchronize(offset);
                 clock.newest_batch_time = server_time;
             } else if server_time >= clock.newest_batch_time {
                 clock.newest_batch_time = server_time;
-                let local = clock.local;
-                clock.ages.push_back((local, age));
+                if clock.last_step <= Self::HITCH {
+                    let local = clock.local;
+                    clock.ages.push_back((local, age));
+                }
             }
         });
     }
