@@ -31,6 +31,7 @@ pub struct ServerClock {
     ping_count: u32,
     ages: VecDeque<(f64, f64)>,
     aged_at: f64,
+    settle_until: f64,
     batch_time: f64,
     newest_batch_time: f64,
 }
@@ -55,6 +56,7 @@ impl ServerClock {
     const AGE_PERIOD: f64 = 1.0;
     const AGE_WINDOW: f64 = 8.0;
     const AGE_SHARE: f64 = 0.95;
+    const SETTLE_TIME: f64 = 2.5;
 
     fn new() -> Self {
         Self {
@@ -73,6 +75,7 @@ impl ServerClock {
             ping_count: 0,
             ages: VecDeque::new(),
             aged_at: 0.0,
+            settle_until: 0.0,
             batch_time: 0.0,
             newest_batch_time: f64::NEG_INFINITY,
         }
@@ -118,7 +121,10 @@ impl ServerClock {
             return;
         }
         let error = self.target() - (self.render + seconds);
-        if error.abs() > Self::RESYNCHRONIZE_ERROR || self.answer_count < Self::FIRST_ANSWERS {
+        if error.abs() > Self::RESYNCHRONIZE_ERROR
+            || self.answer_count < Self::FIRST_ANSWERS
+            || self.local < self.settle_until
+        {
             self.render = self.target();
             self.rate = 0.0;
         } else {
@@ -156,7 +162,10 @@ impl ServerClock {
         ages.sort_by(f64::total_cmp);
         let age = ages[((ages.len() - 1) as f64 * Self::AGE_SHARE) as usize];
         let wanted = (age + Self::DELAY_MARGIN).max(Self::LEAST_DELAY);
-        if wanted > self.delay + Self::DELAY_RISE || wanted < self.delay - Self::DELAY_FALL {
+        if self.local < self.settle_until
+            || wanted > self.delay + Self::DELAY_RISE
+            || wanted < self.delay - Self::DELAY_FALL
+        {
             self.delay = wanted;
         }
     }
@@ -241,6 +250,9 @@ impl ServerClock {
                 clock.newest_batch_time = server_time;
                 if clock.last_step <= Self::HITCH {
                     let local = clock.local;
+                    if clock.ages.is_empty() {
+                        clock.settle_until = local + Self::SETTLE_TIME;
+                    }
                     clock.ages.push_back((local, age));
                 }
             }
