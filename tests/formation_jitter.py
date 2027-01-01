@@ -28,6 +28,8 @@ The summary goes to jitter-summary.tsv in the runs folder (a labelled row for ea
                      (FIT_TIME either side), in centimetres
     jitter ms        jitter rms over the speed: the timing error that moves a mate that far
     dv rms           the change per frame of a mate's velocity relative to the player's ship, m/s
+    mate-mate        jitter rms of one mate relative to the next: their own manoeuvres, which the clock cannot
+                     cause (both are drawn at the same render time), cm
     players, player  the same for the other players' ships in the formation (--clients 2 or more)
     step rms/max     how far each frame's render time step is from its frame time, ms
     lag sd           the spread of (server time at that moment - render time), ms
@@ -372,6 +374,12 @@ def analyse_client(folder, name, label, walls, clocks, positions, owned):
     mates = [mate for mate, count in counts.items() if count > 0.9 * len(chosen)]
     residuals, velocity_steps, drawn = mate_errors([mate for mate in mates if mate not in owned], chosen, positions)
     player_residuals, _, _ = mate_errors([mate for mate in mates if mate in owned], chosen, positions)
+    pair_residuals = []
+    npcs = [mate for mate in mates if mate not in owned]
+    for first_mate, second_mate in zip(npcs, npcs[1:]):
+        pair = [dict(frame, own=frame["mates"][second_mate]) for frame in chosen
+                if first_mate in frame["mates"] and second_mate in frame["mates"]]
+        pair_residuals += mate_errors([first_mate], pair, positions)[0]
 
     steps, lags, errors = [], [], []
     for previous, frame in zip(chosen, chosen[1:]):
@@ -395,6 +403,7 @@ def analyse_client(folder, name, label, walls, clocks, positions, owned):
         "jitter p99 cm": percentile(residuals, 0.99),
         "jitter ms": rms(residuals) * 10.0 / speed if speed > 0 else 0.0,
         "dv rms m/s": rms(velocity_steps),
+        "mate-mate cm": rms(pair_residuals),
         "players": len([mate for mate in mates if mate in owned]),
         "player rms cm": rms(player_residuals),
         "player ms": rms(player_residuals) * 10.0 / speed if speed > 0 else 0.0,
