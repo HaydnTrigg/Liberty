@@ -21,14 +21,16 @@ impl NetworkQualityRoute {
         TestRoute::new("mp-network-quality", || Box::pin(Self::run_multiplayer()));
     const ANSWER_TIME: u64 = 5000;
     const MEASURE_TIME: f64 = 8.0;
+    const LOCAL_SHARE: u64 = 5;
+    const LOCAL_SHARE_OF: u64 = 4;
     async fn run() {
         FlyRoute::start();
-        Self::switch().await;
+        Self::switch(false).await;
     }
     async fn run_multiplayer() {
         ScriptSequence::set_transition_scripts(0.0);
         RouteSteps::join_server().await;
-        Self::switch().await;
+        Self::switch(true).await;
     }
     fn server_quality() -> Option<NetworkQuality> {
         ServerModule::is_loaded().then(|| {
@@ -77,15 +79,21 @@ impl NetworkQualityRoute {
         ));
         updates
     }
-    async fn switch() {
+    async fn switch(remote: bool) {
         RouteSteps::when(TestDriver::launch_and_fly).await;
         Autopilot::protect();
         PlayerControls::set_throttle(0.0);
         let high = Self::choose(NetworkQuality::High).await;
         let low = Self::choose(NetworkQuality::Low).await;
-        if low >= high {
+        if remote && low >= high {
             RouteSteps::fail::<()>(&format!(
                 "the client received {low} updates at Low network quality, no fewer than the {high} at High"
+            ))
+            .await;
+        }
+        if !remote && low * Self::LOCAL_SHARE < high * Self::LOCAL_SHARE_OF {
+            RouteSteps::fail::<()>(&format!(
+                "the local client received {low} updates at Low network quality and {high} at High, though it gets every object every tick"
             ))
             .await;
         }
