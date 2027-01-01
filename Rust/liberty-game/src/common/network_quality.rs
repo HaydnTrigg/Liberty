@@ -48,4 +48,12 @@ impl NetworkQuality {
     pub fn divisor(self) -> f64 {
         (self.index() + 1) as f64
     }
+
+    pub fn every_tick_range(self) -> f32 {
+        match self {
+            NetworkQuality::Low => 250.0,
+            NetworkQuality::Medium => 500.0,
+            NetworkQuality::High => 1000.0,
+        }
+    }
 }

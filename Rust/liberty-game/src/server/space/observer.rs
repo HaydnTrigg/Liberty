@@ -167,12 +167,14 @@ impl Observer {
             }
 
             let orientation = Quat::from_mat3(&object.get_orientation());
-            if remote.simulation.check_for_sync(
-                self.position.get(),
-                object.get_position(),
-                orientation,
-                quality,
-            ) {
+            if self.position.get().distance(object.get_position()) < quality.every_tick_range()
+                || remote.simulation.check_for_sync(
+                    self.position.get(),
+                    object.get_position(),
+                    orientation,
+                    quality,
+                )
+            {
                 let simulation_time = remote.simulation.get_simulation_time();
                 let mut position = 0;
                 while position < sync.len()
