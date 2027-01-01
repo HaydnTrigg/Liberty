@@ -1060,6 +1060,16 @@ impl GraphicsDevice {
         }
         self.recorder.borrow_mut().submit();
         self.context.queue.present(frame);
+        #[cfg(target_arch = "wasm32")]
+        {
+            let queue = self.context.queue.clone();
+            liberty_platform::web::frame_submitted(move || {
+                queue.submit([]);
+            });
+            self.context
+                .queue
+                .on_submitted_work_done(liberty_platform::web::frame_finished);
+        }
         self.bind_targets();
         HResult::OK
     }

@@ -492,8 +492,20 @@ fn stage_coordinates(data: StageData, value: vec4<f32>) -> vec4<f32> {
 }
 
 fn stage_texel(stage: u32, data: StageData, value: vec4<f32>, plane: texture_2d<f32>, cube: texture_cube<f32>, stage_sampler: sampler) -> vec4<f32> {
+    if (data.color_operation == TOP_DISABLE) {
+        return pixel.no_texture;
+    }
     let coordinates = stage_coordinates(data, value);
+    if (data.texture_kind == TEXTURE_CUBE) {
+        return textureSample(cube, stage_sampler, coordinates.xyz);
+    }
+    if (data.texture_kind != TEXTURE_2D) {
+        return pixel.no_texture;
+    }
     let filters = pixel.point_filters[stage >> 2u][stage & 3u];
+    if (filters == 0u) {
+        return textureSample(plane, stage_sampler, coordinates.xy);
+    }
     let size = vec2<f32>(textureDimensions(plane));
     let along_x = dpdx(coordinates.xy);
     let along_y = dpdy(coordinates.xy);
@@ -502,15 +514,7 @@ fn stage_texel(stage: u32, data: StageData, value: vec4<f32>, plane: texture_2d<
     let texel = floor(round(coordinates.xy * size * TEXEL_FRACTIONS) / TEXEL_FRACTIONS);
     let snapped = textureSampleGrad(plane, stage_sampler, (texel + 0.5) / size, along_x, along_y);
     let filtered = textureSample(plane, stage_sampler, coordinates.xy);
-    let planar = select(filtered, snapped, point);
-    let cubic = textureSample(cube, stage_sampler, coordinates.xyz);
-    if (data.texture_kind == TEXTURE_2D) {
-        return planar;
-    }
-    if (data.texture_kind == TEXTURE_CUBE) {
-        return cubic;
-    }
-    return pixel.no_texture;
+    return select(filtered, snapped, point);
 }
 
 @fragment

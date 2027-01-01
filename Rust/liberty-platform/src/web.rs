@@ -7,9 +7,12 @@ use web_sys::{DedicatedWorkerGlobalScope, OffscreenCanvas};
 use crate::game_window::{self, Message, PREVIOUS_STATE_FLAG, TRANSITION_FLAG, with_state};
 use crate::interop::Point;
 use crate::interop::user32::{RAW_MOUSE_WHEEL, RawMouse};
-use crate::{Keyboard, Settings, SystemCommand, VirtualKey, WindowMessage};
+use crate::{Keyboard, Settings, SystemCommand, VirtualKey, WindowMessage, clock};
 
 const HIDDEN_FRAME_MILLISECONDS: i32 = 33;
+const MAXIMUM_FRAMES_IN_FLIGHT: u32 = 2;
+const LONGEST_HOLD_SECONDS: f64 = 1.0;
+const NUDGE_MILLISECONDS: i32 = 2;
 
 struct FrameLoop {
     frame: Closure<dyn FnMut()>,
@@ -19,6 +22,21 @@ struct FrameLoop {
 thread_local! {
     static FRAMES: RefCell<Option<FrameLoop>> = const { RefCell::new(None) };
     static HIDDEN: Cell<bool> = const { Cell::new(false) };
+    static FRAMES_IN_FLIGHT: Cell<u32> = const { Cell::new(0) };
+    static LAST_SUBMITTED: Cell<f64> = const { Cell::new(0.0) };
+    static NUDGE: RefCell<Option<Box<dyn Fn()>>> = const { RefCell::new(None) };
+    static NUDGE_SCHEDULED: Cell<bool> = const { Cell::new(false) };
+    static NUDGE_TIMER: Closure<dyn FnMut()> = Closure::new(|| {
+        NUDGE_SCHEDULED.set(false);
+        if FRAMES_IN_FLIGHT.get() > 0 {
+            NUDGE.with_borrow(|nudge| {
+                if let Some(nudge) = nudge {
+                    nudge();
+                }
+            });
+            schedule_nudge();
+        }
+    });
 }
 
 fn scope() -> DedicatedWorkerGlobalScope {
@@ -241,7 +259,7 @@ pub fn handle_page_event(event: &JsValue) -> bool {
 
 pub fn run_frames(mut frame: impl FnMut() -> bool + 'static) {
     let frame = Closure::<dyn FnMut()>::new(move || {
-        if frame() {
+        if is_graphics_behind() || frame() {
             schedule_frame();
         } else {
             FRAMES.take();
@@ -269,6 +287,40 @@ pub fn set_visible(visible: bool) {
     });
     HIDDEN.set(!visible);
     schedule_frame();
+}
+
+/**
+ * Counts a frame given to the graphics processor, until `frame_finished`. The frame loop holds while
+ * too many are unfinished: Firefox does not hold it by itself, and shows hardly any frame once they
+ * pile up. Firefox also looks for finished work only every 100 ms or on a submit, so `nudge` has to
+ * submit nothing.
+ */
+pub fn frame_submitted(nudge: impl Fn() + 'static) {
+    FRAMES_IN_FLIGHT.set(FRAMES_IN_FLIGHT.get() + 1);
+    LAST_SUBMITTED.set(clock::timestamp());
+    NUDGE.set(Some(Box::new(nudge)));
+    schedule_nudge();
+}
+
+pub fn frame_finished() {
+    FRAMES_IN_FLIGHT.set(FRAMES_IN_FLIGHT.get().saturating_sub(1));
+}
+
+fn is_graphics_behind() -> bool {
+    FRAMES_IN_FLIGHT.get() >= MAXIMUM_FRAMES_IN_FLIGHT
+        && clock::elapsed_seconds(LAST_SUBMITTED.get()) < LONGEST_HOLD_SECONDS
+}
+
+fn schedule_nudge() {
+    if NUDGE_SCHEDULED.replace(true) {
+        return;
+    }
+    NUDGE_TIMER.with(|timer| {
+        let _ = scope().set_timeout_with_callback_and_timeout_and_arguments_0(
+            timer.as_ref().unchecked_ref(),
+            NUDGE_MILLISECONDS,
+        );
+    });
 }
 
 fn schedule_frame() {
