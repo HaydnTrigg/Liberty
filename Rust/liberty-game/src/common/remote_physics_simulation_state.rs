@@ -24,20 +24,20 @@ impl SyncTolerance {
         SyncTolerance {
             distance: 500.0,
             period: 1.0,
-            position: 3.0,
-            orientation: 3.0f64.to_radians(),
+            position: 1.5,
+            orientation: 1.5f64.to_radians(),
         },
         SyncTolerance {
             distance: 2000.0,
             period: 2.0,
-            position: 10.0,
-            orientation: 5.0f64.to_radians(),
+            position: 5.0,
+            orientation: 2.5f64.to_radians(),
         },
         SyncTolerance {
             distance: 5000.0,
             period: 5.0,
-            position: 20.0,
-            orientation: 10.0f64.to_radians(),
+            position: 10.0,
+            orientation: 5.0f64.to_radians(),
         },
     ];
     fn at(distance: f64, divisor: f64) -> SyncTolerance {
