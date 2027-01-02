@@ -79,6 +79,7 @@ use crate::test::SolarFireRoute;
 use crate::test::StoryRoute;
 use crate::test::StorySceneRoute;
 use crate::test::StreamCheck;
+use crate::test::SubTargetRoute;
 use crate::test::Surroundings;
 use crate::test::TestRoute;
 use crate::test::ThnRoute;
@@ -241,6 +242,8 @@ impl TestDriver {
         StoryRoute::ROUTE,
         CameraRoute::ROUTE,
         CameraSpeedRoute::ROUTE,
+        SubTargetRoute::ROUTE,
+        SubTargetRoute::MULTIPLAYER,
     ];
     pub fn variable(name: &str) -> Option<String> {
         std::env::var(name).ok().filter(|value| !value.is_empty())

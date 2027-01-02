@@ -1,6 +1,5 @@
 use crate::common::Blend;
 use crate::common::Paint;
-use crate::common::Required;
 use crate::common::Rgba;
 use crate::common::add_line_loop;
 use crate::common::draw_mesh;
@@ -10,8 +9,7 @@ use epaint::Color32;
 use epaint::Mesh;
 use epaint::Pos2;
 use epaint::pos2;
-use glam::{Vec2, Vec3};
-use liberty_engine::cameras::IRenderCamera;
+use glam::Vec3;
 use liberty_game::common::SubObjectIds;
 use liberty_graphics::BlendFactor;
 use liberty_platform::FloatConversion;
@@ -69,7 +67,7 @@ impl SubObjectFlash {
             }
         }
     }
-    pub fn draw_ring(&self, mesh: &mut Mesh, origin: Vec2, position: Vec3, size: f32, color: Rgba) {
+    pub fn draw_ring(&self, mesh: &mut Mesh, position: Vec3, size: f32, color: Rgba) {
         let corner = size * self.corner_size * 2.0;
         let half_base = size * self.triangle_width;
         let depth = size * self.triangle_depth * 2.0;
@@ -120,16 +118,11 @@ impl SubObjectFlash {
         ];
         let color = Color32::from_rgb(color.r, color.g, color.b);
         for points in loops {
-            let points: Vec<Pos2> = points
-                .iter()
-                .map(|&(x, y)| pos2(origin.x + x, origin.y + y))
-                .collect();
+            let points: Vec<Pos2> = points.iter().map(|&(x, y)| pos2(x, y)).collect();
             add_line_loop(mesh, &points, color);
         }
     }
-    pub fn draw(&self, camera: Option<&Rc<dyn IRenderCamera>>, position: &mut Vec3) {
-        let pane = Required::require(camera).pane();
-        let origin = Vec2::new(pane.left as f32, pane.top as f32);
+    pub fn draw(&self, position: &mut Vec3) {
         position.x = FloatConversion::double_to_int(f64::from(position.x) + 0.5) as f32;
         position.y = FloatConversion::double_to_int(f64::from(position.y) + 0.5) as f32;
         let size = 2.0f64.powf(f64::from(7.0 / self.duration * self.time_left.get())) as f32
@@ -139,10 +132,10 @@ impl SubObjectFlash {
             let ring =
                 |share: f32, scale: f64| (self.get_color(share), (f64::from(size) * scale) as f32);
             for (color, ring_size) in [ring(0.25, 1.4), ring(0.5, 1.2)] {
-                self.draw_ring(&mut mesh, origin, *position, ring_size, color);
+                self.draw_ring(&mut mesh, *position, ring_size, color);
             }
         }
-        self.draw_ring(&mut mesh, origin, *position, size, self.color);
+        self.draw_ring(&mut mesh, *position, size, self.color);
         draw_mesh(
             &mesh,
             &Paint::flat(Blend(BlendFactor::One, BlendFactor::InverseSourceColor)),

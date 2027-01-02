@@ -642,24 +642,25 @@ impl HudTarget {
             16,
         );
     }
-    pub fn draw_flash(&self, simple: Option<&Rc<dyn SimpleObject>>) {
+    pub fn flash_position(&self) -> Option<Vec3> {
         let sub_object = self.flash.sub_object.get();
         if sub_object == SubObjectIds::NONE {
-            return;
+            return None;
         }
-        let Some(object) = EquippedObjectBase::cast_game_object(
-            simple.map(|simple| simple.game_object_rc()).as_ref(),
-        ) else {
-            return;
-        };
+        let object = EquippedObjectBase::cast_game_object(self.common_view_object().as_ref())?;
         let mut position = Vec3::default();
         if !object.get_sub_object_center_of_mass(sub_object, &mut position) {
             position = self.required_shown_object().get_position();
         }
         let mut screen = Vec3::default();
-        if self.base.camera.vector_to_screen(&mut screen, position) {
-            self.flash
-                .draw(Some(&WindowManager::get_camera()), &mut screen);
+        self.base
+            .camera
+            .vector_to_screen(&mut screen, position)
+            .then_some(screen)
+    }
+    pub fn draw_flash(&self) {
+        if let Some(mut screen) = self.flash_position() {
+            self.flash.draw(&mut screen);
         }
     }
     pub fn get_picked_name(&self, name: &mut String) {
@@ -1489,7 +1490,7 @@ impl HudTargetBase for HudTarget {
         }
         OpenGl::set_camera(Some(&WindowManager::get_camera()));
         OpenGl::set_viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
-        self.draw_flash(simple.as_ref());
+        self.draw_flash();
     }
     fn show_names(&self) {
         let name_text = Self::control(&self.name_text);

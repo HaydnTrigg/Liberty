@@ -136,7 +136,6 @@ fn boxes() {
 }
 
 fn draws() {
-    let camera = camera();
     let flash = SubObjectFlash::new();
     for step in 0..6 {
         flash.update(0.11, if step < 3 { 1 } else { 40 });
@@ -146,7 +145,7 @@ fn draws() {
             f(flash.time_left.get())
         ));
         let mut place = Vec3::new(100.3 + step as f32, 200.7, 0.0);
-        traced("flash", || flash.draw(Some(&camera), &mut place));
+        traced("flash", || flash.draw(&mut place));
     }
 
     let arrow = DamageArrow::new(Some("interface\\hud\\hud_damagetop.3db"), 90.0);

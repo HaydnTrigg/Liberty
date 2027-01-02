@@ -52,7 +52,7 @@ impl FrameTiming {
     pub fn set_suspend_count(value: i32) {
         FRAME_TIMING_SUSPEND_COUNT.with(|cell| cell.set(value));
     }
-    fn render_every() -> i32 {
+    pub fn render_every() -> i32 {
         FRAME_TIMING_RENDER_EVERY.with(Cell::get)
     }
     fn rendering() -> bool {
