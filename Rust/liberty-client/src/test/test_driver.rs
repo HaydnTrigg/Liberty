@@ -86,6 +86,7 @@ use crate::test::ThnRoute;
 use crate::test::TradeLaneRoute;
 use crate::test::TradeRunRoute;
 use crate::test::VendorsRoute;
+use crate::test::WaypointRoute;
 use crate::test::WreckRunRoute;
 use glam::Vec3;
 use liberty_files::file_systems::FileSystem;
@@ -231,6 +232,10 @@ impl TestDriver {
         PauseRoute::ROUTE,
         PauseRoute::MULTIPLAYER,
         BackgroundRoute::ROUTE,
+        WaypointRoute::ROUTE,
+        WaypointRoute::BACKGROUND,
+        WaypointRoute::MULTIPLAYER,
+        WaypointRoute::MULTIPLAYER_BACKGROUND,
         RelocateRoute::ROUTE,
         RelocateRoute::MULTIPLAYER,
         ChatRoute::ROUTE,
@@ -460,8 +465,11 @@ impl TestDriver {
         }
         TEST_DRIVER_INACTIVE_FRAMES.set(left - 1);
         if left == 1 {
-            user32::post_message_w(ClientMain::main_window(), WindowMessage::ActivateApp, 1, 0);
+            Self::activate();
         }
+    }
+    pub fn activate() {
+        user32::post_message_w(ClientMain::main_window(), WindowMessage::ActivateApp, 1, 0);
     }
     pub fn post_key(key: VirtualKey) {
         Keyboard::post_press(ClientMain::main_window(), key);

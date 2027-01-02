@@ -47,6 +47,7 @@ use crate::flight::Hud;
 use crate::flight::HudCameraBase;
 use crate::flight::HudStatus;
 use crate::flight::HudTargetableObjects;
+use crate::flight::HudWaypoint;
 use crate::flight::JumpEffect;
 use crate::flight::JumpState;
 use crate::flight::LightAnimations;
@@ -1043,6 +1044,9 @@ impl SpaceSpaceEnvironment {
             }
             CurrentSystem::update(delta);
             ModelLibraryRegister::update(delta);
+        }
+        if let Some(waypoint) = HudWaypoint::current() {
+            waypoint.check_reached();
         }
 
         Sound::set_view_mode(self.required_camera().get_sound_view_mode());

@@ -226,6 +226,95 @@ impl HudWaypoint {
             ship.set_target(None, SubObjectIds::NONE, Player::client_id());
         }
     }
+    pub fn check_reached(&self) {
+        let Some(ship) = Space::get_player() else {
+            return;
+        };
+
+        self.fade.set(1.0);
+        if self.solar.get().is_some() && self.targeted.get() {
+            let mut target = None;
+            ship.get_target(&mut target);
+            if let Some(target) =
+                target.filter(|target| target.get_id() == self.required_solar().get_id())
+            {
+                let mut exists = false;
+                if self.is_player_waypoint.get() {
+                    let count = Player::waypoint_count();
+                    for waypoint_index in 0..count {
+                        if Player::get_route_waypoint(waypoint_index).number.get()
+                            == self.waypoint_number.get()
+                        {
+                            exists = true;
+                            break;
+                        }
+                    }
+                } else {
+                    let count = Player::get_objective_count();
+                    let position = self.required_solar().get_position();
+                    for objective_index in 0..count {
+                        let mut location = Vec3::default();
+                        let mut system = SystemId::none();
+                        if Player::require_objective(objective_index)
+                            .get_location(&mut location, &mut system)
+                            && Player::system() == system
+                            && (location - position).length_squared() < 16.0
+                        {
+                            exists = true;
+                            break;
+                        }
+                    }
+                }
+                if !exists {
+                    self.remove_object();
+                    if !self.is_player_waypoint.get() {
+                        HudContactList::show_objective(0);
+                    }
+                    return;
+                }
+
+                let distance = (ship.get_position() - target.get_position()).length();
+                if distance < 15.0 {
+                    self.fade.set(0.0);
+                } else if distance < 100.0 {
+                    self.fade.set(0.01 * distance);
+                }
+
+                if !self.reached.get() && distance < 150.0 {
+                    self.reached.set(true);
+                    Messaging::say(Self::objective_reached_line());
+                    if self.is_player_waypoint.get() {
+                        for removed_index in (0..=self.waypoint_index.get()).rev() {
+                            Player::remove_waypoint(removed_index);
+                        }
+                        self.remove_object();
+                        if let Some(next) = Player::get_waypoint(0)
+                            && next.system_id.get() == Player::system()
+                        {
+                            self.set_waypoint(next.position.get(), true, 0, next.number.get());
+                        }
+                    }
+                }
+            } else {
+                self.targeted.set(false);
+            }
+        } else {
+            let count = Player::waypoint_count();
+            for waypoint_index in 0..count {
+                if let Some(waypoint) = Player::get_waypoint(waypoint_index)
+                    && waypoint.system_id.get() == Player::system()
+                    && (ship.get_position() - waypoint.position.get()).length()
+                        < Self::reached_distance()
+                {
+                    Messaging::say(Self::objective_reached_line());
+                    for removed_index in (0..=waypoint_index).rev() {
+                        Player::remove_waypoint(removed_index);
+                    }
+                    break;
+                }
+            }
+        }
+    }
     pub fn required() -> Rc<HudWaypoint> {
         Self::current().expect("There is no HUD waypoint.")
     }
@@ -333,94 +422,6 @@ impl IHudItem for HudWaypoint {
         Window3D::delete(self);
     }
     fn render(&self, delta: f32) {
-        let Some(ship) = Space::get_player() else {
-            return;
-        };
-
-        self.fade.set(1.0);
-        if self.solar.get().is_some() && self.targeted.get() {
-            let mut target = None;
-            ship.get_target(&mut target);
-            if let Some(target) =
-                target.filter(|target| target.get_id() == self.required_solar().get_id())
-            {
-                let mut exists = false;
-                if self.is_player_waypoint.get() {
-                    let count = Player::waypoint_count();
-                    for waypoint_index in 0..count {
-                        if Player::get_route_waypoint(waypoint_index).number.get()
-                            == self.waypoint_number.get()
-                        {
-                            exists = true;
-                            break;
-                        }
-                    }
-                } else {
-                    let count = Player::get_objective_count();
-                    let position = self.required_solar().get_position();
-                    for objective_index in 0..count {
-                        let mut location = Vec3::default();
-                        let mut system = SystemId::none();
-                        if Player::require_objective(objective_index)
-                            .get_location(&mut location, &mut system)
-                            && Player::system() == system
-                            && (location - position).length_squared() < 16.0
-                        {
-                            exists = true;
-                            break;
-                        }
-                    }
-                }
-                if !exists {
-                    self.remove_object();
-                    if !self.is_player_waypoint.get() {
-                        HudContactList::show_objective(0);
-                    }
-                    return;
-                }
-
-                let distance = (ship.get_position() - target.get_position()).length();
-                if distance < 15.0 {
-                    self.fade.set(0.0);
-                } else if distance < 100.0 {
-                    self.fade.set(0.01 * distance);
-                }
-
-                if !self.reached.get() && distance < 150.0 {
-                    self.reached.set(true);
-                    Messaging::say(Self::objective_reached_line());
-                    if self.is_player_waypoint.get() {
-                        for removed_index in (0..=self.waypoint_index.get()).rev() {
-                            Player::remove_waypoint(removed_index);
-                        }
-                        self.remove_object();
-                        if let Some(next) = Player::get_waypoint(0)
-                            && next.system_id.get() == Player::system()
-                        {
-                            self.set_waypoint(next.position.get(), true, 0, next.number.get());
-                        }
-                    }
-                }
-            } else {
-                self.targeted.set(false);
-            }
-        } else {
-            let count = Player::waypoint_count();
-            for waypoint_index in 0..count {
-                if let Some(waypoint) = Player::get_waypoint(waypoint_index)
-                    && waypoint.system_id.get() == Player::system()
-                    && (ship.get_position() - waypoint.position.get()).length()
-                        < Self::reached_distance()
-                {
-                    Messaging::say(Self::objective_reached_line());
-                    for removed_index in (0..=waypoint_index).rev() {
-                        Player::remove_waypoint(removed_index);
-                    }
-                    break;
-                }
-            }
-        }
-
         if self.solar.get().is_some() {
             self.angle.set(self.angle.get() + delta * 250.0);
             let orientation = Mat3::from_rotation_y(self.angle.get().to_radians());

@@ -148,6 +148,8 @@ mod trade_run_route;
 #[cfg(feature = "testing")]
 mod vendors_route;
 #[cfg(feature = "testing")]
+mod waypoint_route;
+#[cfg(feature = "testing")]
 mod wreck_run_route;
 
 #[cfg(feature = "testing")]
@@ -299,5 +301,7 @@ pub use trade_lane_route::*;
 pub use trade_run_route::*;
 #[cfg(feature = "testing")]
 pub use vendors_route::*;
+#[cfg(feature = "testing")]
+pub use waypoint_route::*;
 #[cfg(feature = "testing")]
 pub use wreck_run_route::*;

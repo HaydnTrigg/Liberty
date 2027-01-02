@@ -381,7 +381,7 @@ impl Autopilot {
         go.range.set(range / 2.0);
         Self::set_directive(&ship, BehaviorType::Goto, Some(go));
     }
-    fn ring_toward(
+    pub fn ring_toward(
         gate: &Rc<dyn ClientGameObject>,
         goal: Vec3,
     ) -> Option<Rc<dyn ClientGameObject>> {
@@ -403,7 +403,7 @@ impl Autopilot {
         }
         Self::next_ring(gate, !forward)
     }
-    fn next_ring(
+    pub fn next_ring(
         ring: &Rc<dyn ClientGameObject>,
         forward: bool,
     ) -> Option<Rc<dyn ClientGameObject>> {
