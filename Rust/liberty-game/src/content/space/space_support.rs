@@ -42,6 +42,7 @@ use crate::content::comms::GcsHandlers;
 use crate::content::comms::GcsLaunchEvent;
 use crate::content::comms::GcsPhantomHandler;
 use crate::content::comms::GcsSettings;
+use crate::content::directives::NpcDelayDirective;
 use crate::content::docking::DockPoints;
 use crate::content::docking::DockRequests;
 use crate::content::docking::GateLocks;
@@ -770,6 +771,9 @@ impl SpaceSupport {
         npcs.extend(players);
         let new_leader = self.pick_leader(&mut npcs);
         NpcGroups::form_ships(&mut npcs, &leader.required_formation(), false);
+        for follower in &npcs {
+            NpcDelayDirective::resume_squad_wait(follower);
+        }
         new_leader.copy_directives(&leader_npc);
         let behavior = leader.behavior.object.borrow().clone();
         new_leader.set_behavior_new_behavior_reset(behavior.as_ref(), true, false);

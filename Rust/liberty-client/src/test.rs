@@ -61,6 +61,8 @@ mod jitter_log;
 #[cfg(feature = "testing")]
 mod jump_route;
 #[cfg(feature = "testing")]
+mod lane_attack_route;
+#[cfg(feature = "testing")]
 mod level_progress_route;
 #[cfg(feature = "testing")]
 mod level_up_route;
@@ -224,6 +226,8 @@ pub use input_route::*;
 pub use jitter_log::*;
 #[cfg(feature = "testing")]
 pub use jump_route::*;
+#[cfg(feature = "testing")]
+pub use lane_attack_route::*;
 #[cfg(feature = "testing")]
 pub use level_progress_route::*;
 #[cfg(feature = "testing")]

@@ -730,6 +730,11 @@ impl ContentObject for SpacePop {
                 return;
             }
             let lane_attacks = Self::allows_lane_attacks(&ship);
+            #[cfg(feature = "testing")]
+            if lane_attacks && crate::TestServer::trade_lane_attacks_forced(player.client) {
+                lane.attack_time.set(0.0);
+                lane.attack_chance.set(1.0);
+            }
             if entry_index < target_index {
                 if lane_attacks {
                     system.attack_trade_lane(PathDirection::Forward, entry_index as i32, &lane);

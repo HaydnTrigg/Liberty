@@ -1357,6 +1357,7 @@ pub struct ShipAiDelayDirective {
     pub this: Weak<Self>,
     pub base: ShipAiOperationBase,
     pub time: Cell<f32>,
+    pub squad_wait: RefCell<Option<Rc<ShipAiSquadWait>>>,
 }
 
 impl ShipAiDelayDirective {
@@ -1365,12 +1366,27 @@ impl ShipAiDelayDirective {
             this: this.clone(),
             base: ShipAiOperationBase::new(ShipAiOperationType::DirectiveDelay),
             time: Cell::new(0.0),
+            squad_wait: RefCell::new(None),
         })
     }
     pub fn rc(&self) -> Rc<Self> {
         self.this
             .upgrade()
             .expect("The object is no longer shared.")
+    }
+}
+
+pub struct ShipAiSquadWait {
+    pub arrival_range: f32,
+    pub ends: Cell<Option<f64>>,
+}
+
+impl ShipAiSquadWait {
+    pub fn new(arrival_range: f32) -> Rc<Self> {
+        Rc::new(Self {
+            arrival_range,
+            ends: Cell::new(None),
+        })
     }
 }
 

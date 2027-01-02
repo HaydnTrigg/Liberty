@@ -53,6 +53,7 @@ use crate::test::GateRoute;
 use crate::test::InputRoute;
 use crate::test::JitterLog;
 use crate::test::JumpRoute;
+use crate::test::LaneAttackRoute;
 use crate::test::LevelProgressRoute;
 use crate::test::LevelUpRoute;
 use crate::test::MeetRoute;
@@ -223,6 +224,7 @@ impl TestDriver {
         MissionAcceptRoute::MULTIPLAYER,
         SinglePlayerMissionRoute::ROUTE,
         TradeLaneRoute::ROUTE,
+        LaneAttackRoute::ROUTE,
         DockingRoute::ROUTE,
         GateRoute::ROUTE,
         MissionRunRoute::ROUTE,

@@ -8,9 +8,14 @@ use crate::common::ObjectId;
 use crate::common::ReputationGroupId;
 use crate::common::Timing;
 use crate::common::Universe;
+use crate::common::ai::BehaviorManager;
 use crate::content::ContentModule;
 use crate::content::ControlledObject;
 use crate::content::MissionKind;
+use crate::content::NpcDirectives;
+use crate::content::NpcDirectivesBase;
+use crate::content::NpcShip;
+use crate::server::DestroyType;
 use crate::server::NewShipInfo;
 use crate::server::Reputations;
 use crate::server::ServerModule;
@@ -27,6 +32,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::rc::Rc;
+use std::rc::Weak;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum TestCommand {
@@ -40,6 +46,8 @@ pub enum TestCommand {
     Feeling(ReputationGroupId, f32),
     Earn(i32),
     Relocate,
+    ForceTradeLaneAttacks,
+    KillLaneAttackLeader,
 }
 
 impl TestCommand {
@@ -55,6 +63,8 @@ impl TestCommand {
             Self::Feeling(group, feeling) => [7, group.value, feeling.to_bits()],
             Self::Earn(amount) => [8, amount as u32, 0],
             Self::Relocate => [9, 0, 0],
+            Self::ForceTradeLaneAttacks => [10, 0, 0],
+            Self::KillLaneAttackLeader => [11, 0, 0],
         }
     }
     pub fn from_values([kind, first, second]: [u32; 3]) -> Option<Self> {
@@ -72,6 +82,8 @@ impl TestCommand {
             )),
             8 => Some(Self::Earn(first as i32)),
             9 => Some(Self::Relocate),
+            10 => Some(Self::ForceTradeLaneAttacks),
+            11 => Some(Self::KillLaneAttackLeader),
             _ => None,
         }
     }
@@ -83,6 +95,7 @@ struct TestSettings {
     trusted: bool,
     gates_open: bool,
     no_trade_lane_attacks: bool,
+    forced_trade_lane_attacks: bool,
     forced_mission: Option<(MissionKind, i32)>,
 }
 
@@ -99,6 +112,11 @@ thread_local! {
         time: 0.0,
         next: 0.0,
     });
+    static TEST_SERVER_LANE_ATTACK: RefCell<LaneAttackWatch> = RefCell::new(LaneAttackWatch {
+        path: std::env::var("LIBERTY_TEST_LANE_ATTACK").ok().filter(|path| !path.is_empty()),
+        ships: Vec::new(),
+        time: 0.0,
+    });
     static TEST_SERVER_STREAM: Option<String> = std::env::var("LIBERTY_TEST_STREAM").ok().filter(|path| !path.is_empty());
     static TEST_SERVER_JITTER: RefCell<JitterTruth> = RefCell::new(JitterTruth {
         path: std::env::var("LIBERTY_TEST_JITTER_SERVER").ok().filter(|path| !path.is_empty()),
@@ -106,6 +124,12 @@ thread_local! {
         wall: 0.0,
         frames: 0,
     });
+}
+
+struct LaneAttackWatch {
+    path: Option<String>,
+    ships: Vec<Weak<NpcShip>>,
+    time: f64,
 }
 
 struct JitterTruth {
@@ -147,6 +171,7 @@ impl TestServer {
                 TestCommand::Trust => settings.trusted = true,
                 TestCommand::OpenGates => settings.gates_open = true,
                 TestCommand::NoTradeLaneAttacks => settings.no_trade_lane_attacks = true,
+                TestCommand::ForceTradeLaneAttacks => settings.forced_trade_lane_attacks = true,
                 TestCommand::ForceMission(kind, seed) => {
                     settings.forced_mission = Some((kind, seed))
                 }
@@ -154,12 +179,14 @@ impl TestServer {
                 TestCommand::Ram(_)
                 | TestCommand::Feeling(..)
                 | TestCommand::Earn(_)
-                | TestCommand::Relocate => {}
+                | TestCommand::Relocate
+                | TestCommand::KillLaneAttackLeader => {}
             }
         });
         match command {
             TestCommand::Ram(target) => Self::ram(client, target),
             TestCommand::Relocate => Self::relocate(client),
+            TestCommand::KillLaneAttackLeader => Self::kill_lane_attack_leader(),
             TestCommand::Feeling(group, feeling) => Reputations::set_reputation(
                 ServerModule::current().players.get(client).get_reputation(),
                 group,
@@ -262,6 +289,7 @@ impl TestServer {
     pub fn update(seconds: f32) {
         Self::protect();
         Self::census(seconds);
+        Self::lane_attack_log(seconds);
     }
     pub fn protect() {
         let players = ServerModule::current().players.clone();
@@ -438,6 +466,107 @@ impl TestServer {
     }
     pub fn trade_lane_attacks(client: ClientId) -> bool {
         !Self::settings(client).no_trade_lane_attacks
+    }
+    pub fn trade_lane_attacks_forced(client: ClientId) -> bool {
+        Self::settings(client).forced_trade_lane_attacks
+    }
+    pub fn lane_attackers(ships: &[Rc<NpcShip>]) {
+        TEST_SERVER_LANE_ATTACK.with(|watch| {
+            watch
+                .borrow_mut()
+                .ships
+                .extend(ships.iter().map(Rc::downgrade))
+        });
+    }
+    fn live_lane_attackers() -> Vec<Rc<NpcShip>> {
+        TEST_SERVER_LANE_ATTACK.with(|watch| {
+            let mut watch = watch.borrow_mut();
+            watch.ships.retain(|ship| {
+                ship.upgrade()
+                    .is_some_and(|ship| ServerSpace::get_live_object(ship.get_id()).is_some())
+            });
+            watch.ships.iter().filter_map(Weak::upgrade).collect()
+        })
+    }
+    fn kill_lane_attack_leader() {
+        if let Some(leader) = Self::live_lane_attackers().into_iter().find(|ship| {
+            ship.get_leader_id() != -1
+                && !NpcDirectivesBase::is_follower(&(ship.clone() as Rc<dyn NpcDirectives>))
+        }) {
+            SpaceObjects::destroy(leader.get_id(), DestroyType::Fuse);
+        }
+    }
+    fn lane_attack_log(seconds: f32) {
+        let path = TEST_SERVER_LANE_ATTACK.with(|watch| {
+            let mut watch = watch.borrow_mut();
+            watch.time += seconds as f64;
+            watch.path.clone()
+        });
+        let Some(path) = path else {
+            return;
+        };
+        let time = TEST_SERVER_LANE_ATTACK.with(|watch| watch.borrow().time);
+        let mut text = String::new();
+        for ship in Self::live_lane_attackers() {
+            let npc = ship.clone() as Rc<dyn NpcDirectives>;
+            let Some(object) = ServerSpace::get_live_object(ship.get_id()) else {
+                continue;
+            };
+            let Some(manager) = BehaviorManager::get_or_create(Some(&object)) else {
+                continue;
+            };
+            let position = object.get_position();
+            let player = ContentModule::current()
+                .players
+                .borrow()
+                .values()
+                .filter_map(|player| player.get_ship())
+                .map(|player| player.get_position().distance(position))
+                .fold(f32::INFINITY, f32::min);
+            let mut throttle = 0.0;
+            object.get_throttle(&mut throttle);
+            let directive = manager.get_current_directive();
+            let npc_directive = npc
+                .npc_directives_base()
+                .current
+                .borrow()
+                .as_ref()
+                .map(|directive| directive.get_directive_type());
+            let _ = writeln!(
+                text,
+                "{time:.3}\t{}\t{}\t{}\t{:.0},{:.0},{:.0}\t{:.1}\t{throttle:.2}\t{player:.0}\t{:?}\t{:?}/{:?}/{:?}\t{:?}\t{:?}\t{:?}\t{}",
+                ship.get_id().value,
+                if NpcDirectivesBase::is_follower(&npc) {
+                    "follower"
+                } else {
+                    "leader"
+                },
+                manager
+                    .pilot
+                    .formation
+                    .get_formation_leader()
+                    .map_or(0, |leader| leader.get_id().value),
+                position.x,
+                position.y,
+                position.z,
+                object.get_velocity().length(),
+                manager.current_behavior.get(),
+                directive.kind.get(),
+                directive.behavior.get(),
+                directive.fire_weapons.get(),
+                npc_directive,
+                ship.get_behavior_type(),
+                manager.pilot.targets.mode.get(),
+                manager
+                    .pilot
+                    .targets
+                    .get_target()
+                    .map_or(0, |target| target.get_id().value),
+            );
+        }
+        if !text.is_empty() {
+            let _ = FileSystem::append_all_bytes(&path, text.as_bytes());
+        }
     }
     pub fn forced_mission(client: ClientId) -> Option<(MissionKind, i32)> {
         Self::settings(client).forced_mission

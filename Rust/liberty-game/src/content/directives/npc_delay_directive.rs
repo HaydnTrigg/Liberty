@@ -1,10 +1,12 @@
 use crate::content::NpcDirectives;
+use crate::content::NpcDirectivesBase;
 use crate::content::directives::NpcDirective;
 use crate::content::directives::NpcDirectiveBase;
 use crate::content::directives::NpcDirectiveType;
 use crate::server::ShipAiDelayDirective;
 use crate::server::ShipAiOperation;
 use liberty_files::ini::IniReader;
+use std::any::Any;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -29,6 +31,15 @@ impl NpcDelayDirective {
     }
     pub fn set_delay(&self, delay: f32) {
         self.operation.time.set(delay);
+    }
+    pub fn resume_squad_wait(npc: &Rc<dyn NpcDirectives>) {
+        let waiting = npc
+            .get_current()
+            .and_then(|current| (current as Rc<dyn Any>).downcast::<Self>().ok())
+            .is_some_and(|delay| delay.operation.squad_wait.borrow().is_some());
+        if waiting && NpcDirectivesBase::is_follower(npc) {
+            npc.restart_directives();
+        }
     }
 }
 
