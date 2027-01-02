@@ -953,37 +953,19 @@ impl RenderPipeline {
         &self.abilities
     }
 
-    pub fn get_display_mode_count(&self, count: &mut u32) {
-        *count = self.device.modes().len() as u32 * 2;
-    }
-
-    pub fn get_display_mode(&self, index: u32, mode: &mut DisplayMode) -> bool {
-        *mode = DisplayMode::default();
-        self.try_get_mode(index, mode) && !self.is_bad_mode(*mode)
-    }
-
-    fn is_bad_mode(&self, mode: DisplayMode) -> bool {
-        self.abilities.bad_mode_width() != 0 && mode.width >= self.abilities.bad_mode_width()
-    }
-
-    fn try_get_mode(&self, index: u32, mode: &mut DisplayMode) -> bool {
-        *mode = DisplayMode::default();
-        let modes = self.device.modes();
-        let count = modes.len() as u32;
-        if index >= count * 2 {
-            return false;
-        }
-        let output = modes[(index % count) as usize];
-        *mode = DisplayMode {
-            width: output.width,
-            height: output.height,
-            pixel_format: if index < count {
-                PixelFormat::X8R8G8B8
-            } else {
-                PixelFormat::R5G6B5
-            },
-        };
-        true
+    /** The modes of the monitor that the game can use. Listing them is slow, so ask once for all. */
+    pub fn display_modes(&self) -> Vec<DisplayMode> {
+        let bad_width = self.abilities.bad_mode_width();
+        self.device
+            .modes()
+            .into_iter()
+            .filter(|mode| bad_width == 0 || mode.width < bad_width)
+            .map(|mode| DisplayMode {
+                width: mode.width,
+                height: mode.height,
+                pixel_format: PixelFormat::X8R8G8B8,
+            })
+            .collect()
     }
 
     pub fn create_buffers(

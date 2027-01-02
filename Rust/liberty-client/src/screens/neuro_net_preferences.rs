@@ -2198,22 +2198,12 @@ impl NeuroNetPreferences {
         }
     }
     pub fn find_resolutions(&self) {
-        let pipeline = RenderHost::pipeline();
-        let pipeline = pipeline.borrow();
-        let mut count = 0;
-        pipeline.get_display_mode_count(&mut count);
         let mut resolutions = Vec::new();
-        for mode_index in 0..count {
-            let mut display_mode = liberty_graphics::DisplayMode::default();
-            if !pipeline.get_display_mode(mode_index, &mut display_mode)
-                || display_mode.pixel_format.bits() != 32
-            {
-                continue;
-            }
+        for mode in RenderHost::pipeline().borrow().display_modes() {
             let resolution = PreferenceResolution {
-                width: display_mode.width,
-                height: display_mode.height,
-                bits_per_pixel: 32,
+                width: mode.width,
+                height: mode.height,
+                bits_per_pixel: mode.pixel_format.bits(),
             };
             if !resolutions.contains(&resolution) {
                 resolutions.push(resolution);
