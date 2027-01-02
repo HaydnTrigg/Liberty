@@ -9,7 +9,7 @@ use crate::text::AsciiCase;
 
 pub(crate) const RECORD_SIZE: usize = 44;
 
-pub(crate) const NAME_OFFSET_FIELD: usize = 4;
+const NAME_OFFSET_FIELD: usize = 4;
 
 const NEXT_OFFSET_FIELD: usize = 0;
 const ATTRIBUTES_FIELD: usize = 8;

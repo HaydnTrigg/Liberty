@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use super::UtfEntry;
-use super::utf_entry::{NAME_OFFSET_FIELD, RECORD_SIZE};
+use super::utf_entry::RECORD_SIZE;
 use crate::file_systems::{DataFile, FileSystem};
 
 const SIGNATURE: u32 = b'U' as u32 | (b'T' as u32) << 8 | (b'F' as u32) << 16 | (b' ' as u32) << 24;
@@ -13,7 +13,6 @@ const DIRECTORY_SIZE_FIELD: usize = 12;
 const NAMES_OFFSET_FIELD: usize = 24;
 const NAMES_SIZE_FIELD: usize = 28;
 const DATA_START_FIELD: usize = 36;
-const ROOT_NAME_OFFSET: u32 = 1;
 
 #[derive(Debug)]
 pub(crate) struct ArchiveData {
@@ -78,7 +77,6 @@ fn read_directory(handle: Arc<DataFile>, start: i64, length: i64) -> Option<UtfA
     let mut directory = vec![0u8; directory_size as usize];
     if archive.read_at(directory_offset as i64, &mut directory) != directory.len() as i32
         || directory.len() < RECORD_SIZE
-        || u32_at(&directory, NAME_OFFSET_FIELD) != ROOT_NAME_OFFSET
     {
         return None;
     }
