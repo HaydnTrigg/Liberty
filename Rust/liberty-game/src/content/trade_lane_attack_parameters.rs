@@ -5,6 +5,7 @@ use crate::common::ReputationGroupId;
 use crate::content::DirectiveList;
 use crate::content::Factions;
 use crate::content::NpcDespawnTime;
+use crate::content::NpcDirectives;
 use crate::content::NpcNameInfo;
 use crate::content::NpcNames;
 use crate::content::NpcObjectInfo;
@@ -30,6 +31,7 @@ use crate::content::random_encounter_parameters_spawn;
 use crate::content::space::NpcArrivals;
 use crate::content::space::NpcGroups;
 use crate::server::ShipAiDirectivePriority;
+use crate::server::ShipAiSquadWait;
 use crate::server::space::SpaceObjects;
 use glam::{Affine3, Mat3, Vec3};
 use std::any::Any;
@@ -53,6 +55,7 @@ pub struct TradeLaneAttackParameters {
 
 impl TradeLaneAttackParameters {
     pub const NAME: &str = "TLParams";
+    pub const ARRIVAL_RANGE: f32 = 2000.0;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -149,9 +152,7 @@ impl TradeLaneAttackParameters {
                 *info.base.base.reputation.object.borrow_mut() = object;
             }
             info.level.set(ship_archetype.level.get());
-            if ship_index == 0 {
-                info.base.directives.copy_from(directives);
-            }
+            info.base.directives.copy_from(directives);
             ships.push(info);
             ship_index += 1;
         }
@@ -192,8 +193,14 @@ impl TradeLaneAttackParameters {
         NpcArrivals::set_npc_route(&self.required_system(), &behavior.route, &leader);
         let formation = group.formation.borrow().clone();
         NpcGroups::form_up_ships(&ships, formation, spawn);
+        let mut created = Vec::new();
         self.required_system()
-            .create_ships(&ships, ObjectId::none(), None);
+            .create_ships(&ships, ObjectId::none(), Some(&mut created));
+        for ship in &created {
+            NpcDelayDirective::resume_squad_wait(&(ship.clone() as Rc<dyn NpcDirectives>));
+        }
+        #[cfg(feature = "testing")]
+        crate::TestServer::lane_attackers(&created);
         Self::delete_ships(&ships);
     }
 }
@@ -288,6 +295,8 @@ impl RandomEncounterParameters for TradeLaneAttackParameters {
             .downcast::<NpcDelayDirective>()
             .unwrap_or_else(|_| panic!("Specified cast is not valid."));
         directive.set_delay(25.0);
+        *directive.operation.squad_wait.borrow_mut() =
+            Some(ShipAiSquadWait::new(Self::ARRIVAL_RANGE));
         directive
             .operation
             .base

@@ -10,6 +10,7 @@ every case runs. The names:
 
     tradelanes                        every trade lane (tests/tradelanes.py)
     tradelanes:li01                   New York's lanes
+    laneattacks                       a forced trade lane attack whose attackers must come, per seed (tests/laneattacks.py)
     missions                          every mission case (tests/missions.py)
     missions:generic                  each mission type twice from Planet Manhattan
     missions:li01                     a mission of a random type from every base of New York that offers them
@@ -74,6 +75,7 @@ import deaths
 import docking
 import friendlyfire
 import gates
+import laneattacks
 import missions
 import server
 import story
@@ -153,7 +155,7 @@ def main():
         sys.exit(f"no DATA folder in {client.REPOSITORY}")
     cases = selected(tradelanes.cases(options) + missions.cases(options) + trading.cases(options)
                      + wrecks.cases(options)
-                     + deaths.cases(options) + docking.cases(options) + bases.cases(options) + gates.cases(options) + friendlyfire.cases(options) + contraband.cases(options) + collisions.cases(options) + story.cases(options), options.selectors)
+                     + deaths.cases(options) + docking.cases(options) + bases.cases(options) + gates.cases(options) + friendlyfire.cases(options) + contraband.cases(options) + collisions.cases(options) + laneattacks.cases(options) + story.cases(options), options.selectors)
     if options.list:
         for case in cases:
             print(case.name)
