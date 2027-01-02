@@ -22,6 +22,7 @@ use crate::interface::KeyMap;
 use crate::interface::UserCommand;
 use crate::interface::WindowManager;
 use crate::screens::Player;
+use crate::test::AccountIdRoute;
 use crate::test::AlchemyRoute;
 use crate::test::AttitudeRoute;
 use crate::test::AudioRoute;
@@ -236,6 +237,7 @@ impl TestDriver {
         MultiplayerNewCharacterRoute::ROUTE,
         MultiplayerPreviewRoute::ROUTE,
         MultiplayerMenuRoute::ROUTE,
+        AccountIdRoute::ROUTE,
         AttitudeRoute::ROUTE,
         AttitudeRoute::MULTIPLAYER,
         PauseRoute::ROUTE,

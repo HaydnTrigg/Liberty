@@ -142,22 +142,41 @@ impl PlayerAccount {
             return false;
         }
         machine_hash.compute_value();
-        let raw_key = machine_hash.as_string();
+        *key = PlayerAccount::text_key_from(&machine_hash.as_string());
+        true
+    }
+    pub fn text_key_from(raw_key: &str) -> String {
         let check_hash = MD5Hash::new();
-        PlayerAccount::add_string(&check_hash, &raw_key);
+        PlayerAccount::add_string(&check_hash, raw_key);
         check_hash.compute_value();
-        *key = raw_key;
+        let mut key = raw_key.to_string();
         key.push('-');
         let hash: Vec<char> = check_hash.as_string().chars().collect();
         key.extend(&hash[hash.len() - PlayerAccount::KEY_CHECK_LENGTH as usize..]);
-        true
+        key
+    }
+    pub fn text_key() -> Option<String> {
+        PlayerAccount::read_store()?
+            .get(PlayerAccount::TEXT_KEY_NAME)
+            .cloned()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn export_text_key(key: &str) -> Option<String> {
+        let path = PlayerAccount::export_path()?;
+        FileSystem::replace_all_bytes(&path, key.as_bytes()).ok()?;
+        Some(path)
+    }
+    #[cfg(target_arch = "wasm32")]
+    pub fn export_text_key(key: &str) -> Option<String> {
+        liberty_platform::web::download(PlayerAccount::EXPORT_FILE_NAME, key.as_bytes());
+        Some(PlayerAccount::EXPORT_FILE_NAME.to_string())
     }
     pub fn set_text_key(key: &mut str) -> bool {
         if !PlayerAccount::is_key_valid(key) {
             return false;
         }
         let mut store = PlayerAccount::read_store().unwrap_or_default();
-        store.insert("InstallKey".to_string(), key.to_owned());
+        store.insert(PlayerAccount::TEXT_KEY_NAME.to_string(), key.to_owned());
         let name = MD5Hash::new();
         PlayerAccount::add_string(&name, key);
         name.compute_value();
@@ -228,9 +247,15 @@ impl PlayerAccount {
 impl PlayerAccount {
     const STORE_FILE_NAME: &str = "Account.ini";
     const STORE_SECTION: &str = "Account";
+    const TEXT_KEY_NAME: &str = "InstallKey";
+    const EXPORT_FILE_NAME: &str = "AccountID.txt";
     fn store_path() -> Option<String> {
         UserFolders::get(UserFolder::LocalData)
             .map(|folder| FileSystem::join(&folder, PlayerAccount::STORE_FILE_NAME))
+    }
+    pub fn export_path() -> Option<String> {
+        UserFolders::get(UserFolder::LocalData)
+            .map(|folder| FileSystem::join(&folder, PlayerAccount::EXPORT_FILE_NAME))
     }
     fn read_store() -> Option<IndexMap<String, String>> {
         let bytes = FileSystem::read_all_bytes(&PlayerAccount::store_path()?).ok()?;

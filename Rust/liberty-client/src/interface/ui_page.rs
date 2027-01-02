@@ -836,14 +836,31 @@ impl UIPagePageLoader {
             }
 
             if result {
-                let mut page_controls: Vec<Option<Rc<UIPageControlDescription>>> =
-                    controls.iter().cloned().map(Some).collect();
-                page_controls.push(None);
-                *self.page.controls.borrow_mut() = Some(page_controls);
+                self.publish(&controls);
             }
         }
 
         result
+    }
+    pub fn add_button(&self, name: &str, bounds: ControlBounds, message: i32, ids: StringId) {
+        let mut controls = self.controls.borrow_mut();
+        let button_parameters = UIPage::add_control(
+            &mut controls,
+            "UITextMsgButton".to_string(),
+            name.to_string(),
+            bounds,
+            UIPageTextMessageButtonParameters::new,
+        );
+        button_parameters.message.set(message);
+        button_parameters.ids.set(ids);
+        *button_parameters.model.borrow_mut() = Some(UIPage::DEFAULT_MODEL.to_string());
+        self.publish(&controls);
+    }
+    fn publish(&self, controls: &[Rc<UIPageControlDescription>]) {
+        let mut page_controls: Vec<Option<Rc<UIPageControlDescription>>> =
+            controls.iter().cloned().map(Some).collect();
+        page_controls.push(None);
+        *self.page.controls.borrow_mut() = Some(page_controls);
     }
 }
 

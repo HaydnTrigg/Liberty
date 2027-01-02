@@ -10,6 +10,7 @@ use crate::common::Mouse;
 use crate::common::ResourceStrings;
 use crate::common::TextAlignment;
 use crate::interface::BaseRichTextWindow;
+use crate::interface::ControlBounds;
 use crate::interface::EventIHandler;
 use crate::interface::IWindowSetup;
 use crate::interface::InterfaceColors;
@@ -182,6 +183,22 @@ impl PageServerSelect {
     const IDS_LOCKED_LEGEND: StringId = StringId(393338);
     const IDS_INTERNET_AND_LAN: StringId = StringId(393710);
     const IDS_PASSWORD_PROMPT: StringId = StringId(393329);
+    const IDS_ACCOUNT_ID: StringId = StringId(393712);
+    const IDS_ACCOUNT_ID_TIP: StringId = StringId(2493);
+    const ACCOUNT_ID_BOUNDS: ControlBounds = ControlBounds {
+        x: 0.28777084,
+        y: 0.3875,
+        width: 0.3125,
+        height: 0.065104164,
+    };
+    pub fn add_controls(&self) {
+        self.loader.add_button(
+            "AccountID",
+            Self::ACCOUNT_ID_BOUNDS,
+            ServerPageButton::Account.0,
+            Self::IDS_ACCOUNT_ID,
+        );
+    }
     fn initial_server_greater() -> Vec<ServerCompare> {
         vec![
             Rc::new(Self::server_greater_name),
@@ -342,6 +359,11 @@ impl PageServerSelect {
             .base_rich_text_window_base()
             .frozen
             .set(frozen);
+        controls
+            .account
+            .base_rich_text_window_base()
+            .frozen
+            .set(frozen);
     }
     pub fn hide_windows(&self) {
         let controls = self.controls();
@@ -383,6 +405,7 @@ impl PageServerSelect {
         Intro::set_offset(&controls.set_filter.window_control_rc(), right);
         Intro::set_offset(&controls.connect.window_control_rc(), left);
         Intro::set_offset(&controls.refresh.window_control_rc(), left);
+        Intro::set_offset(&controls.account.window_control_rc(), left);
         controls
             .server_info_box
             .move_to(self.server_info_box_position.get() + left);
@@ -747,6 +770,11 @@ impl PageServerSelect {
             .base_rich_text_window_base()
             .has_tip
             .set(value);
+        controls
+            .account
+            .base_rich_text_window_base()
+            .has_tip
+            .set(value);
     }
     pub fn close(&self) {
         self.closing.set(true);
@@ -758,6 +786,7 @@ impl PageServerSelect {
         controls.main_menu.enabled.set(false);
         controls.set_filter.enabled.set(false);
         controls.refresh.enabled.set(false);
+        controls.account.enabled.set(false);
         self.freeze_buttons(true);
         InterfaceSound::play(InterfaceSoundId::MotionSwish);
         self.set_tips(false);
@@ -993,6 +1022,12 @@ impl Window3D for PageServerSelect {
             .tip
             .text_id
             .set(Self::IDS_FILTER_TIP);
+        controls
+            .account
+            .base_rich_text_window_base()
+            .tip
+            .text_id
+            .set(Self::IDS_ACCOUNT_ID_TIP);
         controls
             .server_details
             .base_rich_text_window_base()
@@ -1243,6 +1278,7 @@ impl Window3D for PageServerSelect {
                 Intro::set_offset(&controls.set_filter.window_control_rc(), none);
                 Intro::set_offset(&controls.connect.window_control_rc(), none);
                 Intro::set_offset(&controls.refresh.window_control_rc(), none);
+                Intro::set_offset(&controls.account.window_control_rc(), none);
                 controls
                     .server_info_box
                     .move_to(self.server_info_box_position.get());
@@ -1273,6 +1309,7 @@ impl Window3D for PageServerSelect {
                 controls.set_filter.hide();
                 controls.connect.hide();
                 controls.refresh.hide();
+                controls.account.hide();
                 controls.server_info_box.hide();
                 controls.server_select_box.hide();
                 controls.version.hide();
@@ -1281,6 +1318,8 @@ impl Window3D for PageServerSelect {
                 } else if self.choice.get() == PageChoice::Next {
                     self.next_state.set(IntroState::Login);
                     LoadingScreen::show();
+                } else if self.choice.get() == PageChoice::Account {
+                    self.next_state.set(IntroState::Account);
                 }
                 self.closing.set(false);
             }
@@ -1320,6 +1359,11 @@ impl Window3D for PageServerSelect {
                 }
                 ServerPageButton::Refresh => {
                     self.refresh_servers();
+                    return false;
+                }
+                ServerPageButton::Account => {
+                    self.close();
+                    self.choice.set(PageChoice::Account);
                     return false;
                 }
                 ServerPageButton::Connect => {
@@ -1469,6 +1513,7 @@ pub struct PageServerSelectControlSet {
     pub server_details: Rc<dyn RichTextWindow>,
     pub list_server_status: Rc<dyn RichTextWindow>,
     pub refresh: Rc<UITextMessageButton>,
+    pub account: Rc<UITextMessageButton>,
     pub title: Rc<dyn RichTextWindow>,
     pub server_info_box: Rc<dyn Window3D>,
     pub server_select_box: Rc<dyn Window3D>,
@@ -1487,6 +1532,7 @@ impl PageServerSelectControlSet {
         let server_details = page.require_window::<dyn RichTextWindow>("ServerDetails");
         let list_server_status = page.require_window::<dyn RichTextWindow>("ListServerStatus");
         let refresh = page.require_window::<UITextMessageButton>("Refresh");
+        let account = page.require_window::<UITextMessageButton>("AccountID");
         let title = page.require_window::<dyn RichTextWindow>("Title");
         let server_info_box = page.require_window::<dyn Window3D>("ServerInfoBox");
         let server_select_box = page.require_window::<dyn Window3D>("ServerSelectBox");
@@ -1508,6 +1554,7 @@ impl PageServerSelectControlSet {
             server_details,
             list_server_status,
             refresh,
+            account,
             title,
             server_info_box,
             server_select_box,

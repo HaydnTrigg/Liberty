@@ -462,6 +462,7 @@ impl IntroFocus {
                         .loader
                         .load(Some("Interface\\intro\\PAGE_ServerSelect.page"))
                     {
+                        page.add_controls();
                         self.open_window(page_window);
                         Intro::set_in_server_select(true);
                     } else {
@@ -484,6 +485,7 @@ impl IntroFocus {
                         .loader
                         .load(Some("Interface\\intro\\PAGE_AccountSelect.page"))
                     {
+                        page.add_controls();
                         self.open_window(page_window);
                     } else {
                         self.state.set(IntroState::Menu);

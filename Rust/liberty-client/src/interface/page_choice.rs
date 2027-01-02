@@ -5,4 +5,5 @@ pub enum PageChoice {
     #[default]
     None = 0,
     Next = 1,
+    Account = 2,
 }
