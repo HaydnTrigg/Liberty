@@ -71,6 +71,7 @@ use crate::test::MultiplayerTradeRoute;
 use crate::test::NetworkQualityRoute;
 use crate::test::NeuroNetWindowsRoute;
 use crate::test::NewGameRoute;
+use crate::test::OptionRowsRoute;
 use crate::test::PauseRoute;
 use crate::test::RamRoute;
 use crate::test::RelocateRoute;
@@ -250,6 +251,7 @@ impl TestDriver {
         CockpitRoute::ROUTE,
         NetworkQualityRoute::ROUTE,
         NetworkQualityRoute::MULTIPLAYER,
+        OptionRowsRoute::ROUTE,
         FormationJitterRoute::MULTIPLAYER,
         FormationJitterRoute::LEAD,
         BenchmarkRoute::ROUTE,

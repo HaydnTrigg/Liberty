@@ -351,7 +351,7 @@ impl NeuroNetPreferences {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    fn controls(&self) -> Rc<NeuroNetPreferencesControlSet> {
+    pub fn controls(&self) -> Rc<NeuroNetPreferencesControlSet> {
         current(&self.controls).expect("The preferences window has no controls.")
     }
     fn show_page_frame(controls: &NeuroNetPreferencesControlSet, shown: bool) {
@@ -3278,10 +3278,9 @@ impl NeuroNetPreferencesControlSet {
                 center,
                 false,
             ));
-            let choice_y = index as f32 * 0.035;
             let cycle = window.create_cycle(
                 Some(&format!("opt_cycle {index}")),
-                Vec3::new(0.415, 0.219 - choice_y, -1.0),
+                Vec3::new(0.415, row_y + 0.014, -1.0),
                 0.012,
                 0.025,
                 ScrollRange {
@@ -3295,7 +3294,7 @@ impl NeuroNetPreferencesControlSet {
             let choice_box = |name: &str, x: f32, width: f32| {
                 window.create_wire_static(
                     Some(&format!("{name} {index}")),
-                    Vec3::new(x, 0.412 - choice_y * 2.0, -1.0),
+                    Vec3::new(x, (row_y + 0.001) * 2.0, -1.0),
                     Vec3::new(width, 0.025, 0.0),
                     false,
                     StringId::None,
@@ -3309,7 +3308,7 @@ impl NeuroNetPreferencesControlSet {
             let text = make_text(
                 &format!("opt_cycleText {index}"),
                 "ItemName",
-                Vec3::new(0.301, 0.202 - choice_y, 0.0),
+                Vec3::new(0.301, row_y - 0.003, 0.0),
                 0.219,
                 0.03,
                 StringId::None,

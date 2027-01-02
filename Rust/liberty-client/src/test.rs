@@ -103,6 +103,8 @@ mod neuro_net_windows_route;
 #[cfg(feature = "testing")]
 mod new_game_route;
 #[cfg(feature = "testing")]
+mod option_rows_route;
+#[cfg(feature = "testing")]
 mod packet_delay;
 #[cfg(feature = "testing")]
 mod patrol;
@@ -262,6 +264,8 @@ pub use network_quality_route::*;
 pub use neuro_net_windows_route::*;
 #[cfg(feature = "testing")]
 pub use new_game_route::*;
+#[cfg(feature = "testing")]
+pub use option_rows_route::*;
 #[cfg(feature = "testing")]
 pub use packet_delay::*;
 #[cfg(feature = "testing")]
