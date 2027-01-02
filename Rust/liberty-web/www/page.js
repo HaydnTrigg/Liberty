@@ -1,7 +1,7 @@
 import { attachAudio } from "./audio.js";
 
 const element = id => document.getElementById(id);
-const [stage, screen, panel, text, progress] = ["stage", "screen", "panel", "text", "progress"].map(element);
+const [stage, screen, panel, text, progress, notice] = ["stage", "screen", "panel", "text", "progress", "notice"].map(element);
 const buttons = ["play", "download", "update", "reload", "replace"].map(element);
 const parameters = new URLSearchParams(location.search);
 const size = { width: screen.width, height: screen.height };
@@ -77,6 +77,8 @@ const resize = ({ width, height }) => {
         screen.height = height;
     }
 };
+
+const SOFTWARE_ADAPTER = /swiftshader|llvmpipe|lavapipe|softpipe|warp|basic render|software/i;
 
 const WIREFRAME_VERTEX = "attribute vec2 position; uniform vec2 scale; void main() { gl_Position = vec4(position * scale, 0.0, 1.0); }";
 const WIREFRAME_FRAGMENT = "precision mediump float; void main() { gl_FragColor = vec4(0.2); }";
@@ -289,13 +291,28 @@ const listen = () => {
     element("replace").addEventListener("click", () => send({ kind: "replace" }));
 };
 
+const checkAdapter = adapter => {
+    const info = adapter.info ?? {};
+    const { vendor, architecture, device, description } = info;
+    const fallback = Boolean(info.isFallbackAdapter || adapter.isFallbackAdapter);
+    const name = [vendor, architecture, device, description].filter(Boolean).join(" ");
+    const software = fallback || SOFTWARE_ADAPTER.test(name);
+    console.info("Liberty: graphics adapter", { vendor, architecture, device, description, fallback, software });
+    if (software) {
+        element("adapter").textContent = name || "unknown adapter";
+        notice.hidden = false;
+    }
+};
+
 const missing = async () => {
     if (!isSecureContext) {
         return "Liberty needs a secure page. Open it with an https:// address.";
     }
-    if (!navigator.gpu || !await navigator.gpu.requestAdapter()) {
+    const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
+    if (!adapter) {
         return "Liberty needs WebGPU, which this browser does not offer on this computer. Use a current version of Chrome, Edge, Firefox or Safari.";
     }
+    checkAdapter(adapter);
     if (!navigator.storage?.getDirectory || !screen.transferControlToOffscreen) {
         return "Liberty needs the origin private file system and OffscreenCanvas, which this browser does not offer. A private window can be the reason.";
     }

@@ -19,4 +19,5 @@ details { margin-top: 1rem; color: #7d97a5; font-size: 0.85rem; }
 summary { cursor: pointer; }
 details > div { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; align-items: center; margin-top: 0.75rem; }
 select { padding: 0.2rem; border: 1px solid #4fb3d9; border-radius: 4px; background: #14213d; color: inherit; font: inherit; }
+#notice { margin: 1rem 0 0; color: #f2c94c; font-size: 0.9rem; }
 [hidden] { display: none; }
