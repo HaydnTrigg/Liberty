@@ -6,6 +6,7 @@ use crate::common::Required;
 use crate::common::ResourceStrings;
 use crate::common::WString;
 use crate::interface::BaseRichTextWindow;
+use crate::interface::ButtonControl;
 use crate::interface::EventIHandler;
 use crate::interface::IWindowSetup;
 use crate::interface::InterfaceColors;
@@ -38,6 +39,7 @@ use crate::interface::WindowControl;
 use crate::interface::WindowManager;
 use crate::screens::GeneralDialogs;
 use crate::screens::NeuroNetLoadSave;
+use crate::screens::same_object;
 use glam::Vec3;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
@@ -542,6 +544,17 @@ impl Window3D for PageCharacterSelectSingle {
         EventIHandler::add(self, UserCommand::Cancel);
 
         let controls = self.controls();
+        if NeuroNetLoadSave::OFFERS_DOWNLOADS {
+            let origin = controls.times.window3d_base().transform.get().translation;
+            let column_width = NeuroNetLoadSave::make_download_column(
+                controls.descriptions.as_ref(),
+                controls.times.as_ref(),
+                origin.z,
+            );
+            controls
+                .times
+                .move_to(origin - Vec3::new(column_width, 0.0, 0.0));
+        }
         controls.scroll.set_colors(
             InterfaceColors::light_blue_alpha(),
             InterfaceColors::light_blue_alpha(),
@@ -635,6 +648,11 @@ impl Window3D for PageCharacterSelectSingle {
         self.window3d_base().active.set(false);
         self.window3d_base().visible.set(false);
         Intro::close_children(&self.window3d_rc());
+        if let Some(controls) = self.controls.borrow().as_ref() {
+            for button in &controls.downloads {
+                button.delete();
+            }
+        }
         crate::interface::ui_page_master_window_on_close(self);
         EventIHandler::remove(self, UserCommand::Cancel);
         *self.controls.borrow_mut() = None;
@@ -652,6 +670,9 @@ impl Window3D for PageCharacterSelectSingle {
         }
         controls.descriptions.set_blink_line(over);
         controls.times.set_blink_line(over);
+        if NeuroNetLoadSave::OFFERS_DOWNLOADS {
+            NeuroNetLoadSave::place_downloads(controls.times.as_ref(), &controls.downloads);
+        }
 
         if self.time.get() < 1.0 && !self.closing.get() {
             let mut time = self.time.get();
@@ -709,7 +730,7 @@ impl Window3D for PageCharacterSelectSingle {
     fn handle_command(
         &self,
         command: WindowCommand,
-        _sender: Option<&Rc<dyn WindowControl>>,
+        sender: Option<&Rc<dyn WindowControl>>,
         value: i32,
     ) -> bool {
         if command == WindowCommand::TextMessageButtonClicked {
@@ -797,6 +818,20 @@ impl Window3D for PageCharacterSelectSingle {
                 }
                 return true;
             }
+            WindowCommand::ButtonClicked => {
+                let controls = self.controls();
+                if let Some(line) = controls
+                    .downloads
+                    .iter()
+                    .position(|button| same_object(sender, Some(button)))
+                    && let Some(character) = controls
+                        .descriptions
+                        .get_value(controls.descriptions.list_box_base().top.get() + line as i32)
+                {
+                    NeuroNetLoadSave::download(&character);
+                }
+                return true;
+            }
             WindowCommand::ScrollMoved => {
                 let controls = self.controls();
                 controls
@@ -866,6 +901,7 @@ pub struct PageCharacterSelectSingleControlSet {
     pub location_label: Rc<dyn RichTextWindow>,
     pub ship_label: Rc<dyn RichTextWindow>,
     pub title: Rc<dyn RichTextWindow>,
+    pub downloads: Vec<Rc<dyn ButtonControl>>,
 }
 
 impl PageCharacterSelectSingleControlSet {
@@ -902,6 +938,10 @@ impl PageCharacterSelectSingleControlSet {
             location_label,
             ship_label,
             title,
+            downloads: NeuroNetLoadSave::create_downloads(
+                &page.window3d_rc(),
+                PageCharacterSelectSingle::LINES,
+            ),
         })
     }
     pub fn rc(&self) -> Rc<Self> {

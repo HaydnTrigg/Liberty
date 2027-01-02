@@ -2,6 +2,7 @@ use crate::ClientMain;
 use crate::LoginManager;
 use crate::Modal;
 use crate::WaitResult;
+use crate::common::Font;
 use crate::common::Mouse;
 use crate::common::ResourceStrings;
 use crate::common::ScreenFade;
@@ -9,6 +10,7 @@ use crate::common::TextAlignment;
 use crate::common::utf16_length;
 use crate::common::utf16_prefix;
 use crate::interface::ButtonControl;
+use crate::interface::ButtonControlBase;
 use crate::interface::ButtonSpec;
 use crate::interface::ControlNotification;
 use crate::interface::EventIHandler;
@@ -49,6 +51,7 @@ use crate::screens::current;
 use crate::screens::element;
 use crate::screens::same_object;
 use glam::{Mat3, Vec3};
+use liberty_files::file_systems::FileSystem;
 use liberty_game::ResourceFormat;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
@@ -58,6 +61,7 @@ use liberty_game::common::StringId;
 use liberty_game::common::TextConversions;
 use liberty_game::common::Universe;
 use liberty_game::server::CharacterSetCharacterInfo;
+use liberty_game::server::players::PlayerFiles;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -123,6 +127,7 @@ impl NeuroNetLoadSave {
     pub const TIP_MAIN_MENU: StringId = StringId(1423);
     pub const TIP_RESUME_GAME: StringId = StringId(1424);
     pub const TIP_DESCRIPTION: StringId = StringId(1430);
+    pub const TIP_DOWNLOAD: StringId = StringId(2499);
     pub const MAX_DESCRIPTION_LENGTH: i32 = 30;
     const MAX_SAVED_DESCRIPTION_LENGTH: i32 = 31;
     pub const LOCATION_FIELD: i32 = 0;
@@ -130,6 +135,10 @@ impl NeuroNetLoadSave {
     pub const RANK_FIELD: i32 = 2;
     pub const SHIP_FIELD: i32 = 3;
     pub const INFORMATION_FIELD_COUNT: i32 = 4;
+    pub const OFFERS_DOWNLOADS: bool = cfg!(target_arch = "wasm32");
+    const DOWNLOAD_COLUMN_WIDTH: f32 = 0.035;
+    const DESCRIPTION_GAP: f32 = 0.008;
+    const FRAME_DEPTH: f32 = -1.05;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -439,6 +448,94 @@ impl NeuroNetLoadSave {
         }
         Log::error(&format!("Invalid index {index} for savegame"));
     }
+    pub fn download(character: &CharacterSetCharacterInfo) {
+        let file = current(&character.id).file_name();
+        let account =
+            PlayerFiles::get_account_path(&LoginManager::instance().account_name.borrow());
+        let path = PlayerFiles::make_path(Some(&account), Some(&file), None);
+        match FileSystem::read_all_bytes(&path) {
+            Ok(bytes) => offer_download(&file, &bytes),
+            Err(error) => Log::error(&format!("Failed to read {path}: {error}")),
+        }
+    }
+    pub fn create_downloads(parent: &Rc<dyn Window3D>, count: i32) -> Vec<Rc<dyn ButtonControl>> {
+        if !Self::OFFERS_DOWNLOADS {
+            return Vec::new();
+        }
+        (0..count)
+            .map(|_| {
+                let button = WindowManager::require_new_window::<ButtonControlBase>(
+                    Some("LoadSave_Download"),
+                    "ButtonControl",
+                    Some(parent),
+                    None,
+                );
+                button.initialize(
+                    ButtonSpec {
+                        model: Some("interface\\multiplayer\\trade\\TRADE_down_arrow.3db"),
+                        toggled_model: None,
+                        sound: None,
+                        event_name: None,
+                        offset: Vec3::ZERO,
+                        hardpoint: None,
+                        size: Vec3::new(0.012, 0.009, 0.0),
+                        no_mesh_render: false,
+                        no_color_change: false,
+                        tool_tip: Self::TIP_DOWNLOAD,
+                        toggled_tool_tip: StringId::None,
+                    },
+                    UserCommand::None,
+                );
+                button as Rc<dyn ButtonControl>
+            })
+            .collect()
+    }
+    fn at_depth(width: f32, depth: f32) -> f32 {
+        width * depth / Self::FRAME_DEPTH
+    }
+    pub fn make_download_column(
+        descriptions: &dyn ListBox,
+        times: &dyn ListBox,
+        depth: f32,
+    ) -> f32 {
+        let column_width = Self::at_depth(Self::DOWNLOAD_COLUMN_WIDTH, depth);
+        let descriptions = descriptions.list_box_base();
+        descriptions
+            .width
+            .set(descriptions.width.get() - column_width);
+        descriptions
+            .text_margin
+            .set(Self::at_depth(Self::DESCRIPTION_GAP, depth));
+        let times = times.list_box_base();
+        times.width.set(times.width.get() + column_width);
+        times.text_margin.set(column_width);
+        column_width
+    }
+    pub fn place_downloads(times: &dyn ListBox, downloads: &[Rc<dyn ButtonControl>]) {
+        let origin = times.window3d_base().transform.get().translation;
+        let column_width = Self::at_depth(Self::DOWNLOAD_COLUMN_WIDTH, origin.z);
+        let list = times.list_box_base();
+        let line_height = times.required_list_font().get_height() as f32
+            / Font::size_to_screen(0.0, 1.0, origin.z).y.abs();
+        for (line, button) in (0..).zip(downloads) {
+            button.set_shown(
+                times.window3d_base().visible.get() && list.top.get() + line < list.count.get(),
+            );
+            let parent = button
+                .window3d_base()
+                .parent()
+                .map_or(Vec3::ZERO, |parent| {
+                    parent.window3d_base().transform.get().translation
+                });
+            let center = origin
+                + Vec3::new(
+                    list.width.get() - column_width / 2.0,
+                    -(line as f32 + 0.5) * line_height,
+                    0.0,
+                );
+            button.set_offset(center * (Self::FRAME_DEPTH / origin.z) - parent);
+        }
+    }
     pub fn open(mode: LoadSaveMode) {
         if WindowManager::find_by_type(Some("NN_LoadSave")).is_none() {
             let setup: Rc<dyn IWindowSetup> = LoadSaveSetup::new(mode);
@@ -589,6 +686,9 @@ impl Window3D for NeuroNetLoadSave {
     }
     fn update(&self) {
         window3d_update(self);
+        if Self::OFFERS_DOWNLOADS {
+            Self::place_downloads(self.time_list.as_ref(), &self.controls().downloads);
+        }
         let description_list = self.description_list.list_box_base();
         let time_list = self.time_list.list_box_base();
         if self.question.get() != NeuroNetLoadSaveLoadSaveQuestion::QuestionMainMenu {
@@ -719,6 +819,18 @@ impl WindowControl for NeuroNetLoadSave {
                     if controls.resume.enabled() {
                         self.close();
                     }
+                } else if let Some(line) = controls
+                    .downloads
+                    .iter()
+                    .position(|button| same_object(sender, Some(button)))
+                {
+                    Self::download(
+                        &element(
+                            &self.entries,
+                            self.description_list.list_box_base().top.get() + line as i32,
+                        )
+                        .character,
+                    );
                 } else if !same_object(sender, controls.description_button.as_ref()) {
                     if same_object(sender, Some(&controls.close_button)) {
                         self.close();
@@ -777,6 +889,14 @@ pub enum NeuroNetLoadSaveLoadSaveQuestion {
     QuestionError = 3,
     QuestionOverwrite = 4,
 }
+
+#[cfg(target_arch = "wasm32")]
+fn offer_download(name: &str, bytes: &[u8]) {
+    liberty_platform::web::download(name, bytes);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn offer_download(_name: &str, _bytes: &[u8]) {}
 
 fn show_and_capture(window: &Rc<dyn Window3D>) {
     let control = window.as_control().expect("Specified cast is not valid.");
@@ -857,6 +977,7 @@ pub struct NeuroNetLoadSaveControlSet {
     pub resume: Rc<NeuroNetLoadSaveLabeledButton>,
     pub buttons: Vec<Rc<NeuroNetLoadSaveLabeledButton>>,
     pub scroll: Rc<dyn UIScroll>,
+    pub downloads: Vec<Rc<dyn ButtonControl>>,
     pub description_button: Option<Rc<dyn ButtonControl>>,
     pub description_edit: Option<Rc<dyn RichTextEditWindow>>,
     pub information_titles: Vec<Rc<dyn TextControl>>,
@@ -885,7 +1006,7 @@ impl NeuroNetLoadSaveControlSet {
                 force_radius: 0,
             },
         );
-        let frame_position = Vec3::new(0.14, 0.0, -1.05);
+        let frame_position = Vec3::new(0.14, 0.0, NeuroNetLoadSave::FRAME_DEPTH);
         window.create_static(
             Some("LoadSave_Frame"),
             StaticSpec {
@@ -1195,6 +1316,18 @@ impl NeuroNetLoadSaveControlSet {
         window
             .time_list_offset
             .set(frame_position + Vec3::new(0.118, list_y, 0.0));
+        if NeuroNetLoadSave::OFFERS_DOWNLOADS {
+            let column_width = NeuroNetLoadSave::make_download_column(
+                window.description_list.as_ref(),
+                window.time_list.as_ref(),
+                NeuroNetLoadSave::FRAME_DEPTH,
+            );
+            window
+                .time_list_offset
+                .set(window.time_list_offset.get() - Vec3::new(column_width, 0.0, 0.0));
+        }
+        let downloads =
+            NeuroNetLoadSave::create_downloads(&parent, window.visible_line_count.get());
 
         let mut description_edit: Option<Rc<dyn RichTextEditWindow>> = None;
         let mut description_button = None;
@@ -1290,6 +1423,7 @@ impl NeuroNetLoadSaveControlSet {
             resume,
             buttons,
             scroll,
+            downloads,
             description_button,
             description_edit,
             information_titles,

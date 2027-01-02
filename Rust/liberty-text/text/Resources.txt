@@ -1362,6 +1362,7 @@ S 2494 Save this account ID and return to the options screen.
 S 2495 Save your account ID to a file.
 S 2497 Your account ID was saved to:\n%s
 S 2498 Your account ID was downloaded as %s.
+S 2499 Download this savegame as a file
 S 2500 >>> Objective strings
 S 2501 (Optional)
 S 2502  

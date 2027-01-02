@@ -50,6 +50,7 @@ pub struct ListBoxBase {
     pub items: Vec<Rc<StringReference>>,
     pub top: Cell<i32>,
     pub width: Cell<f32>,
+    pub text_margin: Cell<f32>,
     pub height: Cell<f32>,
     pub frame: Cell<bool>,
     pub grid: Cell<bool>,
@@ -86,6 +87,7 @@ impl ListBoxBase {
                 .collect(),
             top: Cell::new(0),
             width: Cell::new(0.0),
+            text_margin: Cell::new(0.0),
             height: Cell::new(0.0),
             frame: Cell::new(false),
             grid: Cell::new(false),
@@ -253,7 +255,8 @@ pub fn list_box_draw<This: ListBox + ?Sized>(this: &This) {
     let screen_origin = Font::to_screen(origin);
     let mut line_position = screen_origin;
     let extent = Font::size_to_screen(base.width.get(), base.height.get(), origin.z);
-    let max_width = FloatConversion::double_to_int((extent.x as f64).floor());
+    let text_width = Font::size_to_screen(base.width.get() - base.text_margin.get(), 0.0, origin.z);
+    let max_width = FloatConversion::double_to_int((text_width.x as f64).floor());
 
     let mut text_position = [0.0f32; 2];
     let mut last = base.top.get() + base.lines.get();

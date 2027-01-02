@@ -11,5 +11,6 @@ liberty_platform::open_enum! {
         EditCancelled = 61443,
         EditEntered = 61444,
         ScrollMoved = 61445,
+        ButtonClicked = 61446,
     }
 }

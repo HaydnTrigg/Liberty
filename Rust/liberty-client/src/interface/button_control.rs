@@ -348,6 +348,12 @@ pub fn button_control_click<This: ButtonControl + ?Sized>(this: &This) {
     let event = this.button_control_base().event.get();
     if event != UserCommand::None {
         KeyMap::send_event(event, false);
+    } else if let Some(parent) = this
+        .window3d_base()
+        .parent()
+        .filter(|parent| parent.as_control().is_none())
+    {
+        parent.handle_command(WindowCommand::ButtonClicked, this.as_control().as_ref(), 0);
     } else {
         this.notify_parent(ControlNotification::Clicked, 0);
     }
