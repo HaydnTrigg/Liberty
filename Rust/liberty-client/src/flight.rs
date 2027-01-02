@@ -1,5 +1,6 @@
 mod activate_mode;
 mod asteroid_billboards;
+mod asteroid_blocks;
 mod asteroid_field;
 mod asteroid_fields;
 mod asteroid_rendering;
@@ -207,6 +208,7 @@ mod weapon_groups;
 
 pub use activate_mode::*;
 pub use asteroid_billboards::*;
+pub use asteroid_blocks::*;
 pub use asteroid_field::*;
 pub use asteroid_fields::*;
 pub use asteroid_rendering::*;

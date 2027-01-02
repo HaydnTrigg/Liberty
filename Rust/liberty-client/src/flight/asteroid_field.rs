@@ -9,6 +9,8 @@ use crate::common::Rgb;
 use crate::common::ShapeMap;
 use crate::common::ShapeMapBase;
 use crate::flight::AsteroidBillboards;
+use crate::flight::AsteroidBlock;
+use crate::flight::AsteroidBlocks;
 use crate::flight::AsteroidFields;
 use crate::flight::AsteroidRendering;
 use crate::flight::CameraNebula;
@@ -19,9 +21,10 @@ use crate::flight::FieldVertex;
 use crate::flight::NebulaView;
 use crate::flight::NebulaeNebula;
 use crate::flight::PieceGroup;
-use glam::{Affine3, Mat3, Vec3};
+use glam::{Affine3, Mat3, Quat, Vec3};
 use indexmap::IndexMap;
 use liberty_engine::cameras::IRenderCamera;
+use liberty_engine::cameras::Visibility;
 use liberty_files::DataFolder;
 use liberty_files::ini::IniReader;
 use liberty_game::common::ArchetypeRoot;
@@ -34,6 +37,7 @@ use liberty_game::common::IniReaderExtensionsTrait;
 use liberty_game::common::Universe;
 use liberty_game::common::UniverseZone;
 use liberty_graphics::BlendFactor;
+use liberty_graphics::Instance;
 use liberty_graphics::Material;
 use liberty_graphics::PipelineVertexBuffer;
 use liberty_graphics::VertexBufferDescription;
@@ -45,8 +49,6 @@ use liberty_rendering::interop::RenderHost;
 use liberty_rendering::materials::MaterialBase;
 use std::cell::Cell;
 use std::cell::RefCell;
-use std::cmp::Ordering;
-use std::f32::consts::PI;
 use std::rc::Rc;
 use std::rc::Weak;
 
@@ -64,6 +66,9 @@ pub struct AsteroidField {
     pub material: RefCell<Option<Rc<dyn MaterialBase>>>,
     pub vertices: RefCell<Option<Vec<FieldVertex>>>,
     vertex_buffer: RefCell<PipelineVertexBuffer>,
+    blocks: RefCell<AsteroidBlocks>,
+    /** How far the asteroids of a block reach from its center. */
+    block_radius: Cell<f32>,
     pub indices: RefCell<Option<Vec<u16>>>,
     pub index_count: Cell<u32>,
     pub primitive_type: Cell<PrimitiveType>,
@@ -112,6 +117,8 @@ impl AsteroidField {
             material: RefCell::new(None),
             vertices: RefCell::new(None),
             vertex_buffer: RefCell::new(PipelineVertexBuffer::none()),
+            blocks: RefCell::new(AsteroidBlocks::default()),
+            block_radius: Cell::new(0.0),
             indices: RefCell::new(None),
             index_count: Cell::new(0),
             primitive_type: Cell::new(PrimitiveType::default()),
@@ -154,20 +161,6 @@ impl AsteroidField {
             .borrow()
             .clone()
             .expect("The asteroid field has no zone.")
-    }
-    pub fn cube_coordinate(coordinate: f32) -> i32 {
-        FloatConversion::float_to_int(if coordinate > 0.0 {
-            coordinate + 0.1
-        } else {
-            coordinate - 0.1
-        })
-    }
-    pub fn widen(value: i32, low: &mut i32, high: &mut i32) {
-        if value < *low {
-            *low = value;
-        } else if value > *high {
-            *high = value;
-        }
     }
     pub fn delete(&self) {
         let common_field = self.common_field.borrow_mut().take();
@@ -393,8 +386,6 @@ impl AsteroidField {
         }
         let exclusions = self.exclusions.borrow().clone();
         if let Some(exclusions) = exclusions {
-            exclusions
-                .set_max_client_asteroid_exclusion_distance(self.scaled_fill_distance() * 1.25);
             exclusions.set_max_dynamic_asteroid_exclusion_distance(100.0);
         }
 
@@ -484,6 +475,13 @@ impl AsteroidField {
             vertex_count,
         );
         self.index_count.set(indices.len() as u32);
+        self.blocks.borrow_mut().clear();
+        self.block_radius.set(
+            vertices
+                .iter()
+                .map(|vertex| vertex.position.length())
+                .fold(0.0, f32::max),
+        );
         *self.vertices.borrow_mut() = Some(vertices);
         *self.indices.borrow_mut() = Some(indices);
     }
@@ -518,26 +516,6 @@ impl AsteroidField {
             })
             .cloned()
     }
-    fn cube_frequency(
-        &self,
-        exclusions: Option<&Rc<ExclusionAsteroidExclusionZoneManager>>,
-        center: Vec3,
-    ) -> (bool, f32) {
-        let mut allowed = true;
-        let mut frequency = self.empty_cube_frequency.get();
-        if let Some(exclusions) = exclusions {
-            let mut exclusion_frequency = -1.0f32;
-            allowed = !exclusions.is_excluded_density(
-                center,
-                ExclusionExcludeObjectType::ClientAsteroids,
-                &mut exclusion_frequency,
-            );
-            if allowed && exclusion_frequency >= 0.0 {
-                frequency = exclusion_frequency;
-            }
-        }
-        (allowed, frequency)
-    }
     fn start_cubes(&self) -> bool {
         let vertex_count = self.vertex_description.borrow().vertex_count;
         if !AsteroidRendering::prepare_vertex_buffer(
@@ -555,19 +533,6 @@ impl AsteroidField {
         RenderHost::pipeline().borrow_mut().states().color_vertex = false;
         AsteroidRendering::set_lit_states(self.max_alpha.get() < 1.0);
         true
-    }
-    fn draw_cube(&self, material: &Material) {
-        let pipeline = RenderHost::pipeline();
-        let mut pipeline = pipeline.borrow_mut();
-        pipeline.set_material(material);
-        pipeline.draw_indexed_vertex_buffer(
-            self.primitive_type.get(),
-            &self.vertex_buffer.borrow(),
-            0,
-            self.vertex_description.borrow().vertex_count as u32,
-            self.indices.borrow().as_deref().unwrap_or(&[]),
-            self.index_count.get(),
-        );
     }
     pub fn update(&self, camera: &Rc<dyn IRenderCamera>, delta_time: f32) {
         let zone = self.zone.borrow().clone();
@@ -760,63 +725,91 @@ impl AsteroidField {
         engine_camera.set_clip(near_clip, far_clip);
         OpenGl::set_camera(Some(camera));
     }
+    /** The block at a position, or nothing if it is empty or outside the field. */
+    fn find_block(
+        &self,
+        common_field: &CommonAsteroidsAsteroidField,
+        position: Vec3,
+    ) -> Option<AsteroidBlock> {
+        let center = common_field.closest_cube_position(position);
+        let cube_id = CommonAsteroids::compute_cube_id(center);
+        let is_inside = self.required_zone().get_immersion(center) > 0.001;
+        if !is_inside || cube_id == 0 {
+            return None;
+        }
+        let mut frequency = -1.0;
+        if let Some(exclusions) = &*self.exclusions.borrow()
+            && exclusions.is_excluded_density(
+                center,
+                CommonAsteroids::ASTEROID_EXCLUSION_TEST,
+                &mut frequency,
+            )
+        {
+            return None;
+        }
+        if frequency < 0.0 {
+            frequency = self.empty_cube_frequency.get();
+        }
+        let mut orientation = Mat3::IDENTITY;
+        CommonAsteroids::compute_cube_orientation(
+            cube_id,
+            &mut orientation,
+            &common_field.get_axis_rotations(),
+            frequency,
+        )
+        .then(|| AsteroidBlock {
+            center,
+            rotation: Quat::from_mat3(&orientation),
+        })
+    }
     pub fn draw_cubes(&self, camera: &Rc<dyn IRenderCamera>) {
         let common_field = self.common_field.borrow().clone();
         let Some(common_field) = common_field.filter(|_| !self.test_placement.get()) else {
             return;
         };
 
-        let pi = PI;
-        let cube_size = self.cube_size.get();
-        let max_alpha = self.max_alpha.get();
-        let view = camera.inverse_transform();
-        let fov_x = camera.fov_x() * pi / 180.0;
-        let fov_y = camera.fov_y() * pi / 180.0;
-        let sine_x = (pi / 2.0 - fov_x).sin();
-        let cosine_x = (pi / 2.0 - fov_x).cos();
-        let sine_y = (pi / 2.0 - fov_y).sin();
-        let cosine_y = (pi / 2.0 - fov_y).cos();
-        let mut orientation = camera.orientation();
         let position = camera.position();
-
-        let axis_x = orientation.x_axis;
-        let axis_y = orientation.y_axis;
-        let axis_z = orientation.z_axis;
-
-        let left = axis_x * -sine_x - axis_z * cosine_x;
-        let right = axis_x * sine_x - axis_z * cosine_x;
-        let bottom = axis_y * -sine_y - axis_z * cosine_y;
-        let top = axis_y * sine_y - axis_z * cosine_y;
-
-        let reach = cube_size as f32 * 1.25;
-        let behind = position + axis_z * reach;
-        let tangent_x = fov_x.tan();
-        let tangent_y = fov_y.tan();
-        let distance = f64::from(self.scaled_fill_distance());
-        let half_width = FloatConversion::double_to_int(f64::from(tangent_x) * distance);
-        let half_height = FloatConversion::double_to_int(f64::from(tangent_y) * distance);
-        let closest = common_field.closest_cube_position(position + axis_z * cube_size as f32);
-        let mut min_x = Self::cube_coordinate(closest.x);
-        let mut max_x = min_x;
-        let mut min_y = Self::cube_coordinate(closest.y);
-        let mut max_y = min_y;
-        let mut min_z = Self::cube_coordinate(closest.z);
-        let mut max_z = min_z;
-        let ahead = -axis_z * self.scaled_fill_distance();
-        let across = axis_x * half_width as f32;
-        let upward = axis_y * half_height as f32;
-        let far_center = ahead + position;
-        let corners = [
-            far_center + across + upward,
-            far_center + across - upward,
-            far_center - across - upward,
-            far_center - across + upward,
-        ];
-        for corner in corners {
-            let cube = common_field.closest_cube_position(corner);
-            Self::widen(Self::cube_coordinate(cube.x), &mut min_x, &mut max_x);
-            Self::widen(Self::cube_coordinate(cube.y), &mut min_y, &mut max_y);
-            Self::widen(Self::cube_coordinate(cube.z), &mut min_z, &mut max_z);
+        let view = camera.inverse_transform();
+        let block_size = self.cube_size.get() as f32;
+        let block_radius = self.block_radius.get();
+        let farthest = self.scaled_fill_distance();
+        // The fill distance is measured along the view direction, so the corners of the screen are further away.
+        let reach = farthest * camera.view_tangents().extend(1.0).length();
+        let is_seen = |center: Vec3, radius: f32| {
+            let seen = view.transform_point3(center);
+            -seen.z - radius < farthest
+                && camera.object_visibility(seen, radius) != Visibility::NotVisible
+        };
+        let mut blocks = self.blocks.borrow_mut();
+        blocks.follow(
+            position,
+            reach,
+            block_size,
+            block_radius,
+            is_seen,
+            |position| self.find_block(&common_field, position),
+        );
+        let (mut solid, mut fading) = (Vec::new(), Vec::new());
+        for block in blocks.seen(position, block_size, block_radius, is_seen) {
+            let left = farthest + view.transform_point3(block.center).z;
+            if left <= 0.0 || !is_seen(block.center, block_radius) {
+                continue;
+            }
+            let alpha = (left / (block_size * 0.5)).min(1.0);
+            let instance = Instance {
+                position: block.center - position,
+                rotation: block.rotation,
+                alpha,
+            };
+            if alpha < 1.0 {
+                fading.push(instance);
+            } else {
+                solid.push(instance);
+            }
+        }
+        fading.reverse();
+        if solid.is_empty() && fading.is_empty() {
+            return;
         }
 
         let pipeline = RenderHost::pipeline();
@@ -827,8 +820,8 @@ impl AsteroidField {
                 pipeline.states().z_write_enable,
             )
         };
+        let max_alpha = self.max_alpha.get();
         let translucent = max_alpha < 1.0;
-        let mut blending = translucent;
         if translucent {
             pipeline.borrow_mut().states().z_write_enable = false;
             EngineLightBase::disable_all();
@@ -839,175 +832,34 @@ impl AsteroidField {
             });
         }
 
-        let mut material = Material::default();
-        let diffuse_color = self.diffuse_color.get();
-        material.diffuse.x = diffuse_color.x;
-        material.diffuse.y = diffuse_color.y;
-        material.diffuse.z = diffuse_color.z;
-        if ClientConfig::is_option_on(ConfigOption::Lighting) && !translucent {
-            let ambient_color = self.ambient_color.get();
-            material.ambient.x = ambient_color.x;
-            material.ambient.y = ambient_color.y;
-            material.ambient.z = ambient_color.z;
+        let diffuse = self.diffuse_color.get();
+        let ambient = if ClientConfig::is_option_on(ConfigOption::Lighting) && !translucent {
+            self.ambient_color.get()
         } else {
-            material.ambient = material.diffuse;
-        }
+            diffuse
+        };
+        let mut material = Material::default();
+        material.diffuse = diffuse.extend(max_alpha);
+        material.ambient = ambient.extend(material.ambient.w);
 
-        let half_cube = cube_size as f32 * 0.5;
-        let fade_end = self.scaled_fill_distance() + reach;
-        let fade_start = fade_end - half_cube;
-        let camera_cube =
-            CommonAsteroids::compute_cube_id(common_field.closest_cube_position(position));
-        let rotations = common_field.get_axis_rotations();
-        let exclusions = self.exclusions.borrow().clone();
-        let mut camera_cube_drawn = false;
-        let mut vertex_buffer_pending = true;
-
-        let mut cube_x = min_x;
-        while cube_x <= max_x {
-            let mut cube_y = min_y;
-            while cube_y <= max_y {
-                let mut next_z = min_z;
-                while next_z <= max_z {
-                    let cube_z = next_z;
-                    next_z += cube_size;
-                    let center = common_field.closest_cube_position(Vec3::new(
-                        cube_x as f32,
-                        cube_y as f32,
-                        cube_z as f32,
-                    ));
-                    let offset = center - behind;
-                    let depth = f64::from(Vec3::dot(offset, -axis_z).abs());
-                    if depth > f64::from(fade_end) {
-                        continue;
-                    }
-                    let inverse_depth = 1.0 / depth;
-                    let horizontal = (f64::from(Vec3::dot(offset, axis_x)) * inverse_depth) as f32;
-                    if horizontal
-                        .abs()
-                        .partial_cmp(&tangent_x)
-                        .is_none_or(Ordering::is_gt)
-                        && Vec3::dot(if horizontal > 0.0 { left } else { right }, offset) < 0.0
-                    {
-                        continue;
-                    }
-                    let vertical = (f64::from(Vec3::dot(offset, axis_y)) * inverse_depth) as f32;
-                    if vertical
-                        .abs()
-                        .partial_cmp(&tangent_y)
-                        .is_none_or(Ordering::is_gt)
-                        && Vec3::dot(if vertical > 0.0 { bottom } else { top }, offset) < 0.0
-                    {
-                        continue;
-                    }
-                    if self
-                        .required_zone()
-                        .get_immersion(center)
-                        .partial_cmp(&0.001)
-                        .is_none_or(Ordering::is_le)
-                    {
-                        continue;
-                    }
-                    let (allowed, frequency) = self.cube_frequency(exclusions.as_ref(), center);
-                    let cube_id = CommonAsteroids::compute_cube_id(center);
-                    if cube_id == 0 || !allowed {
-                        continue;
-                    }
-                    if cube_id == camera_cube {
-                        camera_cube_drawn = true;
-                    }
-                    orientation = Mat3::IDENTITY;
-                    if !CommonAsteroids::compute_cube_orientation(
-                        cube_id,
-                        &mut orientation,
-                        &rotations,
-                        frequency,
-                    ) {
-                        continue;
-                    }
-
-                    if vertex_buffer_pending {
-                        vertex_buffer_pending = false;
-                        if !self.start_cubes() {
-                            return;
-                        }
-                    }
-
-                    pipeline.borrow_mut().set_object_transform(
-                        &view,
-                        &Affine3::from_mat3_translation(orientation, center),
-                        true,
-                        None,
-                    );
-
-                    if f64::from(fade_start) < depth {
-                        let mut alpha = ((f64::from(fade_end) - depth) / f64::from(half_cube)
-                            * f64::from(max_alpha)) as f32;
-                        if alpha > max_alpha {
-                            alpha = max_alpha;
-                        } else if alpha < 0.0 {
-                            alpha = 0.0;
-                        }
-                        material.diffuse.w = alpha;
-                        if material.diffuse.w <= 0.001 {
-                            continue;
-                        }
-                    } else {
-                        material.diffuse.w = max_alpha;
-                    }
-
-                    if 1.0 > material.diffuse.w {
-                        if !blending {
-                            AsteroidRendering::set_lit_states(true);
-                            blending = true;
-                        }
-                    } else {
-                        AsteroidRendering::set_lit_states(false);
-                        blending = false;
-                    }
-                    self.draw_cube(&material);
-                }
-                cube_y += cube_size;
-            }
-            cube_x += cube_size;
-        }
-
-        if !camera_cube_drawn && camera_cube != 0 {
-            let center = common_field.closest_cube_position(position);
-            let mut allowed = self.required_zone().get_immersion(center) > 0.001;
-            let mut frequency = self.empty_cube_frequency.get();
-            if allowed {
-                (allowed, frequency) = self.cube_frequency(exclusions.as_ref(), center);
-            }
-            orientation = Mat3::IDENTITY;
-            if allowed
-                && CommonAsteroids::compute_cube_orientation(
-                    camera_cube,
-                    &mut orientation,
-                    &rotations,
-                    frequency,
-                )
-            {
-                if vertex_buffer_pending && !self.start_cubes() {
-                    return;
-                }
-
-                pipeline.borrow_mut().set_object_transform(
+        if self.start_cubes() {
+            for (instances, blends) in [(&solid, translucent), (&fading, true)] {
+                AsteroidRendering::set_lit_states(blends);
+                let mut pipeline = pipeline.borrow_mut();
+                pipeline.set_object_transform(
                     &view,
-                    &Affine3::from_mat3_translation(orientation, center),
+                    &Affine3::from_translation(position),
                     true,
                     None,
                 );
-
-                material.diffuse.w = max_alpha;
-                if 1.0 > material.diffuse.w {
-                    if !blending {
-                        AsteroidRendering::set_lit_states(true);
-                    }
-                } else {
-                    AsteroidRendering::set_lit_states(false);
-                }
-                self.draw_cube(&material);
+                pipeline.set_material(&material);
+                pipeline.draw_instanced(
+                    self.primitive_type.get(),
+                    &self.vertex_buffer.borrow(),
+                    self.vertex_description.borrow().vertex_count as u32,
+                    self.indices.borrow().as_deref().unwrap_or(&[]),
+                    instances,
+                );
             }
         }
         let mut pipeline = pipeline.borrow_mut();
@@ -1049,11 +901,6 @@ impl AsteroidField {
                 self.billboards
                     .set_range(closest, self.cube_size.get() as f32 * 1.25 + closest);
                 self.billboards.set_intensity(detail);
-            }
-            let exclusions = self.exclusions.borrow().clone();
-            if let Some(exclusions) = exclusions {
-                exclusions
-                    .set_max_client_asteroid_exclusion_distance(self.scaled_fill_distance() * 1.25);
             }
             let managers = self.managers.borrow().clone();
             for manager in &managers {

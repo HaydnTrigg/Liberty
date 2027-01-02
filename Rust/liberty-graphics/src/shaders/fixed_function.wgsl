@@ -194,6 +194,9 @@ struct VertexInput {
     @location(9) texture5: vec4<f32>,
     @location(10) texture6: vec4<f32>,
     @location(11) texture7: vec4<f32>,
+    // The alpha is in w.
+    @location(12) instance_position: vec4<f32>,
+    @location(13) instance_rotation: vec4<f32>,
 };
 
 struct PixelInput {
@@ -291,6 +294,11 @@ fn set_texture(output: ptr<function, PixelInput>, stage: u32, value: vec4<f32>) 
     }
 }
 
+fn rotate(rotation: vec4<f32>, value: vec3<f32>) -> vec3<f32> {
+    let twice = cross(rotation.xyz, value) * 2.0;
+    return value + rotation.w * twice + cross(rotation.xyz, twice);
+}
+
 @vertex
 fn vertex_main(input: VertexInput) -> PixelInput {
     var output: PixelInput;
@@ -322,9 +330,10 @@ fn vertex_main(input: VertexInput) -> PixelInput {
         return output;
     }
 
-    position = (transforms.world.world_view * vec4<f32>(input.position.xyz, 1.0)).xyz;
+    let instance_position = rotate(input.instance_rotation, input.position.xyz) + input.instance_position.xyz;
+    position = (transforms.world.world_view * vec4<f32>(instance_position, 1.0)).xyz;
     let normal_matrix = mat3x3<f32>(transforms.world.normal[0].xyz, transforms.world.normal[1].xyz, transforms.world.normal[2].xyz);
-    normal = normal_matrix * input.normal;
+    normal = normal_matrix * rotate(input.instance_rotation, input.normal);
     if ((lighting.lighting_flags & LIGHTING_NORMALIZE_NORMALS) != 0u && dot(normal, normal) > 0.0) {
         normal = normalize(normal);
     }
@@ -387,6 +396,7 @@ fn vertex_main(input: VertexInput) -> PixelInput {
             saturate1(source_diffuse.a));
         specular = vec4<f32>(saturate3(source_specular.rgb * specular_sum), saturate1(source_specular.a));
     }
+    diffuse.a *= input.instance_position.w;
     output.diffuse = diffuse;
     output.specular = specular;
 

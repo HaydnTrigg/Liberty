@@ -17,7 +17,7 @@ use crate::pipeline_options::PipelineOptions;
 use crate::resources::{Dds, GeometryBuffer, PixelConversion, Texture};
 use crate::text_painter::TextPainter;
 use crate::{
-    AntiAliasing, BuffersInfo, ColorDepth, DeviceAbilities, DisplayMode, Material,
+    AntiAliasing, BuffersInfo, ColorDepth, DeviceAbilities, DisplayMode, Instance, Material,
     PipelineIndexBuffer, PipelineLight, PipelineTexture, PipelineVertexBuffer, PixelFormat,
     PixelRectangle, RenderStates, ScreenArea, StageStates, TextureOperation,
 };
@@ -409,10 +409,52 @@ impl RenderPipeline {
         indices: &[u16],
         index_count: u32,
     ) -> bool {
+        self.draw_vertex_buffer(
+            r#type,
+            vertex_buffer,
+            base_vertex,
+            vertex_count,
+            indices,
+            index_count,
+            None,
+        )
+    }
+
+    pub fn draw_instanced(
+        &mut self,
+        r#type: PrimitiveType,
+        vertex_buffer: &PipelineVertexBuffer,
+        vertex_count: u32,
+        indices: &[u16],
+        instances: &[Instance],
+    ) -> bool {
+        self.draw_vertex_buffer(
+            r#type,
+            vertex_buffer,
+            0,
+            vertex_count,
+            indices,
+            indices.len() as u32,
+            Some(instances),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_vertex_buffer(
+        &mut self,
+        r#type: PrimitiveType,
+        vertex_buffer: &PipelineVertexBuffer,
+        base_vertex: u32,
+        vertex_count: u32,
+        indices: &[u16],
+        index_count: u32,
+        instances: Option<&[Instance]>,
+    ) -> bool {
         if *vertex_buffer == PipelineVertexBuffer::none()
             || vertex_count == 0
             || indices.is_empty()
             || index_count == 0
+            || instances.is_some_and(<[Instance]>::is_empty)
         {
             return false;
         }
@@ -443,6 +485,14 @@ impl RenderPipeline {
             &PipelineIndexBuffer::none(),
             base_vertex,
         );
+        let count = Self::element_count(r#type, primitives);
+        let base_vertex = base_vertex as i32;
+        let uploaded = instances.map(|instances| {
+            (
+                self.state.functions().upload_instances(instances),
+                instances.len() as u32,
+            )
+        });
         let submission = self.submission();
         let resource = vertex_buffer.resource();
         let buffer = resource.as_ref().expect("the vertex buffer is bound");
@@ -453,10 +503,19 @@ impl RenderPipeline {
             topology,
             (buffer.id(), buffer.buffer(), 0),
             Some((index_id, &index_buffer, 0)),
-            DrawCall::Indexed {
-                count: Self::element_count(r#type, primitives),
-                first: start_index,
-                base_vertex: base_vertex as i32,
+            match &uploaded {
+                Some(((id, buffer, offset), instance_count)) => DrawCall::Instanced {
+                    count,
+                    first: start_index,
+                    base_vertex,
+                    instances: (*id, buffer, *offset),
+                    instance_count: *instance_count,
+                },
+                None => DrawCall::Indexed {
+                    count,
+                    first: start_index,
+                    base_vertex,
+                },
             },
         );
         true
