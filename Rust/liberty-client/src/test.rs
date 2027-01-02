@@ -81,6 +81,8 @@ mod multiplayer_menu_route;
 #[cfg(feature = "testing")]
 mod multiplayer_new_character_route;
 #[cfg(feature = "testing")]
+mod multiplayer_preview_route;
+#[cfg(feature = "testing")]
 mod multiplayer_relog_route;
 #[cfg(feature = "testing")]
 mod multiplayer_route;
@@ -226,6 +228,8 @@ pub use multiplayer_forgery_route::*;
 pub use multiplayer_menu_route::*;
 #[cfg(feature = "testing")]
 pub use multiplayer_new_character_route::*;
+#[cfg(feature = "testing")]
+pub use multiplayer_preview_route::*;
 #[cfg(feature = "testing")]
 pub use multiplayer_relog_route::*;
 #[cfg(feature = "testing")]

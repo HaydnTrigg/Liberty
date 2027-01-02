@@ -1,6 +1,7 @@
 use crate::LoginManager;
 use crate::Modal;
 use crate::WaitResult;
+use crate::common::DisplayManager;
 use crate::common::FrameTiming;
 use crate::interface::BaseRichTextWindow;
 use crate::interface::EngineCharacter;
@@ -419,12 +420,12 @@ impl Window3D for PagePilotSelect {
         controls.base_costume.distance.set(-6.0);
         controls.base_costume.floor_height.set(-0.9);
         let window_camera = WindowManager::camera();
-        let width = window_camera.pane().right - window_camera.pane().left;
+        let window_pane = window_camera.pane();
+        let width = (window_pane.right - window_pane.left) as f32
+            / DisplayManager::widening(Rc::as_ptr(&window_camera), window_pane);
         let camera = controls.base_costume.camera.clone();
         let pane = camera.pane();
-        camera.set_fov_x(
-            (pane.right - pane.left) as f32 * WindowManager::camera().fov_x() / width as f32,
-        );
+        camera.set_fov_x((pane.right - pane.left) as f32 * window_camera.fov_x() / width);
         camera.set_clip(1.0, 100.0);
 
         controls

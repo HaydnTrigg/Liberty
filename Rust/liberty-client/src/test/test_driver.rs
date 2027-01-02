@@ -60,6 +60,7 @@ use crate::test::MultiplayerEquipmentRoute;
 use crate::test::MultiplayerForgeryRoute;
 use crate::test::MultiplayerMenuRoute;
 use crate::test::MultiplayerNewCharacterRoute;
+use crate::test::MultiplayerPreviewRoute;
 use crate::test::MultiplayerRelogRoute;
 use crate::test::MultiplayerRoute;
 use crate::test::MultiplayerTradeRoute;
@@ -221,6 +222,7 @@ impl TestDriver {
         SinglePlayerSessionsRoute::ROUTE,
         StorySceneRoute::ROUTE,
         MultiplayerNewCharacterRoute::ROUTE,
+        MultiplayerPreviewRoute::ROUTE,
         MultiplayerMenuRoute::ROUTE,
         AttitudeRoute::ROUTE,
         AttitudeRoute::MULTIPLAYER,
