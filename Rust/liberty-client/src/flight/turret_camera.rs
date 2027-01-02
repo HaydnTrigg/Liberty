@@ -155,21 +155,19 @@ impl TurretCamera {
             }
         }
 
-        let rate = delta_time * self.acceleration_speed.get();
-        if rate > 1.0 {
-            self.view_yaw.set(self.yaw.get());
-            self.view_pitch.set(self.pitch.get());
-        } else {
-            self.view_yaw
-                .set(self.view_yaw.get() + (self.yaw.get() - self.view_yaw.get()) * rate);
-            self.view_pitch
-                .set(self.view_pitch.get() + (self.pitch.get() - self.view_pitch.get()) * rate);
-        }
+        let share = HudCameraBase::frame_share(
+            self.acceleration_speed.get() / HudCameraBase::REFERENCE_FRAME_RATE,
+            delta_time * HudCameraBase::camera_speed().scale(),
+        );
+        self.view_yaw
+            .set(self.view_yaw.get() + (self.yaw.get() - self.view_yaw.get()) * share);
+        self.view_pitch
+            .set(self.view_pitch.get() + (self.pitch.get() - self.view_pitch.get()) * share);
 
         let mut orientation = frame;
         orientation *= Mat3::from_rotation_y(-self.view_yaw.get());
         orientation *= Mat3::from_rotation_x(-self.view_pitch.get());
-        self.shake(&mut orientation);
+        self.shake(&mut orientation, delta_time);
         let mut place = orientation * self.offset.get();
         place += ship.get_position();
         *view = Affine3::from_mat3_translation(orientation, place);

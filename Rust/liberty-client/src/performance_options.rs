@@ -14,10 +14,12 @@ use crate::common::MouseMouseSpeedOption;
 use crate::common::PerformanceMetrics;
 use crate::common::Sound;
 use crate::flight::AsteroidFields;
+use crate::flight::CameraSpeed;
 use crate::flight::ClientSolar;
 use crate::flight::CurrentSystem;
 use crate::flight::DockAssist;
 use crate::flight::EffectSystemGenericEffectPerformanceOption;
+use crate::flight::HudCameraBase;
 use crate::flight::Nebulae;
 use crate::flight::PlanetaryRingsPlanetRing;
 use crate::flight::PlayerControls;
@@ -64,6 +66,7 @@ impl PerformanceOptions {
     pub const CONFINE_TARGET_MARKERS: &str = "confine_target_markers";
     pub const INTRO_MOVIES: &str = "intro_movies";
     pub const NETWORK_QUALITY: &str = "network_quality";
+    pub const CAMERA_SPEED: &str = "camera_speed";
     pub fn with_enum_values<R>(f: impl FnOnce(&RefCell<Vec<f32>>) -> R) -> R {
         PERFORMANCE_OPTIONS_ENUM_VALUES.with(f)
     }
@@ -315,6 +318,16 @@ impl PerformanceOptions {
                 ),
                 StringId::None,
                 1.0,
+            ),
+            Self::option(
+                PerformanceOptionsCallbackClassBase::new_rc(
+                    Some(Self::CAMERA_SPEED.to_string()),
+                    Some(Rc::new(|share| {
+                        HudCameraBase::set_camera_speed(CameraSpeed::from_share(share))
+                    })),
+                ),
+                NeuroNetPreferences::IDS_OPTION_CAMERA_SPEED,
+                CameraSpeed::default().share(),
             ),
             DisplayManagerGammaCallback::new(),
             DisplayManagerDitherControlCallback::new(),

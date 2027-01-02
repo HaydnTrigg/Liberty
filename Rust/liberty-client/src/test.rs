@@ -13,6 +13,10 @@ mod bar_route;
 #[cfg(feature = "testing")]
 mod benchmark_route;
 #[cfg(feature = "testing")]
+mod camera_route;
+#[cfg(feature = "testing")]
+mod camera_speed_route;
+#[cfg(feature = "testing")]
 mod census_route;
 #[cfg(feature = "testing")]
 mod chat_route;
@@ -154,6 +158,10 @@ pub use background_route::*;
 pub use bar_route::*;
 #[cfg(feature = "testing")]
 pub use benchmark_route::*;
+#[cfg(feature = "testing")]
+pub use camera_route::*;
+#[cfg(feature = "testing")]
+pub use camera_speed_route::*;
 #[cfg(feature = "testing")]
 pub use census_route::*;
 #[cfg(feature = "testing")]

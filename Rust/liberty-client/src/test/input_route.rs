@@ -31,7 +31,11 @@ impl InputRoute {
         PlatformMouse::inject(counts_x, counts_y, 0);
         false
     }
-    async fn click(mut find: impl FnMut(&mut Point) -> bool, missing: &str, reached: Option<&str>) {
+    pub async fn click(
+        mut find: impl FnMut(&mut Point) -> bool,
+        missing: &str,
+        reached: Option<&str>,
+    ) {
         let mut target = Point::default();
         RouteSteps::when(|| {
             if !find(&mut target) {

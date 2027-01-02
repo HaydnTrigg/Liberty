@@ -29,6 +29,8 @@ use crate::test::Autopilot;
 use crate::test::BackgroundRoute;
 use crate::test::BarRoute;
 use crate::test::BenchmarkRoute;
+use crate::test::CameraRoute;
+use crate::test::CameraSpeedRoute;
 use crate::test::CensusRoute;
 use crate::test::ChatRoute;
 use crate::test::CollideRoute;
@@ -233,6 +235,8 @@ impl TestDriver {
         FormationJitterRoute::MULTIPLAYER,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
+        CameraRoute::ROUTE,
+        CameraSpeedRoute::ROUTE,
     ];
     pub fn variable(name: &str) -> Option<String> {
         std::env::var(name).ok().filter(|value| !value.is_empty())

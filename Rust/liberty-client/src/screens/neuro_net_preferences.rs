@@ -12,6 +12,7 @@ use crate::common::ResourceStrings;
 use crate::common::Rgba;
 use crate::common::Sound;
 use crate::common::TextAlignment;
+use crate::flight::CameraSpeed;
 use crate::interface::BaseRichTextWindow;
 use crate::interface::ButtonControl;
 use crate::interface::ButtonSpec;
@@ -222,6 +223,8 @@ impl NeuroNetPreferences {
     pub const IDS_OPTION_INTRO_MOVIES_TIP: StringId = StringId(2482);
     pub const IDS_OPTION_NETWORK_QUALITY: StringId = StringId(2483);
     pub const IDS_OPTION_NETWORK_QUALITY_TIP: StringId = StringId(2484);
+    pub const IDS_OPTION_CAMERA_SPEED: StringId = StringId(2491);
+    pub const IDS_OPTION_CAMERA_SPEED_TIP: StringId = StringId(2492);
     pub const IDS_NETWORK_QUALITY: [StringId; 3] = [StringId(2485), StringId(2486), StringId(2487)];
     pub const IDS_OPTION_PERFORMANCE_METRICS: StringId = StringId(2474);
     pub const IDS_OPTION_PERFORMANCE_METRICS_TIP: StringId = StringId(2475);
@@ -1381,6 +1384,7 @@ impl NeuroNetPreferences {
             }
         }
         self.add_master_volume(apply);
+        self.add_camera_speed();
         self.take_mouse_sensitivity();
         self.add_window_mode();
         self.add_anti_aliasing();
@@ -1443,6 +1447,22 @@ impl NeuroNetPreferences {
             options.drain(row - 1..=row);
         }
     }
+    fn add_camera_speed(&self) {
+        let speed = PreferenceOption::new();
+        speed.ids.set(Self::IDS_OPTION_CAMERA_SPEED);
+        speed.tool_tip_ids.set(Self::IDS_OPTION_CAMERA_SPEED_TIP);
+        speed.default_percent.set(CameraSpeed::default().percent());
+        speed.is_slider.set(true);
+        let mut options = self.interface_options.borrow_mut();
+        let row = options
+            .iter()
+            .position(|option| option.ids.get() == Self::IDS_OPTION_MOUSE_SENSITIVITY)
+            .map_or(options.len(), |row| row + 1);
+        options.insert(row, speed);
+    }
+    fn camera_speed_text(share: f32) -> String {
+        format!("{:.2}", CameraSpeed::from_share(share).scale())
+    }
     fn set_mouse_sensitivity(&self, percent: i32) {
         self.controls()
             .mouse_sensitivity_scroll
@@ -1480,14 +1500,6 @@ impl NeuroNetPreferences {
             .position(|option| display.contains(&option.ids.get()))
             .map_or(options.len(), |row| row + 1);
         options.insert(row, anti_aliasing);
-        if options.len() > Self::OPTION_ROW_COUNT as usize
-            && let Some(gap) = options
-                .iter()
-                .skip(row)
-                .position(|option| option.ids.get() == StringId::Invalid)
-        {
-            options.remove(row + gap);
-        }
     }
     fn add_interface_bounds(&self) {
         let width = PreferenceOption::new();
@@ -1805,6 +1817,13 @@ impl NeuroNetPreferences {
                         small_text.show();
                     }
                 }
+                Self::IDS_OPTION_CAMERA_SPEED => {
+                    if let Some(callback) = &callback {
+                        small_text
+                            .replace_text(Some(&Self::camera_speed_text(applied_value(callback))));
+                        small_text.show();
+                    }
+                }
                 Self::IDS_OPTION_RESOLUTION => self.layout_resolution_row(&controls, row),
                 Self::IDS_OPTION_APPLY_DISPLAY => {
                     let button = &controls.option_small_buttons[row];
@@ -2000,6 +2019,10 @@ impl NeuroNetPreferences {
             Self::IDS_OPTION_GAMMA if row >= 0 => {
                 self.controls().option_small_texts[row as usize]
                     .replace_text(Some(&format!("{:.2}", value as f32 * 0.01)));
+            }
+            Self::IDS_OPTION_CAMERA_SPEED if row >= 0 => {
+                self.controls().option_small_texts[row as usize]
+                    .replace_text(Some(&Self::camera_speed_text(value as f32 * 0.01)));
             }
             Self::IDS_OPTION_VOICE_VOLUME if row >= 0 => {
                 InterfaceSound::play_looped(InterfaceSoundId::VoiceTest)

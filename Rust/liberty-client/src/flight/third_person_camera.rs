@@ -164,19 +164,17 @@ impl ThirdPersonCamera {
             }
         }
 
+        let camera_speed = HudCameraBase::camera_speed().scale();
+        let response_time = delta_time * camera_speed;
         let mut distance = speed * self.distance_per_speed;
         let acceleration = if delta_time > 0.00001 {
             (speed - self.last_speed.get()) / delta_time
         } else {
             0.0
         };
-        self.lag_distance
-            .set(self.lag_distance.get() + (speed - self.lagged_speed.get()) * delta_time);
-        if self.lag_distance.get() < 0.0 {
-            self.lag_distance.set(0.0);
-        }
         let lag_distance = self.lag_distance.get();
-        let catch_up = (lag_distance * lag_distance * 0.02 + 1.0) * self.catch_up_rate;
+        let catch_up =
+            (lag_distance * lag_distance * 0.02 + 1.0) * self.catch_up_rate * camera_speed;
         if f64::from(lag_distance) > 0.01 || acceleration > catch_up {
             self.lagged_speed
                 .set(self.lagged_speed.get() + catch_up * delta_time);
@@ -188,7 +186,9 @@ impl ThirdPersonCamera {
         } else {
             self.lagged_speed.set(speed);
         }
-        distance += lag_distance;
+        self.lag_distance
+            .set((lag_distance + (speed - self.lagged_speed.get()) * delta_time).max(0.0));
+        distance += self.lag_distance.get();
         let mut eye_offset = self.cockpit_position.get();
         eye_offset += self.offset.get() + self.extra_offset.get() + Vec3::new(0.0, 0.0, distance);
 
@@ -203,8 +203,11 @@ impl ThirdPersonCamera {
                     view_orientation,
                     self.last_view_orientation.get().y_axis,
                 ));
-                let turned =
-                    mat3_from_quat(Quat::slerp(from, toward, delta_time * self.level_rate));
+                let share = HudCameraBase::frame_share(
+                    self.level_rate / HudCameraBase::REFERENCE_FRAME_RATE,
+                    response_time,
+                );
+                let turned = mat3_from_quat(Quat::slerp(from, toward, share));
                 view_orientation = turned;
                 self.up_direction.set(turned.y_axis);
             } else {
@@ -229,11 +232,12 @@ impl ThirdPersonCamera {
                         if tilt < 0.0 {
                             tilt = 0.0;
                         }
-                        level = mat3_from_quat(Quat::slerp(
-                            from,
-                            toward,
-                            (tilt + 1.0) * self.level_rate * delta_time * 0.5,
-                        ));
+                        let share = HudCameraBase::frame_share(
+                            (tilt + 1.0) * self.level_rate * 0.5
+                                / HudCameraBase::REFERENCE_FRAME_RATE,
+                            response_time,
+                        );
+                        level = mat3_from_quat(Quat::slerp(from, toward, share));
                         ship_up = level.y_axis;
                     }
                     self.up_direction.set(ship_up);
@@ -278,15 +282,20 @@ impl ThirdPersonCamera {
             cosine = cosine.clamp(0.0, 1.0);
             let angle = cosine.acos();
             let mut spin = (1.0 / delta_time) * angle;
-            if spin - self.angular_speed.get() > self.angular_acceleration.get() {
-                spin = self.angular_acceleration.get() + self.angular_speed.get();
+            let acceleration = self.angular_acceleration.get()
+                * response_time
+                * HudCameraBase::REFERENCE_FRAME_RATE;
+            if spin - self.angular_speed.get() > acceleration {
+                spin = acceleration + self.angular_speed.get();
             }
             let mut slerp_amount = 1.0f32;
             if f64::from(angle) > 0.0001 {
                 slerp_amount = (delta_time / angle) * spin;
             }
-            if slerp_amount > self.angular_slerp_multiplier.get() {
-                slerp_amount = self.angular_slerp_multiplier.get();
+            let most =
+                HudCameraBase::frame_share(self.angular_slerp_multiplier.get(), response_time);
+            if slerp_amount > most {
+                slerp_amount = most;
                 spin = (1.0 / delta_time) * slerp_amount * angle;
             }
             self.angular_speed.set(spin);
@@ -305,7 +314,7 @@ impl ThirdPersonCamera {
 
         self.eye_position.set(position);
         self.last_speed.set(speed);
-        self.shake(&mut view_orientation);
+        self.shake(&mut view_orientation, delta_time);
         view.matrix3 = view_orientation;
         view.translation = self.eye_position.get();
         true

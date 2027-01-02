@@ -75,6 +75,7 @@ impl FirstPersonCamera {
         FIRST_PERSON_CAMERA_SWAY.with(|cell| cell.set(value));
     }
     pub const COCKPIT_SWAY_MAX: f32 = 0.3;
+    pub const COCKPIT_SWAY_SHARE_PER_FRAME: f32 = 0.01;
     pub const COCKPIT_PIVOT_HEIGHT: f32 = 1.5;
     pub const COCKPIT_ROLL_PER_TURN_RATE: f32 = -4.0;
     pub const COCKPIT_ROLL_MAX: f32 = 4.0;
@@ -238,7 +239,8 @@ impl GameCamera for FirstPersonCamera {
                 target_sway = -target_sway;
             }
             Self::set_last_forward_speed(velocity.z);
-            let mut step = (f64::from(target_sway - Self::sway()) * 0.01) as f32;
+            let mut step = (target_sway - Self::sway())
+                * HudCameraBase::frame_share(Self::COCKPIT_SWAY_SHARE_PER_FRAME, delta);
             let limit = (f64::from(delta) * 3.0) as f32;
             if step < -limit {
                 step = -limit;
@@ -274,7 +276,7 @@ impl GameCamera for FirstPersonCamera {
             } else {
                 frame = frame * self.camera_part_orientation.get() * roll;
             }
-            self.shake(&mut frame);
+            self.shake(&mut frame, delta);
             self.set_transform(Affine3::from_mat3_translation(
                 frame,
                 self.eye_position.get(),

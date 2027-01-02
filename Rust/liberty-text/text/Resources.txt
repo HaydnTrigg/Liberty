@@ -1355,6 +1355,8 @@ S 2487 HIGH
 S 2488 START A NEW GAME?
 S 2489 STORY MODE
 S 2490 FREEPLAY
+S 2491 CAMERA SPEED
+S 2492 How quickly the chase and turret cameras catch up with the ship's turns and speed changes, from half to twice the normal speed.
 S 2500 >>> Objective strings
 S 2501 (Optional)
 S 2502  

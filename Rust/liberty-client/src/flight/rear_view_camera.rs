@@ -105,7 +105,7 @@ impl GameCamera for RearViewCamera {
         if HudCameraBase::target_ship(self.game_camera_base().target.get().as_ref()).is_some() {
             let mut orientation = self.required_target().get_orientation();
             orientation *= Mat3::from_rotation_y(PI);
-            self.shake(&mut orientation);
+            self.shake(&mut orientation, delta);
             let mut place = orientation * self.offset.get();
             place += self.required_target().get_position();
             self.set_transform(Affine3::from_mat3_translation(orientation, place));

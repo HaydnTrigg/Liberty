@@ -7,6 +7,7 @@ use crate::common::Letterbox;
 use crate::common::Mouse;
 use crate::common::OpenGl;
 use crate::common::SoundViewMode;
+use crate::flight::CameraSpeed;
 use crate::flight::ClientEquippedObject;
 use crate::flight::ClientObjectCast;
 use crate::flight::ClientShip;
@@ -76,6 +77,7 @@ thread_local! {
     static HUD_CAMERA_LAST_LOOK_KEYS: Cell<Vec3> = Cell::new(Default::default());
     static HUD_CAMERA_LAST_LOOK: Cell<Vec3> = Cell::new(Default::default());
     static HUD_CAMERA_SHAKE_ANGLE: Cell<f32> = Cell::new(Default::default());
+    static HUD_CAMERA_SPEED: Cell<CameraSpeed> = Cell::new(Default::default());
 }
 
 pub struct HudCameraBase {
@@ -88,11 +90,17 @@ impl HudCameraBase {
     pub const SOLAR_MIN_SEEN_RANGE: f32 = 10000.0;
     pub const WRECK_SEEN_RANGE: f32 = 7000.0;
     pub const ZONE_RANGE: f32 = 7500.0;
-    pub const SHAKE_DECAY_PER_FRAME: f32 = 0.001;
+    pub const SHAKE_DECAY_PER_SECOND: f32 = 0.06;
     pub const HULL_HIT_SHAKE: f32 = 0.02;
     pub const SHIELD_HIT_SHAKE: f32 = 0.005;
     pub const LOOK_RAMP_PER_SECOND: f32 = 2.0;
     pub const LOOK_TARGET_EXPONENT: f32 = 2.0;
+    pub const REFERENCE_FRAME_RATE: f32 = 60.0;
+    pub fn frame_share(share_per_frame: f32, delta_time: f32) -> f32 {
+        1.0 - (1.0 - share_per_frame)
+            .max(0.0)
+            .powf(delta_time * Self::REFERENCE_FRAME_RATE)
+    }
     pub fn visit_timer() -> f32 {
         HUD_CAMERA_VISIT_TIMER.with(Cell::get)
     }
@@ -146,6 +154,12 @@ impl HudCameraBase {
     }
     pub fn set_shake_angle(value: f32) {
         HUD_CAMERA_SHAKE_ANGLE.with(|cell| cell.set(value));
+    }
+    pub fn camera_speed() -> CameraSpeed {
+        HUD_CAMERA_SPEED.with(Cell::get)
+    }
+    pub fn set_camera_speed(value: CameraSpeed) {
+        HUD_CAMERA_SPEED.with(|cell| cell.set(value));
     }
     pub const COCKPIT_ASPECT: f64 = 1.333;
     pub fn new() -> Self {
@@ -328,10 +342,10 @@ pub trait HudCamera: GameCamera + EventIHandler {
             Hud::render(FrameTiming::get_delta() as f32);
         }
     }
-    fn update_shake(&self) {
+    fn update_shake(&self, delta_time: f32) {
         if HudCameraBase::shake_angle() > 0.0 {
             HudCameraBase::set_shake_angle(
-                HudCameraBase::shake_angle() - HudCameraBase::SHAKE_DECAY_PER_FRAME,
+                HudCameraBase::shake_angle() - HudCameraBase::SHAKE_DECAY_PER_SECOND * delta_time,
             );
             if HudCameraBase::shake_angle() < 0.0001 {
                 HudCameraBase::set_shake_angle(0.0);
@@ -371,8 +385,8 @@ pub trait HudCamera: GameCamera + EventIHandler {
             }
         }
     }
-    fn shake(&self, orientation: &mut Mat3) {
-        self.update_shake();
+    fn shake(&self, orientation: &mut Mat3, delta_time: f32) {
+        self.update_shake(delta_time);
         let angle = HudCameraBase::shake_angle();
         if angle > 0.0 {
             *orientation = Mat3::from_rotation_y(SpaceRandom::range(-angle, angle)) * *orientation;
