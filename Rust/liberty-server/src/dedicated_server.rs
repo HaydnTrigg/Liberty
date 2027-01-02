@@ -349,7 +349,7 @@ impl DedicatedServer {
         Log::write(
             LogSeverity::Trace1,
             &format!(
-                "Session \"{}\": {} players, password {}, new players {}, PvP {}, several characters per account {}, network quality up to {}.",
+                "Session \"{}\": {} players, password {}, new players {}, PvP {}, level-locked equipment {}, several characters per account {}, network quality up to {}.",
                 config.name,
                 config.max_players,
                 if !config.password.is_empty() {
@@ -363,6 +363,11 @@ impl DedicatedServer {
                     "refused"
                 },
                 if config.allow_pvp { "on" } else { "off" },
+                if config.level_locked_equipment {
+                    "on"
+                } else {
+                    "off"
+                },
                 if config.multiple_characters {
                     "on"
                 } else {
@@ -385,6 +390,7 @@ impl DedicatedServer {
         info.session.set(SessionSettings {
             max_players: config.max_players as u32,
             pvp: config.allow_pvp,
+            level_locked_equipment: config.level_locked_equipment,
             ..SessionSettings::DEDICATED_SERVER
         });
         info.port.set(self.port);
@@ -541,6 +547,8 @@ impl DedicatedServer {
             "  -players:<1-128>      player limit\n",
             "  -newplayers:<0|1>     allow new players\n",
             "  -pvp:<0|1>            allow players to harm other players (default 1)\n",
+            "  -levellock:<0|1>      let only players of an item's or ship's level buy it\n",
+            "                        (default 0)\n",
             "  -multichar:<0|1>      let an account play several characters at once,\n",
             "                        one per client (default 1)\n",
             "  -quality:<Low|Medium|High>\n",

@@ -39,6 +39,7 @@ use liberty_game::common::VisitState;
 use liberty_game::common::Watcher;
 use liberty_game::server::BestPath;
 use liberty_game::server::BestPathWaypoint;
+use liberty_game::server::SessionSettings;
 use liberty_game::server::VisitEntry;
 use liberty_platform::Log;
 use std::cell::Cell;
@@ -645,7 +646,9 @@ impl Player {
     }
     pub fn is_below_level(required_level: f32) -> bool {
         let level = Self::rank_level() as i32;
-        (0..999).contains(&level) && (level as f32) < required_level
+        SessionSettings::current().level_locked_equipment
+            && level >= 0
+            && (level as f32) < required_level
     }
     pub fn find_objective_solar() {
         let mut next = ObjectDatabase::first(ObjectKind::Solar);

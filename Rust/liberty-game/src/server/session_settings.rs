@@ -21,6 +21,7 @@ pub struct SessionSettings {
     pub pause: Pause,
     pub death: Death,
     pub rank_source: RankSource,
+    pub level_locked_equipment: bool,
     pub bar_lines: BarLines,
     pub saves: Saves,
     pub difficulty: bool,
@@ -35,6 +36,7 @@ impl SessionSettings {
         pause: Pause::Solo,
         death: Death::ReloadCheckpoint,
         rank_source: RankSource::Story,
+        level_locked_equipment: true,
         bar_lines: BarLines::SinglePlayer,
         saves: Saves::Slots,
         difficulty: true,
@@ -52,6 +54,7 @@ impl SessionSettings {
         pause: Pause::Never,
         death: Death::RespawnAtBase,
         rank_source: RankSource::Worth,
+        level_locked_equipment: false,
         bar_lines: BarLines::Multiplayer,
         saves: Saves::Accounts,
         difficulty: false,
@@ -77,6 +80,7 @@ impl SessionSettings {
         packet.transfer_enum(&mut self.pause);
         packet.transfer_enum(&mut self.death);
         packet.transfer_enum(&mut self.rank_source);
+        packet.transfer_bool(&mut self.level_locked_equipment);
         packet.transfer_enum(&mut self.bar_lines);
         packet.transfer_enum(&mut self.saves);
         packet.transfer_bool(&mut self.difficulty);

@@ -1,7 +1,7 @@
 use liberty_files::file_systems::FileSystem;
 use liberty_files::ini::{IniReader, Numbers};
 use liberty_game::common::NetworkQuality;
-use liberty_game::server::{FixedField, ServerModule, StreamRanges};
+use liberty_game::server::{FixedField, ServerModule, SessionSettings, StreamRanges};
 use liberty_network::Protocol;
 use liberty_platform::{Log, LogSeverity, eq_ignore_case};
 
@@ -14,6 +14,7 @@ pub struct ServerConfig {
     pub internet_accessible: bool,
     pub max_players: i32,
     pub allow_pvp: bool,
+    pub level_locked_equipment: bool,
     pub multiple_characters: bool,
     pub max_network_quality: NetworkQuality,
     pub stream_ranges: StreamRanges,
@@ -39,6 +40,7 @@ impl Default for ServerConfig {
             internet_accessible: true,
             max_players: Protocol::DEFAULT_MAX_PLAYERS,
             allow_pvp: true,
+            level_locked_equipment: SessionSettings::DEDICATED_SERVER.level_locked_equipment,
             multiple_characters: true,
             max_network_quality: NetworkQuality::High,
             stream_ranges: StreamRanges::default(),
@@ -109,6 +111,8 @@ impl ServerConfig {
                     config.max_players = ini.get_int(0);
                 } else if ini.is_value("pvp") {
                     config.allow_pvp = ini.get_bool(0);
+                } else if ini.is_value("level_locked_equipment") {
+                    config.level_locked_equipment = ini.get_bool(0);
                 } else if ini.is_value("multiple_characters") {
                     config.multiple_characters = ini.get_bool(0);
                 } else if ini.is_value("max_network_quality") {
@@ -150,7 +154,7 @@ impl ServerConfig {
     pub fn write(&self) {
         ServerModule::current().players.build_local_user_directory();
         let text = format!(
-            "[{}]\r\nname = {}\r\ndescription = {}\r\npassword = {}\r\nnew_players = {}\r\ninternet = {}\r\nmax_players = {}\r\npvp = {}\r\nmultiple_characters = {}\r\nmax_network_quality = {}\r\nobject_range = {}\r\nplayer_range = {}\r\ngroup_range = {}\r\ninterest_margin = {}\r\nexperimental = {}\r\nwebsocket_port = {}\r\nwebsocket_certificate = {}\r\nwebsocket_key = {}\r\nwebsocket_acme = {}\r\nwebsocket_acme_email = {}\r\nwebsocket_acme_directory = {}\r\nwebsocket_acme_cache = {}\r\nwebsocket_acme_http_port = {}\r\nwebsocket_acme_root_certificate = {}\r\n",
+            "[{}]\r\nname = {}\r\ndescription = {}\r\npassword = {}\r\nnew_players = {}\r\ninternet = {}\r\nmax_players = {}\r\npvp = {}\r\nlevel_locked_equipment = {}\r\nmultiple_characters = {}\r\nmax_network_quality = {}\r\nobject_range = {}\r\nplayer_range = {}\r\ngroup_range = {}\r\ninterest_margin = {}\r\nexperimental = {}\r\nwebsocket_port = {}\r\nwebsocket_certificate = {}\r\nwebsocket_key = {}\r\nwebsocket_acme = {}\r\nwebsocket_acme_email = {}\r\nwebsocket_acme_directory = {}\r\nwebsocket_acme_cache = {}\r\nwebsocket_acme_http_port = {}\r\nwebsocket_acme_root_certificate = {}\r\n",
             Self::CONFIG_SECTION,
             self.name,
             self.description,
@@ -159,6 +163,7 @@ impl ServerConfig {
             Self::flag(self.internet_accessible),
             self.max_players,
             Self::flag(self.allow_pvp),
+            Self::flag(self.level_locked_equipment),
             Self::flag(self.multiple_characters),
             self.max_network_quality.name(),
             self.stream_ranges.object,
@@ -212,6 +217,10 @@ impl ServerConfig {
             }
             "pvp" => {
                 self.allow_pvp = Self::parse_flag(value);
+                true
+            }
+            "levellock" => {
+                self.level_locked_equipment = Self::parse_flag(value);
                 true
             }
             "multichar" => {

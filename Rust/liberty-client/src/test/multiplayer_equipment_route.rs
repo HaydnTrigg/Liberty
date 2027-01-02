@@ -1,5 +1,7 @@
 use crate::bases::LocationController;
+use crate::screens::NeuroNetInventoryBase;
 use crate::screens::Player;
+use crate::test::MarketTest;
 use crate::test::MultiplayerRelogRoute;
 use crate::test::RouteSteps;
 use crate::test::TestDriver;
@@ -8,10 +10,12 @@ use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
 use liberty_game::common::CacheString;
 use liberty_game::common::Commerce;
+use liberty_game::common::GoodId;
 use liberty_game::common::GoodList;
 use liberty_game::common::GoodType;
 use liberty_game::common::HardpointFit;
 use liberty_game::common::MarketGoodInfo;
+use liberty_game::server::SessionSettings;
 use liberty_platform::FloatConversion;
 
 struct Mount {
@@ -21,11 +25,19 @@ struct Mount {
     price: i32,
 }
 
+struct LockedGood {
+    good: GoodId,
+    archetype_id: ArchetypeId,
+    required_level: f32,
+    price: i32,
+}
+
 pub struct MultiplayerEquipmentRoute;
 
 impl MultiplayerEquipmentRoute {
     pub const ROUTE: TestRoute = TestRoute::new("mp-equip", || Box::pin(Self::run()));
     pub const SETTLE_TIME: u64 = 2000;
+    const REFUSE_TIME: u64 = 2000;
     fn free_hardpoint(archetype_id: ArchetypeId) -> Option<CacheString> {
         let ship = Archetype::get_ship(Player::ship_archetype())?;
         let equipment = Player::equipment();
@@ -91,6 +103,88 @@ impl MultiplayerEquipmentRoute {
         );
         None
     }
+    fn above_level_good() -> Option<LockedGood> {
+        let market = LocationController::instance().get_market(Player::get_base())?;
+        let mut goods = Vec::new();
+        market.find_goods(&mut goods, GoodType::Equipment);
+        let level = Player::rank_level() as f32;
+        let feeling = NeuroNetInventoryBase::get_base_feeling();
+        goods
+            .iter()
+            .filter(|entry| MarketGoodInfo::is_sold_by_base(&entry.entry))
+            .filter_map(|entry| {
+                let good = entry.entry.good_id.get();
+                let required_level = market.get_required_level(good);
+                let price = FloatConversion::float_to_int(market.get_price(good));
+                let archetype_id = GoodList::find_by_id(good)?.archetype_id.get();
+                (required_level > level
+                    && market.get_required_reputation(good) <= feeling
+                    && (1..=Player::cash()).contains(&price))
+                .then_some(LockedGood {
+                    good,
+                    archetype_id,
+                    required_level,
+                    price,
+                })
+            })
+            .min_by_key(|locked| locked.price)
+    }
+    async fn check_level_lock() {
+        let level_locked = SessionSettings::current().level_locked_equipment;
+        let Some(locked) = Self::above_level_good() else {
+            return RouteSteps::fail(
+                "the base sells no equipment above the player's level that the player can pay for",
+            )
+            .await;
+        };
+        if Player::is_below_level(locked.required_level) != level_locked {
+            RouteSteps::fail::<()>(&format!(
+                "the dealer shows a level {} item {} with level-locked equipment {}",
+                locked.required_level,
+                if level_locked { "buyable" } else { "locked" },
+                if level_locked { "on" } else { "off" }
+            ))
+            .await;
+        }
+        let cash = Player::cash();
+        let count = MarketTest::cargo_count(locked.archetype_id);
+        Player::request_buy_good(locked.good, 1, None);
+        if level_locked {
+            RouteSteps::wait(Self::REFUSE_TIME).await;
+            if Player::cash() != cash || MarketTest::cargo_count(locked.archetype_id) != count {
+                RouteSteps::fail::<()>(
+                    "the server sold equipment above the player's level with level-locked equipment on",
+                )
+                .await;
+            }
+        } else {
+            MultiplayerRelogRoute::answered(
+                || {
+                    Player::cash() == cash - locked.price
+                        && MarketTest::cargo_count(locked.archetype_id) == count + 1
+                },
+                || {
+                    format!(
+                        "a level {} item was not sold at level {} with level-locked equipment off: the cash is {} (before {cash}, price {})",
+                        locked.required_level,
+                        Player::rank_level(),
+                        Player::cash(),
+                        locked.price
+                    )
+                },
+            )
+            .await;
+        }
+        TestDriver::report(&format!(
+            "level {}: a level {} 0x{:08x} for {} credits is {} with level-locked equipment {}",
+            Player::rank_level(),
+            locked.required_level,
+            locked.good.value,
+            locked.price,
+            if level_locked { "refused" } else { "sold" },
+            if level_locked { "on" } else { "off" }
+        ));
+    }
     async fn run() {
         RouteSteps::join_server().await;
         RouteSteps::when(TestDriver::idle_in_base).await;
@@ -154,6 +248,7 @@ impl MultiplayerEquipmentRoute {
         )
         .await;
         TestDriver::report(&format!("sold it back for the shown {shown} credits"));
+        Self::check_level_lock().await;
         TestDriver::finish(true, None);
     }
 }
