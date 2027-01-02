@@ -75,6 +75,7 @@ impl Behavior for FreeFlightBehavior {
     fn update_engage_engine(&self, engage: bool) {
         self.base.engine_engaged.set(engage);
         self.base.player_cruise.set(false);
+        self.base.base.pilot.thrust().engage_cruise(false);
     }
     fn update_brake_reverse(&self, brake: bool) {
         crate::common::ai::goto_behavior_update_brake_reverse(self, brake)

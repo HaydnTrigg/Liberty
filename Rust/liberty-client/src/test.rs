@@ -31,6 +31,8 @@ mod combat_route;
 #[cfg(feature = "testing")]
 mod contraband_route;
 #[cfg(feature = "testing")]
+mod cruise_strafe_kill_route;
+#[cfg(feature = "testing")]
 mod death_route;
 #[cfg(feature = "testing")]
 mod dock_route;
@@ -184,6 +186,8 @@ pub use collision_log::*;
 pub use combat_route::*;
 #[cfg(feature = "testing")]
 pub use contraband_route::*;
+#[cfg(feature = "testing")]
+pub use cruise_strafe_kill_route::*;
 #[cfg(feature = "testing")]
 pub use death_route::*;
 #[cfg(feature = "testing")]

@@ -38,6 +38,7 @@ use crate::test::CollideRoute;
 use crate::test::CollisionLog;
 use crate::test::CombatRoute;
 use crate::test::ContrabandRoute;
+use crate::test::CruiseStrafeKillRoute;
 use crate::test::DeathRoute;
 use crate::test::DockRoute;
 use crate::test::DockingRoute;
@@ -206,6 +207,8 @@ impl TestDriver {
         RamRoute::ROUTE,
         CombatRoute::ROUTE,
         CombatRoute::MULTIPLAYER,
+        CruiseStrafeKillRoute::ROUTE,
+        CruiseStrafeKillRoute::MULTIPLAYER,
         AlchemyRoute::ROUTE,
         MissionAcceptRoute::ROUTE,
         MissionBattleRoute::ROUTE,

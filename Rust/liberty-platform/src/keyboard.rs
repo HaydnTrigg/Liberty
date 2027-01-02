@@ -51,13 +51,23 @@ impl Keyboard {
     }
 
     pub fn post_press(window: isize, key: VirtualKey) {
+        Self::post_down(window, key, false);
+        Self::post_up(window, key);
+    }
+
+    pub fn post_down(window: isize, key: VirtualKey, repeat: bool) {
         let scan = (Self::scan_code(key) as isize) << 16;
+        let previous = if repeat { PREVIOUS_STATE_FLAG } else { 0 };
         user32::post_message_w(
             window,
             WindowMessage::KeyDown,
             key.0 as u32 as usize,
-            scan | 1,
+            scan | previous | 1,
         );
+    }
+
+    pub fn post_up(window: isize, key: VirtualKey) {
+        let scan = (Self::scan_code(key) as isize) << 16;
         user32::post_message_w(
             window,
             WindowMessage::KeyUp,

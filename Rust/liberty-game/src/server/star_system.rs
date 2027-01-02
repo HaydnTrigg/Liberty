@@ -1197,7 +1197,7 @@ impl StarSystem {
                 update_info.motion.get(),
             );
             if let Some(ship) = Self::common_ship(&listed) {
-                ship.set_throttle(update_info.throttle.get());
+                ship.throttle.set(update_info.throttle.get());
                 ship.base.own_behavior.set(update_info.state.get());
             }
 
