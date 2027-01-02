@@ -2,6 +2,7 @@ use crate::ClientMain;
 use crate::LoginManager;
 use crate::Modal;
 use crate::WaitResult;
+use crate::common::Font;
 use crate::common::Mouse;
 use crate::common::ResourceStrings;
 use crate::common::ScreenFade;
@@ -49,6 +50,7 @@ use crate::screens::current;
 use crate::screens::element;
 use crate::screens::same_object;
 use glam::{Mat3, Vec3};
+use liberty_files::file_systems::FileSystem;
 use liberty_game::ResourceFormat;
 use liberty_game::common::Archetype;
 use liberty_game::common::ArchetypeId;
@@ -58,6 +60,7 @@ use liberty_game::common::StringId;
 use liberty_game::common::TextConversions;
 use liberty_game::common::Universe;
 use liberty_game::server::CharacterSetCharacterInfo;
+use liberty_game::server::players::PlayerFiles;
 use liberty_platform::Log;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -83,6 +86,7 @@ pub struct NeuroNetLoadSave {
     description_list_offset: Cell<Vec3>,
     time_list: Rc<dyn ListBox>,
     time_list_offset: Cell<Vec3>,
+    download_column_offset: Cell<Vec3>,
     visible_line_count: Cell<i32>,
     controls: RefCell<Option<Rc<NeuroNetLoadSaveControlSet>>>,
 }
@@ -123,6 +127,7 @@ impl NeuroNetLoadSave {
     pub const TIP_MAIN_MENU: StringId = StringId(1423);
     pub const TIP_RESUME_GAME: StringId = StringId(1424);
     pub const TIP_DESCRIPTION: StringId = StringId(1430);
+    pub const TIP_DOWNLOAD: StringId = StringId(2499);
     pub const MAX_DESCRIPTION_LENGTH: i32 = 30;
     const MAX_SAVED_DESCRIPTION_LENGTH: i32 = 31;
     pub const LOCATION_FIELD: i32 = 0;
@@ -130,6 +135,11 @@ impl NeuroNetLoadSave {
     pub const RANK_FIELD: i32 = 2;
     pub const SHIP_FIELD: i32 = 3;
     pub const INFORMATION_FIELD_COUNT: i32 = 4;
+    const OFFERS_DOWNLOADS: bool = cfg!(target_arch = "wasm32");
+    const DOWNLOAD_COLUMN_WIDTH: f32 = if Self::OFFERS_DOWNLOADS { 0.03 } else { 0.0 };
+    const DESCRIPTION_LIST_WIDTH: f32 = 0.4 - Self::DOWNLOAD_COLUMN_WIDTH;
+    const TIME_LIST_X: f32 = 0.118 - Self::DOWNLOAD_COLUMN_WIDTH;
+    const TIME_LIST_WIDTH: f32 = 0.14 + Self::DOWNLOAD_COLUMN_WIDTH;
     pub fn new() -> Rc<Self> {
         Rc::new_cyclic(|this| Self {
             this: this.clone(),
@@ -150,6 +160,7 @@ impl NeuroNetLoadSave {
             description_list_offset: Cell::new(Vec3::default()),
             time_list: ListBoxBase::new_rc(),
             time_list_offset: Cell::new(Vec3::default()),
+            download_column_offset: Cell::new(Vec3::default()),
             visible_line_count: Cell::new(0),
             controls: RefCell::new(None),
         })
@@ -439,6 +450,34 @@ impl NeuroNetLoadSave {
         }
         Log::error(&format!("Invalid index {index} for savegame"));
     }
+    fn download(&self, index: i32) {
+        let file = current(&element(&self.entries, index).character.id).file_name();
+        let account =
+            PlayerFiles::get_account_path(&LoginManager::instance().account_name.borrow());
+        let path = PlayerFiles::make_path(Some(&account), Some(&file), None);
+        match FileSystem::read_all_bytes(&path) {
+            Ok(bytes) => offer_download(&file, &bytes),
+            Err(error) => Log::error(&format!("Failed to read {path}: {error}")),
+        }
+    }
+    fn place_downloads(&self) {
+        let list = self.description_list.list_box_base();
+        let origin = self
+            .description_list
+            .window3d_base()
+            .transform
+            .get()
+            .translation;
+        let line_height = self.description_list.required_list_font().get_height() as f32
+            / Font::size_to_screen(0.0, 1.0, origin.z).y.abs();
+        for (line, button) in (0..).zip(&self.controls().downloads) {
+            button.set_shown(list.top.get() + line < list.count.get());
+            button.set_offset(
+                self.download_column_offset.get()
+                    - Vec3::new(0.0, (line as f32 + 0.5) * line_height, 0.0),
+            );
+        }
+    }
     pub fn open(mode: LoadSaveMode) {
         if WindowManager::find_by_type(Some("NN_LoadSave")).is_none() {
             let setup: Rc<dyn IWindowSetup> = LoadSaveSetup::new(mode);
@@ -589,6 +628,9 @@ impl Window3D for NeuroNetLoadSave {
     }
     fn update(&self) {
         window3d_update(self);
+        if Self::OFFERS_DOWNLOADS {
+            self.place_downloads();
+        }
         let description_list = self.description_list.list_box_base();
         let time_list = self.time_list.list_box_base();
         if self.question.get() != NeuroNetLoadSaveLoadSaveQuestion::QuestionMainMenu {
@@ -719,6 +761,12 @@ impl WindowControl for NeuroNetLoadSave {
                     if controls.resume.enabled() {
                         self.close();
                     }
+                } else if let Some(line) = controls
+                    .downloads
+                    .iter()
+                    .position(|button| same_object(sender, Some(button)))
+                {
+                    self.download(self.description_list.list_box_base().top.get() + line as i32);
                 } else if !same_object(sender, controls.description_button.as_ref()) {
                     if same_object(sender, Some(&controls.close_button)) {
                         self.close();
@@ -777,6 +825,14 @@ pub enum NeuroNetLoadSaveLoadSaveQuestion {
     QuestionError = 3,
     QuestionOverwrite = 4,
 }
+
+#[cfg(target_arch = "wasm32")]
+fn offer_download(name: &str, bytes: &[u8]) {
+    liberty_platform::web::download(name, bytes);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn offer_download(_name: &str, _bytes: &[u8]) {}
 
 fn show_and_capture(window: &Rc<dyn Window3D>) {
     let control = window.as_control().expect("Specified cast is not valid.");
@@ -857,6 +913,7 @@ pub struct NeuroNetLoadSaveControlSet {
     pub resume: Rc<NeuroNetLoadSaveLabeledButton>,
     pub buttons: Vec<Rc<NeuroNetLoadSaveLabeledButton>>,
     pub scroll: Rc<dyn UIScroll>,
+    pub downloads: Vec<Rc<dyn ButtonControl>>,
     pub description_button: Option<Rc<dyn ButtonControl>>,
     pub description_edit: Option<Rc<dyn RichTextEditWindow>>,
     pub information_titles: Vec<Rc<dyn TextControl>>,
@@ -1180,7 +1237,13 @@ impl NeuroNetLoadSaveControlSet {
         let height = window.visible_line_count.get() as f32 * 0.032538;
         let list_y = if saving { 0.11 } else { 0.21 };
         let parent: Rc<dyn Window3D> = window.clone();
-        for (list, width) in [(&window.description_list, 0.4), (&window.time_list, 0.14)] {
+        for (list, width) in [
+            (
+                &window.description_list,
+                NeuroNetLoadSave::DESCRIPTION_LIST_WIDTH,
+            ),
+            (&window.time_list, NeuroNetLoadSave::TIME_LIST_WIDTH),
+        ] {
             list.setup(Some(&parent), None);
             let list = list.list_box_base();
             list.height.set(height);
@@ -1194,7 +1257,41 @@ impl NeuroNetLoadSaveControlSet {
             .set(frame_position + Vec3::new(-0.282, list_y, 0.0));
         window
             .time_list_offset
-            .set(frame_position + Vec3::new(0.118, list_y, 0.0));
+            .set(frame_position + Vec3::new(NeuroNetLoadSave::TIME_LIST_X, list_y, 0.0));
+        window.download_column_offset.set(
+            window.time_list_offset.get()
+                + Vec3::new(
+                    NeuroNetLoadSave::TIME_LIST_WIDTH
+                        - NeuroNetLoadSave::DOWNLOAD_COLUMN_WIDTH / 2.0,
+                    0.0,
+                    0.0,
+                ),
+        );
+        let downloads = if NeuroNetLoadSave::OFFERS_DOWNLOADS {
+            (0..window.visible_line_count.get())
+                .map(|_| {
+                    window.create_button_control(
+                        Some("LoadSave_Download"),
+                        ButtonSpec {
+                            model: Some("interface\\multiplayer\\trade\\TRADE_down_arrow.3db"),
+                            toggled_model: None,
+                            sound: None,
+                            event_name: None,
+                            offset: window.download_column_offset.get(),
+                            hardpoint: None,
+                            size: Vec3::new(0.012, 0.009, 0.0),
+                            no_mesh_render: false,
+                            no_color_change: false,
+                            tool_tip: NeuroNetLoadSave::TIP_DOWNLOAD,
+                            toggled_tool_tip: StringId::None,
+                        },
+                        UserCommand::None,
+                    )
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
 
         let mut description_edit: Option<Rc<dyn RichTextEditWindow>> = None;
         let mut description_button = None;
@@ -1290,6 +1387,7 @@ impl NeuroNetLoadSaveControlSet {
             resume,
             buttons,
             scroll,
+            downloads,
             description_button,
             description_edit,
             information_titles,
