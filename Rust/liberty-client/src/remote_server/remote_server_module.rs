@@ -41,9 +41,10 @@ impl RemoteServerModule {
             .expect("The object is no longer shared.")
     }
     pub fn current() -> Rc<RemoteServerModule> {
-        REMOTE_SERVER_MODULE_CURRENT
-            .with(|cell| cell.borrow().clone())
-            .expect("The remote transport is not loaded.")
+        Self::loaded().expect("The remote transport is not loaded.")
+    }
+    pub fn loaded() -> Option<Rc<RemoteServerModule>> {
+        REMOTE_SERVER_MODULE_CURRENT.with(|cell| cell.borrow().clone())
     }
     fn set_current(value: Option<Rc<RemoteServerModule>>) {
         REMOTE_SERVER_MODULE_CURRENT.with(|cell| *cell.borrow_mut() = value);

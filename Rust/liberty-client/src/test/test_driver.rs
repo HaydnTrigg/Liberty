@@ -246,6 +246,7 @@ impl TestDriver {
         NetworkQualityRoute::ROUTE,
         NetworkQualityRoute::MULTIPLAYER,
         FormationJitterRoute::MULTIPLAYER,
+        FormationJitterRoute::LEAD,
         BenchmarkRoute::ROUTE,
         StoryRoute::ROUTE,
         CameraRoute::ROUTE,

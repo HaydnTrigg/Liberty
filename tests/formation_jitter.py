@@ -1,10 +1,11 @@
 """The formation jitter check: a dedicated server and one client, both on the real clock and drawing every frame,
 with the player in formation with a moving NPC wing (the client's mp-formation-jitter route). It measures how
 steadily the client draws the wing mates next to the player's own ship, and how well its clock follows the
-server's.
+server's. With --route mp-lead-jitter the player trails a moving NPC instead, and only the lead mark is measured.
 
     python tests/formation_jitter.py RUNS_FOLDER [--exe target/release] [--latency MS[,SPREAD_MS]]
                                      [--network-quality medium] [--hold SECONDS] [--label TEXT]
+                                     [--route mp-formation-jitter]
     python tests/formation_jitter.py RUNS_FOLDER --analyse
 
 The server writes server.tsv in the runs folder, on each of its frames:
@@ -19,6 +20,8 @@ space:
        velocity x y z  1 if in formation
     M  ship  position x y z                                       (each ship near the player's)
     P  wall clock  round trip  interpolation delay                (each clock answer, if the client has them)
+    L  target  position x y z  velocity x y z  lead x y z  lead mark on screen x y  target on screen x y
+                                                                  (the player's target's lead mark, if shown)
 
 --latency delays every packet of the client by MS milliseconds each way, plus up to SPREAD_MS more, in order.
 The summary goes to jitter-summary.tsv in the runs folder (a labelled row for each client) and to the console:
@@ -38,6 +41,9 @@ The summary goes to jitter-summary.tsv in the runs folder (a labelled row for ea
     speed            the player's mean speed, m/s
     ping, rtt        the transport ping and the clock's round trips, ms
     delay            the client's mean interpolation delay, ms
+    lead rms/p99     how far the target's lead mark, relative to the target on screen, is from a local quadratic fit,
+                     in pixels
+    lead step        the rms of its second difference from frame to frame, pixels
 """
 
 import argparse
@@ -57,6 +63,8 @@ MATE_RANGE = 300.0
 CLOSE_RANGE = 150.0
 FIT_TIME = 0.25
 SETTLE_TIME = 3.0
+LEAD_GAP = 0.1
+LEAD_FRAMES = 30
 START_TIME = 60.0
 STOP_TIME = 10.0
 SERVER_LOG = "server.tsv"
@@ -141,7 +149,7 @@ def run(folder, exe, options):
             suffix = "" if role is None else f"-{role}"
             user_data = os.path.join(folder, f"UserData{suffix}")
             os.makedirs(user_data)
-            client_environment = dict(environment, LIBERTY_USER_DATA=user_data, LIBERTY_TEST="mp-formation-jitter",
+            client_environment = dict(environment, LIBERTY_USER_DATA=user_data, LIBERTY_TEST=options.route,
                                       LIBERTY_TEST_PORT=str(port), LIBERTY_TEST_SERVER=name,
                                       LIBERTY_TEST_TIME=str(int(options.hold + 240)),
                                       LIBERTY_TEST_JITTER_HOLD=str(int(options.hold)),
@@ -225,6 +233,9 @@ def read_client(path):
                                "ping": values[4], "own": values[5:8], "formation": values[11] > 0, "mates": {}})
             elif parts[0] == "M" and frames:
                 frames[-1]["mates"][parts[1]] = [float(part) for part in parts[2:5]]
+            elif parts[0] == "L" and frames:
+                values = [float(part) for part in parts[2:]]
+                frames[-1]["lead"] = (parts[1], [values[9] - values[11], values[10] - values[12], 0.0])
             elif parts[0] == "P":
                 answers.append([float(part) for part in parts[1:4]])
     return frames, answers
@@ -337,6 +348,35 @@ def mate_errors(names, chosen, positions):
     return residuals, velocity_steps, drawn
 
 
+def lead_errors(frames):
+    """([fit residuals], [second differences]) of the lead mark relative to its target on screen, in pixels, over
+    each run of at least LEAD_FRAMES frames showing the same target's mark."""
+    runs, current = [], []
+    for frame in frames:
+        if current and ("lead" not in frame or frame["lead"][0] != current[-1]["lead"][0]
+                        or frame["wall"] - current[-1]["wall"] > LEAD_GAP):
+            runs.append(current)
+            current = []
+        if "lead" in frame:
+            current.append(frame)
+    runs.append(current)
+    residuals, steps = [], []
+    for run in [run for run in runs if len(run) >= LEAD_FRAMES]:
+        times = [frame["wall"] for frame in run]
+        marks = [frame["lead"][1] for frame in run]
+        residuals += [residual for residual in (fit_residual(times, marks, index) for index in range(len(run)))
+                      if residual is not None]
+        steps += [math.dist([2 * b - a - c for a, b, c in zip(marks[index - 2], marks[index - 1], marks[index])],
+                            [0.0, 0.0, 0.0]) for index in range(2, len(run))]
+    return residuals, steps
+
+
+def lead_summary(frames):
+    residuals, steps = lead_errors(frames)
+    return {"lead frames": len(steps), "lead rms px": rms(residuals), "lead p99 px": percentile(residuals, 0.99),
+            "lead step px": rms(steps), "lead step p99": percentile(steps, 0.99)}
+
+
 def analyse(folder, label):
     walls, clocks, positions, owned = read_server(os.path.join(folder, SERVER_LOG))
     names = sorted(name for name in os.listdir(folder) if name.startswith("client") and name.endswith(".tsv"))
@@ -358,7 +398,12 @@ def analyse_client(folder, name, label, walls, clocks, positions, owned):
         math.dist(position, frame["own"]) < CLOSE_RANGE for position in frame["mates"].values())), None)
     if first is None:
         print(f"{folder}: {name}: the player was never in formation with the wing")
-        return None
+        summary = dict(label=label, **lead_summary(frames))
+        if not summary["lead frames"]:
+            return None
+        for key, value in summary.items():
+            print(f"  {key:14} {value:.3f}" if isinstance(value, float) else f"  {key:14} {value}")
+        return summary
     start = frames[first]["wall"] + SETTLE_TIME
     chosen = [frame for frame in frames if frame["formation"] and frame["wall"] >= start]
     game = 0.0
@@ -420,6 +465,7 @@ def analyse_client(folder, name, label, walls, clocks, positions, owned):
         "rtt ms": mean(trips),
         "rtt min ms": min(trips, default=0.0),
         "delay ms": mean([answer[2] * 1000.0 for answer in answers if answer[0] >= start]),
+        **lead_summary(frames),
     }
     for key, value in summary.items():
         print(f"  {key:14} {value:.3f}" if isinstance(value, float) else f"  {key:14} {value}")
@@ -435,6 +481,7 @@ def main():
     parser.add_argument("--network-quality", default="medium", choices=["low", "medium", "high"])
     parser.add_argument("--hold", type=float, default=40.0, help="seconds in formation")
     parser.add_argument("--clients", type=int, default=1, help="players in formation, each with its own client")
+    parser.add_argument("--route", default="mp-formation-jitter", help="the client's route")
     parser.add_argument("--label", help="the summary's label (the folder's name)")
     parser.add_argument("--analyse", action="store_true", help="only measure the runs folder's logs")
     options = parser.parse_args()
