@@ -201,7 +201,7 @@ impl Mouse {
             }
         }
     }
-    pub fn update() {
+    pub fn poll() {
         if !Mouse::cursors_loaded() {
             return;
         }
@@ -215,8 +215,10 @@ impl Mouse {
         Mouse::set_left_down(state.left_down);
         Mouse::set_right_down(state.right_down);
         Mouse::set_middle_down(state.middle_down);
-
-        if !Mouse::is_enabled() {
+    }
+    pub fn update() {
+        Mouse::poll();
+        if !Mouse::cursors_loaded() || !Mouse::is_enabled() {
             return;
         }
 

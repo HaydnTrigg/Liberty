@@ -372,6 +372,7 @@ impl DisplayManager {
         Self::follow_window();
         Self::set_scene_begun(false);
         if !Self::is_drawn() || !FrameTiming::begin_render() {
+            Mouse::poll();
             return Self::scene_begun();
         }
 
