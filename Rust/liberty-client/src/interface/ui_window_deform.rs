@@ -1,6 +1,7 @@
 use crate::common::EngineCamera;
 use crate::common::EngineCameraBase;
 use crate::common::FrameTiming;
+use crate::common::GlCapability;
 use crate::common::OpenGl;
 use crate::interface::EngineCharacter;
 use crate::interface::IWindowSetup;
@@ -203,6 +204,7 @@ impl Window3D for UIWindowDeform {
             let camera = self.camera.clone() as Rc<dyn IRenderCamera>;
             OpenGl::set_camera(Some(&camera));
             OpenGl::set_viewport_to_camera(Some(&camera));
+            OpenGl::enable(GlCapability::DepthTest);
             let pipeline = RenderHost::pipeline();
             pipeline.borrow_mut().states().cull_mode = CullMode::Clockwise;
             pipeline.borrow_mut().states().z_function = CompareFunction::LessEqual;
@@ -214,6 +216,7 @@ impl Window3D for UIWindowDeform {
             if let Some(deformable) = &deformable {
                 deformable.render(&*camera, None);
             }
+            OpenGl::disable(GlCapability::DepthTest);
             let window_camera = WindowManager::camera() as Rc<dyn IRenderCamera>;
             OpenGl::set_camera(Some(&window_camera));
             OpenGl::set_viewport_to_camera(Some(&window_camera));
