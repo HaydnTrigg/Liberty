@@ -513,6 +513,7 @@ impl LoginManager {
 
         self.character_answered.set(false);
         self.character_accepted.set(false);
+        Player::set_rank_level(u32::MAX);
         let id = character.id.borrow().clone();
         ClientMain::server().character_select(id, Player::client_id());
         Self::wait_for_answer(

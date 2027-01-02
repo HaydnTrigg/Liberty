@@ -1829,10 +1829,15 @@ impl IClient for GameClient {
     }
     fn send_player_rank(&self, client: ClientId, player: ClientId, rank: u32) {
         Chat::set_member_rank(player, rank);
+        let mut gained = false;
         if client == player {
             ReputationVibe::set_rank(Player::reputation(), rank);
+            gained = LoginManager::instance().character_accepted.get()
+                && Player::rank_level() != u32::MAX
+                && rank > Player::rank_level();
+            Player::set_rank_level(rank);
         }
-        if SessionSettings::current().rank_source == RankSource::Story {
+        if SessionSettings::current().rank_source == RankSource::Story || gained {
             NeuroNetStoryStar::set_new_rank(rank);
         }
     }
