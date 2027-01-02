@@ -1,4 +1,6 @@
 #[cfg(feature = "testing")]
+mod account_id_route;
+#[cfg(feature = "testing")]
 mod alchemy_route;
 #[cfg(feature = "testing")]
 mod attitude_route;
@@ -160,6 +162,8 @@ mod waypoint_route;
 #[cfg(feature = "testing")]
 mod wreck_run_route;
 
+#[cfg(feature = "testing")]
+pub use account_id_route::*;
 #[cfg(feature = "testing")]
 pub use alchemy_route::*;
 #[cfg(feature = "testing")]

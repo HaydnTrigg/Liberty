@@ -53,6 +53,16 @@ pub fn post_to_page(action: &str, values: &[(&str, JsValue)]) {
     let _ = scope().post_message(&message);
 }
 
+pub fn download(name: &str, bytes: &[u8]) {
+    post_to_page(
+        "downloadFile",
+        &[
+            ("name", name.into()),
+            ("bytes", js_sys::Uint8Array::from(bytes).into()),
+        ],
+    );
+}
+
 pub fn attach_canvas(canvas: OffscreenCanvas) {
     game_window::attach_canvas(canvas);
 }

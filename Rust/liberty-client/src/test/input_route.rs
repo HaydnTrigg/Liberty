@@ -17,7 +17,7 @@ impl InputRoute {
     pub const PAGE_SETTLE_TIME: u64 = 300;
     pub const MAX_MOVE_PER_FRAME: i32 = 8;
     pub const TAB_COUNT: i32 = 4;
-    fn move_to(target: Point) -> bool {
+    pub fn move_to(target: Point) -> bool {
         let position = Mouse::position();
         let pixels_per_count = PlatformMouse::pixels_per_count();
         let counts = |delta: i32| {

@@ -278,10 +278,8 @@ impl IntroFocus {
         *self.open_page.borrow_mut() = Some(page);
     }
     pub fn exit_state(&self, left: IntroState) {
-        match left {
-            IntroState::Servers => Intro::set_in_server_select(false),
-            IntroState::Options => self.state.set(IntroState::Menu),
-            _ => {}
+        if left == IntroState::Servers {
+            Intro::set_in_server_select(false);
         }
     }
     pub async fn update_scene(&self, delta_time: f32) {
@@ -484,6 +482,7 @@ impl IntroFocus {
                         .loader
                         .load(Some("Interface\\intro\\PAGE_AccountSelect.page"))
                     {
+                        page.add_controls();
                         self.open_window(page_window);
                     } else {
                         self.state.set(IntroState::Menu);

@@ -28,7 +28,7 @@ pub struct OptionRowsRoute;
 
 impl OptionRowsRoute {
     pub const ROUTE: TestRoute = TestRoute::new("option-rows", || Box::pin(Self::run()));
-    const SIZES: [(u32, u32); 2] = [(1024, 768), (1920, 1080)];
+    pub const SIZES: [(u32, u32); 2] = [(1024, 768), (1920, 1080)];
     const PAGES: [PreferencesButton; 2] = [PreferencesButton::Interface, PreferencesButton::Video];
     const MODE_TIME: u64 = 5000;
     const STEP_FRAMES: u32 = 600;
@@ -97,7 +97,7 @@ impl OptionRowsRoute {
         }
         RouteSteps::fail::<()>(why).await;
     }
-    async fn resize((width, height): (u32, u32)) {
+    pub async fn resize((width, height): (u32, u32)) {
         if DisplayManager::screen_width() == width as i32
             && DisplayManager::screen_height() == height as i32
         {

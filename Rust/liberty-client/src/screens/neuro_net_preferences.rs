@@ -265,6 +265,7 @@ impl NeuroNetPreferences {
     pub const IDS_PERFORMANCE: StringId = StringId(1506);
     pub const IDS_AUDIO: StringId = StringId(1507);
     pub const IDS_CREDITS: StringId = StringId(1330);
+    pub const IDS_ACCOUNT_ID: StringId = StringId(2493);
     pub const IDS_MAIN_MENU: StringId = StringId(1331);
     pub const IDS_CONTROL_OPTIONS: StringId = StringId(1681);
     pub const IDS_GENERAL_OPTIONS: StringId = StringId(1678);
@@ -567,6 +568,8 @@ impl NeuroNetPreferences {
             Self::press(&window, PreferencesButton::Video);
         } else if same_object(sender, controls.credits_button.as_ref()) {
             Self::press(&window, PreferencesButton::Credits);
+        } else if same_object(sender, controls.account_button.as_ref()) {
+            Self::press(&window, PreferencesButton::Account);
         }
         if same_object(sender, controls.close_button.as_ref())
             || sent_by(sender, &controls.main_menu_button)
@@ -1145,7 +1148,10 @@ impl NeuroNetPreferences {
     }
     pub fn press_button(&self) {
         let button = self.pressed_button.get();
-        if button != PreferencesButton::Accept && button != PreferencesButton::Close {
+        if !matches!(
+            button,
+            PreferencesButton::Accept | PreferencesButton::Close | PreferencesButton::Account
+        ) {
             InterfaceSound::play_or_restart(InterfaceSoundId::WindowOpen);
             InterfaceSound::play_or_restart(InterfaceSoundId::NavMapExpand);
         }
@@ -1155,7 +1161,7 @@ impl NeuroNetPreferences {
             PreferencesButton::Video => self.show_video_page(),
             PreferencesButton::Audio => self.show_audio_page(),
             PreferencesButton::Credits => self.show_credits_page(),
-            PreferencesButton::Accept => {
+            PreferencesButton::Accept | PreferencesButton::Account => {
                 if !self.in_game.get() {
                     self.sliding_out.set(true);
                     self.tab_slide.set(0.0);
@@ -2902,6 +2908,7 @@ pub struct NeuroNetPreferencesControlSet {
     pub video_button: Rc<dyn ButtonControl>,
     pub audio_button: Rc<dyn ButtonControl>,
     pub credits_button: Option<Rc<dyn Window3D>>,
+    pub account_button: Option<Rc<dyn Window3D>>,
     pub main_menu_button: Rc<dyn ButtonControl>,
     pub tab_texts: Vec<Rc<dyn TextControl>>,
     credits_text: Option<Rc<dyn TextControl>>,
@@ -3093,8 +3100,10 @@ impl NeuroNetPreferencesControlSet {
         let keymap_button = make_tab("keymapButton", tab_top - step, 0.025);
         let video_button = make_tab("VideoButton", tab_top - step * 2.0, 0.026);
         let audio_button = make_tab("AudioButton", tab_top - step * 3.0, 0.026);
+        let account_button = (!in_game)
+            .then(|| make_tab("AccountButton", tab_top - step * 4.0, 0.026) as Rc<dyn Window3D>);
         let credits_button = (!in_game)
-            .then(|| make_tab("CreditsButton", tab_top - step * 4.0, 0.026) as Rc<dyn Window3D>);
+            .then(|| make_tab("CreditsButton", tab_top - step * 5.0, 0.026) as Rc<dyn Window3D>);
         let main_menu_button = make_tab("MainMenuButton", tab_top - step * 6.0, 0.026);
 
         let text_x = tab_x - 0.13;
@@ -3117,8 +3126,10 @@ impl NeuroNetPreferencesControlSet {
         let keys_text = make_tab_text("keymapText", text_top - step, Window::IDS_CONTROLS);
         let video_text = make_tab_text("VideoText", text_top - step * 2.0, Window::IDS_PERFORMANCE);
         let audio_text = make_tab_text("AudioText", text_top - step * 3.0, Window::IDS_AUDIO);
+        let account_text = (!in_game)
+            .then(|| make_tab_text("AccountText", text_top - step * 4.0, Window::IDS_ACCOUNT_ID));
         let credits_text = (!in_game)
-            .then(|| make_tab_text("CreditsText", text_top - step * 4.0, Window::IDS_CREDITS));
+            .then(|| make_tab_text("CreditsText", text_top - step * 5.0, Window::IDS_CREDITS));
         let main_menu_ids = if in_game {
             ResourceStrings::IDS_RETURN_TO_GAME
         } else {
@@ -3675,7 +3686,17 @@ impl NeuroNetPreferencesControlSet {
         );
 
         let mut sliding_tabs: Vec<(Rc<dyn Window3D>, Rc<dyn Window3D>)> = Vec::new();
-        if let (Some(credits_button), Some(credits_text)) = (&credits_button, &credits_text) {
+        if let (
+            Some(account_button),
+            Some(account_text),
+            Some(credits_button),
+            Some(credits_text),
+        ) = (
+            &account_button,
+            account_text,
+            &credits_button,
+            &credits_text,
+        ) {
             sliding_tabs.push((
                 interface_button.clone(),
                 tab_texts[PreferencesButton::Interface.0 as usize].clone(),
@@ -3692,6 +3713,7 @@ impl NeuroNetPreferencesControlSet {
                 audio_button.clone(),
                 tab_texts[PreferencesButton::Audio.0 as usize].clone(),
             ));
+            sliding_tabs.push((account_button.clone(), account_text));
             sliding_tabs.push((credits_button.clone(), credits_text.clone()));
             sliding_tabs.push((main_menu_button.clone(), main_menu_text.clone()));
         }
@@ -3705,6 +3727,7 @@ impl NeuroNetPreferencesControlSet {
             video_button,
             audio_button,
             credits_button,
+            account_button,
             main_menu_button,
             tab_texts,
             credits_text,

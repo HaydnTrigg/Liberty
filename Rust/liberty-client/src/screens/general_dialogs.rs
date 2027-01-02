@@ -5,6 +5,7 @@ use crate::common::DisplayManager;
 use crate::common::FrameTiming;
 use crate::common::Letterbox;
 use crate::interface::IWindowSetup;
+use crate::interface::TextControl;
 use crate::interface::Window3D;
 use crate::interface::WindowControl;
 use crate::interface::WindowManager;
@@ -71,12 +72,18 @@ impl GeneralDialogs {
         WindowManager::find_by_type(Some("NN_NetworkOperation")).is_some()
     }
     pub fn open_error(ids: StringId, parent: Option<&Rc<dyn Window3D>>) {
+        Self::open_error_with(parent, |text| text.replace_text_ids(ids));
+    }
+    fn open_error_with(
+        parent: Option<&Rc<dyn Window3D>>,
+        set_text: impl FnOnce(&Rc<dyn TextControl>),
+    ) {
         if WindowManager::find_by_type(Some("NN_Error")).is_some() {
             return;
         }
         if let Some(dialog) = Self::create_error(parent) {
             if let Some(text) = current(&dialog.text) {
-                text.replace_text_ids(ids);
+                set_text(&text);
             }
             dialog.capture_mouse();
         }
@@ -95,7 +102,17 @@ impl GeneralDialogs {
         }
     }
     pub async fn show_error(ids: StringId, online: bool) {
-        let _dialog = ModalDialog::open(|| Self::open_error(ids, None), Self::close_error);
+        Self::show_error_with(|| Self::open_error(ids, None), online).await;
+    }
+    pub async fn show_message(text: &str) {
+        Self::show_error_with(
+            || Self::open_error_with(None, |control| control.replace_text(Some(text))),
+            false,
+        )
+        .await;
+    }
+    async fn show_error_with(open: impl FnOnce(), online: bool) {
+        let _dialog = ModalDialog::open(open, Self::close_error);
         while WindowManager::find_by_type(Some("NN_Error")).is_some() {
             Modal::sleep(10).await;
             if !ClientMain::pump_messages() {
@@ -115,6 +132,11 @@ impl GeneralDialogs {
                 WindowManager::draw();
                 DisplayManager::end_scene();
                 DisplayManager::swap_buffers();
+            }
+            #[cfg(feature = "testing")]
+            {
+                crate::test::TestDriver::update().await;
+                Modal::settle().await;
             }
             if !online {
                 RunPermission::give_server();

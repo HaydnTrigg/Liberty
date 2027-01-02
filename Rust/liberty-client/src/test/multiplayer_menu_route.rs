@@ -65,10 +65,10 @@ impl MultiplayerMenuRoute {
         TestDriver::capture(if returning { "servers" } else { "account" });
         TestDriver::finish(true, None);
     }
-    fn notice() -> Option<Rc<NeuroNetPrompt>> {
+    pub fn notice() -> Option<Rc<NeuroNetPrompt>> {
         find_window_by_type::<NeuroNetPrompt>("NN_Prompt")
     }
-    fn is_page_idle(state: IntroState) -> bool {
+    pub fn is_page_idle(state: IntroState) -> bool {
         let intro = Intro::get_intro_focus();
         let (page, time): (Rc<dyn Window3D>, f64) = if state == IntroState::Servers {
             let page = Intro::get_page_server_select();

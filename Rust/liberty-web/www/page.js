@@ -79,6 +79,7 @@ const resize = ({ width, height }) => {
 };
 
 const SOFTWARE_ADAPTER = /swiftshader|llvmpipe|lavapipe|softpipe|warp|basic render|software/i;
+const DOWNLOAD_LINK_MILLISECONDS = 60000;
 
 const WIREFRAME_VERTEX = "attribute vec2 position; uniform vec2 scale; void main() { gl_Position = vec4(position * scale, 0.0, 1.0); }";
 const WIREFRAME_FRAGMENT = "precision mediump float; void main() { gl_FragColor = vec4(0.2); }";
@@ -179,6 +180,13 @@ const actions = {
     },
     cursor: message => { screen.style.cursor = message.visible ? "default" : "none"; },
     title: message => { document.title = message.text; },
+    downloadFile: message => {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([message.bytes]));
+        link.download = message.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), DOWNLOAD_LINK_MILLISECONDS);
+    },
     movies: message => {
         element("movies").checked = message.on;
         localStorage.setItem("liberty.movies", message.on ? "on" : "off");

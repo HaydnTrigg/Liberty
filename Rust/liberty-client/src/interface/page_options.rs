@@ -16,6 +16,7 @@ use crate::interface::WindowCommand;
 use crate::interface::WindowControl;
 use crate::interface::WindowManager;
 use crate::screens::NeuroNetPreferences;
+use crate::screens::PreferencesButton;
 use crate::screens::PreferencesSetup;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -48,6 +49,13 @@ impl PageOptions {
         if let Some(preferences) = preferences.as_ref()
             && preferences.closed.get()
         {
+            self.next_state.set(
+                if preferences.pressed_button.get() == PreferencesButton::Account {
+                    IntroState::Account
+                } else {
+                    IntroState::Menu
+                },
+            );
             WindowManager::destroy(Some(&(preferences.clone() as Rc<dyn Window3D>)));
             *self.preferences.borrow_mut() = None;
             return true;
@@ -55,10 +63,9 @@ impl PageOptions {
         preferences.is_none() || self.next_state.get() != IntroState::None
     }
     pub fn get_next(&self) -> IntroState {
-        let preferences = self.preferences.borrow().clone();
-        match preferences {
-            Some(preferences) if !preferences.closed.get() => self.next_state.get(),
-            _ => IntroState::Menu,
+        match self.next_state.get() {
+            IntroState::None => IntroState::Menu,
+            next => next,
         }
     }
 }

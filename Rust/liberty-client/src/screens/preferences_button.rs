@@ -7,5 +7,6 @@ liberty_platform::open_enum! {
         Credits = 4,
         Accept = 5,
         Close = 6,
+        Account = 7,
     }
 }
