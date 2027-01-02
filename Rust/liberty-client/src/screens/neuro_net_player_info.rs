@@ -59,8 +59,6 @@ use liberty_game::common::StringId;
 use liberty_game::common::TextStyle;
 use liberty_game::common::VisitState;
 use liberty_game::server::PlayerStats;
-use liberty_game::server::RankSource;
-use liberty_game::server::SessionSettings;
 use liberty_platform::FloatConversion;
 use std::cell::Cell;
 use std::cell::RefCell;
@@ -100,7 +98,6 @@ impl NeuroNetPlayerInfo {
         NEURO_NET_PLAYER_INFO_OPEN_WINDOW.with(f)
     }
     pub const FACTION_ROWS: i32 = 6;
-    pub const STATISTIC_LINES: i32 = 13;
     pub const IDS_PLAYER_INFO_TITLE: StringId = StringId(931);
     pub const IDS_FACTIONS_TITLE: StringId = StringId(1586);
     pub const IDS_STATISTICS_TITLE: StringId = StringId(1600);
@@ -153,7 +150,7 @@ impl NeuroNetPlayerInfo {
             .upgrade()
             .expect("The object is no longer shared.")
     }
-    fn controls(&self) -> Rc<NeuroNetPlayerInfoControlSet> {
+    pub(crate) fn controls(&self) -> Rc<NeuroNetPlayerInfoControlSet> {
         current(&self.controls).expect("The player information window has no controls.")
     }
     fn set_controls(&self, value: Rc<NeuroNetPlayerInfoControlSet>) {
@@ -163,11 +160,6 @@ impl NeuroNetPlayerInfo {
         NeuroNet::with_text_characters(|cell| {
             NeuroNet::write(&mut cell.borrow_mut(), 0, NeuroNet::BUFFER_SIZE, Some(text))
         });
-    }
-    fn is_statistic_shown(line_index: i32) -> bool {
-        SessionSettings::current().rank_source == RankSource::Story
-            || (line_index != Self::STATISTIC_WORTH
-                && line_index != Self::STATISTIC_MONEY_TO_NEXT_RANK)
     }
     pub fn sort_factions(&self) {
         let affiliation = Self::get_affiliation();
@@ -511,11 +503,13 @@ impl WindowControl for NeuroNetPlayerInfo {
                     controls.infocard.window3d_base().visible.set(false);
                     controls.close_infocard_button.hide();
                     controls.close_infocard_text.hide();
-                    for line_index in 0..Self::STATISTIC_LINES {
-                        if Self::is_statistic_shown(line_index) {
-                            controls.statistic_values[line_index as usize].show();
-                            controls.statistic_headings[line_index as usize].show();
-                        }
+                    for (value, heading) in controls
+                        .statistic_values
+                        .iter()
+                        .zip(&controls.statistic_headings)
+                    {
+                        value.show();
+                        heading.show();
                     }
                     controls.title.replace_text_ids(Self::IDS_STATISTICS_TITLE);
                     return true;
@@ -799,15 +793,7 @@ impl NeuroNetPlayerInfoControlSet {
                 },
                 false,
             );
-            if SessionSettings::current().rank_source == RankSource::Worth
-                && (line == NeuroNetPlayerInfo::STATISTIC_WORTH
-                    || line == NeuroNetPlayerInfo::STATISTIC_MONEY_TO_NEXT_RANK)
-            {
-                heading.hide();
-                value.hide();
-            } else {
-                used_height += 0.03;
-            }
+            used_height += 0.03;
             statistic_headings.push(heading);
             statistic_values.push(value);
             line += 1;

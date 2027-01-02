@@ -38,7 +38,9 @@ use crate::server::Controllers;
 use crate::server::ControllersCreateParameters;
 use crate::server::ControllersPriority;
 use crate::server::GameApi;
+use crate::server::RankSource;
 use crate::server::Reputations;
+use crate::server::SessionSettings;
 use crate::server::ShipTypeKills;
 use crate::server::bases::Gameflow;
 use crate::server::players::Player;
@@ -763,7 +765,23 @@ impl ContentPlayer {
         }
         Reputations::set_rank(self.get_reputation(), rank as f32);
 
-        if self.story_state.get() == StoryState::End {
+        if SessionSettings::current().rank_source == RankSource::Worth {
+            let mut next_level_worth = ContentModule::current()
+                .toughness_scale
+                .borrow()
+                .iter()
+                .find(|point| point.rank as u32 > rank)
+                .map_or(0.0, |point| point.worth as f32);
+            Player::set_money_needed_to_next_rank(
+                self.client,
+                ContentPlayerStats::get_money_needed(
+                    worth,
+                    &mut next_level_worth,
+                    rank,
+                    rank as i32,
+                ),
+            );
+        } else if self.story_state.get() == StoryState::End {
             let mut player_rank = 0;
             Player::get_rank(self.client, &mut player_rank);
             Player::set_money_needed_to_next_rank(

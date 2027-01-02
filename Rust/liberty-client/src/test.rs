@@ -59,6 +59,8 @@ mod jitter_log;
 #[cfg(feature = "testing")]
 mod jump_route;
 #[cfg(feature = "testing")]
+mod level_progress_route;
+#[cfg(feature = "testing")]
 mod market_test;
 #[cfg(feature = "testing")]
 mod market_test_purchase;
@@ -214,6 +216,8 @@ pub use input_route::*;
 pub use jitter_log::*;
 #[cfg(feature = "testing")]
 pub use jump_route::*;
+#[cfg(feature = "testing")]
+pub use level_progress_route::*;
 #[cfg(feature = "testing")]
 pub use market_test::*;
 #[cfg(feature = "testing")]
