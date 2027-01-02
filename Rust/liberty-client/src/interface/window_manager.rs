@@ -258,7 +258,9 @@ impl WindowManager {
     fn open_head() -> Option<Rc<WindowManagerWindowNode>> {
         Self::with_open_head(|head| head.borrow().clone())
     }
-    fn find_open(mut matches: impl FnMut(&Rc<dyn Window3D>) -> bool) -> Option<Rc<dyn Window3D>> {
+    pub fn find_open(
+        mut matches: impl FnMut(&Rc<dyn Window3D>) -> bool,
+    ) -> Option<Rc<dyn Window3D>> {
         let mut node = Self::open_head();
         while let Some(current) = node {
             if let Some(window) = current.window()

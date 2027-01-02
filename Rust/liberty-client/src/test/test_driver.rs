@@ -33,6 +33,7 @@ use crate::test::CameraRoute;
 use crate::test::CameraSpeedRoute;
 use crate::test::CensusRoute;
 use crate::test::ChatRoute;
+use crate::test::CockpitRoute;
 use crate::test::CollideRoute;
 use crate::test::CollisionLog;
 use crate::test::CombatRoute;
@@ -232,6 +233,7 @@ impl TestDriver {
         RelocateRoute::ROUTE,
         RelocateRoute::MULTIPLAYER,
         ChatRoute::ROUTE,
+        CockpitRoute::ROUTE,
         NetworkQualityRoute::ROUTE,
         NetworkQualityRoute::MULTIPLAYER,
         FormationJitterRoute::MULTIPLAYER,

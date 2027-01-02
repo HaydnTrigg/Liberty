@@ -370,7 +370,11 @@ impl FixedFunctionState {
         for texture in self.bound_textures.iter().flatten() {
             texture.used.set(submission);
         }
-        let output = self.output;
+        let mut output = self.output;
+        if (vertex_format & VertexFormat::PositionKindMask) == VertexFormat::XyzRhw {
+            output.viewport.min_depth = 0.0;
+            output.viewport.max_depth = 1.0;
+        }
         let group = self.texture_group.expect("the textures are grouped");
         self.functions().draw(
             &output,
@@ -646,7 +650,6 @@ impl FixedFunctionState {
                 self.viewport.width,
                 self.viewport.height,
             ),
-            depth_range: Vec4::new(self.viewport.min_depth, self.viewport.max_depth, 0.0, 0.0),
             clip: self.fitted_viewport().1,
             ..DrawConstants::default()
         };

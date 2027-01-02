@@ -146,7 +146,6 @@ struct Stages {
 struct Draw {
     texture_sizes: array<vec4<u32>, 2>,
     screen: vec4<f32>,
-    depth_range: vec4<f32>,
     clip: vec4<f32>,
     vertex_format: u32,
     fog_from_w: u32,
@@ -311,7 +310,7 @@ fn vertex_main(input: VertexInput) -> PixelInput {
         let w = select(1.0, 1.0 / screen_position.w, screen_position.w != 0.0);
         let x = (screen_position.x - draw.screen.x) / draw.screen.z * 2.0 - 1.0;
         let y = 1.0 - (screen_position.y - draw.screen.y) / draw.screen.w * 2.0;
-        let z = select(screen_position.z, (screen_position.z - draw.depth_range.x) / (draw.depth_range.y - draw.depth_range.x), draw.depth_range.y != draw.depth_range.x);
+        let z = screen_position.z;
         output.position = fit_viewport(vec4<f32>(x * w, y * w, z * w, w));
         output.diffuse = diffuse;
         output.specular = specular;

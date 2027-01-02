@@ -21,6 +21,8 @@ mod census_route;
 #[cfg(feature = "testing")]
 mod chat_route;
 #[cfg(feature = "testing")]
+mod cockpit_route;
+#[cfg(feature = "testing")]
 mod collide_route;
 #[cfg(feature = "testing")]
 mod collision_log;
@@ -168,6 +170,8 @@ pub use camera_speed_route::*;
 pub use census_route::*;
 #[cfg(feature = "testing")]
 pub use chat_route::*;
+#[cfg(feature = "testing")]
+pub use cockpit_route::*;
 #[cfg(feature = "testing")]
 pub use collide_route::*;
 #[cfg(feature = "testing")]
